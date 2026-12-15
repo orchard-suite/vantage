@@ -41,6 +41,8 @@ export interface PanelCtx {
   /** Saves the reader's Starred: their own in order, and what they hid. */
   readonly saveFavorites: (mine: readonly string[], hidden?: readonly string[]) => Promise<void>;
   readonly onCreate: (o: { readonly space?: string }) => void;
+  /** The areas inside each space, by the space's slug (VAN-2033). */
+  readonly areas: Readonly<Record<string, readonly FrameWorkspace[]>>;
 }
 
 const cur = (on: boolean) => (on ? { 'aria-current': 'page' as const } : {});
@@ -117,7 +119,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own (VAN-5034).
   const kindLabel = (k: ShellSpace['kinds'][number]): string => (k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name);
   const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}`);
-  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Map (VAN-3126): its kinds leave for one Roadmap line.
+  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Orchestrate page (VAN-3126): its kinds leave for one Orchestrate line.
   const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap);
   const roadmaps = (s?.kinds ?? []).filter((k) => k.roadmap);
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
@@ -128,8 +130,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
-      {/* Every space has a Map, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
-      <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
+      {/* Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
+      <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
       {kinds.length === 1 ? (
         <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.address}`} ct={kinds[0]!.count} />
@@ -235,10 +237,10 @@ function HideButton({ c, slug, name, hidden }: { readonly c: PanelCtx; readonly 
   );
 }
 
-/** A space's row with its acts, then its lines when it is the open space; `lead` draws in place of its tile. */
-function SpaceRow({ c, w, cls, lead, label, hidden = false, area }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly cls?: string; readonly lead?: ReactNode; readonly label?: string; readonly hidden?: boolean; readonly area?: FrameWorkspace }) {
-  const inArea = area !== undefined && c.open === area.slug;
-  const open = c.open === w.slug || inArea;
+/** A space's row with its acts, then its lines when it is the open space; `lead` draws in place of its tile. Its areas, a person's Restricted or a space's Legal and Security (VAN-2025, VAN-2033), are lines inside it. */
+function SpaceRow({ c, w, cls, lead, label, hidden = false, areas = [] }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly cls?: string; readonly lead?: ReactNode; readonly label?: string; readonly hidden?: boolean; readonly areas?: readonly FrameWorkspace[] }) {
+  const inArea = areas.find((a) => c.open === a.slug);
+  const open = c.open === w.slug || inArea !== undefined;
   // The reader's own space always sits first, so it takes no star (VAN-5034).
   const star = c.frame.user.favorites && !hidden && cls !== 'sp-you';
   const hide = lead === undefined;
@@ -263,11 +265,15 @@ function SpaceRow({ c, w, cls, lead, label, hidden = false, area }: { readonly c
           w={w}
           s={spaces[w.slug]}
           inner={
-            area ? (
-              // The restricted area is a part of the reader's own space (VAN-2025): shown while it or the area is open.
-              <Line lead={<Icon name="lock" size={14} />} label={AREA_NAME} href={`/w/${encodeURIComponent(area.slug)}`} on={inArea && c.node === undefined}>
-                {inArea ? <SpaceLines c={c} w={area} s={spaces[area.slug]} /> : null}
-              </Line>
+            areas.length ? (
+              // An area is a part of its space: shown while the space or the area is open.
+              <>
+                {areas.map((a) => (
+                  <Line key={a.slug} lead={<Icon name="lock" size={14} />} label={a.name} href={`/w/${encodeURIComponent(a.slug)}`} on={inArea === a && c.node === undefined}>
+                    {inArea === a ? <SpaceLines c={c} w={a} s={spaces[a.slug]} /> : null}
+                  </Line>
+                ))}
+              </>
             ) : undefined
           }
         />
@@ -284,7 +290,7 @@ function Group({ c, g }: { readonly c: PanelCtx; readonly g: PanelGroup }) {
   return (
     <div className="spx-grp">
       {g.head ? (
-        <SpaceRow c={c} w={g.head} cls="sp-head" label={name} />
+        <SpaceRow c={c} w={g.head} cls="sp-head" label={name} areas={c.areas[g.head.slug] ?? []} />
       ) : (
         <div className="spx-scope" title={name}>
           <Icon name={SCOPE_ICON[g.scope?.kind ?? ''] ?? 'spaces'} size={14} />
@@ -294,7 +300,7 @@ function Group({ c, g }: { readonly c: PanelCtx; readonly g: PanelGroup }) {
       {g.rows.length ? (
         <div className="grp-rows">
           {g.rows.map((w) => (
-            <SpaceRow key={w.slug} c={c} w={w} />
+            <SpaceRow key={w.slug} c={c} w={w} areas={c.areas[w.slug] ?? []} />
           ))}
         </div>
       ) : null}
@@ -353,9 +359,9 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
     await send('PUT', '/api/v1/me/favorites', { mine, ...(hidden ? { hidden } : {}) }).catch(() => undefined);
     await refreshFrame(client);
   };
-  const c: PanelCtx = { frame, ...(open ? { open } : {}), ...(node ? { node } : {}), favs, hidden: new Set(state?.setting.hideable ? state.own.hidden : []), saveFavorites, onCreate };
   const hand = frame.shell.prefs['spaces.hidden'];
   const p = panelGroups(frame.workspaces, frame.shell.spaces, frame.shell.scopes, hand, open);
+  const c: PanelCtx = { frame, ...(open ? { open } : {}), ...(node ? { node } : {}), favs, hidden: new Set(state?.setting.hideable ? state.own.hidden : []), saveFavorites, onCreate, areas: p.areas };
   return (
     <aside className="spaces" id="spaces" aria-label="Spaces" data-filter={filter.trim().toLowerCase() || undefined}>
       <div className="spx-head">
@@ -374,7 +380,7 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
       <Filtered q={filter.trim().toLowerCase()}>
         {p.yours ? (
           <nav className="spx-list" aria-label="Your space">
-            <SpaceRow c={c} w={p.yours} cls="sp-you" lead={<PersonFace who={frame.user.who} size="sm" />} label="Your space" {...(p.area ? { area: p.area } : {})} />
+            <SpaceRow c={c} w={p.yours} cls="sp-you" lead={<PersonFace who={frame.user.who} size="sm" />} label="Your space" areas={p.area ? [{ ...p.area, name: AREA_NAME }] : []} />
           </nav>
         ) : null}
         {frame.shell.prefs['panel.starred'] === 'hide' ? null : <StarredSpaces c={c} bySlug={bySlug} />}

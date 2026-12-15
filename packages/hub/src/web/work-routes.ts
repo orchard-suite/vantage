@@ -44,6 +44,7 @@ import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import type { ItemPageModel } from './item-page.ts';
+import { pathView } from './item-path.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -68,6 +69,7 @@ import { queryModel, type QueryLook } from './query-model.ts';
 import type { UnknownKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
+import { runSheetOf } from './item-run.ts';
 import { levelOf, shownStates, spaceSteps } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
@@ -236,6 +238,12 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
     const page: ItemPageModel = {
       card,
+      // An open item shows its path; a goal measures and has none. An item with no parts, no parent, no wait, and no line
+      // limit has nothing before it, so the page reads nothing for it.
+      path:
+        !card.goal && (f.item.class === 'not-started' || f.item.class === 'in-progress') && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))
+          ? await pathView(ctx, p, f)
+          : undefined,
       keys,
       body,
       moves,
@@ -264,6 +272,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       charting: charting || undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
+      run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),

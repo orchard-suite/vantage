@@ -21,12 +21,13 @@ import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
+import { RunSheet } from './item-run.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
-import { CHAIN, Chain, Forecast, PartOf } from './item-lead.tsx';
+import { CHAIN, Chain, Forecast, PartOf, Path } from './item-lead.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** A move that asks for a note opens its form under the band; Cancel folds it away. */
@@ -394,6 +395,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           ) : null,
         ]}
       />
+      {m.run ? <RunSheet r={m.run} /> : null}
       {m.track ? <Track steps={m.track} /> : null}
       <Band m={m} />
       <Facts m={m} />
@@ -402,6 +404,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         {m.stale ? <Stale s={m.stale} /> : null}
         {m.waits ? <Waits p={m.waits} /> : null}
         {m.forecast && !held(m) ? <Forecast f={m.forecast} /> : null}
+        {m.path ? <Path p={m.path} /> : null}
         {m.links ? <Chain groups={m.links.groups} /> : null}
         {m.feedback ? (
           <div className="item-quiet">

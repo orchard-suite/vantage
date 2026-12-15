@@ -3,11 +3,12 @@
  * each builder a lane, carrying an order's goals or a hand-out's items in
  * the program's one order (VAN-5055), each card as long as its size's
  * likely time from now; free slots for the room the program's limit
- * leaves, one held at the limit; the lines no builder carries in a tray; and a
+ * leaves, one held at the limit; the lines no builder carries in a tray; each
+ * initiative with what it shipped and the order that carries it; and a
  * start for every open item, as the program's builders would take them in
  * order. schedule.ts reads the facts and calls it.
  */
-import { STUCK_QUIET, type ScheduleCard, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped, type ScheduleTime } from '@vantage/layout';
+import { STUCK_QUIET, type ScheduleCard, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped, type ScheduleShippedPart, type ScheduleStream, type ScheduleTime } from '@vantage/layout';
 import type { StateClass } from '@vantage/model';
 
 /** The fewest minutes a card at work still takes, so a card past its size keeps a face. */
@@ -79,9 +80,19 @@ export interface PlanDone extends ScheduleShipped {
   readonly run?: string;
 }
 
+/** What one initiative shipped: how many parts, and the newest. */
+export interface PlanShipped {
+  readonly shipped: number;
+  readonly recent: readonly ScheduleShippedPart[];
+}
+
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders' | 'names'>;
   readonly items: readonly PlanItem[];
+  /** What each initiative shipped, by its top item's key. */
+  readonly parts?: ReadonlyMap<string, PlanShipped>;
+  /** An item a run sheet reads as an initiative of its own, though it sits under another (VAN-3181). */
+  readonly top?: string;
   readonly runs: readonly PlanRun[];
   readonly orders: readonly PlanOrder[];
   readonly done: readonly PlanDone[];
@@ -102,15 +113,15 @@ function ordered(items: readonly PlanItem[]): PlanItem[] {
   return [...items].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || num(a.key) - num(b.key));
 }
 
-/** The outermost open ancestor of each item: its stream (VAN-3165). An item with no parent and no parts is work under no outcome. */
-function streamsOf(items: readonly PlanItem[]): Map<string, string | undefined> {
+/** The outermost open ancestor of each item: its stream (VAN-3165), or `top` for the items under it. An item with no parent and no parts is work under no outcome. */
+function streamsOf(items: readonly PlanItem[], stop?: string): Map<string, string | undefined> {
   const byId = new Map(items.map((i) => [i.id, i]));
   const parents = new Set(items.flatMap((i) => (i.parentId && byId.has(i.parentId) ? [i.parentId] : [])));
   const out = new Map<string, string | undefined>();
   for (const i of items) {
     let top = i;
     const seen = new Set<string>();
-    while (top.parentId && byId.has(top.parentId) && !seen.has(top.id)) {
+    while (top.key !== stop && top.parentId && byId.has(top.parentId) && !seen.has(top.id)) {
       seen.add(top.id);
       top = byId.get(top.parentId)!;
     }
@@ -131,7 +142,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const { program, now } = input;
   const all = ordered(input.items);
   const byKey = new Map(all.map((i) => [i.key, i]));
-  const stream = streamsOf(all);
+  const stream = streamsOf(all, input.top);
   const hasParts = new Set(all.flatMap((i) => (i.parentId ? [i.parentId] : [])));
   const leaves = all.filter((i) => !hasParts.has(i.id));
   const rank = new Map(all.map((i, n) => [i.key, n + 1]));
@@ -252,15 +263,20 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       lateEnd: late.get(i.key) ?? i.time.late,
       ...(says.length ? { says } : {}),
       ...(inLane.has(i.key) ? { lane: inLane.get(i.key)! } : {}),
-      ...(l ? { live: l } : {}),
+      ...(l ? { live: l } : (i.held || i.claimRun) ? { held: true as const } : {}),
     };
   };
   const shown = [...new Set([...leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key), ...inLane.keys()])];
   const cards = Object.fromEntries(shown.map((k) => [k, cardOf(byKey.get(k)!)]));
+  // A wait's title travels only where no card here names it.
+  const { names: allNames, ...own } = program;
+  const names = Object.fromEntries(Object.entries(allNames ?? {}).filter(([k]) => !cards[k] && shown.some((s) => cards[s]!.waitsOn.includes(k))));
   return {
-    ...program,
+    ...own,
+    ...(Object.keys(names).length ? { names } : {}),
     lanes: placed,
     tray: trayOf(leaves, stream, byKey, inLane, rank),
+    streams: streamsIn(leaves, stream, byKey, placed, input),
     shipped: input.done.filter((d) => !d.run || !laneRuns.has(d.run)).map(shipped),
     folded: !placed.some((l) => l.builder?.live),
     order: leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key),
@@ -306,6 +322,19 @@ function ancestorOf(byKey: ReadonlyMap<string, PlanItem>, i: PlanItem, key: stri
     if (at.key === key) return true;
   }
   return false;
+}
+
+/** Each initiative (VAN-3180), in the order its first open part stands: its top item, what it shipped, and the order that carries it, by a lane at work or an order that waits on it. */
+function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, lanes: readonly ScheduleLane[], input: PlanInput): ScheduleStream[] {
+  const tops = [...new Set(leaves.flatMap((l) => stream.get(l.key) ?? []))];
+  return tops.flatMap((k) => {
+    const top = byKey.get(k);
+    if (!top) return [];
+    const lane = lanes.find((l) => l.kind === 'order' && l.key && l.cards.some((c) => stream.get(c) === k));
+    const order = lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : input.orders.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
+    const done = input.parts?.get(k);
+    return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: leaves.filter((l) => stream.get(l.key) === k).length, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(order ? { order: { key: order.key, title: order.title, ...(order.url ? { url: order.url } : {}) } } : {}) }];
+  });
 }
 
 /** Each stream no builder carries, in the order its first item stands, with what it holds and what keeps it waiting. */

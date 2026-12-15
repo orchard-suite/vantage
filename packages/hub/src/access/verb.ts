@@ -1,14 +1,15 @@
 /**
  * One verb for who may read what inside a workspace (VAN-2012): show it,
- * restrict a thing to named readers or open it again, mark a thing
- * sensitive or clear the mark, set the patterns the save guard looks for,
- * and pass a held version. The MCP tool and the REST route both call it.
+ * mark a thing sensitive or clear the mark, set the patterns the save guard
+ * looks for, and pass a held version. The MCP tool and the REST route both
+ * call it. No single thing is narrowed to named readers any more (VAN-2033
+ * point 8): restrict and open answer with the areas that took their place.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
 import { badRequest, notFound } from '../http.ts';
-import { accessLines, markSensitive, namedReaders, resolveTarget, restrict, shownDocument, unrestrict } from './narrowing.ts';
+import { accessLines, markSensitive, resolveTarget, shownDocument } from './narrowing.ts';
 import { heldIn, passHeld, patternNames, setPatterns, SHAPES } from './guard.ts';
 
 export const ACTS = ['show', 'restrict', 'open', 'mark', 'unmark', 'patterns', 'pass'] as const;
@@ -20,7 +21,7 @@ export interface AccessArgs {
   readonly address: string;
   /** A folder's path from the top, `Plans / 2027`, in the workspace the address names. */
   readonly folder?: string | undefined;
-  /** With restrict: emails of people who have signed in, or `team:<slug>`. */
+  /** Named readers, from when restrict narrowed a thing; restrict now answers with areas, so nothing reads them. */
   readonly readers?: readonly string[] | undefined;
   /** With patterns: the workspace's whole list; words, regular expressions, or shapes by name. */
   readonly patterns?: readonly string[] | undefined;
@@ -32,13 +33,9 @@ export async function accessVerb(ctx: AppContext, p: Principal, a: AccessArgs): 
   switch (a.act) {
     case 'show':
       return show(ctx, p, a.address);
-    case 'restrict': {
-      if (!a.readers?.length) throw badRequest('restrict names its readers: emails of people who have signed in, or team:<slug>; you are always one of them');
-      const t = await resolveTarget(ctx, p, a);
-      return restrict(ctx, p, t, await namedReaders(ctx.db, p.orgId, a.readers));
-    }
+    case 'restrict':
     case 'open':
-      return unrestrict(ctx, p, await resolveTarget(ctx, p, a));
+      throw badRequest(RETIRED);
     case 'mark':
     case 'unmark':
       return markSensitive(ctx, p, await resolveTarget(ctx, p, a), a.act === 'mark');
@@ -60,12 +57,15 @@ export async function accessVerb(ctx: AppContext, p: Principal, a: AccessArgs): 
   }
 }
 
+/** What restrict and open answer: where a thing few may read goes now. */
+const RETIRED = "no single thing is narrowed to named readers any more (VAN-2033): what few may read sits in an area of its space, named for what it protects, and the area clears its readers. Make the area with vantage_workspaces action area (slug the space, area its name, members the people it clears, steward who moves things out), then vantage_move the thing into it; an item goes with vantage_item area. A section that few may read becomes a page of its own there. To keep a thing out of every bundle, mark it sensitive";
+
 const workspaceOf = (address: string): string => address.split('/')[0] ?? address;
 
 async function show(ctx: AppContext, p: Principal, address: string): Promise<string> {
   const ws = await requireWorkspace(ctx.db, p, workspaceOf(address), 'author');
   const lines = [`${ws.slug}: who reads what (VAN-2012)`, ...(await accessLines(ctx.db, p.orgId, ws.id)).map((l) => `  ${l}`)];
-  if (lines.length === 1) lines.push('  nothing is restricted or marked sensitive');
+  if (lines.length === 1) lines.push('  nothing is marked sensitive');
   const patterns = await patternNames(ctx.db, ws.id);
   lines.push('', patterns.length ? `patterns: ${patterns.join('  ')}` : `patterns: none; shapes by name: ${Object.entries(SHAPES).map(([k, v]) => `${k} (${v.about})`).join(', ')}`);
   const held = await heldIn(ctx.db, ws.id);

@@ -14,6 +14,7 @@ import { badRequest, forbidden, notFound } from './http.ts';
 import { rebuildNow } from './standards/publish.ts';
 import { workspaceStatus } from './in-service.ts';
 import { indexWorkspaceItems } from './tracking/store.ts';
+import { personalArea } from './areas/area.ts';
 import type { Db } from './db/db.ts';
 import { hubPolicy } from './hub-settings.ts';
 import { can } from './roles.ts';
@@ -31,7 +32,8 @@ export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   if (!isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins archive a space');
   if (ws.kind === 'personal') throw badRequest('a personal space is never archived; it stays with its person');
-  if (ws.kind === 'area') throw badRequest(`${ws.slug} is a restricted area: a Platform admin turns it on and off for its person, in the admin console`);
+  if (personalArea(ws)) throw badRequest(`${ws.slug} is a restricted area: a Platform admin turns it on and off for its person, in the admin console`);
+  if (ws.kind === 'area') throw badRequest(`${ws.slug} is an area of its space: once it is empty, its space's owner removes it with vantage_workspaces action area, remove`);
   if (ws.mirror_live) throw badRequest(`${ws.slug} is a live mirror; cut it over first, then archive it`);
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [ws.id]);

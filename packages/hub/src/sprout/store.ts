@@ -96,9 +96,9 @@ export interface Owner {
 export async function createConversation(db: Db, owner: Owner, model: string, host?: string): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
   return db.transaction(async (tx) => {
-    // Its template is the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
+    // Its template is the agent its machine, or the shared host, last said it runs; a host not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
-      'insert into sprout_conversations (id, org_id, user_id, model, host, template) values ($1, $2, $3, $4, $5, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)) returning *',
+      'insert into sprout_conversations (id, org_id, user_id, model, host, template) values ($1, $2, $3, $4, $5, coalesce((select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5), (select agent from sprout_shared_hosts where org_id = $2 and $5 = \'sandbox\'))) returning *',
       [id, owner.orgId, owner.userId, model, host ?? null],
     );
     if (host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);

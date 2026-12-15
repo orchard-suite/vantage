@@ -1,6 +1,6 @@
 /** A run reports what it spent, and an agent's folded run on an item says it (VAN-3065, VAN-5017). */
 import { describe, expect, test } from 'bun:test';
-import { itemPage, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { put, release } from './write.ts';
@@ -17,14 +17,19 @@ views: []
 
 const opus = (input: number, output: number, cacheRead = 0, cacheWrite = 0) => ({ model: 'claude-opus-5-5', input, output, cacheRead, cacheWrite });
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   for (const [i, title] of ['Cache the prices', 'Read through the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me', delegate: true }, `p${i}`);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const run: Principal = { ...me.principal, agent: { id: agent.id, label: `vantage on ${agent.host}` }, surface: 'mcp', run: 'run-a' };
+  return { me, run, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, run, ws } = t.made;
   return { t, me, ws, run };
 }
 
@@ -67,27 +72,5 @@ describe('what a run spent', () => {
     // A report names its tokens by kind, never words.
     const bad = await t.app.request('/api/v1/runs/run-a/spend', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/json' }, body: JSON.stringify({ usage: [opus(1, 1)], text: 'what the session said' }) });
     expect(bad.status).toBe(400);
-  });
-
-  test("an agent's folded run on the item says what it spent and its peak", async () => {
-    const { t, me, ws, run } = await seeded();
-    await beat(t.ctx, run, undefined);
-    await claim(t.ctx, run, 'AUTH-1', undefined, 'c1');
-    await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(100_000, 10_000, 1_000_000, 0)], peak: 140_000 });
-    await release(t.ctx, run, 'AUTH-1', undefined, 'r1');
-    await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(200_000, 20_000, 2_000_000, 0)], peak: 90_000 });
-    const item = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
-    const folds = item.timeline.rows.flatMap((r) => (r.kind === 'fold' ? [r.says] : []));
-    // $0.4 fresh, $0.2 output, and $0.2 from the cache, twice over.
-    expect(folds.join(' | ')).toContain('$1.60 at API prices, peak 140k tokens');
-  });
-
-  test("an agent's line that stands alone says what its run spent by then", async () => {
-    const { t, me, ws, run } = await seeded();
-    await beat(t.ctx, run, undefined);
-    await claim(t.ctx, run, 'AUTH-1', undefined, 'c1');
-    await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(100_000, 10_000)], peak: 50_000 });
-    const item = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
-    expect(item.timeline.rows.flatMap((r) => (r.kind === 'one' && r.spent ? [r.spent] : []))).toEqual(['$0.60 at API prices, peak 50k tokens']);
   });
 });

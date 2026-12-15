@@ -5,6 +5,7 @@
  * registries, so the Spaces panel draws the tree and the open space's
  * lines, and create offers every place the reader may file in.
  */
+import { personalArea, spaceArea } from '../areas/area.ts';
 import { spaceName } from './library.ts';
 import { railBadges, type DeskCount, type RailBadges } from './rail-badges.ts';
 import { countsIn, kindCounts } from '../models/kind-counts.ts';
@@ -79,7 +80,7 @@ export interface ShellSpace {
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by address and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Orchestrate page (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -94,6 +95,8 @@ export interface ShellSpace {
   readonly personal: boolean;
   /** The restricted area inside a person's space (VAN-2025): it shows only under its person's own space. */
   readonly area: boolean;
+  /** An area of a team's or a program's space (VAN-2033, VAN-2037): the slug of its space, and its name there, such as Legal. */
+  readonly within?: { readonly space: string; readonly name: string };
   /** A live mirror of another tracker (VAN-3076). */
   readonly mirror: boolean;
   /** The jobs the reader sees here and how many are on (VAN-3112); absent while none is installed. */
@@ -143,7 +146,7 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
   const board = pinnedBoard(w.settings, kinds.filter((k) => !k.goal && !k.roadmap));
   return {
     slug: w.slug,
@@ -159,7 +162,8 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
     journal: keepsJournal(w),
     own: w.owner_user_id === userId,
     personal: w.kind === 'personal',
-    area: w.kind === 'area',
+    area: personalArea(w),
+    ...(spaceArea(w) && w.area_of && w.area_name && slugOf.has(w.area_of) ? { within: { space: slugOf.get(w.area_of)!, name: w.area_name } } : {}),
     mirror: w.mirror_live,
     held,
   };
@@ -184,12 +188,14 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
   const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
+  const slugOf = new Map(workspaces.map((w) => [w.id, w.slug]));
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
       w.slug,
       spaceOf(
         w,
         p.userId,
+        slugOf,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
           const agent = starts.get(k.id);

@@ -11,6 +11,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, requireDelete, requireWorkspace, workspaceBySlug, workspaceLock, type RoleCheck } from '../authz.ts';
 import { unmark } from '../areas/mark.ts';
+import { areaAct, areaNames, areasSeen, setAreaNames } from '../areas/space-area.ts';
+import { foldTwin } from '../areas/fold.ts';
 import { movedAct, passageAct } from '../desk/acts.ts';
 import { movePassage } from '../journal/passage.ts';
 import { inSession } from '../areas/area.ts';
@@ -120,7 +122,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
           .describe('A reorganization: many things, each to a new place, in one act'),
         undo: z.string().min(1).optional().describe('The id of a reorganization to undo by its inverse'),
         dryRun: z.boolean().optional().describe('With plan or undo: report every move and rewrite, and change nothing'),
-        message: z.string().max(500).optional().describe('With plan: for the history'),
+        message: z.string().max(500).optional().describe('With plan: for the history. A move out of an area of a space: why, kept with who moved it (VAN-2033)'),
       },
     },
     guarded<MoveArgs>('vantage_move', async ({ address, to, slug, views, into, passage, plan, undo, dryRun, message }) => {
@@ -143,7 +145,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         if (to || slug || slash < 0) return text('a split takes a document address with views and into alone; move or rename it in its own call', true);
         const { ws, d } = await doc(address.slice(0, slash), address.slice(slash + 1), 'author');
         const target = await intoDocument(ctx, p, into);
-        const r = await splitViews(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p), principal: p }, { document: d, workspace: ws }, views, target);
+        const r = await splitViews(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p), why: message, principal: p }, { document: d, workspace: ws }, views, target);
         const left = r.views.filter((v) => !r.taken.includes(v));
         return text([
           `split ${r.views.join(', ')} from ${ws.slug}/${d.slug} into ${target.workspace.slug}/${target.document.slug}; an old link to each view opens it there. ${documentLink(ctx, target.workspace.slug, target.document.slug)}`,
@@ -154,7 +156,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       if (slash < 0) {
         if (!to) return text('to is required to move a registry', true);
         if (slug) return text('a registry has no slug; it keeps its prefix', true);
-        const r = await moveRegistry(ctx, p, who, address.trim().toUpperCase(), to);
+        const r = await moveRegistry(ctx, p, who, address.trim().toUpperCase(), to, message);
         return text(r.from === r.to ? `registry ${r.prefix} is already in ${r.to}` : `moved registry ${r.prefix} (${r.records} records) from ${r.from} to ${r.to}; its citations are unchanged`);
       }
       if (!to && !slug) return text('name the space it goes to (to), a new slug (slug), or both', true);
@@ -163,7 +165,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       requireDelete(p, ws, d.created_by);
       const target = to ? await requireWorkspace(ctx.db, p, to, 'author') : ws;
       const kind = await kindOfDocument(ctx.db, d.id);
-      const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p) }, d, { workspace: target, slug });
+      const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p), why: message }, d, { workspace: target, slug });
       const from = `${ws.slug}/${d.slug}`;
       if (moved.workspace_id === d.workspace_id && moved.slug === d.slug) return text(`${from} is already there`);
       await movedAct(ctx, p, d, target);
@@ -181,16 +183,22 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The spaces you may open, or make a team space you author. A program gets a space of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a space's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a space a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the space takes writes, sister names the native space it sits under, readOnly locks any space that is not a live mirror. archive takes a team space out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team space to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. leads names a space's leads by email (leads; remove true takes them off): only leads change its kinds and their rules and its boards' shared views, and another author's change is kept as a proposal to them (VAN-3179); its owner always leads. Only the space's owner or a Platform admin sets owner, leads, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
+        "The spaces you may open, or make a team space you author. A program gets a space of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a space's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a space a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the space takes writes, sister names the native space it sits under, readOnly locks any space that is not a live mirror. archive takes a team space out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team space to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. leads names a space's leads by email (leads; remove true takes them off): only leads change its kinds and their rules and its boards' shared views, and another author's change is kept as a proposal to them (VAN-3179); its owner always leads. Only the space's owner or a Platform admin sets owner, leads, mirror, cutover, sister, readOnly, and archive. area adds an area to a space or changes one (VAN-2033): area names it for what it protects, from the estate's list (Legal and Security to start); members clears people and groups for it as viewer or author (replace sets the whole list), steward names the cleared person who alone moves things out, remove takes an empty area away; with no area it lists the space's areas. Only the space's owner or a Platform admin sets areas, and being a member of the space clears nobody. areaNames sets the estate's list of area names (names), a Platform admin only. fold makes a twin restricted space (slug) an area of another space (into), named area, keeping its address, keys, and readers; split sends documents (by slug) and registries (by prefix) into another area of that space; a Platform admin applies it, and dryRun says what it would do. unmark clears the mark a refusal names, in your own session, with why.",
       inputSchema: {
-        action: z.enum(['list', 'create', 'members', 'owner', 'leads', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'owner', 'leads', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'area', 'areaNames', 'fold', 'unmark']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
         slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the space'),
         members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
-        replace: z.boolean().optional().describe('For members: true removes every other person and team grant and waiting invite'),
+        replace: z.boolean().optional().describe('For members and area: true removes every other person and team grant and waiting invite'),
+        area: z.string().min(1).max(40).optional().describe("For area: the area's name, such as Legal or Security"),
+        steward: z.string().min(1).max(254).optional().describe('For area: the person who moves things out of it, by email'),
+        names: z.array(z.string().min(1).max(40)).max(20).optional().describe("For areaNames: the estate's whole list"),
+        into: z.string().min(1).max(64).optional().describe('For fold: the space the twin becomes an area of'),
+        split: z.array(z.object({ thing: z.string().min(1).max(120).describe('A document of the twin by its slug, or a registry by its prefix'), area: z.string().min(1).max(40).describe('The area of into it goes to') }).strict()).max(500).optional().describe('For fold: what goes into another area than the one the twin becomes'),
+        dryRun: z.boolean().optional().describe('For fold: say what it would do, and change nothing'),
         owner: z.string().min(1).max(254).optional().describe('For owner: the new owner, by email'),
         leads: z.array(z.string().min(1).max(254)).max(LEADS_MAX).optional().describe('For leads: the people, by email'),
-        remove: z.boolean().optional().describe('For leads: true takes the people named off'),
+        remove: z.boolean().optional().describe('For leads: true takes the people named off. For area: true removes the area, once it is empty'),
         connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the space'),
         kind: z.string().min(1).optional().describe("For mirror: the prefix of the space's kind its tickets become"),
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
@@ -200,11 +208,24 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); once every ticket is pushed and written and no file is owed, the hub cuts it over, and with archive archives it. A push that failed for good makes the next run read every ticket again. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'leads' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; leads?: string[] | undefined; remove?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'leads' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'area' | 'areaNames' | 'fold' | 'unmark' | undefined; why?: string | undefined; area?: string | undefined; into?: string | undefined; split?: { thing: string; area: string }[] | undefined; dryRun?: boolean | undefined; steward?: string | undefined; names?: string[] | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; leads?: string[] | undefined; remove?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a space', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });
         return text(`made space ${made.slug} (${made.name}); you are its author`);
+      }
+      if (args.action === 'areaNames') return text(await setAreaNames(ctx, p, args.names ?? []));
+      if (args.action === 'area') {
+        if (!args.slug) return text('slug names the space whose areas you set', true);
+        if (!args.area) {
+          const { space, areas } = await areasSeen(ctx, p, args.slug);
+          return text(areas.length ? areas.map((a) => `${a.slug}  ${a.name}  (${a.cleared} cleared, stewarded by ${a.steward ?? 'nobody'})`).join('\n') : `${space.slug} has no areas; the names to pick from: ${(await areaNames(ctx.db, p.orgId)).join(', ')}`);
+        }
+        return text(await areaAct(ctx, p, args.slug, { name: args.area, members: args.members, replace: args.replace, steward: args.steward, remove: args.remove }));
+      }
+      if (args.action === 'fold') {
+        if (!args.slug || !args.into || !args.area) return text('fold names the twin (slug), the space it goes into (into), and the area it becomes (area)', true);
+        return text(await foldTwin(ctx, p, { twin: args.slug, into: args.into, name: args.area, split: args.split, dryRun: args.dryRun === true }));
       }
       if (args.action === 'unmark') {
         if (!args.slug) return text('slug names your restricted area', true);

@@ -693,9 +693,24 @@ export interface IndexTarget {
   an admin lets, so a hub for a whole organization does not sprawl. The
   Spaces panel offers a new team workspace to the people who may make one.
 - Grants on a workspace: viewer or author, to a person, a team, or the org.
-- Narrowing inside a workspace (VAN-2012). A folder, document, page, or
-  section can be restricted to named people and teams, among those the
-  workspace lets in; the person who sets it is always one. Everyone else
+- Narrowing retires (VAN-2033 points 8 and 10). Nothing narrows a single
+  thing to named readers any more: what few may read sits in an area of
+  its space, and `vantage_access` `restrict` and `open` answer with how to
+  make one and move the thing in. The hub's migration step moves each
+  narrowing it kept once (`packages/hub/src/access/retire.ts`): one whose
+  readers are everyone who reads its space is lifted where it stands; any
+  other goes to the area of its space that clears exactly its readers,
+  made under the next free name of the estate's list when there is none,
+  each reader at the role the space gives them and the space's owner as
+  its steward. A folder's documents and a document move whole, keeping
+  their folder path; a page or a section becomes a document of its own
+  in the area, and its old place reads as a link that only the cleared
+  can follow. The space's owner is told once what moved and where. A
+  narrowing with nowhere to go (in a person's own space, or a space whose
+  names are all taken) stays as it is and is logged, so nobody gains a
+  read. Until that read path is removed, what stays reads as before
+  (VAN-2012): a folder, document, page, or section restricted to named
+  people and teams, among those the workspace lets in. Everyone else
   finds no trace of it: lists, search, counts, the outline, embeds, the
   viewer, the text verbs, exports, publications, and the index outside the
   hub leave it out. A page kept from a reader goes with the views that show
@@ -716,8 +731,8 @@ export interface IndexTarget {
   the shapes `@ip`, `@email`, `@host`, `@secret`) in its settings; a save
   that adds a matching line is held in `held_versions`, and bundle readers
   keep the version before it until a steward passes it. `vantage_access`
-  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, restrict,
-  open, mark, unmark, set patterns, and pass.
+  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, mark,
+  unmark, set patterns, and pass.
 - Bundles (VAN-3049). A bundle shares chosen things with people outside
   their workspaces. It is a thing (VAN-3045) with a slug, a name, a
   description for people, a summary for agents, stewards, an audience
@@ -878,6 +893,45 @@ export interface IndexTarget {
   Overview, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
+- A space's areas (VAN-2033): a team or program space keeps
+  what it protects in an area named for it, never in a twin space. Its
+  owner or an org admin adds one (`vantage_workspaces` action `area`, or
+  `PUT /api/v1/workspaces/:workspace/areas/:name` with `members`,
+  `replace`, and `steward`), and names the people, teams, and sign-in
+  groups cleared for it; `GET .../areas` lists them, and `DELETE
+  .../areas/:name` takes away an empty one. The name comes from the
+  estate's list: Legal and Security to start, and an org admin sets its
+  own (`vantage_workspaces` action `areaNames`, or `PUT
+  /api/v1/area-names`). An area is a workspace of kind `area` with no
+  owner, tied to its space (`area_of`), at level `restricted`, named
+  `area_name`; its clearance is its grants, and being a member of its
+  space clears nobody. An admin's and an org reader's reach leave it out,
+  as for any restricted workspace. A cleared person sees it inside its
+  space in the Spaces panel, by its name; nobody else sees that it
+  exists, and an agent finds it only by name. It holds documents, pages,
+  records (by moving their registry in), and items of its space's kinds:
+  an item moves in or out with the work verb `area` (the area's name, or
+  false for the space), one `relocated` event, keeping its key, its
+  history, and its links. Nothing in it leaves by any way out (guest
+  link, publication, export, search index), and a run that read it is
+  marked as for a person's own area. Its steward (the person who added
+  it, until its owner names another cleared person) is the only one who
+  moves a thing out, in their own session, saying why (`why` on
+  `vantage_move` and on the verb); the audit keeps `area.out` with who
+  and why, and `area.in` for each move in. The steward clears a run's
+  mark. A part in an area shows on its parent outside by its state
+  alone, never its key or title; a goal counts such a child and never
+  names it (VAN-2035). A space keeps no restricted twin beside it: a
+  Platform admin folds one in (`vantage_workspaces` action `fold`, or
+  `POST /api/v1/workspaces/:twin/fold` with `into`, `area`, `split`, and
+  `dryRun`). The twin's row becomes the area named `area`, so its id, its
+  address, and every key, history, and link stay; the documents and
+  registries `split` names go into another area of the space first, made
+  when there is none, each document under its folder's path. Everyone the
+  twin's grants name is cleared for each area it fills, its owner
+  stewards them, and it leaves the scope tree. The old address answers
+  with the area for the cleared and with nothing for anyone else. An
+  agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes
@@ -891,7 +945,7 @@ export interface IndexTarget {
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
-  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Programs (`/map`), Agents (`/floor`),
+  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`),
   Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
   Sprout's working face while the dock is shut, and Settings and the
   person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
@@ -923,7 +977,7 @@ export interface IndexTarget {
   that opens create (not on Settings). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Goals, Programs, Sprout, and More; More
+  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More; More
   opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
   and New, and is lit on Agents, Library, and Settings.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
@@ -1647,8 +1701,9 @@ export interface IndexTarget {
     scope's published edition, the next one waiting with its problems,
     and every exception, asked ones first. Kinds of work: every kind,
     grouped by the shipped kind it ends at, with its workspace, its
-    stages, and the stages and gates it adds or drops against what it
-    builds on. Admins and org readers read the whole organization; a
+    stages, and the stages it adds, renames, or leaves out, the moves it
+    narrows, and the fields it adds against what it builds on, with how
+    many changes that is; the kind that moved furthest is listed first. Admins and org readers read the whole organization; a
     steward opens it narrowed to the scopes they lead, with no estate or
     kind layer, policy history, or deputies. `/admin/governance` and
     `/admin/organization?tab=approvals` send here. Access and Rulers
@@ -3143,8 +3198,9 @@ item, the nine verbs, the change feed, the agent's text form and action
 tool, and the work pages. Phases 11 to 13 land the rest, in the order
 VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
-- **The map** (VAN-3126). A roadmap belongs to a scope, and a person is
-  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#map` draw
+- **Orchestrate** (VAN-3126, VAN-3180). A roadmap belongs to a scope, and a person is
+  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#orchestrate`
+  (`#map`, its old name, reads the same) draw
   one timeline with a lane per program, each counting its open work.
   A person's Mine is the work they own, hold, or asked for, with their
   agents' work and what waits on them, in the workspaces they belong to
@@ -3153,10 +3209,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   alone), never its members' work elsewhere; Everything
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
-  stays 90 days behind today. A person's map is their own: Map on the
-  rail as Programs (`/map`). A space's is its Roadmap line in the
-  Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
-  kinds leave. Far out a lane is a program, its top outcomes as bars; a
+  stays 90 days behind today. A person's is their own: Orchestrate on the
+  rail (`/orchestrate`). A space's is its Orchestrate line in the
+  Spaces panel (`/w/<space>/orchestrate`), above its Boards, which its roadmap
+  kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
   milestones, agents at work, what waits on the reader, done history
   with each item's grade, and gaps are layers a reader toggles. Gaps
@@ -3461,6 +3517,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history keeps the rest. A label the kind no longer has moves the same
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused. A save
+  that takes a stage or field away is refused while a board view, a
+  list default, or a saved query names it, and the refusal names each
+  (VAN-3179 point 6); each kind of setup is one reader in
+  `packages/hub/src/setup/`, so a new kind of setup adds one file. The
+  flow page previews the items a save moves or strands and the setup it
+  breaks, and lists the kind's saved versions, any of which a person
+  puts back through the same checks. A space's unused setup (stages no
+  item entered, board views nobody opened, shared saved queries nobody
+  ran, over a window of 90 days or one it reads) is read at
+  `<space>#unused` and raises the `unused-setup` insight, whose act is a
+  clean-up proposal to the space's leads, whose changes remove board
+  views, take stages out of a kind, and stop sharing saved queries
+  (VAN-3179 point 8). When an item
+  last entered each stage is the `stage-entries` read model; a saved
+  query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
 - **Facts the hub works out.** Backlog (a state not started that an
@@ -3898,8 +3969,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a picture on the diagram canvas, with native scrolling under a bar
   pinned on top: the look switch, the filters, what waits on the reader,
   how fresh it is, and a help button with how to read the look; on a
-  page with a bar of its own (the Map), they join that bar as one row. It
-  opens on the Schedule (VAN-3166): each program's builder slots as
+  page with a bar of its own (Orchestrate), they join that bar as one row. Its
+  looks are Builders, Initiatives, and Timeline (VAN-3180). It
+  opens on Builders, the schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
   `why`, and its `until`, the item or record whose end lifts the cap by
   itself, VAN-3173, named with its title and link on a held slot; a walk-in
@@ -3921,12 +3993,32 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the goal to that lane's order, and a card or a tray line on a free slot
   opens a new order, unless the limit holds the slot (VAN-5055, VAN-3172
   point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
-  Hand out does the same with no drag, and a drag near the edge scrolls. Ranked is each program's open work as
+  Hand out does the same with no drag, and a drag near the edge scrolls.
+  Work starts at the top of its chain (VAN-5063): a part with an open
+  part of its initiative before it, dropped on a free slot, opens the
+  order sheet to start the initiative from the top, never an order for
+  the part alone. Initiatives is each program's initiatives as rows in
+  the order they run, each its standing in a word, its parts done of
+  the total, what it waits on outside, and its open parts as a line of
+  stops in run order (the part at work, the next, a part blocked
+  outside), with its agent time left and the order that carries it or
+  Order it. A row opens to what runs next, what shipped and when, and
+  what it crosses. Order it opens one order of the program's orders
+  kind that waits on the initiative; pressing a stop past the first
+  starts it from the top, one order that waits on every part up to it,
+  in order. One planner answers both for the look, the drag, Timeline's
+  sheet, and the item page. An open item with parts opens its page with
+  its run sheet (VAN-3181): its standing, parts done, the part at work
+  and its builder, the agent time left, what shipped and when, the
+  parts to run in order with Start here on each after the first, what
+  it crosses, and Order it or the order that carries it. `GET
+  /schedule?item=<key>` reads it, with that item as an initiative of
+  its own. Ranked, on a work kind's Work tab, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers
   it for a kind or a space; the page redraws when an item or a run moves,
-  and an export draws the Schedule and Ranked as pictures too. Its third
+  and an export draws Builders and Ranked as pictures too, and Initiatives as the timeline. Its third
   look is
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
@@ -3940,7 +4032,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws the same surface as three of its views,
-  Schedule, Ranked, and Timeline, beside Focus, List, and Table, so a
+  Builders, Initiatives, and Timeline, beside Focus, List, and Table, so a
   kind reads the same everywhere and no second page shows the same items
   (VAN-3168). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
@@ -4915,8 +5007,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
   engine drawing the same rows: Focus, List, Board, Table, and Tree on
-  the server, and Schedule, Ranked, and Timeline from the roadmap
-  surface. A roadmap kind shows Schedule, Ranked, and Timeline beside
+  the server, and Builders, Initiatives, Ranked, and Timeline from the roadmap
+  surface. A roadmap kind shows Builders, Initiatives, and Timeline beside
   Focus, List, and Table, and no board (VAN-3125, VAN-3168). A work kind
   keeps its Board, and its backlog is the same Ranked view, its own
   items in the program's one order, dragged to rank. Picking several

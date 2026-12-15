@@ -1,23 +1,27 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { testApp, SAMPLE_YAML, headVersionOf } from './testing.ts';
+import { SAMPLE_YAML, headVersionOf, world, type TestApp } from './testing.ts';
 import { createWorker } from './worker/loop.ts';
 import { channelName } from './db/db.ts';
 import { DOC_CHANNEL_PREFIX } from './worker/artifacts.ts';
 import type { BoxReactions } from './reactions.ts';
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
   await createWorker(t.ctx).drain();
   const id = (created.body['document'] as { id: string }).id;
-  return { t, me, ws, id, base: `/api/v1/documents/${id}` };
+  return { me, ws, id, base: `/api/v1/documents/${id}` };
+});
+
+async function seeded() {
+  const t = await shop();
+  return { t, ...t.made };
 }
 
-const list = async (t: Awaited<ReturnType<typeof testApp>>, path: string, headers: Record<string, string>): Promise<BoxReactions[]> => (await t.json(path, { headers })).body['reactions'] as BoxReactions[];
+const list = async (t: TestApp, path: string, headers: Record<string, string>): Promise<BoxReactions[]> => (await t.json(path, { headers })).body['reactions'] as BoxReactions[];
 
 describe('reactions', () => {
   test('one of each kind per person per box, toggled, counted with who, and mine', async () => {

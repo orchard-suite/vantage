@@ -95,7 +95,10 @@ describe('a person’s map', () => {
   test('is their own: another person’s map is refused, and an admin’s Mine reads only the spaces they belong to', async () => {
     const { t, ada, bob, personal } = await seeded();
     await expect(mapOf(t.ctx, bob.principal, personal, { mode: 'mine' })).rejects.toThrow();
-    expect((await t.app.request(`/w/${personal}/map`, { headers: bob.headers })).status).toBe(404);
+    expect((await t.app.request(`/w/${personal}/orchestrate`, { headers: bob.headers })).status).toBe(404);
+    // An old Map link opens Orchestrate, keeping what it asked for.
+    const old = await t.app.request('/map?mode=everything', { headers: ada.headers });
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/orchestrate?mode=everything']);
     const cy = await t.bearer('cy', { admin: true });
     await put(t.ctx, ada.principal, { kind: 'SHW', title: 'Check the cranes', owner: 'cy@example.com' }, 'c1');
     const own = await personalOf(t, cy);

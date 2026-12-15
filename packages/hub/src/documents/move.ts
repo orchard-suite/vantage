@@ -33,7 +33,7 @@ import { JOURNAL } from '../journal/store.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
-import { mayGo, type Leaving } from '../areas/area.ts';
+import { auditExit, mayGo, type AreaExit, type Leaving } from '../areas/area.ts';
 import { relinkMoved, type Relinked } from './relink.ts';
 
 export interface MoveActor {
@@ -45,6 +45,8 @@ export interface MoveActor {
   readonly inSession: boolean;
   /** A move inside a reorganization writes no audit entry of its own: the act writes one for all its moves (VAN-3045). */
   readonly quiet?: boolean;
+  /** Why a thing leaves an area: its steward says so, and the audit keeps it (VAN-2033 point 7). */
+  readonly why?: string | undefined;
 }
 
 export interface MoveTarget {
@@ -64,10 +66,11 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a space's journal; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
+  let exit: AreaExit | undefined;
   if (across) {
     // A thing goes only into a workspace at its level or higher (VAN-2015): its level is the one it leaves.
-    const from = await maybe<Leaving>(ctx.db, 'select slug, level, area_of, owner_user_id from workspaces where id = $1', [document.workspace_id]);
-    if (from) mayGo(actor, document.slug, from, to);
+    const from = await maybe<Leaving>(ctx.db, 'select id, slug, level, area_of, owner_user_id, steward_user_id from workspaces where id = $1', [document.workspace_id]);
+    if (from) exit = mayGo(actor, document.slug, from, to);
   }
   const head = across ? await headVersion(ctx.db, document) : undefined;
   // A workspace icon is named as pack/name; the head's text says which ones it uses.
@@ -94,6 +97,9 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     );
     await tx.query('update publications set workspace_id = $2 where document_id = $1', [document.id, to.id]);
     await tx.query('update revisions set workspace_id = $2 where document_id = $1 and workspace_id is not null', [document.id, to.id]);
+    // A kind's items go with it, so one kept in an area of its space would leave the area: its steward moves each back to the space first (VAN-2033).
+    const kept = across ? await tx.query<{ key: string; area: string }>("select i.key, w.slug as area from item_rows i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where k.document_id = $1 and w.kind = 'area' and i.workspace_id <> $2 order by i.key", [document.id, document.workspace_id]) : [];
+    if (kept.length) throw badRequest(`${document.slug} defines a kind whose items ${kept.map((k) => `${k.key} (in ${k.area})`).join(', ')} sit in an area, and a kind's items go where it goes: the area's steward brings each back to the space first (vantage_item area false, with why)`);
     const kinds = await tx.query<{ id: string; series_id: string | null }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id, series_id', [document.id, to.id]);
     const items = kinds.length ? await tx.query<{ key: string }>('update item_rows set workspace_id = $2 where kind_id = any($1::text[]) returning key', [kinds.map((k) => k.id), to.id]) : [];
     // A kind that keeps numbers of its own takes them along; any other gives its items to the code of the space it goes to, and each old key still finds its item (VAN-3144).
@@ -113,6 +119,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
     if (!actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
     if (across && !actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });
+    await auditExit(tx, ctx.log, actor, exit, to.slug);
     return rows[0]!;
   });
   // Live data comes from the workspace's connectors, so only a new workspace draws it again.

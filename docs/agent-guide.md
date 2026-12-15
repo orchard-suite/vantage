@@ -1313,16 +1313,16 @@ A type's items, live, for people (VAN-3036, VAN-3166). The view holds no
 item: each time it is read, the hub answers the items the reader may see.
 On screen a roadmap is a page of its own, not a picture on the diagram
 canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
-the look switch (Schedule, Ranked, Timeline), the filters (a program, and
+the look switch (Builders, Initiatives, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The same surface is
-three views of a roadmap type's Work tab, Schedule, Ranked, and Timeline,
-beside Focus, List, and Table, narrowed by the tab's filters; there the
+three views of a roadmap type's Work tab, Builders, Initiatives, and
+Timeline, beside Focus, List, and Table, narrowed by the tab's filters; there the
 tab switches the look, and a person picks items for the tab's acts on
 many from any of the three. A work type's Work tab has Ranked in place
 of a backlog: its own items in the program's lineup, dragged to rank.
-The surface is also a space's or a person's Map. On Schedule and Ranked, the bar's two status dots, Waiting on you and Stuck, count every gate that
+The surface is also a space's or a person's Orchestrate page (VAN-3180). On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
 act, and Nudge tells a stuck builder to say where it stands. Each
@@ -1330,7 +1330,7 @@ program holds only the items whose scope falls in it. Tapping an item opens a sh
 rank, time, waits, when it likely ends, its parts, its proof, its
 forecast, and a link to its page. Its looks:
 
-- `schedule` (the default): each program's builder slots as lanes, from
+- `schedule`, called Builders (the default): each program's builder slots as lanes, from
   its start limit and the freeze (`cap` and `why` in steering). Free
   slots count room to start work, never builders that finished: the
   limit less the builders at work, one held slot at the limit (it says
@@ -1357,12 +1357,38 @@ forecast, and a link to its page. Its looks:
   order or a walk-in, it moves the item to that lane's order; a card or a
   line from the tray onto a free slot opens a new order that waits on it
   (a card leaves the order it was on), unless the limit holds the slot. A
-  card at work stays where it is. An order needs no drag: a click on a free slot picks a
+  part with an open part of its initiative before it never starts alone
+  (VAN-5063): dropped on a free slot it opens the order sheet to start
+  its initiative from the top, and writes nothing until the person opens
+  the order. A card at work stays where it is. An order needs no drag: a click on a free slot picks a
   line, and a line's Hand out sends it to the program's next free slot.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
-- `ranked`: each program's open work as one list in its order, grouped by
+- `initiatives`: each program's initiatives, its open top items, as
+  rows in the order they run (VAN-3180). A row names the initiative, its
+  standing in a word (Moving, Paused, Blocked, Not started),
+  where Moving means a builder or a person is on a part or on the
+  initiative itself, and the item's own page says the same word; then
+  its parts done of the total and a meter of what shipped, and the work
+  outside it that it waits on. Then its open parts as a line of stops in
+  the order they run: the part at work filled, the next one ringed, a
+  part that waits outside red. Each program's stops share one step, so a
+  longer line means more left to do. The row ends with the agent time
+  left, likely and late, and the order that carries it, or Order it.
+  Pressing the title opens the row: what runs next in order, what
+  shipped and when, and the work it crosses. Order it opens the order
+  sheet: the parts in the order they run, their agent time, and their
+  waits outside, then Open the order, which opens one order of the
+  program's orders type that waits on the initiative (VAN-5063).
+  Pressing a stop past the first opens the same sheet to start from the
+  top: one order that waits on every part up to it, in order. Neither
+  offers itself when the reader may not steer, the program has no
+  orders type, an order already carries the initiative, or every part is
+  at work or on an order already. Timeline's sheet on a top item holds
+  the same Order it.
+- `ranked`: a work type's own Work tab, in place of a backlog, not
+  Orchestrate: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits
   on, how many it frees, and when it likely starts. Rails at the left join
   an item to what it waits on, red where it is ranked ahead of it.
@@ -1417,7 +1443,7 @@ cache"). Fill it when you write the item.
     kind: roadmap
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
-    look: schedule    # where it opens: schedule (default), ranked, timeline, path, or flow
+    look: schedule    # where it opens: schedule (default), initiatives, ranked, timeline, path, or flow
     toward: PLAN-30   # with look: path, the initiative to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
@@ -1432,10 +1458,20 @@ or Visio file leaves it out, and so does a scheduled publication, which
 has no reader. The CLI draws one from a file of items as the hub answers
 them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
 filters): `vantage render plan.yaml --view plan --items items.json --look
-path`. The Schedule and Ranked draw the builders' schedule as the hub
+path`. Builders and Ranked draw the builders' schedule as the hub
 answers it (`GET /api/v1/schedule?kind=<space>:<kind>`, or `?space=<space>`
 for every program the space serves): `--schedule schedule.json`; with
-none they draw the timeline.
+none they draw the timeline, and an export of Initiatives draws the
+timeline too. `?item=<key>` reads the program of the item's type with
+that item as an initiative of its own, even a part of a larger one.
+
+An open item with parts opens its page with its run sheet (VAN-3181),
+read that way: how it stands in a word, its parts done of the total, the
+part at work and its builder, the agent time left, what shipped and
+when, the parts still to run in order, and the work it crosses. It holds
+Order it, or names the order that carries it, and each part after the
+first offers Start here, which starts the initiative from the top up to
+that part.
 
 ### Goals view
 
@@ -1806,11 +1842,12 @@ mention. An item "waits on nobody" when it is in no one's Inbox.
 
 What a person owns, holds, or asked for, and what is coming.
 
-#### Programs {#word-programs}
+#### Orchestrate {#word-orchestrate}
 
-The page with every program's roadmap on one timeline.
+The page with every program's roadmap, where a person runs the work:
+its builders, its initiatives in order, and its timeline.
 
-- **In files:** `/map`
+- **In files:** `/orchestrate`, `#orchestrate`, `/map`
 
 #### Agents {#word-agents}
 
@@ -2031,6 +2068,10 @@ document in it at once, as a save would check it, and answers each one
 that fails with its errors: a broken link, a box that names nothing. A
 large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
+
+A space with kinds also reads `<space>#unused`: its stages,
+board views, and shared saved queries nobody used in 90 days
+(guide#unused-setup).
 
 Climb, and stop as soon as you can act:
 
@@ -3175,6 +3216,64 @@ views: []
   type built on another moves with its base's map unless it names its
   own. A type whose items already hold a label it lacks clears them the
   same way, with its next save.
+- A save that takes a stage or a field away is refused while setup
+  names it (VAN-3179 point 6): a board view whose columns no longer fit
+  or whose swimlanes, cards, or query name it; a list default that groups
+  or lays lanes by it; a saved query that names the kind and it, or one
+  shared in the kind's space that names it with no kind when no other
+  kind there keeps it. The refusal names each piece, with its link and
+  why it breaks, and `details.breaks` lists them. Change the piece first,
+  or keep what it names. A base's save is refused the same way for each
+  kind built on it.
+- The flow page shows what a save would touch as the person edits, before
+  they save: the items a restate map moves and where, the items a removed
+  stage would strand, and the setup it would break. Save stays off while
+  anything is stranded or broken. `POST /api/v1/kinds/<kind>/flow/preview`
+  answers the same, as `impact`.
+- Any saved version of a kind can be put back. The flow page lists the
+  kind's document's newest saved versions, and Put back saves the one
+  picked as the newest version; the one in use stays in the history. It
+  passes the same checks a save does, so a version that would strand
+  items or break setup is refused. An agent sends `POST
+  /api/v1/documents/<id>/restore` with `{"version", "expectedVersion"}`;
+  `vantage_history` (through `vantage_tool`) lists the versions.
+
+### Unused setup
+
+A space's setup is what its people built to see and move their work:
+its kinds' stages, its board views, its list defaults, and the saved
+queries shared in it. A space shows the pieces nobody used over a
+window, 90 days unless it asks for another (VAN-3179 point 8):
+
+- a stage no item entered in the window and none stands in now, on a
+  kind older than the window that draws its own flow. A parked stage and
+  a stage a binding base keeps are never offered;
+- a board view nobody opened in the window;
+- a saved query shared in the space that nobody ran in the window.
+
+`vantage_read <space>#unused` lists them, each with when it was last
+used and where it opens; `<space>#unused:<days>` reads another window,
+up to 730 days. The outline of a space with kinds names the part.
+
+The hub raises one `unused-setup` insight for each space that has any,
+in the insight kind that serves the space's scope. It is the program's
+agent's to act on: propose the clean-up to the space's leads as one
+proposal in the space's Proposals list, owned by the space's owner and
+linked `came-from` the insight, and leave the insight to end itself. Each piece is one change
+(guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
+remove: true }`; a shared saved query is `{ do: query, space, query,
+unshare: true }`; stages are one `kind` change, the kind's document
+without them, written on its version now. A lead accepts or declines
+each change. Never take a piece away yourself: a stage, a view, or a
+query a team keeps for a season is theirs to keep, and the leads say
+so by declining. Once every piece is used or gone, the hub ends the
+card.
+
+The Records and standards room's Kinds tab shows how far each kind
+moved from what it builds on: one change for each stage it adds,
+renames, or leaves out, each move it narrows, and each field it adds.
+Each group lists the kind that moved furthest first, since a fix to the
+base reaches it least.
 
 ### Keys: a space's code
 
@@ -5529,6 +5628,7 @@ policy.
     - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
     - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
+    - { id: c11, do: query, space: shop, query: old-open, unshare: true }
   ```
   ````
 
@@ -5549,7 +5649,10 @@ policy.
   each as its events naming the proposal. `kind` (`space`, `document`,
   `base`: the version it was written on or null for a new one, and the
   whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
-  `remove: true`) change a space's setup, which only its leads do
+  `remove: true`), and `query` (`space`, `query`: a saved query's
+  slug, and `unshare: true`, so the space stops sharing it and its
+  owner keeps it as their own) change a space's setup, which only its
+  leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
   own change.
@@ -7741,6 +7844,35 @@ the Inbox's free to start, and an order's check (VAN-5055).
   holds back what is skipped. An order starts its items in this lineup,
   so a move on the roadmap changes what it starts next.
 
+#### The path to an item {#the-path}
+
+Asked what stands before an item, what has to happen to get it done, or
+when it will be done, read `<KEY>#path` first and answer from it, in its
+order (VAN-3182). A forecast date alone never answers it. The path reads
+the lineup above across every program on the hub:
+
+- **Person steps first.** A line that runs nothing yet waits for its
+  owner to hand it out. A question waits on its answer, a proposed record on
+  its ruling, an item at an approval on that approval, and a held item on
+  the person who holds it. No lane they stand in moves until each is done.
+- **Lanes, side by side.** Each lane is one line of the lineup: an
+  initiative and its parts, or work under no initiative. A lane takes its
+  steps in the lineup, as many at once as its start limit, its started
+  items first. An item ahead that the lineup passes over now (held,
+  blocked, or asked) does not stand before it, and is named.
+- **Waits followed to their end.** Every open item it waits on is a step,
+  in the lane that holds it, with what stands before it there. A ticket or
+  run outside the hub is named with no known end.
+- **Time.** Each step is timed by its size as the Schedule measures it
+  (`<KIND>#sizes`), in agent time once the lanes move: when the item is done,
+  likely and late, the total work, the longest chain, and each step with
+  no size.
+- **The fast path.** Past the person steps, the acts that would start a
+  step sooner: place it first in its line, past the steps ahead of it.
+  The path takes none; each is the owner's, through their chief of staff.
+
+The item page shows the same path under its forecast.
+
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its
 work as a tree, every type it defines, the items at the top with their parts, the
@@ -7943,8 +8075,9 @@ document.
   whether or not the box still exists.
 - People see a type's items on its document as a roadmap (see Roadmap
   view), and on the space's Work tab,
-  `/w/<workspace>?tab=work&kind=PLAN`, as the same Schedule, Ranked, and
-  Timeline (`&view=schedule`, `ranked`, `timeline`), or a list.
+  `/w/<workspace>?tab=work&kind=PLAN`, as the same Builders, Initiatives,
+  and Timeline (`&view=schedule`, `initiatives`, `timeline`), or a list;
+  a work type's tab has Ranked (`&view=ranked`).
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: next`, and its order inside the horizon with `place`.
@@ -8107,19 +8240,19 @@ and the broker carries it as `vantage.item.woke`.
   same listener holds the machine's line to the hub, and a chat its
   person starts on that machine in Sprout runs there.
 
-### The map
+### Orchestrate
 
-A roadmap belongs to a scope, and a person is a scope (VAN-3126). The
-map is one timeline with a lane per program: an item falls in the
+A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its
+page, Orchestrate (VAN-3180), is one timeline with a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
 space's), else the program its space serves, else its
 space. It has two modes:
 
-- **Mine**, a person's own map: the work they own, hold, or asked for,
+- **Mine**, a person's own: the work they own, hold, or asked for,
   what their agents work now or hold to resume, and what waits on them
   to act. It reads only the spaces they belong to: an admin's reach
   over every space is never their plan.
-- **Ours**, a team or program space's map: all the work that serves the
+- **Ours**, a team or program space's: all the work that serves the
   space, at every level: everything under its owner scope (else the
   space alone). Its members' work elsewhere, their own spaces and other
   programs, is theirs, never the space's.
@@ -8133,29 +8266,30 @@ Both keep finished work for 90 days behind today. Each lane counts the
 open items of any type it holds, so a lane with work and no initiative over
 it is a gap to raise. Read it as text:
 
-- `<workspace>#map`: Mine, or Ours.
-- `<workspace>#map:everything`: Everything.
-- `<workspace>#map:everything:<lane>`: one lane opened, at every level;
-  `#map:<lane>` opens one of Mine. A lane is its program scope's id (the
-  one `program/<scope>` reads), or `space:<slug>`, as the map names it.
+- `<workspace>#orchestrate`: Mine, or Ours.
+- `<workspace>#orchestrate:everything`: Everything.
+- `<workspace>#orchestrate:everything:<lane>`: one lane opened, at every
+  level; `#orchestrate:<lane>` opens one of Mine. A lane is its program
+  scope's id (the one `program/<scope>` reads), or `space:<slug>`, as the
+  page names it. `#map`, its old name, reads the same.
 
 Open work comes first in each lane and finished work after it. Past 400
-items the map draws open work first, so the cap leaves out finished work
+items it draws open work first, so the cap leaves out finished work
 before it leaves out open work, and it says how many it left out.
 
-A personal space's map is its person's own; nobody else reads it.
+A personal space's Orchestrate is its person's own; nobody else reads it.
 `GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-The Map gives the timeline the whole frame: one thin bar above names
+Orchestrate gives the timeline the whole frame: one thin bar above names
 it and switches its mode, and one thin bar below holds the navigator,
-Not dated, Gaps, and Layers. On the hub a person's map is Programs on the rail, at
-`/map`; a space's is its Roadmap line in the Spaces panel, at
-`/w/<space>/map`, and a space's roadmap types leave its Boards for that
-line. Far out each lane is a place (`byPlace` in the answer), its top
+Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
+rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces
+panel, at `/w/<space>/orchestrate`, and a space's roadmap types leave its
+Boards for that line. An old `/map` address opens the same page. Far out each lane is a place (`byPlace` in the answer), its top
 items as bars; a lane opens to its initiatives, and an initiative to its path.
-Link a person to `/map?mode=everything&lane=<lane>` to open one lane.
+Link a person to `/orchestrate?mode=everything&lane=<lane>` to open one lane.
 
 The timeline draws layers over its bars, each one a reader turns on or
 off under Layers, kept in their browser: wait lines, milestones, agents
@@ -8175,7 +8309,7 @@ plan's own are the answer's `gaps`, each with a `kind`, a `key`, and
 says what it means for the code, and that no item links), `quiet-program`
 (a lane with open work and no change in 14 days), and `goal-unmoved` (an
 open goal no open work moves, by `toward` or as a part). They are listed
-under Gaps, a menu in the bar below the lanes, and in the map's text after its lanes. An item's facts
+under Gaps, a menu in the bar below the lanes, and in the page's text after its lanes. An item's facts
 (`stale`, `quiet`, `blocked`, `unproven`) read in `facts`, the same as
 the facts a query filters on. File the work a gap names, or link it, and
 the gap goes.
@@ -8239,7 +8373,8 @@ anyone for an estimate.
   with its last part. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
-  says its lane and what it waits on.
+  says its lane and what it waits on. Every step before it, across
+  programs, in the order they run, is its path (guide#the-path).
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
@@ -8351,6 +8486,10 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
+  - `unused-setup`: a space has stages, board views, or shared saved
+    queries nobody used in 90 days; its act is a clean-up proposal to
+    the space's leads (guide#unused-setup). It ends on its own once
+    each piece is used or gone.
   - Roadmap health (VAN-3067), on every type with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
@@ -9317,7 +9456,7 @@ admin to take it, from the person's page.
 
 A Platform admin's and an org reader's wider reach opens a place a read
 names: a space, a scope, a type, or an item by key (VAN-3132). A read
-that names none (a query across the hub, the Map, the Inbox, the Floor)
+that names none (a query across the hub, Orchestrate, the Inbox, the Floor)
 holds their own work, as anyone's: their own spaces, their teams', the
 organization's, and the items that name them. To read work in a space
 they do not belong to, name the space.
@@ -9524,6 +9663,34 @@ team's own scope (VAN-3075).
   the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
   area, and `why`. Nothing waits on them in the app: ask them, and run
   it when they agree; never try another way around it.
+- **A space's areas** keep what a team or program space protects:
+  Legal, Security, or a name the estate's list holds
+  (`vantage_workspaces` action `area`, `slug` the space, `area` the
+  name, with `members`, `replace`, `steward`, or `remove`; with no
+  `area`, it lists the areas you may see). Only the space's owner or an
+  org admin adds one and clears people for it; being in the space clears
+  nobody. A thing goes in by its usual move: `vantage_move` a document or
+  a registry to the area's slug (`<space>-legal`), or an item with the
+  work verb `area` (`{"item": "SW-12", "area": "Legal"}`), keeping its
+  key. Only the area's steward moves a thing out, in their own session,
+  with `why` (the move's `message`, or the verb's `why`); `"area":
+  false` brings an item back to its space. A run that reads an area is
+  marked as above, and the steward clears it. Outside the area, a part
+  in it shows on its parent by its state alone.
+  Nothing narrows a single thing to named readers: a document, a page,
+  or a section few may read goes into an area (a page or a section as a
+  document of its own, linked from where it stood). `vantage_access`
+  `restrict` and `open` only say so. To keep a thing out of every bundle,
+  mark it sensitive.
+- **A twin restricted space folds into its space**, never kept beside
+  it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
+  space, `area` the area it becomes (Legal), and `split` for what goes
+  into another area (`[{"thing": "contracts", "area": "Security"}]`, a
+  document by its slug or a registry by its prefix). Run it with
+  `dryRun: true` and show your person what it says: a Platform admin
+  applies it. Every key and link stays, the twin's readers are cleared,
+  and its old address opens the area. What was never secret, the
+  steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,
