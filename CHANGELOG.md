@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.85.0](https://github.com/orchard-suite/vantage/compare/v6.84.0...v6.85.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run a fired job as a conversation ([3f8eba3](https://github.com/orchard-suite/vantage/commit/3f8eba3f787ae33d1e05c23209b53c29b6cca26f))
+
+### Bug Fixes
+
+* **vantage:** break the order check's import loop ([c7a5c67](https://github.com/orchard-suite/vantage/commit/c7a5c674b6d3c7c1be801a443622581ec111a4c6))
+
 ## [6.84.0](https://github.com/orchard-suite/vantage/compare/v6.83.1...v6.84.0) (2026-12-15)
 
 ### Features
