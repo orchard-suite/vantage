@@ -6513,14 +6513,16 @@ it.
   open, `Next:` never says nothing starts: it names the items the order
   waits on to ship. In that turn, read the order and its items, act
   on what is yours (on a machine, open the worker for the item that
-  is next), and tell the person in a few lines, in that order, what
+  is next, unless the news says it starts on a machine of the person's:
+  then the hub started it), and tell the person in a few lines, in that order, what
   shipped, what is next, and what waits on them.
 - An order a person writes in a browser for their machine wakes the
   conversation they named there for the program (ORC-1025): when they say
   a conversation stands for a program, it names itself with
   `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
-  another replaces it. That conversation's woken turn opens the worker,
-  as for an order it wrote. Start on an item's page runs the item itself,
+  another replaces it. Where the hub cannot start the item on a machine
+  the person named as a host, that conversation's woken turn opens the
+  worker, as for an order it wrote. Start on an item's page runs the item itself,
   as a conversation (see Agent templates), never as an order.
 - A person changes an order in words: you edit its items or links. They
   stop it with the `stop` move and a note.
@@ -8947,8 +8949,13 @@ Only this step differs by where you run.
   item to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
   Its runtime starts a run, starts a stopped one again when the order's
   check asks, and closes its own runs.
-- **The person's own machine** (a desktop client such as Claude Code or
-  T3 Code): delegate the item to their agents
+- **The person's own machine, named as a host** (`vantage host on`): the
+  hub starts each item there itself, as a conversation in the agent app
+  the machine has, and starts a stopped one again (ORC-0077 point 14).
+  Open nothing: write the order, and its news says where each item
+  started.
+- **The person's own machine, named as no host** (a desktop client such
+  as Claude Code or T3 Code): delegate the item to their agents
   (`{"item": "<KEY>", "delegate": true}`), then open one new session with
   the client's own tool, in the program's folder, with this as its whole
   prompt:
@@ -8960,8 +8967,8 @@ Only this step differs by where you run.
   ```
 
   Two sessions in one repository each get their own worktree. A machine
-  resumes only its own sessions, and the hub never starts one there
-  (ORC-1021). So when the hub wakes this conversation because an item on
+  named as no host resumes only its own sessions, and the hub never
+  starts one there (ORC-1021). So when the hub wakes this conversation because an item on
   this machine is next or its run stopped, write to the session that held
   it with the client's own tool: `Pick <KEY> (<title>) up where you
   stopped.` Open a new session only for an item nobody held, or when that

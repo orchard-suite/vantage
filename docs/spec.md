@@ -3860,8 +3860,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's
-  machine must be opened or woken, which only that conversation can do;
-  it appends one `told` event and wakes the conversation that wrote the
+  machine must be opened or woken and the hub cannot start it itself.
+  The hub starts the next goal itself, on the host it belongs to, so no
+  conversation has to stay open to open a worker (ORC-0077 point 14): a
+  goal on a template is delegated to it, and a goal on the person's
+  machine is delegated to their agents and its conversation started on a
+  machine they named as a host (`vantage host on`), the one the order was
+  written on, else the first they named. Only where they named none does
+  the conversation that wrote the order open the worker. A speaking pass
+  appends one `told` event and wakes the conversation that wrote the
   order: a Sprout conversation takes it as a message from
   the hub (the person's conversation of the day once that one rolled into
   history), and a session on a machine gets a `woke` event its listener
