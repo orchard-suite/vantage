@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.75.2](https://github.com/orchard-suite/vantage/compare/v6.75.1...v6.75.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** only a person's own home sets up ([ec34169](https://github.com/orchard-suite/vantage/commit/ec3416978c2fa9cbe41f273e63dc351eb6dade4f))
+
 ## [6.75.1](https://github.com/orchard-suite/vantage/compare/v6.75.0...v6.75.1) (2026-12-15)
 
 ### Bug Fixes
