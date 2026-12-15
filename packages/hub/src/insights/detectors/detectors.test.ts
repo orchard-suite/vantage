@@ -14,15 +14,16 @@ import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
 import { estimateHigh } from './estimate-high.ts';
+import { unusedSetup } from './unused-setup.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(22);
+    expect(DETECTORS.length).toBe(23);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -173,4 +174,18 @@ describe('detectors', () => {
     expect(await fingerprint('estimate-high', found[0]!)).toBe(await fingerprint('estimate-high', estimateHigh.detect(facts({ estimates: [fit('SW', 9, 2.9)] }))[0]!));
     expect(estimateHigh.detect(facts({ estimates: [fit('SW', 6, 4.5)] }))[0]!.severity).toBe('medium');
   });
+
+  test('unused-setup: one finding per space, and the same pieces in another order never raise a second one', async () => {
+    const lines = [
+      { what: 'board view', name: 'Flow', href: '/w/shop?kind=SHOP&view=board&bv=flow', remove: { boardView: 'flow', place: 'shop/shop-work' } },
+      { what: 'stage', name: 'In review in Shop work', href: '/w/shop/flow/shop-work', kind: 'shop/shop-work', last: '2026-08-01', remove: { stage: 'review', kind: 'shop/shop-work' } },
+    ];
+    const found = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines }] }));
+    expect(found.map((f) => [f.subject, f.evidence.length])).toEqual([['shop#unused', 2]]);
+    const again = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: [...lines].reverse() }] }));
+    expect(await fingerprint('unused-setup', again[0]!)).toBe(await fingerprint('unused-setup', found[0]!));
+    const fewer = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: lines.slice(1) }] }));
+    expect(await fingerprint('unused-setup', fewer[0]!)).not.toBe(await fingerprint('unused-setup', found[0]!));
+  });
+
 });

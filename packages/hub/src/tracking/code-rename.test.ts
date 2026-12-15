@@ -1,6 +1,6 @@
 /** A space's key code is renamed, and every key an item held still finds it (VAN-3144). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { linksFor } from '../text/links.ts';
 import { findItem } from './access.ts';
@@ -9,16 +9,10 @@ import { compileQuery } from './query-compile.ts';
 import { reachOf } from './access.ts';
 import { put } from './write.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KIND = 'title: Shop work\nkind: { name: Shop work, base: work-item }\nviews: []\n';
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const send = (who: typeof ada, method: string, path: string, body: unknown) => t.json(path, { method, headers: who.headers, body: JSON.stringify(body) });
@@ -26,13 +20,20 @@ async function world() {
   expect((await send(ada, 'POST', '/api/v1/workspaces/shop/documents', { yaml: KIND })).status).toBe(201);
   const first = await put(t.ctx, ada.principal, { kind: 'shop/shop-work', title: 'Stock the shelves' }, 'p1');
   const second = await put(t.ctx, ada.principal, { kind: 'shop/shop-work', title: 'Price the stock' }, 'p2');
+  return { ada, bob, first, second };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, first, second } = t.made;
+  const send = (who: typeof ada, method: string, path: string, body: unknown) => t.json(path, { method, headers: who.headers, body: JSON.stringify(body) });
   const rename = (who: typeof ada, space: string, code: string) => send(who, 'PUT', `/api/v1/workspaces/${space}/code`, { code });
   return { t, ada, bob, send, rename, first: first.key, second: second.key };
 }
 
 describe("a space's key code", () => {
   test('its owner renames it: every key follows, and an old key still opens the same item', async () => {
-    const { t, ada, rename, first, second } = await world();
+    const { t, ada, rename, first, second } = await seeded();
     expect([first, second]).toEqual(['SHOP-1', 'SHOP-2']);
     const done = await rename(ada, 'shop', 'store');
     expect(done.status).toBe(200);
@@ -53,7 +54,7 @@ describe("a space's key code", () => {
   });
 
   test('the hub refuses a code other work, a registry, or a retired code holds, and a code that is not one', async () => {
-    const { t, ada, bob, send, rename } = await world();
+    const { t, ada, bob, send, rename } = await seeded();
     expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
     expect((await send(ada, 'POST', '/api/v1/workspaces/depot/documents', { yaml: KIND.replace(/Shop work/g, 'Depot work') })).status).toBe(201);
     expect((await put(t.ctx, ada.principal, { kind: 'depot/depot-work', title: 'Sweep the floor' }, 'd1')).key).toBe('DEPO-1');
@@ -78,7 +79,7 @@ describe("a space's key code", () => {
   });
 
   test('a retired code that named no item is free, and one that did is taken again only when the caller says so', async () => {
-    const { t, ada, send, rename } = await world();
+    const { t, ada, send, rename } = await seeded();
     // Depot takes DEPO and gives it up before it files anything: no key ever carried it.
     expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
     expect((await rename(ada, 'depot', 'YARD')).status).toBe(200);
@@ -103,7 +104,7 @@ describe("a space's key code", () => {
   });
 
   test('the code names no place: a read of it is refused with the kinds that hold the work and the query across them', async () => {
-    const { t, ada, bob } = await world();
+    const { t, ada, bob } = await seeded();
     const refusal = 'SHOP is the key code of the space shop, not a place: its work is in shop/work/shop-work; vantage_outline "?workspace: shop state: open" names its open items across them (guide#keys-a-spaces-code)';
     const mine = await agent(t, ada.headers);
     const refused = (run: Promise<string>): Promise<string> => run.then(() => 'answered', (e: Error) => e.message);
@@ -116,7 +117,7 @@ describe("a space's key code", () => {
   });
 
   test("a space with a registry grows its registry's prefix plus W for its work", async () => {
-    const { t, ada, send } = await world();
+    const { t, ada, send } = await seeded();
     expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Mill' })).status).toBe(201);
     expect((await send(ada, 'POST', '/api/v1/workspaces/mill/registries', { prefix: 'GRAIN', name: 'Rules' })).status).toBe(201);
     expect((await send(ada, 'POST', '/api/v1/workspaces/mill/documents', { yaml: KIND.replace(/Shop work/g, 'Mill work') })).status).toBe(201);
@@ -124,7 +125,7 @@ describe("a space's key code", () => {
   });
 
   test('an item becomes another kind of its space and keeps its key', async () => {
-    const { t, ada, send, first } = await world();
+    const { t, ada, send, first } = await seeded();
     const plan = 'title: Shop plan\nkind: { name: Shop plan, base: roadmap-item, parts: [shop/shop-work] }\nviews: []\n';
     expect((await send(ada, 'POST', '/api/v1/workspaces/shop/documents', { yaml: plan })).status).toBe(201);
     const hub = await agent(t, ada.headers);
@@ -144,7 +145,7 @@ describe("a space's key code", () => {
   });
 
   test('a saved query, a link in text, and a search that name an old key still find its item', async () => {
-    const { t, ada, rename } = await world();
+    const { t, ada, rename } = await seeded();
     const hub = await agent(t, ada.headers);
     await hub.call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes on SHOP-2\nviews:\n  - { id: n, kind: doc, title: Notes, file: pages/notes.md }\n' }, { address: 'shop/notes/pages/notes.md', text: '# Notes\n\nSee SHOP-2 before the doors open.\n' }] });
     expect((await rename(ada, 'shop', 'STORE')).status).toBe(200);

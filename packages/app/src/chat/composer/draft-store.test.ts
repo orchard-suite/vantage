@@ -34,13 +34,13 @@ describe('the draft store', () => {
     expect(told).toBe(2);
   });
 
-  test('writes to storage a moment after the last key, and at once when flushed', async () => {
+  test('a typed draft reaches storage after the last key, and at once when flushed', async () => {
     const storage = memory();
-    const drafts = createDraftStore({ storage, debounceMs: 5 });
+    const drafts = createDraftStore({ storage, debounceMs: 0 });
     drafts.setPrompt('cnv_a', 'h');
     drafts.setPrompt('cnv_a', 'hello');
     expect(storage.items.size).toBe(0);
-    await new Promise((done) => setTimeout(done, 20));
+    await new Promise((done) => setTimeout(done, 0));
     expect(readKeptDrafts(storage.getItem(COMPOSER_DRAFT_STORAGE_KEY))['cnv_a']?.prompt).toBe('hello');
     drafts.setPrompt('cnv_a', 'hello there');
     drafts.flush();

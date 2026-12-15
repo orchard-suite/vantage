@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { grant, seeded, workspaceOf } from './test-kit.ts';
 import type { MoveReport } from './move.ts';
+import { agent } from '../mcp/testing.ts';
 import type { Decision } from './types.ts';
 
 const dec = (body: Record<string, unknown>): Decision => body['decision'] as Decision;
@@ -19,26 +20,18 @@ async function moved() {
 }
 
 describe('moving a record', () => {
-  test('a dry run lists what it would rewrite and writes nothing', async () => {
-    const { ws, create, save, move, head, cited } = await moved();
-    await create();
-    await create({ title: 'Replicas stay private', context: 'Builds on ADR-2001.' });
-    const slug = ((await save('SHOP-2001')).body['document'] as { slug: string }).slug;
-    const before = await head(slug);
-    const r = await move('SHOP-2001', { number: 2005, dryRun: true });
-    expect(r.status).toBe(200);
-    const report = r.body as unknown as MoveReport;
-    expect(report).toMatchObject({ dryRun: true, from: 'SHOP-2001', to: 'SHOP-2005', cannot: [], hidden: 0 });
-    expect(report.rewritten.map((x) => `${x.kind} ${x.source}`).sort()).toEqual([`document ${ws.slug}/${slug}`, 'record SHOP-2002']);
-    expect((await head(slug)).versionId).toBe(before.versionId);
-    expect((await cited('SHOP-2001')).ref).toBe('SHOP-2001');
-  });
-
-  test('a renumber in its category rewrites every citation; the old number is an alias that resolves and redirects', async () => {
+  test('a dry run writes nothing; a renumber rewrites every citation, and the old number is an alias that resolves and redirects', async () => {
     const { t, me, ws, create, save, move, head, cited } = await moved();
     const a = await create({ context: 'This is ADR-2001 itself.' });
     await create({ title: 'Replicas stay private', context: 'Builds on ADR-2001 and SHOP-2001.' });
     const slug = ((await save('SHOP-2001')).body['document'] as { slug: string }).slug;
+    const before = await head(slug);
+    const dry = (await move('SHOP-2001', { number: 2005, dryRun: true })).body as unknown as MoveReport;
+    expect(dry).toMatchObject({ dryRun: true, from: 'SHOP-2001', to: 'SHOP-2005', cannot: [], hidden: 0 });
+    expect(dry.rewritten.map((x) => `${x.kind} ${x.source}`).sort()).toEqual([`document ${ws.slug}/${slug}`, 'record SHOP-2002']);
+    expect((await head(slug)).versionId).toBe(before.versionId);
+    expect((await cited('SHOP-2001')).ref).toBe('SHOP-2001');
+
     const r = (await move('SHOP-2001', { number: 2005, message: 'tidy the numbers' })).body as unknown as MoveReport;
     expect(r).toMatchObject({ dryRun: false, from: 'SHOP-2001', to: 'SHOP-2005', id: a.id, cannot: [] });
     expect(r.rewritten).toHaveLength(2);
@@ -71,7 +64,7 @@ describe('moving a record', () => {
     expect(hits.map((h) => h.ref)).toContain('SHOP-2005');
   });
 
-  test('a number is never reused: not by a new record, and not by a move', async () => {
+  test('a number is never reused, and a move to another category takes the next number there', async () => {
     const { t, me, create, move } = await moved();
     await create();
     await create({ title: 'Second' });
@@ -86,16 +79,11 @@ describe('moving a record', () => {
     expect(back.to).toBe('SHOP-2001');
     expect(dec((await t.json('/api/v1/decisions/SHOP-2001', { headers: me.headers })).body).aliases).toEqual(['SHOP-2005']);
     expect((await move('SHOP-2001', { number: 2001 })).status).toBe(400);
-  });
 
-  test('a move to another category takes the next number there', async () => {
-    const { t, me, create, move } = await moved();
-    await create();
+    // A move to another category takes the next number there.
     await create({ category: 1, title: 'Infra one' });
-    const r = (await move('SHOP-2001', { category: 1 })).body as unknown as MoveReport;
-    expect(r.to).toBe('SHOP-1002');
-    const d = dec((await t.json('/api/v1/decisions/SHOP-1002', { headers: me.headers })).body);
-    expect(d).toMatchObject({ category: 1, categoryName: 'Infrastructure', aliases: ['SHOP-2001'] });
+    expect(((await move('SHOP-2001', { category: 1 })).body as unknown as MoveReport).to).toBe('SHOP-1002');
+    expect(dec((await t.json('/api/v1/decisions/SHOP-1002', { headers: me.headers })).body)).toMatchObject({ category: 1, categoryName: 'Infrastructure', aliases: ['SHOP-2005', 'SHOP-2001'] });
     expect((await move('SHOP-1002', { category: 2, number: 1003 })).status).toBe(400);
   });
 
@@ -147,13 +135,8 @@ describe('moving a record', () => {
   test('vantage_decision_move runs a dry run and a move', async () => {
     const { t, me, create } = await moved();
     await create();
-    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
-    const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
-    const client = new Client({ name: 'test', version: '0' });
-    await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: (input, init) => Promise.resolve(t.app.request(String(input), init)), requestInit: { headers: me.headers } }));
-    const call = async (args: Record<string, unknown>) => ((await client.callTool({ name: 'vantage_decision_move', arguments: args })).content as { text: string }[])[0]!.text;
+    const call = async (args: Record<string, unknown>) => (await agent(t, me.headers)).call('vantage_decision_move', args);
     expect(await call({ ref: 'SHOP-2001', category: 3, dryRun: true })).toContain('Would move SHOP-2001 to SHOP-3001');
     expect(await call({ ref: 'SHOP-2001', category: 3 })).toContain('Moved SHOP-2001 to SHOP-3001');
-    await client.close();
   });
 });

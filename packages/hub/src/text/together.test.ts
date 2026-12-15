@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
 /** A pages document of one page, with no title of its own: it takes its page's heading. */
@@ -12,7 +12,7 @@ const PAGES = (slug: string) => `views:
 
 describe('one write of new documents that link each other (VANW-911)', () => {
   test('saves them all, checked against each other, each titled by its first heading', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('reader', { admin: true });
     const ws = String((await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) })).body['slug']);
     const a = await agent(t, me.headers);

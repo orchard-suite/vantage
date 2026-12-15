@@ -12,9 +12,9 @@ import { put, move } from './write.ts';
 import { discard } from './discard.ts';
 import { runCommand } from './command.ts';
 import { findItem } from './access.ts';
-import { refusal, world } from './discard-test-kit.ts';
+import { refusal, seeded } from './discard-test-kit.ts';
 
-type World = Awaited<ReturnType<typeof world>>;
+type World = Awaited<ReturnType<typeof seeded>>;
 
 /** A document with one page, indexed as a draw indexes it: its name, its YAML's words, and its page. */
 async function page(w: World, name: string, words: string): Promise<void> {
@@ -34,7 +34,7 @@ async function record(w: World, context: string): Promise<string> {
 
 describe('a citation of a discarded item (VAN-3109)', () => {
   test('a record and a page that cite it never block it; the dry run names them', async () => {
-    const w = await world();
+    const w = await seeded();
     const ref = await record(w, 'The goals moved from ADA-3 to ADA-1.');
     await page(w, 'Day pages', 'Moved ADA-3 into ADA-1 today.');
     const dry = await discard(w.t.ctx, w.a, 'ADA-3', { note: 'A copy.', to: 'ADA-1', dryRun: true }, 'x1');
@@ -45,7 +45,7 @@ describe('a citation of a discarded item (VAN-3109)', () => {
   });
 
   test('only the whole key is a citation: BR-CFG-001 never cites ADA-5', async () => {
-    const w = await world();
+    const w = await seeded();
     expect((await w.t.json(`/api/v1/workspaces/${w.mine}/documents`, { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ yaml: 'title: Config\nkind: { prefix: CFG, name: Config, base: work-item }\nviews: []\n' }) })).status).toBe(201);
     for (const n of [1, 2]) await put(w.t.ctx, w.a, { kind: 'CFG', title: `Setting ${n}`, owner: 'me' }, `c${n}`);
     await move(w.t.ctx, w.a, 'ADA-5', { to: 'dropped', note: 'Made twice.' }, 'v1');
@@ -56,7 +56,7 @@ describe('a citation of a discarded item (VAN-3109)', () => {
   });
 
   test('a cited discarded key reads as its pointer and opens the item that replaced it', async () => {
-    const w = await world();
+    const w = await seeded();
     await discard(w.t.ctx, w.a, 'ADA-3', { note: 'A copy.', to: 'ADA-1' }, 'd1');
     await discard(w.t.ctx, w.a, 'ADA-4', { note: 'A copy.' }, 'd2');
     const links = await linksFor(w.t.ctx, w.a, ['ADA-1', 'ADA-3', 'ADA-4']);
@@ -80,7 +80,7 @@ describe('a citation of a discarded item (VAN-3109)', () => {
   });
 
   test('a batch and a command restore, the command on a query that names the discarded', async () => {
-    const w = await world();
+    const w = await seeded();
     const batch = (actions: unknown[]) => w.t.json('/api/v1/items/batch', { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ actions }) });
     const done = await batch([
       { verb: 'discard', item: 'ADA-3', key: 'b1', note: 'A copy.', to: 'ADA-1' },

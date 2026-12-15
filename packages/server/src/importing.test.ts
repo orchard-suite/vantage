@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,8 +7,9 @@ import { validate } from './core.ts';
 
 const fixture = join(import.meta.dir, '..', '..', 'import', 'fixtures', 'swimlanes.drawio');
 
-describe('importFile', () => {
-  test('writes the document beside a copy of the original and the result validates', () => {
+test('an import writes the document beside a copy of the original only when asked, and the result validates', () => {
+  // writes the document beside a copy of the original and the result validates
+  {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-import-'));
     try {
       const r = importFile({ file: fixture, out: dir });
@@ -21,12 +22,13 @@ describe('importFile', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  test('without out nothing is written', () => {
+  }
+  // without out nothing is written
+  {
     const r = importFile({ file: fixture, pageIndex: 0 });
     expect(r.written).toBeUndefined();
     expect(r.report.pages).toHaveLength(1);
     expect(existsSync('swimlanes.vantage.yaml')).toBe(false);
-  });
+  }
 });
+

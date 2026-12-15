@@ -272,7 +272,7 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
           </span>
         ) : undefined
       }
-      more={{ href: '/map', text: 'Programs' }}
+      more={{ href: '/orchestrate', text: 'Orchestrate' }}
     >
       {data.rows.length ? (
         <Few items={data.rows} keep={3} word="programs">

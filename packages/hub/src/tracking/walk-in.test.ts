@@ -1,6 +1,6 @@
 /** A walk-in is an order of its own, under a limit of its own (VAN-3172 points 3 to 5). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
@@ -27,15 +27,9 @@ views:
       - { from: doing, to: done, label: finish }
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 /** A department steering one program, three items of it, and an agent's sessions. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const head = await t.bearer('head');
   const p = head.principal;
   const ws = ((await t.json('/api/v1/workspaces', { headers: head.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -48,6 +42,13 @@ async function world() {
   const cache = await item('Cache the prices');
   const show = await item('Show the prices');
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  return { agent, cache, p, show };
+});
+
+async function seeded() {
+  const t = await base();
+  const { agent, cache, p, show } = t.made;
+  const item = async (title: string) => (await put(t.ctx, p, { kind: 'WK', title, scope: 'p1', owner: 'me' }, title)).key;
   const session = (run: string): Principal => ({ ...p, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   const steer = (text: string) => write(t.ctx, p, [{ address: 'steering', text }], undefined, { surface: 'mcp' });
   const orders = () => t.ctx.db.query<{ key: string; state: string; walk: string | null; goals: string[] }>(
@@ -59,7 +60,7 @@ async function world() {
 
 describe('a walk-in', () => {
   test('a claim outside any order opens a walk-in order with that one item as its goal, given by the person the session acts for', async () => {
-    const w = await world();
+    const w = await seeded();
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     const [order, ...more] = await w.orders();
     expect(more).toEqual([]);
@@ -73,7 +74,7 @@ describe('a walk-in', () => {
   });
 
   test('a session walks in once: its next item outside any order joins its walk-in order', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.show, undefined, 'c2');
@@ -84,7 +85,7 @@ describe('a walk-in', () => {
   });
 
   test('a session that lets go of its walk-in stops it, the worker comes to rest, and the limit has room again', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     await release(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'r1');
@@ -96,7 +97,7 @@ describe('a walk-in', () => {
   });
 
   test('a walk-in counts against walkins, never the cap', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        cap: 1\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     await move(w.t.ctx, w.session('run-aaaa1111'), w.cache, { to: 'doing' }, 'm1');
@@ -104,7 +105,7 @@ describe('a walk-in', () => {
   });
 
   test('a walk-in past its limit waits and says why; its owner lets it through, and its history says who did', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     const first = (await w.orders())[0]!.key;

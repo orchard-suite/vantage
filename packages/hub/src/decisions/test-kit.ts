@@ -1,6 +1,6 @@
 /** What the citation and move tests share: a hub with a registry, a record maker, and a document that cites a record from a box and a page. */
 import { expect } from 'bun:test';
-import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { world, SAMPLE_YAML, type TestApp, type TestOptions } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import type { Backlinks } from './backlinks.ts';
 import type { Decision } from './types.ts';
@@ -38,11 +38,17 @@ export async function grant(t: TestApp, workspaceId: string, userId: string, rol
   await t.ctx.db.query('insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6)', [`g-${workspaceId}-${userId}`, DEFAULT_ORG, workspaceId, role, 'user', userId]);
 }
 
-export async function seeded() {
-  const t = await testApp();
+/** A hub with the author's workspace and its SHOP registry, seeded once in a process. */
+const registry = world(async (t) => {
   const me = await t.bearer('author');
   const ws = await workspaceOf(t, me.headers);
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);
+  return { me, ws };
+});
+
+export async function seeded(over: TestOptions = {}) {
+  const t = await registry(over);
+  const { me, ws } = t.made;
   const create = async (extra: Record<string, unknown> = {}, prefix = 'SHOP') => {
     const r = await t.json(`/api/v1/registries/${prefix}/decisions`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, ...extra }) });
     expect(r.status).toBe(201);

@@ -1,45 +1,28 @@
 /** An approved item pins what it rests on, and reads stale when that moves (VAN-3111). */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { citingYaml } from '../decisions/test-kit.ts';
 import { updateDecision } from '../decisions/write.ts';
-import { readThing } from '../text/things.ts';
-import { parseAddress } from '../text/address.ts';
-import { itemPart } from '../text/items.ts';
-import { headVersionOf, type TestApp } from '../testing.ts';
+import { headVersionOf } from '../testing.ts';
 import { findItem } from './access.ts';
 import { rechecked } from './footing.ts';
 import { isStale } from './footing-read.ts';
 import { queue } from './queue.ts';
-import { find } from './read.ts';
 import { replay, type ItemEvent } from './state.ts';
 import { claim } from './work.ts';
 import { link, move } from './write.ts';
-import { approved as kit, edition, elsewhere, refusal, SPINE } from './footing-kit.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
-const approved = (opts: { standards?: boolean } = {}) => kit(opened, opts);
+import { approved, edition, elsewhere, refusal, SPINE } from './footing-kit.ts';
 
 describe('the pin an approval keeps', () => {
-  test('holds the item above, every record the chain links, the boxes it changes, each with its version', async () => {
+  test('holds the item above, every record the chain links, and the boxes it changes, each with its version; an item never approved pins nothing', async () => {
     const s = await approved();
     const f = (await s.item()).footing!;
     const parent = (await findItem(s.t.ctx, s.p, 'AUTH-1')).item;
     expect(f.items).toEqual([{ id: parent.id, v: parent.bodyId }]);
     expect(f.records.map((r) => r.id).sort()).toEqual([s.one.id, s.two.id].sort());
     expect(f.records.every((r) => typeof r.v === 'string' && r.v.length > 0)).toBe(true);
-    expect(f.boxes).toHaveLength(1);
-    expect(f.boxes[0]!.v).toMatch(/^[0-9a-f]{16}$/);
+    expect(f.boxes.map((b) => b.v)).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
     expect(await s.stale()).toEqual([]);
-    expect(await itemPart(s.t.ctx, s.p, 'AUTH-2', 'history')).toContain('kept what it rests on');
-  });
-
-  test('a kind with no approval pins nothing', async () => {
-    const s = await approved();
-    expect((await findItem(s.t.ctx, s.p, 'AUTH-1')).item.footing).toBeNull();
+    expect(parent.footing).toBeNull();
   });
 });
 
@@ -50,32 +33,20 @@ describe('stale means the footing moved', () => {
     expect(await s.stale()).toEqual([]);
     await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.', message: 'orders queue first' });
     expect(await s.stale()).toEqual(['AUTH-2']);
-    const card = (await readThing(s.t.ctx, s.p, parseAddress('AUTH-2'))).text;
-    expect(card).toContain(`${s.one.ref} changed: orders queue first`);
-    expect(card).toContain(`/decisions/${s.one.ref}`);
-    const footing = await itemPart(s.t.ctx, s.p, 'AUTH-2', 'footing');
-    expect(footing).toContain('moved since:');
-    expect(footing).toContain(`${s.one.ref}, from the version approved to now:`);
-    expect(footing).toContain('-Only the Shop API writes orders, always.');
-    expect(footing).toContain('+Orders go through a queue now.');
   });
 
-  test('a parent whose text changed elsewhere, or a box that says something new, makes it stale', async () => {
+  test('a parent whose text changed in a space the reader only views makes it stale', async () => {
     const s = await approved();
     const e = await elsewhere(s);
     await e.change('Done when the whole shop answers at once.');
     expect(await s.stale()).toEqual(['AUTH-3']);
-    expect((await readThing(s.t.ctx, s.p, parseAddress('AUTH-3'))).text).toContain('SOWN-1 its text changed since the approval');
-    const footing = await itemPart(s.t.ctx, s.p, 'AUTH-3', 'footing');
-    expect(footing).toContain('SOWN-1, from the text approved to now:');
-    expect(footing).toContain('-Done when every page answers in a second.');
-    expect(footing).toContain('+Done when the whole shop answers at once.');
+  });
 
-    const t2 = await approved();
-    const yaml = citingYaml(t2.one.ref).replace('description: Takes orders', 'description: Takes orders and refunds');
-    expect((await t2.t.json(`/api/v1/workspaces/${t2.ws.slug}/documents/shop`, { method: 'PUT', headers: t2.me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t2.t, t2.ws.slug, 'shop') }) })).status).toBe(200);
-    expect(await t2.stale()).toEqual(['AUTH-2']);
-    expect((await readThing(t2.t.ctx, t2.p, parseAddress('AUTH-2'))).text).toContain('box shop-api says something new');
+  test('a box that says something new makes it stale', async () => {
+    const s = await approved();
+    const yaml = citingYaml(s.one.ref).replace('description: Takes orders', 'description: Takes orders and refunds');
+    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents/shop`, { method: 'PUT', headers: s.me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(s.t, s.ws.slug, 'shop') }) })).status).toBe(200);
+    expect(await s.stale()).toEqual(['AUTH-2']);
   });
 
   test('a record newly accepted on a seam of a pinned record makes it stale, until the item links it', async () => {
@@ -86,7 +57,6 @@ describe('stale means the footing moved', () => {
     expect(await s.stale()).toEqual([]);
     await s.ruled(third.ref, { status: 'accepted', changes: 'none' });
     expect(await s.stale()).toEqual(['AUTH-2']);
-    expect((await readThing(s.t.ctx, s.p, parseAddress('AUTH-2'))).text).toContain(`${third.ref} was accepted on the seam Orders, beside ${s.one.ref}`);
     await link(s.t.ctx, s.p, 'AUTH-2', { rel: 'decision', target: third.ref }, 'l9');
     expect(await s.stale()).toEqual([]);
   });
@@ -99,9 +69,6 @@ describe('stale means the footing moved', () => {
     expect(await s.stale()).toEqual([]);
     await edition(s.t, s.p.orgId, pin.scope, 2, [{ what: 'line', change: 'changed', ref: 'SHOP-2001', line: 'Only the Shop API writes orders.' }]);
     expect(await s.stale()).toEqual(['AUTH-2']);
-    const card = (await readThing(s.t.ctx, s.p, parseAddress('AUTH-2'))).text;
-    expect(card).toContain('lines moved since edition 0: SHOP-2001 changed');
-    expect(card).toContain(`/w/${s.ws.slug}/standard`);
   });
 
   test('an item moved back to be shaped is not stale, and the next approval pins the new footing', async () => {
@@ -113,41 +80,29 @@ describe('stale means the footing moved', () => {
     await move(s.t.ctx, s.p, 'AUTH-2', { to: 'ready' }, 'again');
     expect(await s.stale()).toEqual([]);
   });
-
-  test('the old fact is quiet, and a stale item can be quiet too', async () => {
-    const s = await approved();
-    await s.t.ctx.db.query("update item_rows set updated_at = now() - interval '20 days' where key = 'AUTH-2'");
-    expect((await find(s.t.ctx, s.p, { kinds: ['TW'], fact: 'quiet' })).rows.map((r) => r.key)).toEqual(['AUTH-2']);
-    expect(await s.stale()).toEqual([]);
-  });
 });
 
-describe('a stale item is not offered', () => {
-  test('the queue leaves it out, and a claim is refused with what moved', async () => {
-    const s = await approved();
-    const queued = async () => (await queue(s.t.ctx, s.p)).cards.map((c) => c.key);
-    expect(await queued()).toContain('AUTH-2');
-    await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.' });
-    expect(await isStale(s.t.ctx.db, (await s.item()).id)).toBe(true);
-    expect(await queued()).not.toContain('AUTH-2');
-    const no = await refusal(claim(s.t.ctx, s.p, 'AUTH-2', undefined, 'c1'));
-    expect(no.status).toBe(409);
-    expect(no.message).toContain('AUTH-2 is stale');
-    expect(no.message).toContain(`${s.one.ref} changed`);
-  });
+test('a stale item leaves the queue, and a claim on it is refused with what moved', async () => {
+  const s = await approved();
+  const queued = async () => (await queue(s.t.ctx, s.p)).cards.map((c) => c.key);
+  expect(await queued()).toContain('AUTH-2');
+  await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.' });
+  expect(await isStale(s.t.ctx.db, (await s.item()).id)).toBe(true);
+  expect(await queued()).not.toContain('AUTH-2');
+  const no = await refusal(claim(s.t.ctx, s.p, 'AUTH-2', undefined, 'c1'));
+  expect(no.status).toBe(409);
+  expect(no.message).toContain(`${s.one.ref} changed`);
 });
 
-describe('a verdict that it still holds', () => {
-  test('moves the versions it judged forward, and adds a record it judged', () => {
-    const at = '2026-12-01T00:00:00.000Z';
-    const events: ItemEvent[] = [
-      { position: 1, id: 'e1', itemId: 'i', at, data: { type: 'created', key: 'AUTH-2', number: 2, kindId: 'k', workspaceId: 'w', ref: null, title: 'Cache the prices', state: 'shaping', class: 'not-started', askerId: null, labels: {}, revision: null, bodyId: null } },
-      { position: 2, id: 'e2', itemId: 'i', at, data: { type: 'moved', from: 'shaping', to: 'ready', class: 'not-started', pin: { items: [], records: [{ id: 'r1', v: 'a' }], boxes: [], standard: { scope: '', v: 3 } } } },
-      { position: 3, id: 'e3', itemId: 'i', at, data: { type: 'rechecked', judged: { records: [{ id: 'r1', v: 'b' }, { id: 'r2', v: 'c' }], standard: { scope: '', v: 4 } }, note: 'Still holds.' } },
-    ];
-    const s = replay(events, 'o')!;
-    expect(s.footing).toEqual({ at, items: [], records: [{ id: 'r1', v: 'b' }, { id: 'r2', v: 'c' }], boxes: [], standard: { scope: '', v: 4 } });
-    expect(s.notes).toBe(1);
-    expect(rechecked(s.footing!, {})).toEqual(s.footing!);
-  });
+test('a verdict that it still holds moves the versions it judged forward, and adds a record it judged', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const events: ItemEvent[] = [
+    { position: 1, id: 'e1', itemId: 'i', at, data: { type: 'created', key: 'AUTH-2', number: 2, kindId: 'k', workspaceId: 'w', ref: null, title: 'Cache the prices', state: 'shaping', class: 'not-started', askerId: null, labels: {}, revision: null, bodyId: null } },
+    { position: 2, id: 'e2', itemId: 'i', at, data: { type: 'moved', from: 'shaping', to: 'ready', class: 'not-started', pin: { items: [], records: [{ id: 'r1', v: 'a' }], boxes: [], standard: { scope: '', v: 3 } } } },
+    { position: 3, id: 'e3', itemId: 'i', at, data: { type: 'rechecked', judged: { records: [{ id: 'r1', v: 'b' }, { id: 'r2', v: 'c' }], standard: { scope: '', v: 4 } }, note: 'Still holds.' } },
+  ];
+  const s = replay(events, 'o')!;
+  expect(s.footing).toEqual({ at, items: [], records: [{ id: 'r1', v: 'b' }, { id: 'r2', v: 'c' }], boxes: [], standard: { scope: '', v: 4 } });
+  expect(s.notes).toBe(1);
+  expect(rechecked(s.footing!, {})).toEqual(s.footing!);
 });

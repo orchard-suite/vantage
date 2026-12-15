@@ -1,6 +1,6 @@
 /** Done means done for everyone, and every done item carries an evidence grade (VAN-3079). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, headVersionOf } from '../testing.ts';
+import { headVersionOf, world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { get, history } from './read.ts';
 import { hold, link, move, put } from './write.ts';
@@ -34,11 +34,16 @@ kind: { prefix: MS, name: Close dates, base: milestone }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   for (const yaml of [finance(), PLAN, MILESTONES]) expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  return { me, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, ws } = t.made;
   const item = async (key: string) => (await findItem(t.ctx, me.principal, key)).item;
   return { t, p: me.principal, me, ws, item };
 }

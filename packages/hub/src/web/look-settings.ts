@@ -273,7 +273,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .rb .ri{position:relative}
 .tabbar>a{position:relative}
 .rb-badge{position:absolute;top:0;right:1px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:600 11px/18px var(--font);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bg)}
-.tabbar>a .rb-badge{top:2px;right:calc(50% - 22px)}
+.tabbar>a .rb-badge{top:0;right:auto;left:calc(50% + 4px)}
 .wr-num{width:96px}
 .wr-text{width:100%;min-height:120px;resize:vertical;font:var(--fs-s)/1.55 var(--font);padding:8px 10px}
 .wr-mono{font-family:var(--mono)}

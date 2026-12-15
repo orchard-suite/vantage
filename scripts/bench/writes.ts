@@ -19,7 +19,7 @@ import { writeFileSync } from 'node:fs';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { startHub } from './hub-process.ts';
-import { Person } from './tracking/load.ts';
+import { Person } from '../scenario/door.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback?: string): string => {

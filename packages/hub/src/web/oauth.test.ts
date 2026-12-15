@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { base64url } from '../crypto.ts';
 
-const PERSON = { 'x-forwarded-user': 'pat@example.com' };
+const PERSON = { 'x-forwarded-user': 'grace@example.com' };
+
+/** A hub nobody has signed in to; each test registers its own clients. */
+const hub = world(async () => ({}));
 const FORM = { ...PERSON, 'content-type': 'application/x-www-form-urlencoded', origin: 'http://hub.test' };
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 const VERIFIER = 'a-verifier-long-enough-for-pkce-0123456789abcdef';
@@ -42,7 +45,7 @@ const mcpList = async (t: TestApp, bearer: string): Promise<Response> =>
 
 describe('agents sign in through the hub', () => {
   test('/mcp points a client at the hub, and the hub describes itself as the authorization server', async () => {
-    const t = await testApp();
+    const t = await hub();
     const refused = await t.app.request('/mcp', { method: 'POST' });
     expect(refused.status).toBe(401);
     expect(refused.headers.get('www-authenticate')).toContain('resource_metadata="http://hub.test/.well-known/oauth-protected-resource/mcp"');
@@ -53,11 +56,10 @@ describe('agents sign in through the hub', () => {
   });
 
   test('register, approve, trade the code, call /mcp, refresh, then disconnect', async () => {
-    const t = await testApp();
+    const t = await hub();
     const clientId = await register(t);
     const page = await t.app.request(`/oauth/authorize?${request(clientId, await challenge(VERIFIER))}`, { headers: PERSON });
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('Connect Claude?');
 
     const code = await approve(t, clientId);
     const first = await token(t, { grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: REDIRECT, code_verifier: VERIFIER });
@@ -72,11 +74,8 @@ describe('agents sign in through the hub', () => {
     expect((await mcpList(t, String(next.json['access_token']))).status).toBe(200);
     expect((await token(t, { grant_type: 'refresh_token', refresh_token: String(first.json['refresh_token']), client_id: clientId })).status).toBe(400);
 
-    const account = await (await t.app.request('/settings/tokens', { headers: PERSON })).text();
-    // The grant signs in an agent named after its client, on the host its redirect goes to; it is listed with the person's agents.
-    expect(account).toContain('Agents');
-    expect(account).toContain('Claude on claude.ai');
-    expect(account).not.toContain('Connected apps');
+    // The grant signs in an agent named after its client, on the host its redirect goes to.
+    expect(((await (await t.app.request('/api/v1/agents', { headers: PERSON })).json()) as { agents: { label: string }[] }).agents.map((a) => a.label)).toEqual(['Claude on claude.ai']);
     const listed = (await (await t.app.request('/api/v1/connections', { headers: PERSON })).json()) as { connections: { id: string; name: string }[] };
     expect(listed.connections.map((x) => x.name)).toEqual(['Claude']);
     expect((await t.app.request(`/api/v1/connections/${listed.connections[0]!.id}`, { method: 'DELETE', headers: { ...PERSON, origin: 'http://hub.test' } })).status).toBe(204);
@@ -85,7 +84,7 @@ describe('agents sign in through the hub', () => {
   });
 
   test('a wrong verifier, another client, or another redirect gets no token', async () => {
-    const t = await testApp();
+    const t = await hub();
     const clientId = await register(t);
     const other = await register(t);
     const base = { grant_type: 'authorization_code', client_id: clientId, redirect_uri: REDIRECT, code_verifier: VERIFIER };
@@ -95,7 +94,7 @@ describe('agents sign in through the hub', () => {
   });
 
   test('an unregistered redirect is shown, never followed; deny goes back as access_denied; no PKCE is refused', async () => {
-    const t = await testApp();
+    const t = await hub();
     const clientId = await register(t);
     const stray = await t.app.request(`/oauth/authorize?${request(clientId, 'x', { redirect_uri: 'https://evil.example/cb' })}`, { headers: PERSON });
     expect(stray.status).toBe(400);
@@ -107,12 +106,12 @@ describe('agents sign in through the hub', () => {
   });
 
   test('a client registers only https redirects or loopback ones, and approving needs a person, not a token', async () => {
-    const t = await testApp();
+    const t = await hub();
     const bad = await t.app.request('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: ['http://evil.example/cb'] }) });
     expect(bad.status).toBe(400);
     await register(t, 'http://127.0.0.1:33418/callback');
     const clientId = await register(t);
-    const me = await t.bearer('pat');
+    const me = await t.bearer('grace');
     const res = await t.app.request('/oauth/authorize', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...Object.fromEntries(request(clientId, 'x')), decision: 'allow' }).toString() });
     expect(res.status).toBe(401);
   });

@@ -13,7 +13,7 @@ import { servedIssuer, type ServedIssuer } from '../../../packages/hub/src/testi
 
 export { servedIssuer as benchIssuer };
 import type { Db } from '../../../packages/hub/src/db/db.ts';
-import type { Person } from '../tracking/load.ts';
+import type { Person } from '../../scenario/door.ts';
 import { fileBytes, tickets, type Plan, type Project } from './tickets.ts';
 
 export const BENCH_AUDIENCE = 'api://vantage-bench';

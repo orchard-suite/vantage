@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../../testing.ts';
+import { world } from '../../testing.ts';
 import { createAgent } from '../../auth/agents.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { put } from '../../tracking/write.ts';
@@ -14,22 +14,29 @@ import { liveInstalls } from '../../jobs/install.ts';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const none = { reads: () => undefined };
 
+/** Ada's Shop space, where Bob holds SW-1 and asked her which cache. */
+const asked = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const bob = await t.bearer('bob');
+  const call = async (headers: Record<string, string>, method: string, path: string, body?: unknown): Promise<void> => {
+    const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    if (r.status >= 300) throw new Error(`${method} ${path} answered ${r.status}: ${JSON.stringify(r.body)}`);
+  };
+  await call(ada.headers, 'POST', '/workspaces', { name: 'Shop' });
+  await call(ada.headers, 'POST', '/workspaces/shop/documents', { yaml: WORK });
+  await call(ada.headers, 'POST', '/workspaces/shop/grants', { role: 'author', subjectKind: 'user', subjectId: bob.principal.userId });
+  await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' });
+  await call(bob.headers, 'POST', '/items/SW-1/hold', { person: 'me' });
+  await call(bob.headers, 'POST', '/items/SW-1/move', { to: 'doing' });
+  await call(bob.headers, 'POST', '/items/SW-1/move', { ask: 'Which cache?', header: 'Cache', why: 'The work waits on it.', words: true });
+  return {};
+});
+
 describe('the asks and runs sources', () => {
   test("a person's day holds the asks that came to them today, with their lanes, and their agents' runs to now", async () => {
-    const t = await testApp();
+    const t = await asked();
     const ada = await t.bearer('ada');
     const bob = await t.bearer('bob');
-    const call = async (headers: Record<string, string>, method: string, path: string, body?: unknown): Promise<void> => {
-      const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
-      if (r.status >= 300) throw new Error(`${method} ${path} answered ${r.status}: ${JSON.stringify(r.body)}`);
-    };
-    await call(ada.headers, 'POST', '/workspaces', { name: 'Shop' });
-    await call(ada.headers, 'POST', '/workspaces/shop/documents', { yaml: WORK });
-    await call(ada.headers, 'POST', '/workspaces/shop/grants', { role: 'author', subjectKind: 'user', subjectId: bob.principal.userId });
-    await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' });
-    await call(bob.headers, 'POST', '/items/SW-1/hold', { person: 'me' });
-    await call(bob.headers, 'POST', '/items/SW-1/move', { to: 'doing' });
-    await call(bob.headers, 'POST', '/items/SW-1/move', { ask: 'Which cache?', header: 'Cache', why: 'The work waits on it.', words: true });
     const asks = await asksSource.read(t.ctx, ada.principal, windowOf(), none);
     expect(asks.activity.map((a) => [a.kind, a.key, a.lane, a.href?.startsWith('/inbox')])).toEqual([['asked', 'SW-1', 'answer', true]]);
     expect((await asksSource.read(t.ctx, bob.principal, windowOf(), none)).activity).toEqual([]);

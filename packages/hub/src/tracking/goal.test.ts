@@ -1,6 +1,6 @@
 /** Goals (VAN-3085, VAN-3108): a measure sets current with a note, parents cascade across workspaces and roll up by share alone, shares warn, work links toward a goal, a source measure follows its connector, a journal day notes the goals it names, and the goals view reads one year. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { outline } from '../text/outline.ts';
@@ -18,8 +18,7 @@ import { goalsView } from './goals-view.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string };
@@ -29,7 +28,12 @@ async function seeded() {
     [ws.slug, 'title: Plan\nkind: { prefix: PLAN, name: Plan, base: roadmap-item }\nviews: []\n'],
   ];
   for (const [slug, yaml] of kinds) expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  return { t, ada, ws, team };
+  return { ada, ws, team };
+});
+
+async function seeded() {
+  const t = await goals();
+  return { t, ...t.made };
 }
 
 const card = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Awaited<ReturnType<typeof seeded>>['ada']['principal'], key: string) => {
@@ -46,14 +50,12 @@ describe('goal math', () => {
     expect(measureShare({ target: 10 })).toBeUndefined();
   });
 
-  test('weights that miss 100 warn in words', () => {
+  test('weights that miss 100 warn, and goals with no weight are named once by count', () => {
     expect(weightsText([60, 40], 'siblings')).toBeUndefined();
     expect(weightsText([60, 30], 'siblings')).toBe('siblings sum to 90, not 100');
     expect(weightsText([60, undefined], 'siblings')).toBe('siblings sum to 60, not 100; 1 goal has no weight');
     expect(weightsText([undefined, undefined], 'siblings')).toBeUndefined();
-  });
-
-  test('weights that sum to 100 never warn, and goals with none are named once by count (VANW-907)', () => {
+    // Weights that sum to 100 never warn, and goals with none are named once by count (VANW-907).
     expect(weightsText([60, 40, undefined, undefined], 'the review weights for 2026')).toBe('2 goals have no weight');
     expect(weightsText([100, undefined], 'the shares under ADA-1', ' under ADA-1')).toBe('1 goal under ADA-1 has no weight');
     expect(weightsText([50, undefined, undefined], 'the review weights for 2026')).toBe('the review weights for 2026 sum to 50, not 100; 2 goals have no weight');
@@ -109,7 +111,7 @@ describe('goals', () => {
     expect((await card(t, a, 'TEAM-2')).goal?.weights).toContain('the shares under ADA-1 sum to 90, not 100');
   });
 
-  test('a goal counts toward several goals, each link up with its share, and each parent rolls up by share (VAN-3104)', async () => {
+  test('a goal counts toward several goals, each link up with a share from 0 to 100, and each parent rolls up by share (VAN-3104)', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Grow our people', labels: { year: 2027, weight: 40 } }, 'd1');
@@ -134,16 +136,10 @@ describe('goals', () => {
     expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'ADA-1', share: 40 }, 'l4')).line).toBe('TEAM-1 part-of ADA-1, a share of 40');
     expect((await card(t, a, 'TEAM-2')).goal?.weights).toContain('the shares under ADA-1 sum to 90, not 100');
     expect((await readText(t.ctx, a, ['TEAM-1'])).text).toContain('part of ADA-1 (share 40), ADA-2 (share 100)');
-  });
-
-  test('a share belongs only on a goal linked up to a goal, and work keeps one parent', async () => {
-    const { t, ada } = await seeded();
-    const a = ada.principal;
-    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027 } }, 'd1');
+    // A share belongs only on a goal linked up to a goal, from 0 to 100.
     await put(t.ctx, a, { kind: 'PLAN', title: 'Cache prices' }, 'p1');
-    expect((await refusal(link(t.ctx, a, 'ADA-2', { rel: 'toward', target: 'ADA-1', share: 10 }, 'l1'))).message).toContain('a share belongs only on a goal');
-    await put(t.ctx, a, { kind: 'TEAM', title: 'Deploy daily', labels: { year: 2027 } }, 't1');
-    expect((await refusal(link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'ADA-1', share: 120 }, 'l2'))).message).toContain('from 0 to 100');
+    expect((await refusal(link(t.ctx, a, 'ADA-3', { rel: 'toward', target: 'ADA-1', share: 10 }, 'l5'))).message).toContain('a share belongs only on a goal');
+    expect((await refusal(link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'ADA-2', share: 120 }, 'l6'))).message).toContain('from 0 to 100');
   });
 
   test('work links toward a goal, and a goal with nothing else is as done as what works toward it', async () => {

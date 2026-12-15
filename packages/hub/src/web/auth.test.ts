@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, testContext, SAMPLE_YAML, headVersionOf } from '../testing.ts';
-import { createHubApp } from './app.ts';
+import { bare, SAMPLE_YAML, headVersionOf } from '../testing.ts';
 import { sealSession } from '../auth/session.ts';
 import pkg from '../../../../package.json';
 
 describe('auth and grants', () => {
   test('anonymous is rejected in proxy mode; trusted headers sign in and map groups to teams', async () => {
-    const t = await testApp();
+    const t = await bare();
     expect((await t.json('/api/v1/me')).status).toBe(401);
     expect((await t.app.request('/')).status).toBe(401);
     const me = await t.json('/api/v1/me', { headers: { 'x-forwarded-user': 'alpha@example.com', 'x-forwarded-groups': 'platform, security' } });
@@ -17,12 +16,10 @@ describe('auth and grants', () => {
     expect(second.body['admin']).toBe(false);
     const teams = await t.ctx.db.query<{ external_group: string }>('select external_group from teams order by external_group');
     expect(teams.map((x) => x.external_group)).toEqual(['platform', 'security']);
-    await t.ctx.db.close();
   });
 
   test('none mode signs everyone in as the local developer with admin', async () => {
-    const ctx = await testContext({ env: { AUTH_MODE: 'none' } });
-    const app = createHubApp(ctx);
+    const { app } = await bare({ env: { AUTH_MODE: 'none' } });
     const res = await app.request('/api/v1/me');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { admin: boolean; subject: string };
@@ -33,11 +30,10 @@ describe('auth and grants', () => {
     const ready = (await (await app.request('/readyz')).json()) as { ok: boolean; checks: Record<string, string> };
     expect(ready.ok).toBe(true);
     expect(ready.checks['db']).toBe('ok');
-    await ctx.db.close();
   });
 
   test('bearer tokens: revoked and unknown tokens fail; automation tokens are pinned to a space and role', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json('/api/v1/me', { headers: { authorization: 'Bearer vpt_nope' } })).status).toBe(401);
@@ -59,11 +55,10 @@ describe('auth and grants', () => {
     expect((await t.json('/api/v1/me', { headers: autoHeaders })).status).toBe(401);
     const hashes = await t.ctx.db.query<{ hash: string }>('select hash from tokens');
     expect(hashes.every((h) => /^[0-9a-f]{64}$/.test(h.hash))).toBe(true);
-    await t.ctx.db.close();
   });
 
   test('an automation token may sign in an agent of its maker: it acts as that agent, pinned to its space and role', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'desk', kind: 'personal', agent: 'Desk' }) })).status).toBe(403);
@@ -79,11 +74,10 @@ describe('auth and grants', () => {
     expect(agents.find((a) => a.id === made.body['agent'])?.name).toBe('Desk');
     expect((await t.json(`/api/v1/agents/${made.body['agent'] as string}`, { method: 'DELETE', headers: me.headers })).status).toBe(204);
     expect((await t.json('/api/v1/me', { headers })).status).toBe(401);
-    await t.ctx.db.close();
   });
 
   test('grants: strangers are told the space exists, viewers read but cannot write, team grants work, org grant opens to all', async () => {
-    const t = await testApp();
+    const t = await bare();
     const owner = await t.bearer('owner');
     const viewer = await t.bearer('viewer');
     const teammate = await t.bearer('teammate', { groups: ['platform'] });
@@ -111,11 +105,10 @@ describe('auth and grants', () => {
     expect((await t.json(path, { method: 'PUT', headers: stranger.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).status).toBe(403);
     const audited = await t.ctx.db.query<{ what: string }>("select what from audit where what = 'grant.set'");
     expect(audited.length).toBe(3);
-    await t.ctx.db.close();
   });
 
   test('cookie sessions need a same-origin or csrf header for writes; admin routes need admin', async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await t.bearer('first-admin');
     const cookie = `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, admin.principal.userId)}`;
     const me = await t.json('/api/v1/me', { headers: { cookie } });
@@ -138,11 +131,10 @@ describe('auth and grants', () => {
     expect((await t.json('/api/v1/me', { headers: regular.headers })).status).toBe(401);
     const moved = await t.ctx.db.query<{ owner_user_id: string }>("select owner_user_id from workspaces where kind = 'personal'");
     expect(moved.every((w) => w.owner_user_id === admin.principal.userId)).toBe(true);
-    await t.ctx.db.close();
   });
 
   test('signing out answers a person who opens it, never a picture, a video, or a script that loads its address', async () => {
-    const t = await testApp();
+    const t = await bare();
     const who = { 'x-forwarded-user': 'alpha@example.com' };
     for (const dest of ['image', 'video', 'audio', 'empty', 'iframe']) {
       const res = await t.app.request('/auth/logout', { headers: { ...who, 'sec-fetch-dest': dest } });
@@ -156,11 +148,10 @@ describe('auth and grants', () => {
     expect(opened.status).toBe(302);
     // A client that is no browser names no purpose.
     expect((await t.app.request('/auth/logout', { headers: who })).status).toBe(302);
-    await t.ctx.db.close();
   });
 
   test('device code flow issues a personal token after browser approval', async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await t.bearer('person');
     const start = await t.json('/auth/device', { method: 'POST', body: JSON.stringify({ name: 'laptop agent' }) });
     expect(start.status).toBe(200);
@@ -174,6 +165,5 @@ describe('auth and grants', () => {
     const me = await t.json('/api/v1/me', { headers: { authorization: `Bearer ${issued.body['access_token'] as string}` } });
     expect(me.body['userId']).toBe(admin.principal.userId);
     expect((await t.json('/auth/device/token', { method: 'POST', body: JSON.stringify({ device_code: start.body['device_code'] }) })).body['error']).toBe('expired_token');
-    await t.ctx.db.close();
   });
 });

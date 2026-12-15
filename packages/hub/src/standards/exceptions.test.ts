@@ -1,7 +1,7 @@
 /** Exceptions are hub records granted by the steward of the line they bend (VAN-3020). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
@@ -54,7 +54,7 @@ describe('exceptions', () => {
   const setting = async (from: string, to: string): Promise<void> => void (await admin.call('vantage_patch', { edits: [{ address: 'standard', old: from, new: to }] }));
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bob = await agent(t, (await t.bearer('bob')).headers);
     dee = await agent(t, (await t.bearer('dee')).headers);

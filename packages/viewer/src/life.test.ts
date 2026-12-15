@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { alive, atEnd, end } from './life.ts';
 
-describe("the viewer's lifetime on a page", () => {
-  test('ending it takes down every listener and runs every stop once, newest first', () => {
+test('ending the viewer takes down every listener and runs every stop once, and leaves the next life alone', () => {
+  // ending it takes down every listener and runs every stop once, newest first
+  {
     // A fresh life under this file's globals: an earlier file in the process may have loaded the module under a test browser's.
     end();
     const target = new EventTarget();
@@ -18,9 +19,9 @@ describe("the viewer's lifetime on a page", () => {
     expect(ran).toEqual(['timer', 'stream']);
     end();
     expect(ran).toEqual(['timer', 'stream']);
-  });
-
-  test('the next mount starts a new life that the last end does not touch', () => {
+  }
+  // the next mount starts a new life that the last end does not touch
+  {
     const first = alive();
     end();
     const second = alive();
@@ -32,5 +33,6 @@ describe("the viewer's lifetime on a page", () => {
     target.dispatchEvent(new Event('ping'));
     expect(n).toBe(1);
     end();
-  });
+  }
 });
+

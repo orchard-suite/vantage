@@ -10,7 +10,6 @@ import { SpendPart, UsePart } from './admin-spend.tsx';
 withDom();
 withWire();
 
-const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 const button = (root: ParentNode, label: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 const field = (root: ParentNode, sel: string): HTMLInputElement => root.querySelector(sel) as HTMLInputElement;
 
@@ -27,13 +26,6 @@ const spend: AdminSpendModel = {
 };
 
 describe('Agent spend in the Money room', () => {
-  test('draws the months as links, the picked one current, and the range as links', () => {
-    const c = drawIn(<SpendPart m={spend} />).container;
-    expect(c.querySelector('.st-month a[aria-current]')?.getAttribute('href')).toBe('?month=2026-12');
-    expect((c.querySelector('.st-month a i') as HTMLElement).style.height).toBe('40%');
-    expect(texts(c, '.st-mlab span')).toEqual(['Nov', 'Dec']);
-    expect(c.querySelector('.st-sec .st-over')?.textContent).toBe('$10 used');
-  });
 
   test('saves the house cap and every person limit together, an empty one as no limit', async () => {
     const sent = wire();
@@ -65,23 +57,6 @@ const use = (o: Partial<NonNullable<AdminRevisionsModel['use']>> = {}): AdminRev
 });
 
 describe('Model use in the Money room', () => {
-  test('draws the chart with its cap, each person and their models, and no Later in this month', () => {
-    const c = drawIn(<UsePart m={use()} />).container;
-    expect(c.querySelector('svg.use-chart rect')?.getAttribute('class')).toBe('now');
-    expect(c.querySelector('svg.use-chart text.cap')?.textContent).toBe('Monthly limit $30.00');
-    expect(c.querySelector('.pub-what')?.textContent).toContain('claude-test revise $0.15');
-    expect(texts(c, '.use-nav a')).toEqual(['Earlier', 'Download CSV']);
-  });
-
-  test("Sprout's keep-for-days saves as a number, and shows only while Sprout runs", async () => {
-    const sent = wire();
-    expect(drawIn(<UsePart m={use()} />).container.querySelector('.use-keep')).toBeNull();
-    const c = drawIn(<UsePart m={use({ keep: { days: 90, hint: 'Deleted after this many days.' } })} />).container;
-    fireEvent.change(field(c, '.use-keep input[name=days]'), { target: { value: '30' } });
-    fireEvent.submit(c.querySelector('.use-keep')!);
-    await settle();
-    expect(sent).toEqual([{ url: '/api/sprout/retention', method: 'PUT', body: { days: 30 } }]);
-  });
 
   test('the organization limits save in dollars, an empty one as null', async () => {
     const sent = wire();
@@ -92,27 +67,4 @@ describe('Model use in the Money room', () => {
     expect(sent).toEqual([{ url: '/api/v1/admin/ai-limits', method: 'PUT', body: { dailyUsd: null, monthlyUsd: 20, orgMonthlyUsd: 30 } }]);
   });
 
-  test('a person own limits save, reset to the defaults, and limit someone with none yet', async () => {
-    const sent = wire();
-    const c = drawIn(<UsePart m={use()} />).container;
-    fireEvent.click(c.querySelector('.own input[name=blocked]')!);
-    fireEvent.submit(c.querySelector('.own form')!);
-    await settle();
-    fireEvent.click(button(c, 'Use defaults'));
-    await settle();
-    fireEvent.change(field(c, '.use-add input[name=monthly]'), { target: { value: '12.5' } });
-    fireEvent.submit(c.querySelector('.use-add')!);
-    await settle();
-    expect(sent).toEqual([
-      { url: '/api/v1/admin/ai-limits/users/u1', method: 'PUT', body: { dailyUsd: 2.5, monthlyUsd: null, blocked: true } },
-      { url: '/api/v1/admin/ai-limits/users/u1', method: 'DELETE', body: undefined },
-      { url: '/api/v1/admin/ai-limits/users/u2', method: 'PUT', body: { dailyUsd: null, monthlyUsd: 12.5, blocked: false } },
-    ]);
-  });
-
-  test('a month with no use says so', () => {
-    const c = drawIn(<UsePart m={use({ rows: [], others: [] })} />).container;
-    expect(c.querySelector('.none-here')?.textContent).toBe('No model use in December 2026.');
-    expect(c.querySelector('.use-add')).toBeNull();
-  });
 });

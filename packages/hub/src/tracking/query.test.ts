@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { pageModel, testApp, workPage, world, type TestApp } from '../testing.ts';
+import { bare, pageModel, workPage, world, type TestApp } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
 import { allOf, parseQuery, queryText } from './query.ts';
 
@@ -193,7 +193,7 @@ describe('the command form', () => {
   });
 
   test('never reports done on a kind its proof moves', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const hub = await agent(t, me.headers);
     await hub.call('vantage_write', { writes: [{ address: '~/plan', text: 'title: Plan\nkind:\n  prefix: PL\n  name: Plan\n  base: roadmap-item\nviews: []\n' }] });

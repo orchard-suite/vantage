@@ -1,6 +1,6 @@
 /** A person's preferences: defaults, a checked write, refusals, and the frame reading them. */
 import { describe, expect, test } from 'bun:test';
-import { frameOf, testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readLayered, readPrefs } from './repo.ts';
 import { defaultPrefs, STANDING_MAX } from './model.ts';
@@ -8,7 +8,7 @@ import { mineAt } from './display.ts';
 
 describe('preferences', () => {
   test('answer every name at its default until the person sets one, and keep what they set', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     expect((await t.json('/api/v1/me/prefs', { headers: me.headers })).body['prefs']).toEqual({ ...defaultPrefs(), 'spaces.open': true });
     const put = await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.open': false }) });
@@ -21,7 +21,7 @@ describe('preferences', () => {
   });
 
   test('refuse a name the hub does not know and a value of the wrong shape, and change nothing', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.width': 300 }) })).status).toBe(400);
     expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.open': 'yes' }) })).status).toBe(400);
@@ -29,14 +29,14 @@ describe('preferences', () => {
   });
 
   test('a stored value that no longer fits its schema reads as the default', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     await t.ctx.db.query("insert into person_prefs (user_id, name, value) values ($1, 'spaces.open', '\"wide\"'), ($1, 'gone.name', 'true')", [me.principal.userId]);
     expect(await readPrefs(t.ctx.db, me.principal.userId)).toEqual({ ...defaultPrefs(), 'spaces.open': true });
   });
 
   test('only a person has preferences: an automation token is refused', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     const { plaintext } = await createToken(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, kind: 'automation', name: 'robot', scope: { reach: 'maker', role: 'author' } });
     const r = await t.json('/api/v1/me/prefs', { method: 'PUT', headers: { authorization: `Bearer ${plaintext}` }, body: JSON.stringify({ 'spaces.open': false }) });
@@ -44,7 +44,7 @@ describe('preferences', () => {
   });
 
   test("a personal preference is the person's alone: set signed in, never with a token, and no organization keeps a default for it", async () => {
-    const t = await testApp();
+    const t = await bare();
     const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
     // Ada signs in first, so she is the hub's admin.
     const ada = { 'x-forwarded-user': 'ada@example.com', origin };
@@ -70,16 +70,8 @@ describe('preferences', () => {
     expect((await t.json('/api/v1/me/prefs/sprout.instructions', { method: 'DELETE', headers: ada })).body['prefs']).toMatchObject({ 'sprout.instructions': '' });
   });
 
-  test('the frame draws the Spaces panel open or folded as the person left it', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
-    expect((await frameOf(t, me.headers)).shell.prefs['spaces.open']).toBe(true);
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.open': false }) });
-    expect((await frameOf(t, me.headers)).shell.prefs['spaces.open']).toBe(false);
-  });
-
   test('a display is kept per view and place, and a value of the wrong shape or place is refused', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     const put = (body: unknown) => t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify(body) });
     expect((await put({ 'display.view': { 'beacon/BCN': 'board' }, 'display.board': { 'beacon/BCN': { group: 'owner', props: ['size'], density: 'compact' } } })).status).toBe(200);

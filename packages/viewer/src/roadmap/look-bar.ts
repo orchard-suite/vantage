@@ -1,5 +1,5 @@
 /**
- * The bar pinned on top of a roadmap (VAN-3036, VAN-3166): the look
+ * The bar pinned on top of a roadmap (VAN-3036, VAN-3166, VAN-3180): the look
  * switch, the filters the look takes, what waits on the reader, how fresh
  * the page is, and how to read it. It sits above the part that scrolls,
  * so it never scrolls away; a page with a bar of its own takes it in, so
@@ -10,12 +10,13 @@ import { h } from '../dom.ts';
 import { MovesStatus, type MovesHost } from './moves.ts';
 import { clock } from './schedule-card.ts';
 
-/** The looks the switch offers. */
-export type BarLook = 'schedule' | 'ranked' | 'timeline';
+/** The looks a bar marks: the three the switch offers, and Ranked, which a work type's Work tab names (VAN-3168). */
+export type BarLook = 'schedule' | 'initiatives' | 'ranked' | 'timeline';
 
+/** The looks the switch offers on Orchestrate (VAN-3180): Builders is the schedule of the builders. */
 export const BAR_LOOKS: readonly { readonly id: BarLook; readonly text: string }[] = [
-  { id: 'schedule', text: 'Schedule' },
-  { id: 'ranked', text: 'Ranked' },
+  { id: 'schedule', text: 'Builders' },
+  { id: 'initiatives', text: 'Initiatives' },
   { id: 'timeline', text: 'Timeline' },
 ];
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mergeObserved } from '@vantage/connectors';
 import { putSecret } from '../secrets.ts';
-import { fakeFetch, testContext } from '../testing.ts';
+import { fakeFetch, bare } from '../testing.ts';
 import { sourceById, updateObservedModel } from '../sources/repo.ts';
 import { boundSources, loadStored } from './model.ts';
 import { deckDataFor } from './deck-data.ts';
@@ -23,7 +23,7 @@ const QUERY = { columns: [{ id: 'title', title: 'Title' }, { id: 'state', title:
 
 async function setup(routes: Parameters<typeof fakeFetch>[0]) {
   const fake = fakeFetch(routes);
-  const ctx = await testContext({ fetch: fake.fetch });
+  const { ctx } = await bare({ fetch: fake.fetch });
   await ctx.db.query("insert into workspaces (id, org_id, kind, name, slug) values ('w1', 'default', 'team', 'W', 'w')");
   await ctx.db.query(`insert into sources (id, org_id, workspace_id, name, slug, connector, config, client_id, enabled) values ('s1', 'default', 'w1', 'Catalog', 'catalog', 'orrery', '{"url":"https://orrery.example.com","token":"orrery-token"}', 'c1', true)`);
   await ctx.db.query("insert into sources (id, org_id, workspace_id, name, slug, connector, config, client_id, enabled) values ('s2', 'default', 'w1', 'Fleet', 'fleet', 'push', '{}', 'c2', true)");

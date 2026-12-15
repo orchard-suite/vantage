@@ -61,7 +61,7 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
           </a>
         ) : null}
         {risk ? (
-          <a className="warn" href={shows('programs') ? '#programs' : '/map'}>
+          <a className="warn" href={shows('programs') ? '#programs' : '/orchestrate'}>
             <b>{risk}</b>
             {risk === 1 ? 'program needs a look' : 'programs need a look'}
           </a>

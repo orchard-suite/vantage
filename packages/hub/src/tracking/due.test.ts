@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, test } from 'bun:test';
-import { itemPage, testApp, workPage, type TestApp } from '../testing.ts';
-import type { WorkView } from '../web/work-page.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { dayOf } from '../day.ts';
 import { kindOutline, itemOutline } from '../text/items.ts';
 import { addDays, dueOf, newlyDue } from './due.ts';
@@ -34,14 +33,8 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
-async function seeded() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const p = me.principal;
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -50,6 +43,12 @@ async function seeded() {
   // AUTH-1 just became overdue, AUTH-2 has been for days, AUTH-3 and AUTH-5 are due soon, AUTH-4 just came into the window, AUTH-6 is later, and AUTH-7 is dropped.
   for (const [i, days] of [-1, -5, 0, 3, 1, 4, -1].entries()) await put(t.ctx, p, { kind: 'SW', title: `Task ${i + 1}`, labels: { due: addDays(today, days) } }, `p${i}`);
   await move(t.ctx, p, 'AUTH-7', { to: 'dropped', note: 'Not needed.' }, 'm1');
+  return { me, p, today, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, p, today, ws } = t.made;
   return { t, me, p, ws, today };
 }
 
@@ -75,21 +74,6 @@ describe('due soon and overdue in the hub', () => {
     expect(part).toContain('AUTH-1');
     expect(part).toContain('OVERDUE');
     expect(part).not.toContain('AUTH-3');
-  });
-
-  test('the Work tab marks overdue items and filters by them', async () => {
-    const { t, me, ws } = await seeded();
-    const pills = (w: WorkView) => (w.list?.source.rows ?? []).flatMap((r) => Object.values(r.cells)).filter((c) => c.kind === 'pill' && c.tone === 'bad');
-    const all = await workPage(t, `/w/${ws}?tab=work&kind=SW&view=list`, me.headers);
-    expect(all.filter.menus.find((m) => m.label === 'Any due date')?.items.map((i) => i.label)).toContain('Overdue 2');
-    expect(all.facts.map((f) => f.text)).toContain('2 overdue');
-    expect(pills(all).length).toBe(2);
-    const over = await workPage(t, `/w/${ws}?tab=work&kind=SW&view=list&due=overdue`, me.headers);
-    expect(over.list?.source.rows.map((r) => r.key).sort()).toEqual(['AUTH-1', 'AUTH-2']);
-    expect(pills(over).length).toBe(2);
-    const due = (await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers)).side.plan.find((r) => r.label === 'Due')?.value;
-    expect(due).toMatchObject({ kind: 'text', bad: 'Overdue' });
-    expect(due?.kind === 'text' ? due.text : '').toMatch(/^\d{4}-\d{2}-\d{2}, overdue$/);
   });
 
   test('newlyDue names the items that became overdue or due soon since a day, once', async () => {

@@ -1,10 +1,10 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 
 describe('connector files', () => {
   test('whether a file is held is one lookup of its key, never a list of the store', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const client = await t.connector('files-app');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;

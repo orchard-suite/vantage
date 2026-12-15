@@ -1,6 +1,6 @@
 /** Stale references (VAN-3072): filed on a record write by plain code, each with its fix ready to accept, and ended once the record no longer says it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { runDetectors } from '../insights/run.ts';
 import { findItem } from '../tracking/access.ts';
@@ -10,16 +10,21 @@ import type { Facts } from '../insights/detector.ts';
 import { raiseFindings } from '../insights/raise.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
 
-const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
+const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 /** A hub with an insight kind and the registry ARC, and a way to write an accepted record to it. */
-async function seeded() {
-  const t = await testApp();
+const arc = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Insights\nkind: { prefix: INS, name: Insights, base: insight }\nviews: []\n' }) })).status).toBe(201);
   expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  return {};
+});
+
+async function seeded() {
+  const t = await arc();
+  const ada = await t.bearer('ada');
   const write = async (title: string, decision: string, decidedOn: string, extra: Record<string, unknown> = {}): Promise<Decision> => {
     const r = await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title, decision, decidedOn, ...extra }) });
     expect(r.status).toBe(201);
@@ -53,7 +58,6 @@ describe('stale references', () => {
     await runDetectors(t.ctx, ada.principal.orgId, 'event');
     expect((await findItem(t.ctx, ada.principal, cites.key)).item.class).toBe('done');
     expect((await findItem(t.ctx, ada.principal, byTitle.get('ARC-3002 still says `people: true`, which ARC-3004 retired')!.key)).item.class).toBe('not-started');
-    await t.ctx.db.close();
   }, 30_000);
 
   test('the record that replaced it, and one that names it on purpose, are never flagged; a card raised wrongly ends on the next run', async () => {
@@ -78,6 +82,5 @@ describe('stale references', () => {
     const ended = await findItem(t.ctx, ada.principal, key!);
     expect(ended.item.class).toBe('done');
     expect(ended.item.state).toBe('acted');
-    await t.ctx.db.close();
   }, 30_000);
 });

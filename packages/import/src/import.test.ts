@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadModelFromText, type NodeInput } from '@vantage/model';
@@ -15,8 +15,9 @@ function flatten(nodes: readonly NodeInput[]): NodeInput[] {
 const factLines = (n: NodeInput): string[] => (n.facts ?? []).map((f) => (typeof f === 'string' ? f : `${f.label}: ${f.value}`));
 const ends = (r: { from: string | string[]; to: string | string[] }): string => `${String(r.from)}>${String(r.to)}`;
 
-describe('draw.io import', () => {
-  test('flat page: nodes, parts, geometry containment, decoration, pins, edge pins', () => {
+test('a draw.io page imports whole: nodes, parts, containment, pins, swimlanes, edge styles, and compressed pages', () => {
+  // flat page: nodes, parts, geometry containment, decoration, pins, edge pins
+  {
     const r = importDiagram(fixture('flat.drawio'), { filename: 'flat.drawio' });
     expect(r.report.format).toBe('drawio');
     expect(r.report.pages.map((p) => p.name)).toEqual(['Order Flow']);
@@ -59,9 +60,9 @@ describe('draw.io import', () => {
     const loaded = loadModelFromText(r.yaml);
     expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expectPinsHonoured(loaded.model!, 'order-flow');
-  });
-
-  test('compressed page with parent cells, grid, actor, text, image, legend', () => {
+  }
+  // compressed page with parent cells, grid, actor, text, image, legend
+  {
     const r = importDiagram(fixture('containers.drawio'), { filename: 'containers.drawio' });
     const cluster = r.document.nodes.find((n) => n.name === 'Cluster')!;
     expect(cluster.children?.map((c) => c.name)).toEqual(['Web', 'API', 'Worker', 'Redis', 'Postgres', 'Bus']);
@@ -87,34 +88,9 @@ describe('draw.io import', () => {
     const loaded = loadModelFromText(r.yaml);
     expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expectPinsHonoured(loaded.model!, 'backend');
-  });
-
-  test('vendor library icons match our ids; a box wears the icon drawn inside it; misses are reported', () => {
-    const ids = ['azure/app-services', 'azure/app-service-plans', 'azure/key-vaults', 'azure/function-apps', 'aws/lambda', 'aws/group-virtual-private-cloud-vpc', 'aws/group-vpc'];
-    const r = importDiagram(fixture('vendor.drawio'), { filename: 'vendor.drawio', iconResolver: (h) => matchIconId(h, ids) });
-    const all = flatten(r.document.nodes);
-    const byName = (name: string): NodeInput => all.find((n) => n.name === name)!;
-    expect(byName('Shop Web')).toMatchObject({ icon: 'azure/app-services', size: 'icon' });
-    expect(byName('Secrets')).toMatchObject({ icon: 'azure/key-vaults', size: 'icon' });
-    expect(byName('Prod VPC').icon).toBe('aws/group-vpc');
-    expect(byName('Prod VPC').children?.map((c) => c.name)).toEqual(['Orders', 'Flux']);
-    expect(byName('Orders')).toMatchObject({ icon: 'aws/lambda', size: 'icon' });
-    expect(byName('Flux').icon).toBeUndefined();
-    expect(byName('Billing API').icon).toBe('azure/function-apps');
-    expect(r.report.pictures.matched).toHaveLength(5);
-    expect(r.report.pictures.missed).toEqual(['no icon matched aws/quantum flux capacitor (Flux)']);
-    expect(r.report.unmappedStyles.filter((u) => u.includes('aws4'))).toEqual([]);
-    expect(r.report.warnings).toEqual([]);
-    expect(Object.keys(r.assets)).toEqual([]);
-    const view = r.document.views[0]!;
-    if (view.kind !== 'relation') throw new Error('expected a relation view');
-    // An icon node's pin leaves room for the caption the drawing kept outside the shape.
-    expect(view.pins!.nodes['shop-web']!.h).toBe(86);
-    const loaded = loadModelFromText(r.yaml);
-    expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-  });
-
-  test('swimlanes, curved and dashed edges, ER heads, diamond and hexagon', () => {
+  }
+  // swimlanes, curved and dashed edges, ER heads, diamond and hexagon
+  {
     const r = importDiagram(fixture('swimlanes.drawio'), { filename: 'swimlanes.drawio' });
     expect(r.document.nodes.map((n) => n.name)).toEqual(['Shop', 'Payments']);
     const shop = r.document.nodes[0]!;
@@ -133,9 +109,37 @@ describe('draw.io import', () => {
     const loaded = loadModelFromText(r.yaml);
     expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expectPinsHonoured(loaded.model!, 'checkout-lanes');
-  });
+  }
+});
 
-  test('pageIndex picks one page and the report prints', () => {
+test('vendor library icons match our ids, a box wears the icon drawn inside it, and misses are reported', () => {
+  const ids = ['azure/app-services', 'azure/app-service-plans', 'azure/key-vaults', 'azure/function-apps', 'aws/lambda', 'aws/group-virtual-private-cloud-vpc', 'aws/group-vpc'];
+  const r = importDiagram(fixture('vendor.drawio'), { filename: 'vendor.drawio', iconResolver: (h) => matchIconId(h, ids) });
+  const all = flatten(r.document.nodes);
+  const byName = (name: string): NodeInput => all.find((n) => n.name === name)!;
+  expect(byName('Shop Web')).toMatchObject({ icon: 'azure/app-services', size: 'icon' });
+  expect(byName('Secrets')).toMatchObject({ icon: 'azure/key-vaults', size: 'icon' });
+  expect(byName('Prod VPC').icon).toBe('aws/group-vpc');
+  expect(byName('Prod VPC').children?.map((c) => c.name)).toEqual(['Orders', 'Flux']);
+  expect(byName('Orders')).toMatchObject({ icon: 'aws/lambda', size: 'icon' });
+  expect(byName('Flux').icon).toBeUndefined();
+  expect(byName('Billing API').icon).toBe('azure/function-apps');
+  expect(r.report.pictures.matched).toHaveLength(5);
+  expect(r.report.pictures.missed).toEqual(['no icon matched aws/quantum flux capacitor (Flux)']);
+  expect(r.report.unmappedStyles.filter((u) => u.includes('aws4'))).toEqual([]);
+  expect(r.report.warnings).toEqual([]);
+  expect(Object.keys(r.assets)).toEqual([]);
+  const view = r.document.views[0]!;
+  if (view.kind !== 'relation') throw new Error('expected a relation view');
+  // An icon node's pin leaves room for the caption the drawing kept outside the shape.
+  expect(view.pins!.nodes['shop-web']!.h).toBe(86);
+  const loaded = loadModelFromText(r.yaml);
+  expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+});
+
+test('the format is told from the bytes, and one page of many can be picked', () => {
+  // pageIndex picks one page and the report prints
+  {
     const r = importDiagram(fixture('flat.drawio'), { filename: 'flat.drawio', pageIndex: 0 });
     expect(r.report.pages).toHaveLength(1);
     expect(() => importDiagram(fixture('flat.drawio'), { filename: 'flat.drawio', pageIndex: 3 })).toThrow(/no page 3/);
@@ -143,11 +147,12 @@ describe('draw.io import', () => {
     expect(text).toContain('Order Flow: 7 shapes, 4 connectors');
     expect(text).toContain('as: grid');
     expect(text).toContain('flat.original.drawio');
-  });
-
-  test('format detection', () => {
+  }
+  // format detection
+  {
     expect(detectFormat(fixture('flat.drawio'), 'x.xml')).toBe('drawio');
     expect(() => detectFormat(new TextEncoder().encode('<svg/>'), 'x.svg')).toThrow(/not a draw.io file/);
     expect(() => detectFormat(new TextEncoder().encode('nope'), 'x.vsdx')).toThrow(/not a zip/);
-  });
+  }
 });
+

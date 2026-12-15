@@ -1,6 +1,6 @@
 /** A routine that stamps a plan (VAN-0007): recurring work is a routine whose act is Start one like this, with no idea of a recurring item. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -14,11 +14,6 @@ import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { write } from '../text/change.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const KINDS = [
   'title: Closes\nkind: { prefix: CLOSE, name: Month closes, base: roadmap-item, parts: [STEP] }\nviews: []\n',
   'title: Close steps\nkind: { prefix: STEP, name: Close steps, base: work-item }\nviews: []\n',
@@ -29,9 +24,7 @@ const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { 
 const inDays = (n: number): string => new Date(Date.parse(dayOf()) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** A month close that ran: an outcome with two dated steps, and an agent under a delegation over the space. */
-async function world(policy: string[] = ['file', 'split', 'link', 'dates', 'status']) {
-  const t = await testApp();
-  opened.push(t);
+const close = (policy: string[]) => async (t: TestApp) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -44,14 +37,21 @@ async function world(policy: string[] = ['file', 'split', 'link', 'dates', 'stat
   await put(t.ctx, p, { kind: 'STEP', title: 'Send the statements', owner: 'me', parent: 'ADA-1', labels: { due: '2026-12-05' } }, 's2');
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'closer', client: 'closer', host: 'box-1' });
   const s = await grantStanding(t.ctx, p, { agent: agent.id, scope: 'finance', policy: policy as never, ends: nextYear });
+  return { p, delegation: s.number };
+};
+const closes = { full: world(close(['file', 'split', 'link', 'dates', 'status'])), narrow: world(close(['file', 'link', 'status'])) };
+
+async function seeded(policy: keyof typeof closes = 'full') {
+  const t = await closes[policy]();
+  const { p, delegation } = t.made;
   const fires = () => t.ctx.db.query<{ run: string; items: string[]; held: string | null }>('select run, items, held from routine_fires order by at, id');
   const runtime = () => t.ctx.db.query("select 1 from event_outbox where type = 'vantage.routine.fired'");
-  return { t, p, delegation: s.number, fires, runtime };
+  return { t, p, delegation, fires, runtime };
 }
 
 describe('a delegation job that stamps a plan', () => {
   test('on its schedule it stamps a copy dated from its anchor rule, as its agent, which names the delegation job; no agent runs', async () => {
-    const { t, p, delegation, fires, runtime } = await world();
+    const { t, p, delegation, fires, runtime } = await seeded();
     const r = await makeRoutine(t.ctx, p, { delegation, name: 'Monthly close', on: 'schedule', cron: '0 6 1 * *', stamp: 'ADA-1', days: 2 });
     expect(r.stamp).toEqual({ item: 'ADA-1', anchor: 'start', days: 2 });
     const [fired] = await fireScheduled(t.ctx, r.id, '2026-12-01T06:00');
@@ -72,7 +72,7 @@ describe('a delegation job that stamps a plan', () => {
   });
 
   test('on an event, with the end as its anchor; as text it reads and writes the same; refuses a plan with no parts and a hand-off trigger', async () => {
-    const { t, p, delegation, fires } = await world();
+    const { t, p, delegation, fires } = await seeded();
     expect((await refusal(makeRoutine(t.ctx, p, { delegation, name: 'x', on: 'schedule', cron: '0 6 1 * *', stamp: 'ADA-2' }))).message).toContain('ADA-2 has no parts');
     expect((await refusal(makeRoutine(t.ctx, p, { delegation, name: 'x', on: 'delegated', stamp: 'ADA-1' }))).message).toContain('a stamp runs no agent');
     expect((await refusal(makeRoutine(t.ctx, p, { delegation, name: 'x', on: 'schedule', cron: '0 6 1 * *', anchor: 'end' }))).message).toContain('name the plan to stamp');
@@ -96,7 +96,7 @@ describe('a delegation job that stamps a plan', () => {
   });
 
   test("a stamp its delegation does not allow is held back, and the fire keeps why", async () => {
-    const { t, p, delegation, fires } = await world(['file', 'link', 'status']);
+    const { t, p, delegation, fires } = await seeded('narrow');
     const r = await makeRoutine(t.ctx, p, { delegation, name: 'Monthly close', on: 'schedule', cron: '0 6 1 * *', stamp: 'ADA-1' });
     const [fired] = await fireScheduled(t.ctx, r.id, '2026-12-01T06:00');
     expect([fired!.items, fired!.held]).toEqual([[], expect.stringContaining('the stamp of ADA-1 was refused')]);

@@ -55,7 +55,7 @@ const TREE_PARENTS = 30;
 const TREE_PARTS = 40;
 
 /** A view a link made before named with `look`: the roadmap's lanes are the board now. */
-const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline', schedule: 'schedule', ranked: 'ranked' };
+const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline', schedule: 'schedule', builders: 'schedule', initiatives: 'initiatives', ranked: 'ranked' };
 
 /** The item query's order for each ordering the Display popover offers. */
 const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);

@@ -27,8 +27,8 @@ export interface RoadmapSource {
 export interface Steering {
   /** Moves a goal off one order and onto another; with no `from`, onto the order alone. */
   moveGoal(key: string, from: string | undefined, to: string): Promise<string | undefined>;
-  /** Hands work out: a new order in `kind` that waits on `goal`, taken off the order `from` when it was another's goal. */
-  handOut(kind: string, title: string, goal: string, from?: string): Promise<string | undefined>;
+  /** Hands work out: a new order in `kind` that waits on each goal in turn, the first taken off the order `from` when it was another's goal (VAN-5063). */
+  handOut(kind: string, title: string, goals: readonly string[], from?: string): Promise<string | undefined>;
   /** Tells a builder a line, as its person would. */
   nudge(run: string, text: string): Promise<string | undefined>;
 }
@@ -57,13 +57,19 @@ function steeringOf(api: string, csrf: string | undefined): Steering {
       const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: key, remove: true }) : undefined;
       return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(to)}/links`, { rel: 'waits-on', target: key });
     },
-    async handOut(kind, title, goal, from) {
+    async handOut(kind, title, goals, from) {
       const res = await fetch(`${api}/items`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: JSON.stringify({ kind, title }) });
       const j = (await res.json().catch(() => ({}))) as { key?: string; item?: { key?: string }; message?: string; error?: string };
       const key = j.key ?? j.item?.key;
       if (!res.ok || !key) return j.message ?? j.error ?? 'The order did not land; try again.';
-      const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goal, remove: true }) : undefined;
-      return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
+      const off = from && goals[0] ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goals[0], remove: true }) : undefined;
+      if (off) return off;
+      // One link at a time, so the order's goals keep the order they run in.
+      for (const goal of goals) {
+        const why = await send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
+        if (why) return why;
+      }
+      return undefined;
     },
     nudge: (run, text) => send(api, csrf, 'POST', `/runs/${encodeURIComponent(run)}/steer`, { text }),
   };
@@ -80,13 +86,13 @@ async function send(api: string, csrf: string | undefined, method: string, path:
 /** A plan is two labels on the item, start and end; it is never proof and never a status (VAN-3009). */
 const dateOf = (api: string, csrf: string | undefined) => (key: string, start: string, end: string) => send(api, csrf, 'PUT', '/items', { item: key, labels: { start, end } });
 
-/** What a map mount reads (VAN-3126): a space's map in one mode. */
+/** What an Orchestrate mount reads (VAN-3126): a space's plan in one mode. */
 export interface MapOf {
   readonly space: string;
   readonly mode: string;
 }
 
-/** A source over a space's map: every place, or one place opened. A map is read, never put in order here. */
+/** A source over a space's plan: every place, or one place opened. It is read, never put in order here. */
 export function mapSource(api: string, map: MapOf, csrf: string | undefined): RoadmapSource {
   return {
     async read(place) {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, workPage } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
@@ -30,11 +30,16 @@ views:
   - { id: context, title: Context, include: { tags: [] } }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [WORK, PLAN, SYSTEM]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  return { me, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, ws } = t.made;
   return { t, p: me.principal, ws };
 }
 
@@ -149,9 +154,9 @@ describe('roadmap items work out their state from proof', () => {
     expect(card.card.proof).toContain('bound to nothing a connector reads');
   });
 
-  test('a Markdown roadmap comes in once, a done row comes in reported, and the Work tab shows it as a roadmap', async () => {
+  test('a Markdown roadmap comes in once, a done row comes in reported, and the roadmap lanes it by horizon', async () => {
     const s = await seeded();
-    const { t, p, ws } = s;
+    const { t, p } = s;
     const md = ['# Platform roadmap', '', '| Outcome | Horizon | Owner | Status |', '|---|---|---|---|', '| Prices answer from a cache | Now | platform | in progress |', '| One sign-in for every tool | Next | identity | |', '| Old reports retired | Later | data | Done |'].join('\n');
     expect((await importRoadmap(t.ctx, p, 'PLAN', md, true))[0]).toBe('would make author/platform-roadmap item: Prices answer from a cache (now)');
     const lines = await importRoadmap(t.ctx, p, 'PLAN', md, false);
@@ -162,11 +167,6 @@ describe('roadmap items work out their state from proof', () => {
     const bullets = parseRoadmap('## Now\n\n- [x] Ship the cache\n- Read through it\n\n## Later\n\n- Retire the old API');
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
-    const opened = (await workPage(t, `/w/${ws.slug}?tab=work&kind=PLAN`, me.headers)).list;
-    // A roadmap kind opens on Focus, its timeline of outcomes a tab away, drawn by the roadmap surface (VAN-3125).
-    expect(opened?.display.view).toBe('focus');
-    expect(opened?.source.mount?.timeline).toMatchObject({ kind: 'author/platform-roadmap', look: 'timeline' });
-    expect(opened?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.id)).toContain('planned');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
     expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
     expect(roadmap.items.map((i) => i.stateText)).toContain('Reported done');

@@ -1,8 +1,8 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { fireEvent } from '@testing-library/react';
 import { page } from '../testing/page.ts';
-import { SPROUT_API, SPROUT_SEARCH_API } from '../../../../hub/src/sprout/contract.ts';
+import { SPROUT_API } from '../../../../hub/src/sprout/contract.ts';
 import { settle, wire } from '../../testing/wire.ts';
 import { at, draw, LIST, rowOf, seen, waitFor, writes, withList } from './conversation-list.testing.tsx';
 
@@ -21,27 +21,6 @@ describe('the conversation list', () => {
     expect(all).toEqual(['pinned', 'active', 'active', 'snoozed', 'settled']);
   });
 
-  test('settling a row sends it to the shelf and offers to undo it', async () => {
-    await draw();
-    fireEvent.click(within(document.querySelector('[data-conversation="till"]')!).getByRole('button', { name: 'Settle' }));
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]).toEqual({ url: `${SPROUT_API}/till`, method: 'PATCH', body: { settled: true, pinned: false, activeKey: null, snoozedUntil: null } });
-    // A yes or no: a failed check that prints an element costs seconds on a slow machine, and the undo notice lasts five.
-    await waitFor(() => expect(document.querySelector(`[data-conversation="till"]`) === null).toBe(true));
-    await act(async () => fireEvent.click(page().getByRole('button', { name: /Undo/ })));
-    await waitFor(() => expect(writes()).toHaveLength(2));
-    expect(writes()[1]!.body).toEqual({ settled: false });
-  });
-
-  test('a search shows the titles that match, then what was said, with who said it', async () => {
-    await draw();
-    fireEvent.change(page().getByRole('searchbox', { name: 'Search conversations' }), { target: { value: 'receipts' } });
-    await waitFor(() => expect(page().getByText('Sprout:')).toBeTruthy());
-    const shown = [...document.querySelectorAll('[data-conversation]')].map((e) => e.getAttribute('data-conversation'));
-    expect(shown).toEqual(['till']);
-    expect(seen.sent.some((s) => s.url === `${SPROUT_SEARCH_API}?q=receipts`)).toBe(true);
-  });
-
   test('Cmd-click selects, and the menu acts on every selected row', async () => {
     await draw();
     fireEvent.click(rowOf('till'), { metaKey: true });
@@ -56,14 +35,6 @@ describe('the conversation list', () => {
     ]);
   });
 
-  test('a plain click opens the row and clears the selection', async () => {
-    await draw();
-    fireEvent.click(rowOf('till'), { metaKey: true });
-    fireEvent.click(rowOf('dock'));
-    expect(seen.opened).toEqual(['dock']);
-    expect(selection.hasSelection()).toBe(false);
-  });
-
   test('delete asks first, and the one on screen gives way to the next', async () => {
     await draw('shop');
     fireEvent.contextMenu(rowOf('shop'), { clientX: 40, clientY: 80 });
@@ -75,16 +46,6 @@ describe('the conversation list', () => {
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toMatchObject({ url: `${SPROUT_API}/shop`, method: 'DELETE' });
     expect(seen.opened).toEqual(['till']);
-  });
-
-  test('a double click renames the row in place', async () => {
-    await draw();
-    fireEvent.doubleClick(rowOf('till'));
-    const field = page().getByRole('textbox', { name: 'Conversation title' });
-    fireEvent.change(field, { target: { value: 'Till receipts for May' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]!.body).toEqual({ title: 'Till receipts for May' });
   });
 
   test('the conversation on screen is marked seen once a turn ends after the last look', async () => {

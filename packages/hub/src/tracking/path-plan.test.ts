@@ -1,0 +1,49 @@
+import { describe, expect, test } from 'bun:test';
+import { pathOf, type PathItem, type PathLine } from './path-plan.ts';
+
+const T = (likely: number) => ({ likely, late: likely * 2, from: 'agent' as const });
+const item = (id: string, o: Partial<PathItem> = {}): PathItem => ({ id, key: id, title: id, workspace: 'shop', state: 'planned', open: true, started: false, size: 'S', time: T(10), asked: false, waits: [], leaves: [], visible: true, ...o });
+const line = (id: string, leaves: string[], o: Partial<PathLine> = {}): PathLine => ({ id, top: { key: id, title: id, workspace: 'shop' }, running: false, limit: 1, leaves, ...o });
+const map = (...xs: PathItem[]) => new Map(xs.map((x) => [x.id, x]));
+
+describe('the path to an item', () => {
+  test('a line not running needs its hand-out, and the items ahead run one at a time before it', () => {
+    const p = pathOf({ target: 'c', items: map(item('a'), item('b'), item('c'), item('d')), lines: [line('L', ['a', 'b', 'c', 'd'])] });
+    expect(p.person).toEqual([{ kind: 'handout', line: expect.objectContaining({ id: 'L' }) }]);
+    expect(p.lanes[0]!.steps.map((s) => [s.id, s.why])).toEqual([['a', 'ahead'], ['b', 'ahead'], ['c', 'target']]);
+    expect([p.likely, p.late, p.work]).toEqual([30, 60, 30]);
+    expect(p.chain).toEqual(['a', 'b', 'c']);
+    expect(p.fast.map((f) => f.kind)).toEqual(['handout', 'first']);
+  });
+
+  test('an item ahead that the lineup passes over now does not stand before it, and a started item after it does', () => {
+    const items = map(item('a', { asked: true }), item('b'), item('c', { started: true }), item('x'));
+    const p = pathOf({ target: 'b', items, lines: [line('L', ['a', 'b', 'c'], { running: true }), line('M', ['x'])] });
+    expect(p.lanes[0]!.steps.map((s) => s.id)).toEqual(['c', 'b']);
+    expect(p.lanes[0]!.skipped).toEqual([{ id: 'a', why: 'waits on the answer to its question' }]);
+    expect(p.person).toEqual([]);
+  });
+
+  test('a wait is followed into another line, with what stands before it there, and the lanes run side by side', () => {
+    const items = map(item('a'), item('b', { waits: [{ kind: 'item', id: 'y' }, { kind: 'record', name: 'SHOP-2001' }, { kind: 'outside', name: 'OPS-12' }] }), item('x', { time: T(50) }), item('y'));
+    const p = pathOf({ target: 'b', items, lines: [line('L', ['a', 'b'], { running: true }), line('M', ['x', 'y'], { running: true })] });
+    expect(p.lanes.map((l) => l.steps.map((s) => s.id))).toEqual([['a', 'b'], ['x', 'y']]);
+    // b waits on y, which ends after x: 50 + 10, then b's own 10.
+    expect(p.likely).toBe(70);
+    expect(p.chain).toEqual(['x', 'y', 'b']);
+    expect(p.person).toEqual([{ kind: 'record', name: 'SHOP-2001', for: 'b' }]);
+    expect(p.outside).toEqual([{ name: 'OPS-12', for: 'b' }]);
+  });
+
+  test('an item with parts is done with its last part, and a done item has no path', () => {
+    const items = map(item('top', { leaves: ['p1', 'p2'] }), item('p1'), item('p2'));
+    expect(pathOf({ target: 'top', items, lines: [line('top', ['p1', 'p2'])] }).likely).toBe(20);
+    expect(pathOf({ target: 'p1', items: map(item('p1', { open: false })), lines: [] }).done).toBe(true);
+  });
+
+  test('two items waiting on each other end the walk', () => {
+    const items = map(item('a', { waits: [{ kind: 'item', id: 'b' }] }), item('b', { waits: [{ kind: 'item', id: 'a' }] }));
+    const p = pathOf({ target: 'a', items, lines: [] });
+    expect(p.lanes.flatMap((l) => l.steps.map((s) => s.id)).sort()).toEqual(['a', 'b']);
+  });
+});

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { strToU8, zipSync } from 'fflate';
 import { loadModelFromText, type NodeInput } from '@vantage/model';
 import { importDiagram } from './index.ts';
@@ -37,8 +37,9 @@ function vsdx(pageXml: string, pageH = 8.5): Uint8Array {
   return zipSync(files);
 }
 
-describe('vsdx import', () => {
-  test('shapes in inches become pixel pins with y flipped; text, colors, connectors, glue', () => {
+test('a Visio file comes across whole: pins flipped to pixels, text, colors, glued connectors, masters, and groups', () => {
+  // shapes in inches become pixel pins with y flipped; text, colors, connectors, glue
+  {
     const page = `<Shapes>
       ${box(1, 2, 6.5, 2, 1, 'Web App\nASP.NET\nPlan: P1v3')}
       ${box(2, 6, 6.5, 2, 1, 'Orders DB', '#e1d5e7', '#9673a6', '<Cell N="Master" V="7"/>')}
@@ -77,9 +78,9 @@ describe('vsdx import', () => {
     const loaded = loadModelFromText(r.yaml);
     expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expectPinsHonoured(loaded.model!, 'flow');
-  });
-
-  test('master names pick shapes and groups hold their children', () => {
+  }
+  // master names pick shapes and groups hold their children
+  {
     const page = `<Shapes>
       <Shape ID="10" Type="Group" NameU="Group.10">${cell('PinX', 4)}${cell('PinY', 4)}${cell('Width', 6)}${cell('Height', 4)}${cell('LocPinX', 3)}${cell('LocPinY', 2)}${cell('FillForegnd', '#f5f5f5')}${cell('FillPattern', 1)}${cell('LineColor', '#666666')}${cell('LinePattern', 1)}<Text>Platform</Text>
         <Shapes>
@@ -100,5 +101,6 @@ describe('vsdx import', () => {
     const loaded = loadModelFromText(r.yaml);
     expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expectPinsHonoured(loaded.model!, 'flow');
-  });
+  }
 });
+

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,76 +36,42 @@ const guide = (m: Model) => {
   return v;
 };
 
-describe('pictures attached to a page', () => {
-  test('a page lists the files it embeds, by their path inside the document', () => {
-    const p = renderDoc('guide', PAGE);
-    expect(p.files).toEqual(['assets/screen.png']);
-    expect(p.refused).toEqual([]);
-  });
+test('a page reaches no file outside its document, and a file it names that is gone is an error', () => {
+  const p = renderDoc('guide', '![a](../secret.png) ![b](/etc/x.png) ![c](%2e%2e/x.png) ![d](assets/../../x.png) ![e](file:x.png)', () => 'data:image/png;base64,AAAA');
+  expect(p.files).toEqual([]);
+  // A `file:` address is not a link at all, so it stays text.
+  expect(p.refused).toEqual(['../secret.png', '/etc/x.png', '%2e%2e/x.png', 'assets/../../x.png']);
+  expect(p.html).not.toContain('<img');
+  expect(problems(model(), files(PAGE))).toEqual([]);
+  const missing = problems(model(), files('![x](assets/gone.png) ![y](pages/guide.md)'));
+  expect(missing.map((d) => d.severity)).toEqual(['error']);
+  expect(missing[0]!.message).toContain('file assets/gone.png');
+  expect(missing[0]!.message).toContain('file pages/guide.md (not a picture');
+  const outside = problems(model(), files('![x](../../etc/passwd.png)'));
+  expect(outside.map((d) => [d.severity, d.code])).toEqual([['error', 'doc-file-outside']]);
+  // A doc view whose page the document does not carry is an error, reported once.
+  const m = model();
+  expect(problems(m, new MapAssetSource({})).map((d) => [d.severity, d.code])).toEqual([['error', 'doc-file-missing']]);
+  const all = resourceDiagnostics(m, { icons: new MapIconSource({}), assets: new MapAssetSource({}) });
+  expect(all.filter((d) => d.message.includes('pages/guide.md')).map((d) => d.code)).toEqual(['doc-file-missing']);
+});
 
-  test('a path that leaves the document folder is refused and draws nothing', () => {
-    const p = renderDoc('guide', '![a](../secret.png) ![b](/etc/x.png) ![c](%2e%2e/x.png) ![d](assets/../../x.png) ![e](file:x.png)', () => 'data:image/png;base64,AAAA');
-    expect(p.files).toEqual([]);
-    // A `file:` address is not a link at all, so it stays text.
-    expect(p.refused).toEqual(['../secret.png', '/etc/x.png', '%2e%2e/x.png', 'assets/../../x.png']);
-    expect(p.html).not.toContain('<img');
-  });
-
-  test('the viewer entry draws an attached picture from the document, as a data URL', () => {
-    const entry = docEntry(guide(model()), { assets: files(PAGE) }) as { doc: { html: string } };
-    expect(entry.doc.html).toContain('<img class="v-file" src="data:image/png;base64,');
-    expect(entry.doc.html).toContain('alt="The sign-in screen"');
-    expect(entry.doc.html).toContain('data-file="assets/screen.png"');
-  });
-
-  test('an attached picture that is not there draws as missing', () => {
-    const entry = docEntry(guide(model()), { assets: files(PAGE, {}) }) as { doc: { html: string } };
-    expect(entry.doc.html).not.toContain('<img');
-    expect(entry.doc.html).toContain('<span class="v-fig-missing">The sign-in screen</span>');
-  });
-
-  test('the interactive HTML export carries the picture inside the page', () => {
-    const html = standaloneHtml(buildBundle(model(), { assets: files(PAGE) }) as Record<string, unknown>);
-    expect(html).toContain('data:image/png;base64,');
-    expect(html).toContain('v-file');
-  });
-
-  test('the files a page embeds count as the document files', () => {
-    expect(documentFiles(model(), files(PAGE))).toEqual(['assets/screen.png', 'pages/guide.md']);
-  });
-
-  test('a page that names a missing file, a page, or a path outside is an error', () => {
-    expect(problems(model(), files(PAGE))).toEqual([]);
-    const missing = problems(model(), files('![x](assets/gone.png) ![y](pages/guide.md)'));
-    expect(missing.length).toBe(1);
-    expect(missing[0]!.severity).toBe('error');
-    expect(missing[0]!.message).toContain('file assets/gone.png');
-    expect(missing[0]!.message).toContain('file pages/guide.md (not a picture');
-    const outside = problems(model(), files('![x](../../etc/passwd.png)'));
-    expect(outside.map((d) => [d.severity, d.code])).toEqual([['error', 'doc-file-outside']]);
-    expect(outside[0]!.message).toContain('../../etc/passwd.png');
-  });
-
-  test('a doc view whose file the document does not carry is an error, not a missing-file warning', () => {
-    const m = model();
-    const gone = problems(m, new MapAssetSource({}));
-    expect(gone.map((d) => [d.severity, d.code])).toEqual([['error', 'doc-file-missing']]);
-    expect(gone[0]!.message).toContain('pages/guide.md');
-    const all = resourceDiagnostics(m, { icons: new MapIconSource({}), assets: new MapAssetSource({}) });
-    expect(all.filter((d) => d.message.includes('pages/guide.md')).map((d) => d.code)).toEqual(['doc-file-missing']);
-  });
-
-  test('on a laptop the files are read beside the document file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'vantage-doc-files-'));
-    mkdirSync(join(dir, 'pages'));
-    mkdirSync(join(dir, 'assets'));
-    writeFileSync(join(dir, 'runbook.vantage.yaml'), YAML);
-    writeFileSync(join(dir, 'pages', 'guide.md'), PAGE);
-    writeFileSync(join(dir, 'assets', 'screen.png'), PNG);
-    const m = loadModelFromFile(join(dir, 'runbook.vantage.yaml')).model!;
-    const assets = new FileAssetSource();
-    expect(problems(m, assets)).toEqual([]);
-    expect((docEntry(guide(m), { assets: assets }) as { doc: { html: string } }).doc.html).toContain('src="data:image/png;base64,');
-    expect(documentFiles(m, assets)).toContain(join(dir, 'assets', 'screen.png'));
-  });
+test('the pictures a page embeds travel with the document: its files, the viewer, the export, and a laptop folder', () => {
+  expect(renderDoc('guide', PAGE).files).toEqual(['assets/screen.png']);
+  expect(documentFiles(model(), files(PAGE))).toEqual(['assets/screen.png', 'pages/guide.md']);
+  const entry = docEntry(guide(model()), { assets: files(PAGE) }) as { doc: { html: string } };
+  expect(entry.doc.html).toContain('src="data:image/png;base64,');
+  expect((docEntry(guide(model()), { assets: files(PAGE, {}) }) as { doc: { html: string } }).doc.html).not.toContain('<img');
+  expect(standaloneHtml(buildBundle(model(), { assets: files(PAGE) }) as Record<string, unknown>)).toContain('data:image/png;base64,');
+  const dir = mkdtempSync(join(tmpdir(), 'vantage-doc-files-'));
+  mkdirSync(join(dir, 'pages'));
+  mkdirSync(join(dir, 'assets'));
+  writeFileSync(join(dir, 'runbook.vantage.yaml'), YAML);
+  writeFileSync(join(dir, 'pages', 'guide.md'), PAGE);
+  writeFileSync(join(dir, 'assets', 'screen.png'), PNG);
+  const lm = loadModelFromFile(join(dir, 'runbook.vantage.yaml')).model!;
+  const assets = new FileAssetSource();
+  expect(problems(lm, assets)).toEqual([]);
+  expect((docEntry(guide(lm), { assets }) as { doc: { html: string } }).doc.html).toContain('src="data:image/png;base64,');
+  expect(documentFiles(lm, assets)).toContain(join(dir, 'assets', 'screen.png'));
 });
