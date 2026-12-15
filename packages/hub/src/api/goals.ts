@@ -52,8 +52,8 @@ export function goalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/goals/deck', async (c) => {
     const p = principal(c);
     const b = await body(c, DeckBody);
-    const cut = cutNamed(await cutsFor(ctx, p), b.cut);
     const year = b.year ?? Number(dayOf().slice(0, 4));
+    const cut = cutNamed(await cutsFor(ctx, p, year, b.cut), b.cut);
     const ws = await personalWorkspace(ctx, p, 'author');
     const from = goalsFrom(cut.id, year);
     const made = await writeDeckFrom(ctx, p, from, `${ws.slug}/goals`, pictureName(cut.id, year));

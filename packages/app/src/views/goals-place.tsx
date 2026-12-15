@@ -7,6 +7,7 @@
  * lens, as a heat map of scopes by month, or in the list engine, nested under the goals they are part of,
  * a goal that is part of nothing in a group of its own.
  */
+import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { PageHeader } from '../kit/marks.tsx';
@@ -45,6 +46,13 @@ function GoalsPlace({ m }: { readonly m: Place }) {
   const [said, setSaid] = useState<string | null>(null);
   const none = useCallback(() => undefined, []);
   useRememberView(m.pop, m.remember);
+  if (m.fresh)
+    return (
+      <div className="work-page gpl">
+        <PageHeader tile={{ form: 'icon', icon: 'target' }} title="Goals" />
+        <EmptyState spot="goals-page" size="l" />
+      </div>
+    );
   return (
     <div className="work-page gpl">
       <PageHeader

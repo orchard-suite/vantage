@@ -32,7 +32,7 @@ import { columnsOf, usePacking } from './board-pack.ts';
 const same = (a: Pick, b: Pick): boolean => a.kind === b.kind && (a.ref ?? '') === (b.ref ?? '');
 /** What a widget that points at one thing names it by: an item's key, else the name of what it read; its id when it could not be read. */
 function thing(w: WidgetSlot): string | undefined {
-  if (!w.ref) return undefined;
+  if (!w.ref || 'failed' in w) return w.ref;
   if (w.kind === 'program') return isUnread(w.data) ? w.ref : w.data.name;
   if (w.kind === 'orrery' || w.kind === 'action') return isUnread(w.data) ? w.ref : w.data.title;
   if (w.kind === 'item') return w.ref;

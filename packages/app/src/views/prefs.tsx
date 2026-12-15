@@ -32,7 +32,8 @@ const SHOW_HIDE = [
   ['show', 'Show'],
   ['hide', 'Hide'],
 ] as const;
-const BADGED = [['show', 'Show'], ['badged', 'When badged'], ['hide', 'Hide']] as const;
+const APPLIES = [['applies', 'Once it applies'], ['show', 'Show'], ['hide', 'Hide']] as const;
+const AGENTS = [['applies', 'Once it applies'], ['show', 'Show'], ['badged', 'When badged'], ['hide', 'Hide']] as const;
 
 function ThemeCard({ t, on, pick }: { readonly t: ReaderTheme; readonly on: boolean; readonly pick: (t: ReaderTheme) => void }) {
   const sk = (look: 'light' | 'dark', half = false): ReactNode => (
@@ -145,8 +146,17 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
       >
         <Pick s={s} name="spaces.open" label="Spaces panel" options={[['true', 'Open'], ['false', 'Folded']]} current={String(p['spaces.open'])} bool />
       </Row>
-      <Row label={<><Icon name="floor" size={14} />Agents in the rail</>} small="When badged shows it only while one of your agents is at work." mark={<Mark m={m} s={s} name="rail.agents" />}>
-        <Pick s={s} name="rail.agents" label="Agents in the rail" options={BADGED} current={p['rail.agents']} />
+      <Row label={<><Icon name="clock" size={14} />My work in the rail</>} small="Once it applies shows it when you first hold work." mark={<Mark m={m} s={s} name="rail.mine" />}>
+        <Pick s={s} name="rail.mine" label="My work in the rail" options={APPLIES} current={p['rail.mine']} />
+      </Row>
+      <Row label={<><Icon name="target" size={14} />Goals in the rail</>} small="Once it applies shows it when a goal you may see is set this year." mark={<Mark m={m} s={s} name="rail.goals" />}>
+        <Pick s={s} name="rail.goals" label="Goals in the rail" options={APPLIES} current={p['rail.goals']} />
+      </Row>
+      <Row label={<><Icon name="road" size={14} />Orchestrate in the rail</>} small="Once it applies shows it when you lead a program or an agent works for you." mark={<Mark m={m} s={s} name="rail.orchestrate" />}>
+        <Pick s={s} name="rail.orchestrate" label="Orchestrate in the rail" options={APPLIES} current={p['rail.orchestrate']} />
+      </Row>
+      <Row label={<><Icon name="floor" size={14} />Agents in the rail</>} small="Once it applies shows it when an agent works for you; when badged, only while one is at work." mark={<Mark m={m} s={s} name="rail.agents" />}>
+        <Pick s={s} name="rail.agents" label="Agents in the rail" options={AGENTS} current={p['rail.agents']} />
       </Row>
       <Row label={<><Icon name="book" size={14} />Library in the rail</>} mark={<Mark m={m} s={s} name="rail.library" />}>
         <Pick s={s} name="rail.library" label="Library in the rail" options={SHOW_HIDE} current={p['rail.library']} />

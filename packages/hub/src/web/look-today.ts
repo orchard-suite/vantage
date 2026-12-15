@@ -23,6 +23,23 @@ export const TODAY_CSS = `
 .td-eda{display:inline-flex;gap:6px;margin-left:auto}
 .td-edit b{color:var(--ink);font-weight:var(--w-medium)}
 .td-hid{display:flex;flex-wrap:wrap;gap:6px}
+.td-yet{flex-basis:100%;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.td-yet li{display:flex;align-items:center;gap:10px;font-size:var(--fs-s);color:var(--muted)}
+.td-yet li>span{flex:1;min-width:0}
+.td-yet b{color:var(--ink);font-weight:var(--w-medium)}
+.es{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
+.es p{margin:0;font-size:var(--fs-s);line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}
+.es .es-what{color:var(--ink2)}
+.es .es-start{color:var(--muted)}
+.es .btn{margin-top:4px}
+.es-l .es-what{font-size:var(--fs-m)}
+.st-row.es-spot{grid-template-columns:minmax(0,1fr);align-items:start}
+.es-spot>b{font-weight:var(--w-medium)}
+.es-edit{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;align-items:center}
+.es-edit label{display:contents}
+.es-edit label>span{color:var(--muted);font-size:var(--fs-s)}
+.es-failed{flex-direction:row;gap:8px;color:var(--muted)}
+.es-failed>svg{flex:none;margin-top:2px;color:var(--warn-ink)}
 .td-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px);gap:20px 28px;align-items:start}
 .td-cols.alone{grid-template-columns:minmax(0,1fr)}
 .td-main,.td-side{display:flex;flex-direction:column;gap:14px;min-width:0}

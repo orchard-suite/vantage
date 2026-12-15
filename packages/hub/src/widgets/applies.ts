@@ -1,0 +1,38 @@
+/**
+ * What applies to a person (VAN-5066): the facts a widget kind's need and a
+ * rail place are judged by (`needs.ts`), read from what the hub already
+ * holds in one statement, once a request. A person has an agent once one
+ * is registered for them; work once they own, hold, or held an item; a
+ * program once they steward one; a goal once one is set this year that
+ * they may see. Today leaves out a kind whose need is not met, and the
+ * rail a place whose need is not met, unless the person shows it.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { addressesIn } from '../auth/people.ts';
+import { once } from '../load/loader.ts';
+import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { GOAL_ROOT } from '../tracking/my-goals.ts';
+import { listScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
+import { liveWorkspace } from '../in-service.ts';
+import type { Facts } from './needs.ts';
+
+/** The reader's facts, read once a request. */
+export async function factsOf(ctx: AppContext, p: Principal, year = new Date().getUTCFullYear()): Promise<Facts> {
+  return once(`facts\n${p.userId}\n${year}`, ['agents', 'items', 'item_rows', 'scopes', 'person_addresses', 'grants', 'workspaces'], async () => {
+    const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
+    const stewards = addressesIn(scopes.filter((s) => s.kind === 'program' && s.steward).flatMap((s) => [s.steward!, ...(s.stewardAddresses ?? [])]));
+    const vis = visibleWhere(await reachOf(ctx, p), 7);
+    const [row] = await ctx.dbRead.query<Facts>(
+      `select exists (select 1 from agents where org_id = $1 and user_id = $2) as agents,
+         exists (select 1 from item_rows where org_id = $1 and ((owner_kind = 'user' and owner_id = $2) or claim_user = $2)) as work,
+         exists (select 1 from person_addresses where org_id = $1 and user_id = $2 and address = any($3::text[])) as programs,
+         exists (select 1 from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+           where i.org_id = $1 and ${GOAL_ROOT} and ${liveWorkspace('w')} and i.state <> 'dropped'
+             and (i.labels ->> 'year' = $4 or (i.labels ->> 'start' <= $6 and i.labels ->> 'end' >= $5)) and ${vis.sql}) as goals`,
+      [p.orgId, p.userId, stewards, String(year), `${year}-01-01`, `${year}-12-31`, ...vis.params],
+    );
+    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true };
+  });
+}

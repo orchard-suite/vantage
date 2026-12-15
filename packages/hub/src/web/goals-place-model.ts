@@ -18,7 +18,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { valueText, type GoalView } from '../tracking/goal.ts';
 import { totalOf } from '../tracking/goal-parts.ts';
 import { paceMark, paceText } from '../tracking/goal-pace.ts';
-import { cutNamed, cutsFor, placeGoals, shapeWord, standsApart, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
+import { cutNamed, cutsFor, MINE_CUT, placeGoals, shapeWord, standsApart, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
 import { kindNamed, stateOf, type KindDef } from '../tracking/kinds.ts';
 import { goalsHeat, type PlaceHeat } from './goals-heat-model.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
@@ -112,6 +112,8 @@ export interface PlacePicture {
 }
 
 export interface GoalsPlaceModel {
+  /** The reader may see no goal at all this year: the page says what Goals holds and how it fills, in place of its views (VAN-5066). */
+  readonly fresh?: true;
   readonly year: number;
   readonly years: readonly { readonly year: number; readonly href: string; readonly on: boolean }[];
   readonly cuts: readonly CutLink[];
@@ -260,7 +262,7 @@ function emptyText(cut: Cut, year: number, filtered: boolean): string {
 export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceAsk): Promise<GoalsPlaceModel> {
   const now = Number(dayOf().slice(0, 4));
   const year = ask.year ?? now;
-  const cs = await cutsFor(ctx, p);
+  const cs = await cutsFor(ctx, p, year, ask.cut);
   const cut = cutNamed(cs, ask.cut);
   const query = ask.query?.trim() || undefined;
   const [prefs, saved] = await Promise.all([readPrefs(ctx.dbRead, p.userId), ownSaved(ctx, p)]);
@@ -300,7 +302,9 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     empty: { html: emptyText(cut, year, Boolean(query)) },
     ...(read.total > inCut ? { more: `${read.total - inCut} more; narrow it with the filter.` } : {}),
   };
+  const fresh = read.total === 0 && !query && !ask.cut && year === now && cs.opens === MINE_CUT;
   return {
+    ...(fresh ? { fresh } : {}),
     year,
     years: [...new Set([year - 1, year, now, now + 1])].sort((a, b) => a - b).map((y) => ({ year: y, href: placeHref({ ...keep, year: y === now ? undefined : y, view: ask.view, query }), on: y === year })),
     cuts: cs.cuts.map((c) => ({ id: c.id, text: c.name, href: placeHref({ cut: c.id === cs.opens ? undefined : c.id, year: keep.year, view: ask.view, query }), on: c.id === cut.id, ...(c.level ? { level: c.level } : {}) })),

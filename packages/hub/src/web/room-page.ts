@@ -13,7 +13,7 @@ import type { Member } from './workspace-data.ts';
 import type { DashboardBoard } from './dashboard-model.ts';
 import { HttpError } from '../http.ts';
 import { workspaceMembers } from './workspace-data.ts';
-import { spaceEmpty } from './first-run.ts';
+import { spaceEmpty } from './space-empty.ts';
 import { spaceHead, type SpaceHead } from './space-head.ts';
 import { spaceBasics } from './space-facts.ts';
 import { DASHBOARDS, OVERVIEW, OVERVIEW_NAME } from '../dashboards/model.ts';

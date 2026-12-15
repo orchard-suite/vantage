@@ -50,8 +50,8 @@ describe('dashboards', () => {
     ]);
     expect(page.view.board).toMatchObject({ name: 'Launch week', canEdit: true, version: saved.body['version'] });
     // A thing it cannot show says why in place, and the page still draws.
-    expect(page.view.board.widgets[1]!.data).toEqual({ missing: 'this hub reads no Orrery catalog' });
-    expect(page.view.board.widgets[2]!.data).toMatchObject({ missing: expect.stringContaining('SW-12') });
+    expect(page.view.board.widgets[1]).toMatchObject({ data: { missing: 'this hub reads no Orrery catalog' } });
+    expect(page.view.board.widgets[2]).toMatchObject({ data: { missing: expect.stringContaining('SW-12') } });
     const read = await (await agent(t, pat)).call('vantage_read', { address: `${patHome}/dashboards/launch-week` });
     expect(read).toContain('kind: orrery\n    size: l\n    ref: q-open-tickets');
     // A save from a version that is not the one saved now is refused.
@@ -108,7 +108,7 @@ describe('dashboards', () => {
     expect(saved.body['status']).toBe('created');
     const mine = (await pageModel(t, '/w/shop', pat, 'room')).view.board;
     expect([mine.name, mine.hub, mine.widgets.map((w) => [w.kind, w.size])]).toEqual(['Overview', undefined, [['space-docs', 'm'], ['space-health', 'l']]]);
-    expect(mine.widgets[1]!.data).toMatchObject({ space: { slug: 'shop', name: 'Shop' } });
+    expect(mine.widgets[1]).toMatchObject({ data: { space: { slug: 'shop', name: 'Shop' } } });
     expect((await (await agent(t, ada)).call('vantage_outline', { address: 'shop/dashboards' })).split('\n')[1]).toContain('shop/dashboards/overview: Overview, 2 widgets');
     expect((await pageModel(t, '/', pat, 'today')).view.tabs.shared.map((x) => x.ref)).toEqual(['shop/ops', 'shop/overview-2']);
     // Removing it gives the space the hub's layout back.
@@ -129,7 +129,7 @@ describe('dashboards', () => {
       ['item', 'SW-3'],
       ['program', 'beacon'],
     ]);
-    expect(page.view.board.widgets[2]!.data).toEqual({ missing: 'program beacon is not one this hub knows' });
+    expect(page.view.board.widgets[2]).toMatchObject({ data: { missing: 'program beacon is not one this hub knows' } });
   });
 
   test('the five verbs read, outline, patch, and remove a dashboard; a document cannot take its address', async () => {

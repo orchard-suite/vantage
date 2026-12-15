@@ -24,8 +24,9 @@ import { programFacts } from '../program/facts.ts';
 import { healthOf } from '../program/rollup.ts';
 import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
+import { cutNamed, cutsFor, MINE_CUT, placeGoals } from '../tracking/goals-place.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
-import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayGoal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
@@ -107,12 +108,23 @@ async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]
   return rows.sort((a, b) => b.weight - a.weight).map(({ weight: _w, ...r }) => r);
 }
 
-/** The reader's goals for the year, each against its own period's pace (VAN-3159), the least done first. */
+/**
+ * The reader's goals for the year, each against its own period's pace
+ * (VAN-3159), the least done first. A reader who owns none, or who stewards
+ * a scope, reads the goals the Goals place opens on for them (VAN-5066
+ * point 3), named by that cut.
+ */
 export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promise<TodayGoals> {
   const year = Number(day.slice(0, 4));
-  const g = await personGoals(ctx, p, p.userId, year, false);
-  const rows = [...g.department, ...g.personal].map(todayGoal).sort((a, b) => a.progress - b.progress);
-  return { year, daysLeft: daysLeftIn(day), rows };
+  const least = (a: TodayGoal, b: TodayGoal): number => a.progress - b.progress;
+  const cs = await cutsFor(ctx, p, year);
+  if (cs.opens === MINE_CUT) {
+    const g = await personGoals(ctx, p, p.userId, year, false);
+    return { year, daysLeft: daysLeftIn(day), rows: [...g.department, ...g.personal].map(todayGoal).sort(least) };
+  }
+  const cut = cutNamed(cs, undefined);
+  const read = await placeGoals(ctx, p, cut, year);
+  return { year, daysLeft: daysLeftIn(day), rows: read.goals.map((g) => todayGoal({ ...g.row, goal: g.goal })).sort(least), across: cut.name };
 }
 
 /** A job's run as a line: how it stands, what it made, or why it waits; every one opens its run's page. */
@@ -213,7 +225,13 @@ export interface WidgetPick {
 
 /** One widget with its data, read for the size it was picked at. A widget whose read fails says why in place, and the page still draws. */
 export async function readSlot(env: WidgetEnv, pick: WidgetPick): Promise<WidgetSlot> {
-  // Each kind's read answers its own kind's data, which TypeScript cannot follow through the union of kinds.
-  const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[WidgetKind]>)(env, pick.size, pick.ref ?? '');
-  return { ...pick, data } as WidgetSlot;
+  try {
+    // Each kind's read answers its own kind's data, which TypeScript cannot follow through the union of kinds.
+    const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[WidgetKind]>)(env, pick.size, pick.ref ?? '');
+    return { ...pick, data } as WidgetSlot;
+  } catch (err) {
+    // A read that did not come back says so in its kind's own words, and the rest of the page draws (VAN-5066 point 1).
+    env.ctx.log.warn('widget.read.failed', { kind: pick.kind, ref: pick.ref ?? null, error: err as Error });
+    return { ...pick, failed: true };
+  }
 }

@@ -8,6 +8,7 @@
  * root the chain reaches says everyone by that root's name. The page and
  * the text address `goals` read the same cut.
  */
+import { factsOf } from '../widgets/applies.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
@@ -79,8 +80,30 @@ export function cutsOf(tree: readonly Scope[], homes: readonly string[], steward
   return { cuts, opens: top ? idOf(top) : MINE_CUT };
 }
 
-/** The switch for the caller, read from the scope tree, their teams, and the tree's stewards. */
-export async function cutsFor(ctx: AppContext, p: Principal): Promise<Cuts> {
+/** Whether a cut holds a goal this year that the reader may see. */
+export const holdsGoals = async (ctx: AppContext, p: Principal, cut: Cut, year: number): Promise<boolean> => (await find(ctx, p, { ...cutQuery(cut, year), limit: 1 })).rows.length > 0;
+
+/**
+ * Where the place opens when the reader stewards no scope (VAN-5066 point 3):
+ * on Mine when they own a goal this year, else on the nearest cut up their
+ * chain that holds one, so a person whose team or organization has goals
+ * never opens on an empty page. A steward opens on their own scope.
+ */
+export async function opening(ctx: AppContext, p: Principal, cs: Cuts, year: number): Promise<Cuts> {
+  // A reader who may see no goal this year looks no further.
+  if (cs.opens !== MINE_CUT || !(await factsOf(ctx, p, year)).goals) return cs;
+  for (const cut of cs.cuts) if (await holdsGoals(ctx, p, cut, year)) return { ...cs, opens: cut.id };
+  return cs;
+}
+
+/** The switch for the caller, read from the scope tree, their teams, and the tree's stewards, opening where the reader's goals are for `year`; an address that names its cut skips the look. */
+export async function cutsFor(ctx: AppContext, p: Principal, year: number, named?: string): Promise<Cuts> {
+  const cs = await switchFor(ctx, p);
+  return named ? cs : opening(ctx, p, cs, year);
+}
+
+/** The switch for the caller before it knows where it opens. */
+async function switchFor(ctx: AppContext, p: Principal): Promise<Cuts> {
   const tree = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
   if (!tree.length) return cutsOf([], [], []);
   const [groups, stewards] = await Promise.all([

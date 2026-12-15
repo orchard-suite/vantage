@@ -15,14 +15,17 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * for each step outward; an item with nothing before it reads none.
  * Today reads the dashboards its tabs name, its own and its spaces', one
  * statement (VAN-5058), and a space's page reads its own, for its tabs and
- * its Overview, one statement (VAN-5059 point 12).
+ * its Overview, one statement (VAN-5059 point 12). The frame reads what
+ * applies to the reader, one statement, and the estate's words for empty
+ * spots, which a page that reads no other organization setting pays for
+ * with one more (VAN-5066).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 30,
-  '/w/beacon': 42,
-  '/w/beacon/work/BCN-1': 62,
-  '/w/beacon/work/BCN-2': 67,
-  '/w/beacon/beacon-map': 27,
+  '/': 31,
+  '/w/beacon': 43,
+  '/w/beacon/work/BCN-1': 63,
+  '/w/beacon/work/BCN-2': 68,
+  '/w/beacon/beacon-map': 29,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {

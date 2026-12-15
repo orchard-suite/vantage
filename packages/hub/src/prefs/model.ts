@@ -10,10 +10,12 @@ import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
-/** Today's widgets a person hid, and the size they picked for each (prefs/today.ts). */
-const TodayWidgetsSchema = z
-  .object({ hidden: z.array(z.enum(TODAY_KINDS)).max(TODAY_KINDS.length), sizes: z.partialRecord(z.enum(TODAY_KINDS), z.enum(WIDGET_SIZES)) })
-  .strict();
+/** Today's widgets a person hid, the size they picked for each, and those they show before they apply (prefs/today.ts). */
+const TodayKinds = z.array(z.enum(TODAY_KINDS)).max(TODAY_KINDS.length);
+const TodayWidgetsSchema = z.object({ hidden: TodayKinds, sizes: z.partialRecord(z.enum(TODAY_KINDS), z.enum(WIDGET_SIZES)), shown: TodayKinds.default([]) }).strict();
+
+/** A rail place that shows once it applies to the person (VAN-5066 point 2), always, or never. */
+const QUIET = z.enum(['applies', 'show', 'hide']);
 
 /** Whether the runtime knows a time zone by this IANA name. */
 export function knownZone(name: string): boolean {
@@ -50,18 +52,21 @@ export const PREFS = {
   /** What opening the hub shows (VAN-5044): Today, the Inbox, My work, or one program's space by slug (`space:<slug>`). */
   'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
-  'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {} } },
+  'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {}, shown: [] } },
   /** The shared dashboards the person hid from their home, as `<workspace>/<slug>` (VAN-5059 point 11). */
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).
   'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
-  /** Inbox and Agents in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
+  /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. My work, Goals, Orchestrate, and Agents: shown once they apply to the person (VAN-5066 point 2), always, or never; Agents also only while one is at work. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   /** What the Inbox's badge counts (VAN-5044 point 3): the real asks alone, or the asks and the upkeep the hub noticed. */
   'badge.counts': { schema: z.enum(['asks', 'all']), fallback: 'asks' },
-  'rail.agents': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
+  'rail.mine': { schema: QUIET, fallback: 'applies' },
+  'rail.goals': { schema: QUIET, fallback: 'applies' },
+  'rail.orchestrate': { schema: QUIET, fallback: 'applies' },
+  'rail.agents': { schema: z.enum(['applies', 'show', 'badged', 'hide']), fallback: 'applies' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */
@@ -76,8 +81,6 @@ export const PREFS = {
   'names.show': { schema: z.enum(['full', 'first', 'face']), fallback: 'full' },
   /** The key beside each act on a wide screen. */
   'keys.hints': { schema: z.boolean(), fallback: true },
-  /** The person skipped the Welcome a first run shows (web/first-run.ts). */
-  'welcome.seen': { schema: z.boolean(), fallback: false },
   /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. */
   'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */

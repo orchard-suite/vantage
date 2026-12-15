@@ -93,8 +93,9 @@ export async function pinnedActions(ctx: AppContext, p: Principal, size: WidgetS
     const cap = ACTION_ROWS[size];
     return { actions: cap ? all.slice(0, cap) : all, total: all.length, ...web(a.setting, '/actions') };
   } catch (err) {
+    if (err instanceof HttpError && err.status < 500) return { missing: failed(err) };
     ctx.log.warn('widget.actions.failed', { error: failed(err) });
-    return { missing: failed(err) };
+    throw err;
   }
 }
 
@@ -106,8 +107,9 @@ export async function pinnedAction(ctx: AppContext, p: Principal, id: string): P
     const one = (await listFor(ctx, p, a.setting, a.as)).find((x) => x.id === id);
     return one ?? { missing: `${id} is not an action you may run in Orrery` };
   } catch (err) {
+    if (err instanceof HttpError && err.status < 500) return { missing: failed(err) };
     ctx.log.warn('widget.action.failed', { action: id, error: failed(err) });
-    return { missing: failed(err) };
+    throw err;
   }
 }
 

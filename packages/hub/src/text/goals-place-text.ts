@@ -49,7 +49,7 @@ const heaviest = (a: Node, b: Node): number => b.weight - a.weight || a.key.loca
 /** The lines of a cut's goals for a year: the head, the switch, each line of goals from the goal at its top, then the goals that are part of nothing. */
 export async function goalsPlaceLines(ctx: AppContext, p: Principal, cutId: string | undefined, part: string | undefined): Promise<string[]> {
   const year = yearOf(part);
-  const cs = await cutsFor(ctx, p);
+  const cs = await cutsFor(ctx, p, year, cutId);
   const cut = cutNamed(cs, cutId);
   const read = await placeGoals(ctx, p, cut, year);
   const defs = new Map<string, KindDef | undefined>();

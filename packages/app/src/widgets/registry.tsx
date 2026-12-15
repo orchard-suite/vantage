@@ -6,7 +6,9 @@
  */
 import type { ReactNode } from 'react';
 import type { WidgetData, WidgetSlot } from '../../../hub/src/web/today-model.ts';
-import type { WidgetKind, WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { EmptyState } from '../kit/empty-state.tsx';
+import { Head } from './frame.tsx';
 import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
 import { AgentsWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
@@ -41,8 +43,15 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   'space-docs': (p) => <DocsWidget {...p} />,
 };
 
-/** One widget, drawn by its kind's draw. */
+/** One widget, drawn by its kind's draw; one whose read did not come back says so in its kind's words. */
 export function Widget({ slot }: { readonly slot: WidgetSlot }) {
+  if ('failed' in slot)
+    return (
+      <section className={`wg wg-ins wg-${slot.kind} wg-${slot.size} wg-empty`} aria-label={WIDGETS[slot.kind].name}>
+        <Head kind={slot.kind} size={slot.size} icon="warn" />
+        <EmptyState spot={slot.kind} size={slot.size} failed />
+      </section>
+    );
   // A slot's data is its own kind's, which TypeScript cannot follow through the union of kinds.
   const draw = DRAWS[slot.kind] as Draw<WidgetKind>;
   return <>{draw({ data: slot.data, size: slot.size })}</>;

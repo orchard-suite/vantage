@@ -24,6 +24,7 @@ import { itemHref } from '../../../hub/src/web/item-href.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { dock } from '../frame/dock-store.ts';
+import { EmptyState } from '../kit/empty-state.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { AgentFace, KeyChip, Seal } from '../kit/marks.tsx';
@@ -131,7 +132,7 @@ export function WorkWidget({ data, size }: { readonly data: WidgetData['space-wo
   const review = r.review?.n ?? 0;
   const doing = r.counts['in-progress'] ?? 0;
   const more = { href: `${data.space.href}?tab=work`, text: 'The board' };
-  if (size === 's') return <Instrument kind="space-work" size={size} icon="board" n={doing} line={r.total ? `in progress of ${r.total}${review ? `, ${review} in review` : ''}` : 'No work yet'} more={more} />;
+  if (size === 's') return <Instrument kind="space-work" size={size} icon="board" n={doing} line={`in progress of ${r.total}${review ? `, ${review} in review` : ''}`} empty={!r.total} more={more} />;
   const said = (c: (typeof CLASSES)[number]): string => (c === 'in-progress' && review ? `${CLASS_WORD[c]}, ${review === doing ? 'all of them' : `${review} of them`} in review` : CLASS_WORD[c]);
   return (
     <Part kind="space-work" size={size} space={data.space} more={more}>
@@ -149,7 +150,7 @@ export function WorkWidget({ data, size }: { readonly data: WidgetData['space-wo
           })}
         </div>
       ) : (
-        <None>No work yet.</None>
+        <EmptyState spot="space-work" size={size} />
       )}
     </Part>
   );
@@ -158,10 +159,10 @@ export function WorkWidget({ data, size }: { readonly data: WidgetData['space-wo
 export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goals']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-goals" size={size} icon="target" why={data.missing} />;
   const g = data.pace;
-  if (!g) return <Part kind="space-goals" size={size} space={data.space}><None>This space keeps no goals.</None></Part>;
+  if (!g) return <Part kind="space-goals" size={size} space={data.space}><EmptyState spot="space-goals" size={size} /></Part>;
   return (
     <Part kind="space-goals" size={size} space={data.space} hint={`${plural(g.daysLeft, 'day')} left in ${g.year}`} more={{ href: `${data.space.href}/goals?year=${g.year}`, text: 'All goals' }}>
-      {g.rows.length ? <Few items={g.rows} keep={keep('space-goals', size, g.rows.length)} word="goals">{(rows) => <GoalBars g={{ ...g, rows }} />}</Few> : <None>{`No goals for ${g.year} yet.`}</None>}
+      {g.rows.length ? <Few items={g.rows} keep={keep('space-goals', size, g.rows.length)} word="goals">{(rows) => <GoalBars g={{ ...g, rows }} />}</Few> : <EmptyState spot="space-goals" size={size} />}
     </Part>
   );
 }
@@ -289,7 +290,7 @@ export function AgentsPart({ data, size }: { readonly data: WidgetData['space-ag
           )}
         </Few>
       ) : (
-        <None>{data.hasWork ? 'No agent has worked here since last night.' : 'This space keeps no work.'}</None>
+        data.hasWork ? <None>No agent has worked here since last night.</None> : <EmptyState spot="space-agents" size={size} />
       )}
     </Part>
   );
@@ -327,7 +328,7 @@ export function DocsWidget({ data, size }: { readonly data: WidgetData['space-do
           ))}
         </ul>
       ) : (
-        <None>No documents yet. Your agent can make one, or click New.</None>
+        <EmptyState spot="space-docs" size={size} />
       )}
     </Part>
   );

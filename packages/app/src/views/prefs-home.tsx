@@ -173,7 +173,7 @@ export function Inbox({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
 /** Today's widgets: switch any off, and pick how much each shows; the hub places them (VAN-5058 point 4). */
 export function TodayWidgetsPref({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   const pref = m.prefs['today.widgets'];
-  const save = (next: TodayWidgets): void => s.save('today.widgets', { hidden: [...next.hidden], sizes: { ...next.sizes } });
+  const save = (next: TodayWidgets): void => s.save('today.widgets', { hidden: [...next.hidden], sizes: { ...next.sizes }, shown: [...next.shown] });
   return (
     <Sec id="today" title="Today" lead="Turn off what you never read, and pick how much each part shows. Today places them." act={<Mark m={m} s={s} name="today.widgets" />}>
       <ol className="st-order">

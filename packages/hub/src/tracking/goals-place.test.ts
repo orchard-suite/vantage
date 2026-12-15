@@ -58,11 +58,13 @@ describe('the switch of the Goals place', () => {
  * The shop's goal, the payments goal under it, and the checkout team's
  * goals under that, one of them part of nothing. Ada keeps every space and
  * answers for payments. Bob signs in with the checkout team's group and
- * writes its space alone, so the goals above it are closed to him.
+ * writes its space alone, so the goals above it are closed to him. Cy reads
+ * the checkout team's space and owns no goal.
  */
 const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob', { groups: ['Checkout People'] });
+  const cy = await t.bearer('cy', { groups: ['Checkout People'] });
   const a = ada.principal;
   const kinds = [
     ['Shop', 'SHOP', ''],
@@ -77,6 +79,7 @@ const goals = world(async (t) => {
     spaces.push(ws.slug);
   }
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', $1, id, 'user', $3, 'author' from workspaces where slug = $2", [a.orgId, spaces[2], bob.principal.userId]);
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g2', $1, id, 'user', $3, 'viewer' from workspaces where slug = $2", [a.orgId, spaces[2], cy.principal.userId]);
   await replaceScopes(t.ctx.db, a.orgId, 'hub', TREE);
   const period = { start: '2026-01-01', end: '2026-12-31' };
   await put(t.ctx, a, { kind: 'SHOP', title: 'Grow the business', owner: 'ada@example.com', scope: 'shop', labels: period }, 's1');
@@ -91,7 +94,7 @@ const goals = world(async (t) => {
   await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'PAY-1', share: 70 }, 'l3');
   await link(t.ctx, a, 'TEAM-4', { rel: 'part-of', target: 'TEAM-2' }, 'l4');
   await measure(t.ctx, a, 'TEAM-1', { value: 5, note: 'Half the services moved.' }, 'm1');
-  return { ada, bob };
+  return { ada, bob, cy };
 });
 
 async function seeded() {
@@ -101,10 +104,12 @@ async function seeded() {
 
 describe('the Goals place', () => {
   test('a cut reads its goals for a year, the line above them closed to a reader who may not open them, and refuses a cut that is not theirs', async () => {
-    const { t, ada, bob } = await seeded();
-    const cs = await cutsFor(t.ctx, bob.principal);
+    const { t, ada, bob, cy } = await seeded();
+    const cs = await cutsFor(t.ctx, bob.principal, 2026);
     expect([cs.cuts.map((c) => c.id), cs.opens]).toEqual([['mine', 'checkout', 'payments', 'everyone'], 'mine']);
-    expect((await cutsFor(t.ctx, ada.principal)).opens).toBe('payments');
+    expect((await cutsFor(t.ctx, ada.principal, 2026)).opens).toBe('payments');
+    // A reader who owns no goal opens on the nearest goals up their line, never on an empty page (VAN-5066).
+    expect([(await cutsFor(t.ctx, cy.principal, 2026)).opens, (await cutsFor(t.ctx, cy.principal, 2024)).opens]).toEqual(['checkout', 'mine']);
     expect(() => cutNamed(cs, 'ledger')).toThrow('ledger is not a cut of your goals');
     const team = await placeGoals(t.ctx, bob.principal, cutNamed(cs, 'checkout'), 2026);
     expect(team.goals.map((g) => [g.row.key, g.parent]).sort()).toEqual([['TEAM-1', 'PAY-1'], ['TEAM-2', 'PAY-1'], ['TEAM-3', undefined], ['TEAM-4', 'TEAM-2']]);
@@ -138,7 +143,7 @@ describe('the Goals place', () => {
 
   test('the picture and the text read the line above with its shares, open no goal closed to the reader, and the picture needs a sign-in', async () => {
     const { t, bob } = await seeded();
-    const cs = await cutsFor(t.ctx, bob.principal);
+    const cs = await cutsFor(t.ctx, bob.principal, 2026);
     const mine = cutNamed(cs, 'mine');
     expect(pictureReach(mine)).toEqual({ every: true, beside: true });
     expect(pictureReach(cutNamed(cs, 'checkout'))).toEqual({ every: true, beside: false });

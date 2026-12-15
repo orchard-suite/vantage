@@ -6,6 +6,7 @@
  * says so; it never fails the page. An Orrery query is read through the
  * catalog's `for=` (VAN-5058 point 8), never with the hub's own reach.
  */
+import { HttpError } from '../http.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -121,7 +122,9 @@ export async function pinnedQuery(ctx: AppContext, p: Principal, id: string, siz
     return { title, ...href, columns: a.columns.map(columnOf), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map((v, i) => cell(v, a.columns[i]?.format)) })), kept: a.kept };
   } catch (err) {
     const error = (err as Error).name === 'TimeoutError' ? 'Orrery did not answer in time' : (err as Error).message;
+    // A query the reader may not open, or that is gone, says so; one that did not answer is a failed read.
+    if (err instanceof HttpError && err.status < 500) return { missing: error };
     ctx.log.warn('widget.orrery.failed', { query: id, error, ms: Date.now() - started });
-    return { missing: error };
+    throw err;
   }
 }

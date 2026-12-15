@@ -10,6 +10,7 @@
  * the same row. When an act goes through, its row leaves and the next one
  * opens. j and k step through the rows.
  */
+import { EmptyState } from '../kit/empty-state.tsx';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -331,12 +332,7 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
           {`${d.more} more not shown`}
         </p>
       ) : null}
-      {m.elsewhere ? (
-        <p className="dq-more" role="status">
-          <Icon name="warn" size={12} />
-          {`Approvals from other systems are not shown: ${m.elsewhere}.`}
-        </p>
-      ) : null}
+      {m.elsewhere ? <EmptyState spot="inbox" size="s" failed /> : null}
     </section>
   );
 }

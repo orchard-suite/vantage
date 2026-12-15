@@ -78,8 +78,8 @@ export interface TreeAsk {
 
 /** The tree of a cut the caller names, or the one the place opens on for them, for a year, narrowed by a filter, its owners by name. */
 export async function goalTreeFor(ctx: AppContext, p: Principal, ask: TreeAsk): Promise<{ cut: Cut; year: number; data: GoalTreeData; total: number }> {
-  const cut = cutNamed(await cutsFor(ctx, p), ask.cut);
   const year = ask.year ?? Number(dayOf().slice(0, 4));
+  const cut = cutNamed(await cutsFor(ctx, p, year, ask.cut), ask.cut);
   const [read, known] = await Promise.all([placeGoals(ctx, p, cut, year, ask.query, pictureReach(cut)), displayNames(ctx.dbRead, p.orgId)]);
   return { cut, year, data: namedTree(goalTree({ ...read, goals: [...read.goals].sort(heaviestFirst) }), known), total: read.total };
 }

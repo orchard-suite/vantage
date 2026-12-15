@@ -328,6 +328,7 @@ export async function endJobs(db: Db, where: string, params: readonly unknown[] 
 export function partOf<K extends WidgetKind>(board: { readonly widgets: readonly WidgetSlot[] }, kind: K): Exclude<WidgetData[K], Unread> {
   const slot = board.widgets.find((w) => w.kind === kind);
   if (!slot) throw new Error(`the dashboard holds no ${kind}: ${board.widgets.map((w) => w.kind).join(', ')}`);
+  if ('failed' in slot) throw new Error(`${kind}'s read failed`);
   if (slot.data && isUnread(slot.data)) throw new Error(`${kind} could not read: ${slot.data.missing}`);
   return slot.data as Exclude<WidgetData[K], Unread>;
 }

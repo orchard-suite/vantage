@@ -6,11 +6,14 @@
  * small size is a number, a small picture, and one sentence; it opens in
  * place to show what its next size shows, without changing what the
  * person keeps. One that needs the person opens so at first, so what it
- * counts is named where it is counted.
+ * counts is named where it is counted. An instrument never draws a big zero:
+ * at zero it says its sentence alone, and one with nothing to count yet says
+ * what would be there and how it fills (`EmptyState`, VAN-5066).
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { SIZE_WORD, WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
+import { EmptyState } from '../kit/empty-state.tsx';
 
 /** What a page that customizes hands its widgets: none while it is not customized. */
 export interface Customize {
@@ -104,7 +107,7 @@ export function Head({
       <h2 className="wg-name">
         <Icon name={icon} size={14} />
         {title ?? WIDGETS[kind].name}
-        {count !== undefined ? <span className="wg-c">{count}</span> : null}
+        {count ? <span className="wg-c">{count}</span> : null}
       </h2>
       {hint ? <span className="wg-hint">{hint}</span> : null}
       <span className="wg-g" />
@@ -123,7 +126,8 @@ export function Head({
 /**
  * An instrument: a number, a sentence, and a small picture; at its larger
  * size, or opened in place, what that size shows under them. A number that
- * needs the person reads in the accent.
+ * needs the person reads in the accent; a zero is left out. `empty` draws
+ * the kind's empty state in place of all of it.
  */
 export function Instrument({
   kind,
@@ -136,12 +140,14 @@ export function Instrument({
   opened,
   more,
   link,
+  empty,
   children,
 }: {
   readonly kind: WidgetKind;
   readonly size: WidgetSize;
   readonly icon: IconName;
   readonly n: number | string;
+  readonly empty?: boolean;
   readonly line: ReactNode;
   readonly viz?: ReactNode;
   readonly warn?: boolean;
@@ -153,6 +159,13 @@ export function Instrument({
   const [open, setOpen] = useState(opened ?? false);
   const shown = size !== 's' || open;
   const name = WIDGETS[kind].name;
+  if (empty)
+    return (
+      <section className={`wg wg-ins wg-${kind} wg-${size} wg-empty`} aria-label={name} id={kind}>
+        <Head kind={kind} size={size} icon={icon} more={more} />
+        <EmptyState spot={kind} size={size} />
+      </section>
+    );
   return (
     <section className={`wg wg-ins wg-${kind} wg-${size}${open ? ' open' : ''}`} aria-label={name} id={kind}>
       <Head kind={kind} size={size} icon={icon} more={more}>
@@ -163,7 +176,7 @@ export function Instrument({
         ) : null}
       </Head>
       <div className="wg-v">
-        <span className={`wg-n${warn ? ' warn' : ''}`}>{n}</span>
+        {n === 0 ? null : <span className={`wg-n${warn ? ' warn' : ''}`}>{n}</span>}
         <span className="wg-sum">{line}</span>
         {viz ? <span className="wg-viz">{viz}</span> : null}
       </div>

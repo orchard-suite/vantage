@@ -6,6 +6,7 @@
  * the side are the address; narrowed to one space it is that space's Docs,
  * with its folders.
  */
+import { EmptyState } from '../kit/empty-state.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryFolder, type LibraryModel, type LibraryRecord, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
@@ -395,16 +396,7 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
             </Group>
           ) : null}
           {!empty ? null : !m.documents.length && !m.records.length ? (
-            <div className="lempty">
-              <b>No documents yet.</b>
-              <p>Diagrams, pages, decks, roadmaps, and records show up here. Your agent can make one.</p>
-              {writable ? (
-                <button type="button" className="btn primary" onClick={() => act(`create:diagram:${writable.slug}`)}>
-                  <Icon name="plus" size={14} />
-                  New document
-                </button>
-              ) : null}
-            </div>
+            <EmptyState spot="library" size="l" />
           ) : (
             <div className="lempty">
               <b>{q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b>

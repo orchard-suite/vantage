@@ -8,7 +8,8 @@
  * asks moves to a row under both columns, so neither column ends in a
  * void. Customize hides a widget or picks its size, and
  * the hub keeps it (`today.widgets`); each change saves at once, and Undo
- * puts back the one before it.
+ * puts back the one before it. A widget that does not apply to the person
+ * yet is left off, and Customize offers it with how it fills (VAN-5066).
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -18,6 +19,7 @@ import { isTodayKind, WIDGETS, type TodayKind, type WidgetKind, type WidgetSize 
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
+import { useFrame } from '../lib/frame.ts';
 import { Icon } from '../kit/icon.tsx';
 import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
@@ -75,8 +77,9 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
   );
 }
 
-/** While customizing: what the page keeps, Undo for the last change, Reset for all of them, and the widgets hidden, each a press from showing again. */
-function Customizing({ hidden, show, reset, undo }: { readonly hidden: readonly TodayKind[]; readonly show: (k: TodayKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
+/** While customizing: what the page keeps, Undo for the last change, Reset for all of them, the widgets hidden, each a press from showing again, and those that do not apply yet, each with how it fills. */
+function Customizing({ hidden, notYet, show, early, reset, undo }: { readonly hidden: readonly TodayKind[]; readonly notYet: readonly TodayKind[]; readonly show: (k: TodayKind) => void; readonly early: (k: TodayKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
+  const { shell } = useFrame();
   return (
     <div className="td-edit" role="region" aria-label="Customize Today">
       <p>
@@ -91,6 +94,21 @@ function Customizing({ hidden, show, reset, undo }: { readonly hidden: readonly 
             </button>
           ))}
         </span>
+      ) : null}
+      {notYet.length ? (
+        <ul className="td-yet" aria-label="Not yours yet">
+          {notYet.map((k) => (
+            <li key={k}>
+              <span>
+                <b>{WIDGETS[k].name}</b> {shell.empty[k].start}
+              </span>
+              <button type="button" className="btn sm" onClick={() => early(k)}>
+                <Icon name="plus" size={12} />
+                Show anyway
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
       <span className="td-eda">
         {undo ? (
@@ -166,7 +184,7 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   const [before, setBefore] = useState<TodayWidgets | undefined>();
   const at = (place: WidgetSlot['place']) => view.widgets.filter((w) => w.place === place);
   const shows = (k: WidgetKind) => view.widgets.some((w) => w.kind === k);
-  const kept = (): TodayWidgets => ({ hidden: [...view.hidden], sizes: Object.fromEntries(view.widgets.flatMap((w) => (isTodayKind(w.kind) ? [[w.kind, w.size]] : []))) });
+  const kept = (): TodayWidgets => ({ hidden: [...view.hidden], sizes: Object.fromEntries(view.widgets.flatMap((w) => (isTodayKind(w.kind) ? [[w.kind, w.size]] : []))), shown: [...view.shown] });
   const save = (next: TodayWidgets, undoing = false): void => {
     setBefore(undoing ? undefined : kept());
     send('PUT', '/api/v1/me/prefs', { 'today.widgets': next })
@@ -186,7 +204,7 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
       <div className={`td-page${editing ? ' editing' : ''}`}>
         <HomeTabsBar tabs={view.tabs} at="today" />
         <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} />
-        {editing ? <Customizing hidden={view.hidden} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} reset={() => save({ hidden: [], sizes: {} })} undo={before ? () => save(before, true) : undefined} /> : null}
+        {editing ? <Customizing hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : null}
         {at('top').map(draw)}
         <div className={`td-cols${side.length ? '' : ' alone'}`}>
           <div className="td-main" ref={fit.main}>
