@@ -37,7 +37,7 @@ import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
-import { deliverySteps, finishMove, hasDeliveryPath, pastTheWork, stillCarried, type Step } from './delivery.ts';
+import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
@@ -274,7 +274,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       }
       // Work whose every line is met and waits on its release is still under way, held or not.
       const held = tracked || heldNow(s) || (met && s.class === 'in-progress');
-      const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held) : stopSteps(def, s, held, proof);
+      const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held, met && !tracked) : stopSteps(def, s, held, proof);
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;
         if (regrade) {
@@ -286,9 +286,9 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
         break;
       }
       const summary = proofSummary(proof);
-      for (const { to, at: when, approvedBy } of steps) {
+      for (const { to, at: when, approvedBy, skipped } of steps) {
         const was = s;
-        const why = approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : '';
+        const why = `${approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : ''}${skipped?.length ? `live in production before anyone made ${skipped.join(', ')}; ` : ''}`;
         const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `${why}worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer() });
         told.push({ before: was, after: s, data, actor: HUB });
@@ -431,18 +431,25 @@ export async function evidenceContext(db: Db, orgId: string, commits: readonly C
  * item out of done (VAN-3130): a later commit is linked as its proof, and
  * the item stays.
  */
-async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean): Promise<Step[]> {
-  const steps = await proofSteps(tx, orgId, def, s, proof, held);
+async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean, met: boolean): Promise<Step[]> {
+  const steps = await proofSteps(tx, orgId, def, s, proof, held, met);
   if (s.class !== 'done') return steps;
   const out = steps.findIndex((x) => classOf(def, x.to) !== 'done');
   return out < 0 ? steps : steps.slice(0, out);
 }
 
-async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean): Promise<Step[]> {
+async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, held: boolean, met: boolean): Promise<Step[]> {
   const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread') && !proof.verified.length;
   const path = (want: ItemState['class']): Step[] => provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
   if (hasDeliveryPath(def) && byCommits) {
     const ctx = await evidenceContext(tx, orgId, proof.commits, { def, item: s });
+    // Work live in production with every line met is done, from wherever it stands (VAN-3184); a tracker's mirror is its tracker's.
+    const live = met ? liveStep(def, s.state, proof.commits, proof, ctx) : undefined;
+    if (live) {
+      // Where the walk itself reaches done, it keeps the stages on the way.
+      const walked = pastTheWork(def, s.state) ? deliverySteps(def, s, proof.commits, proof, ctx) : [];
+      return walked.some((x) => x.to === live.to) ? walked : [live];
+    }
     // Commits start nothing: the walk begins once someone is on it (VAN-3136).
     if (classOf(def, s.state) === 'not-started') return held ? path('in-progress') : [];
     if (!stillCarried(def, s.state, proof.commits, proof, ctx)) return path('in-progress');

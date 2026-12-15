@@ -5308,7 +5308,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-3098). Each commit carries its author, and the item keys it
   names in any common form, in its message, branch, or pull request, and
   the hub links it to each item of a known kind as proof, once (VAN-3026,
-  VAN-3059); a closing word reports the item done. A person or agent may name a commit as proof by hand,
+  VAN-3059); a closing word reports the item done. Work its commits
+  show live in production, with every Done when line met, is done from
+  wherever it stands, and the move names the steps it skipped (VAN-3184). A person or agent may name a commit as proof by hand,
   `commit:<host/owner/name>@<sha>` with no time; the hub holds no forge
   credential, so it hands the commit to the git connector that reads the
   repository, whose next run checks the commit exists and is on its

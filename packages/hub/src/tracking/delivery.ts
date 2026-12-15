@@ -5,7 +5,8 @@
  * stands. A state with no proof move out to a stage is a gate, where a
  * person approves or sends the item back; the walk stops there, unless
  * an approval a holder of the gate's role gave in a pipeline run that
- * carries every commit meets it (VAN-3171 point 5). A sent
+ * carries every commit meets it (VAN-3171 point 5), or the work is live
+ * with every line met (VAN-3184). A sent
  * back or reopened item moves again once evidence carries every commit and
  * one of them landed after it came back. Only the readers in `evidence.ts`
  * know a kind of evidence.
@@ -46,11 +47,12 @@ export function finishMove(def: KindDef, from: string, check: StepLevel<'check'>
   });
 }
 
-/** One step of the walk: the stage reached, and when its evidence carried the last commit; through a gate, who approved it in the pipeline. */
+/** One step of the walk: the stage reached, and when its evidence carried the last commit; through a gate, who approved it in the pipeline; past steps nobody took, their labels (VAN-3184). */
 export interface Step {
   readonly to: string;
   readonly at: string;
   readonly approvedBy?: readonly string[];
+  readonly skipped?: readonly string[];
 }
 
 const isStage = (s: LifecycleState | undefined): s is LifecycleState & { evidence: NonNullable<LifecycleState['evidence']> } => !!s?.evidence?.length;
@@ -138,4 +140,39 @@ export function deliverySteps(def: KindDef, item: Pick<ItemState, 'state' | 'sta
   const on = walk(def, waiting, commits, proof, ctx);
   if (!on.length) return [];
   return [{ to: waiting, at: on[0]!.at }, ...on];
+}
+
+/**
+ * Work live in production is done, whatever steps it skipped (VAN-3184):
+ * from an open state, the done stage whose evidence carries every commit,
+ * with the person's steps on the way there that nobody took. The caller
+ * checks that every line of the item's Done when is met.
+ */
+export function liveStep(def: KindDef, from: string, commits: readonly CommitProof[], proof: CarrierProof, ctx: EvidenceContext): Step | undefined {
+  if (classOf(def, from) === 'done' || classOf(def, from) === 'parked') return undefined;
+  for (const s of def.states.filter((x) => x.class === 'done' && isStage(x))) {
+    const at = stageReached(s.evidence!, commits, proof, ctx);
+    if (at) return { to: s.id, at, skipped: skippedOnTheWay(def, from, s.id) };
+  }
+  return undefined;
+}
+
+/** The labels of the moves on the shortest way forward from one state to another that a person makes: an owner's, an approval, or a step. */
+function skippedOnTheWay(def: KindDef, from: string, to: string): string[] {
+  const forward = def.moves.filter((m) => !takesBack(def, m) && classOf(def, m.to) !== 'parked');
+  const seen = new Set([from]);
+  let frontier: { at: string; via: KindDef['moves'][number][] }[] = [{ at: from, via: [] }];
+  while (frontier.length) {
+    const next: typeof frontier = [];
+    for (const f of frontier) {
+      for (const m of forward.filter((x) => x.from === f.at && !seen.has(x.to))) {
+        const via = [...f.via, m];
+        if (m.to === to) return via.filter((x) => !(x.who ?? []).includes('proof') && (x.approval || x.step || x.independent || (x.who ?? []).includes('owner'))).map((x) => x.label ?? `to ${x.to}`);
+        seen.add(m.to);
+        next.push({ at: m.to, via });
+      }
+    }
+    frontier = next;
+  }
+  return [];
 }
