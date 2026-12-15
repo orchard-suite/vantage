@@ -769,9 +769,9 @@ the worker's log names each change it found that no event did.
 ## Jobs an agent runtime runs
 
 With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)
-to the estate's agent runtime, such as Graft. It posts each fired job
-straight to the runtime over HTTPS, the one path in every estate, with or
-without a broker:
+to the estate's agent runtime, such as Graft. Each fired job runs as a
+conversation on the runtime's shared host line (`docs/host-contract.md`,
+ORC-0077 point 1):
 
 ```json
 { "events": "https://graft-events.example.com/v1/events", "token": "env:JOB_RUNNER_TOKEN", "pages": "https://graft.example.com", "gate": "https://graft-gate.example.com", "reader": "Graft" }
@@ -779,30 +779,25 @@ without a broker:
 
 | Setting | What it holds |
 |---|---|
-| `events` | Where each fired job is POSTed, as `application/cloudevents+json` |
+| `events` | The runtime's events port, where the hub opens live sessions and Sprout's seats |
 | `token` | The secret that holds the bearer token the runtime takes from the hub: a stored secret's name or `env:NAME` |
 | `pages` | Optional; the runtime's page origin. A person's page load passes through `<pages>/api/consent` there, silently and once, when the runtime holds no grant for them (VAN-3114), and the hub asks the runtime `GET /v1/people/<address>/pass` beside `events` with the same token. Unset, the hub asks nothing and sends nobody |
 | `gate` | Optional; the runtime's gate, where Sprout calls a person's outside tools (ORC-0063, ORC-0067). With it, a conversation that opens tells the runtime `POST /v1/live` beside `events`, with the same token, and calls each tool at `<gate>/tools/<id>/call` with the secret the runtime answers. Unset, the hub opens no live session and Sprout holds the hub's tools alone |
 | `reader` | The name of the runtime's own agent here; default `Graft` |
 
-Each fire is written in the transaction that decides it and sent once
-that commits. A 202 or a 200 is taken. A 5xx, a 408, a 425, a 429, or no
-answer is tried again with a longer wait each time; any other 4xx is a
-refusal, kept with its reason and never sent again. The run id in the
-event never changes, so a fire sent twice is one run. Set it on the web
-pods (the visit's pass) and the workers (the sends).
-
-While the runtime holds the shared host's line (`docs/host-contract.md`), a fire
-of a template its catalog entry marks `hosted` (the runtime serves every
-tool it needs there) goes there as a conversation instead of to `events`
-(ORC-0077 point 1):
-the hub starts it on the job's template and sends its brief, and a fire
-sent twice is the same conversation. A runtime with no such line takes
-each fire at `events`.
+Each fire is written in the transaction that decides it and started once
+that commits: the hub starts a conversation on the job's template and
+sends its brief, and a fire started twice is the same conversation. While
+the line is down, or the runtime's templates cannot be read, the fire
+waits and is tried again with a longer wait each time. A fire of a
+template the runtime's catalog entry does not mark `hosted` is a refusal,
+kept with its reason and never started. Set it on the web pods (the
+visit's pass) and the workers (the starts).
 
 The runtime needs, in the same estate:
 
-- Its events port reachable from the hub's workers, taking the token.
+- Its shared host line connected to the hub, and its events port
+  reachable from the hub's web pods, taking the token.
 - A reader token: an automation token an org admin makes here with the
   agent name `reader`, pinned to one workspace as a viewer. It reads any
   install back, and with a gate each live session

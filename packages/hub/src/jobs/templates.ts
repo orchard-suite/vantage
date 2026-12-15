@@ -52,7 +52,7 @@ export interface JobTemplate {
   readonly fence: Fence | null;
   /** A live template: whose tools it names. `personal` is one person's own things, switched on for the whole organization; `workspace` is a system a team uses, installed into a workspace (ORC-0067). Null for a job. */
   readonly covers: Covers | null;
-  /** Whether the runtime's shared host runs it as a conversation, every tool it needs served there (ORC-0077 point 1). Its runtime says so in the catalog; a fire of one that does not goes to the runtime's events port. */
+  /** Whether the runtime's shared host runs it as a conversation, every tool it needs served there (ORC-0077 point 1). Its runtime says so in the catalog; a fire of one that does not is refused. */
   readonly hosted: boolean;
 }
 

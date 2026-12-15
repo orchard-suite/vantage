@@ -426,10 +426,11 @@ describe('the shared host', () => {
       return { install, run: fired.body['run'] as string };
     };
     const { install, run } = await fire(JOB);
-    // A template whose runtime does not say the shared host runs it, every tool it needs served there, still goes to the events port, which this hub holds no token for.
+    // A template the runtime does not host is refused for good, with why: no fire goes anywhere but the shared host.
     const elsewhere = await fire(UNHOSTED);
-    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, failed: 1 });
+    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, refused: 1 });
     expect(await h.t.ctx.db.query('select id from sprout_conversation_rows where job_run = $1', [elsewhere.run])).toEqual([]);
+    expect((await h.t.ctx.db.query<{ refused: string }>('select refused from job_fires where run = $1', [elsewhere.run]))[0]?.refused).toBe(`the runtime hosts no agent for the template ${UNHOSTED}`);
     const [job] = await h.t.ctx.db.query<{ id: string; user_id: string }>('select id, user_id from sprout_conversation_rows where job_run = $1', [run]);
     expect(job?.user_id).toBe(h.key(ANA).userId);
     await h.when(job!.id, (e) => h.ended(e).length === 1);

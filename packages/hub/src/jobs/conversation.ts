@@ -33,7 +33,7 @@ export interface FiredJob {
   readonly settings?: Readonly<Record<string, unknown>>;
 }
 
-/** Whether the runtime holds the shared host's line now: a fire then runs as a conversation there, else it goes to the runtime's events port. */
+/** Whether the runtime holds the shared host's line now: a fire runs there as a conversation, and waits while it does not. */
 export async function sharedLineLive(db: Db, orgId: string): Promise<boolean> {
   return (await maybe(db, 'select 1 as live from sprout_shared_hosts where org_id = $1 and seen_at >= now() - make_interval(secs => $2::double precision / 1000)', [orgId, HOST_AWAY_MS])) !== undefined;
 }

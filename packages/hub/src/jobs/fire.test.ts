@@ -1,4 +1,4 @@
-/** Firing installed jobs (ORC-0062): a journal day fires once, item events and schedules pass a plain check first, a budget holds a fire back, and each fire goes straight to the runtime over HTTPS, tried again until it is taken or refused. */
+/** Firing installed jobs (ORC-0062): a journal day fires once, item events and schedules pass a plain check first, a budget holds a fire back, and each fire waits for the runtime's shared host line, tried again until it is taken or refused. */
 import { describe, expect, test } from 'bun:test';
 import { put } from '../tracking/write.ts';
 import { jobsWorld, RUNNER } from './fixture.ts';
@@ -132,9 +132,7 @@ describe('firing jobs', () => {
     const capped = await fireInstall(t.ctx, { ...tidy, budget: null }, null, { items: 1, first: 'SW-1' });
     expect(capped.held).toBe('the organization is at its cap for jobs this month');
     expect((await fires()).map((f) => f.held)).toEqual([null, 'the job is at its budget of $5.00 per 7d', 'the organization is at its cap for jobs this month']);
-    const sent = await sendFires(t.ctx, org);
-    expect(sent.sent).toBe(1);
-    expect(net.calls.filter((c) => c.url === RUNNER.events)).toHaveLength(1);
+    expect(await sendFires(t.ctx, org)).toMatchObject({ sent: 0, failed: 1 });
     const listed = (await t.json('/api/v1/installs', { headers: ada.headers })).body['installs'] as { meter: { month: number; runs: number }; counts: { fired: number; held: number; holds: { why: string; n: number }[] } }[];
     expect(listed[0]!.meter).toMatchObject({ month: 5.5, runs: 2 });
     expect(listed[0]!.counts).toMatchObject({ fired: 1, held: 2 });
@@ -158,31 +156,15 @@ describe('firing jobs', () => {
     expect(listed[0]).toMatchObject({ budget: raised, spent: 7 });
   });
 
-  test("each fire goes straight to the runtime with the hub's bearer; a busy runtime is tried again, a refusal is kept, and the run id never changes", async () => {
+  test('a fire made while the shared host line is down waits for it, never goes anywhere else, and keeps its run id', async () => {
     const { t, net, ada, org, fires } = await withWork();
     const tidy = await turnedOn(t.ctx, ada.principal, await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' }));
     const a = await fireInstall(t.ctx, tidy, null, { items: 1, first: 'SW-1' });
-    net.statuses = [{ status: 503, error: 'the job was not taken; send it again' }];
-    const first = await sendFires(t.ctx, org);
-    expect(first).toMatchObject({ sent: 0, failed: 1 });
-    expect((await fires())[0]).toMatchObject({ attempts: 1, sent_at: null, last_error: '503 the job was not taken; send it again' });
+    expect(await sendFires(t.ctx, org)).toMatchObject({ sent: 0, failed: 1 });
+    expect((await fires())[0]).toMatchObject({ run: a.run, attempts: 1, sent_at: null, refused: null, last_error: "the runtime's shared host line is down" });
     expect((await sendFires(t.ctx, org)).failed).toBe(0);
-    net.down = true;
-    expect((await sendFires(t.ctx, org, later(1))).failed).toBe(1);
-    net.down = false;
-    net.statuses = [{ status: 200 }];
-    expect((await sendFires(t.ctx, org, later(10))).sent).toBe(1);
-    const posts = net.calls.filter((c) => c.url === RUNNER.events);
-    expect(posts).toHaveLength(3);
-    expect(posts.map((c) => (JSON.parse(c.body!) as { data: { run: string } }).data.run)).toEqual([a.run!, a.run!, a.run!]);
-    expect(posts[0]!.headers).toMatchObject({ authorization: 'Bearer runner-secret', 'content-type': 'application/cloudevents+json; charset=utf-8' });
-    expect((await fires())[0]).toMatchObject({ attempts: 3, last_error: null });
-
-    await fireInstall(t.ctx, tidy, null, { items: 1, first: 'SW-2' });
-    net.statuses = [{ status: 403, error: 'the install is off' }];
-    expect((await sendFires(t.ctx, org)).refused).toBe(1);
-    expect((await fires())[1]).toMatchObject({ refused: '403 the install is off', sent_at: null });
-    expect((await sendFires(t.ctx, org, later(120))).sent).toBe(0);
-    expect(net.calls.filter((c) => c.url === RUNNER.events)).toHaveLength(4);
+    expect((await sendFires(t.ctx, org, later(10))).failed).toBe(1);
+    expect((await fires())[0]).toMatchObject({ run: a.run, attempts: 2, sent_at: null });
+    expect(net.calls.filter((c) => c.url === RUNNER.events)).toEqual([]);
   });
 });
