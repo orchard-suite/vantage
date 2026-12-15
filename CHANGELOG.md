@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.63.0](https://github.com/orchard-suite/vantage/compare/v6.62.1...v6.63.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a flow save names the setup it breaks ([b49bd6c](https://github.com/orchard-suite/vantage/commit/b49bd6c15507eb7e1ab2292f2b9a8236a9edcb6e))
+* **vantage:** leads clean up a space's unused setup ([47047c6](https://github.com/orchard-suite/vantage/commit/47047c6722132a09c1f059a9307d2dfb1da455b7))
+* **vantage:** setup tests start from one world ([8e1a5d5](https://github.com/orchard-suite/vantage/commit/8e1a5d5e81f72279db61e94c8f587eca0e471c7f))
+* **vantage:** keep only setup tests that guard ([9db72a0](https://github.com/orchard-suite/vantage/commit/9db72a0f7b9a360c02be5e4599c056780c0b78d6))
+
+### Bug Fixes
+
+* **vantage:** keep stage use in main's words ([c3c5ff0](https://github.com/orchard-suite/vantage/commit/c3c5ff055d5ba8b81563cf3236c1e8f75411e1ff))
+
 ## [6.62.1](https://github.com/orchard-suite/vantage/compare/v6.62.0...v6.62.1) (2026-12-15)
 
 ### Bug Fixes
