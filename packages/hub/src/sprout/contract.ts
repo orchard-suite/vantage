@@ -398,6 +398,8 @@ export interface SproutHost {
 /** What `SPROUT_HOSTS_API` answers. */
 export interface SproutHosts {
   readonly hosts: readonly SproutHost[];
+  /** A new conversation that names no machine runs on the shared host, in a sandbox of its own, in place of the hub. */
+  readonly shared?: boolean;
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */

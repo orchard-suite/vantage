@@ -1,8 +1,8 @@
-/** A conversation that runs on its person's own machine (ORC-0077), through the hub's routes with the reference host on the machine. */
+/** A conversation that runs on a host (ORC-0077): its person's own machine, or the shared host, through the hub's routes with the reference host at the line's end. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, hostBench, ITEM, MACHINE } from './hosted-bench.ts';
+import { ANA, BEN, hostBench, ITEM, MACHINE, SHARED } from './hosted-bench.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -307,5 +307,29 @@ describe('a machine that sleeps', () => {
     await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' });
     const e = await h.when(c.id, (x) => h.ended(x).length === 1);
     expect(h.ended(e)[0]).toMatchObject({ outcome: 'stopped' });
+  });
+});
+
+describe('the shared host', () => {
+  test("a chat and a run on an item start through one path onto the shared host, which only the runtime holds, and each turn spends its person's allowance", async () => {
+    const h = await hub({ shared: true });
+    // Only the hub's own runtime holds the shared host's line: a person's own sign-in is refused.
+    expect((await h.call(ANA, '/api/v1/shared-host/frames', 'POST', { lines: [] })).status).toBe(403);
+    // No one may name a machine as the shared host.
+    expect((await h.name(ANA, 'sandbox')).status).toBe(409);
+    const line = h.connect(SHARED);
+    const chat = (await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
+    const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key } })).body as unknown as ConversationSummary;
+    expect(chat).toMatchObject({ host: 'sandbox' });
+    expect(run).toMatchObject({ host: 'sandbox', title: `${ITEM.key}: ${ITEM.title}` });
+    await h.say(BEN, chat.id, ASKS.reply('FIG'));
+    await h.say(ANA, run.id, 'Start on it.');
+    expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);
+    expect(h.ended(await h.when(run.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'done' });
+    // One line carried both, each started for its own person.
+    expect(line.down.filter((d) => d.do === 'start').map((d) => [d.conversation, 'person' in d ? d.person : ''])).toEqual(expect.arrayContaining([[chat.id, 'ben@example.com'], [run.id, 'ana@example.com']]));
+    expect(h.inner.woken).toEqual([]);
+    // Each turn counts against its person's allowance, as a turn the hub runs does.
+    expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, run.id].sort());
   });
 });
