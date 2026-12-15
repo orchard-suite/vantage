@@ -1,6 +1,6 @@
-/** A space's goals in its own pages (VAN-3085, VAN-5017): the year's goals in the Room, and goals never counted as work. */
+/** A space's goals in its own pages (VAN-3085, VAN-5017, VAN-5059 point 12): the year's goals on its Overview, and goals never counted as work. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, settleModels, world } from '../testing.ts';
+import { pageModel, partOf, settleModels, world } from '../testing.ts';
 import { dayOf } from '../day.ts';
 
 const YEAR = Number(dayOf().slice(0, 4));
@@ -26,13 +26,15 @@ const goals = world(async (t) => {
 });
 
 describe("a space's goals", () => {
-  test("the Room shows the year's goals and counts only work in its bar; a year with no goals shows next year's", async () => {
+  test("the Overview shows the year's goals and counts only work in its bar; a year with no goals shows next year's", async () => {
     const t = await goals();
-    const m = (await pageModel(t, '/w/beacon', t.made.ada, 'room')).view;
-    expect([m.goals?.year, m.goals?.goals.map((g) => [g.key, g.weight])]).toEqual([YEAR, [['BCN-3', 60], ['BCN-4', 40]]]);
-    expect([m.room.total, m.room.counts]).toEqual([2, { 'not-started': 2 }]);
-    expect(m.room.next.map((r) => r.key)).not.toContain('BCN-4');
-    const next = (await pageModel(t, '/w/harbor', t.made.ada, 'room')).view.goals!;
-    expect([next.year, next.goals.map((g) => g.key)]).toEqual([YEAR + 1, ['HGL-1']]);
+    const b = (await pageModel(t, '/w/beacon', t.made.ada, 'room')).view.board;
+    const pace = partOf(b, 'space-goals').pace;
+    expect([pace?.year, pace?.rows.map((g) => g.key).sort()]).toEqual([YEAR, ['BCN-3', 'BCN-4']]);
+    const work = partOf(b, 'space-work').room;
+    expect([work.total, work.counts]).toEqual([2, { 'not-started': 2 }]);
+    expect(partOf(b, 'space-next').room.next.map((r) => r.key)).not.toContain('BCN-4');
+    const next = partOf((await pageModel(t, '/w/harbor', t.made.ada, 'room')).view.board, 'space-goals').pace;
+    expect([next?.year, next?.rows.map((g) => g.key)]).toEqual([YEAR + 1, ['HGL-1']]);
   });
 });

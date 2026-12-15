@@ -6,6 +6,7 @@
  * upkeep, shipped, programs). Each widget carries the data its kind and
  * size draw (`WidgetData`). Pure, so the page in the browser draws it.
  */
+import type { SpaceFacts, SpaceRef } from './space-facts.ts';
 import type { FormField } from '../catalog/form.ts';
 import { isAsk } from '../desk/words.ts';
 import type { DeskRow } from '../desk/queue.ts';
@@ -170,6 +171,9 @@ export interface Unread {
   readonly missing: string;
 }
 
+/** One part of a space (VAN-5059 point 12): the space it shows, and the facts it draws. */
+export type SpacePart<F extends keyof SpaceFacts, R extends keyof SpaceFacts['room'] = never> = { readonly space: SpaceRef } & Pick<SpaceFacts, F> & ([R] extends [never] ? unknown : { readonly room: Pick<SpaceFacts['room'], R> });
+
 /** What each kind of widget draws (widgets/kinds.ts). The day reads its own, live, so it carries nothing. */
 export interface WidgetData {
   readonly day: null;
@@ -191,6 +195,14 @@ export interface WidgetData {
   readonly orrery: OrreryRows | Unread;
   readonly action: OrreryAction | Unread;
   readonly actions: OrreryActions | Unread;
+  readonly 'space-health': SpacePart<'health'> | Unread;
+  readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review'> | Unread;
+  readonly 'space-goals': SpacePart<'pace'> | Unread;
+  readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed'> | Unread;
+  readonly 'space-next': SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> | Unread;
+  readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
+  readonly 'space-orders': SpacePart<'orders'> | Unread;
+  readonly 'space-docs': SpacePart<'docs' | 'docsTotal'> | Unread;
 }
 
 /** One widget on a page: its kind, its size, what it points at, where Today puts it, and its kind's data. */

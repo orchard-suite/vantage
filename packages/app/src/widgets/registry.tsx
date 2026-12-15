@@ -13,6 +13,7 @@ import { AgentsWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget 
 import { SproutWidget } from './sprout.tsx';
 import { ItemWidget, OrreryWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
+import { AgentsPart, DecidedWidget, DocsWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
 
 type Draw<K extends WidgetKind> = (p: { readonly data: WidgetData[K]; readonly size: WidgetSize }) => ReactNode;
 
@@ -30,6 +31,14 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   orrery: (p) => <OrreryWidget {...p} />,
   action: (p) => <ActionWidget {...p} />,
   actions: (p) => <ActionsWidget {...p} />,
+  'space-health': (p) => <HealthWidget {...p} />,
+  'space-work': (p) => <WorkWidget {...p} />,
+  'space-goals': (p) => <GoalsPart {...p} />,
+  'space-decided': (p) => <DecidedWidget {...p} />,
+  'space-next': (p) => <NextWidget {...p} />,
+  'space-agents': (p) => <AgentsPart {...p} />,
+  'space-orders': (p) => <OrdersWidget {...p} />,
+  'space-docs': (p) => <DocsWidget {...p} />,
 };
 
 /** One widget, drawn by its kind's draw. */

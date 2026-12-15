@@ -1,15 +1,17 @@
 /**
- * A space's Overview (the app's room.tsx), in Survey (VAN-5045): the health
- * word in the display serif beside its story, the work by where it is as
- * four counts with bars, then two columns of sections under serif
- * headings: goals and Next on the left, Decided and the agents on the
- * right. Titles wrap and never cut; a narrower page stacks the columns.
+ * A space's page and its parts as widgets (the app's room.tsx and
+ * widgets/space.tsx), in Survey (VAN-5045): the health word in the display
+ * serif beside its story, the work by where it is as four counts with
+ * bars, and each list of the space as rows. Titles wrap and never cut.
  */
 export const ROOM_CSS = `
 .room{display:flex;flex-direction:column;gap:22px;width:100%;padding-bottom:48px}
-.room-views{display:flex}
+.room>.db-page{padding:0}
+.db-page.in-space .db-head{flex-wrap:nowrap}
+.db-page.in-space .db-from{order:0;flex:1 1 auto;flex-basis:auto;min-width:0}
+@container main (max-width:720px){.db-page.in-space .db-head{flex-wrap:wrap}}
 .room-about{padding-top:8px;border-top:1px solid var(--line)}
-.ov-health{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;padding-bottom:22px;border-bottom:1px solid var(--ink)}
+.ov-health{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;margin-top:10px}
 .ov-word{display:inline-flex;align-items:center;gap:10px;font:400 var(--fs-3xl)/1 var(--display);color:var(--ink)}
 .ov-word::before{content:"";width:10px;height:10px;border-radius:var(--r-2xs);transform:rotate(45deg);background:currentColor}
 .ov-word[data-tone=ok]{color:var(--ok-ink)}
@@ -24,8 +26,8 @@ export const ROOM_CSS = `
 .ov-fl{font-size:var(--fs-s);color:var(--muted)}
 .ov-form textarea{width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg);color:var(--ink);font:var(--fs-m)/1.5 var(--font);resize:vertical}
 .ov-fa{display:flex;gap:8px}
-.ov-shape{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
-.ov-shape>div{display:flex;flex-direction:column;gap:4px;padding:4px 18px 16px;border-left:1px solid var(--line);min-width:0}
+.ov-shape{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+.ov-shape>div{display:flex;flex-direction:column;gap:4px;padding:4px 18px 4px;border-left:1px solid var(--line);min-width:0}
 .ov-shape>div:first-child{border-left:0;padding-left:0}
 .ov-shape b{font:400 var(--fs-3xl)/1 var(--display);font-variant-numeric:tabular-nums lining-nums;color:var(--ink)}
 .ov-shape span{font-size:var(--fs-s);color:var(--muted)}
@@ -33,16 +35,11 @@ export const ROOM_CSS = `
 .ov-shape [data-class=in-progress] i{background:var(--warn-ink)}
 .ov-shape [data-class=done] i{background:var(--ok-ink)}
 .ov-shape [data-class=parked] i{background:var(--faint)}
-.ov-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 44px;align-items:start}
-.ov-cols>div{display:flex;flex-direction:column;gap:30px;min-width:0}
-.ov-sect{min-width:0}
-.ov-sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.ov-sh h2{margin:0;font:400 var(--fs-2xl)/1.1 var(--display);color:var(--ink)}
-.ov-ss{font-size:var(--fs-s);color:var(--muted)}
-.ov-all{display:inline-flex;align-items:center;gap:3px;min-height:24px;margin-left:auto;font-size:var(--fs-s);color:var(--muted);text-decoration:none}
-.ov-all:hover{color:var(--ink)}
 .ov-none{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
-.ov-next,.ov-dec,.ov-runs,.ov-docs{list-style:none;margin:0;padding:0}
+.wg-sp .ov-next li:last-child,.wg-sp .ov-dec li:last-child,.wg-sp .ov-runs li:last-child,.wg-sp .ov-docs.one li:last-child{border-bottom:0}
+.ov-docs.one{grid-template-columns:minmax(0,1fr)}
+.wg-sp .ord-list{margin-top:6px}
+.ov-next,.ov-dec,.ov-runs,.ov-docs{list-style:none;margin:6px 0 0;padding:0}
 .ov-next li{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
 .ov-o{font:400 var(--fs-l)/1 var(--display);color:var(--faint);text-align:right}
 .ov-next a:not(.key),.ov-dec a:not(.key),.ov-runs a:not(.key){min-height:24px;color:var(--ink);text-decoration:none;line-height:24px;overflow-wrap:anywhere}
@@ -66,7 +63,7 @@ export const ROOM_CSS = `
 .ov-docs li{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 0;border-bottom:1px solid var(--line);min-width:0;color:var(--muted)}
 .ov-docs a{flex:1 1 auto;min-width:0;min-height:24px;line-height:24px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .ov-docs span{flex:none;font:var(--fs-xs)/1 var(--mono);color:var(--faint)}
-@container main (max-width:1000px){.ov-cols{grid-template-columns:minmax(0,1fr)}.ov-cols>div+div{margin-top:30px}.ov-docs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@container main (max-width:1000px){.ov-docs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @container main (max-width:720px){
 .ov-health{grid-template-columns:minmax(0,1fr)}
 .ov-by,.ov-form{grid-column:1}
@@ -76,5 +73,5 @@ export const ROOM_CSS = `
 .ov-next li .key{grid-column:2;grid-row:2;justify-self:start}
 .ov-docs{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-width:640px){.ov-docs li,.ov-all,.ov-link{min-height:44px}.room-views .vt-seg{width:100%}}
+@media (max-width:640px){.ov-docs li,.ov-link{min-height:44px}}
 `;

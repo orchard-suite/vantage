@@ -1,9 +1,9 @@
 /**
  * The tabs beside Today and one dashboard's page (VAN-5058 as VAN-5059
- * points 5 and 11 amend it). Today is always the first tab; the person's
- * own dashboards follow, then the shared ones from the spaces they belong
- * to, each a tab only the space's owner changes. Types only: the hub
- * builds them and the app draws them.
+ * points 5, 11, and 12 amend it). Today is always the first tab; the
+ * person's own dashboards follow, then the dashboards of the spaces they
+ * belong to, each opening on its space's page, where only the space's
+ * owner changes it. Types only: the hub builds them and the app draws them.
  */
 import type { WidgetSlot } from './today-model.ts';
 
@@ -22,8 +22,6 @@ export interface HomeTabs {
   readonly shared: readonly DashboardTab[];
   /** Shared ones the person hid, each a press from showing again. */
   readonly hidden: readonly DashboardTab[];
-  /** The spaces the person owns, where a new dashboard is shared with every member. */
-  readonly spaces: readonly { readonly slug: string; readonly name: string }[];
 }
 
 export interface DashboardBoard {
@@ -35,6 +33,10 @@ export interface DashboardBoard {
   readonly space?: string;
   /** Whether the reader changes it: its workspace's owner. */
   readonly canEdit: boolean;
+  /** It is its space's Overview: it keeps its name, and removing it gives back the hub's layout. */
+  readonly overview?: boolean;
+  /** The hub lays it out: a space's Overview its owner never changed. */
+  readonly hub?: boolean;
   /** The version a change sends back. */
   readonly version: string;
   readonly widgets: readonly WidgetSlot[];

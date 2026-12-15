@@ -1,4 +1,6 @@
 /** Test fixtures: an app context over PGlite and an in-memory blob store. */
+import { isUnread, type Unread, type WidgetData, type WidgetSlot } from './web/today-model.ts';
+import type { WidgetKind } from './widgets/kinds.ts';
 import type { Meter } from '@opentelemetry/api';
 import { scoped } from './db/test-scope.ts';
 import { eventReadsChecked } from './db/event-reads.ts';
@@ -320,6 +322,14 @@ export async function endJobs(db: Db, where: string, params: readonly unknown[] 
     params,
   );
   return rows.length;
+}
+
+/** One widget's data on a page's dashboard, by its kind; a widget that could not read its thing fails the test. */
+export function partOf<K extends WidgetKind>(board: { readonly widgets: readonly WidgetSlot[] }, kind: K): Exclude<WidgetData[K], Unread> {
+  const slot = board.widgets.find((w) => w.kind === kind);
+  if (!slot) throw new Error(`the dashboard holds no ${kind}: ${board.widgets.map((w) => w.kind).join(', ')}`);
+  if (slot.data && isUnread(slot.data)) throw new Error(`${kind} could not read: ${slot.data.missing}`);
+  return slot.data as Exclude<WidgetData[K], Unread>;
 }
 
 /** A page's model, as the app asks for it: the view narrowed to the kind the test expects. */

@@ -13,7 +13,7 @@ import { Hono, type Context } from 'hono';
 import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { memberWorkspaces, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
@@ -71,7 +71,9 @@ import { INBOX, type DeskModel } from './desk-model.ts';
 import { MINE } from './inbox-ahead.ts';
 import { deskCount } from './rail-badges.ts';
 import { todayModel } from './today.ts';
-import { dashboardModel } from './dashboard.ts';
+import { dashboardModel, openDashboard } from './dashboard.ts';
+import { dashboardHref } from '../dashboards/write.ts';
+import { OVERVIEW } from '../dashboards/model.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -141,12 +143,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendPage(ctx, c, { title: 'Vantage', place: { kind: 'home' }, actions: [newProject()], view: { kind: 'start', ...(first ? { own: first.slug } : {}), examples: first ? startExamples() : [] } });
   });
 
-  // A dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5): the same place, the reader's own layout.
+  // A person's own dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5); a space's opens on the space's page (point 12).
   app.get('/dashboard/:ws/:slug', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
+    const o = await openDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'));
+    if (o.ws.kind !== 'personal' || o.row.slug === OVERVIEW) return c.redirect(dashboardHref(o.ws, o.row.slug), 301);
     const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
-    const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], c.req.param('ws'), c.req.param('slug'));
+    const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], o);
     return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], actions: [newProject()], view: { kind: 'dashboard', ...m } });
   });
 
@@ -167,6 +171,32 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return desk ? sendInbox(c, desk) : c.redirect('/');
   });
 
+  /** A space's page, open on one of its dashboards: its Overview, or another it owns (VAN-5059 point 12). */
+  const sendSpace = async (c: Context<HubEnv>, p: Principal, workspace: AccessibleWorkspace, workspaces: readonly AccessibleWorkspace[], slug: string): Promise<Response> => {
+    const visiting = !workspaces.some((w) => w.id === workspace.id);
+    // Only a dashboard other than the Overview reaches a member's home, so only it reads what they keep off it.
+    const hidden = slug === OVERVIEW ? [] : (await readPrefs(ctx.dbRead, p.userId))['dashboards.hidden'];
+    const page = await spacePage(ctx, p, workspace, workspaces, slug, hidden);
+    const h = page.view.head;
+    const home = `/w/${encodeURIComponent(workspace.slug)}`;
+    const board = page.empty || slug === OVERVIEW ? undefined : page.view.board.name;
+    const crumbs = [...(visiting ? [HUB_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), ...(board ? [{ label: h.name, href: home }, { label: board }] : [{ label: h.name }])];
+    const base = { title: board ? `${board}, ${h.name}` : h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
+    if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
+    const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
+    return sendPage(ctx, c, { ...base, ...(projects ? { actions: [newProject(workspace.slug)] } : {}), view: { kind: 'room', ...page.view } });
+  };
+
+  app.get('/w/:workspace/dashboards/:slug', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    // A person's own dashboard sits beside Today, and a space's Overview is the space's own address.
+    if (workspace.kind === 'personal' && c.req.param('slug') !== OVERVIEW) return c.redirect(dashboardHref(workspace, c.req.param('slug')), 301);
+    if (c.req.param('slug') === OVERVIEW) return c.redirect(dashboardHref(workspace, OVERVIEW), 301);
+    return sendSpace(c, p, workspace, await memberWorkspaces(ctx.db, p), c.req.param('slug'));
+  });
+
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -185,16 +215,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
     // A space opens on its Overview (VAN-5017, VAN-5044); an unknown part does too.
     if (!tab && asked) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
+    if (!tab) return sendSpace(c, p, workspace, workspaces, OVERVIEW);
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
-    if (!tab) {
-      const page = await spacePage(ctx, p, workspace, workspaces);
-      const h = page.view.head;
-      const crumbs = [...(visiting ? [HUB_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), { label: h.name }];
-      const base = { title: h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
-      if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
-      const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
-      return sendPage(ctx, c, { ...base, ...(projects ? { actions: [newProject(workspace.slug)] } : {}), view: { kind: 'room', ...page.view } });
-    }
     const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);
     const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
     const spaceCrumbs = [...(visiting ? [HUB_CRUMB] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];

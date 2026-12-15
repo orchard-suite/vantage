@@ -1,8 +1,8 @@
 /**
- * Dashboards (VAN-5058, VAN-5059 points 5 and 11): a person's own, kept
- * in order and size; a space's, shared with its members and changed only
- * by its owner; pins; copies; hidden tabs; and the same dashboard as text
- * at `<space>/dashboards/<slug>`.
+ * Dashboards (VAN-5058, VAN-5059 points 5, 11, and 12): a person's own,
+ * kept in order and size; a space's, on its page beside its Overview,
+ * shared with its members and changed only by its owner; pins; copies;
+ * hidden tabs; and the same dashboard as text at `<space>/dashboards/<slug>`.
  */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
@@ -69,16 +69,19 @@ describe('dashboards', () => {
     await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Mine' });
     const tabs = (await pageModel(t, '/', pat, 'today')).view.tabs;
     expect(tabs.own.map((x) => x.name)).toEqual(['Mine']);
-    expect(tabs.shared).toEqual([{ ref: 'shop/ops', name: 'Ops', href: '/dashboard/shop/ops', space: 'Shop' }]);
-    const asMember = await pageModel(t, '/dashboard/shop/ops', pat, 'dashboard');
+    expect(tabs.shared).toEqual([{ ref: 'shop/ops', name: 'Ops', href: '/w/shop/dashboards/ops', space: 'Shop' }]);
+    // It opens on its space's page, beside the Overview; its old address sends people there.
+    expect((await t.app.request('/dashboard/shop/ops', { headers: pat })).headers.get('location')).toBe('/w/shop/dashboards/ops');
+    const asMember = await pageModel(t, '/w/shop/dashboards/ops', pat, 'room');
     expect(asMember.view.board).toMatchObject({ canEdit: false, space: 'Shop' });
+    expect([asMember.view.tabs.map((x) => x.name), asMember.view.canMake]).toEqual([['Overview', 'Ops'], false]);
     // A member who writes in the space still may not change its dashboards, by the page or by the text.
     expect((await send(t, 'PUT', '/api/v1/dashboards/shop/ops', pat, { name: 'Mine now', widgets: [], version: asMember.view.board.version })).status).toBe(403);
     expect((await send(t, 'POST', '/api/v1/dashboards/shop/ops/pin', pat, { kind: 'goals' })).status).toBe(403);
     expect((await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Sneak', workspace: 'shop' })).status).toBe(403);
     const write = (await (await agent(t, pat)).attempt('vantage_write', { writes: [{ address: 'shop/dashboards/ops', text: 'name: Mine now\nwidgets: []\n' }] })).text;
     expect(write).toContain('only the owner of Shop changes its dashboards');
-    expect((await pageModel(t, '/dashboard/shop/ops', ada, 'dashboard')).view.board.canEdit).toBe(true);
+    expect((await pageModel(t, '/w/shop/dashboards/ops', ada, 'room')).view).toMatchObject({ canMake: true, board: { canEdit: true } });
     // The pin menu lists only what the reader changes, each with what it already pins.
     expect((await send(t, 'POST', `/api/v1/dashboards/${patHome}/mine/pin`, pat, { kind: 'item', ref: 'SW-1' })).status).toBe(200);
     expect(((await send(t, 'GET', '/api/v1/dashboards', pat)).body['dashboards'] as { ref: string; pins: string[] }[]).map((d) => [d.ref, d.pins])).toEqual([[`${patHome}/mine`, ['item:SW-1']]]);
@@ -92,6 +95,25 @@ describe('dashboards', () => {
     expect(after.shared).toEqual([]);
     expect(after.hidden.map((x) => x.ref)).toEqual(['shop/ops']);
     expect(after.own.map((x) => x.name)).toEqual(['Mine', 'Ops']);
+  });
+
+  test("a space opens on its Overview, laid out by the hub until its owner saves it; every member reads the owner's layout, and it never takes a tab beside Today", async () => {
+    const { t, ada, pat } = await seeded();
+    await send(t, 'POST', '/api/v1/dashboards', ada, { name: 'Ops', workspace: 'shop' });
+    const hub = (await pageModel(t, '/w/shop', pat, 'room')).view.board;
+    expect([hub.overview, hub.hub, hub.canEdit, hub.widgets.map((w) => w.kind)]).toEqual([true, true, false, ['space-health', 'space-decided', 'space-docs']]);
+    // A new dashboard named Overview never takes the Overview's slug.
+    expect((await send(t, 'POST', '/api/v1/dashboards', ada, { name: 'Overview', workspace: 'shop' })).body['slug']).toBe('overview-2');
+    const saved = await send(t, 'PUT', '/api/v1/dashboards/shop/overview', ada, { name: 'Renamed', widgets: [{ kind: 'space-docs', size: 'm' }, { kind: 'space-health', size: 'l', ref: 'shop' }], version: hub.version });
+    expect(saved.body['status']).toBe('created');
+    const mine = (await pageModel(t, '/w/shop', pat, 'room')).view.board;
+    expect([mine.name, mine.hub, mine.widgets.map((w) => [w.kind, w.size])]).toEqual(['Overview', undefined, [['space-docs', 'm'], ['space-health', 'l']]]);
+    expect(mine.widgets[1]!.data).toMatchObject({ space: { slug: 'shop', name: 'Shop' } });
+    expect((await (await agent(t, ada)).call('vantage_outline', { address: 'shop/dashboards' })).split('\n')[1]).toContain('shop/dashboards/overview: Overview, 2 widgets');
+    expect((await pageModel(t, '/', pat, 'today')).view.tabs.shared.map((x) => x.ref)).toEqual(['shop/ops', 'shop/overview-2']);
+    // Removing it gives the space the hub's layout back.
+    await send(t, 'DELETE', '/api/v1/dashboards/shop/overview', ada);
+    expect((await pageModel(t, '/w/shop', ada, 'room')).view.board.hub).toBe(true);
   });
 
   test('pin adds a widget at the end once; a new dashboard can start from a pin', async () => {

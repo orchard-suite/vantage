@@ -2,7 +2,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import type { DashboardText, DashboardWidget } from './model.ts';
+import { OVERVIEW, type DashboardText, type DashboardWidget } from './model.ts';
 
 export interface DashboardRow {
   readonly id: string;
@@ -42,9 +42,9 @@ export async function deleteDashboard(db: Db, id: string): Promise<void> {
   await db.query('delete from dashboards where id = $1', [id]);
 }
 
-/** A slug no dashboard in the workspace holds yet: the one given, else it with a number after it. */
+/** A slug no dashboard in the workspace holds yet, and never the Overview's: the one given, else it with a number after it. */
 export async function freeSlug(db: Db, workspaceId: string, slug: string): Promise<string> {
-  const taken = new Set((await db.query<{ slug: string }>('select slug from dashboards where workspace_id = $1 and (slug = $2 or slug like $3)', [workspaceId, slug, `${slug}-%`])).map((r) => r.slug));
+  const taken = new Set([OVERVIEW, ...(await db.query<{ slug: string }>('select slug from dashboards where workspace_id = $1 and (slug = $2 or slug like $3)', [workspaceId, slug, `${slug}-%`])).map((r) => r.slug)]);
   if (!taken.has(slug)) return slug;
   for (let n = 2; ; n++) if (!taken.has(`${slug}-${n}`)) return `${slug}-${n}`;
 }

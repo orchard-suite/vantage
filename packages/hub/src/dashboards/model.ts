@@ -13,12 +13,14 @@
  *       size: s
  *       ref: SHOP-12
  *
- * The order of the list is the order on the page. Pure.
+ * The order of the list is the order on the page. A space's page opens on
+ * its Overview, the dashboard at `overview` (VAN-5059 point 12): the hub
+ * lays it out from what the space holds until its owner changes it. Pure.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 import { badRequest } from '../http.ts';
-import { isWidgetKind, sizeOf, WIDGET_SIZES, WIDGETS, type WidgetKind, type WidgetSize } from '../widgets/kinds.ts';
+import { isWidgetKind, sizeOf, WIDGET_SIZES, WIDGETS, type SpaceKind, type WidgetKind, type WidgetSize } from '../widgets/kinds.ts';
 
 export const DASHBOARDS = 'dashboards';
 export const DASHBOARD_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -31,6 +33,18 @@ export interface DashboardWidget {
   /** What a kind that points at one thing shows: an item's key, a program's scope id, or an Orrery saved query's id. */
   readonly ref?: string;
 }
+
+/** The slug of a space's Overview, the dashboard its page opens on; no other dashboard takes it. */
+export const OVERVIEW = 'overview';
+export const OVERVIEW_NAME = 'Overview';
+
+/** The hub's layout of a space's Overview until its owner changes it: each part the space has, its health and work across the top. */
+export function overviewLayout(holds: { readonly goals: boolean; readonly work: boolean }): DashboardWidget[] {
+  const w = (kind: SpaceKind, size: WidgetSize): DashboardWidget => ({ kind, size });
+  return [w('space-health', 'l'), ...(holds.work ? [w('space-work', 'l')] : []), ...(holds.goals ? [w('space-goals', 'm')] : []), w('space-decided', 'm'), ...(holds.work ? [w('space-next', 'm'), w('space-agents', 'm'), w('space-orders', 'm')] : []), w('space-docs', 'l')];
+}
+
+const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", action: "an Orrery action's id", space: "a space's slug" } as const;
 
 export interface DashboardText {
   readonly name: string;
@@ -48,7 +62,7 @@ export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
   if (w.size && !info.sizes.includes(w.size)) throw badRequest(`${at}: ${info.name} comes in ${info.sizes.join(', ')}, not ${w.size}`);
   const size = sizeOf(w.kind, w.size);
   const ref = w.ref === undefined ? '' : String(w.ref).trim();
-  if (info.ref && !ref) throw badRequest(`${at}: ${info.name} names what it shows in ref: ${info.ref === 'item' ? 'an item key, such as SHOP-12' : info.ref === 'program' ? "a program's scope id" : "an Orrery saved query's id"}`);
+  if (info.ref && !info.here && !ref) throw badRequest(`${at}: ${info.name} names what it shows in ref: ${REF_ASK[info.ref]}`);
   if (!info.ref && ref) throw badRequest(`${at}: ${info.name} shows the reader's own, so it takes no ref`);
   if (ref.length > 200) throw badRequest(`${at}: its ref is longer than 200 characters`);
   return { kind: w.kind, size, ...(ref ? { ref: info.ref === 'item' ? ref.toUpperCase() : ref } : {}) };
