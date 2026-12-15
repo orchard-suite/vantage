@@ -57,7 +57,7 @@ export async function pinnedProgram(ctx: AppContext, p: Principal, id: string): 
 
 const AnswerSchema = z
   .object({
-    columns: z.array(z.object({ id: z.string(), title: z.string() }).loose()),
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional() }).loose()),
     rows: z.array(z.object({ key: z.string(), values: z.array(z.unknown()) }).loose()),
     kept: z.number(),
     groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number() }).loose()).optional(),
@@ -65,6 +65,9 @@ const AnswerSchema = z
   .loose();
 
 const QuerySchema = z.object({ id: z.string(), title: z.string() }).loose();
+
+/** A column as the widget shows it: an instant's column says so, so the page draws each in the reader's zone. */
+const columnOf = (c: { id: string; title: string; kind?: string | undefined }) => ({ id: c.id, title: c.title, ...(c.kind === 'datetime' ? { time: true as const } : {}) });
 
 /** A cell as text: a list joined, an empty value blank. */
 const cell = (v: unknown): string => (v === null || v === undefined ? '' : Array.isArray(v) ? v.map(cell).filter(Boolean).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -95,9 +98,9 @@ export async function pinnedQuery(ctx: AppContext, p: Principal, id: string, siz
     // A grouped query shows a row for each group and how many it holds, as Orrery's own page does.
     if (a.groups?.length) {
       const by = a.columns.find((c) => c.id === a.groups![0]!.column);
-      return { title, ...href, columns: [{ id: a.groups[0]!.column, title: by?.title ?? a.groups[0]!.column }, { id: 'rows', title: 'Rows' }], rows: a.groups.slice(0, limit).map((g, i) => ({ key: `${i}`, values: [cell(g.value), String(g.count)] })), kept: a.groups.length };
+      return { title, ...href, columns: [columnOf(by ?? { id: a.groups[0]!.column, title: a.groups[0]!.column }), { id: 'rows', title: 'Rows' }], rows: a.groups.slice(0, limit).map((g, i) => ({ key: `${i}`, values: [cell(g.value), String(g.count)] })), kept: a.groups.length };
     }
-    return { title, ...href, columns: a.columns.map((c) => ({ id: c.id, title: c.title })), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map(cell) })), kept: a.kept };
+    return { title, ...href, columns: a.columns.map(columnOf), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map(cell) })), kept: a.kept };
   } catch (err) {
     const error = (err as Error).name === 'TimeoutError' ? 'Orrery did not answer in time' : (err as Error).message;
     ctx.log.warn('widget.orrery.failed', { query: id, error, ms: Date.now() - started });

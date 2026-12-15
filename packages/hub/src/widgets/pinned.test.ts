@@ -27,9 +27,9 @@ async function seeded(answer: { status?: number; json: unknown }) {
 
 describe('the widgets that point at one thing', () => {
   test("an Orrery query shows its first rows as the catalog shapes them for the reader, and opens in Orrery", async () => {
-    const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due' }], rows: ROWS, kept: 12 } });
+    const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', kind: 'datetime' }], rows: ROWS, kept: 12 } });
     const got = await pinnedQuery(t.ctx, ada.principal, 'q1', 'm');
-    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due' }] });
+    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', time: true }] });
     expect('rows' in got && got.rows.length).toBe(8);
     expect('rows' in got && got.rows[0]).toEqual({ key: 't0', values: ['Printer jam 0', 'bo, cy', ''] });
     // Asked for the reader by name, with the hub's ask token, never as the hub.

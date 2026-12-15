@@ -111,6 +111,8 @@ export interface PinnedItem {
 export interface OrreryColumn {
   readonly id: string;
   readonly title: string;
+  /** Its cells are instants, each shown in the reader's zone and date form. */
+  readonly time?: true;
 }
 
 /** An Orrery saved query, read as the person (VAN-5058 point 8): its first rows as Orrery shapes them, and how many it keeps. */
