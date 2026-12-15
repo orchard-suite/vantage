@@ -312,7 +312,9 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     const total = pool.reduce((n, s) => n + (model.mix[s.id] ?? 0), 0);
     let r = Math.random() * total;
     for (const s of pool) if ((r -= model.mix[s.id] ?? 0) <= 0) return s;
-    return pool[0]!;
+    const first = pool[0];
+    if (!first) throw new Error(`no ${who} surface to load`);
+    return first;
   };
   const personGap = 3_600_000 / Math.max(1, model.person.peakPerHour);
   const agentGap = 3_600_000 / Math.max(1, model.agent.peakPerHour);
@@ -350,7 +352,9 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     }
   });
   log(`level ${level}: ${clients.length} people and their agents for ${seconds} s${redrawsPerMinute > 0 ? `, ${redrawsPerMinute} bulk redraws a minute` : ''}`);
-  await Promise.all([...clients.map((c) => loop(c, 'person', personGap)), ...clients.map((c) => loop(c, 'agent', agentGap)), prober(), prober(), ...pollers, ...paced]);
+  // A run narrowed to one side's surfaces (--only) loads only that side.
+  const sides = (['person', 'agent'] as const).filter((who) => chosen.some((s) => s.who === who));
+  await Promise.all([...sides.flatMap((who) => clients.map((c) => loop(c, who, who === 'person' ? personGap : agentGap))), ...(chosen.length ? [prober(), prober()] : []), ...pollers, ...paced]);
 }
 
 /** The statements one surface's loads sent, busiest first, from pg_stat_statements since it was reset. */
