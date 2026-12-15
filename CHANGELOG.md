@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.105.1](https://github.com/orchard-suite/vantage/compare/v6.105.0...v6.105.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** send a stopped run back only once ([a5f6615](https://github.com/orchard-suite/vantage/commit/a5f6615f29260303d370c2de0046439a4db76ad9))
+
 ## [6.105.0](https://github.com/orchard-suite/vantage/compare/v6.104.0...v6.105.0) (2026-12-15)
 
 ### Features
