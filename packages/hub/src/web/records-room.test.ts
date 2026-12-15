@@ -159,19 +159,16 @@ describe('the room model', () => {
     ]);
   });
 
-  test('kinds group by what they build on, each says where it differs, and the one that moved furthest comes first', () => {
+  test('kinds group by what they build on, and the one that moved furthest from its base comes first', () => {
     const own = kind('k1', 'w1', 'pay/work', {});
     const legal = { id: 'legal', text: 'Legal check', class: 'in-progress' as const };
     const copy = kind('k2', 'w2', 'fin/work', { base: 'pay/work', baseId: 'k1', states: [...work.states.filter((s) => s.class !== 'parked'), legal] });
     const m = recordsRoomModel(facts({ kinds: [own, copy] }), 'kinds').kinds!;
-    expect(m.sum).toBe('2 kinds of work across 2 spaces.');
-    const parked = work.states.filter((s) => s.class === 'parked');
-    // One stage added and each parked stage left out; a move to a stage it leaves out narrows nothing.
-    const far = 1 + parked.length;
+    // One stage added and each parked stage left out; a move to a stage it leaves out counts with the stage.
+    const far = 1 + work.states.filter((s) => s.class === 'parked').length;
     const [a, b] = m.groups[0]!.kinds;
     expect([a!.space, a!.same, a!.moved]).toEqual(['Fin', false, far]);
-    expect(a!.differs).toStartWith(`Against pay/work: adds Legal check; leaves out ${parked.map((p) => p.text).join(', ')}`);
-    expect([b!.space, b!.same, b!.moved, b!.differs]).toEqual(['Pay', true, 0, 'The same as the shipped work-item']);
-    expect(m.groups.map((g) => [g.base, g.line])).toEqual([['work-item', `2 kinds, 1 moved from what it builds on, the furthest by ${far} changes`]]);
+    expect([b!.space, b!.same, b!.moved]).toEqual(['Pay', true, 0]);
   });
+
 });

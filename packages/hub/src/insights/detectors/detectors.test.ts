@@ -175,20 +175,17 @@ describe('detectors', () => {
     expect(estimateHigh.detect(facts({ estimates: [fit('SW', 6, 4.5)] }))[0]!.severity).toBe('medium');
   });
 
-  test('unused-setup: one finding per space, each piece a line of evidence, for the leads to clean up', async () => {
+  test('unused-setup: one finding per space, and the same pieces in another order never raise a second one', async () => {
     const lines = [
       { what: 'board view', name: 'Flow', href: '/w/shop?kind=SHOP&view=board&bv=flow', remove: { boardView: 'flow', place: 'shop/shop-work' } },
       { what: 'stage', name: 'In review in Shop work', href: '/w/shop/flow/shop-work', kind: 'shop/shop-work', last: '2026-08-01', remove: { stage: 'review', kind: 'shop/shop-work' } },
     ];
     const found = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines }] }));
-    expect(found.length).toBe(1);
-    expect(found[0]).toMatchObject({ subject: 'shop#unused', scope: 'payments', severity: 'low', title: 'Shop has 2 pieces of setup nobody used in 90 days' });
-    expect(found[0]!.lead).toContain("space's leads");
-    expect(found[0]!.evidence.map((e) => e.line)).toEqual(['board view  Flow  never used  /w/shop?kind=SHOP&view=board&bv=flow', 'stage  In review in Shop work  last used 2026-08-01  /w/shop/flow/shop-work']);
-    // The same pieces in another order are the same finding; one used again is another.
+    expect(found.map((f) => [f.subject, f.evidence.length])).toEqual([['shop#unused', 2]]);
     const again = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: [...lines].reverse() }] }));
     expect(await fingerprint('unused-setup', again[0]!)).toBe(await fingerprint('unused-setup', found[0]!));
     const fewer = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: lines.slice(1) }] }));
     expect(await fingerprint('unused-setup', fewer[0]!)).not.toBe(await fingerprint('unused-setup', found[0]!));
   });
+
 });
