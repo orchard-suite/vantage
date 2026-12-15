@@ -121,8 +121,8 @@ describe('conflicts between records', () => {
   test('an agent files a conflict with its passages and pick, checked against its records; only a person settles, and accepting amends in one act', async () => {
     const bad = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3001', 'ARC-3002'], ['Only events leave the hub at all.', 'Every item event goes onto the broker'], { way: 'none', confidence: 'sure' }) }] });
     expect(bad.text).toContain('ARC-3001 does not say');
-    const amend = { way: 'amend', keep: 'ARC-3002', amend: 'ARC-3001', old: 'Nothing leaves the hub but the change feed.', new: 'Only the change feed and item events on the broker (ARC-3002) leave the hub.', confidence: 'leaning' };
-    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3001', 'ARC-3002'], ['Nothing leaves the hub but the change feed.', 'Every item event goes onto the broker'], amend) }] })).toContain('filed conflicts/1: ARC-3001 and ARC-3002, picked amend (leaning)');
+    const amend = { way: 'amend', keep: 'ARC-3002', amend: 'ARC-3001', old: 'Nothing leaves the hub but the change feed.', new: 'Only the change feed and item events on the broker (ARC-3002) leave the hub.', confidence: 'split' };
+    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3001', 'ARC-3002'], ['Nothing leaves the hub but the change feed.', 'Every item event goes onto the broker'], amend) }] })).toContain('filed conflicts/1: ARC-3001 and ARC-3002, picked amend (split)');
     const again = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3002', 'ARC-3001'], ['Every item event goes onto the broker', 'Nothing leaves the hub but the change feed.'], amend) }] });
     expect(again.text).toContain('conflicts/1 already holds');
     const text = await bot.call('vantage_read', { addresses: ['conflicts/1'] });
@@ -130,15 +130,15 @@ describe('conflicts between records', () => {
     expect(text).toContain('keep: ARC-3002');
     expect(text).toContain('ada@example.com');
     expect(text).toContain('## Against');
-    expect(await bot.call('vantage_outline', { address: 'conflicts' })).toContain('conflicts/1  open  ARC-3001 and ARC-3002; picked amend (leaning)');
-    expect(await bot.call('vantage_read', { addresses: ['@me'] })).toContain('conflicts/1  ARC-3001 and ARC-3002  picked amend (leaning); you settle it');
+    expect(await bot.call('vantage_outline', { address: 'conflicts' })).toContain('conflicts/1  open  ARC-3001 and ARC-3002; picked amend (split)');
+    expect(await bot.call('vantage_read', { addresses: ['@me'] })).toContain('conflicts/1  ARC-3001 and ARC-3002  picked amend (split); you settle it');
 
     // Only a person who rules every record settles; a declined pick waits for a better one; accepting amends in one act.
     expect((await bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: 'ruling: accept\nfiled:' }] })).text).toContain('stays with people');
     const declined = await settle(1, { decline: 'Name the outbox in the new words.' });
     expect(declined.status).toBe(200);
     expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('declined: Name the outbox in the new words.');
-    expect(await bot.call('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'on the broker (ARC-3002)', new: 'on the broker through its outbox (ARC-3002)' }] })).toContain('now picks amend (leaning)');
+    expect(await bot.call('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'on the broker (ARC-3002)', new: 'on the broker through its outbox (ARC-3002)' }] })).toContain('now picks amend (split)');
     const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);
     expect(String(done.body['message'])).toContain('ARC-3001 amended; ARC-3002 stands');
@@ -159,6 +159,26 @@ describe('conflicts between records', () => {
     expect(await bot.call('vantage_outline', { address: 'ARC#sweep' })).toContain('Ruled not a conflict, never raised again: conflicts/1 ARC-3003 and ARC-3004');
   });
 
+  test('a clash its agent is sure of settles when filed with no person, and its ruler undoes it in one act (VAN-3190)', async () => {
+    const a = await record('Caches live an hour', 'A cache entry lives one hour.', { changes: 'none' });
+    const b = await record('Caches live a day', 'A cache entry lives one day.', { changes: 'none' });
+    const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'A cache entry lives one hour.', new: `A cache entry lives one day (${b.ref}).`, confidence: 'leaning' };
+    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['lives one hour', 'lives one day'], pick) }] })).toContain('the hub settled it at once');
+    expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain(`A cache entry lives one day (${b.ref}).`);
+    expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('state: settled');
+    // It asks its ruler nothing, and an agent never undoes it.
+    expect(await bot.call('vantage_read', { addresses: ['@me'] })).not.toContain('conflicts/1  ');
+    expect((await bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: 'ruling: undo\nfiled:' }] })).isError).toBe(true);
+    expect((await settle(1, { undo: true })).status).toBe(200);
+    expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain('A cache entry lives one hour.');
+    const open = await bot.call('vantage_read', { addresses: ['conflicts/1'] });
+    expect(open).toContain('state: open');
+    expect(open).toContain('declined: Its ruler undid the fix an agent made alone.');
+    // A person's own ruling is never undone this way.
+    expect((await settle(1, { none: 'They cover different caches.' })).status).toBe(200);
+    expect((await settle(1, { undo: true })).status).toBe(409);
+  });
+
   test('a blended record, accepted, supersedes every side', async () => {
     const a = await record('Retries are three', 'Every call retries three times.', { changes: 'none' });
     const b = await record('Retries back off', 'Every call backs off and retries five times.', { changes: 'none' });
@@ -176,7 +196,7 @@ describe('conflicts between records', () => {
   test("an agent in its person's session settles where the ruling policy says agents: true (VAN-2020)", async () => {
     const a = await record('Logs stay a week', 'Logs are kept seven days.', { changes: 'none' });
     const b = await record('Logs stay a month', 'Logs are kept thirty days.', { changes: 'none' });
-    const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${b.ref}).`, confidence: 'sure' };
+    const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${b.ref}).`, confidence: 'split' };
     expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['kept seven days', 'kept thirty days'], pick) }] })).toContain('filed conflicts/1');
     const settleAsBot = (note = '') => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: `ruling: accept\n${note}filed:` }] });
     expect((await settleAsBot()).text).toContain('where the ruling policy says agents: true');

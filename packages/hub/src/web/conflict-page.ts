@@ -14,6 +14,7 @@ import { recordUrl } from '../decisions/read.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { fixCards, fixHeadline, type FixCard, type FixPart, type FixView } from './conflict-fix.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
+import { BY_AGENT } from '../conflicts/settle.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 export interface ConflictView extends FixView {
@@ -39,6 +40,8 @@ export interface ConflictOutcome {
 /** The ruling, docked: who it waits on, or the acts for a person who rules every record. */
 export type ConflictDock =
   | { readonly waits: string; readonly people: readonly string[] }
+  /** A fix an agent made alone, which its ruler takes back in one act. */
+  | { readonly api: string; readonly undo: string; readonly says: string }
   | {
       readonly api: string;
       /** Use the fix, with its words; absent when there is no fresh fix to use. */
@@ -79,7 +82,11 @@ function outcome(c: ConflictRow): ConflictOutcome | undefined {
 
 function dock(v: ConflictView): ConflictDock | undefined {
   const c = v.c;
-  if (c.state !== 'open') return undefined;
+  if (c.state !== 'open') {
+    if (!v.rules || c.ruled_by !== BY_AGENT) return undefined;
+    const closed = c.state === 'dismissed';
+    return { api: `/api/v1/conflicts/${c.number}/rule`, undo: closed ? 'Open it again' : 'Undo this fix', says: closed ? 'An agent closed this by itself, because it was sure. If they do clash, open it again.' : 'An agent made this fix by itself, because it was sure. Undo puts the old words back and opens the conflict again.' };
+  }
   if (!v.rules) return { waits: `Only the people who approve ${v.records.map((r) => refOf(r.row)).join(' and ')} ${isChallenge(c) ? 'rule on it' : 'settle it'}:`, people: v.rulers };
   const fresh = c.ruling !== 'declined' && !!c.pick;
   const none = c.pick?.way === 'none';

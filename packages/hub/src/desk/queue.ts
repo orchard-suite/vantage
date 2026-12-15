@@ -177,6 +177,13 @@ function conflictRow(c: WaitingConflict): Bare {
   return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `Conflict ${c.number}`, at: c.filed, href: c.url };
 }
 
+/** A conflict an agent settled alone: news the reader may undo, never an ask (VAN-3190). */
+function settledRow(c: WaitingConflict): Bare {
+  const [a = `Conflict ${c.number}`, b] = c.records;
+  const title = c.way === 'none' ? 'An agent checked these and closed it: they do not clash.' : 'An agent fixed a clash between these records. Undo it if it is wrong.';
+  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'settled', who: { kind: 'hub' }, where: `Conflict ${c.number}, settled by an agent`, at: c.settled ?? c.filed, href: c.url, plain: true };
+}
+
 function approvalRow(a: Approval): Bare {
   const enc = encodeURIComponent(a.key);
   return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: a.url ?? `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: `${a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`}${a.frees?.length ? `, frees ${a.frees.map((f) => f.key).join(', ')}` : ''}`, at: a.requestedAt, href: `/approval?key=${enc}` };
@@ -285,7 +292,7 @@ export function deskQueue(i: DeskInput): Desk {
   const counts = { all: rows.length - check.length - start.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, start: start.length, check: check.length };
   const starts = i.mine.start ?? { rows: [], total: 0 };
   const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, starts.total - starts.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
-  return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
+  return { rows, mentioned: [...mentions.filter((m) => m.plain), ...(w.conflicts.news ?? []).map(settledRow)].map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
 }
 
 /** What the reader waits on, as the Desk's second list: each with who holds it, the longest wait first, as the fold named them. */

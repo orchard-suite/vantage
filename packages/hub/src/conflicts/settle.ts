@@ -10,6 +10,11 @@
  * the gate that guards them guards this too. An agent changes a pick, and
  * settles only for a person who rules every record, where the ruling
  * policy says `agents: true` (VAN-2020).
+ *
+ * A clash its agent is sure or fairly sure of settles itself (VAN-3190):
+ * the hub applies the pick when it is filed or changed, in the name of a
+ * person who rules every record, and that person undoes it in one act. A
+ * split pick, a blend, and a challenge to one record wait on a person.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -23,6 +28,7 @@ import { mayRuleAll, ruleDecision } from '../decisions/rule.ts';
 import { updateDecision } from '../decisions/write.ts';
 import { conflictOf, lockStandards, type ConflictRow } from '../standards/repo.ts';
 import { personOf } from '../standards/steward.ts';
+import { personPrincipal } from '../models/desk.ts';
 import { conflictRulers, fieldHolding, KEPT, pickOf, readRecordText, recordConflictText, RECORD_RULINGS, type RecordRuling } from './records.ts';
 import { checkChallenge, isChallenge } from './challenge.ts';
 
@@ -30,6 +36,7 @@ export const SettleSchema = z.union([
   z.object({ accept: z.literal(true), note: z.string().trim().min(1).max(500).optional() }).strict(),
   z.object({ none: z.string().trim().min(1, 'say why they do not clash').max(500) }).strict(),
   z.object({ decline: z.string().trim().min(1, 'say why the pick is declined').max(500) }).strict(),
+  z.object({ undo: z.literal(true) }).strict(),
 ]);
 export type Settle = z.infer<typeof SettleSchema>;
 
@@ -47,7 +54,7 @@ async function close(ctx: AppContext, c: ConflictRow, state: 'settled' | 'dismis
 }
 
 /** Applies an accepted amend pick: the changed record's passage swapped, and the record that stands named in its related. */
-async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readonly PlacedRow[], note: string | undefined): Promise<string> {
+async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readonly PlacedRow[], note: string | undefined, byAgent = false): Promise<string> {
   const pick = c.pick!;
   const target = rows.find((r) => r.id === pick.amend);
   const keep = rows.find((r) => r.id === pick.keep);
@@ -64,7 +71,7 @@ async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readon
     ctx,
     p,
     refOf(target),
-    { [field]: target[field].replace(pick.old!, () => pick.new!), ...(keep ? { related: [...new Set([...related, refOf(keep)])] } : {}), ...said, changes: 'none', message: keep ? `amended to settle conflicts/${c.number}: ${refOf(keep)} stands` : `changed by its rulers, who took the better way of conflicts/${c.number}` },
+    { [field]: target[field].replace(pick.old!, () => pick.new!), ...(keep ? { related: [...new Set([...related, refOf(keep)])] } : {}), ...said, changes: 'none', message: keep ? `amended to settle conflicts/${c.number}: ${refOf(keep)} stands${byAgent ? `. ${BY_AGENT} settled it, with no person's yes (VAN-3190); its rulers undo it at conflicts/${c.number}` : ''}` : `changed by its rulers, who took the better way of conflicts/${c.number}` },
     'viewer',
   );
   return keep ? `${refOf(target)} amended; ${refOf(keep)} stands` : `${refOf(target)} changed to the better way`;
@@ -84,14 +91,82 @@ async function blend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readon
   return `${refOf(by)} accepted; ${rows.map(refOf).join(' and ')} superseded by it`;
 }
 
+/** What a write's answer adds when its pick settled the conflict at once. */
+export const SETTLED_ALONE = '. You were sure enough, so the hub settled it at once (VAN-3190); its rulers see it as news and may undo it. Tell your person what changed, in a line';
+
+/** Who the hub names as the ruler of a clash its agent settled alone. */
+export const BY_AGENT = 'The agent that found it';
+
+/** Whether a conflict settles with no person: a clash between records, with a pick its agent is sure or fairly sure of that changes no more than one passage. */
+export const settlesAlone = (c: Pick<ConflictRow, 'kind' | 'state' | 'lines' | 'pick' | 'ruling'>): boolean =>
+  c.kind === 'records' && c.state === 'open' && !isChallenge(c) && c.ruling !== 'declined' && !!c.pick && (c.pick.way === 'amend' || c.pick.way === 'none') && c.pick.confidence !== 'split';
+
+/**
+ * Settles a conflict its agent is sure of, with no person (VAN-3190).
+ * It acts as a person who rules every record, so the record's own gate
+ * holds. A pick that no longer applies leaves the conflict open, for a
+ * better pick or a person. Answers whether it settled.
+ */
+export async function settleAlone(ctx: AppContext, orgId: string, n: number): Promise<boolean> {
+  const c = await conflictOf(ctx.db, orgId, n);
+  if (!c || !settlesAlone(c)) return false;
+  const rows = new Map((await placedByIds(ctx.db, orgId, c.lines)).map((r) => [r.id, r]));
+  const records = c.lines.flatMap((id) => (rows.has(id) ? [rows.get(id)!] : []));
+  const ruler = (await conflictRulers(ctx.db, orgId, records)).ids[0];
+  const p = ruler ? await personPrincipal(ctx.db, ruler) : undefined;
+  if (!p || records.length !== c.lines.length || !(await mayRuleAll(ctx.db, p, records))) return false;
+  try {
+    if (c.pick!.way === 'none') await close(ctx, c, 'dismissed', 'none', c.pick!.reason, BY_AGENT);
+    else {
+      await amend(ctx, p, c, records, undefined, true);
+      await close(ctx, c, 'settled', 'amend', null, BY_AGENT);
+    }
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    ctx.log.info('conflict.alone.left', { orgId, number: n, why: err.message });
+    return false;
+  }
+  await audit(ctx.db, ctx.log, { orgId, who: BY_AGENT, what: 'record.conflict.settle', surface: 'system', target: `conflicts/${n}`, details: { ruling: 'accept', way: c.pick!.way, confidence: c.pick!.confidence, alone: true } });
+  ctx.metrics.decisionRulings.add(1, { outcome: 'conflict-settled-alone' });
+  ctx.log.info('conflict.ruled', { orgId, number: n, ruling: 'accept', way: c.pick!.way, alone: true });
+  return true;
+}
+
+/** Settles every open conflict that settles alone, on every hub. The hub runs it with its migrations. Answers how many it settled. */
+export async function settleSureConflicts(ctx: AppContext): Promise<number> {
+  const open = await ctx.db.query<{ org_id: string; number: number }>("select org_id, number from standard_conflicts where kind = 'records' and state = 'open' order by org_id, number");
+  let settled = 0;
+  for (const c of open) if (await settleAlone(ctx, c.org_id, c.number)) settled++;
+  return settled;
+}
+
+/** Undoes a settlement an agent made alone: the passage goes back as it was, and the conflict opens again as declined. */
+async function undo(ctx: AppContext, p: Principal, c: ConflictRow, rows: readonly PlacedRow[]): Promise<string> {
+  if (c.state === 'open' || c.ruled_by !== BY_AGENT) throw new HttpError(409, `conflicts/${c.number} was not settled by an agent alone; a person's ruling stands`);
+  const pick = c.pick;
+  if (c.state === 'settled' && pick?.way === 'amend') {
+    const target = rows.find((r) => r.id === pick.amend);
+    const field = target && fieldHolding(target, pick.new!);
+    if (!target || !field) throw new HttpError(409, `the record changed since the fix: its new words are no longer once in it. Change the record by hand, then rule conflicts/${c.number}`);
+    await updateDecision(ctx, p, refOf(target), { [field]: target[field].replace(pick.new!, () => pick.old!), changes: 'none', message: `undid the fix of conflicts/${c.number}, which an agent made alone` }, 'viewer');
+  }
+  await ctx.db.transaction(async (tx) => {
+    await lockStandards(tx, c.org_id);
+    await tx.query("update standard_conflicts set state = 'open', ruling = 'declined', note = $3, ruled_by = null, ruled_at = null where org_id = $1 and number = $2", [c.org_id, c.number, 'Its ruler undid the fix an agent made alone.']);
+  });
+  return `undid conflicts/${c.number}; it is open again, and waits for a better pick or your ruling`;
+}
+
 /** A ruling on a records conflict by a person who rules every one of its records. */
 export async function settleConflict(ctx: AppContext, p: Principal, n: number, input: unknown, surface: Surface): Promise<{ status: 'saved'; message: string }> {
   const parsed = SettleSchema.safeParse(input);
   if (!parsed.success) throw badRequest('send accept: true to settle it as picked, none: why they do not clash, or decline: why the pick is wrong');
   const c = await conflictOf(ctx.db, p.orgId, n);
   if (!c || c.kind !== 'records') throw new HttpError(404, `no conflict between records at conflicts/${n}; vantage_outline conflicts lists them`);
-  if (c.state !== 'open') throw new HttpError(409, `conflicts/${n} is ${c.state}; its ruling stands`);
+  const undoing = 'undo' in parsed.data;
+  if (c.state !== 'open' && !undoing) throw new HttpError(409, `conflicts/${n} is ${c.state}; its ruling stands`);
   const rows = await sides(ctx, p, c);
+  if (undoing && isAgent(p)) throw forbidden(`undoing conflicts/${n} stays with a person who rules its records`);
   if (!(await mayRuleAll(ctx.db, p, rows))) {
     if (isAgent(p)) throw forbidden(`settling conflicts/${n} stays with people: an agent settles only for a person who rules every record, where the ruling policy says agents: true; otherwise it files and picks, and tells the person it waits on`);
     const { names } = await conflictRulers(ctx.db, p.orgId, rows);
@@ -100,7 +175,9 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
   const who = await personOf(ctx.db, p);
   const ruling = parsed.data;
   let message: string;
-  if ('decline' in ruling) {
+  if ('undo' in ruling) {
+    message = await undo(ctx, p, c, rows);
+  } else if ('decline' in ruling) {
     await ctx.db.query("update standard_conflicts set ruling = 'declined', note = $3 where org_id = $1 and number = $2", [p.orgId, n, ruling.decline]);
     message = `declined the pick of conflicts/${n}; it stays open for a better one`;
   } else if ('none' in ruling || c.pick?.way === 'none') {
@@ -113,7 +190,7 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
     message = `settled conflicts/${n}: ${done}`;
   }
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict.settle', surface, target: `conflicts/${n}`, details: { ruling: Object.keys(ruling)[0], way: c.pick?.way } });
-  ctx.metrics.decisionRulings.add(1, { outcome: `conflict-${'decline' in ruling ? 'declined' : 'none' in ruling ? 'none' : 'settled'}` });
+  ctx.metrics.decisionRulings.add(1, { outcome: `conflict-${'undo' in ruling ? 'undone' : 'decline' in ruling ? 'declined' : 'none' in ruling ? 'none' : 'settled'}` });
   ctx.log.info('conflict.ruled', { orgId: p.orgId, number: n, ruling: Object.keys(ruling)[0], way: c.pick?.way });
   return { status: 'saved', message };
 }
@@ -132,7 +209,7 @@ export async function writeRecordConflict(ctx: AppContext, p: Principal, c: Conf
   if (ruling !== undefined && ruling !== current.header['ruling']) {
     if (!RECORD_RULINGS.includes(ruling as RecordRuling)) throw badRequest(`ruling is one of ${RECORD_RULINGS.join(', ')}, with note: why (needed for none and decline)`);
     const note = typeof next.header['note'] === 'string' ? next.header['note'].trim() : '';
-    const input = ruling === 'accept' ? { accept: true, ...(note ? { note } : {}) } : { [String(ruling)]: note };
+    const input = ruling === 'accept' ? { accept: true, ...(note ? { note } : {}) } : ruling === 'undo' ? { undo: true } : { [String(ruling)]: note };
     return settleConflict(ctx, p, c.number, input, surface);
   }
   const changed = JSON.stringify(next.header['pick']) !== JSON.stringify(current.header['pick']) || next.sections.Pick !== current.sections.Pick || next.sections.Evidence !== current.sections.Evidence || next.sections.Against !== current.sections.Against;
@@ -146,5 +223,6 @@ export async function writeRecordConflict(ctx: AppContext, p: Principal, c: Conf
   await ctx.db.query("update standard_conflicts set pick = $3, evidence = $4, against = $5, ruling = null, note = null where org_id = $1 and number = $2 and state = 'open'", [p.orgId, c.number, JSON.stringify(pick), next.sections.Evidence, next.sections.Against]);
   const who = await personOf(ctx.db, p);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict.pick', surface, target: `conflicts/${c.number}`, details: { way: pick.way, confidence: pick.confidence } });
-  return { status: 'saved', message: `conflicts/${c.number} now picks ${pick.way} (${pick.confidence})` };
+  const settled = await settleAlone(ctx, p.orgId, c.number);
+  return { status: 'saved', message: `conflicts/${c.number} now picks ${pick.way} (${pick.confidence})${settled ? SETTLED_ALONE : ''}` };
 }

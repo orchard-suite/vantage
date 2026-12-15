@@ -12,6 +12,10 @@ import { rulersOf } from '../decisions/authority.ts';
 import { dayOf } from '../day.ts';
 import type { ConflictRow } from '../standards/repo.ts';
 import { isChallenge } from './challenge.ts';
+import { BY_AGENT } from './settle.ts';
+
+/** How many days a conflict an agent settled alone stays in a person's news. */
+export const NEWS_DAYS = 7;
 
 export interface WaitingConflict {
   readonly number: number;
@@ -26,6 +30,8 @@ export interface WaitingConflict {
   readonly url: string;
   /** For a challenge to one record: how many open challenges to that record wait on the person, this one first. */
   readonly challenges?: number;
+  /** An agent settled it alone, on this day; the person may undo it (VAN-3190). */
+  readonly settled?: string;
 }
 
 /** The most open conflicts read to find those that wait on a person. */
@@ -47,6 +53,18 @@ export async function conflictsWaitingOn(ctx: AppContext, p: Principal, limit: n
     total: mine.length,
     rows: mine.slice(0, limit).map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'split', declined: c.ruling === 'declined', filed: dayOf(c.filed_at), url: `/conflicts/${c.number}`, ...(isChallenge(c) ? { challenges: behind.get(c.lines[0]!)! } : {}) })),
   };
+}
+
+/** The conflicts an agent settled alone in the last days, between records the person rules: news they may undo (VAN-3190). */
+export async function conflictsSettledAlone(ctx: AppContext, p: Principal): Promise<WaitingConflict[]> {
+  const done = await ctx.dbRead.query<ConflictRow>(`select * from standard_conflicts where org_id = $1 and kind = 'records' and state in ('settled', 'dismissed') and ruled_by = $2 and ruled_at > now() - interval '${NEWS_DAYS} days' order by ruled_at desc limit ${SCAN}`, [p.orgId, BY_AGENT]);
+  if (!done.length) return [];
+  const rows = await placedByIds(ctx.dbRead, p.orgId, [...new Set(done.flatMap((c) => c.lines))]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const rulers = await rulersOf(ctx.dbRead, p.orgId, rows);
+  return done
+    .filter((c) => c.lines.every((id) => byId.has(id) && rulers.get(id)?.includes(p.userId)))
+    .map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'sure', declined: false, filed: dayOf(c.filed_at), url: `/conflicts/${c.number}`, settled: (c.ruled_at ?? c.filed_at).toISOString() }));
 }
 
 /** What a waiting conflict asks, in a few words. */

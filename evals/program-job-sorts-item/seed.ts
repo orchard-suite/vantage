@@ -4,7 +4,7 @@
  * that lets it place and link alone. Bob files one new roadmap item, and
  * the hub fires the job. PAY-20, a card wallet button, serves the
  * one-step outcome PAY-11 and sits on the one-step form PAY-2, which it
- * waits on. A size is no act any policy lists, so the job proposes it.
+ * waits on. A size is the job's to set under any policy.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { check, jobPass } from '../../packages/hub/src/jobs/fire.ts';

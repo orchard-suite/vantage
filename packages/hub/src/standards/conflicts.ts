@@ -29,7 +29,7 @@ import { exceptionOf, inForce } from './exceptions.ts';
 import { standardSetting } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
 import { CHALLENGE_TEMPLATE, fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
-import { writeRecordConflict } from '../conflicts/settle.ts';
+import { settleAlone, SETTLED_ALONE, writeRecordConflict } from '../conflicts/settle.ts';
 import { overrides } from '../roles.ts';
 
 export const CONFLICTS = 'conflicts';
@@ -82,7 +82,11 @@ export async function flagConflict(ctx: AppContext, p: Principal, text: string, 
   if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('flagging a conflict needs the author role in a space');
   const { header, why } = readText(text);
   // A conflict that names records, not lines, is VAN-3072's.
-  if (header['records'] !== undefined) return fileRecordConflict(ctx, p, text, surface);
+  if (header['records'] !== undefined) {
+    const filed = await fileRecordConflict(ctx, p, text, surface);
+    // A clash its agent is sure of settles at once, with no person (VAN-3190).
+    return (await settleAlone(ctx, p.orgId, filed.number)) ? { number: filed.number, message: filed.message.replace(/; it waits on the records' rulers$/, '') + SETTLED_ALONE } : filed;
+  }
   const lines = header['lines'];
   if (!Array.isArray(lines) || lines.length !== 2) throw badRequest('lines: names the two records whose lines cannot both hold: lines: [PAY-3001, FIN-1002]');
   if (typeof header['scope'] !== 'string') throw badRequest('scope: names the scope both lines reach, where they clash: scope: payments');
