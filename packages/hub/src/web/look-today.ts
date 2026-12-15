@@ -18,15 +18,15 @@ export const TODAY_CSS = `
 .td-facts a:hover{color:var(--ink)}
 .td-facts b{font:400 var(--fs-2xl)/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
 .td-facts a.warn b{color:var(--accent-ink)}
-.td-edit{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;border-radius:var(--r-l);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--line2)}
-.td-edit p{flex:1 1 280px;margin:0;font-size:var(--fs-m);color:var(--ink2)}
-.td-eda{display:inline-flex;gap:6px;margin-left:auto}
-.td-edit b{color:var(--ink);font-weight:var(--w-medium)}
-.td-hid{display:flex;flex-wrap:wrap;gap:6px}
-.td-yet{flex-basis:100%;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.td-yet li{display:flex;align-items:center;gap:10px;font-size:var(--fs-s);color:var(--muted)}
-.td-yet li>span{flex:1;min-width:0}
-.td-yet b{color:var(--ink);font-weight:var(--w-medium)}
+.td-eda{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.td-eda+.btn{margin-left:0}
+.td-more{list-style:none;margin:0;padding:4px 12px;display:flex;flex-direction:column}
+.td-more li{display:flex;align-items:center;gap:10px;padding:6px 0;color:var(--muted);line-height:1.4}
+.td-more li+li{border-top:1px solid var(--line)}
+.td-more li>span{flex:1;min-width:0}
+.td-more b{color:var(--ink);font-weight:var(--w-medium)}
+.td-help{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-s);color:var(--muted)}
+.td-help>span{flex:1;min-width:0}
 .es{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
 .es p{margin:0;font-size:var(--fs-s);line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}
 .es .es-what{color:var(--ink2)}
@@ -239,8 +239,6 @@ export const TODAY_CSS = `
 .ak-rm{grid-column:2;grid-row:2;align-self:center}
 .ak-row>.ak-acts{grid-column:3;grid-row:2}
 .ak-rq{grid-row:3}
-.td-edit{padding:8px 12px;gap:8px}
-.td-edit p{flex-basis:100%;font-size:var(--fs-s)}
 .td-eda{margin-left:0}
 .td-page{gap:16px}
 .td-date{font-size:var(--fs-2xl)}

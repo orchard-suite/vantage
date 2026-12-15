@@ -10,8 +10,11 @@
  * the hub keeps it (`today.widgets`); each change saves at once, and Undo
  * puts back the one before it. A widget that does not apply to the person
  * yet is left off, and Customize offers it with how it fills (VAN-5066).
+ * Customizing adds its controls to the date line and one line of help the
+ * person may close for good, so the top of the page stays the day's
+ * (VAN-5067).
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { deskHref } from '../../../hub/src/web/desk-model.ts';
@@ -21,12 +24,13 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { Icon } from '../kit/icon.tsx';
+import { DisplayPop } from '../kit/controls.tsx';
 import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
 import { HomeTabsBar } from './home-tabs.tsx';
 
 /** The line: the date, then each count that matters as a link to what it counts. */
-function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void }) {
+function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
   const day = new Date(m.at).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const { asks, shipped, behind, stopped, risk } = m.counts;
   return (
@@ -69,6 +73,7 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
           </a>
         ) : null}
       </p>
+      {tools}
       <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={flip}>
         <Icon name="sliders" size={13} />
         {editing ? 'Done' : 'Customize'}
@@ -77,51 +82,79 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
   );
 }
 
-/** While customizing: what the page keeps, Undo for the last change, Reset for all of them, the widgets hidden, each a press from showing again, and those that do not apply yet, each with how it fills. */
-function Customizing({ hidden, notYet, show, early, reset, undo }: { readonly hidden: readonly TodayKind[]; readonly notYet: readonly TodayKind[]; readonly show: (k: TodayKind) => void; readonly early: (k: TodayKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
+/** Where a closed help line stays closed, on this browser. */
+const HELP_SHUT = 'vantage.today.customize-help';
+
+/**
+ * While customizing, beside Done on the date line: the widgets that are
+ * off (hidden, or not the person's yet with how each fills) in one menu,
+ * then Undo and Reset. Nothing here takes a row of the page.
+ */
+function Tools({ hidden, notYet, show, early, reset, undo }: { readonly hidden: readonly TodayKind[]; readonly notYet: readonly TodayKind[]; readonly show: (k: TodayKind) => void; readonly early: (k: TodayKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
   const { shell } = useFrame();
+  const off = hidden.length + notYet.length;
   return (
-    <div className="td-edit" role="region" aria-label="Customize Today">
-      <p>
-        <b>Customize Today.</b> Hide a widget, or pick how much it shows. The hub places each one.
-      </p>
-      {hidden.length ? (
-        <span className="td-hid">
-          {hidden.map((k) => (
-            <button key={k} type="button" className="btn sm" onClick={() => show(k)}>
-              <Icon name="plus" size={12} />
-              {WIDGETS[k].name}
-            </button>
-          ))}
-        </span>
+    <span className="td-eda">
+      {off ? (
+        <DisplayPop label={`More widgets ${off}`} icon="plus">
+          <ul className="td-more" aria-label="Widgets that are off">
+            {hidden.map((k) => (
+              <li key={k}>
+                <span>
+                  <b>{WIDGETS[k].name}</b> You hid it.
+                </span>
+                <button type="button" className="btn sm" onClick={() => show(k)}>
+                  Show
+                </button>
+              </li>
+            ))}
+            {notYet.map((k) => (
+              <li key={k}>
+                <span>
+                  <b>{WIDGETS[k].name}</b> {shell.empty[k].start}
+                </span>
+                <button type="button" className="btn sm" onClick={() => early(k)}>
+                  Show anyway
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DisplayPop>
       ) : null}
-      {notYet.length ? (
-        <ul className="td-yet" aria-label="Not yours yet">
-          {notYet.map((k) => (
-            <li key={k}>
-              <span>
-                <b>{WIDGETS[k].name}</b> {shell.empty[k].start}
-              </span>
-              <button type="button" className="btn sm" onClick={() => early(k)}>
-                <Icon name="plus" size={12} />
-                Show anyway
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <span className="td-eda">
-        {undo ? (
-          <button type="button" className="btn sm" onClick={undo}>
-            <Icon name="undo" size={12} />
-            Undo
-          </button>
-        ) : null}
-        <button type="button" className="btn sm" onClick={reset}>
-          Reset
+      {undo ? (
+        <button type="button" className="btn sm" onClick={undo}>
+          <Icon name="undo" size={12} />
+          Undo
         </button>
-      </span>
-    </div>
+      ) : null}
+      <button type="button" className="btn sm" onClick={reset}>
+        Reset
+      </button>
+    </span>
+  );
+}
+
+/** One line of help while customizing, closed for good with its x. */
+function Help() {
+  const [shut, setShut] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(HELP_SHUT) === '1');
+  if (shut) return null;
+  return (
+    <p className="td-help" role="note">
+      <Icon name="sliders" size={13} />
+      <span>Each widget has its own size and Hide. The hub places them.</span>
+      <button
+        type="button"
+        className="ib"
+        aria-label="Close this help"
+        title="Close this help"
+        onClick={() => {
+          localStorage.setItem(HELP_SHUT, '1');
+          setShut(true);
+        }}
+      >
+        <Icon name="close" size={13} />
+      </button>
+    </p>
   );
 }
 
@@ -203,8 +236,8 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
     <CustomizeContext.Provider value={editing ? customize : undefined}>
       <div className={`td-page${editing ? ' editing' : ''}`}>
         <HomeTabsBar tabs={view.tabs} at="today" />
-        <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} />
-        {editing ? <Customizing hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : null}
+        <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />
+        {editing ? <Help /> : null}
         {at('top').map(draw)}
         <div className={`td-cols${side.length ? '' : ' alone'}`}>
           <div className="td-main" ref={fit.main}>

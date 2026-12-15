@@ -1271,7 +1271,10 @@ export interface IndexTarget {
   once an agent works for them; upkeep and shipped once they hold work;
   programs once they lead one; goals once one they may see is set) is
   left off and never read; Customize lists it with how it fills, and Show
-  anyway keeps it. The start page (`start.page`) is Today
+  anyway keeps it. Customizing takes no row of the page (VAN-5067): its
+  controls (More widgets, which lists what is hidden and what does not
+  apply yet, then Undo and Reset) sit on the date line beside Done, and
+  its one line of help closes for good on that browser. The start page (`start.page`) is Today
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A first visit meets
   Today too, with what applies and each empty spot's words.

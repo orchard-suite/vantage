@@ -143,7 +143,7 @@ export function Segmented({ label, options, onPick, className }: { readonly labe
 }
 
 /** The Display popover: a bordered button that opens a dialog; the contents are the view's own. */
-export function DisplayPop({ label = 'Display', children }: { readonly label?: string; readonly children: ReactNode }) {
+export function DisplayPop({ label = 'Display', icon = 'sliders', children }: { readonly label?: string; readonly icon?: IconName; readonly children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const at = useRef<HTMLDivElement>(null);
@@ -151,7 +151,7 @@ export function DisplayPop({ label = 'Display', children }: { readonly label?: s
   return (
     <div className="pop-at" ref={at}>
       <button type="button" className="btn sm" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <Icon name="sliders" size={14} />
+        <Icon name={icon} size={14} />
         {label}
       </button>
       <div className={`pop${open ? ' open' : ''}`} id={id} role="dialog" aria-label={`${label} options`}>
