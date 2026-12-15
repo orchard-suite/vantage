@@ -3406,7 +3406,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries orders gives it an owner by rule or asks a
-  person in the same pass. An
+  person in the same pass, except on an item a tracker mirrors, whose
+  owner is set in the tracker; it withdraws its own owner question once
+  the item has an owner or a tracker mirrors it. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the

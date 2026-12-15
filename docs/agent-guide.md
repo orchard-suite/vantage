@@ -4311,7 +4311,10 @@ note you may change has Edit or retract under it.
   none of). The check that carries orders reads the mover of each item a
   write touched and mends a fault in the same pass: an unowned item takes
   its scope's steward as owner, and else the hub asks its owner (or its
-  space's owner) a question, which makes them its mover. An order's move
+  space's owner) a question, which makes them its mover. An item a
+  tracker mirrors is never mended or asked: its owner is set in the
+  tracker. The hub withdraws its owner question once the item has an
+  owner or a tracker mirrors it. An order's move
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team space counts its
   faults (`no_mover`, `faults`). You never set a mover: act on the item.
