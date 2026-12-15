@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { drain, fixtureFetch, testContext } from '../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../testing.ts';
 import { adfText, JIRA_FIELDS, jiraReader, JiraSourceSchema } from './jira.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -16,7 +16,7 @@ const source = JiraSourceSchema.parse({ url: 'https://example.atlassian.net', pr
 describe('jira reader', () => {
   test('reads the project by JQL with the connector client, signs with basic auth, and pages comments past the first', async () => {
     const f = site();
-    const [epic, story] = await drain(jiraReader.read(testContext(source, f.fetch, { '/home/ada/jira.token': 'test-token' })));
+    const [epic, story] = await drain(jiraReader.read(fixtureContext(source, f.fetch, { '/home/ada/jira.token': 'test-token' })));
     expect(JSON.parse(f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(f.calls.every((c) => c.headers['authorization'] === `Basic ${btoa('ada@example.com:test-token')}`)).toBe(true);
     expect(epic!.comments.map((c) => [c.id, c.author, c.text])).toEqual([['10', { login: '4242', name: 'Bob' }, 'On it.'], ['11', { login: '1001', email: 'ada@example.com' }, 'Thanks.']]);
@@ -24,7 +24,7 @@ describe('jira reader', () => {
   });
 
   test('turns fields, the parent, and link phrases into the ticket shape, with each link given from both sides', async () => {
-    const [epic, story] = await drain(jiraReader.read(testContext(source, site().fetch, { '/home/ada/jira.token': 't' })));
+    const [epic, story] = await drain(jiraReader.read(fixtureContext(source, site().fetch, { '/home/ada/jira.token': 't' })));
     expect(epic!.fields).toEqual({
       Status: { type: 'choice', values: ['In Progress'] },
       'Issue Type': { type: 'choice', values: ['Epic'] },
@@ -48,7 +48,7 @@ describe('jira reader', () => {
     const search = JSON.parse(await Bun.file(`${dir}/jira-search.json`).text()) as { issues: { fields: Record<string, unknown> }[] };
     search.issues[1]!.fields = { ...search.issues[1]!.fields, resolutiondate: null, status: { name: 'Closed', statusCategory: { key: 'done' } }, statuscategorychangedate: '2026-02-03T09:00:00.000+0000' };
     const f = fixtureFetch(dir, [{ match: /\/search\/jql$/, json: search }, { match: /\/comment\?startAt=1/, json: { comments: [] } }]);
-    const [epic, story] = await drain(jiraReader.read(testContext(source, f.fetch, { '/home/ada/jira.token': 't' })));
+    const [epic, story] = await drain(jiraReader.read(fixtureContext(source, f.fetch, { '/home/ada/jira.token': 't' })));
     expect(epic!.resolved).toBeUndefined();
     expect(story!.resolved).toBe('2026-02-03T09:00:00.000Z');
   });
@@ -75,7 +75,7 @@ describe('jira reader', () => {
       ],
     };
     const f = fixtureFetch(dir, [{ match: /\/search\/jql$/, json: search }, { match: /\/comment\?startAt=1/, json: { comments: [] } }, { match: /\/changelog\/bulkfetch$/, json: logs }]);
-    const [epic, story] = await drain(jiraReader.read(testContext(source, f.fetch, { '/home/ada/jira.token': 't' })));
+    const [epic, story] = await drain(jiraReader.read(fixtureContext(source, f.fetch, { '/home/ada/jira.token': 't' })));
     expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/changelog/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['501', '502']);
     expect(epic!.history).toEqual([
       { id: 'h1', by: { login: '1001', name: 'Ada Example' }, at: '2026-01-01T09:00:00.000Z', changes: [{ field: 'Due date', to: '2026-03-01 00:00:00.0' }, { field: 'Description' }] },
@@ -88,7 +88,7 @@ describe('jira reader', () => {
     const search = JSON.parse(await Bun.file(`${dir}/jira-search.json`).text()) as { issues: { id?: string }[] };
     search.issues[0]!.id = '501';
     const f = fixtureFetch(dir, [{ match: /\/search\/jql$/, json: search }, { match: /\/comment\?startAt=1/, json: { comments: [] } }, { match: /\/changelog\/bulkfetch$/, status: 403, json: { errorMessages: ['no'] } }]);
-    const ctx = testContext(source, f.fetch, { '/home/ada/jira.token': 't' });
+    const ctx = fixtureContext(source, f.fetch, { '/home/ada/jira.token': 't' });
     const [epic] = await drain(jiraReader.read(ctx));
     expect(epic!.history).toBeUndefined();
     expect(ctx.log.records.some((r) => r.message === 'jira change log not read')).toBe(true);

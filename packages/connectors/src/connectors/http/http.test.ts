@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { mergeBatches } from '../../batch.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { httpConnector, HttpConfigSchema, resolveHeaders, select } from './http.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -29,7 +29,7 @@ describe('http connector', () => {
       { match: 'page=2', file: 'services-2.json' },
       { match: '/api/services', file: 'services-1.json' },
     ]);
-    const ctx = testContext(catalog, f.fetch, { 'catalog-token': 'tok-123' });
+    const ctx = fixtureContext(catalog, f.fetch, { 'catalog-token': 'tok-123' });
     const batches = await drain(httpConnector.discover(ctx));
     expect(f.calls.map((c) => c.url)).toEqual(['https://catalog.example.test/api/services', 'https://catalog.example.test/api/services?page=2']);
     expect(f.calls[0]?.headers).toMatchObject({ authorization: 'Bearer tok-123', 'x-tenant': 'home', accept: 'application/json' });
@@ -48,7 +48,7 @@ describe('http connector', () => {
       { match: 'page=2', file: 'services-2.json' },
       { match: '/api/services', file: 'services-1.json' },
     ]);
-    const all = mergeBatches(await drain(httpConnector.discover(testContext(catalog, f.fetch, { 'catalog-token': 't' }))), '2026-10-28T10:00:00Z');
+    const all = mergeBatches(await drain(httpConnector.discover(fixtureContext(catalog, f.fetch, { 'catalog-token': 't' }))), '2026-10-28T10:00:00Z');
     expect(all.relations).toEqual([
       { from: 'service:svc-001', to: 'service:svc-002', label: 'calls', kind: 'sync' },
       { from: 'service:svc-001', to: 'service:svc-003', label: 'calls', kind: 'sync' },
@@ -64,7 +64,7 @@ describe('http connector', () => {
       graphql: { query: 'query($org: String!) { organization(login: $org) { repositories(first: 100) { nodes { name url primaryLanguage { name } isArchived stargazerCount } } } }', variables: { org: 'org' }, path: '$.data.organization.repositories.nodes' },
       entity: { id: 'repo:{{name}}', type: 'repository', name: '{{name}}', url: '{{url}}', facts: { Language: 'primaryLanguage.name', Archived: 'isArchived', Stars: 'stargazerCount' } },
     });
-    const all = mergeBatches(await drain(httpConnector.discover(testContext(config, f.fetch, { git: 'g' }))), '2026-10-28T10:00:00Z');
+    const all = mergeBatches(await drain(httpConnector.discover(fixtureContext(config, f.fetch, { git: 'g' }))), '2026-10-28T10:00:00Z');
     expect(f.calls[0]?.method).toBe('POST');
     const body = JSON.parse(f.calls[0]?.body ?? '{}') as { query: string; variables: Record<string, string> };
     expect(body.variables).toEqual({ org: 'org' });

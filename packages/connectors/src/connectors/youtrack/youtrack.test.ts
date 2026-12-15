@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { FetchLike } from '../../connector.ts';
 import { runConnector } from '../../run.ts';
-import { testContext } from '../../testing.ts';
+import { fixtureContext } from '../../testing.ts';
 import { youtrackConnector, YoutrackConfigSchema } from './youtrack.ts';
 
 const recorded = (await Bun.file(`${import.meta.dir}/fixtures/tickets.json`).json()) as Record<string, unknown>;
@@ -21,7 +21,7 @@ describe('youtrack connector', () => {
   test('reads only the tickets the hub names, reports each one still open with the fact ticket, and one it cannot see as unreadable, never closed', async () => {
     const yt = instance();
     const config = youtrackConnector.readTickets!(YoutrackConfigSchema.parse({ url: 'https://tracker.example.com/', token: 'YT_TOKEN' }), ['CMT-7', 'CMT-9', 'CMT-404']);
-    const ctx = testContext(config, yt.fetch, { YT_TOKEN: 'test-token' });
+    const ctx = fixtureContext(config, yt.fetch, { YT_TOKEN: 'test-token' });
     const { batch } = await runConnector(youtrackConnector, ctx, 'youtrack');
     expect(yt.calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/issues/CMT-7', '/api/issues/CMT-9', '/api/issues/CMT-404']);
     expect(yt.calls.every((c) => c.authorization === 'Bearer test-token')).toBe(true);
@@ -36,7 +36,7 @@ describe('youtrack connector', () => {
 
   test('with no ticket named it reads nothing', async () => {
     const yt = instance();
-    const { batch } = await runConnector(youtrackConnector, testContext(YoutrackConfigSchema.parse({ url: 'https://tracker.example.com', token: 'YT_TOKEN' }), yt.fetch, { YT_TOKEN: 't' }), 'youtrack');
+    const { batch } = await runConnector(youtrackConnector, fixtureContext(YoutrackConfigSchema.parse({ url: 'https://tracker.example.com', token: 'YT_TOKEN' }), yt.fetch, { YT_TOKEN: 't' }), 'youtrack');
     expect(yt.calls).toEqual([]);
     expect(batch.items ?? []).toEqual([]);
   });

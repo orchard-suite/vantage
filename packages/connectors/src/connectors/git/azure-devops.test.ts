@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { azureDevopsHost, gitConnector, GitConfigSchema } from './git.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -27,7 +27,7 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
   test('reads a repository with its token as basic auth, oldest first, with authors, files, the counted default branch, and the full message of a cut one', async () => {
     const f = api();
     const config = GitConfigSchema.parse({ forge: 'azure-devops', url: base, token: 'ADO_TOKEN', repositories: ['platform/relay'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { ADO_TOKEN: 'pat-test' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { ADO_TOKEN: 'pat-test' })));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const changes = batch!.changes![0]!;
     expect([changes.repository, changes.branch, changes.counted, changes.head]).toEqual(['dev.azure.com/acme/platform/relay', 'main', true, c3]);
@@ -52,7 +52,7 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
       { match: '/changes', json: { changes: [] } },
       { match: /relay\?api-version=7\.1$/, file: 'azure-devops-repository.json' },
     ]);
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(batch!.changes![0]!.counted).toBeUndefined();
     expect(f.calls.every((c) => c.headers.authorization === undefined)).toBe(true);
   });
@@ -68,7 +68,7 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
       { match: `${base}/platform/_apis/build/builds/812/logs/4`, json: 'tests passed' },
       { match: `${repo}/commits/${a1}?`, json: { commitId: a1, author: { name: 'Ada Example', email: 'ada@example.com' }, committer: { date: '2026-11-01T10:00:00Z' }, comment: 'feat(relay): start' } },
     ]);
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { T: 'pat' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { T: 'pat' })));
     const checked = batch!.changes![0]!.checked!;
     expect(checked[0]).toMatchObject({ sha: c3, full: c3, at: '2026-11-03T10:00:00.000Z', verify: { state: 'verified', pipeline: '812', at: '2026-11-03T10:09:00.000Z' } });
     expect(checked[1]).toEqual({ sha: a1, refused: `commit ${a1.slice(0, 8)} is not on main, the branch dev.azure.com/acme/platform/relay lands on` });
