@@ -59,7 +59,8 @@ export interface StreamNext {
   readonly more: number;
 }
 
-interface Node {
+/** An open item as the one order lays it out. */
+export interface Node {
   readonly id: string;
   readonly parent_id: string | null;
   readonly key: string;
@@ -96,7 +97,7 @@ function byPlace(a: Node, b: Node): number {
 }
 
 /** One stream laid out in the one order: its top, and its items with no open part, first to last. */
-interface Laid {
+export interface Laid {
   readonly top: Node | null;
   readonly kindId: string;
   readonly leaves: readonly Node[];
@@ -104,8 +105,8 @@ interface Laid {
   readonly all: readonly Node[];
 }
 
-/** The streams of these kinds, in the one order, each with its items laid out. */
-async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[] }> {
+/** The streams of these kinds, in the one order, each with its items laid out; the path to an item reads the same lines. */
+export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[] }> {
   const nodes = kindIds.length ? await db.query<Node>(TREE, [orgId, [...kindIds]]) : [];
   const defs = new Map<string, KindDef | undefined>();
   for (const k of new Set(nodes.map((n) => n.kind_id))) defs.set(k, (await kindById(db, k))?.definition);
