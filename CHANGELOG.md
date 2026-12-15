@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.85.2](https://github.com/orchard-suite/vantage/compare/v6.85.1...v6.85.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name the perf database need as its copy ([3cc7585](https://github.com/orchard-suite/vantage/commit/3cc75850fb7ba35263d7d56264dd4b7846698e3c))
+
 ## [6.85.1](https://github.com/orchard-suite/vantage/compare/v6.85.0...v6.85.1) (2026-12-15)
 
 ### Bug Fixes
