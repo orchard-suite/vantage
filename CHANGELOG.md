@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.64.0](https://github.com/orchard-suite/vantage/compare/v6.63.2...v6.64.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run the hub and its twin through dev ([73068c5](https://github.com/orchard-suite/vantage/commit/73068c5b9639c22c87f19d41f45457b3782bc194))
+
 ## [6.63.2](https://github.com/orchard-suite/vantage/compare/v6.63.1...v6.63.2) (2026-12-15)
 
 ### Bug Fixes
