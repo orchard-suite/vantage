@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.99.2](https://github.com/orchard-suite/vantage/compare/v6.99.1...v6.99.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for the write tool ([2871ef2](https://github.com/orchard-suite/vantage/commit/2871ef20be4559cdd1175e7108fd20d6560cd348))
+
 ## [6.99.1](https://github.com/orchard-suite/vantage/compare/v6.99.0...v6.99.1) (2026-12-15)
 
 ### Bug Fixes
