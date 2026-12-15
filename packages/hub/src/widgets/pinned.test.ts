@@ -40,9 +40,10 @@ describe('the widgets that point at one thing', () => {
     await t.ctx.db.close();
   });
 
-  test('a grouped query shows each group and how many it holds; a query the reader may not open says so in place', async () => {
-    const grouped = await seeded({ json: { columns: [{ id: 'state', title: 'State' }], rows: [], kept: 7, groups: [{ column: 'state', value: 'open', count: 5 }, { column: 'state', value: 'closed', count: 2 }] } });
-    expect(await pinnedQuery(grouped.t.ctx, grouped.ada.principal, 'q1', 'l')).toMatchObject({ columns: [{ title: 'State' }, { title: 'Rows' }], rows: [{ values: ['open', '5'] }, { values: ['closed', '2'] }], kept: 2 });
+  test('a grouped query shows each group, how many it holds, and its totals as money; a query the reader may not open says so in place', async () => {
+    const money = { kind: 'currency', currency: 'USD', minor: true };
+    const grouped = await seeded({ json: { columns: [{ id: 'state', title: 'State' }, { id: 'cost', title: 'Cost', format: money }], rows: [], kept: 7, groups: [{ column: 'state', value: 'open', count: 5, totals: { cost: 142469 } }, { column: 'state', value: 'closed', count: 2, totals: { cost: 300 } }] } });
+    expect(await pinnedQuery(grouped.t.ctx, grouped.ada.principal, 'q1', 'l')).toMatchObject({ columns: [{ title: 'State' }, { title: 'Rows' }, { title: 'Cost' }], rows: [{ values: ['open', '5', '$1,424.69'] }, { values: ['closed', '2', '$3.00'] }], kept: 2 });
     await grouped.t.ctx.db.close();
     const shut = await seeded({ status: 403, json: { error: 'ada@example.com may not open this query' } });
     expect(await pinnedQuery(shut.t.ctx, shut.ada.principal, 'q1', 'm')).toEqual({ missing: 'ada@example.com may not open this query' });
