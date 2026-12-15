@@ -1,6 +1,6 @@
 /** Reading a Jira project's setup for its mirror (VAN-3052): statuses with their class and types, boards with their columns, limits, and filters. */
 import { describe, expect, test } from 'bun:test';
-import { fixtureFetch, testContext } from '../testing.ts';
+import { fixtureFetch, fixtureContext } from '../testing.ts';
 import { JiraSourceSchema } from './jira.ts';
 import { readJiraSetup } from './jira-setup.ts';
 import { TrackerSetupSchema } from './setup.ts';
@@ -23,7 +23,7 @@ describe('jira setup reader (VAN-3052)', () => {
   test('reads each status once with its class and the types that hold it, and each board with its columns, limits, and filter', async () => {
     const f = fixtureFetch(dir, setupRoutes());
     const extra = { read: [{ id: 'customfield_10050', name: 'Client Program', as: 'customfield_10050', type: 'option' }, { id: 'duedate', name: 'Due date', as: 'Due date', type: 'date' }], missing: [] };
-    const setup = TrackerSetupSchema.parse(await readJiraSetup(testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), extra));
+    const setup = TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), extra));
     expect(setup.statuses.map((s) => [s.name, s.class, s.types])).toEqual([
       ['Backlog', 'not-started', ['Task']],
       ['To Do', 'not-started', ['Task', 'Bug']],

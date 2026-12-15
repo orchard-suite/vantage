@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FetchLike } from '../connector.ts';
-import { drain, testContext } from '../testing.ts';
+import { drain, fixtureContext } from '../testing.ts';
 import { githubIssuesReader, GithubIssuesSourceSchema, keyOfUrl } from './github.ts';
 
 const recorded = (await Bun.file(`${import.meta.dir}/fixtures/github.json`).json()) as Record<string, unknown>;
@@ -23,13 +23,13 @@ const source = GithubIssuesSourceSchema.parse({ repo: 'acme/beacon', token: '/ho
 describe('github issues reader', () => {
   test('reads every issue page by page, leaves pull requests out, and signs with the token', async () => {
     const gh = forge();
-    const tickets = await drain(githubIssuesReader.read(testContext(source, gh.fetch, { '/home/ada/github.token': 'test-token' })));
+    const tickets = await drain(githubIssuesReader.read(fixtureContext(source, gh.fetch, { '/home/ada/github.token': 'test-token' })));
     expect(tickets.map((t) => t.key)).toEqual(['acme/beacon#1', 'acme/beacon#2', 'acme/beacon#3']);
     expect(gh.calls.every((c) => c.authorization === 'Bearer test-token')).toBe(true);
   });
 
   test('gives state, labels, assignees, milestone, and type as fields, and the closing time', async () => {
-    const [epic, form, idea] = await drain(githubIssuesReader.read(testContext(source, forge().fetch, { '/home/ada/github.token': 't' })));
+    const [epic, form, idea] = await drain(githubIssuesReader.read(fixtureContext(source, forge().fetch, { '/home/ada/github.token': 't' })));
     expect(epic!.fields).toEqual({
       State: { type: 'choice', values: ['open'] },
       Labels: { type: 'choice', values: ['priority: high', 'epic'] },
@@ -45,7 +45,7 @@ describe('github issues reader', () => {
 
   test('reads sub-issues and blocked-by only where the summary says there are some, and gives each link from both sides', async () => {
     const gh = forge();
-    const [epic, form, idea] = await drain(githubIssuesReader.read(testContext(source, gh.fetch, { '/home/ada/github.token': 't' })));
+    const [epic, form, idea] = await drain(githubIssuesReader.read(fixtureContext(source, gh.fetch, { '/home/ada/github.token': 't' })));
     expect(epic!.links).toEqual([{ type: 'parent-for', key: 'acme/beacon#2' }]);
     expect(form!.links).toEqual([{ type: 'depends-on', key: 'acme/comet#7' }, { type: 'subtask-of', key: 'acme/beacon#1' }]);
     expect(idea!.links).toEqual([]);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { BatchSchema } from '../../batch.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { gitConnector, GitConfigSchema } from './git.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -25,7 +25,7 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
     const named = `github.com/acme/shop@${C0.slice(0, 9)}`;
     const config = gitConnector.checkCommits!(GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] }), [], [named]);
     expect([config.check, config.verify]).toEqual([[named], [named]]);
-    const [batch] = await drain(gitConnector.discover(testContext(config, serve, { T: 'ghs' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, serve, { T: 'ghs' })));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     expect(batch!.changes![0]!.checked![0]!.verify).toEqual({ state: 'verified', pipeline: '500', at: '2026-11-29T18:09:00.000Z', check: 'make check "evals"' });
     // The release job is read first; the signed address is read without the token.
@@ -41,7 +41,7 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
       { match: `commits/${C0}`, json: { sha: C0, commit: { message: 'feat: x', committer: { date: '2026-11-29T18:00:00Z' } }, files: [] } },
     ]);
     const config = gitConnector.checkCommits!(GitConfigSchema.parse({ repositories: ['acme/shop'] }), [`github.com/acme/shop@${C0}`]);
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(batch!.changes![0]!.checked![0]!.verify).toBeUndefined();
     expect(f.calls.some((c) => c.url.includes('/actions/'))).toBe(false);
   });
@@ -59,7 +59,7 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
     ]);
     const named = `gitlab.com/acme/platform/relay@${E0}`;
     const config = gitConnector.checkCommits!(GitConfigSchema.parse({ forge: 'gitlab', token: 'T', repositories: ['acme/platform/relay'] }), [named], [named]);
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { T: 'glpat' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { T: 'glpat' })));
     expect(batch!.changes![0]!.checked![0]!.verify).toEqual({ state: 'verified', pipeline: '901', at: '2026-11-29T18:07:00.000Z', check: 'make check' });
     expect(f.calls.some((c) => c.url.endsWith(`${project}/pipelines?sha=${E0}&per_page=10&order_by=id&sort=desc`))).toBe(true);
     expect(f.calls.filter((c) => c.url.includes('/trace')).every((c) => c.headers['private-token'] === 'glpat')).toBe(true);
