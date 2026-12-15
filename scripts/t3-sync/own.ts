@@ -40,6 +40,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.ask-passage', name: 'Select a passage of a page and ask Sprout about it', record: 'VAN-5021', ours: ['packages/app/src/frame/page-cite.tsx'] },
   { id: 'own.about', name: 'A conversation opened from a card shows the card it came from', record: 'VAN-5039', ours: ['packages/app/src/chat/timeline/about-row.tsx'] },
   { id: 'own.moved', name: 'A line where another copy of the engine took over a turn', record: 'VAN-5033 point 7', ours: ['packages/app/src/chat/timeline/moved.ts'] },
+  { id: 'own.host', name: "A chat runs on a machine of its person's own, says where it runs, and says when it waits on the machine", record: 'ORC-0077', ours: ['packages/app/src/chat/composer/host-picker.tsx', 'packages/app/src/chat/timeline/status-line.logic.ts'] },
   { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
 ];
 

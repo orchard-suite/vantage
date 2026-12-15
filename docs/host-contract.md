@@ -1,0 +1,208 @@
+# The host contract
+
+Vantage owns every agent conversation: its words, its person, its template,
+and the host it runs on (ORC-0077). A host is whatever runs the agent: a
+sandbox, a person's own machine, or an agent app behind an adapter. The hub
+talks to every host the same way, with the six verbs of this contract:
+start, send, interrupt, stream, resume, stop.
+
+This page is the contract in words. `packages/host/src/contract.ts` is the
+same contract as types and parsers, and `packages/host/src/suite.ts` is the
+suite every host passes. This is contract 1.
+
+## The shape
+
+A host is a program that reads frames on its input and writes frames on its
+output. A frame is one JSON object on one line. Anything that can carry
+lines both ways can carry the contract: a process's input and output, a
+socket, or a pair of web requests. The hub's side sends commands. The host
+answers each command with one reply, and sends what its conversations do as
+numbered events.
+
+A host runs for one person and holds many conversations at once. Every
+command and every event names its conversation by the id the hub keeps it
+under.
+
+The loop is the host's. The hub does not hold the agent's process, its
+tools, or its permissions. It keeps the conversation's words and the line
+of messages that wait, and it sends one message at a time.
+
+## Hello
+
+The host's first frame says what it speaks:
+
+```json
+{"hello": 1, "agent": "claude-code", "person": "ada@example.com"}
+```
+
+`hello` is the contract's version. `agent` is the agent the host runs.
+`person` is the sign-in address the host runs for. A host that has no way
+to do a verb says so with `cannot`, which may hold `interrupt` and
+`stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
+Every host does the other four verbs.
+
+## Commands
+
+Each command has `do`, an `id` of its own, and the `conversation`.
+
+| `do` | More fields | What the host does |
+|---|---|---|
+| `start` | `person`, `name` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `session` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
+| `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `interrupt` | | Stops the turn under way. The session stays open. |
+| `stream` | `after` | Sends again every event after place `after`, then goes on live. |
+| `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
+
+`person` is the sign-in address the conversation runs for. `name` is what
+the conversation is called where its person sees it on the host: a session's
+title, or a thread's. `turn` and `message` are the hub's own ids for the turn
+and the message that begins it.
+
+## Replies
+
+A host answers each command once, naming the command's id in `re`. The
+hub sends a command again when its line to the host dropped before the
+reply came, so every command is safe to take twice: a start or a resume of
+a conversation that is open answers as it stands, and a send of a turn the
+host took begins nothing.
+
+```json
+{"re": "cmd_1", "ok": true, "session": "0b8f6f0e-5c0e-4a53-9d3b-2f1f2f6f9a10", "at": 0}
+{"re": "cmd_2", "ok": false, "why": "busy", "says": "A turn of this conversation runs already."}
+```
+
+- `session` is on the reply to a start and a resume: the session that is
+  open now, which a later resume names.
+- `at` is the place of the conversation's newest event when the host
+  answered, 0 before any. It is on the reply to a start, a resume, and a
+  stream.
+- `gap` is `true` on the reply to a stream that could not send every event
+  asked for, because the host let the oldest go.
+
+A refusal says `why` in one word and `says` it in a sentence a person can
+read.
+
+| `why` | When |
+|---|---|
+| `not-yours` | A start or a resume names a person the host does not run for. A host runs only its own person's conversations. |
+| `no-conversation` | The conversation is not open on this host. The hub opens it with a start or a resume. |
+| `no-session` | A resume names a session the host does not hold. The hub starts a new one. |
+| `busy` | A send while a turn runs, or while one was sent and has not begun. The hub keeps the line of waiting messages and sends the next when a turn ends. |
+| `cannot` | The host has no way to do this verb, and said so in its hello. |
+| `bad-frame` | The line is not a command of this contract. The reply names the frame's `id` when it had one, and `""` when it had none. |
+
+## Events
+
+An event frame names its conversation, its place, and what happened:
+
+```json
+{"conversation": "cnv_1", "n": 3, "event": {"kind": "text", "turn": "trn_1", "block": 0, "delta": "Hello"}}
+```
+
+`n` counts from 1, by one, each time the conversation is opened by a start
+or a resume. The hub keeps the newest place it took. After its line to the
+host drops, it sends `stream` with that place and takes what it missed.
+
+| `kind` | Fields | Meaning |
+|---|---|---|
+| `turn.started` | `turn`, `message`, `model` | A turn began. `model` is the model that answers, or empty before the host knows. |
+| `text` | `turn`, `block`, `delta` | More of the answer's text. `block` counts the answer's parts from 0. |
+| `thinking` | `turn`, `block`, `delta` | More of the answer's thinking. |
+| `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
+| `tool.ended` | `call`, `output`, `error` | The call ended. `output` is text, cut where it is very long. |
+| `todos` | `turn`, `todos` | The agent's list of what it is doing. |
+| `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. |
+| `session.ended` | `why`, `error` | The session's process is gone: `stopped` by a stop, `idle` after it rested too long, or `exited` when it fell over. The conversation is closed on the host. The next message needs a resume. |
+
+Every turn that starts ends, with one `turn.ended`. A turn under way when
+its session ends is ended first.
+
+An agent may begin a turn itself, with no message from its person: work it
+left running ended and woke it. The host tells that turn like any other,
+with a turn id of its own making that starts `own_` and an empty `message`.
+A send while it runs is refused as `busy`.
+
+## What a host keeps
+
+A host keeps each conversation's session past its own process, so a resume
+works after the host starts again. A process that starts holds no
+conversation open: its hello tells the hub that every conversation it had
+open there is closed, and a turn that was under way is lost. It keeps enough of a conversation's
+newest events to answer a stream after a dropped line. It keeps nothing
+else of the conversation: the words are the hub's.
+
+## A host the hub cannot call
+
+A person's own machine takes no calls from outside, so the machine calls
+the hub and the frames ride two web requests, as the signed-in person:
+
+- `GET /api/v1/hosts/<machine>/frames` is the hub's commands, as an event
+  stream that stays open. Each event's data is one command frame. A
+  command stays in the hub until the host answers it, and the stream
+  sends every unanswered command again each time it opens.
+- `POST /api/v1/hosts/<machine>/frames` with `{"lines": [...]}` is what
+  the host said, one frame to a line, in the order it wrote them. No
+  lines is a beat: the machine is awake.
+
+The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
+starts the host, sends its hello up before it lets a command through, and
+opens a dropped line again. `vantage host run` runs it, and so does the
+listener (`vantage listen --install`) while its person names the machine
+as a host with `vantage host on`. The hub refuses a line for a machine its
+person has not named, where its admins turned hosts off, and a hello that
+names another person.
+
+## Not in contract 1
+
+These are the hub's today for conversations it runs itself, and no host
+does them yet:
+
+- A question the agent puts to its person as a card, and the person's
+  answer.
+- The model, the effort, and the mode, chosen for each turn.
+- Attached files, and pictures a tool returns.
+- A folder to work in, chosen for each conversation.
+
+## The suite
+
+`vantage host check` holds a host to the contract:
+
+```sh
+vantage host check --person ada@example.com -- <the host's command>
+```
+
+It starts the command, speaks the contract on its input and output as the
+hub would, and says which cases passed. `--wait 120` gives a host with a
+real model time to answer. The suite starts the command a second time part
+way, to show a session outlives the host's process.
+
+The suite's asks are plain words a real model follows, so one suite holds a
+host with its real agent and the same host with a scripted agent, which a
+landing's check can run with no model. A host's scripted agent follows this
+rule for each message it is sent:
+
+- `Reply with exactly this one word and nothing else: <word>` is answered
+  with the word.
+- `Write the whole numbers from 1 to 2000 in order, one on each line, and nothing else.`
+  is answered with those numbers, one to a line, each its own piece of text
+  with a pause of a few milliseconds before the next.
+- A message that ends `: echo <word>` calls the tool `Bash` with
+  `{"command": "echo <word>"}`, which answers the word, and is then
+  answered with the word.
+- A message that holds `: sleep <seconds> && echo <word>` and then a new
+  line calls `Bash` with that command, which answers at once that it runs,
+  and is answered `STARTED`. Three seconds later, with no turn running, the
+  agent begins a turn of its own and says the word.
+- `What was the one word I first asked you to reply with in this conversation? Reply with exactly that word and nothing else.`
+  is answered with the word of the session's first message of the first
+  kind, or `NOTHING` with none.
+- Anything else is answered `OK`.
+
+`packages/host/src/test-agent.ts` holds the asks and the rule as code, and
+`packages/host/src/reference.ts` is the smallest host that keeps the
+contract, which the hub's own tests talk to in place of a machine.
+
+A host's own repository runs the suite in its check from one file:
+`bun build packages/host/src/check-main.ts --target node` makes it, and
+`node <file> --person <address> -- <command>` runs it.

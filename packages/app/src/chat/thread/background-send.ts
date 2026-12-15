@@ -10,7 +10,7 @@ import type { ConversationMode, ConversationSummary, Effort, Send, SproutAttachm
 import type { DraftFile } from '../composer/attachment-store.ts';
 
 export interface BackgroundStartApi {
-  start(model?: string): Promise<ConversationSummary>;
+  start(model?: string, host?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<unknown>;
   attach(id: string, file: File): Promise<SproutAttachment>;
 }
@@ -24,11 +24,15 @@ export interface BackgroundStart {
   readonly effort: Effort | undefined;
   /** The persona it follows; empty leaves it to the person's default. */
   readonly persona: string;
+  /** The machine of the person's own it runs on (ORC-0077); empty runs in the hub, with the picks above. */
+  readonly host?: string;
 }
 
 /** Starts the conversation and sends its first message; answers the new conversation. */
 export async function startInBackground(api: BackgroundStartApi, start: BackgroundStart): Promise<ConversationSummary> {
-  const made = await api.start(start.model || undefined);
+  const made = await (start.host ? api.start(undefined, start.host) : api.start(start.model || undefined));
+  // A machine's agent keeps its own mode, level, and voice.
+  if (start.host) start = { ...start, mode: 'default', effort: undefined, persona: '' };
   if (start.mode !== 'default') await api.send(made.id, { type: 'mode', mode: start.mode });
   if (start.effort !== undefined) await api.send(made.id, { type: 'effort', effort: start.effort });
   if (start.persona) await api.send(made.id, { type: 'persona', persona: start.persona });
