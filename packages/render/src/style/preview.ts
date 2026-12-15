@@ -5,7 +5,7 @@
  * the slides that would no longer fit. Nothing here saves; the builder
  * saves the same YAML an agent patches.
  */
-import { contrast, loadModelFromText, STYLE_CONTRAST, type Model, type ResolvedDeckView } from '@vantage/model';
+import { componentPairs, contrast, loadModelFromText, STYLE_CONTRAST, type Model, type ResolvedDeckView } from '@vantage/model';
 import type { DeckResources } from '../hrefs.ts';
 import { MapAssetSource } from '../hrefs.ts';
 import { deckDiagnostics, drawDeck } from '../deck/deck.ts';
@@ -73,6 +73,13 @@ views:
       - A point that matters
         - A detail under it
 
+      ## A point to remember
+
+      - What changed, in a line
+      - Why it matters, in a line
+
+      > The one thing to take away.
+
       ## Two columns
 
       ### Before
@@ -137,6 +144,10 @@ export function previewStyle(ref: string, draft: HeldStyle, published: StyleSour
     for (const [part, needs] of Object.entries(STYLE_CONTRAST) as [keyof typeof STYLE_CONTRAST, number][]) {
       const ratio = Math.round(contrast(c[part], c.canvas) * 100) / 100;
       lines.push({ name: `${key}${part} on ${key}canvas`, ratio, needs, ok: ratio >= needs });
+    }
+    for (const pair of style?.components ? componentPairs(style.components, c) : []) {
+      const ratio = Math.round(contrast(pair.ink, pair.on) * 100) / 100;
+      lines.push({ name: `${key}${pair.name}`, ratio, needs: pair.needs, ok: ratio >= pair.needs });
     }
   }
   const problems = draft.model.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message);

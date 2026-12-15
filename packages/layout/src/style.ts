@@ -305,6 +305,9 @@ export const RULES = {
     quote: 60, quoteLine: 1.3, quoteMark: 200, quoteBy: 32, quoteGap: 40,
     caption: 26, captionLine: 1.35, captionGap: 24,
     footer: 22, footerY: 56, line: 18, logoGap: 24,
+    /** A style's parts (VANW-2088): the band's room under its title, the rule's gap under the title, a card's padding, and a callout's words, padding, bar, gap above it, and the house corner. */
+    bandPad: 48, ruleGap: 24, cardPad: 36,
+    callout: 30, calloutLine: 1.35, calloutLines: 3, calloutPadX: 36, calloutPadY: 28, calloutBar: 6, calloutBarGap: 24, calloutGap: 40, calloutRadius: 12,
     /** A chart: its labels and numbers, the gap between its parts, a bar's share of its slot, a trend's stroke, the base line, and the legend's swatch. */
     chartLabel: 24, chartLabelLine: 1.25, chartLabelLines: 2, chartValue: 24, chartGap: 16, chartBar: 0.72, chartStroke: 5, chartBase: 2, chartSwatch: 18, chartMinPlot: 96,
     /** Where a bound block's rows came from, under the body: its gap below the body's floor. */

@@ -38,6 +38,18 @@ test('a deck that cannot be drawn as written is a problem with its line, and a c
     expect(frame.items).toEqual([{ kind: 'figure', figure: slide.figure!, x: 0, y: 0, w: 1920, h: 1080 }]);
     expect(frame.problems.map((p) => p.code)).toEqual(['slide-layout']);
   }
+  // a > line beside bullets is the slide's callout, drawn under them; alone, with its source, it stays the slide's quote
+  {
+    const d = parseDeck('## Moves\n\n- One\n- Two\n\n> Remember this.\n\n## Said\n\n> Fast always.\n\nThe first note', names);
+    const [moves, said] = d.slides;
+    expect([moves!.layout, moves!.callout, moves!.quote]).toEqual(['bullets', 'Remember this.', undefined]);
+    expect([said!.layout, said!.quote]).toEqual(['quote', 'Fast always.']);
+    const frame = layoutSlide(moves!, { number: 2, deckTitle: 'D', figureSize: () => undefined });
+    const box = frame.items.find((it) => it.kind === 'panel' && it.role === 'callout')!;
+    const last = frame.items.filter((it) => it.kind === 'text' && it.role === 'bullet').pop()!;
+    expect(box.kind === 'panel' && last.kind === 'text' && box.y > last.y + last.text.height).toBe(true);
+    expect(frame.problems).toEqual([]);
+  }
 });
 
 const YAML = `title: Shop

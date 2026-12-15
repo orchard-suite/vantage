@@ -1,12 +1,12 @@
 export { drawSvg, edgePath, esc, freshnessOf, type RenderOptions } from './svg.ts';
 export { renderSvg } from './render-svg.ts';
-export { PLAIN, THEMES, familyOf, type Theme, type ThemeName, type ColorFamily } from './theme.ts';
+export { PLAIN, THEMES, familyOf, partsOf, themeColor, type PartColors, type Theme, type ThemeName, type ColorFamily } from './theme.ts';
 export { FileIconSource, MapIconSource, LayeredIconSource, type IconSource } from './icons/source.ts';
 export { symbolBody } from './icons/symbol.ts';
 export { FileAssetSource, pictureIcon, documentIcons, modelResources, resourceDiagnostics } from './assets.ts';
 export { MapAssetSource, assetHref, dataUrl, fileTypeOf, mimeOf, type AssetSource, type DeckResources, type DeckDataSource, type Linking, type SlideSource, type Resources } from './hrefs.ts';
 export { linkSvgText } from './keys-svg.ts';
-export { declaredSize, pngSize, renderPng, PictureTooLargeError, PNG_MIN_SCALE, PNG_PIXEL_BUDGET, type Png, type PngOptions } from './png.ts';
+export { declaredSize, jpegSize, pngSize, renderPng, PictureTooLargeError, PNG_MIN_SCALE, PNG_PIXEL_BUDGET, type Png, type PngOptions } from './png.ts';
 export { fontCss, fontFiles, fontAsset, chromeFontCss } from './fonts.ts';
 export { titleBlockHeight, titleBlockSvg, type TitleBlock } from './title-block.ts';
 export { buildBundle, bundleDraw, bundleOf, kitForView, layoutKit, viewBundle, type BundleOptions, type Json } from './bundle.ts';
@@ -22,11 +22,11 @@ export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage
 export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
 export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
 export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide } from './deck/deck.ts';
-export { coverSlide, deckSheet, stackSlides } from './deck/draw.ts';
+export { coverSlide, deckSheet, panelPaint, slideTone, stackSlides } from './deck/draw.ts';
 export { parseDeck, type ParsedDeck } from './deck/parse.ts';
 export { htmlRefs, isHtmlSlide, joinPath, slideFiles } from './deck/html.ts';
 export { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './deck/blocks.ts';
-export { resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleProblem, type StyleSource } from './style/style.ts';
+export { coverTheme, resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleProblem, type StyleSource } from './style/style.ts';
 export { FileStyleSource } from './style/file-styles.ts';
 export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type FollowingDeck, type StylePreview } from './style/preview.ts';
 export { ttfWidths } from './style/ttf.ts';

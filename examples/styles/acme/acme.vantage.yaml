@@ -14,6 +14,8 @@ style:
     ink: "#f2f4f8"
     muted: "#b4bccb"
     accent: "#ff7a50"
+    rule: "#3a4766"
+    fill: "#1a2540"
   font:
     family: Lato
     regular: fonts/Lato-Regular.ttf
@@ -28,5 +30,16 @@ style:
     footer: "Acme: {deck}"
     number: true
     line: Internal. Do not share outside Acme.
+  components:
+    band: { fill: ink, ink: canvas }
+    rule: { color: accent, width: 120, weight: 6 }
+    card: { fill: fill, radius: 16 }
+    callout: { fill: fill, ink: ink, bar: accent, radius: 12 }
+    cover:
+      canvas: "#14213d"
+      ink: "#ffffff"
+      muted: "#c9d1e0"
+      accent: "#ff7a50"
+      picture: { file: assets/cover.svg, place: right }
   rules:
     - Every deck ends with a slide that names who to ask.

@@ -6,11 +6,11 @@
  * house look. A variant takes the style it extends and changes only the
  * parts that style opens.
  */
-import type { DeckStyle, Model, StylePart } from '@vantage/model';
-import type { FontMetrics, FontWeight, SlideChrome } from '@vantage/layout';
-import { declaredSize, pngSize } from '../png.ts';
+import { STYLE_PARTS, type DeckStyle, type Model, type StylePart } from '@vantage/model';
+import type { FontMetrics, FontWeight, SlideChrome, SlideParts } from '@vantage/layout';
+import { declaredSize, jpegSize, pngSize } from '../png.ts';
 import { dataUrl, mimeOf, type AssetSource } from '../hrefs.ts';
-import { THEMES, type Theme, type ThemeName } from '../theme.ts';
+import { partsOf, themeColor, THEMES, type Theme, type ThemeName } from '../theme.ts';
 import { ttfWidths } from './ttf.ts';
 
 /** A style document as a source holds it: its model, its files, and the edition it was published as. */
@@ -39,6 +39,8 @@ export interface SlideStyle {
   readonly faces?: Readonly<Record<FontWeight, Uint8Array>>;
   readonly fonts?: FontMetrics;
   readonly logo?: { readonly href: string; readonly ratio: number };
+  /** The cover's picture, as an address a picture draws from. */
+  readonly cover?: { readonly href: string; readonly ratio: number };
 }
 
 /** A style that cannot be used, and why, for the deck's save to report. */
@@ -70,9 +72,11 @@ export function resolveStyle(asked: string | undefined, source: StyleSource | un
     assets = layered(held.assets, base.assets);
   }
   const font = style.font ? readFont(style.font, assets, problems) : undefined;
-  const logo = style.logo ? readLogo(style.logo.file, assets, problems) : undefined;
+  const logo = style.logo ? readPicture('logo', style.logo.file, assets, problems) : undefined;
+  const coverFile = style.components?.cover?.picture?.file;
+  const cover = coverFile !== undefined ? readPicture('cover picture', coverFile, assets, problems) : undefined;
   return {
-    style: { ref, ...(held.edition !== undefined ? { edition: held.edition } : {}), style, fontCss: font?.css ?? '', fontBytes: font?.bytes ?? [], ...(font ? { fonts: font.metrics, faces: font.faces } : {}), ...(logo ? { logo } : {}) },
+    style: { ref, ...(held.edition !== undefined ? { edition: held.edition } : {}), style, fontCss: font?.css ?? '', fontBytes: font?.bytes ?? [], ...(font ? { fonts: font.metrics, faces: font.faces } : {}), ...(logo ? { logo } : {}), ...(cover ? { cover } : {}) },
     problems,
   };
 }
@@ -83,7 +87,7 @@ function mergeVariant(base: DeckStyle, variant: DeckStyle, ref: string): { style
   const problems: StyleProblem[] = [];
   const out: Record<string, unknown> = { ...base };
   delete out['open'];
-  for (const part of ['colors', 'dark', 'font', 'logo', 'frame', 'rules'] as const) {
+  for (const part of STYLE_PARTS) {
     if (variant[part] === undefined) continue;
     if (open.has(part)) out[part] = variant[part];
     else problems.push({ code: 'style-closed', message: `style ${ref} changes ${part}, which the style it extends keeps closed` });
@@ -116,14 +120,14 @@ function readFont(font: NonNullable<DeckStyle['font']>, assets: AssetSource, pro
   return { css: css.join(''), bytes, metrics: tables as FontMetrics, faces: faces as Record<FontWeight, Uint8Array> };
 }
 
-function readLogo(file: string, assets: AssetSource, problems: StyleProblem[]): { href: string; ratio: number } | undefined {
+function readPicture(what: string, file: string, assets: AssetSource, problems: StyleProblem[]): { href: string; ratio: number } | undefined {
   const data = assets.read(file);
   const mime = mimeOf(file);
   if (!data || !mime) {
-    problems.push({ code: 'style-file', message: `the logo ${file} is not beside the style` });
+    problems.push({ code: 'style-file', message: `the ${what} ${file} is not beside the style` });
     return undefined;
   }
-  const size = mime === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(data)) : pngSize(data);
+  const size = mime === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(data)) : mime === 'image/png' ? pngSize(data) : jpegSize(data);
   return { href: dataUrl(mime, data), ratio: size && size.height ? size.width / size.height : 1 };
 }
 
@@ -133,11 +137,32 @@ export function styledTheme(name: ThemeName, s: SlideStyle | undefined): Theme {
   if (!s) return base;
   const c = name === 'dark' ? s.style.dark : s.style.colors;
   const family = s.style.font ? [JSON.stringify(s.style.font.family), ...s.style.font.fallback.map((f) => JSON.stringify(f)), base.fontFamily].join(',') : base.fontFamily;
-  return {
+  const colored: Theme = {
     ...base,
     ...(c ? { canvas: c.canvas, ink: c.ink, muted: c.muted, accent: c.accent, rule: c.rule ?? c.muted, headFill: c.fill ?? c.canvas } : {}),
     fontFamily: family,
   };
+  const parts = s.style.components;
+  if (!parts) return colored;
+  const house = partsOf(colored);
+  const at = (v: string | undefined, fallback: string): string => (v === undefined ? fallback : themeColor(colored, v));
+  return {
+    ...colored,
+    parts: {
+      band: { fill: at(parts.band?.fill, house.band.fill), ink: at(parts.band?.ink, house.band.ink) },
+      rule: at(parts.rule?.color, house.rule),
+      card: { fill: at(parts.card?.fill, house.card.fill), ...(parts.card?.line !== undefined ? { line: at(parts.card.line, house.rule) } : {}) },
+      callout: { fill: at(parts.callout?.fill, house.callout.fill), ink: at(parts.callout?.ink, house.callout.ink), bar: at(parts.callout?.bar, house.callout.bar) },
+    },
+  };
+}
+
+/** The theme the cover is drawn in: the slide's theme with the cover's own canvas, ink, muted, and accent over it. */
+export function coverTheme(theme: Theme, s: SlideStyle | undefined): Theme {
+  const c = s?.style.components?.cover;
+  if (!c) return theme;
+  const at = (v: string | undefined, fallback: string): string => (v === undefined ? fallback : themeColor(theme, v));
+  return { ...theme, canvas: at(c.canvas, theme.canvas), ink: at(c.ink, theme.ink), muted: at(c.muted, theme.muted), accent: at(c.accent, theme.accent) };
 }
 
 /** The frame a style draws: its footer words (`{deck}` is the deck's title), the number, the fixed line, and the logo at its height. */
@@ -145,10 +170,19 @@ export function styledChrome(s: SlideStyle | undefined, deckTitle: string): Slid
   if (!s) return undefined;
   const f = s.style.frame;
   const logo = s.style.logo && s.logo ? { h: s.style.logo.height, w: s.style.logo.height * s.logo.ratio, place: s.style.logo.place, cover: s.style.logo.cover } : undefined;
+  const c = s.style.components;
+  const parts: SlideParts | undefined = c && {
+    ...(c.band ? { band: true as const } : {}),
+    ...(c.rule ? { rule: { w: c.rule.width, h: c.rule.weight } } : {}),
+    ...(c.card ? { card: { radius: c.card.radius } } : {}),
+    ...(c.callout ? { callout: { radius: c.callout.radius } } : {}),
+    ...(c.cover?.picture && s.cover ? { cover: { picture: { place: c.cover.picture.place } } } : {}),
+  };
   return {
     footer: (f?.footer ?? '{deck}').replace('{deck}', deckTitle),
     number: f?.number ?? true,
     ...(f?.line !== undefined ? { line: f.line } : {}),
     ...(logo ? { logo } : {}),
+    ...(parts ? { parts } : {}),
   };
 }

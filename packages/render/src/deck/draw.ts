@@ -1,11 +1,12 @@
 /**
  * A placed slide as SVG, and a deck drawn whole: its slides stacked for the
  * viewer, or a contact sheet of every slide for an agent to look at once.
- * The look comes from the theme alone; a slide carries no color of its own.
+ * The look comes from the theme alone, its part colors too; a slide carries
+ * no color of its own.
  */
-import { RULES, type SlideFigure, type SlideFrame, type SlideItem, type SlideTone } from '@vantage/layout';
+import { RULES, type SlideFigure, type SlideFrame, type SlideItem, type SlidePanelRole, type SlideTone } from '@vantage/layout';
 import { esc } from '../svg.ts';
-import type { Theme } from '../theme.ts';
+import { partsOf, type Theme } from '../theme.ts';
 
 const S = RULES.slide;
 const WEIGHT = { regular: 400, medium: 500, semibold: 600 } as const;
@@ -13,38 +14,61 @@ const WEIGHT = { regular: 400, medium: 500, semibold: 600 } as const;
 /** Draws the picture a figure shows into a box: a view's own SVG, or a picture's address. Undefined draws an empty frame. */
 export type FigureDraw = (figure: SlideFigure) => { readonly svg: string } | { readonly href: string } | undefined;
 
-function tone(theme: Theme, t: SlideTone): string {
-  return t === 'accent' ? theme.accent : t === 'muted' ? theme.muted : theme.ink;
+/** A tone in a theme: the slide's ink, muted ink, or accent, or the ink of the band or callout the words sit on. */
+export function slideTone(theme: Theme, t: SlideTone): string {
+  return t === 'accent' ? theme.accent : t === 'muted' ? theme.muted : t === 'band' ? partsOf(theme).band.ink : t === 'callout' ? partsOf(theme).callout.ink : theme.ink;
 }
 
-/** One slide's SVG, its ids kept apart from any other slide's by `key`; `logo` is the style's logo as an address a picture draws from. A brand face's rules go in once, where the slide is shown alone or the deck whole. */
-export function drawSlide(frame: SlideFrame, theme: Theme, figure: FigureDraw, key: string, logo?: string, fontCss = ''): string {
-  const parts = frame.items.map((it) => drawItem(it, theme, figure, key, logo));
+/** A part's fill and outline in a theme. */
+export function panelPaint(theme: Theme, role: SlidePanelRole): { fill: string; line?: string } {
+  const p = partsOf(theme);
+  return role === 'band' ? { fill: p.band.fill } : role === 'rule' ? { fill: p.rule } : role === 'card' ? { fill: p.card.fill, ...(p.card.line ? { line: p.card.line } : {}) } : role === 'callout' ? { fill: p.callout.fill } : { fill: p.callout.bar };
+}
+
+/** The style's pictures a slide draws, as addresses a picture draws from: its logo, and the cover's picture. */
+export interface StylePictures {
+  readonly logo?: string;
+  readonly cover?: string;
+}
+
+/** One slide's SVG, its ids kept apart from any other slide's by `key`. A brand face's rules go in once, where the slide is shown alone or the deck whole. */
+export function drawSlide(frame: SlideFrame, theme: Theme, figure: FigureDraw, key: string, pictures: StylePictures = {}, fontCss = ''): string {
+  const parts = frame.items.map((it) => drawItem(it, theme, figure, key, pictures));
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" data-slide="${esc(frame.id)}"><style>${fontCss}text{font-family:${theme.fontFamily};}</style><rect width="${frame.width}" height="${frame.height}" fill="${theme.canvas}"/>${parts.join('')}</svg>`;
 }
 
-function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string, logo: string | undefined): string {
+function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string, pictures: StylePictures): string {
   switch (it.kind) {
     case 'text': {
       const lh = it.text.lineHeight;
       // The baseline sits where the line box centres a capital, so the text's top is the box's top.
       const first = (lh - it.size) / 2 + it.size * 0.8;
       return it.text.lines
-        .map((l, i) => `<text x="${r(it.x)}" y="${r(it.y + first + i * lh)}" font-size="${it.size}" font-weight="${WEIGHT[it.weight]}" fill="${tone(theme, it.tone)}"${it.anchor === 'start' ? '' : ` text-anchor="${it.anchor}"`}>${esc(l)}</text>`)
+        .map((l, i) => `<text x="${r(it.x)}" y="${r(it.y + first + i * lh)}" font-size="${it.size}" font-weight="${WEIGHT[it.weight]}" fill="${slideTone(theme, it.tone)}"${it.anchor === 'start' ? '' : ` text-anchor="${it.anchor}"`}>${esc(l)}</text>`)
         .join('');
     }
     case 'rule':
-      return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${tone(theme, it.tone)}"/>`;
+      return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${slideTone(theme, it.tone)}"/>`;
     case 'dot':
-      return `<circle cx="${r(it.x)}" cy="${r(it.y)}" r="${it.r}" fill="${tone(theme, it.tone)}"/>`;
+      return `<circle cx="${r(it.x)}" cy="${r(it.y)}" r="${it.r}" fill="${slideTone(theme, it.tone)}"/>`;
     case 'logo':
-      return logo ? `<image x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" href="${esc(logo)}" preserveAspectRatio="xMidYMid meet"/>` : '';
+      return pictures.logo ? `<image x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" href="${esc(pictures.logo)}" preserveAspectRatio="xMidYMid meet"/>` : '';
+    case 'art':
+      return pictures.cover ? `<image x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" href="${esc(pictures.cover)}" preserveAspectRatio="xMidYMid slice"/>` : '';
+    case 'panel': {
+      const paint = panelPaint(theme, it.role);
+      const round = it.radius ? ` rx="${it.radius}"` : '';
+      // An outline sits inside the card, so the card keeps its measured size.
+      const line = paint.line ? ` stroke="${paint.line}" stroke-width="2"` : '';
+      const inset = paint.line ? 1 : 0;
+      return `<rect x="${r(it.x + inset)}" y="${r(it.y + inset)}" width="${r(it.w - inset * 2)}" height="${r(it.h - inset * 2)}"${round} fill="${paint.fill}"${line}/>`;
+    }
     case 'cell':
       return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${it.head ? theme.headFill : 'none'}" stroke="${theme.rule}"/>`;
     case 'bar':
-      return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${tone(theme, it.tone)}"/>`;
+      return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${slideTone(theme, it.tone)}"/>`;
     case 'line':
-      return `<polyline points="${it.points.map((p) => `${r(p.x)},${r(p.y)}`).join(' ')}" fill="none" stroke="${tone(theme, it.tone)}" stroke-width="${S.chartStroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      return `<polyline points="${it.points.map((p) => `${r(p.x)},${r(p.y)}`).join(' ')}" fill="none" stroke="${slideTone(theme, it.tone)}" stroke-width="${S.chartStroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
     case 'figure': {
       const drawn = figure(it.figure);
       if (!drawn) return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="none" stroke="${theme.rule}" stroke-dasharray="8 8"/>`;

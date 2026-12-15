@@ -9,11 +9,11 @@ import { renderSvg } from '../render-svg.ts';
 import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
 import { awayPicture, awayView, splitAway, type AwaySource } from '../away.ts';
 import { isHtmlSlide, slideFiles } from './html.ts';
-import { declaredSize, pngSize } from '../png.ts';
+import { declaredSize, jpegSize, pngSize } from '../png.ts';
 import { docFileRef, docText } from '../doc-pages.ts';
 import type { Theme, ThemeName } from '../theme.ts';
 import { FileStyleSource } from '../style/file-styles.ts';
-import { resolveStyle, styledChrome, styledTheme, type SlideStyle, type StyleProblem } from '../style/style.ts';
+import { coverTheme, resolveStyle, styledChrome, styledTheme, type SlideStyle, type StyleProblem } from '../style/style.ts';
 import { drawSlide, type FigureDraw } from './draw.ts';
 import { linkSvgText } from '../keys-svg.ts';
 import { parseDeck, type ParsedDeck } from './parse.ts';
@@ -117,7 +117,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       layout: content.layout,
       ...(content.notes !== undefined ? { notes: content.notes } : {}),
       frame,
-      svg: linkSvgText(drawSlide(frame, theme, figure, `s${i}`, style?.logo?.href), res.keys),
+      svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
     };
   });
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };
@@ -173,7 +173,7 @@ interface PictureFile {
 
 function pictureSize(file: PictureFile | undefined): { w: number; h: number } | undefined {
   if (!file) return undefined;
-  const size = file.mime === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(file.bytes)) : pngSize(file.bytes);
+  const size = file.mime === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(file.bytes)) : file.mime === 'image/jpeg' ? jpegSize(file.bytes) : pngSize(file.bytes);
   return size ? { w: size.width, h: size.height } : undefined;
 }
 
