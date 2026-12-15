@@ -306,7 +306,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       refused.push({ address: given.address, status: 'refused', message: `${given.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
     }
   }
-  const decoded = decodeAssets(assets);
+  const decoded = await decodeAssets(ctx, p, assets);
   if (decoded && docs.size !== 1) refused.push({ address: 'assets', status: 'refused', message: 'assets go with the one document the call writes; this call writes ' + docs.size });
   const out: ChangeResult[] = [...refused];
   const togetherFor = standingTogether(docs.values());

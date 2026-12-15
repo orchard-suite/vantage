@@ -18,6 +18,8 @@ import { getMany } from '../blob/blob.ts';
 import { badRequest } from '../http.ts';
 import { workspaceIconMap, workspaceIcons } from '../workspace-icons.ts';
 import type { ResourceData } from '../render/resources.ts';
+import type { Principal } from '../auth/principal.ts';
+import { DISK_PATH, pathRefusal, takeUpload, UPLOAD_REF } from '../uploads.ts';
 
 export interface Attachment {
   /** The path the document names, relative to it. */
@@ -103,29 +105,34 @@ const STARTS: Readonly<Record<string, (d: Uint8Array) => boolean>> = {
 const bytesText = (sent: string): string => sent.trim().replace(/^data:[^,]*;base64,/, '').replace(/\s+/g, '');
 /** A file that is text, which may be sent as its text. */
 const TEXT_FILE = /\.(html?|css|md|svg|json|ya?ml|txt|csv)$/i;
-/** One line that begins as a path on a disk does. */
-const DISK_PATH = /^(~|\/|[A-Za-z]:\\|file:)[^\n]*$/;
 
-/** The bytes of a file from what was sent for it: base64, a data URL, or, for a text file, its text. A path, or text that is not the file, is refused with the way to send it, never stored as the file (VAN-3187 point 2). */
-export function sentFile(path: string, sent: string): Uint8Array {
+/** The bytes of a file from what was sent for it: base64, a data URL, or, for a text file, its text. Text that is not the file is refused with the way to send it, never stored as the file (VAN-3187 point 2). */
+function sentFile(path: string, sent: string): Uint8Array {
   const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
-  const how = `Send the file's bytes in base64 or as a data URL${TEXT_FILE.test(path) ? ', or its text as it is' : ''}. The hub cannot read a disk: where the Vantage plugin runs, give vantage_write the file's absolute path and the plugin sends the bytes`;
+  const how = `Send the file's bytes in base64 or as a data URL${TEXT_FILE.test(path) ? ', or its text as it is' : ''}, or send its path for an upload address`;
   const b64 = bytesText(sent);
-  if (b64 && BASE64.test(b64)) {
-    const bytes = new Uint8Array(Buffer.from(b64, 'base64'));
-    if (STARTS[ext] && !STARTS[ext](bytes)) throw badRequest(`${path} was not stored: the bytes sent for it are not a ${ext} file. ${how}`);
-    return bytes;
-  }
-  if (DISK_PATH.test(sent.trim())) throw badRequest(`${path} was not stored: what was sent for it is a path (${sent.trim().slice(0, 80)}), not the file. ${how}`);
+  if (b64 && BASE64.test(b64)) return checked(path, ext, new Uint8Array(Buffer.from(b64, 'base64')), how);
   const bytes = new TextEncoder().encode(sent);
   if (!TEXT_FILE.test(path) || (STARTS[ext] && !STARTS[ext](bytes))) throw badRequest(`${path} was not stored: what was sent for it is text, not a ${ext} file. ${how}`);
   return bytes;
 }
 
-/** Decodes `{ path: what was sent }` from a request body. */
-export function decodeAssets(encoded: Readonly<Record<string, string>> | undefined): Record<string, Uint8Array> | undefined {
+function checked(path: string, ext: string, bytes: Uint8Array, how: string): Uint8Array {
+  if (STARTS[ext] && !STARTS[ext](bytes)) throw badRequest(`${path} was not stored: the bytes sent for it are not a ${ext} file. ${how}`);
+  return bytes;
+}
+
+/** Decodes `{ path: what was sent }` from a request body: a file that went by upload is read from it, and a path is answered with an upload address. */
+export async function decodeAssets(ctx: Pick<AppContext, 'blob' | 'config'>, p: Pick<Principal, 'orgId'>, encoded: Readonly<Record<string, string>> | undefined): Promise<Record<string, Uint8Array> | undefined> {
   if (!encoded) return undefined;
-  return Object.fromEntries(Object.entries(encoded).map(([path, sent]) => [path, sentFile(path, sent)]));
+  const out: Record<string, Uint8Array> = {};
+  for (const [path, sent] of Object.entries(encoded)) {
+    const up = UPLOAD_REF.exec(sent.trim());
+    if (up) out[path] = checked(path, path.slice(path.lastIndexOf('.') + 1).toLowerCase(), await takeUpload(ctx, p.orgId, up[1]!), 'Send that file again by a new upload address');
+    else if (DISK_PATH.test(sent.trim())) throw await pathRefusal(ctx, p, path, sent.trim());
+    else out[path] = sentFile(path, sent);
+  }
+  return out;
 }
 
 /** The version's files, read from the blob store. A missing blob is left out; validation reports the file as missing. */

@@ -9,6 +9,7 @@ import { assetKey, type Attachment } from './assets.ts';
 import { iconKey } from '../workspace-icons.ts';
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#c33"/></svg>';
+const NEW_PNG = renderPng('<svg xmlns="http://www.w3.org/2000/svg" width="6" height="6"><rect width="6" height="6" fill="#33c"/></svg>', { scale: 1 }).bytes;
 const PNG = renderPng('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#3c3"/></svg>', { scale: 1 }).bytes;
 const b64 = (data: string | Uint8Array): string => Buffer.from(data).toString('base64');
 
@@ -117,5 +118,21 @@ describe('space icons', () => {
     expect((await put('azure/mine', 'image/svg+xml')).status).toBe(400);
     expect((await put('Acme/Mark', 'image/svg+xml')).status).toBe(400);
     expect((await put('acme/notes', 'text/plain')).status).toBe(400);
+  });
+
+  test('a path is answered with an upload address that takes one file and no forgery, and the write that names it stores the real file', async () => {
+    const s = await setup();
+    const refused = await save(s, { yaml: yaml({ shot: true }), assets: { 'shots/screen.png': '/Users/someone/screen.png' } });
+    expect(refused.status).toBe(400);
+    const said = String(refused.body['error']);
+    const address = /'https?:\/\/[^/]+(\/api\/v1\/uploads\/[^']+)'/.exec(said)![1]!;
+    const id = /upload:(\S+) in place/.exec(said)![1]!;
+    const send = (to: string): Promise<Response> => Promise.resolve(s.t.app.request(to, { method: 'PUT', body: NEW_PNG }));
+    expect((await send(address.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')))).status).toBe(404);
+    expect((await send(address)).status).toBe(200);
+    expect((await send(address)).status).toBe(409);
+    expect((await save(s, { yaml: yaml({ shot: true }), assets: { 'shots/screen.png': `upload:${id}` } })).status).toBe(200);
+    const shot = (await head(s)).attachments.find((a) => a.path === 'shots/screen.png')!;
+    expect(Buffer.compare(Buffer.from((await s.t.ctx.blob.get(assetKey('default', shot.hash)))!), Buffer.from(NEW_PNG))).toBe(0);
   });
 });

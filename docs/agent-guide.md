@@ -2281,7 +2281,15 @@ when the question is how the diagram looks.
 This connection goes straight to the hub, and the hub cannot read your
 disk. Send text in the call, and a file as `assets`: its bytes in base64
 or a data URL, or a text file (html, css, svg, md) as its text. A path is
-refused, never stored as the file.
+never stored as the file.
+
+A file too large to pass through you, such as a 500 KB PowerPoint under
+`artifacts/`, goes by upload. Send its path as you would its bytes, in
+`assets` or as an attachment's `data`. The refusal gives a one-time
+address and the one command your shell runs to send the file there
+(`curl -sSf -T <path> <address>`). Run it, then send the same write with
+`upload:<id>` in place of the path. An address takes one file of up to
+2 MB and lasts an hour; it needs no token, so never share it.
 
 The Vantage plugin can run on your machine as a bridge that works on
 files: a whole space copied into a folder, edited with your own tools, and

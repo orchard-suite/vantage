@@ -1,7 +1,8 @@
 /**
  * Retention: keep the newest N versions per document (the workspace may
  * set its own N), drop artifacts and the blobs no artifact names any more,
- * drop voice walkthrough audio no recording names (a purged workspace's), prune
+ * drop voice walkthrough audio no recording names (a purged workspace's) and
+ * uploads whose hour is past, prune
  * run history older than HISTORY_DAYS, delete Sprout conversations past
  * the organization's retention, and
  * purge disabled workspaces once their grace period ends. A removed
@@ -22,6 +23,7 @@ import { dropOrphanRecordings } from '../recordings.ts';
 import { sweepConversations } from '../sprout/retention.ts';
 import { sweepLive } from '../live/session.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { dropLapsedUploads } from '../uploads.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -75,6 +77,7 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
   blobsRemoved += await releaseFiles(ctx, orgId, released, new Set());
   blobsRemoved += await dropOrphanPushes(ctx, orgId);
   blobsRemoved += await dropOrphanRecordings(ctx, orgId);
+  blobsRemoved += await dropLapsedUploads(ctx, orgId);
   const history = await pruneHistory(ctx, orgId);
   jlog.add('info', 'gc complete', { documents: docs.length, versionsRemoved, artifactsRemoved: orphan.length, blobsRemoved, ...history });
   log.info('gc.end', { documents: docs.length, versionsRemoved, artifactsRemoved: orphan.length, blobsRemoved, ...history });

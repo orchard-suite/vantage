@@ -64,7 +64,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = c.get('principal')!;
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, SaveBody);
-    const bytes = { ...decodeAssets(input.assets), ...pageFiles(input.pages) };
+    const bytes = { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) };
     const files = incomingFiles(ctx, p.orgId, bytes);
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: input.yaml, imports: input.imports, pins: input.pins, files, message: input.message, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, who: who(p), surface: p.surface });
     return c.json(saveJson(r), 201);
@@ -77,7 +77,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const input = await body(c, SaveBody.extend({ document: z.string().optional(), scores: z.boolean().optional() }));
     const target = input.document ? await documentBySlug(ctx.db, ws.id, input.document) : undefined;
     const head = target ? await headVersion(ctx.db, target) : undefined;
-    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...decodeAssets(input.assets), ...pageFiles(input.pages) }, scores: input.scores }));
+    return c.json(await checkDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, attachments: head?.attachments }, { yaml: input.yaml, imports: input.imports ?? head?.imports, files: { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) }, scores: input.scores }));
   });
 
   reg.add({ method: 'get', path: `${base}/:doc`, summary: 'One document with its head version, and whether the caller may delete it', tag: 'documents', params: ['workspace', 'doc'], auth: 'viewer' });
@@ -93,7 +93,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const input = await body(c, SaveBody);
     // No blind rewrites (VAN-3066): a save names the version it started from. A connector's push is its source's truth and names none.
     if (input.expectedVersion === undefined && document.head_version_id && !p.userId.startsWith('source:')) throw badRequest(`a save of ${workspace.slug}/${document.slug} names expectedVersion, the version the edit started from; GET the document for its headVersion`);
-    const bytes = { ...decodeAssets(input.assets), ...pageFiles(input.pages) };
+    const bytes = { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) };
     const files = incomingFiles(ctx, p.orgId, bytes);
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: workspace.id, documentId: document.id, yaml: input.yaml, imports: input.imports, pins: input.pins, files, message: input.message, expectedVersionId: input.expectedVersion, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, who: who(p), surface: p.surface });
     return c.json(saveJson(r), r.status === 'conflict' ? 409 : 200);
@@ -186,7 +186,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const input = await body(c, z.object({ pages: z.record(z.string(), z.string().max(2_000_000)), assets: z.record(z.string(), z.string()).optional(), message: z.string().max(2000).optional(), expectedVersion: z.string().optional() }));
     const head = await headVersion(ctx.db, document);
     if (!head) throw notFound('version');
-    const bytes = { ...decodeAssets(input.assets), ...pageFiles(input.pages) };
+    const bytes = { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) };
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: workspace.id, documentId: document.id, yaml: head.yaml, files: incomingFiles(ctx, p.orgId, bytes), message: input.message, expectedVersionId: input.expectedVersion, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, who: who(p), surface: p.surface });
     return c.json(saveJson(r), r.status === 'conflict' ? 409 : 200);
   });

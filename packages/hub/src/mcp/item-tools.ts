@@ -12,6 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
+import { DISK_PATH, pathRefusal, takeUpload, UPLOAD_REF } from '../uploads.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
@@ -251,7 +252,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'align':
       return align(ctx, p, a.item, a.align!, key);
     case 'attach': {
-      const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
+      const body = await attachedBytes(ctx, p, a.attach!.name, a.attach!.data);
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: itemFileType(a.attach!.name, a.attach!.contentType ?? ''), body, shot: a.attach!.shot }, key);
     }
   }
@@ -324,4 +325,13 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
       return text('lines' in r ? r.lines.join('\n') : importText(r));
     }),
   );
+}
+
+/** An attached file's bytes as sent: base64, or a file that went by upload; a path is answered with an upload address, never stored as the file. */
+async function attachedBytes(ctx: AppContext, p: Principal, name: string, data: string): Promise<Uint8Array> {
+  const sent = data.trim();
+  const up = UPLOAD_REF.exec(sent);
+  if (up) return takeUpload(ctx, p.orgId, up[1]!);
+  if (DISK_PATH.test(sent)) throw await pathRefusal(ctx, p, name, sent);
+  return Uint8Array.from(Buffer.from(sent, 'base64'));
 }

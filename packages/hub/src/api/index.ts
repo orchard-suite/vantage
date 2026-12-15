@@ -15,6 +15,7 @@ import { adminRoutes } from './admin.ts';
 import { sourceRoutes } from './sources.ts';
 import { mappingRoutes } from './mappings.ts';
 import { pushRoutes } from './push.ts';
+import { uploadRoutes } from './uploads.ts';
 import { poolRoutes } from './pool.ts';
 import { publicationRoutes } from './publications.ts';
 import { driftRoutes } from './drift.ts';
@@ -69,7 +70,7 @@ import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.18.0';
+export const API_VERSION = '2.19.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -95,6 +96,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', sourceRoutes(ctx, reg));
   app.route('/', mappingRoutes(ctx, reg));
   app.route('/', pushRoutes(ctx, reg));
+  app.route('/', uploadRoutes(ctx, reg));
   app.route('/', poolRoutes(ctx, reg));
   app.route('/', publicationRoutes(ctx, reg));
   app.route('/', driftRoutes(ctx, reg));
