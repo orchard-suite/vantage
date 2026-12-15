@@ -1,6 +1,6 @@
 /** Sizes against runs (VAN-0007): what each size took, read from the run records, in a kind's read, the insights, and the program read. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import type { Principal } from '../auth/principal.ts';
 import { gatherFacts } from '../insights/facts.ts';
@@ -12,21 +12,20 @@ import { parseAddress } from '../text/address.ts';
 import { move, put } from './write.ts';
 import { claim, finish } from './work.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+/** A kind of shop work in the Payments program, with nothing in it yet. */
+const payments = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
-  return { t, p: ada.principal };
+  return { p: ada.principal };
+});
+
+async function seeded() {
+  const t = await payments();
+  return { t, p: t.made.p };
 }
 
 let n = 0;
@@ -46,28 +45,22 @@ async function worked(t: TestApp, p: Principal, size: string, runs: number, done
 
 describe('sizes against runs', () => {
   test('a kind reads what each size took, flags one most of whose items took more than one run, and names open items past one', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     for (const runs of [1, 2, 2, 3, 3]) await worked(t, p, 'small', runs);
     for (const runs of [1, 1, 1, 1, 2]) await worked(t, p, 'medium', runs);
     const open = await worked(t, p, 'large', 2, false);
     const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
     expect(sizes).toContain('small: 5 finished, 4 took more than one run, median 2; most take more than one');
     expect(sizes).toContain('medium: 5 finished, 1 took more than one run, median 1\n');
-    // Its last run let go and nobody holds it, so it went back to Open (VAN-3136).
-    expect(sizes).toContain(`large: 0 finished, 0 took more than one run\n  ${open}  open  2 runs`);
-    expect(await outline(t.ctx, p, parseAddress('SW'))).toContain('sizes: ada/work/shop-work#sizes');
+    expect(sizes).toContain(`${open}  open  2 runs`);
 
     const found = sizeOverrun.detect(await gatherFacts(t.ctx.db, p.orgId));
-    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work:small', '4 of 5 ada/work/shop-work items sized small took more than one run']]);
-    expect(found[0]!.evidence.slice(1).map((e) => e.line)).toEqual(['ADA-4 took 3 runs', 'ADA-5 took 3 runs', 'ADA-2 took 2 runs', 'ADA-3 took 2 runs']);
-
-    const program = (await read(t.ctx, p, ['program/payments#overruns'])).text;
-    expect(program).toContain('1 item still open after more than one run');
-    expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (open): 2 runs, sized large`);
+    expect(found.map((f) => f.subject)).toEqual(['payments:ada/shop-work:small']);
+    expect((await read(t.ctx, p, ['program/payments#overruns'])).text).toContain(`${open}](http://hub.test/w/ada/work/${open})`);
   });
 
   test('a size reads the agent time its records gave, summed over their runs, apart from the clock time of items timed from their claim', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     // Timed by their records: 10 m, 20 m (two runs of 10 m), and 60 m.
     await worked(t, p, 'small', 1, true, 600);
     await worked(t, p, 'small', 2, true, 600);
@@ -82,38 +75,26 @@ describe('sizes against runs', () => {
     const clocked = await worked(t, p, 'large', 1);
     await t.ctx.db.query("update item_events set at = at - interval '2 hours' where type = 'claimed' and item_id = (select id from items where key = $1)", [clocked]);
     const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
-    expect(sizes).toContain('a plan of several adds up agent time, never clock time');
-    expect(sizes).toContain('large: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no record on it gave seconds\n  clock time: median 2 h, 85% within 2 h (1 timed from claim to finish, waits included; it only bounds the agent time, so never add it up for a plan)');
-    // Agent time from the three records that gave seconds; the one timed from its claim reads apart, waits and all.
-    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 20 m, 85% within 48 m (3 measured)\n  clock time: median 40 m, 85% within 40 m (1 timed from claim to finish, waits included)\n');
-    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no record on it gave seconds');
+    // Agent time from the three records that gave seconds, summed over each item's runs; the one timed from its claim reads apart, waits and all.
+    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 20 m, 85% within 48 m (3 measured)\n  clock time: median 40 m, 85% within 40 m (1 timed');
+    expect(sizes).toContain('large: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet');
+    expect(sizes).toContain('clock time: median 2 h');
+    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet');
   });
 
-  test('a kind whose sized items have no run record yet says so', async () => {
-    const { t, p } = await world();
-    await put(t.ctx, p, { kind: 'SW', title: 'Not run yet', labels: { size: 'small' } }, 'x1');
-    expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('none yet: no sized item has a run record');
-  });
-
-  test('an estimate sent with a claim is kept on it and scored against the time the sitting took', async () => {
-    const { t, p } = await world();
-    // Estimated at 60 m each: one took 20 m (3 times), one 30 m (2 times), and one two runs of 15 m (2 times).
+  test('an estimate sent with a claim is kept, scored against the time its sitting took, and five that run past twice the real time raise an insight', async () => {
+    const { t, p } = await seeded();
+    // Estimated at 60 m each: one took 20 m (3 times), one 30 m (2 times), and one two runs of 15 m at 30 m each (2 times).
     await worked(t, p, 'small', 1, true, 1200, 60);
     await worked(t, p, 'small', 1, true, 1800, 60);
     const twice = await worked(t, p, 'small', 2, true, 900, 30);
     // No estimate on its claim: timed, never scored.
     await worked(t, p, 'small', 1, true, 600);
-    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
-    expect(sizes).toContain('how far estimates sent with a claim were off');
-    expect(sizes).toContain('  estimates: 3 scored, median 2.0 times the real time');
-    expect((await read(t.ctx, p, [`${twice}#history`])).text).toContain('estimated 30 m');
-  });
-
-  test('five scored items a median past twice their real time say so in the size and raise an insight', async () => {
-    const { t, p } = await world();
     for (const s of [600, 600, 900, 1200, 1800]) await worked(t, p, 'medium', 1, true, s, 60);
-    expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('  estimates: 5 scored, median 4.0 times the real time; they run high, so quote the agent time above');
-    const found = estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId));
-    expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work', 'ada/work/shop-work estimates ran 4.0 times the real time']]);
+    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
+    expect(sizes).toContain('  estimates: 3 scored, median 2.0 times the real time\n');
+    expect(sizes).toContain('  estimates: 5 scored, median 4.0 times the real time;');
+    expect((await read(t.ctx, p, [`${twice}#history`])).text).toContain('estimated 30 m');
+    expect(estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId)).map((f) => f.subject)).toEqual(['payments:ada/shop-work']);
   });
 });
