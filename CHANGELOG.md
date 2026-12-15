@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.116.0](https://github.com/orchard-suite/vantage/compare/v6.115.0...v6.116.0) (2026-12-15)
+
+### Features
+
+* **vantage:** browser timer keeps the waterfall ([b75efd6](https://github.com/orchard-suite/vantage/commit/b75efd6ccb9bac35a7f7c3bd15d2522c6219a679))
+
 ## [6.115.0](https://github.com/orchard-suite/vantage/compare/v6.114.1...v6.115.0) (2026-12-15)
 
 ### Features
