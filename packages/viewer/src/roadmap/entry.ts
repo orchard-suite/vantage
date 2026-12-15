@@ -45,9 +45,9 @@ export interface RoadmapBundle {
   readonly mount: (el: HTMLElement, o: RoadmapMountOptions) => () => void;
 }
 
-const LOOKS: readonly RoadmapLook[] = ['schedule', 'ranked', 'timeline', 'path', 'flow', 'lanes'];
+const LOOKS: readonly RoadmapLook[] = ['schedule', 'initiatives', 'ranked', 'timeline', 'path', 'flow', 'lanes'];
 /** The looks the reader switches between, kept in the address. */
-const SWITCHED: readonly string[] = ['schedule', 'ranked', 'timeline'];
+const SWITCHED: readonly string[] = ['schedule', 'initiatives', 'timeline'];
 
 /** What a mount opens on: the look the address keeps, else the mount's own, else the Schedule. A lineup's lanes stay lanes, and a list's view is the look its tab names. */
 function lookOf(o: RoadmapMountOptions): RoadmapLook {

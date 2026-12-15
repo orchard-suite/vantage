@@ -1,18 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 
 describe('the move to system roles (VAN-2034)', () => {
-  let t: TestApp;
-  beforeAll(async () => {
-    t = await testApp();
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
-  });
-
   test('every org admin becomes a Platform admin, everyone else holds no role, and org readers keep their reach', async () => {
+    // The pool throws this database away after: the test puts back the table as it stood before the move.
+    const t = await bare();
     const admin = await t.bearer('was-admin');
     const reader = await t.bearer('was-reader', { reader: true });
     const plain = await t.bearer('was-plain');

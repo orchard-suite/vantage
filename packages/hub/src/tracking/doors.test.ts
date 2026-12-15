@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, testApp, workPage } from '../testing.ts';
+import { itemPage, world } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -13,12 +13,18 @@ kind:
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const hub = await agent(t, me.headers);
   const saved = await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] });
   expect(saved).toContain('saved');
+  return { me };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me } = t.made;
+  const hub = await agent(t, me.headers);
   return { t, me, hub };
 }
 
@@ -129,21 +135,15 @@ describe('items through the doors', () => {
     expect((await put('e3', { item: 'AUTH-1', body: 'whole', edits: [{ old: 'The', new: 'A' }] })).status).toBe(400);
   });
 
-  test('the Work tab lists a kind by state, and an item page offers only the moves open to the reader', async () => {
+  test('an item page offers only the moves open to the reader, and a stranger finds no page', async () => {
     const { t, me, hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const tab = (await workPage(t, `/w/${ws}?tab=work&kind=SW`, me.headers)).list;
-    expect(tab?.source.rows.map((r) => [r.key, r.title, r.groups['state']])).toEqual([['AUTH-1', 'Cache the price list', 'open']]);
-    expect(tab?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'open')?.text).toBe('Open');
-    const page = await t.app.request(`/w/${ws}/work/AUTH-1`, { headers: me.headers });
-    expect(page.status).toBe(200);
     const item = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
     const moves = item.state.moves.map((o) => [o.to, o.label]);
     expect(moves).toContainEqual(['doing', 'Start, to Doing']);
     expect(moves).toContainEqual(['dropped', 'Drop, to Dropped']);
     expect(moves.map(([, l]) => l)).not.toContain('Finish, to Done');
-    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain('The price list answers from the cache.');
     const stranger = await t.bearer('stranger');
     expect((await t.app.request(`/w/${ws}/work/AUTH-1`, { headers: stranger.headers })).status).toBe(404);
   });

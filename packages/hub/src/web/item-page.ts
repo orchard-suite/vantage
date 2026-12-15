@@ -19,6 +19,7 @@ import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
 import type { PathView } from './item-path.ts';
+import type { RunSheet } from './item-run.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -63,6 +64,8 @@ export interface ItemPageModel {
   readonly frontier?: Frontier | undefined;
   /** For a plan copies were stamped from: how long each step took across them (VAN-0007). */
   readonly steps?: Steps | undefined;
+  /** For an open item with open parts: its run sheet, the head of its page (VAN-3181). */
+  readonly run?: RunSheet | undefined;
   /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
   readonly unknownKind?: UnknownKind | undefined;
   /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */

@@ -4,12 +4,13 @@
  * among another horizon's cards. Onto any other lane, an order or a
  * walk-in, it moves the goal to that lane's order. Onto a free slot, a
  * card or a line from the tray opens an order, when the program's limit
- * allows (VAN-3172 point 6). A card at work stays where it is. Before the drop a note says what
+ * allows (VAN-3172 point 6); a part in the middle of an initiative opens
+ * the start from the top instead (VAN-5063). A card at work stays where it is. Before the drop a note says what
  * the drop will change: when the card starts, and which cards move later.
  * A drag near the edge of the page scrolls it, so a line from the dock
  * reaches a slot out of view.
  */
-import { minutesText, type ScheduleCard, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram } from '@vantage/layout/core';
+import { inMiddle, minutesText, type ScheduleCard, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import type { Place } from './source.ts';
 
@@ -17,7 +18,8 @@ import type { Place } from './source.ts';
 export type Drop =
   | { readonly kind: 'place'; readonly says: string; readonly key: string; readonly place: Place; readonly horizon?: string }
   | { readonly kind: 'goal'; readonly says: string; readonly key: string; readonly from?: string; readonly to: string; readonly place?: Place }
-  | { readonly kind: 'handout'; readonly says: string; readonly orders: string; readonly title: string; readonly goal: string; readonly from?: string }
+  | { readonly kind: 'handout'; readonly says: string; readonly orders: string; readonly title: string; readonly goals: readonly string[]; readonly from?: string }
+  | { readonly kind: 'start'; readonly says: string; readonly key: string; readonly stream: string }
   | { readonly kind: 'refused'; readonly says: string };
 
 /** How long a card takes from where it stands: what is left of the one at work, else its likely time. */
@@ -65,7 +67,9 @@ export function dropCard(p: ScheduleProgram, key: string, to: ScheduleLane, inde
   if (to.kind === 'free') {
     const room = opens(p, to);
     if ('kind' in room) return room;
-    return { kind: 'handout', orders: room.orders, title: `Build ${card.title}`, goal: key, ...off, says: `Opening an order for ${key} (${card.title})${from?.key ? `, off ${from.key}` : ''}: a builder starts it when it picks the order up. Likely ${minutesText(card.time.likely)}.` };
+    // A part in the middle starts only with every part before it (VAN-5063 point 2).
+    if (card.stream && inMiddle(p, key)) return { kind: 'start', key, stream: card.stream, says: `${key} runs after other parts of its initiative. Drop to start from the top.` };
+    return { kind: 'handout', orders: room.orders, title: `Build ${card.title}`, goals: [key], ...off, says: `Opening an order for ${key} (${card.title})${from?.key ? `, off ${from.key}` : ''}: a builder starts it when it picks the order up. Likely ${minutesText(card.time.likely)}.` };
   }
   if (!to.key) return { kind: 'refused', says: `This builder runs no order on file, so it takes no card. Drop ${key} on another lane, or on a free slot.` };
   return { kind: 'goal', key, ...off, to: to.key, ...(place ? { place } : {}), says: `Moving ${key} to ${to.key} (${to.title}), ${where}${takesIt}. ${said.join(' ')}` };
@@ -86,7 +90,7 @@ export function dropLine(p: ScheduleProgram, line: ScheduleLine, to: ScheduleLan
   const goal = line.key ?? line.first?.key;
   if (!goal) return { kind: 'refused', says: 'This line has no item to hand out.' };
   const first = line.first ? `${line.first.key} (${line.first.title})` : goal;
-  return { kind: 'handout', orders: room.orders, title: `Build ${line.title}`, goal, says: `Handing out ${line.key ?? 'the line'} (${line.title}): an order waits on it, and a builder starts ${first} when it picks the order up. Likely ${minutesText(line.likely)} for its ${line.open} open item${line.open === 1 ? '' : 's'}.` };
+  return { kind: 'handout', orders: room.orders, title: `Build ${line.title}`, goals: [goal], says: `Handing out ${line.key ?? 'the line'} (${line.title}): an order waits on it, and a builder starts ${first} when it picks the order up. Likely ${minutesText(line.likely)} for its ${line.open} open item${line.open === 1 ? '' : 's'}.` };
 }
 
 /** Pixels from a scroller's edge where a drag scrolls it. */
@@ -194,7 +198,7 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     mark.style.left = `${Math.max(0, x)}px`;
     mark.classList.toggle('refused', drag.drop.kind === 'refused');
     if (!drag.line && lane.kind !== 'free') track.appendChild(mark);
-    if (drag.drop.kind === 'handout') track.querySelector('.sc-free')?.classList.add('drop-to');
+    if (drag.drop.kind === 'handout' || drag.drop.kind === 'start') track.querySelector('.sc-free')?.classList.add('drop-to');
     note.textContent = drag.drop.says;
     note.classList.toggle('refused', drag.drop.kind === 'refused');
     note.style.left = `${Math.min(e.clientX + 16, innerWidth - 380)}px`;

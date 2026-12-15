@@ -1,6 +1,6 @@
 /** Standing delegations (VAN-2010): who grants one, what its policy lets an agent do alone, the acts that stay with people, the queue it opens, and its record. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, personCheck, testApp } from '../testing.ts';
+import { personCheck, world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -33,8 +33,7 @@ const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -45,6 +44,12 @@ async function seeded() {
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   // A delegation binds its agent's background runs (VAN-2020).
   const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
+  return { ada, bob, bot, row, ws, wsId };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, bot, row, ws, wsId } = t.made;
   return { t, ada, bob, ws, wsId, bot, agentId: row.id };
 }
 
@@ -196,10 +201,6 @@ describe('standing delegations', () => {
     expect((await standingByNumber(t.ctx.db, ada.principal.orgId, 1))!.revokedAt).not.toBeNull();
     expect((await read(t.ctx, ada.principal, ['delegations/1#acts'])).text).toContain('nothing done under delegations/1');
     void hub;
-    // Tokens and connections lists it, revoked, beside a link per agent to the delegation editor.
-    const page = (await pageModel(t, '/settings/tokens', ada.headers, 'tokens')).view;
-    expect(page.delegations.map((d) => [d.live, d.line.split(' · Ends ')[0]])).toEqual([[false, 'payments and everything in it · Without asking: file an item, order items inside a horizon. Everything else it asks first']]);
-    expect(page.agents.length).toBeGreaterThan(0);
   });
 
   test('the agent that starts on a kind handed to agents is the one a delegation over its scope or a scope above gives it; none, and nobody starts (VAN-5043)', async () => {

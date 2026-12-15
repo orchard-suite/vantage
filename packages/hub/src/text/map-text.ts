@@ -1,8 +1,10 @@
 /**
- * The Map as text (VAN-3126), `<workspace>#map`: a lane per program, each
- * with its open work and the items drawn in it, and the read that opens a
- * lane, then the plan's gaps (VAN-3126). `#map` is Mine (Ours for a space), `#map:everything` the whole
- * plan, and `:<lane>` after either opens one lane.
+ * Orchestrate as text (VAN-3126, VAN-3180), `<workspace>#orchestrate`: a
+ * lane per program, each with its open work and the items drawn in it,
+ * and the read that opens a lane, then the plan's gaps. `#orchestrate` is
+ * Mine (Ours for a space), `#orchestrate:everything` the whole plan, and
+ * `:<lane>` after either opens one lane. `#map`, its old name, reads the
+ * same.
  */
 import type { RoadmapItem } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -18,7 +20,7 @@ const OPEN_LINES = 300;
 /** A part's mode and lane: `map`, `map:everything`, `map:everything:retail`. */
 export function mapPart(part: string): { readonly mode: MapMode; readonly open?: string } {
   const m = MAP_PART.exec(part);
-  if (!m) throw badRequest(`${part} is not a map; read #map, #map:everything, or either with :<lane> after it`);
+  if (!m) throw badRequest(`${part} is not Orchestrate; read #orchestrate, #orchestrate:everything, or either with :<lane> after it`);
   return { mode: m[1] === 'everything' ? 'everything' : 'mine', ...(m[2] ? { open: m[2] } : {}) };
 }
 
@@ -50,11 +52,11 @@ export async function mapText(ctx: AppContext, p: Principal, slug: string, part:
 
 export function mapLines(m: MapData, slug: string): string {
   const word = m.mode === 'everything' ? 'Everything' : m.whose.kind === 'person' ? 'Mine' : 'Ours';
-  const base = `${slug}#map${m.mode === 'everything' ? ':everything' : ''}`;
+  const base = `${slug}#orchestrate${m.mode === 'everything' ? ':everything' : ''}`;
   const waiting = new Set(m.waiting);
   const per = m.open ? OPEN_LINES : Math.max(1, Math.min(8, Math.floor(LINES / Math.max(1, m.lanes.length))));
   const out = [
-    `${m.whose.kind === 'person' ? 'Your map' : `${m.whose.name} map`}, ${word}: ${m.items.length} items in ${m.lanes.length} lanes, finished work from the last ${MAP_DAYS} days behind ${m.today}.${m.mode === 'everything' && !m.open ? ' Top initiatives only; open a lane for every level.' : ''}`,
+    `${m.whose.kind === 'person' ? 'Orchestrate' : `Orchestrate for ${m.whose.name}`}, ${word}: ${m.items.length} items in ${m.lanes.length} lanes, finished work from the last ${MAP_DAYS} days behind ${m.today}.${m.mode === 'everything' && !m.open ? ' Top initiatives only; open a lane for every level.' : ''}`,
     ...(m.waiting.length ? [`${m.waiting.length} wait on you to act: ${m.waiting.join(', ')}.`] : []),
   ];
   for (const lane of m.lanes) {
@@ -65,6 +67,6 @@ export function mapLines(m: MapData, slug: string): string {
   }
   if (m.gaps?.length) out.push('', `${m.gaps.length} gaps in the plan:`, ...m.gaps.map((g) => `  ${g.kind}  ${g.key}  ${g.title}: ${g.why}`));
   if (m.more) out.push('', `${m.more} more items past the cap; open a lane: vantage_read ${base}:<lane>`);
-  out.push('', `read one: vantage_read <key>; the other mode: vantage_read ${m.mode === 'everything' ? `${slug}#map` : `${slug}#map:everything`}`);
+  out.push('', `read one: vantage_read <key>; the other mode: vantage_read ${m.mode === 'everything' ? `${slug}#orchestrate` : `${slug}#orchestrate:everything`}`);
   return out.join('\n');
 }

@@ -95,6 +95,7 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .it-moves{margin-left:0;width:100%}
 .it-moves>.btn{flex:1 1 auto;justify-content:center;min-height:44px}
 .it-fact-btn{min-height:44px}
+.item-parts a.k{display:inline-flex;align-items:center;min-height:44px}
 }
 .item-wait{padding:12px 16px;border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink);line-height:1.45}
 .item-wait b{display:block;margin-bottom:2px}
