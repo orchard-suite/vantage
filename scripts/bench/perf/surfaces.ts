@@ -54,6 +54,8 @@ export interface Subject {
   /** A word from the person's own item, for search. */
   readonly word: string;
   readonly day: string;
+  /** A space that keeps a journal: the person's own. */
+  readonly journal: string;
 }
 
 export interface Surface {
@@ -84,7 +86,7 @@ export const SURFACES: readonly Surface[] = [
   { id: 'mine', name: 'My work', who: 'person', routes: ['GET /mine'], steps: () => [[page('/mine')]] },
   { id: 'space', name: "A space's overview", who: 'person', routes: ['GET /w/:workspace'], steps: (s) => [[page(`/w/${s.workspace}`)]] },
   { id: 'board', name: "A space's work board", who: 'person', routes: [], steps: (s) => [[page(`/w/${s.workspace}?tab=work`)]] },
-  { id: 'journal', name: "A space's journal", who: 'person', routes: ['GET /api/v1/workspaces/:workspace/journal/:day'], steps: (s) => [[page(`/w/${s.workspace}?tab=journal`)]] },
+  { id: 'journal', name: "A space's journal", who: 'person', routes: ['GET /api/v1/workspaces/:workspace/journal/:day'], steps: (s) => [[page(`/w/${s.journal}?tab=journal`)]] },
   { id: 'insights', name: "A space's insights", who: 'person', routes: [], steps: (s) => [[page(`/w/${s.workspace}?tab=analytics`)]] },
   { id: 'item', name: 'An item', who: 'person', routes: ['GET /w/:workspace/work/:key'], steps: (s) => [[page(`/w/${s.workspace}/work/${s.item}`)]] },
   { id: 'plan', name: "A roadmap item's plan", who: 'person', routes: ['GET /w/:workspace/work/:key/plan', 'GET /api/v1/kinds/:prefix/roadmap'], steps: (s) => [[page(`/w/${s.roadmap}/plan`)]] },
