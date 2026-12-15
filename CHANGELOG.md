@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.81.0](https://github.com/orchard-suite/vantage/compare/v6.80.0...v6.81.0) (2026-12-15)
+
+### Features
+
+* **vantage:** steer a run as it works ([1e8749e](https://github.com/orchard-suite/vantage/commit/1e8749e8b8a07c3f8fef02039edbda3a477bc8fd))
+
 ## [6.80.0](https://github.com/orchard-suite/vantage/compare/v6.79.0...v6.80.0) (2026-12-15)
 
 ### Features
