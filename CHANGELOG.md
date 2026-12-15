@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.95.0](https://github.com/orchard-suite/vantage/compare/v6.94.2...v6.95.0) (2026-12-15)
+
+### Features
+
+* **vantage:** platform admins open restricted areas ([faea034](https://github.com/orchard-suite/vantage/commit/faea0348133713f845a92c67421592bd4640f865))
+
 ## [6.94.2](https://github.com/orchard-suite/vantage/compare/v6.94.1...v6.94.2) (2026-12-15)
 
 ### Bug Fixes
