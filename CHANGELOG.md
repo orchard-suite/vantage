@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.90.0](https://github.com/orchard-suite/vantage/compare/v6.89.1...v6.90.0) (2026-12-15)
+
+### Features
+
+* **vantage:** spaces panel follows where you are ([4de2dcc](https://github.com/orchard-suite/vantage/commit/4de2dcc000bc29274ee52f6ca2866057132bc7c4))
+
 ## [6.89.1](https://github.com/orchard-suite/vantage/compare/v6.89.0...v6.89.1) (2026-12-15)
 
 ### Bug Fixes
