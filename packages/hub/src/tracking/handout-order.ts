@@ -15,7 +15,6 @@ import { findItem } from './access.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { fileOrder } from './order-file.ts';
 import { runQuery } from './query-read.ts';
-import { link } from './write.ts';
 import type { HandOut } from './handout.ts';
 
 /** The most goals a hand-out's order takes, as many as a hand-out names. */
@@ -67,11 +66,7 @@ export async function orderHandout(ctx: AppContext, p: Principal, h: Pick<HandOu
   if (bound && bound.owner === p.userId) return bound.key;
   const first = await findItem(ctx, p, keys[0]!);
   const scope = first.item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [first.item.workspaceId]))?.scope ?? null;
-  const order = await fileOrder(ctx, p, first.item.workspaceId, { title: titleOf(h), scope, body: h.words }, `${key}:order`);
-  for (const k of keys) {
-    if (held.has(k)) continue;
-    await link(ctx, p, order, { rel: 'waits-on', target: k }, `${key}:goal:${k}`);
-  }
+  const order = await fileOrder(ctx, p, first.item.workspaceId, { title: titleOf(h), scope, body: h.words, waits: keys.filter((k) => !held.has(k)) }, `${key}:order`);
   ctx.log.info('order.handed-out', { order, run: p.run ?? null, goals: keys.filter((k) => !held.has(k)).length, elsewhere: keys.filter((k) => held.has(k)) });
   return order;
 }

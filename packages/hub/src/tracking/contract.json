@@ -161,7 +161,8 @@
       "place",
       "owner",
       "scope",
-      "delegate"
+      "delegate",
+      "waits"
     ]
   },
   {

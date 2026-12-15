@@ -41,8 +41,7 @@ async function seeded(over: TestOptions = {}) {
   const { p, own } = t.made;
   /** An order of the goals, written by `by`, its labels as given. */
   const order = async (by: Principal, goals: readonly string[], labels: Record<string, string | number> = {}) => {
-    const { key } = await put(t.ctx, by, { kind: `${own.slug}/orders`, title: 'Ship the price cache', labels }, `o-${goals.join('-')}`);
-    for (const g of goals) await link(t.ctx, by, key, { rel: 'waits-on', target: g }, `l-${key}-${g}`);
+    const { key } = await put(t.ctx, by, { kind: `${own.slug}/orders`, title: 'Ship the price cache', labels, waits: goals }, `o-${goals.join('-')}`);
     return key;
   };
   const item = async (key: string) => (await findItem(t.ctx, p, key)).item;
@@ -76,6 +75,11 @@ describe('the order kind', () => {
     const bob = await w.t.bearer('bob');
     await expect(put(w.t.ctx, bob.principal, { kind: `${w.own.slug}/orders`, title: 'Not mine to order' }, 'b1')).rejects.toThrow();
     expect((await w.t.ctx.db.query("select 1 from item_kinds where address like '%/orders'")).length).toBe(1);
+    // An order and its goals land in one act: a goal that cannot be read leaves no empty order behind.
+    const before = (await w.t.ctx.db.query("select 1 from items i join item_kinds k on k.id = i.kind_id where k.address like '%/orders'")).length;
+    await expect(put(w.t.ctx, w.p, { kind: `${w.own.slug}/orders`, title: 'Ship what is not there', waits: [w.one, 'NOPE-404'] }, 'o-missing')).rejects.toThrow();
+    expect((await w.t.ctx.db.query("select 1 from items i join item_kinds k on k.id = i.kind_id where k.address like '%/orders'")).length).toBe(before);
+    expect((await w.item(key)).links.filter((l) => l.rel === 'waits-on')).toHaveLength(1);
   });
 });
 
