@@ -25,7 +25,7 @@ const VIEW: ViewOf<'flow'> = {
   kind: 'flow',
   head: HEAD,
   summary: { text: 'Work is shipped when deployed to production carries every commit.', nobody: true },
-  origin: { follows: 'expedited', address: 'shop/shop' },
+  origin: { name: 'the built-in expedited steps', own: false, lines: [] },
   self: 'Here, nobody approves their own work unless a check allows it.',
   picture: '<svg class="fl-rail"><text>first</text></svg>',
   rules: [{ html: '<b>Shipped</b> when deployed to production.' }],

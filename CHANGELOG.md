@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.71.0](https://github.com/orchard-suite/vantage/compare/v6.70.1...v6.71.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a kind shows as its base's difference ([4b9247b](https://github.com/orchard-suite/vantage/commit/4b9247b23a40e7fc7d19e4769134dafdda4eac28))
+
 ## [6.70.1](https://github.com/orchard-suite/vantage/compare/v6.70.0...v6.70.1) (2026-12-15)
 
 ### Bug Fixes

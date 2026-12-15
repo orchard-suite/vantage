@@ -106,6 +106,27 @@ describe('a save of a kind names the setup it breaks (VAN-3179 point 6)', () => 
   });
 });
 
+describe('a kind is built on a base, never copied from it (VAN-3179 point 3)', () => {
+  test("a new kind on another space's kind follows it, so a fix to the base reaches it, and its flow page names each change it draws against that base", async () => {
+    const { t, ada, ws, save } = await seeded();
+    // A chain of bases ends at a shipped kind.
+    const shop = KIND.replace('name: Shop work, lifecycle', 'name: Shop work, base: work-item, lifecycle');
+    expect((await save(shop)).status).toBe(200);
+    const dock = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Dock' }) })).body as { slug: string };
+    const made = await t.json(`/api/v1/workspaces/${dock.slug}/kinds`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Dock work', base: `${ws.slug}/shop-work` }) });
+    expect(made.status).toBe(201);
+    const page = async () => (await pageModel(t, `/w/${dock.slug}/flow/dock-work`, ada.headers, 'flow')).view.origin;
+    expect(await page()).toEqual({ name: 'Shop work in Shop', href: `/w/${ws.slug}/flow/shop-work`, own: false, lines: [] });
+    expect((await save(shop.replace('text: In review', 'text: Checking'))).status).toBe(200);
+    const docked = async () => (await kindNamed(t.ctx.db, ada.principal.orgId, `${dock.slug}/dock-work`))!.definition;
+    expect((await docked()).states.map((s) => s.text)).toContain('Checking');
+    const own = `title: Dock work\nkind: { name: Dock work, base: ${ws.slug}/shop-work, lifecycle: flow }\nviews:\n  - id: flow\n    kind: lifecycle\n    title: How dock work moves\n    states:\n      - { id: open, text: Open, class: not-started }\n      - { id: done, text: Done, class: done }\n      - { id: dropped, text: Dropped, class: parked }\n    moves:\n      - { from: open, to: done, label: finish, who: [owner] }\n      - { from: open, to: dropped, label: drop, who: [author] }\n`;
+    const drawn = await t.json(`/api/v1/workspaces/${dock.slug}/documents/dock-work`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ yaml: own, expectedVersion: await headVersionOf(t, dock.slug, 'dock-work') }) });
+    expect(drawn.status).toBe(200);
+    expect(await page()).toMatchObject({ own: true, lines: ['Leaves out Checking.', 'Lets only owner move Open to Done, where the base lets author.'] });
+  });
+});
+
 describe("a space's unused setup (VAN-3179 point 8)", () => {
   type Space = { id: string; slug: string; settings: Record<string, unknown> };
   const unused = async (t: TestApp, orgId: string, space: Space, at?: Date) => (await unusedSetup(t.ctx.db, orgId, space, 90, at)).lines.filter((l) => l.kind !== 'shop/shop-proposals');
