@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.102.1](https://github.com/orchard-suite/vantage/compare/v6.102.0...v6.102.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** an order restarts a goal nobody works ([78a4a8a](https://github.com/orchard-suite/vantage/commit/78a4a8a8146c459aa9764bb6accfbcc7fd37d40b))
+
 ## [6.102.0](https://github.com/orchard-suite/vantage/compare/v6.101.3...v6.102.0) (2026-12-15)
 
 ### Features
