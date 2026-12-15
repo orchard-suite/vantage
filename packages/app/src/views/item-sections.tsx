@@ -354,7 +354,7 @@ export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of
               <span className="m who" title={x.holder ? 'Working on it' : 'Owner'}>
                 {x.holder ?? x.owner ? <PersonLine who={toWho((x.holder ?? x.owner)!)} me={me} /> : <Nobody />}
               </span>
-              <span className={x.setsDate ? 'm sets' : 'm'} {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
+              <span className={x.setsDate ? 'm when sets' : 'm when'} {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
                 {x.when ?? ''}
                 {x.setsDate && x.when ? ', sets the date' : ''}
               </span>

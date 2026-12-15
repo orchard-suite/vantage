@@ -22,6 +22,7 @@ import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 import { ActButton, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
@@ -104,7 +105,30 @@ function ParentAsk({ up }: { readonly up: NonNullable<ItemModel['partOf']>['pare
     <div className="ic-ask-up">
       <blockquote className="ic-q">{up.question ?? `${up.key}, ${up.title}`}</blockquote>
       <a className="btn primary" href={up.url}>
-        {up.asks === 'answer its question' ? 'Answer the question' : `Open ${up.key}`}
+        {up.asks === 'answer its question' ? `Answer on ${up.key}` : `Open ${up.key}`}
+        <Icon name="right" size={14} />
+      </a>
+    </div>
+  );
+}
+
+type PartRow = NonNullable<ItemModel['parts']>['rows'][number];
+
+/** The reader's own open part of a parent that is not theirs to move: their move is there, and the way there. */
+function MyPart({ x }: { readonly x: PartRow }) {
+  const when = x.when ? `${x.when.replace(/^By /, 'due ')}` : '';
+  return (
+    <div className="ic-ask-up">
+      <p className="ic-q">
+        Your part{' '}
+        <a className="ic-says-up key" href={x.url}>
+          {x.key}
+        </a>{' '}
+        {x.title}
+        {x.setsDate ? ` sets the date${when ? `, ${when}` : ''}.` : when ? `, ${when}.` : '.'}
+      </p>
+      <a className="btn primary" href={x.url}>
+        {`Open ${x.key}`}
         <Icon name="right" size={14} />
       </a>
     </div>
@@ -136,22 +160,31 @@ function Band({ m }: { readonly m: ItemModel }) {
     setOpen(null);
     void w.run('POST', `${m.api}/move`, { to: o.to });
   };
-  const yours = m.state.yours || asking || !!up;
-  const whose = asking ? 'Waits on your answer' : yours ? 'Your move' : 'Where it stands';
+  // A parent whose move is someone else's may still hold the reader's own open part: the reader's move is there.
+  const mine = !m.state.yours && !asking && !up ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
+  const yours = m.state.yours || asking || !!up || !!mine;
+  // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
+  const whose = asking ? 'Waits on your answer' : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
   // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
   const quiet = !yours && !lead && !leadSprout;
+  // When the move is on another item, this item's own state and tools follow it on one line.
+  const away = !!up || !!mine;
+  const tools = (
+    <div className="ic-tools">
+      {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+      <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
+    </div>
+  );
   return (
-    <section className={quiet ? 'ic-move quiet' : up ? 'ic-move up' : 'ic-move'} aria-label="Your move">
+    <section className={quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'} aria-label="Your move">
       <div className={yours ? 'ic-now yours' : 'ic-now'}>
         {m.track ? <Track steps={m.track} /> : null}
-        {/* Whose move it is, and the card's own tools in its corner: put it off for later, and the rest. */}
+        {/* Whose move it is; the card's own tools (put it off for later, and the rest) sit in its corner, or beside this item's line when the move is elsewhere. */}
         <div className="ic-top">
           <p className="ic-whose">{whose}</p>
-          <div className="ic-tools">
-            {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
-            <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
-          </div>
+          {away ? null : tools}
         </div>
+        {mine ? null : (
         <p className="ic-says">
           {up ? (
             <>
@@ -159,17 +192,22 @@ function Band({ m }: { readonly m: ItemModel }) {
               <a className="ic-says-up key" href={up.url}>
                 {up.key}
               </a>{' '}
-              waits on you to {up.asks}.
+              <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.
             </>
           ) : (
             m.state.says
           )}
         </p>
+        )}
         {up ? <ParentAsk up={up} /> : null}
-        {up ? (
-          <p className="ic-also">
-            <b>This task.</b> {m.state.says}
-          </p>
+        {mine ? <MyPart x={mine} /> : null}
+        {away ? (
+          <div className="ic-also">
+            <p>
+              <b>This item.</b> {m.state.says}
+            </p>
+            {tools}
+          </div>
         ) : m.state.ask && !asking ? (
           <p className="ic-ask">{m.state.ask}</p>
         ) : null}

@@ -78,7 +78,7 @@ export const CASE_CSS = `
 .tl-h{margin:0;font-size:var(--fs-m);line-height:20px}
 .tl-h>*+*{margin-left:8px}
 .tl-h b{font-weight:var(--w-medium)}
-.tl-h a.key{color:var(--accent-ink)}
+.tl-h a.key{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .tl-for,.tl-h time{color:var(--muted);font-size:var(--fs-s)}
 .tl-ed{color:var(--muted);font-size:var(--fs-s);font-style:italic}
 .tl-fix summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}

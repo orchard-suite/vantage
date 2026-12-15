@@ -50,9 +50,9 @@ describe('an item', () => {
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...asks, partOf: { ...asks.partOf!, parent: { ...asks.partOf!.parent, asks: 'answer its question', question: 'Ship it on Friday?' } } } }} />);
     expect(container.querySelector('.ic-up .ic-parent')?.getAttribute('href')).toBe('/w/shop/work/SW-2');
     expect(container.querySelector('.ic-up-st')?.textContent).toBe('Triage, 1 of 3 parts done');
-    expect(container.querySelector('.ic-parent.asks')).not.toBeNull();
+    expect(container.querySelector('.ic-parent.asks .ic-up-ask')?.textContent).toBe('Waits on you');
     const lead = container.querySelector('.ic-move .btn.primary');
-    expect([lead?.textContent, lead?.getAttribute('href')]).toEqual(['Answer the question', '/w/shop/work/SW-2']);
+    expect([lead?.textContent, lead?.getAttribute('href')]).toEqual(['Answer on SW-2', '/w/shop/work/SW-2']);
     expect(container.querySelector('.ic-q')?.textContent).toBe('Ship it on Friday?');
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([['Submit', 'btn']]);
     // A move out of the track is rare and ends the work: it waits in the menu, not beside the moves on.
@@ -87,7 +87,7 @@ describe('an item', () => {
     const base = item();
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...base, state: { ...base.state, yours: false } } }} />);
     expect(container.querySelector('.ic-says')?.textContent).toBe('Doing since today. Nobody works on it now.');
-    expect(container.querySelector('.ic-whose')?.textContent).toBe('Where it stands');
+    expect(container.querySelector('.ic-whose')?.textContent).toBe('Not your move');
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Submit']);
   });
 
