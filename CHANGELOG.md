@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.74.0](https://github.com/orchard-suite/vantage/compare/v6.73.1...v6.74.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the hub knows how each wake ended ([c2d661f](https://github.com/orchard-suite/vantage/commit/c2d661faf7224c2b94825e5a56965a98af27f696))
+
 ## [6.73.1](https://github.com/orchard-suite/vantage/compare/v6.73.0...v6.73.1) (2026-12-15)
 
 ### Bug Fixes
