@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.104.0](https://github.com/orchard-suite/vantage/compare/v6.103.0...v6.104.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a deck made into powerpoint is shared ([c2ac40f](https://github.com/orchard-suite/vantage/commit/c2ac40fbc53c9b751fe34c6045bdecfc42dfc027))
+
+### Bug Fixes
+
+* **vantage:** a question never hides try again ([77fc7d7](https://github.com/orchard-suite/vantage/commit/77fc7d7992c63e216698a77e1f4dc75a66fea15c))
+
 ## [6.103.0](https://github.com/orchard-suite/vantage/compare/v6.102.1...v6.103.0) (2026-12-15)
 
 ### Features
