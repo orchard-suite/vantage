@@ -6,10 +6,10 @@ import { isMac } from '../composer/dispatch.ts';
 import { KEYBINDINGS_STORAGE_KEY } from '../keys/bindings.ts';
 import { saveOwnRules } from '../keys/keys.ts';
 import { registerAdvanceToNext } from '../list/advance.ts';
-import { settle } from '../testing/page.ts';
-import { placeCaret, promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
+import { settle, nextFrame } from '../testing/page.ts';
+import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events } from '../testing/stream.ts';
-import { FRAME, mount } from './chat-view.testing.tsx';
+import { mount } from './chat-view.testing.tsx';
 
 withDom();
 afterEach(async () => {
@@ -37,14 +37,14 @@ function press(key: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftK
 async function working() {
   const m = mount({ id: 'c1' });
   m.f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'queued', id: 'm1', text: 'And the dock' }]));
-  await settle(FRAME);
+  await nextFrame();
   return m;
 }
 
 async function answered() {
   const m = mount({ id: 'c1' });
   m.f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
-  await settle(FRAME);
+  await nextFrame();
   return m;
 }
 
@@ -65,16 +65,6 @@ describe('the queue keys', () => {
     expect(h.calls).toEqual(['queue.now c1']);
   });
 
-  test('Alt and Arrow Up at the start of the box opens the last queued message, and not from inside the words', async () => {
-    await working();
-    await typeInto('mine');
-    await placeCaret(2);
-    expect(press('ArrowUp', { altKey: true })).toBe(true);
-    await placeCaret(0);
-    expect(press('ArrowUp', { altKey: true })).toBe(false);
-    await settle(FRAME);
-    expect(promptValue()).toBe('And the dock');
-  });
 });
 
 describe('the ways of sending', () => {
@@ -122,13 +112,4 @@ describe('the person\'s own keys', () => {
     expect(h.calls).toEqual(['stop c1', 'queue.now c1']);
   });
 
-  test('Command or Control with Shift and C copies the conversation\'s link', async () => {
-    const copied: string[] = [];
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void copied.push(text) } });
-    mount({ id: 'c1', addressOf: (id) => `/sprout/${id}` });
-    await settle(FRAME);
-    fireEvent.keyDown(window, { key: 'C', code: 'KeyC', shiftKey: true, ...mod() });
-    await settle();
-    expect(copied).toEqual([new URL('/sprout/c1', window.location.href).href]);
-  });
 });

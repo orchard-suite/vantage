@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, hostBench, MACHINE } from './hosted-bench.ts';
+import { ANA, BEN, hostBench, ITEM, MACHINE } from './hosted-bench.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -42,10 +42,28 @@ describe('a conversation on a machine of its person', () => {
     // The hub keeps where it runs and the agent it runs in, with its words and its person.
     expect(kept).toMatchObject({ host: MACHINE, template: 'scripted', state: 'done' });
     expect(kept.title).not.toBe('');
+    // On the machine it is named for what it is, beside the ones its person started there.
+    expect(line.down[0]).toMatchObject({ name: `Vantage: ${kept.title}` });
     // The hub's own engine never ran it, and never may: no model of the hub's answered.
     expect(h.inner.woken).toEqual([]);
     // Nothing is left on its way to the machine: each command went when the host answered it.
     expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
+  });
+
+  test("an item sent to a machine opens there under the item's key and title, and its agent reads the item before the person's words", async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA, MACHINE, { about: { item: ITEM.key } });
+    expect(c).toMatchObject({ host: MACHINE, title: `${ITEM.key}: ${ITEM.title}` });
+    await h.say(ANA, c.id, 'Start on it.');
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    await h.say(ANA, c.id, ASKS.reply('PEAR'));
+    expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))[1]).toBe('PEAR');
+    const [start, first, second] = line.down;
+    expect(start).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}` });
+    // The item goes to the agent once, with the first words; the next message is the person's alone.
+    expect(first?.do === 'send' && first.words.startsWith(`[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
+    expect(second).toMatchObject({ do: 'send', words: ASKS.reply('PEAR') });
   });
 
   test("the listener's carrier holds the machine's line over the hub's API, and a runner that ends is started again", async () => {

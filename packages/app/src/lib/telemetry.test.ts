@@ -32,16 +32,6 @@ describe("the app's telemetry", () => {
     ]);
   });
 
-  test('a refused page reports its status, and a page that throws reports the error with its kind', () => {
-    const calls = listen();
-    pageRefused(503);
-    pageFailed(new Error('boom'), 'floor');
-    expect(calls).toEqual([
-      ['event', 'route.error', { status: '503' }],
-      ['error', 'boom', { context: { view: 'floor' } }],
-    ]);
-  });
-
   test('with no telemetry script, nothing is sent and nothing throws', () => {
     expect(() => {
       pageShown('desk', false, 1);

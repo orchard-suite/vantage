@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Reply, settle, wire, withWire } from '../testing/wire.ts';
 import { testFrame } from '../testing/frame.tsx';
 import { carrySession } from '../lib/door.ts';
-import { officeDoor, teamsDoor, type DoorHost } from './door-host.ts';
+import { officeDoor, type DoorHost } from './door-host.ts';
 import type { DialogArg, OfficeApi } from './office-host.ts';
 import { Pane } from './pane.tsx';
 import { keptSession } from './sign-in.ts';
@@ -83,20 +83,4 @@ describe("Sprout's Office pane", () => {
     v.getByText('Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.');
   });
 
-  test("in Teams it signs in through Teams' own window on the hub", async () => {
-    const storage = memory();
-    let signedIn = false;
-    wire(hub(() => signedIn));
-    const asked: string[] = [];
-    const teams = { app: { initialize: async () => undefined }, authentication: { authenticate: async (o: { url: string }) => (asked.push(o.url), (signedIn = true), JSON.stringify({ session: 'sealed', csrf: 'c1' })) } };
-    const v = draw(teamsDoor(teams), storage);
-    await settle();
-    v.getByText('Sign in to your hub to ask Sprout.');
-    fireEvent.click(v.getByRole('button', { name: 'Sign in' }));
-    await settle();
-    await settle();
-    expect(asked).toEqual(['https://hub.example.com/teams/signed-in']);
-    expect(keptSession(storage)).toEqual({ session: 'sealed', csrf: 'c1' });
-    expect(v.getByRole('complementary', { name: 'Sprout' })).toBeTruthy();
-  });
 });

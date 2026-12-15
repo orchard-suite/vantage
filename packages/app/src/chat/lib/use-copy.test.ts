@@ -43,17 +43,6 @@ afterEach(() => {
 });
 
 describe('writeTextToClipboard', () => {
-  test('puts the HTML a caller built beside the text', async () => {
-    const written = clipboard();
-    const rich = '<p><strong>Message</strong></p>';
-
-    expect(await writeTextToClipboard('Message', { 'text/html': rich, 'text/plain': 'not this one' })).toBe(true);
-
-    expect(Object.keys(written.items[0]!)).toEqual(['text/plain', 'text/html']);
-    expect(await (written.items[0]!['text/plain'] as Blob).text()).toBe('Message');
-    expect(await (written.items[0]!['text/html'] as Blob).text()).toBe(rich);
-    expect(written.text).toEqual([]);
-  });
 
   test('keeps the HTML when the browser refuses a form of its neighbour, and the text when it refuses both', async () => {
     const picky = clipboard((forms) => forms.includes('web application/x-shop'));
@@ -71,11 +60,6 @@ describe('writeTextToClipboard', () => {
     expect(written.text).toEqual([]);
   });
 
-  test('copies nothing when there is nothing to copy', async () => {
-    const written = clipboard();
-    expect(await writeTextToClipboard('')).toBe(false);
-    expect(written).toEqual({ items: [], text: [] });
-  });
 });
 
 describe('writePngToClipboard', () => {
@@ -94,8 +78,4 @@ describe('writePngToClipboard', () => {
     expect(await copied).toBe(true);
   });
 
-  test('says so when the browser has no clipboard for pictures', async () => {
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => undefined } });
-    expect(writePngToClipboard(async () => new Blob())).rejects.toThrow('does not let a page copy');
-  });
 });

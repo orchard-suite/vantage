@@ -21,9 +21,6 @@ import { LIST_KEY } from "../list/use-list.ts";
 import type { SideChat } from "../panel/side-chat.ts";
 import { ChatView, type ChatApi } from "./chat-view.tsx";
 
-/** Longer than a frame: what a store was sent is drawn by then. */
-export const FRAME = 40;
-
 export const summary = (
   over: Partial<ConversationSummary> = {},
 ): ConversationSummary => ({

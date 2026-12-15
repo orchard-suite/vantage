@@ -1,7 +1,7 @@
 /** A standard and its exceptions read under one rule on the web, the API, and the tools (VAN-3093). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { pageModel, testApp, testUser, type TestApp } from '../testing.ts';
+import { pageModel, bare, testUser, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { dayOf } from '../day.ts';
@@ -52,7 +52,7 @@ describe('one read rule for a standard and its exceptions', () => {
   const doors = new Map<string, { headers: Record<string, string>; agent: Agent }>();
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     for (const [name, prefix] of [['Plat', 'PLAT'], ['Pay', 'PAY']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });

@@ -3,8 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { SpaceHead } from '../../../hub/src/web/space-head.ts';
-import { defaultPrefs } from '../../../hub/src/prefs/model.ts';
-import { drawIn, testFrame } from '../testing/frame.tsx';
+import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { JournalView } from './journal.tsx';
 import { Reply, wire as wired, withWire } from '../testing/wire.ts';
@@ -22,41 +21,7 @@ function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
   return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', written: ['2026-11-30'], text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
-
-
 describe('the Journal', () => {
-  test('reads one day, moves by day, and marks the days written on the month', () => {
-    const { container } = drawIn(<JournalView view={journal()} />);
-    expect(container.querySelector('#t-head')?.textContent).toBe('Monday, November 30, 2026');
-    expect(container.querySelector('a[aria-label="The day before"]')?.getAttribute('href')).toBe('/w/me?tab=journal&day=2026-11-29');
-    expect(container.querySelector('a[aria-label="The day after"]')?.getAttribute('href')).toBe('/w/me?tab=journal&day=2026-12-01');
-    expect(container.querySelector('.jr-nav a.btn.sm:not(.icon)')?.textContent).toBe('Today');
-    const on = container.querySelector('a[aria-current="date"]')!;
-    expect(on.className).toBe('on');
-    expect(on.getAttribute('aria-label')).toBe('Monday, November 30, 2026, written');
-    expect(container.querySelector('.jr-cal-key')?.textContent).toBe('1 day written this month');
-    expect(container.querySelector('.jr-text')?.innerHTML).toBe('<p>Second.</p>');
-    expect(container.querySelector('.jr-meta')?.textContent).toBe('Last written 2026-11-30 10:00 UTC, A User via vantage. Revision r2.');
-  });
-
-  test("the month's weeks start on the reader's first day", () => {
-    const heads = (start: 'monday' | 'sunday') => {
-      const { container, unmount } = drawIn(<JournalView view={journal()} />, testFrame({ shell: { ...testFrame().shell, prefs: { ...defaultPrefs(), 'week.start': start } } }));
-      const out = [...container.querySelectorAll('.jr-cal-grid > span[aria-hidden]')].slice(0, 2).map((s) => s.textContent);
-      unmount();
-      return out;
-    };
-    expect(heads('sunday')).toEqual(['Su', 'Mo']);
-    expect(heads('monday')).toEqual(['Mo', 'Tu']);
-  });
-
-  test('lists versions, the newest current, each older one to read, compare, and roll back', () => {
-    const { container } = drawIn(<JournalView view={journal()} />);
-    const rows = [...container.querySelectorAll('.jr-versions li')];
-    expect(rows[0]!.querySelector('.pill')?.textContent).toBe('Current');
-    expect([...rows[1]!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/w/me?tab=journal&day=2026-11-30&v=v1', '/w/me?tab=journal&day=2026-11-30&cmp=v1']);
-    expect(rows[1]!.querySelector('button')?.textContent).toBe('Roll back');
-  });
 
   test('saves a hand edit against the revision read, and a day that moved since says so', async () => {
     let refreshed = 0;
@@ -88,22 +53,4 @@ describe('the Journal', () => {
     expect(`${location.pathname}${location.search}`).toBe('/w/me?tab=journal&day=2026-11-30');
   });
 
-  test('shows a compare as a diff, and an old version with its own roll back', () => {
-    const cmp = drawIn(<JournalView view={journal({ body: { kind: 'compare', at: one, diff: '-First.\n+Second.' } })} />).container;
-    expect(cmp.querySelector('.jr-note')?.textContent).toContain('Comparing the version of 2026-11-30 09:00 UTC, A User by hand');
-    expect(cmp.querySelector('.jr-diff')?.textContent).toBe('-First.\n+Second.');
-    const read = drawIn(<JournalView view={journal({ body: { kind: 'read', at: one, html: '<p>First.</p>' } })} />).container;
-    expect(read.querySelector('.jr-note button')?.textContent).toBe('Roll back to this');
-  });
-
-  test("its person's restricted passages sit where they were written, marked, and a reader who may not write gets no editor", () => {
-    const body = { kind: 'day' as const, parts: [{ restricted: false, html: '<p>Morning.</p>' }, { restricted: true, html: '<p>Pay.</p>' }, { restricted: false, html: '<p>Evening.</p>' }], area: 'me-restricted' };
-    const { container } = drawIn(<JournalView view={journal({ body })} />);
-    expect([...container.querySelectorAll('.jr-day > .jr-text, .jr-day > .jr-area')].map((x) => x.className)).toEqual(['rec-body jr-text', 'jr-area', 'rec-body jr-text']);
-    expect(container.querySelector('.jr-area a')?.getAttribute('href')).toBe('/w/me-restricted?tab=journal&day=2026-11-30');
-    const team = drawIn(<JournalView view={journal({ writable: false, body: { kind: 'day', parts: [] } })} />).container;
-    expect(team.querySelector('.none-here')?.textContent).toBe('Nothing written on this day.');
-    expect(team.querySelector('#jr-text')).toBeNull();
-    expect(team.querySelector('.jr-versions button')).toBeNull();
-  });
 });

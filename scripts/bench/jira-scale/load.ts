@@ -6,7 +6,7 @@
  * once it is in (VAN-3077, VAN-3078). Times each door, so the load is
  * also the measure of how fast tickets and files come in.
  */
-import type { Person } from '../tracking/load.ts';
+import type { Person } from '../../scenario/door.ts';
 import { fileBytes, tickets, type GenTicket, type Plan, type Project } from './tickets.ts';
 
 export interface LoadedProject {

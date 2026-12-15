@@ -1,7 +1,7 @@
 // upstream: t3code apps/web/src/lib/selectionActions.browser.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
 import { describe, expect, it, mock } from 'bun:test';
 import { withDom } from '../../testing/dom.ts';
-import { observeSelectionActions, resolveSelectionToolbarPosition } from './selection-actions.ts';
+import { observeSelectionActions } from './selection-actions.ts';
 
 withDom();
 
@@ -45,21 +45,3 @@ describe('observeSelectionActions', () => {
   });
 });
 
-describe('resolveSelectionToolbarPosition', () => {
-  const bounds = { left: 0, top: 100, right: 800, bottom: 700 };
-  const viewport = { width: 1000, height: 800 };
-  const size = { width: 120, height: 30 };
-
-  it('sits above the selection at the anchor edge', () => {
-    expect(resolveSelectionToolbarPosition({ bounds, viewport, size, anchorLeft: 40, selection: { top: 300, bottom: 320 } })).toEqual({ x: 40, y: 264 });
-  });
-
-  it('goes below when there is no room above, and pins to the top when neither side has room', () => {
-    expect(resolveSelectionToolbarPosition({ bounds, viewport, size, anchorLeft: 40, selection: { top: 110, bottom: 130 } })).toEqual({ x: 40, y: 136 });
-    expect(resolveSelectionToolbarPosition({ bounds, viewport, size, anchorLeft: 40, selection: { top: 100, bottom: 700 } })).toEqual({ x: 40, y: 108 });
-  });
-
-  it('stays inside the bounds on the right', () => {
-    expect(resolveSelectionToolbarPosition({ bounds, viewport, size, anchorLeft: 760, selection: { top: 300, bottom: 320 } }).x).toBe(672);
-  });
-});

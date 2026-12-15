@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { observedForDocument } from '../worker/artifacts.ts';
 import { documentById } from '../documents/repo.ts';
@@ -17,7 +17,7 @@ views:
 
 describe('open items in the hub', () => {
   test('items from a connector the document never binds land on its boxes, and closing them redraws it', async () => {
-    const t = await testApp();
+    const t = await bare();
     const worker = createWorker(t.ctx);
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;

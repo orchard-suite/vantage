@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { AppContext } from '../context.ts';
 import { channelName } from '../db/db.ts';
 import { setOrgSetting } from '../org-settings.ts';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 import { RETENTION_KEY, sweepConversations } from './retention.ts';
 import {
   append,
@@ -43,7 +43,7 @@ const SPENT: Spent = { steps: 3, calls: 2, costUsd: 0.25, tokens: { input: 100, 
 
 describe("a person's conversations", () => {
   test('are their own: another person finds none of them, and a missing one answers the same', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const ben = await person(ctx, 'ben');
     const c = await createConversation(ctx.db, ana, 'claude-test');
@@ -57,7 +57,7 @@ describe("a person's conversations", () => {
   });
 
   test('events are numbered in order, keep the summary in step (the last of a kind in a batch holds), and tell listeners the last place after the commit', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, 'claude-test');
     const heard: string[] = [];
@@ -86,7 +86,7 @@ describe("a person's conversations", () => {
   });
 
   test('a waiting message is taken once, oldest first, by the copy that runs the conversation; it can be edited or dropped only until it is taken', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
     const one = await enqueue(ctx.db, c.id, 'first', { page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
@@ -111,7 +111,7 @@ describe("a person's conversations", () => {
   });
 
   test('a message sent ahead is taken before the rest that wait, and one that waits can go ahead until a turn takes it', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
     const one = await enqueue(ctx.db, c.id, 'first', undefined);
@@ -138,7 +138,7 @@ describe("a person's conversations", () => {
   });
 
   test('a turn its copy left is taken before any waiting message, keeps its id, counts its moves, and brings what it spent; handed over, it says so once', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
     const one = await enqueue(ctx.db, c.id, 'first', undefined);
@@ -161,7 +161,7 @@ describe("a person's conversations", () => {
   });
 
   test('only the copy that runs a conversation writes to it as its runner, and what it writes with the events is kept or dropped with them', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
     await runBy(ctx, c.id, 'a');
@@ -185,7 +185,7 @@ describe("a person's conversations", () => {
   });
 
   test('what waits in a conversation that can run nothing more is dropped, a begun turn too, and the conversation says it failed', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, '');
     await enqueue(ctx.db, c.id, 'first', undefined);
@@ -199,7 +199,7 @@ describe("a person's conversations", () => {
   });
 
   test('deleting one, or all, takes their events and Claude Code transcripts with them, and leaves the rest', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const ben = await person(ctx, 'ben');
     const store = transcriptStore(ctx.db);
@@ -224,7 +224,7 @@ describe("a person's conversations", () => {
   });
 
   test('the daily clean-up deletes what is older than the admin keeps, except a conversation that is working', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const [old, working, fresh] = await Promise.all([createConversation(ctx.db, ana, ''), createConversation(ctx.db, ana, ''), createConversation(ctx.db, ana, '')]);
     await append(ctx.db, working!.id, [{ kind: 'state', state: 'working' }]);
@@ -239,7 +239,7 @@ describe("a person's conversations", () => {
 
 describe("Claude Code's transcripts", () => {
   test('keep each entry once however often it is sent, load in order, and list a subagent apart', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const store = transcriptStore(ctx.db);
     const key = { projectKey: 'p', sessionId: 'ses_1' };
     expect(await store.load(key)).toBeNull();
