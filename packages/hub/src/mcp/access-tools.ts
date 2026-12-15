@@ -15,12 +15,12 @@ export function registerAccessTools(server: McpServer, ctx: AppContext, p: Princ
     'vantage_access',
     {
       description:
-        "Who reads what inside a space. show lists what is restricted and marked sensitive, the save guard's patterns, and the versions it holds. restrict keeps a folder, document, page, or section to the readers named (you are always one); everyone else in the space finds no trace of it, in any list, search, count, embed, feed, export, or text verb. open lifts it. mark keeps a thing out of every bundle, which shows a marked section as withheld; unmark clears it. patterns sets the space's whole list of words, regular expressions, or shapes by name (@ip, @email, @host, @secret): a save that adds a matching line is held from bundle readers until a steward passes it. pass passes a held version. Each is an author's act.",
+        "Who reads what inside a space. show lists what is marked sensitive, the save guard's patterns, and the versions it holds. Nothing is narrowed to named readers (VAN-2033): what few may read sits in an area of its space (vantage_workspaces action area), and restrict and open only say so. mark keeps a thing out of every bundle, which shows a marked section as withheld; unmark clears it. patterns sets the space's whole list of words, regular expressions, or shapes by name (@ip, @email, @host, @secret): a save that adds a matching line is held from bundle readers until a steward passes it. pass passes a held version. Each is an author's act.",
       inputSchema: {
         act: z.enum(ACTS),
         address: z.string().min(1).describe('space, workspace/document, workspace/document/pages/x.md, or with #heading for a section'),
         folder: z.string().min(1).optional().describe("A folder's path from the top, Plans / 2027, with the space as address"),
-        readers: z.array(z.string().min(1)).max(200).optional().describe('With restrict: emails of people who have signed in, or team:<slug>'),
+        readers: z.array(z.string().min(1)).max(200).optional().describe('Unused: restrict no longer narrows a thing; it answers with areas'),
         patterns: z.array(z.string()).max(50).optional().describe('With patterns: the whole list; empty turns the guard off'),
         version: z.string().min(1).optional().describe('With pass: the held version'),
       },

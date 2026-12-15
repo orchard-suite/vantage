@@ -78,12 +78,7 @@ export async function hubCard(ctx: Pick<AppContext, 'db'>, p: Principal, tool: s
   }
   if (tool === 'vantage_access') {
     const where = [str(args, 'address'), str(args, 'folder')].filter(Boolean).join(', folder ');
-    const readers = strs(args['readers']);
     switch (args['act']) {
-      case 'restrict':
-        return card(`Keep ${where} to the readers named`, readers, ['Everyone else in its space stops seeing it. The readers named, and you, see it.']);
-      case 'open':
-        return card(`Open ${where} to everyone in its space`, [], ['Its restriction is lifted: every member of the space reads it.']);
       case 'mark':
         return card(`Mark ${where} as sensitive`, [], ['It is kept out of every bundle.']);
       case 'unmark':

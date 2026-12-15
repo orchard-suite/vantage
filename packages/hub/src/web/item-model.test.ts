@@ -13,7 +13,7 @@ afterEach(() => {
   setTimeZone('UTC');
 });
 
-const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, partsDone: 0, partsHidden: 0, links: [], linksHidden: 0 };
+const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, partsDone: 0, partsSealed: [], partsHidden: 0, links: [], linksHidden: 0 };
 
 /** An outcome under SHOP-1, with two parts (one in another workspace) and links both ways. */
 const TREE: Related = {
@@ -25,6 +25,7 @@ const TREE: Related = {
   ],
   partsTotal: 2,
   partsDone: 1,
+  partsSealed: [],
   partsHidden: 1,
   links: [
     { label: 'Waits on', targets: [{ text: 'SHOP-49', url: 'https://hub.example.com/w/shop/work/SHOP-49', title: 'Build the pipeline kit' }] },

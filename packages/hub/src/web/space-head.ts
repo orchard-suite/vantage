@@ -6,6 +6,7 @@
  * profiles. The Overview and an empty space share it.
  */
 import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
+import { personalArea, spaceArea } from '../areas/area.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { LEVEL_WHO, levelOf } from '../scopes/level.ts';
@@ -78,9 +79,10 @@ function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], shown?: string): 
   return { axis, name: s.name, above: s.above.map((a) => a.name), fields: s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => ({ title: fieldTitle(f.field), value: f.value, ...(f.from ? { from: f.from } : {}) })) };
 }
 
-/** The line under a space's title: where it sits, or what a restricted area keeps. */
+/** The line under a space's title: where it sits, or who reads an area. */
 function whereOf(ws: AccessibleWorkspace, scope: WorkspaceScope | undefined, program: WorkspaceScope | undefined): string {
-  if (ws.kind === 'area') return 'Only you and your own agents see this. Nothing in it leaves you.';
+  if (personalArea(ws)) return 'Only you and your own agents see this. Nothing in it leaves you.';
+  if (ws.kind === 'area') return 'Only the people this area clears see it. Nothing in it leaves the hub.';
   if (program) return `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}`;
   if (scope) return `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}`;
   return ws.kind === 'personal' ? 'Your own space' : '';
@@ -93,7 +95,7 @@ export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId
   const home = ws.kind === 'area' ? o.workspaces.find((w) => w.id === ws.area_of) : undefined;
   return {
     slug: ws.slug,
-    name: spaceName(ws, o.userId),
+    name: spaceArea(ws) && ws.area_name ? ws.area_name : spaceName(ws, o.userId),
     kind: ws.kind,
     author: ws.role === 'author',
     visiting: o.visiting,

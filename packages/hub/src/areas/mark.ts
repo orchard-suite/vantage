@@ -35,8 +35,8 @@ export function asCall<T>(name: string, fn: () => T): T {
 }
 
 /** Marks the run when what it opens to read is an area, keeping the first call that read it. */
-export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of'>): Promise<void> {
-  if (!ws.area_of || !marks(p)) return;
+export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of' | 'level'>): Promise<void> {
+  if (!ws.area_of || ws.level !== RESTRICTED || !marks(p)) return;
   await db.query('insert into run_marks (org_id, run, area_id, read) values ($1, $2, $3, $4) on conflict do nothing', [p.orgId, runOf(p), ws.id, calls.getStore() ?? null]);
 }
 
@@ -52,12 +52,12 @@ export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'l
   const first = areas[0];
   if (!first) return;
   const read = areas.map((a) => (a.read ? `${a.slug} (by ${a.read})` : a.slug)).join(', ');
-  throw forbidden(`this run read ${read}, a restricted area, so it writes only there: write it in ${first.slug}, or move a thing there (a move into a restricted space is still allowed). Nothing waits on the app: your person clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
+  throw forbidden(`this run read ${read}, a restricted area, so it writes only there: write it in ${first.slug}, or move a thing there (a move into a restricted space is still allowed). Nothing waits on the app: your person, or the area's steward, clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
 }
 
-/** Clears a run's mark from one area: its person only, in their own session, saying why. */
-export async function unmark(db: Db, log: Logger, p: Principal, area: Pick<WorkspaceRow, 'id' | 'slug' | 'area_of' | 'owner_user_id'>, why: string | undefined): Promise<string> {
-  if (!area.area_of || area.owner_user_id !== p.userId) throw forbidden(`${area.slug} is not your restricted area`);
+/** Clears a run's mark from one area: its person, or a space's area's steward, in their own session, saying why. */
+export async function unmark(db: Db, log: Logger, p: Principal, area: Pick<WorkspaceRow, 'id' | 'slug' | 'area_of' | 'owner_user_id' | 'steward_user_id'>, why: string | undefined): Promise<string> {
+  if (!area.area_of || (area.owner_user_id ?? area.steward_user_id) !== p.userId) throw forbidden(`${area.slug} is not your restricted area, nor an area you steward`);
   if (!inSession(p)) throw forbidden('a mark is cleared only in your own session, never by a background run');
   if (!why?.trim()) throw badRequest('say why the mark comes off (why): it is kept in the audit log');
   const gone = await db.query('delete from run_marks where org_id = $1 and run = $2 and area_id = $3 returning run', [p.orgId, runOf(p), area.id]);

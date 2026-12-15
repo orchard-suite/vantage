@@ -78,7 +78,7 @@ describe('the catalog push', () => {
   test('offers every kind under the vantage prefix and section, then pushes a snapshot under the organization with links between its things', async () => {
     const { t, ada, ws, org, net, sent, entities } = await seeded();
     // A restricted area is hidden by design, so it stays out; a standard's scope may hold a colon.
-    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of, area_name) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id, 'Restricted' from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
     const edition = (scope: string, builds_on: { scope: string; version: number }[]) => ({ scope, version: 1, state: 'published' as const, hash: scope, body: EMPTY_BODY, manifest: { scope, name: scope, kind: 'team', builds_on }, changes: [], problems: [], by: 'ada@example.com' });
     await writeEdition(t.ctx.db, ada.principal.orgId, edition('organization:acme', []));
     await writeEdition(t.ctx.db, ada.principal.orgId, edition('team:payments', [{ scope: 'organization:acme', version: 1 }]));
