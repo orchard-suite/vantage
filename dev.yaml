@@ -21,7 +21,7 @@ services:
         image: vantage
       manifests: &hub-manifests [deploy/dev/hub]
       needs:
-        - { kind: postgres, name: db }
+        - { kind: postgres, name: vantage }
         - { kind: object-store, name: files }
   bench:
     tier: cluster
@@ -32,7 +32,7 @@ services:
       manifests: &bench-manifests [deploy/dev/bench]
       depends_on: [hub]
       needs:
-        - { kind: postgres, name: db }
+        - { kind: postgres, name: vantage }
 
 profiles:
   cluster:
@@ -45,7 +45,9 @@ profiles:
     environment:
       kind: perf
       copies:
-        # The copy the estate's controller settings name `vantage`.
+        # The copy the estate's controller settings name `vantage`. A
+        # postgres-copy need takes the copy by its name, so every database
+        # need here is named `vantage`, and its variables start VANTAGE_.
         - { name: vantage, size: Standard_D4ds_v5 }
     services:
       hub:
@@ -54,7 +56,7 @@ profiles:
           build: *hub-build
           manifests: *hub-manifests
           needs:
-            - { kind: postgres-copy, name: db, database: vantage }
+            - { kind: postgres-copy, name: vantage, database: vantage }
             - { kind: object-store, name: files }
       bench:
         cluster:
@@ -62,4 +64,4 @@ profiles:
           manifests: *bench-manifests
           depends_on: [hub]
           needs:
-            - { kind: postgres-copy, name: db, database: vantage }
+            - { kind: postgres-copy, name: vantage, database: vantage }
