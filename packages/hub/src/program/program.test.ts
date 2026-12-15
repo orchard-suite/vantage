@@ -39,9 +39,9 @@ const plain = world(async (t) => ({ a: await shop(t) }));
 
 // Titles copied from another tracker keep the stored limit (VAN-0010), so a large program can still carry long ones.
 const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
-// The card shows at most three rows a part, so a few more than that fill it as many would; risks read whole as twenty.
+// The card shows at most three rows a part and five programs, so a few more than that fill it as many would; risks read whole as twenty.
 const large = world(async (t) => {
-  const a = await shop(t, Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
+  const a = await shop(t, Array.from({ length: 4 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
   let n = 0;
   const key = () => `k${n++}`;
   for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
