@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.57.0](https://github.com/orchard-suite/vantage/compare/v6.56.1...v6.57.0) (2026-12-15)
+
+### Features
+
+* **vantage:** any item answers its path ([26eeb0e](https://github.com/orchard-suite/vantage/commit/26eeb0e8d3a842ca25b6471c8c22ce04333c99ac))
+
+### Bug Fixes
+
+* **vantage:** order a stream's parts by horizon ([173aaaf](https://github.com/orchard-suite/vantage/commit/173aaafc5c01f887e2624ac6871baa50e4797932))
+
 ## [6.56.1](https://github.com/orchard-suite/vantage/compare/v6.56.0...v6.56.1) (2026-12-15)
 
 ### Bug Fixes
