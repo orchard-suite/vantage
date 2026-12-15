@@ -30,7 +30,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', schedule: 'board', ranked: 'rows', timeline: 'timeline', list: 'list', board: 'board', table: 'table', tree: 'tree', picture: 'target', heat: 'grid' };
+const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', schedule: 'board', initiatives: 'rows', ranked: 'rows', timeline: 'timeline', list: 'list', board: 'board', table: 'table', tree: 'tree', picture: 'target', heat: 'grid' };
 
 /** The place a head stands on: a view of the rows, the lineup, analytics, or the lifecycle. */
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
@@ -62,8 +62,8 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
   return [{ label: kind ? kind.name : 'Work', href: viewHref(ws, kind?.address) }, { label: here }];
 }
 
-/** The views a roadmap kind draws (VAN-3125, VAN-3168): its Schedule, Ranked, and Timeline, and its items as a list and a table. No board, backlog, or tree. */
-const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'schedule', 'ranked', 'timeline', 'list', 'table'];
+/** The views a roadmap kind draws (VAN-3125, VAN-3168, VAN-3180): its Builders, Initiatives, and Timeline, and its items as a list and a table. No board, backlog, or tree. */
+const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'schedule', 'initiatives', 'timeline', 'list', 'table'];
 
 /**
  * The views a kind draws: a roadmap kind its three roadmap views, list,
@@ -74,5 +74,5 @@ const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'schedule', 'ranked', 'timeli
  */
 export function viewsOf(kind: { readonly definition: Pick<KindDef, 'base' | 'root'> } | undefined): readonly ViewId[] {
   if (kind && rootOf(kind.definition) === 'roadmap-item') return ROADMAP_VIEWS;
-  return VIEWS.filter((v) => v !== 'timeline' && v !== 'schedule' && (kind !== undefined || v !== 'ranked'));
+  return VIEWS.filter((v) => v !== 'timeline' && v !== 'schedule' && v !== 'initiatives' && (kind !== undefined || v !== 'ranked'));
 }

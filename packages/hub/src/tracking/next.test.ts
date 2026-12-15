@@ -1,6 +1,6 @@
 /** The one order (VAN-3164, VAN-3165, VAN-5055): every reader that names a next item names the same one, for a stream and for a program. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -21,20 +21,13 @@ import { aheadLines } from './order-check.ts';
 import { deskParts } from '../desk/read.ts';
 import type { EventData } from './state.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const PLAN = `title: Shop roadmap
 kind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item, parts: [PLAN] }
 views: []
 `;
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
@@ -46,6 +39,14 @@ async function world() {
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   await beat(t.ctx, session, undefined, SEAT);
+  return { ada, own: { id: own.id, slug: own.slug }, agent: agent.id };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { ada, own, agent } = t.made;
+  const p = ada.principal;
+  const session: Principal = { ...p, agent: { id: agent, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   let n = 0;
   /** A roadmap item in the program, last in its place, under an outcome when one is named. */
   const plan = async (title: string, opts: { parent?: string; horizon?: string } = {}): Promise<string> =>
@@ -75,7 +76,7 @@ async function world() {
 
 describe('the one order', () => {
   test('initiatives go horizon first, then place; parts go by horizon, then place; an item with open parts is never next, its first open part is', async () => {
-    const w = await world();
+    const w = await seeded();
     const later = await w.plan('Retire the old API', { horizon: 'later' });
     await w.plan('Remove the old routes', { parent: later });
     const now = await w.plan('Prices answer from a cache', { horizon: 'now' });
@@ -93,7 +94,7 @@ describe('the one order', () => {
   });
 
   test('an item held, blocked, or past its initiative\'s limit is skipped, and the answer says why', async () => {
-    const w = await world();
+    const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const held = await w.plan('Cache the price list', { parent: outcome });
     const blocked = await w.plan('Read prices through the cache', { parent: outcome });
@@ -111,7 +112,7 @@ describe('the one order', () => {
   });
 
   test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each', async () => {
-    const w = await world();
+    const w = await seeded();
     const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const list = await w.plan('Cache the price list', { parent: cache });
     const read = await w.plan('Read prices through the cache', { parent: cache });
@@ -161,7 +162,7 @@ describe('the one order', () => {
   });
 
   test('the queue gives a program\'s items in its order, not oldest first', async () => {
-    const w = await world();
+    const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const old = await w.plan('Cache the price list', { parent: outcome });
     const newer = await w.plan('Read prices through the cache', { parent: outcome });
@@ -173,7 +174,7 @@ describe('the one order', () => {
   });
 
   test('a move on the roadmap steers an order: B moved ahead of A starts first once the goal at work ships (VAN-5055)', async () => {
-    const w = await world();
+    const w = await seeded();
     const work = await w.plan('Cache the price list');
     const a = await w.plan('Read prices through the cache');
     const b = await w.plan('Show prices on the board');
@@ -188,7 +189,7 @@ describe('the one order', () => {
     expect(told.at(-1)).not.toContain(`${a} (Read prices through the cache) is next`);
   });
   test('open work no stream reaches shows in the program\'s next part, and an order that closes names it with the roadmap\'s next goal (VAN-5041)', async () => {
-    const w = await world();
+    const w = await seeded();
     const goal = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me', scope: 'shop' }, 'goal')).key;
     const loose = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Try the board on two phones', owner: 'me', scope: 'shop' }, 'loose')).key;
     const next = await w.plan('Show prices on the board', { horizon: 'now' });

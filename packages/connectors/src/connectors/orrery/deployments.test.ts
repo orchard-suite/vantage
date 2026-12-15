@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { orreryConnector, OrreryConfigSchema } from './orrery.ts';
@@ -21,8 +21,9 @@ const deployments = page([
 
 const apps = page([{ blueprint: 'argocd_app', key: 'home/argocd/shop', title: 'shop', state: 'active', fields: { repo_url: 'https://github.com/acme/shop.git' }, relations: { environment: [{ blueprint: 'sw_environment', key: 'production' }] } }]);
 
-describe('orrery deployments (VAN-3059)', () => {
-  test('a repository is named host/owner/name from a key or a URL', () => {
+test('Orrery deployments that ended in the window are read with repository, environment, commit, and time, and none without the config', async () => {
+  // a repository is named host/owner/name from a key or a URL
+  {
     const hosts = { github: 'github.com', gitlab: 'gitlab.com' };
     expect(repositoryFromKey('github/acme/shop', hosts)).toBe('github.com/acme/shop');
     expect(repositoryFromKey('gitlab/acme/platform/relay', hosts)).toBe('gitlab.com/acme/platform/relay');
@@ -31,9 +32,9 @@ describe('orrery deployments (VAN-3059)', () => {
     expect(repositoryOf('https://github.com/acme/shop.git')).toBe('github.com/acme/shop');
     expect(repositoryOf('git@gitlab.com:acme/platform/relay.git')).toBe('gitlab.com/acme/platform/relay');
     expect(repositoryOf('not a url')).toBeUndefined();
-  });
-
-  test('reads the deployments that ended in the window, succeeded or failed, each with its repository, environment, commit, and time, before any blueprint', async () => {
+  }
+  // reads the deployments that ended in the window, succeeded or failed, each with its repository, environment, commit, and time, before any blueprint
+  {
     const f = fixtureFetch('', [
       { match: '/v1/whoami', json: { web: 'https://catalog.example.com/' } },
       { match: 'blueprint=sw_deployment', json: deployments },
@@ -54,12 +55,13 @@ describe('orrery deployments (VAN-3059)', () => {
     const asked = new URL(f.calls.find((c) => c.url.includes('blueprint=sw_deployment'))!.url);
     expect(JSON.parse(asked.searchParams.get('filter')!)).toEqual({ and: [{ field: 'status', op: 'in', value: ['succeeded', 'failed'] }, { field: 'deployed_at', op: 'within', value: '14d' }] });
     expect(ctx.log.records.some((r) => r.message === 'orrery deployments read' && (r.fields as { skipped: number }).skipped === 1)).toBe(true);
-  });
-
-  test('a config without deployments reads none', async () => {
+  }
+  // a config without deployments reads none
+  {
     const f = fixtureFetch('', [{ match: '/v1/whoami', json: { web: 'https://catalog.example.com/' } }]);
     const config = OrreryConfigSchema.parse({ url: 'https://catalog.example.test', token: 'T', blueprints: [], alerts: false });
     expect(await drain(orreryConnector.discover(fixtureContext(config, f.fetch, { T: 'tok' })))).toEqual([]);
     expect(f.calls.some((c) => c.url.includes('sw_deployment'))).toBe(false);
-  });
+  }
 });
+

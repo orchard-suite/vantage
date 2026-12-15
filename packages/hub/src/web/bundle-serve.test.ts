@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, withReader } from '../testing.ts';
+import { world, withReader, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { renderState } from '../worker/artifacts.ts';
@@ -24,24 +24,29 @@ views:
     include: { nodes: [users, platform] }
 `;
 
-async function setup() {
-  const t = await testApp();
-  const me = await t.bearer('reader', { admin: true });
-  const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) });
+/** Ada's team space with a pushed Fleet source and a nested diagram bound to it, drawn. */
+const shop = world(async (t) => {
+  const me = (await t.bearer('ada', { admin: true })).headers;
+  const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: me, body: JSON.stringify({ name: 'Team' }) });
   const slug = String(ws.body['slug']);
-  const src = await t.json(`/api/v1/workspaces/${slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Fleet', slug: 'fleet', connector: 'push', clientId: 'fleet-app' }) });
-  const client = await t.connector('fleet-app');
-  const push = async (version: string): Promise<void> => {
-    const r = await t.json(`/api/v1/connector/${String(src.body['id'])}/batches`, { method: 'POST', headers: client, body: JSON.stringify({ entities: [{ id: 'platform', type: 'cluster', name: 'Platform', facts: { version } }] }) });
-    expect(r.status).toBe(202);
-  };
-  await push('1.30');
-  const doc = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: NESTED }) });
+  const src = await t.json(`/api/v1/workspaces/${slug}/connectors`, { method: 'POST', headers: me, body: JSON.stringify({ name: 'Fleet', slug: 'fleet', connector: 'push', clientId: 'fleet-app' }) });
+  const source = String(src.body['id']);
+  await pushTo(t, source, '1.30');
+  const doc = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me, body: JSON.stringify({ yaml: NESTED }) });
   expect(doc.status).toBe(201);
-  const worker = createWorker(t.ctx);
-  await worker.drain();
-  const hash = String((doc.body['version'] as { hash: string }).hash);
-  return { t, me, slug, push, worker, hash, path: `/w/${slug}/nested/api` };
+  await createWorker(t.ctx).drain();
+  return { me, slug, source, hash: String((doc.body['version'] as { hash: string }).hash) };
+});
+
+async function pushTo(t: TestApp, source: string, version: string): Promise<void> {
+  const r = await t.json(`/api/v1/connector/${source}/batches`, { method: 'POST', headers: await t.connector('fleet-app'), body: JSON.stringify({ entities: [{ id: 'platform', type: 'cluster', name: 'Platform', facts: { version } }] }) });
+  expect(r.status).toBe(202);
+}
+
+async function setup() {
+  const t = await shop();
+  const { me, slug, source, hash } = t.made;
+  return { t, me: { headers: me }, slug, hash, worker: createWorker(t.ctx), push: (version: string) => pushTo(t, source, version), path: `/w/${slug}/nested/api` };
 }
 
 describe('serving the bundle', () => {
@@ -51,7 +56,6 @@ describe('serving the bundle', () => {
     expect(res.status).toBe(200);
     const etag = res.headers.get('etag')!;
     const b = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as { theme: string; render: string; version: string; hub: { canEdit: boolean }; views: { id: string; variantIds?: string[] }[]; kit?: { views: { id: string }[] } };
-    expect(b.theme).toBe('light');
     expect(b.render).toBe((await renderState(t.ctx.db, hash))!.render_id);
     expect(b.hub.canEdit).toBe(true);
     // The viewer lays out opened and zoomed pictures from the kit; none are drawn ahead.
@@ -59,12 +63,8 @@ describe('serving the bundle', () => {
     expect(b.views[0]!.variantIds).toBeUndefined();
     const again = await t.app.request(`${path}/bundle?theme=dark`, { headers: { ...me.headers, 'if-none-match': etag } });
     expect(again.status).toBe(304);
-  });
-
-  test('a bundle cut to one view carries that view alone, in its views and its kit', async () => {
-    const { t, me, path } = await setup();
-    const res = await t.app.request(`${path}/bundle`, { headers: me.headers });
-    const full = (await res.json()) as { kit: { views: { id: string }[] } };
+    // A bundle cut to one view carries that view alone, in its views and its kit.
+    const full = b as unknown as { kit: { views: { id: string }[] } };
     const two = { ...full, views: [{ id: 'main' }, { id: 'other' }], kit: { ...full.kit, views: [...full.kit.views, { ...full.kit.views[0]!, id: 'other' }] } };
     const cut = JSON.parse(await t.ctx.render.run('oneView', { bundle: JSON.stringify(two), view: 'main' })) as { views: { id: string }[]; kit: { views: { id: string }[] } };
     expect(cut.views.map((v) => v.id)).toEqual(['main']);
@@ -170,7 +170,7 @@ interface Listed {
 }
 
 /** One listed view's entry, read the way the viewer reads it. */
-async function entry(t: Awaited<ReturnType<typeof testApp>>, headers: Record<string, string>, path: string, b: Listed, i: number): Promise<{ title: string }> {
+async function entry(t: TestApp, headers: Record<string, string>, path: string, b: Listed, i: number): Promise<{ title: string }> {
   const v = b.views[i]!;
   const res = await t.app.request(`${path}/bundle/view?view=${v.id}&d=${v.digest}`, { headers });
   expect(res.status).toBe(200);

@@ -18,6 +18,8 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { ActButton } from './item-runs.tsx';
 import { Time } from '../kit/time.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
+import { whoName } from '../lib/people.ts';
 
 type Of<K extends keyof ItemModel> = NonNullable<ItemModel[K]>;
 
@@ -345,7 +347,7 @@ export function Parts({ k, p, author }: { readonly k: string; readonly p: Of<'pa
               </a>
               <span className="t">{x.title}</span>
               <span className="m">{x.state}</span>
-              <span className="m">{x.owner}</span>
+              <span className="m">{whoName(toWho(x.owner))}</span>
               <span className={x.setsDate ? 'm sets' : 'm'} {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
                 {x.when}
                 {x.setsDate ? ' · sets the date' : ''}

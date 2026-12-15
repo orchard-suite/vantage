@@ -1,12 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { RUN_HEADER } from '@vantage/mcp';
-import { testApp, testUser } from '../testing.ts';
+import { testUser, world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { EMPTY_REVISION, JOURNAL_DAY_MAX, dayText, dayVersions, journalDays, journalRevision, rollbackDay, writeDay } from './store.ts';
 
 const DAY = '2026-11-30';
+
+/** Ada with her own workspace, its journal empty. */
+const ada = world(async (t) => {
+  await t.bearer('ada');
+  return {};
+});
 const rev = (text: string): string => /revision ([0-9a-f]{12})/.exec(text)![1]!;
 
 describe('the journal store', () => {
@@ -16,7 +22,7 @@ describe('the journal store', () => {
   });
 
   test('every write is a version with its writer, and a rollback is a new version', async () => {
-    const t = await testApp();
+    const t = await ada();
     const { principal: p } = await testUser(t.ctx, 'ada');
     const ws = await workspaceAt(t.ctx, p, '~', 'author');
     const one = await writeDay(t.ctx, p, ws, DAY, '# One\n', { revision: undefined, surface: 'browser' });
@@ -41,13 +47,12 @@ describe('the journal store', () => {
     await writeDay(t.ctx, p, ws, '2026-11-29', 'other', { revision: undefined, surface: 'browser' });
     expect((await dayVersions(t.ctx, ws.id, DAY)).length).toBe(3);
     expect((await journalDays(t.ctx, ws.id, { from: '2026-11-30' })).map((d) => d.day)).toEqual([DAY]);
-    await t.ctx.db.close();
   });
 });
 
 describe('the journal through the five verbs', () => {
   test('reads, writes, outlines, patches, and refuses a write against a moved day', async () => {
-    const t = await testApp();
+    const t = await ada();
     const me = await t.bearer('ada');
     const a = await agent(t, { ...me.headers, [RUN_HEADER]: 'run-a' });
     const b = await agent(t, { ...me.headers, [RUN_HEADER]: 'run-b' });
@@ -78,11 +83,10 @@ describe('the journal through the five verbs', () => {
     expect(await a.call('vantage_outline', { address: `~/journal/${DAY}` })).toContain('3 versions');
     expect(await a.call('vantage_find', { query: 'b added', in: '~/journal' })).toContain(`${ws}/journal/${DAY}:3:`);
     expect((await a.attempt('vantage_read', { addresses: ['~/journal/2026-02-30'] })).text).toContain('not a day');
-    await t.ctx.db.close();
   });
 
   test('a day up to 256 KB saves, a larger one is refused with its size, and a 170 KB day pages', async () => {
-    const t = await testApp();
+    const t = await ada();
     const me = await t.bearer('ada');
     const a = await agent(t, me.headers);
     const line = `${'x'.repeat(99)}\n`;
@@ -104,11 +108,10 @@ describe('the journal through the five verbs', () => {
     // A change to one line of it sends only that line.
     expect(await a.call('vantage_patch', { edits: [{ address: '~/journal/2026-11-03#L1500-1500', old: 'line 1500 ', new: 'line 1500 (fixed) ' }] })).toContain('saved');
     expect(await a.call('vantage_read', { addresses: ['~/journal/2026-11-03#L1500-1500'] })).toContain('line 1500 (fixed)');
-    await t.ctx.db.close();
   });
 
   test('the outline pages by date range and names the call for older days', async () => {
-    const t = await testApp();
+    const t = await ada();
     const { principal: p } = await testUser(t.ctx, 'ada');
     const ws = await workspaceAt(t.ctx, p, '~', 'author');
     for (let i = 0; i < 130; i++) await writeDay(t.ctx, p, ws, new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10), `day ${i}`, { revision: undefined, surface: 'browser' });
@@ -120,11 +123,10 @@ describe('the journal through the five verbs', () => {
     expect(more).toBe(`${ws.slug}/journal#..2026-01-10`);
     expect((await a.call('vantage_outline', { address: more })).split('\n').filter((l) => l.includes('/journal/2026-')).length).toBe(10);
     expect(await a.call('vantage_outline', { address: '~/journal#2026-02' })).toContain('28 days written in #2026-02');
-    await t.ctx.db.close();
   });
 
   test('ops pages live in the ops document at the contract paths, nested ones too', async () => {
-    const t = await testApp();
+    const t = await ada();
     const me = await t.bearer('ada');
     const a = await agent(t, me.headers);
     const saved = await a.call('vantage_write', { writes: [{ address: '~/ops/follow-ups.md', text: '# Follow-ups\n' }, { address: '~/ops/projects/alpha/notes.md', text: '# Alpha\n' }] });
@@ -134,11 +136,10 @@ describe('the journal through the five verbs', () => {
     expect(outline).toContain('/ops/follow-ups.md');
     expect(outline).toContain('/ops/projects/alpha/notes.md');
     expect((await a.attempt('vantage_write', { writes: [{ address: '~/ops/journal/2026-11/2026-11-30.md', text: 'x' }] })).text).toContain('journal');
-    await t.ctx.db.close();
   });
 
   test('a team space keeps no journal until its owner turns one on, and nobody writes it until its owner lets them', async () => {
-    const t = await testApp();
+    const t = await ada();
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });
     const a = await agent(t, me.headers);
@@ -147,6 +148,5 @@ describe('the journal through the five verbs', () => {
     expect(await a.call('vantage_read', { addresses: [`team/journal/${DAY}`] })).toContain(`version ${EMPTY_REVISION}`);
     expect(await a.call('vantage_outline', { address: 'team' })).toContain('team/journal  the journal');
     expect((await a.attempt('vantage_write', { writes: [{ address: `team/journal/${DAY}`, text: 'x' }] })).text).toContain('journal: member writers');
-    await t.ctx.db.close();
   });
 });

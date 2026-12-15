@@ -1,6 +1,6 @@
 /** A glossary: terms at a scope, read up the tree nearest first, linked, guarded by their steward, and offered to the catalog (VAN-3099). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
 import { chainOf, termScope } from './reach.ts';
@@ -58,33 +58,38 @@ Steward: bob@example.com
 It covers benefits.
 `;
 
+/** The scope tree, and Bob's Words and Estimating spaces, each with its glossary. */
+const glossaries = world(async (t) => {
+  const admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
+  const bob = await agent(t, (await t.bearer('bob')).headers);
+  for (const name of ['Words', 'Estimating']) await bob.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
+  await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  await bob.call('vantage_write', {
+    writes: [
+      { address: 'words/glossary', text: glossaryYaml('Acme Words') },
+      { address: 'words/glossary/pages/words.md', text: ACME },
+    ],
+  });
+  await bob.call('vantage_write', {
+    writes: [
+      { address: 'estimating/glossary', text: glossaryYaml('Estimating Words') },
+      { address: 'estimating/glossary/pages/words.md', text: ESTIMATING },
+    ],
+  });
+  return {};
+});
+
+/** The tests share one hub, in order: the catalog reads what the steward's patch wrote. */
 describe('a glossary at a scope', () => {
   let t: TestApp;
   let admin: Agent;
   let bob: Agent;
   let bobHeaders: Record<string, string>;
   beforeAll(async () => {
-    t = await testApp();
+    t = await glossaries();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bobHeaders = (await t.bearer('bob')).headers;
     bob = await agent(t, bobHeaders);
-    for (const name of ['Words', 'Estimating']) await bob.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
-    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
-    await bob.call('vantage_write', {
-      writes: [
-        { address: 'words/glossary', text: glossaryYaml('Acme Words') },
-        { address: 'words/glossary/pages/words.md', text: ACME },
-      ],
-    });
-    await bob.call('vantage_write', {
-      writes: [
-        { address: 'estimating/glossary', text: glossaryYaml('Estimating Words') },
-        { address: 'estimating/glossary/pages/words.md', text: ESTIMATING },
-      ],
-    });
-  });
-  afterAll(async () => {
-    await t.ctx.db.close();
   });
 
   test('the outline lists the terms that reach a space, nearest scope first', async () => {
@@ -104,9 +109,7 @@ describe('a glossary at a scope', () => {
     expect(wide).toContain('Any price above cost');
     expect(wide).not.toContain("The job's cost");
     expect(await bob.call('vantage_read', { addresses: ['glossary/words#nothing'] })).toContain('No term you may see answers to "nothing"');
-  });
-
-  test('find looks through the glossary as it reaches a space', async () => {
+    // Find looks through the glossary as it reaches a space.
     expect(await bob.call('vantage_find', { query: 'fixed markup', in: 'glossary/estimating' })).toContain('fixed markup');
   });
 
@@ -146,12 +149,10 @@ describe('the scopes that reach a space', () => {
     ['bids', { id: 'bids', name: 'Bids', kind: 'program', parent: 'acme' }],
   ]);
 
-  test('the space, its owner, its program, the owner above, the estate', () => {
+  test('the space, its owner, its program, the owner above, the estate; a glossary\'s mode picks its terms\' scope', () => {
     expect(chainOf({ slug: 'est', scope: 'estimating', program: 'bids' }, tree)).toEqual(['workspace:est', 'estimating', 'bids', 'acme', 'estate']);
     expect(chainOf({ slug: 'loose', scope: null, program: null }, tree)).toEqual(['workspace:loose', 'estate']);
-  });
-
-  test("a glossary's mode picks its terms' scope", () => {
+    // A glossary's mode picks its terms' scope.
     const ws = { slug: 'est', scope: 'estimating', program: 'bids' };
     expect(termScope('owner', ws)).toBe('estimating');
     expect(termScope('program', ws)).toBe('bids');

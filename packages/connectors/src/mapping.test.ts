@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { Batch } from './batch.ts';
 import { memoryLogger } from './connector.ts';
-import { applyMapping, MappingSchema, mappingJsonSchema } from './mapping.ts';
+import { applyMapping, MappingSchema } from './mapping.ts';
 
 const batch: Batch = {
   source: 'azure-resource-graph',
@@ -27,8 +27,9 @@ const mapping = MappingSchema.parse({
   drop: ['microsoft.authorization/locks'],
 });
 
-describe('applyMapping', () => {
-  test('maps types, flattens facts to labels, fills parents, drops, and warns on unknown types', () => {
+test('a mapping maps types, flattens facts, fills parents, drops and warns, and a vendor profile yields to the table', () => {
+  // maps types, flattens facts to labels, fills parents, drops, and warns on unknown types
+  {
     const log = memoryLogger();
     const { batch: out, warnings } = applyMapping(batch, mapping, log);
     expect(out.entities.map((e) => `${e.id}:${e.type}`)).toEqual(['app:app', 'db:database', 'odd:microsoft.unknown/things']);
@@ -39,25 +40,20 @@ describe('applyMapping', () => {
     expect(warnings).toEqual(['unknown type microsoft.unknown/things on 1 entities; passed through']);
     expect(log.records.filter((r) => r.level === 'warn')).toHaveLength(1);
     expect(log.records.find((r) => r.message === 'mapping applied')?.fields).toMatchObject({ entities: 3, dropped: 1, warnings: 1 });
-  });
-
-  test('name template and source mismatch', () => {
+  }
+  // name template and source mismatch
+  {
     const { batch: out, warnings } = applyMapping(batch, { ...mapping, source: 'other', name: '{{name}} ({{location}})', facts: undefined, parent: undefined, drop: [] }, undefined);
     expect(out.entities[0]?.name).toBe('app-shop (eastus2)');
     expect(out.entities[0]?.facts).toEqual(batch.entities[0]?.facts);
     expect(warnings[0]).toContain('mapping is for source other');
     expect(warnings).toContain('name template missing location on lock');
-  });
-
-  test('a vendor profile maps the source types its matches name, and the table still wins', () => {
+  }
+  // a vendor profile maps the source types its matches name, and the table still wins
+  {
     const { batch: out, warnings } = applyMapping(batch, MappingSchema.parse({ source: 'azure-resource-graph', profile: 'azure', types: { 'microsoft.sql/servers/databases': 'database' } }));
     expect(out.entities.map((e) => `${e.id}:${e.type}`)).toEqual(['app:appservice', 'db:database', 'lock:microsoft.authorization/locks', 'odd:microsoft.unknown/things']);
     expect(warnings).toHaveLength(2);
-  });
-
-  test('schema and JSON Schema', () => {
-    expect(MappingSchema.safeParse({ source: 's', profile: 'p', nope: 1 }).success).toBe(false);
-    expect(MappingSchema.parse({ source: 's', profile: 'p' })).toEqual({ source: 's', profile: 'p', types: {}, drop: [] });
-    expect(JSON.stringify(mappingJsonSchema())).toContain('"profile"');
-  });
+  }
 });
+

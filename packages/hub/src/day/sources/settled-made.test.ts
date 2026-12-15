@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../../testing.ts';
+import { bare } from '../../testing.ts';
 import { windowOf } from '../read.ts';
 import { settledSource } from './settled.ts';
 import { journalMarks, madeSource } from './made.ts';
@@ -13,7 +13,7 @@ const none = { reads: () => undefined };
 
 describe('the settled and made sources', () => {
   test('a question the person answered spans from when it was asked of them to their answer', async () => {
-    const t = await testApp();
+    const t = await bare();
     const ada = await t.bearer('ada');
     const bob = await t.bearer('bob');
     const call = async (headers: Record<string, string>, method: string, path: string, body?: unknown): Promise<void> => {

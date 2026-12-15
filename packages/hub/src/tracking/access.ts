@@ -52,7 +52,7 @@ export interface Reach {
   /**
    * For a Platform admin or org reader: the reach of a person without it, which a read that blends
    * many workspaces uses (VAN-3132). Estate reach opens a place the read names, and never fills
-   * a person's own work, Map, Desk, or Floor with every workspace there is.
+   * a person's own work, Orchestrate, Desk, or Floor with every workspace there is.
    */
   readonly own?: Reach;
 }

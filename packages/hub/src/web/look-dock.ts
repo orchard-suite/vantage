@@ -9,8 +9,8 @@
  * any width.
  */
 export const DOCK_CSS = `
-.shell.dock-open{grid-template-columns:56px minmax(0,1fr) 400px}
-.shell.dock-open.panel-open{grid-template-columns:56px 256px minmax(0,1fr) 400px}
+.shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr) 400px}
+.shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr) 400px}
 .sdock{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
 .sdock-head{display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line)}
 .sdock-face{display:inline-grid;place-items:center;flex:none}
@@ -43,10 +43,10 @@ export const DOCK_CSS = `
 .rb[aria-pressed=true] .ri{background:var(--press)}
 @media (prefers-reduced-motion:reduce){.sface .sf-plant,.sface .sf-l,.sface .sf-r,.sface .sf-bud{transition:none}}
 body:has(.v-present) .sdock{display:none}
-body:has(.v-present) .shell.dock-open{grid-template-columns:56px minmax(0,1fr)}
-body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:56px 256px minmax(0,1fr)}
+body:has(.v-present) .shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr)}
+body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr)}
 @media (max-width:1100px){
-.shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:56px minmax(0,1fr)}
+.shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
 .sdock{position:fixed;right:0;top:0;bottom:0;width:min(400px,100vw);height:auto;box-shadow:var(--shadow3);z-index:46}
 }
 @media (max-width:640px){

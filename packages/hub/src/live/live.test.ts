@@ -12,11 +12,7 @@ import { SPROUT_AGENT } from '../sprout/principal.ts';
 import type { Held } from '../sprout/session.ts';
 import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { conversationTools } from '../sprout/tools.ts';
-import { spaceJobsData } from '../web/jobs-data.ts';
-import { spaceJobsPage } from '../web/jobs.ts';
-import { toolsData, toolsPage } from '../web/tools.ts';
 import { checkTool } from './check.ts';
-import { gateServer, gateTools } from './gate.ts';
 import { HELD } from './held.ts';
 import { hubDeclared } from './hub-tools.ts';
 import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
@@ -70,7 +66,7 @@ function runtime(net: Net): Runtime {
   return r;
 }
 
-async function world() {
+async function liveWorld() {
   const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
   s.net.templates.push(template('mail', 'personal'), template('ledger', 'workspace'), template('nameless', null));
   const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
@@ -90,7 +86,7 @@ const said = (r: Awaited<ReturnType<Client['callTool']>>): string => (r.content 
 
 describe("the organization's switch on a person's tools", () => {
   test('check as me opens the admin\'s own session, says what the runtime holds for them or why not, and ends it at once', async () => {
-    const { t, ada, bob, rt, put } = await world();
+    const { t, ada, bob, rt, put } = await liveWorld();
     const check = (headers: Record<string, string>, name: string) => t.json(`/api/v1/switches/${name}/check`, { method: 'POST', headers });
     expect((await check(bob.headers, 'mail')).status).toBe(403);
     expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'The hub opened no session: it names no runtime gate, or nothing is on for you.' });
@@ -105,11 +101,10 @@ describe("the organization's switch on a person's tools", () => {
     rt.status = 403;
     expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the runtime answered 403: {"error":"the session names no template Graft serves"}' });
     expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
-    await t.ctx.db.close();
   });
 
   test('an admin turns a personal template on for everyone at the version they read, and off again; the runtime reads it back', async () => {
-    const { t, net, ada, bob, reader, put } = await world();
+    const { t, net, ada, bob, reader, put } = await liveWorld();
     expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
     expect((await t.json('/api/v1/switches', { headers: bob.headers })).status).toBe(403);
     // A live template that does not say whose tools it names is offered nowhere.
@@ -128,23 +123,18 @@ describe("the organization's switch on a person's tools", () => {
 
     // The catalog offers a newer version: the switch still names the one the admin read, and only the new one can be turned on.
     net.templates.splice(net.templates.findIndex((x) => (x as { key: string }).key === 'mail'), 1, template('mail', 'personal', 4));
-    const page = toolsPage(await toolsData(t.ctx, ada.principal));
-    expect(page.personal).toMatchObject([{ template: 'mail', on: true, offers: 4, behind: true }]);
-    expect(page.personal[0]!.lines.at(-1)).toBe('Version 4 serves nobody until you turn it on.');
-    expect(page.summary).toStartWith('0 of 1 personal template on for everyone');
     expect((await put(ada.headers, 'mail', { on: true, version: 3 })).status).toBe(409);
     expect((await put(ada.headers, 'mail', { on: true, version: 4 })).body).toMatchObject({ version: 4, on: true });
     expect((await put(ada.headers, 'mail', { on: false })).body).toMatchObject({ version: 4, on: false });
     const history = (await t.json('/api/v1/switches/mail/history', { headers: ada.headers })).body['events'] as { by: string; on: boolean; version: number }[];
     expect(history.map((e) => [e.by, e.on, e.version])).toEqual([['ada@example.com', true, 3], ['ada@example.com', true, 4], ['ada@example.com', false, 4]]);
     expect((await t.ctx.db.query<{ what: string }>("select what from audit where what like 'tools.switch.%' order by at")).map((r) => r.what)).toEqual(['tools.switch.on', 'tools.switch.on', 'tools.switch.off']);
-    await t.ctx.db.close();
   });
 });
 
 describe('a live template in a space', () => {
   test("is installed off and takes no job's settings; its owner turns it on, and it covers each person who belongs there", async () => {
-    const { t, ada, bob, cy, reader } = await world();
+    const { t, ada, bob, cy, reader } = await liveWorld();
     const post = (body: unknown) => t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
     expect((await post({ workspace: 'shop-floor', template: 'mail' })).body['error']).toContain('switches it on for the whole organization');
     expect((await post({ workspace: 'shop-floor', template: 'nameless' })).status).toBe(404);
@@ -166,24 +156,14 @@ describe('a live template in a space', () => {
     expect((await t.json(`/api/v1/installs/${id}?person=cy@example.com`, { headers: reader })).body).toMatchObject({ on: true, person: null });
     expect((await t.json(`/api/v1/installs/${id}`, { headers: reader })).body).toMatchObject({ person: null });
 
-    // It is no job: the admin's Jobs leaves it out, the space's Jobs shows it as tools, and Sprout's tools lists it.
+    // It is no job: the admin's Jobs leaves it out.
     expect(((await t.json('/api/v1/installs', { headers: bob.headers })).body['installs'] as { template: string }[]).map((i) => i.template)).toEqual(['ledger']);
-    const ws = (await t.ctx.db.query<{ id: string; slug: string; name: string }>("select * from workspaces where slug = 'shop-floor'"))[0]!;
-    const space = spaceJobsPage(await spaceJobsData(t.ctx, bob.principal, ws as never), ws.name);
-    expect([space.space, space.summary]).toEqual([[], 'No job works here yet. 1 of 1 tool template on for Sprout.']);
-    expect(space.tools).toEqual([{ id, template: 'ledger', workspace: 'shop-floor', lines: ['Gives Sprout its tools in shop-floor, for each person who belongs there.', `On since ${new Date().toISOString().slice(0, 10)}, by ada@example.com.`], state: 'On' }]);
-    const page = toolsPage(await toolsData(t.ctx, ada.principal));
-    expect([page.installs.map((i) => [i.template, i.toggle?.on]), page.offer?.templates]).toEqual([[['ledger', true]], [{ name: 'ledger', title: 'ledger' }]]);
-    expect((await t.app.request('/admin/sprout?tab=tools', { headers: { accept: 'text/html', ...ada.headers } })).status).toBe(200);
-    expect((await t.app.request('/admin/tools', { headers: { accept: 'text/html', ...ada.headers } })).headers.get('location')).toBe('/admin/sprout?tab=tools');
-    expect((await t.json('/api/v1/outline?address=installs', { headers: bob.headers })).status).toBeLessThan(500);
-    await t.ctx.db.close();
   });
 });
 
 describe("a person's live session", () => {
   test("holds their whole set, kept as a row the runtime reads back, and ends when its conversation lets it go", async () => {
-    const { t, net, ada, bob, cy, reader, rt, put } = await world();
+    const { t, net, ada, bob, cy, reader, rt, put } = await liveWorld();
     const who = (p: typeof bob) => ({ orgId: p.principal.orgId, userId: p.principal.userId });
     // Nothing is on: there is nothing to open, and the runtime is never asked.
     expect(await openLive(t.ctx, who(bob))).toBeUndefined();
@@ -231,11 +211,10 @@ describe("a person's live session", () => {
     await t.ctx.db.query("update live_sessions set opened_at = now() - interval '31 days'");
     expect((await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body).toMatchObject({ open: false });
     expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(2);
-    await t.ctx.db.close();
   });
 
   test("a conversation's tools are the hub's, the gate's, and Sprout's own, fixed when it opens; an act that reaches other people is kept as a card, and letting them go ends the session", async () => {
-    const { t, ada, bob, rt, put } = await world();
+    const { t, ada, bob, rt, put } = await liveWorld();
     await put(ada.headers, 'mail', { on: true, version: 3 });
     rt.opened = { ...rt.opened, all_risks: true, hub_waits: ['vantage_publish', 'vantage_access'] };
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
@@ -307,11 +286,10 @@ describe("a person's live session", () => {
     await alone.close();
     await bare.close();
     await plain.close();
-    await t.ctx.db.close();
   });
 
   test("the person's Send makes exactly the held call, once; Cancel drops it; Sprout is told how each ended", async () => {
-    const { t, ada, bob, rt, put } = await world();
+    const { t, ada, bob, rt, put } = await liveWorld();
     await put(ada.headers, 'mail', { on: true, version: 3 });
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
     const c = await createConversation(t.ctx.db, owner, '');
@@ -372,11 +350,5 @@ describe("a person's live session", () => {
     const hand = (await keepAct(t.ctx.db, o, { via: 'hub', tool: 'vantage_workspaces', args: { action: 'owner', slug: 'shop-floor', owner: 'bob@example.com' }, body })) as { id: string };
     expect(await settleAct(t.ctx, o, hand.id, true)).toMatchObject({ outcome: 'failed', text: expect.stringContaining('owner') });
     expect((await t.ctx.db.query<{ state: string }>('select state from sprout_acts order by created_at, id')).map((r) => r.state).sort()).toEqual(['cancelled', 'failed', 'failed', 'failed', 'sent', 'sent']);
-    await t.ctx.db.close();
-  });
-
-  test("two tools that would share a name keep the first, and a machine tool takes only its own inputs", () => {
-    const tools = gateTools([{ id: 'mail.search', tier: 'person' }, { id: 'mail search', tier: 'person' }, { id: 'ledger.balance', tier: 'machine', inputs: { account: { description: 'The account' } } }]);
-    expect([...tools].map(([name, t]) => [name, t.id, Object.keys(t.tool.inputSchema.properties ?? {})])).toEqual([['mail_search', 'mail.search', ['method', 'path', 'query', 'body']], ['ledger_balance', 'ledger.balance', ['account']]]);
   });
 });

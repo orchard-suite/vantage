@@ -23,7 +23,7 @@ import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
-import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun } from './schedule-plan.ts';
+import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
 import { START_IT, waitingOnMe } from './mine.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
@@ -47,6 +47,9 @@ const WORK_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', ''
 
 /** The time a size's likely and late finish take when nothing of it was measured. */
 const DRAWN_AT = { likely: 45, late: 90 } as const;
+
+/** The newest shipped parts an initiative's answer names. */
+const RECENT = 8;
 
 /** The most items a reader's gates name. */
 const MOVES_MAX = 30;
@@ -117,7 +120,7 @@ interface ItemRead {
 }
 
 /** The schedule of these places for one reader. */
-export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean }): Promise<ScheduleData> {
+export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean; readonly top?: string }): Promise<ScheduleData> {
   const now = Date.now();
   const reach = await reachOf(ctx, p);
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
@@ -154,6 +157,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     floorRuns(ctx, p, { since: today }),
     limitOf(ctx, p.orgId),
   ]);
+  const parts = await shippedUnder(ctx, items, visibleWhere(reach, 2), opts.top);
   const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const [order, handouts] = await Promise.all([
@@ -235,6 +239,8 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     return planProgram({
       program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
+      parts,
+      ...(opts.top ? { top: opts.top } : {}),
       runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.order !== undefined && planOrders.some((o) => o.key === r.order)) || planDone.some((d) => d.run === r.id)),
       orders: planOrders,
       done: planDone,
@@ -242,6 +248,43 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     });
   });
   return { now: new Date(now).toISOString(), programs, moves: await movesOf(ctx, p, programs, spaces, opts.person), times: timesLine(sized) };
+}
+
+/**
+ * What each initiative shipped (VAN-3180): every done part under its top
+ * item, at any depth, that the reader may see; how many, and the newest
+ * with the day each shipped. A top is an open item with open parts whose
+ * own parent is not open, and the item a run sheet asks for. `vis` is the
+ * reader's sight, its parameters from $2.
+ */
+async function shippedUnder(ctx: AppContext, items: readonly ItemRead[], vis: { readonly sql: string; readonly params: unknown[] }, top?: string): Promise<Map<string, PlanShipped>> {
+  const open = new Set(items.map((i) => i.id));
+  const parents = new Set(items.flatMap((i) => i.parent_id ?? []));
+  const tops = items.filter((i) => parents.has(i.id) && (i.key === top || !(i.parent_id && open.has(i.parent_id))));
+  if (!tops.length) return new Map();
+  const rows = await ctx.dbRead.query<{ top: string; key: string; title: string; workspace: string; at: Date; n: number; nth: number }>(
+    `with recursive under as (
+       select c.id, c.parent_id as top from items c where c.parent_id = any($1::text[])
+       union all
+       select c.id, u.top from under u join items c on c.parent_id = u.id
+     ), done as (
+       select u.top, i.key, i.title, w.slug as workspace, i.state_since as at,
+              count(*) over (partition by u.top)::int as n,
+              row_number() over (partition by u.top order by i.state_since desc) as nth
+         from under u join items i on i.id = u.id join workspaces w on w.id = i.workspace_id
+        where i.class = 'done' and ${vis.sql}
+     )
+     select * from done where nth <= ${RECENT}`,
+    [tops.map((t) => t.id), ...vis.params],
+  );
+  const keyOf = new Map(tops.map((t) => [t.id, t.key]));
+  const out = new Map<string, PlanShipped>();
+  for (const r of rows) {
+    const k = keyOf.get(r.top)!;
+    const had = out.get(k);
+    out.set(k, { shipped: r.n, recent: [...(had?.recent ?? []), { key: r.key, title: r.title, url: itemUrl(r.workspace, r.key), at: new Date(r.at).toISOString() }] });
+  }
+  return out;
 }
 
 /** What the reader does on a wait the hub found, from the moves it names. */

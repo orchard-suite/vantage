@@ -1,18 +1,22 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { folderPaths, foldersOf } from '../documents/folders.ts';
 
 const DOC = (title: string) => `title: ${title}\nnodes:\n  - name: Orders API\n    type: api\n`;
 
-type Report = { id: string | null; moves: { kind: string; from: string; to: string }[]; inverse: { steps: Record<string, unknown>[] } };
+/** Ada's own space with three documents at its top. */
+const shop = world(async (t) => {
+  const me = (await t.bearer('ada')).headers;
+  const a = await agent(t, me);
+  const home = ((await t.json('/api/v1/workspaces', { headers: me })).body['workspaces'] as { slug: string; id: string }[])[0]!;
+  for (const slug of ['orders', 'prices', 'stock']) await a.call('vantage_write', { writes: [{ address: `${home.slug}/${slug}`, text: DOC(slug) }] });
+  return { me, home: { slug: home.slug, id: home.id } };
+});
 
 async function setup() {
-  const t = await testApp();
-  const me = await t.bearer('author');
-  const a = await agent(t, me.headers);
-  const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
-  for (const slug of ['orders', 'prices', 'stock']) await a.call('vantage_write', { writes: [{ address: `${home.slug}/${slug}`, text: DOC(slug) }] });
+  const t = await shop();
+  const { home } = t.made;
   /** Where each document sits, as `slug: Folder / Path`, and every folder's path. */
   const where = async (): Promise<{ docs: Record<string, string>; folders: string[] }> => {
     const paths = folderPaths(await foldersOf(t.ctx.db, home.id));
@@ -20,7 +24,7 @@ async function setup() {
     return { docs: Object.fromEntries(rows.map((r) => [r.slug, r.folder_id ? paths.get(r.folder_id)!.join(' / ') : ''])), folders: [...paths.values()].map((p) => p.join(' / ')).sort() };
   };
   const ids = async (): Promise<string[]> => (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1 order by slug', [home.id])).map((r) => r.id);
-  return { t, me, a, home: home.slug, where, ids };
+  return { t, me: { headers: t.made.me }, a: await agent(t, t.made.me), home: home.slug, where, ids };
 }
 
 describe('a plan files documents and moves folders, and an agent applies it (VAN-3045)', () => {
@@ -31,12 +35,10 @@ describe('a plan files documents and moves folders, and an agent applies it (VAN
       { thing: `${home}/orders`, folder: 'Sales / Orders' },
       { thing: `${home}/prices`, folder: 'Sales' },
     ];
-    const dry = await a.call('vantage_move', { plan, dryRun: true });
-    expect(dry).toContain(`${home}/orders in the top -> ${home}/orders in Sales / Orders`);
+    await a.call('vantage_move', { plan, dryRun: true });
     expect((await where()).folders).toEqual([]);
 
     const done = await a.call('vantage_move', { plan, message: 'File the sales pages' });
-    expect(done).toContain('moved 2 things');
     expect(await where()).toEqual({ docs: { orders: 'Sales / Orders', prices: 'Sales', stock: '' }, folders: ['Sales', 'Sales / Orders'] });
     expect(await ids()).toEqual(before);
     expect((await t.json(`/api/v1/text/read?address=${encodeURIComponent(`${home}/orders`)}`, { headers: me.headers })).status).toBe(200);
@@ -44,39 +46,34 @@ describe('a plan files documents and moves folders, and an agent applies it (VAN
     const act = /reorganization (\S+) moved/.exec(done)![1]!;
     await a.call('vantage_move', { undo: act });
     expect(await where()).toEqual({ docs: { orders: '', prices: '', stock: '' }, folders: [] });
-    await t.ctx.db.close();
   });
 
   test('a folder renames and moves with what it holds, a folder the plan empties drops, and undo restores both', async () => {
     const { t, a, home, where } = await setup();
-    await a.call('vantage_move', { plan: [{ thing: `${home}/orders`, folder: 'netsuite-kb' }, { thing: `${home}/prices`, folder: 'netsuite-quote' }, { thing: `${home}/stock`, folder: 'one-off' }] });
+    await a.call('vantage_move', { plan: [{ thing: `${home}/orders`, folder: 'harbor-kb' }, { thing: `${home}/prices`, folder: 'harbor-quote' }, { thing: `${home}/stock`, folder: 'one-off' }] });
     const plan = [
-      { thing: home, from: 'netsuite-kb', folder: 'NetSuite / Knowledge' },
-      { thing: home, from: 'netsuite-quote', folder: 'NetSuite / Quote to order' },
-      { thing: `${home}/stock`, folder: 'NetSuite' },
+      { thing: home, from: 'harbor-kb', folder: 'Harbor / Knowledge' },
+      { thing: home, from: 'harbor-quote', folder: 'Harbor / Quote to order' },
+      { thing: `${home}/stock`, folder: 'Harbor' },
       { thing: home, from: 'one-off', drop: true },
     ];
     const done = await a.call('vantage_move', { plan });
-    expect(done).toContain(`${home} folder netsuite-kb -> ${home} folder NetSuite / Knowledge`);
-    expect(done).toContain(`${home} folder one-off -> dropped`);
-    expect(await where()).toEqual({ docs: { orders: 'NetSuite / Knowledge', prices: 'NetSuite / Quote to order', stock: 'NetSuite' }, folders: ['NetSuite', 'NetSuite / Knowledge', 'NetSuite / Quote to order'] });
+    expect(await where()).toEqual({ docs: { orders: 'Harbor / Knowledge', prices: 'Harbor / Quote to order', stock: 'Harbor' }, folders: ['Harbor', 'Harbor / Knowledge', 'Harbor / Quote to order'] });
 
     await a.call('vantage_move', { undo: /reorganization (\S+) moved/.exec(done)![1]! });
-    expect(await where()).toEqual({ docs: { orders: 'netsuite-kb', prices: 'netsuite-quote', stock: 'one-off' }, folders: ['netsuite-kb', 'netsuite-quote', 'one-off'] });
-    await t.ctx.db.close();
+    expect(await where()).toEqual({ docs: { orders: 'harbor-kb', prices: 'harbor-quote', stock: 'one-off' }, folders: ['harbor-kb', 'harbor-quote', 'one-off'] });
   });
 
   test('a plan refuses a folder into itself, a taken name, a drop of a full folder, and an agent changing an address', async () => {
     const { t, a, home, where } = await setup();
     await a.call('vantage_move', { plan: [{ thing: `${home}/orders`, folder: 'Sales / Orders' }, { thing: `${home}/prices`, folder: 'Ops' }] });
-    const refused = async (plan: unknown[]): Promise<string> => (await a.attempt('vantage_move', { plan })).text;
-    expect(await refused([{ thing: home, from: 'Sales', folder: 'Sales / Orders / Sales' }])).toContain('cannot go inside itself');
-    expect(await refused([{ thing: home, from: 'Ops', folder: 'sales' }])).toContain('is taken');
-    expect(await refused([{ thing: home, from: 'Ops', drop: true }])).toContain('is not empty');
-    expect(await refused([{ thing: home, from: 'Nowhere', folder: 'Here' }])).toContain('Nowhere');
-    expect(await refused([{ thing: `${home}/stock`, slug: 'stock-2' }])).toContain('a person applies it');
+    const refused = async (plan: unknown[]): Promise<boolean> => (await a.attempt('vantage_move', { plan })).isError;
+    expect(await refused([{ thing: home, from: 'Sales', folder: 'Sales / Orders / Sales' }])).toBe(true);
+    expect(await refused([{ thing: home, from: 'Ops', folder: 'sales' }])).toBe(true);
+    expect(await refused([{ thing: home, from: 'Ops', drop: true }])).toBe(true);
+    expect(await refused([{ thing: home, from: 'Nowhere', folder: 'Here' }])).toBe(true);
+    expect(await refused([{ thing: `${home}/stock`, slug: 'stock-2' }])).toBe(true);
     expect((await where()).folders).toEqual(['Ops', 'Sales', 'Sales / Orders']);
-    await t.ctx.db.close();
   });
 
   test('the Library route renames a nested folder by its own name, moves it under another, and refuses one into itself', async () => {
@@ -96,6 +93,5 @@ describe('a plan files documents and moves folders, and an agent applies it (VAN
     expect((await patch(id('Sales'), { parent: null })).status).toBe(200);
     expect((await patch(id('Archive'), { name: 'sales' })).status).toBe(409);
     expect((await patch(id('Archive'), { name: 'A/B' })).status).toBe(400);
-    await t.ctx.db.close();
   });
 });

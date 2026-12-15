@@ -1,10 +1,10 @@
 /**
- * The Map's pages (VAN-3126): a person's own map at /map, on the rail
- * beside the Desk, and a space's at /w/<space>/map, its Roadmap line in
- * the Spaces panel. Each switches between Mine (Ours for a space) and
- * Everything on one timeline; far out a lane is a program, and a lane
- * opens to its outcomes, an outcome to its path. The roadmap bundle reads
- * the map itself, so the page carries only where and how.
+ * Orchestrate (VAN-3126, VAN-3180): a person's own at /orchestrate, on the
+ * rail, and a space's at /w/<space>/orchestrate, its line in the Spaces
+ * panel. Each switches between Mine (Ours for a space) and Everything, and
+ * between Builders, Initiatives, and Timeline. The roadmap bundle reads the
+ * space's map itself, so the page carries only where and how. The old
+ * /map addresses open the same pages.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -27,17 +27,20 @@ export interface MapModel {
   readonly mount: RoadmapMount;
 }
 
-/** Where a map lives: the reader's own at /map, a space's under it. */
-export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode): string => `${ws ? `/w/${encodeURIComponent(ws.slug)}/map` : '/map'}${mode === 'everything' ? '?mode=everything' : ''}`;
+/** Where Orchestrate lives: the reader's own at /orchestrate, a space's under it. */
+export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode): string => `${ws ? `/w/${encodeURIComponent(ws.slug)}/orchestrate` : '/orchestrate'}${mode === 'everything' ? '?mode=everything' : ''}`;
+
+/** The page's title, on the rail and in a space. */
+export const ORCHESTRATE = 'Orchestrate';
 
 const ABOUT: Record<'person' | 'space', Record<MapPageMode, string>> = {
   person: {
-    mine: 'Who builds what for you now and next, a lane per builder under each program you own, hold, or asked for, and what waits on you. Ranked and Timeline sit beside it.',
-    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Ranked lists its work in order; Timeline puts its initiatives on one calendar.',
+    mine: 'Who builds what for you now and next, under each program you own, hold, or asked for, and what waits on you. Initiatives orders a whole initiative; Timeline puts them on one calendar.',
+    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Initiatives orders a whole initiative; Timeline puts them on one calendar.',
   },
   space: {
-    mine: "Who builds what for this space's people now and next, a lane per builder under each program. Ranked and Timeline sit beside it.",
-    everything: "Everything in this space's area: who builds what now and next. Ranked lists its work in order; Timeline puts its initiatives on one calendar.",
+    mine: "Who builds what for this space's people now and next, under each program. Initiatives orders a whole initiative; Timeline puts them on one calendar.",
+    everything: "Everything in this space's area: who builds what now and next. Initiatives orders a whole initiative; Timeline puts them on one calendar.",
   },
 };
 
@@ -62,29 +65,34 @@ const modeOf = (asked: string | undefined): MapPageMode => (asked === 'everythin
 export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  app.get('/map', async (c) => {
+  app.get('/orchestrate', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => isMine(w, p.userId));
-    if (!own) throw new HttpError(404, 'you have no personal space yet, so no map of your own');
+    if (!own) throw new HttpError(404, 'you have no personal space yet, so nothing of your own to orchestrate');
     const mode = modeOf(c.req.query('mode'));
-    return sendPage(ctx, c, { title: 'Map', place: { kind: 'map' }, crumbs: [{ label: 'Map' }], view: { kind: 'map', ...mapModel(own, true, mode, 'Your map') } });
+    return sendPage(ctx, c, { title: ORCHESTRATE, place: { kind: 'map' }, crumbs: [{ label: ORCHESTRATE }], view: { kind: 'map', ...mapModel(own, true, mode, ORCHESTRATE) } });
   });
 
-  app.get('/w/:workspace/map', async (c) => {
+  app.get('/w/:workspace/orchestrate', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === c.req.param('workspace'));
     if (!ws) throw new HttpError(404, `no space ${c.req.param('workspace')} that you may see`);
     const mode = modeOf(c.req.query('mode'));
-    // A person's own space has their own map, on the rail.
+    // A person's own space has their own, on the rail.
     if (isMine(ws, p.userId)) return c.redirect(mapHref(undefined, mode));
-    if (ws.kind === 'personal') throw new HttpError(404, "a person's map is their own");
-    if (ws.kind === 'area') throw new HttpError(404, 'an area has no map of its own; open its space');
+    if (ws.kind === 'personal') throw new HttpError(404, "a person's Orchestrate is their own");
+    if (ws.kind === 'area') throw new HttpError(404, 'an area has no Orchestrate of its own; open its space');
     const name = spaceName(ws, p.userId);
-    const crumbs = [{ label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'Roadmap' }];
-    return sendPage(ctx, c, { title: `${name} roadmap`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, `${name} roadmap`) } });
+    const crumbs = [{ label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: ORCHESTRATE }];
+    return sendPage(ctx, c, { title: `${ORCHESTRATE} · ${name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, ORCHESTRATE) } });
   });
+
+  // The old Map addresses open Orchestrate, keeping what they asked for.
+  const moved = (c: { req: { url: string } }, to: string): string => `${to}${new URL(c.req.url).search}`;
+  app.get('/map', (c) => c.redirect(moved(c, '/orchestrate'), 301));
+  app.get('/w/:workspace/map', (c) => c.redirect(moved(c, `/w/${encodeURIComponent(c.req.param('workspace'))}/orchestrate`), 301));
 
   return app;
 }

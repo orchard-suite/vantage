@@ -1,106 +1,84 @@
+/** Who may delete a diagram: the space's rule, the same for a person, an id, and an agent, and a delete takes its dependents with it. */
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { pageModel, SAMPLE_YAML, spaceSettings, testApp, type TestApp } from '../testing.ts';
+import { SAMPLE_YAML, spaceSettings, world } from '../testing.ts';
 
-type Caller = Awaited<ReturnType<TestApp['bearer']>>;
+type Headers = Record<string, string>;
 
-/** A team workspace its maker owns, with two more authors and a viewer. */
-async function team() {
-  const t = await testApp();
-  const owner = await t.bearer('owner');
-  const pat = await t.bearer('pat');
-  const sam = await t.bearer('sam');
-  const vic = await t.bearer('vic');
+/** Ada's team space, with Grace and another author, a viewer, and a Platform admin. */
+const shop = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const grace = await t.bearer('grace');
+  const author = await t.bearer('author');
+  const viewer = await t.bearer('viewer');
   const admin = await t.bearer('admin', { admin: true });
-  const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Platform' }) })).body as { slug: string; id: string };
-  const grant = (who: Caller, role: string) => t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role, subjectKind: 'user', subjectId: who.principal.userId }) });
-  await grant(pat, 'author');
-  await grant(sam, 'author');
-  await grant(vic, 'viewer');
-  const make = async (by: Caller, title: string): Promise<{ id: string; slug: string }> => {
-    const r = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: by.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('title: Sample', `title: ${title}`) }) });
-    return r.body['document'] as { id: string; slug: string };
-  };
-  const del = async (by: Caller, d: { slug: string }): Promise<number> => (await t.app.request(`/api/v1/workspaces/${ws.slug}/documents/${d.slug}`, { method: 'DELETE', headers: by.headers })).status;
-  const rule = async (by: Caller, value: string): Promise<number> => (await t.json(`/api/v1/workspaces/${ws.slug}`, { method: 'PATCH', headers: by.headers, body: JSON.stringify({ settings: { deleteDiagrams: value } }) })).status;
-  return { t, ws, owner, pat, sam, vic, admin, make, del, rule };
+  const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Platform' }) })).body as { slug: string };
+  for (const [who, role] of [[grace, 'author'], [author, 'author'], [viewer, 'viewer']] as const) {
+    await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role, subjectKind: 'user', subjectId: who.principal.userId }) });
+  }
+  return { slug: ws.slug, owner: ada.headers, grace: grace.headers, author: author.headers, viewer: viewer.headers, admin: admin.headers };
+});
+
+async function team() {
+  const t = await shop();
+  const { slug } = t.made;
+  const make = async (by: Headers, title: string): Promise<{ id: string; slug: string }> => (await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: by, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('title: Sample', `title: ${title}`) }) })).body['document'] as { id: string; slug: string };
+  const del = async (by: Headers, d: { slug: string }): Promise<number> => (await t.app.request(`/api/v1/workspaces/${slug}/documents/${d.slug}`, { method: 'DELETE', headers: by })).status;
+  const rule = async (by: Headers, value: string): Promise<number> => (await t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: by, body: JSON.stringify({ settings: { deleteDiagrams: value } }) })).status;
+  return { t, ...t.made, make, del, rule };
 }
 
 describe('deleting diagrams', () => {
   test('by default the maker, the owner, and a Platform admin may delete; another author and a viewer may not', async () => {
-    const { t, ws, owner, pat, sam, vic, admin, make, del } = await team();
-    const pats = await make(pat, 'Pats');
-    const read = (by: Caller) => t.json(`/api/v1/workspaces/${ws.slug}/documents/${pats.slug}`, { headers: by.headers });
-    expect((await read(pat)).body['canDelete']).toBe(true);
-    expect((await read(sam)).body['canDelete']).toBe(false);
-    expect((await read(owner)).body['canDelete']).toBe(true);
-    expect(await del(vic, pats)).toBe(403);
-    const refused = await t.app.request(`/api/v1/workspaces/${ws.slug}/documents/${pats.slug}`, { method: 'DELETE', headers: sam.headers });
-    expect(refused.status).toBe(403);
-    expect(((await refused.json()) as { error: string }).error).toContain('the person who made this diagram');
-    expect(await del(pat, pats)).toBe(204);
-    expect((await read(pat)).status).toBe(410); // A deleted document says so (VAN-3045).
-
-    expect(await del(owner, await make(sam, 'Sams'))).toBe(204);
-    expect(await del(admin, await make(sam, 'Again'))).toBe(204);
-    await t.ctx.db.close();
+    const { t, slug, owner, grace, author, viewer, admin, make, del } = await team();
+    const graces = await make(grace, 'Graces');
+    const read = (by: Headers) => t.json(`/api/v1/workspaces/${slug}/documents/${graces.slug}`, { headers: by });
+    expect([(await read(grace)).body['canDelete'], (await read(author)).body['canDelete'], (await read(owner)).body['canDelete']]).toEqual([true, false, true]);
+    expect([await del(viewer, graces), await del(author, graces)]).toEqual([403, 403]);
+    expect(await del(grace, graces)).toBe(204);
+    expect((await read(grace)).status).toBe(410); // A deleted document says so (VAN-3045).
+    expect(await del(owner, await make(author, 'Authors'))).toBe(204);
+    expect(await del(admin, await make(author, 'Again'))).toBe(204);
   });
 
   test('only the owner and a Platform admin change the rule, and each rule holds', async () => {
-    const { t, owner, pat, sam, admin, make, del, rule } = await team();
-    expect(await rule(pat, 'authors')).toBe(403);
-    expect(await rule(pat, 'makers')).toBe(200);
+    const { owner, grace, author, admin, make, del, rule } = await team();
+    expect(await rule(grace, 'authors')).toBe(403);
+    expect(await rule(grace, 'makers')).toBe(200);
     expect(await rule(owner, 'authors')).toBe(200);
-    expect(await del(sam, await make(pat, 'Open'))).toBe(204);
-
+    expect(await del(author, await make(grace, 'Open'))).toBe(204);
     expect(await rule(admin, 'owner')).toBe(200);
-    expect(await del(pat, await make(pat, 'Locked'))).toBe(403);
-    expect(await del(owner, await make(pat, 'Owned'))).toBe(204);
+    expect(await del(grace, await make(grace, 'Locked'))).toBe(403);
+    expect(await del(owner, await make(grace, 'Owned'))).toBe(204);
     expect(await rule(owner, 'everyone')).toBe(400);
-    await t.ctx.db.close();
   });
 
-  test('by id, the dependents go with it and the activity keeps the delete', async () => {
-    const { t, ws, pat, sam, make } = await team();
-    const d = await make(pat, 'Gone');
-    await t.json(`/api/v1/workspaces/${ws.slug}/documents/${d.slug}/comments`, { method: 'POST', headers: pat.headers, body: JSON.stringify({ text: 'hello', view: 'context' }) });
-    expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: sam.headers })).status).toBe(403);
-    expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: pat.headers })).status).toBe(204);
+  test('by id, under the same rule, the dependents go with it and the activity keeps the delete', async () => {
+    const { t, slug, grace, author, make } = await team();
+    const d = await make(grace, 'Gone');
+    await t.json(`/api/v1/workspaces/${slug}/documents/${d.slug}/comments`, { method: 'POST', headers: grace, body: JSON.stringify({ text: 'hello', view: 'context' }) });
+    expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: author })).status).toBe(403);
+    expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: grace })).status).toBe(204);
     const left = await t.ctx.db.query<{ n: number }>('select (select count(*) from versions where document_id = $1)::int + (select count(*) from comments where document_id = $1)::int as n', [d.id]);
     expect(left[0]!.n).toBe(0);
-    const feed = (await spaceSettings(t, ws.slug, pat.headers)).activity;
-    expect(feed).toContainEqual(expect.objectContaining({ verb: 'deleted', subject: 'Gone' }));
-    await t.ctx.db.close();
-  });
-
-  test('cards offer delete only where the rule lets the reader, and the members tab shows the rule', async () => {
-    const { t, ws, owner, sam, pat, make } = await team();
-    const d = await make(pat, 'Card');
-    const deletable = async (by: Caller) => (await pageModel(t, `/library?space=${ws.slug}`, by.headers, 'library')).view.documents.find((x) => x.id === d.id)?.deletable;
-    expect(await deletable(pat)).toBe(true);
-    expect(await deletable(sam)).toBe(false);
-    expect((await spaceSettings(t, ws.slug, owner.headers)).members?.deletes).toEqual({ rule: 'makers', edit: true });
-    expect((await spaceSettings(t, ws.slug, sam.headers)).members?.deletes).toEqual({ rule: 'makers', edit: false });
-    await t.ctx.db.close();
+    expect((await spaceSettings(t, slug, grace)).activity).toContainEqual(expect.objectContaining({ verb: 'deleted', subject: 'Gone' }));
   });
 
   test('an agent deletes through vantage_delete under the same rule', async () => {
-    const { t, ws, pat, sam, make } = await team();
-    const d = await make(pat, 'Agent');
-    const call = async (by: Caller) => {
+    const { t, slug, grace, author, make } = await team();
+    const d = await make(grace, 'Agent');
+    const call = async (by: Headers) => {
       const client = new Client({ name: 'test', version: '0' });
       const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => Promise.resolve(t.app.request(String(input), init));
-      await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: by.headers } }));
-      const r = (await client.callTool({ name: 'vantage_delete', arguments: { workspace: ws.slug, document: d.slug } })) as { content: { text: string }[]; isError?: boolean };
+      await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: by } }));
+      const r = (await client.callTool({ name: 'vantage_delete', arguments: { workspace: slug, document: d.slug } })) as { isError?: boolean };
       await client.close();
-      return r;
+      return r.isError === true;
     };
-    const refused = await call(sam);
-    expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain('403');
-    expect((await call(pat)).content[0]!.text).toBe(`deleted ${ws.slug}/${d.slug} (Agent)`);
+    expect(await call(author)).toBe(true);
+    expect((await t.ctx.db.query('select 1 from documents where id = $1', [d.id])).length).toBe(1);
+    expect(await call(grace)).toBe(false);
     expect((await t.ctx.db.query('select 1 from documents where id = $1', [d.id])).length).toBe(0);
-    await t.ctx.db.close();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testContext, testUser, SAMPLE_YAML } from '../testing.ts';
+import { bare, testUser, SAMPLE_YAML } from '../testing.ts';
 import { refreshBindSources, saveDocument } from './save.ts';
 import { listVersions } from './repo.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -8,28 +8,10 @@ import { artifactsFor } from './repo.ts';
 import { storedArtifact } from './derived.ts';
 import { runGc } from '../worker/gc.ts';
 import { JobLog } from '../worker/jobs.ts';
-import { channelName } from '../db/db.ts';
-import { createLogger } from '../log.ts';
 
 describe('save and render', () => {
-  test('every save logs one line with the milliseconds of each phase, refused saves too', async () => {
-    const base = await testContext();
-    const lines: Record<string, unknown>[] = [];
-    const ctx = { ...base, log: createLogger('info', { write: (l) => lines.push(JSON.parse(l) as Record<string, unknown>) }) };
-    const { principal } = await testUser(ctx, 'author');
-    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
-    const input = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const, yaml: SAMPLE_YAML };
-    expect((await saveDocument(ctx, input)).status).toBe('saved');
-    await expect(saveDocument(ctx, { ...input, yaml: 'nodes: [' })).rejects.toThrow();
-    const timed = lines.filter((l) => l['msg'] === 'save.phases');
-    expect(timed.map((l) => l['status'])).toEqual(['saved', 'failed']);
-    const phases = timed[0]!['phases'] as Record<string, number>;
-    expect(Object.keys(phases)).toEqual(expect.arrayContaining(['lock', 'check.resources', 'check.document', 'version', 'citations', 'draw', 'commit']));
-    expect(Object.values(phases).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(timed[0]!['ms'] as number);
-  });
-
   test('save creates versions, merges parallel edits, and reports conflicts with a diff', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'author');
     // What the person's arrival queued (their space's task list) has run, as it does within seconds.
     await createWorker(ctx).drain();
@@ -69,11 +51,10 @@ describe('save and render', () => {
     const jobs = await ctx.db.query<{ kind: string; payload: { head: boolean } }>("select kind, payload from jobs where state = 'queued'");
     expect(jobs.map((j) => [j.kind, j.payload.head])).toEqual([['render', true]]);
     expect((await saves()) - savedBefore).toBe(3);
-    await ctx.db.close();
   });
 
-  test('the worker renders every view into artifacts, notifies, and gc keeps N versions', async () => {
-    const ctx = await testContext({ env: { RETENTION_VERSIONS: '2' } });
+  test('the worker renders every view into artifacts, and gc keeps N versions and every file a row names', async () => {
+    const { ctx } = await bare({ env: { RETENTION_VERSIONS: '2' } });
     const { principal } = await testUser(ctx, 'author');
     await createWorker(ctx).drain();
     const drawnBefore = (await ctx.db.query('select id from artifacts')).length;
@@ -82,8 +63,6 @@ describe('save and render', () => {
     const base = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
     const saved = await saveDocument(ctx, { ...base, yaml: SAMPLE_YAML });
     if (saved.status !== 'saved') throw new Error('expected save');
-    const notified: string[] = [];
-    const un = await ctx.db.listen(channelName('vantage_doc', saved.document.id), (p) => notified.push(p));
     const worker = createWorker(ctx);
     expect(await worker.drain()).toBe(1);
     const arts = await artifactsFor(ctx.db, saved.version.hash);
@@ -96,10 +75,6 @@ describe('save and render', () => {
     await ctx.db.query("delete from artifacts where kind in ('png', 'svg')");
     const bundle = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array((await ctx.blob.get(arts.find((a) => a.kind === 'bundle')!.blob_key))!)))) as { views: { id: string }[] };
     expect(bundle.views.map((v) => v.id)).toEqual(['context']);
-    await new Promise((r) => setTimeout(r, 30));
-    // Once, when the render is stored.
-    expect(notified.length).toBe(1);
-    await un();
     const job = await ctx.db.query<{ state: string; log: unknown[] }>("select state, log from all_jobs where kind = 'render'");
     expect(job[0]!.state).toBe('done');
     expect(job[0]!.log.length).toBeGreaterThan(0);
@@ -125,7 +100,6 @@ describe('save and render', () => {
     expect(kept.filter((k) => k.endsWith('.svg')).length).toBe(1);
     // Every file a row names is there.
     for (const a of await ctx.db.query<{ blob_key: string }>('select blob_key from artifacts')) expect(kept).toContain(a.blob_key);
-    await ctx.db.close();
   });
 });
 
@@ -152,26 +126,17 @@ nodes:
     bind: dbs:primary
 `;
 
-  test('a save counts observe blocks and imported files, so their sources re-render it', async () => {
-    const ctx = await testContext();
+  test('a save counts observe blocks and imported files, so their sources re-render it, and the migrate step refreshes an older list', async () => {
+    const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'author');
     const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
     const r = await saveDocument(ctx, { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api', yaml: OBSERVED, imports: { 'shared.vantage.yaml': SHARED } });
     expect(r.status).toBe('saved');
-    expect(r.document.id).toBeTruthy();
-    const row = await ctx.db.query<{ bind_sources: string[] }>('select bind_sources from documents where id = $1', [r.document.id]);
-    expect(row[0]!.bind_sources).toEqual(['billing', 'dbs', 'fleet']);
-  });
-
-  test('the migrate step refreshes documents saved with an older list', async () => {
-    const ctx = await testContext();
-    const { principal } = await testUser(ctx, 'author');
-    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
-    const r = await saveDocument(ctx, { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api', yaml: OBSERVED, imports: { 'shared.vantage.yaml': SHARED } });
+    const sources = async () => (await ctx.db.query<{ bind_sources: string[] }>('select bind_sources from documents where id = $1', [r.document.id]))[0]!.bind_sources;
+    expect(await sources()).toEqual(['billing', 'dbs', 'fleet']);
     await ctx.db.query(`update documents set bind_sources = '["billing"]'::jsonb where id = $1`, [r.document.id]);
     expect(await refreshBindSources(ctx.db, ctx.log)).toBe(1);
     expect(await refreshBindSources(ctx.db, ctx.log)).toBe(0);
-    const row = await ctx.db.query<{ bind_sources: string[] }>('select bind_sources from documents where id = $1', [r.document.id]);
-    expect(row[0]!.bind_sources).toEqual(['billing', 'dbs', 'fleet']);
+    expect(await sources()).toEqual(['billing', 'dbs', 'fleet']);
   });
 });

@@ -1,6 +1,6 @@
 /** Shipped work with no next turn is an orphan, a fact the hub works out (VAN-3129), and letting go of it says how to give it one. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { cardOf, find } from './read.ts';
 import { findItem } from './access.ts';
@@ -25,8 +25,7 @@ const sha = (c: string): string => c.repeat(40);
 const commit = (c: string, at: string, work: string[], release?: { tag: string; at: string }) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(release ? { release } : {}) });
 const V1 = { tag: 'v1.0.0', at: '2026-11-02T12:00:00Z' };
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [PLAN, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -38,6 +37,17 @@ async function seeded() {
     await createWorker(t.ctx).drain();
   };
   const p = me.principal;
+  return { me, p, sourceId };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, p, sourceId } = t.made;
+  const push = async (commits: { sha: string }[]): Promise<void> => {
+    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', head: commits.at(-1)!.sha, commits }] }) });
+    expect(res.status).toBe(202);
+    await createWorker(t.ctx).drain();
+  };
   const orphan = async (): Promise<string[]> => (await find(t.ctx, p, { kinds: ['PLAN'], fact: 'orphan' })).rows.map((r) => r.key).sort();
   return { t, p, push, orphan, headers: me.headers };
 }

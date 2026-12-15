@@ -1,6 +1,6 @@
 /** Shipped code under a box makes approved work on it stale (VAN-0007): read from evidence ties and box links, never from a model. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { find } from './read.ts';
 import { itemPart } from '../text/items.ts';
@@ -8,10 +8,6 @@ import { holds } from './recheck.ts';
 import { SHAPED, TEAM } from './footing-kit.ts';
 import { link, move, put } from './write.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const SHOP = `title: Shop
 nodes:
@@ -34,9 +30,7 @@ evidence:
 const commit = (sha: string, path: string, work: string[], tag: string, at: string) => ({ sha, title: `change ${sha}`, files: [{ path }], work, release: { tag, at } });
 
 /** AUTH-2 and AUTH-3 approved to change the Shop API, AUTH-4 to change the Orders DB. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   for (const yaml of [SHOP, TEAM]) expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -55,13 +49,24 @@ async function world() {
     expect(r.status).toBe(202);
     await createWorker(t.ctx).drain();
   };
+  return { p, source };
+});
+
+async function seeded() {
+  const t = await base();
+  const { p, source } = t.made;
+  const push = async (commits: unknown[]) => {
+    const r = await t.json(`/api/v1/connector/${source}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: 'github.com/acme/shop', branch: 'main', head: 'fff9999', commits }] }) });
+    expect(r.status).toBe(202);
+    await createWorker(t.ctx).drain();
+  };
   const stale = async () => (await find(t.ctx, p, { kinds: ['TW'], fact: 'stale' })).rows.map((r) => r.key);
   return { t, p, push, stale };
 }
 
 describe('code shipped under a box', () => {
   test("makes approved work on the box stale and names what shipped; the shipping item's own commits never shake it", async () => {
-    const { t, p, push, stale } = await world();
+    const { t, p, push, stale } = await seeded();
     const later = new Date(Date.now() + 60_000).toISOString();
     await push([commit('bbb2222', 'src/api/charge.ts', ['AUTH-3'], 'v1.4.0', later)]);
     expect(await stale()).toEqual(['AUTH-2']);
@@ -71,7 +76,7 @@ describe('code shipped under a box', () => {
   });
 
   test('a release before the approval, a file no tie names, or one with no release moves nothing', async () => {
-    const { push, stale } = await world();
+    const { push, stale } = await seeded();
     await push([
       commit('bbb2222', 'src/api/charge.ts', ['TW-9'], 'v1.3.0', '2020-01-01T00:00:00Z'),
       commit('ccc3333', 'README.md', ['TW-9'], 'v1.4.0', new Date(Date.now() + 60_000).toISOString()),
@@ -81,7 +86,7 @@ describe('code shipped under a box', () => {
   });
 
   test('a verdict that it still holds judges the release, and the next release shakes it again', async () => {
-    const { t, p, push, stale } = await world();
+    const { t, p, push, stale } = await seeded();
     await push([commit('bbb2222', 'db/schema.sql', [], 'v1.4.0', new Date(Date.now() + 60_000).toISOString())]);
     expect(await stale()).toEqual(['AUTH-4']);
     expect((await itemPart(t.ctx, p, 'AUTH-4', 'footing'))!).toContain('box orders-db with commit bbb2222');

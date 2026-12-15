@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, pageModel, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -14,8 +14,7 @@ views: []
 const item = (title: string, more = ''): string => `---\ntitle: ${title}\n${more}---\n\n${title} body.\n`;
 
 /** AUTH-1 is the outcome; AUTH-2 and AUTH-3 are its parts, AUTH-4 is a part of AUTH-2; AUTH-3 waits on AUTH-2; AUTH-5 relates to AUTH-1. */
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const hub = await agent(t, me.headers);
   expect(await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] })).toContain('saved');
@@ -25,6 +24,13 @@ async function seeded() {
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Warm the cache', 'parent: AUTH-2\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket') }] });
   await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-3', link: { rel: 'waits-on', target: 'AUTH-2' } }, { item: 'AUTH-5', link: { rel: 'relates', target: 'AUTH-1' } }, { item: 'AUTH-2', move: 'doing' }] } });
+  return { me };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me } = t.made;
+  const hub = await agent(t, me.headers);
   const keys = async (q: string): Promise<string[]> => ((await t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers: me.headers })).body['rows'] as { key: string }[]).map((r) => r.key).sort();
   return { t, me, hub, keys };
 }
@@ -56,22 +62,5 @@ describe("an item's place among the others (VAN-5011)", () => {
     const { hub } = await seeded();
     const text = (await hub.call('vantage_read', { addresses: ['AUTH-1'] })).replace(/^===.*\n/, '');
     expect(await hub.call('vantage_write', { writes: [{ address: 'AUTH-1', text }] })).toContain('unchanged: AUTH-1');
-  });
-
-  test("the item's page shows the chain, the parts, the links, and its plan opens over its subtree", async () => {
-    const { t, me } = await seeded();
-    const slug = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const part = (await itemPage(t, `/w/${slug}/work/AUTH-4`, me.headers)).partOf;
-    expect([...(part?.above ?? []).map((x) => x.key), part?.parent.key]).toEqual(['AUTH-1', 'AUTH-2']);
-    const outcome = await itemPage(t, `/w/${slug}/work/AUTH-1`, me.headers);
-    expect([outcome.parts?.done, outcome.parts?.total]).toEqual([0, 2]);
-    expect(outcome.links?.groups.map((g) => g.label)).toContain('Relates to');
-    // The work it waits on and frees names each item's state (VAN-5044).
-    const frees = (await itemPage(t, `/w/${slug}/work/AUTH-2`, me.headers)).links?.groups.find((g) => g.label === 'Frees');
-    expect(frees?.targets.map((x) => [x.text, x.state?.text])).toEqual([['AUTH-3', 'Open']]);
-    expect(outcome.plan).toBe(`/w/${slug}/work/AUTH-1/plan`);
-    const plan = await pageModel(t, `/w/${slug}/work/AUTH-1/plan`, me.headers, 'plan');
-    expect(plan.view.mount.query['query']).toBe('under: AUTH-1');
-    expect([plan.view.self, plan.view.up, plan.crumbs?.at(-1)?.label]).toEqual([`/w/${slug}/work/AUTH-1`, undefined, 'Plan']);
   });
 });

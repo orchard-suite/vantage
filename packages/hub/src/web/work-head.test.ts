@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { viewsOf } from './work-head.ts';
 
 describe("a Work tab's views", () => {
-  test('a roadmap kind shows its Schedule, Ranked, and Timeline beside Focus, List, and Table, and no board', () => {
-    expect(viewsOf({ definition: { root: 'roadmap-item' } })).toEqual(['focus', 'schedule', 'ranked', 'timeline', 'list', 'table']);
+  test('a roadmap kind shows its Builders, Initiatives, and Timeline beside Focus, List, and Table, and no board', () => {
+    expect(viewsOf({ definition: { root: 'roadmap-item' } })).toEqual(['focus', 'schedule', 'initiatives', 'timeline', 'list', 'table']);
   });
 
   test('a work kind keeps its board and has Ranked in place of a backlog; all the work has no Ranked', () => {
