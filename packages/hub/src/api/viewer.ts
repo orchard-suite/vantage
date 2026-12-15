@@ -105,7 +105,7 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const { document } = await scopedDocumentById(ctx, c, 'viewer');
     const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? 50)));
     const rows = await ctx.db.query<VersionSummary & { author_label: string | null }>(
-      'select v.id, v.org_id, v.document_id, v.hash, v.author_user_id, v.surface, v.message, v.parent_id, v.scores, v.created_at, coalesce(u.display_name, u.subject) as author_label from versions v left join users u on u.id = v.author_user_id where v.document_id = $1 order by v.created_at desc limit $2',
+      'select v.id, v.org_id, v.document_id, v.hash, v.author_user_id, v.credit_user_id, v.surface, v.message, v.parent_id, v.scores, v.created_at, coalesce(u.display_name, u.subject) as author_label from versions v left join users u on u.id = v.credit_user_id where v.document_id = $1 order by v.created_at desc limit $2',
       [document.id, limit],
     );
     return c.json({ head: document.head_version_id, versions: rows.map((v) => ({ ...summary(v), authorLabel: v.author_label })) });

@@ -2287,6 +2287,18 @@ registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
+A save is credited to whose work it is, and every byline reads that
+credit (VAN-3185). Housekeeping on someone's work keeps their credit: the
+links a move rewrites, a split, and a one-form move. Who ran each save
+stays in its history and the audit log; `vantage_history` marks such a
+save `(housekeeping)`. An admin who moved and tidied a person's documents
+credits the saves they ran to that person with `POST /api/v1/admin/credit`
+and a body of the space, as `{"workspace": "<space>"}`, with `to` (their
+address), and optionally `documents` (slugs), `from` (an address; the
+caller when left out), and `dryRun` (true by default: it lists what
+changes).
+Credit only work that came from that person's own space.
+
 To reshape a library, move many things in one act: `vantage_move` with
 `plan`, a list of steps that each name a thing by any address it had
 (`SHOP-2001`, `workspace/document`, `x/<id>`) and where it goes (a record:

@@ -19,7 +19,7 @@ import { badRequest } from '../http.ts';
 import { diff3Merge } from 'node-diff3';
 import { diffArrays } from 'diff';
 import { headVersion, versionById, type DocumentRow } from './repo.ts';
-import { saveDocument, type SaveResult } from './save.ts';
+import { saveDocument, type Credit, type SaveResult } from './save.ts';
 import type { Attachment } from './assets.ts';
 import { loadStored, type ImportMap } from './model.ts';
 
@@ -271,6 +271,8 @@ export interface EditInput {
   /** The version the operations were written against; defaults to the head. */
   readonly expectedVersionId?: string | undefined;
   readonly authorUserId: string | null;
+  /** Whose work the version is (VAN-3185); left out, the author. */
+  readonly credit?: Credit | undefined;
   /** Who saves; a kind's base in another workspace must be one they can read. */
   readonly writer?: Principal | undefined;
   readonly who: string;
@@ -306,6 +308,7 @@ export async function editDocument(ctx: AppContext, input: EditInput): Promise<S
     message: input.message ?? describeEdits(input.operations),
     expectedVersionId: base.id,
     authorUserId: input.authorUserId,
+    credit: input.credit,
     writer: input.writer,
     who: input.who,
     surface: input.surface,

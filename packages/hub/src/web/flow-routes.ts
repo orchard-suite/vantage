@@ -29,9 +29,9 @@ import { orgTiers } from '../tracking/tiers.ts';
 /** The newest saved versions of a kind's document, each with who saved it, for an author to put one back. */
 async function versionsOf(ctx: AppContext, documentId: string, head: string): Promise<FlowVersions> {
   const rows = await listVersions(ctx.dbRead, documentId, VERSIONS_SHOWN);
-  const labels = await userLabels(ctx.dbRead, rows.map((v) => v.author_user_id));
+  const labels = await userLabels(ctx.dbRead, rows.map((v) => v.credit_user_id));
   const now = Date.now();
-  return { document: documentId, head, list: rows.map((v) => ({ id: v.id, when: when(v.created_at, now), at: v.created_at.toISOString(), by: (v.author_user_id && labels.get(v.author_user_id)) || 'the hub', message: v.message })) };
+  return { document: documentId, head, list: rows.map((v) => ({ id: v.id, when: when(v.created_at, now), at: v.created_at.toISOString(), by: (v.credit_user_id && labels.get(v.credit_user_id)) || 'the hub', message: v.message })) };
 }
 
 /** What a kind builds on, as its flow page names it, with each change against it (VAN-3179 point 3). A base kind in a space the reader cannot open is named, never linked. */

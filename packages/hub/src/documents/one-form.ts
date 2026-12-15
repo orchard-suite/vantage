@@ -114,7 +114,7 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
   try {
     for (const piece of plan.pieces) {
       const attachments = [...carried, ...(await storeAssets(ctx, actor.orgId, pageFiles(piece.pages)))];
-      const saved = await saveDocument(ctx, { ...common, name: piece.name, slug: piece.slug, yaml: piece.yaml, attachments, together: standing(piece), message: `one form: ${piece.view} of ${from.slug}` });
+      const saved = await saveDocument(ctx, { ...common, name: piece.name, slug: piece.slug, yaml: piece.yaml, attachments, together: standing(piece), message: `one form: ${piece.view} of ${from.slug}`, credit: { userId: head.credit_user_id } });
       if (saved.status === 'conflict') throw new Error(`${piece.slug} could not be made`);
       made.push(saved.document);
       if (saved.document.slug !== piece.slug) throw new Error(`${piece.slug} is taken in ${source.workspace.slug}`);
@@ -126,7 +126,7 @@ async function moveOne(ctx: AppContext, actor: Actor, source: { readonly documen
       ...(plan.whole && /^docs:/m.test(head.yaml) ? [{ op: 'remove' as const, path: ['docs'] }] : []),
       ...(plan.evidence || (plan.whole && /^evidence:/m.test(head.yaml)) ? [plan.evidence?.length && !plan.whole ? { op: 'set' as const, path: ['evidence'], value: plan.evidence } : { op: 'remove' as const, path: ['evidence'] }] : []),
     ];
-    const edited = await editDocument(ctx, { ...common, document: from, operations, expectedVersionId: head.id, message: `one form: ${plan.pieces.map((p) => p.view).join(', ')} moved to documents of their own` });
+    const edited = await editDocument(ctx, { ...common, document: from, operations, expectedVersionId: head.id, credit: 'carry', message: `one form: ${plan.pieces.map((p) => p.view).join(', ')} moved to documents of their own` });
     if (edited.status === 'conflict') throw new Error(`${from.slug} changed while it moved`);
     now = edited.document;
   } catch (err) {
@@ -175,7 +175,7 @@ async function repoint(ctx: AppContext, actor: Actor, from: DocumentRow, plan: F
     const yaml = fixed(head.yaml);
     if (yaml === head.yaml && !Object.keys(rewritten).length) continue;
     try {
-      const saved = await saveDocument(ctx, { orgId: actor.orgId, workspaceId: other.workspace_id, documentId: other.id, yaml, attachments: await storeAssets(ctx, actor.orgId, pageFiles(rewritten)), expectedVersionId: head.id, message: `one form: links to ${from.slug} follow its pages`, authorUserId: actor.userId, writer: actor.principal, who: actor.who, surface: actor.surface });
+      const saved = await saveDocument(ctx, { orgId: actor.orgId, workspaceId: other.workspace_id, documentId: other.id, yaml, attachments: await storeAssets(ctx, actor.orgId, pageFiles(rewritten)), expectedVersionId: head.id, message: `one form: links to ${from.slug} follow its pages`, credit: 'carry', authorUserId: actor.userId, writer: actor.principal, who: actor.who, surface: actor.surface });
       if (saved.status !== 'conflict') changed.push(other.slug);
     } catch (err) {
       ctx.log.warn('one-form.repoint.failed', { documentId: other.id, slug: other.slug, error: (err as Error).message });

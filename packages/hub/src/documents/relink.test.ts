@@ -85,6 +85,26 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(await s.page(s.team, 'guide')).toContain(`view:${s.other}/map>seam`);
   });
 
+  test('a move leaves the links it rewrites credited to their author, and an admin credits their cleanup to the author (VAN-3185)', async () => {
+    const s = await setup();
+    const writer = await s.t.bearer('writer', { admin: true });
+    const made = await s.t.json(`/api/v1/workspaces/${s.team}/documents`, { method: 'POST', headers: writer.headers, body: JSON.stringify({ yaml: PAGE('guide'), pages: { 'pages/guide.md': 'See [the seam](view:map>seam).' } }) });
+    expect(made.status).toBe(201);
+    const id = (await s.t.ctx.db.query<{ id: string }>("select id from documents where slug = 'map'"))[0]!.id;
+    expect((await s.t.json(`/api/v1/documents/${id}/move`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ workspace: s.other }) })).status).toBe(200);
+    const credits = (slug: string) => s.t.ctx.db.query<{ author_user_id: string; credit_user_id: string }>('select v.author_user_id, v.credit_user_id from versions v join documents d on d.head_version_id = v.id where d.slug = $1', [slug]);
+    expect(await credits('guide')).toEqual([{ author_user_id: s.me.principal.userId, credit_user_id: writer.principal.userId }]);
+
+    const credit = (dryRun: boolean) => s.t.json('/api/v1/admin/credit', { method: 'POST', headers: s.me.headers, body: JSON.stringify({ workspace: s.other, documents: ['map'], to: 'writer@example.com', dryRun }) });
+    expect((await credit(true)).body['credited']).toEqual([{ document: 'map', versions: 1, made: true }]);
+    expect((await credits('map'))[0]!.credit_user_id).toBe(s.me.principal.userId);
+    expect((await credit(false)).status).toBe(200);
+    expect(await credits('map')).toEqual([{ author_user_id: s.me.principal.userId, credit_user_id: writer.principal.userId }]);
+    expect((await s.t.ctx.db.query<{ created_by: string }>("select created_by from documents where slug = 'map'"))[0]!.created_by).toBe(writer.principal.userId);
+    const reader = await s.t.bearer('reader2');
+    expect((await s.t.json('/api/v1/admin/credit', { method: 'POST', headers: reader.headers, body: JSON.stringify({ workspace: s.other, to: 'writer@example.com', dryRun: false }) })).status).toBe(403);
+  });
+
   test('a deleted document answers with where the views it held went, for agents and in the browser', async () => {
     const s = await setup();
     expect((await s.create(s.other, { yaml: MAP().replace('title: Map', 'title: Atlas') })).status).toBe(201);
