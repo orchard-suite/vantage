@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.114.1](https://github.com/orchard-suite/vantage/compare/v6.114.0...v6.114.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** show undo on a clash an agent settled ([90c4ce3](https://github.com/orchard-suite/vantage/commit/90c4ce3f8d72522cd19eccd9502861ca6ec24960))
+
 ## [6.114.0](https://github.com/orchard-suite/vantage/compare/v6.113.0...v6.114.0) (2026-12-15)
 
 ### Features
