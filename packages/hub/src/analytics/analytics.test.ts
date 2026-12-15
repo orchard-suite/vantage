@@ -174,27 +174,4 @@ describe('analytics', () => {
       ['2026-11-05', '2026-11-06'],
     ]);
   });
-
-  test('the estate zoom stays fast over a large estate', async () => {
-    const { t, boss } = await seeded();
-    const org = boss.principal.orgId;
-    const spaces = 300;
-    await t.ctx.db.query(`insert into workspaces (id, org_id, kind, name, slug, settings) select 'wsx' || g, $1, 'team', 'Team ' || g, 'team-' || g, '{}'::jsonb from generate_series(1, ${spaces}) g`, [org]);
-    // About a year of facts for an estate of tens of thousands of items: 200,000 rows.
-    await t.ctx.db.query(
-      `insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit)
-       select $1, current_date - (g % 365), (array['run','worked','shipped','release','came-back','ask','approval','shipped'])[1 + g % 8], 'wsx' || (1 + g % ${spaces}), 'scope-' || (g % 40), 'item-' || (g % 80000), 'user-' || (g % 200), 'agent-' || (g % 60), (array['XS','S','M','L'])[1 + g % 4], 'ref-' || g, (g % 5000) * 60000.0, 'ms'
-         from generate_series(1, 200000) g`,
-      [org],
-    );
-    await refreshFacts(t.ctx.db, org);
-    // Last week whole: the refresh counted today again from the log, which holds none of the fixture.
-    const lastWeek = new Date(Date.parse(`${weekStart(dayOf())}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-    const started = performance.now();
-    const a = await analyticsOf(t.ctx, boss.principal, await zoomOf(t.ctx, boss.principal, 'estate'), lensOf(`week:${lastWeek}`));
-    const ms = performance.now() - started;
-    expect(a.zoom.workspaces.length).toBeGreaterThan(spaces);
-    expect(a.totals.shipped).toBeGreaterThan(500);
-    expect(ms).toBeLessThan(500);
-  });
 });

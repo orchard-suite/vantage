@@ -46,9 +46,11 @@ export interface ScratchOptions {
   readonly meter?: Meter;
   /** Wraps the database before anything reads it, as the tests do to hold each query to its scope. */
   readonly wrap?: (db: Db) => Db;
+  /** The migrated database it runs on; a copy of the template, its own, when absent. */
+  readonly db?: Db;
 }
 
-interface Template {
+export interface Template {
   /** The migrated database's files, which every copy starts from. */
   readonly dump: Blob;
   /** Postgres compiled once, so a copy only loads the files. */
@@ -57,16 +59,21 @@ interface Template {
 
 let template: Promise<Template> | undefined;
 
+/** Postgres compiled, for every database this process starts. */
+export async function compiledPostgres(): Promise<PGliteOptions> {
+  const file = (name: string) => Bun.file(new URL(name, import.meta.resolve('@electric-sql/pglite')));
+  const [pglite, initdb, data] = await Promise.all([file('pglite.wasm').arrayBuffer(), file('initdb.wasm').arrayBuffer(), file('pglite.data').arrayBuffer()]);
+  return { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
+}
+
 /**
  * One migrated database per process, which each hub in memory starts a
  * copy of. A copy costs a fraction of starting a database and running every
  * migration.
  */
-function migratedTemplate(): Promise<Template> {
+export function migratedTemplate(): Promise<Template> {
   template ??= (async () => {
-    const file = (name: string) => Bun.file(new URL(name, import.meta.resolve('@electric-sql/pglite')));
-    const [pglite, initdb, data] = await Promise.all([file('pglite.wasm').arrayBuffer(), file('initdb.wasm').arrayBuffer(), file('pglite.data').arrayBuffer()]);
-    const options: PGliteOptions = { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
+    const options = await compiledPostgres();
     const pg = await PGlite.create(options);
     await migrate(connectPglite(pg), silentLogger);
     // Tests set the clock back and back-date events, so the log's months reach a year behind (VAN-3122).
@@ -80,9 +87,9 @@ function migratedTemplate(): Promise<Template> {
   return template;
 }
 
-/** A database of its own, started from the migrated template. */
-async function migratedCopy(): Promise<PGlite> {
-  const { dump, options } = await migratedTemplate();
+/** A database of its own, started from a migrated template. */
+export async function migratedCopy(from: Promise<Template> = migratedTemplate()): Promise<PGlite> {
+  const { dump, options } = await from;
   // A start with no room aborts the runtime, and every later start in the process fails; the error names what the process holds.
   return PGlite.create({ ...options, loadDataDir: dump }).catch((e: unknown) => Promise.reject(outOfRoom(e)));
 }
@@ -90,7 +97,7 @@ async function migratedCopy(): Promise<PGlite> {
 /** A whole hub's context in memory. */
 export async function scratchContext(opts: ScratchOptions = {}): Promise<AppContext> {
   const config: Config = loadConfig({ ...SCRATCH_ENV, ...(opts.env ?? {}) });
-  const connected = connectPglite(await migratedCopy());
+  const connected = opts.db ?? connectPglite(await migratedCopy());
   const raw = opts.wrap ? opts.wrap(connected) : connected;
   const load = new Load(raw, silentLogger, createLoadMetrics(opts.meter));
   const db = measuredDb(raw, load);

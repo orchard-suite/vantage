@@ -43,7 +43,7 @@ export class SpeakerPanel {
     const time = h('div');
     time.append(this.time, restart);
     this.el.append(col('Speaker notes', this.notes, 'v-speaker-col'), col('Next', this.next, 'v-speaker-col v-speaker-nx'), col('Time', time, 'v-speaker-col v-speaker-tm'));
-    this.toggle = iconButton('notes', 'Speaker notes', () => this.setShown(this.el.hidden), 'v-btn v-icon-btn v-speaker-btn');
+    this.toggle = iconButton('notes', 'Speaker notes', () => this.setShown(this.el.hidden !== false), 'v-btn v-icon-btn v-speaker-btn');
     this.setShown(recall(KEY) !== 'hidden', false);
   }
 
