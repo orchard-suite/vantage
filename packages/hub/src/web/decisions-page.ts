@@ -16,14 +16,17 @@ export function bodyHtml(id: string, markdown: string, links: KeyLinks): string 
 }
 
 /** Plain words as HTML, with each key that resolves a link to its thing. */
-export function keyedHtml(text: string, links: KeyLinks): string {
+export function keyedHtml(text: string, links: KeyLinks, titled = false): string {
   const pieces = splitKeys(text);
   return pieces
     .map((p, i) => {
       if ('text' in p) return escapeHtml(p.text);
       const hit = links.get(p.key);
       const next = pieces[i + 1];
-      return hit ? `<a class="key" href="${escapeHtml(hit.url)}"${hit.title ? ` title="${escapeHtml(`${p.key} ${hit.title}`)}"` : ''}>${escapeHtml(`${p.key}${asideOf(hit, next && 'text' in next ? next.text : '')}`)}</a>` : p.key;
+      if (!hit) return p.key;
+      const link = `<a class="key" href="${escapeHtml(hit.url)}"${hit.title ? ` title="${escapeHtml(`${p.key} ${hit.title}`)}"` : ''}>${escapeHtml(`${p.key}${asideOf(hit, next && 'text' in next ? next.text : '')}`)}</a>`;
+      // A line about an event names the item it touched by key and title, so the reader knows it without a hover.
+      return titled && hit.title ? `${link} <span class="key-t">${escapeHtml(hit.title)}</span>` : link;
     })
     .join('');
 }

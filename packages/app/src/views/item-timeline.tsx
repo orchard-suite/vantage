@@ -6,7 +6,7 @@
  * row. A segmented filter shows one kind of writer at a time, and a note
  * the reader may change opens to edit or retract it.
  */
-import { Fragment, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { TimelineModel, TlChange, TlRow } from '../../../hub/src/web/item-timeline-model.ts';
 import type { TimelineBy } from '../../../hub/src/web/item-timeline.ts';
 import { whenText } from '../../../hub/src/day.ts';
@@ -21,8 +21,13 @@ const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', pr
 
 const Keyed = ({ html, className }: { readonly html: string; readonly className?: string }) => <span {...(className ? { className } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
 
+/** Fields set for the first time, as on its creation, read as one quiet line: nothing moved from anything. */
+const firstSet = (cs: readonly TlChange[]): boolean => cs.every((c) => !('changed' in c) && c.from == null);
+
 function Change({ c }: { readonly c: TlChange }) {
   if ('changed' in c) return <span>changed</span>;
+  // A field set for the first time says only what it became: nothing was struck.
+  if (c.from == null) return c.to ? <Keyed html={c.to.html} /> : <span>not set</span>;
   return (
     <>
       <s>{c.from ?? 'not set'}</s>
@@ -165,14 +170,14 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           <Time at={r.at}>{whenText(r.at)}</Time>
         </p>
         {r.changes.length ? (
-          <dl className="tl-ch">
+          <dl className={firstSet(r.changes) ? 'tl-ch set' : 'tl-ch'}>
             {r.changes.map((c, i) => (
-              <Fragment key={i}>
+              <div key={i}>
                 <dt>{c.field}</dt>
                 <dd>
                   <Change c={c} />
                 </dd>
-              </Fragment>
+              </div>
             ))}
           </dl>
         ) : null}

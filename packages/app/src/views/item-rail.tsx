@@ -1,8 +1,8 @@
 /**
  * The rail beside an item's work: its facts as one list a reader scans
  * (where it stands, who owns it, who works on it, who asked, its size,
- * when, and its days), when it should be done, every link it has by
- * relation with each target's state, and the rest of its record. Nothing
+ * when, and its days), every link it has by relation with each target's
+ * state, when it should be done, and the rest of its record. Nothing
  * here folds: a fact the reader needs is never one press away.
  */
 import { useState, type FormEvent } from 'react';
@@ -22,7 +22,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 const SHOWN = 5;
 
 /** The side rows the rail's own facts already say. */
-const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Reporter', 'State']);
+const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
 
 /** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
 function Days({ m }: { readonly m: ItemModel }) {
@@ -136,8 +136,8 @@ export function PropValue({ p }: { readonly p: Prop }) {
   }
 }
 
-/** One relation's targets, each with its state, the parent marked as such; past five, a press lists the rest. */
-function LinkList({ g, parent }: { readonly g: LinkGroup; readonly parent?: string | undefined }) {
+/** One relation's targets, each with its state; past five, a press lists the rest. */
+function LinkList({ g }: { readonly g: LinkGroup }) {
   const [all, setAll] = useState(false);
   const shown = all ? g.targets : g.targets.slice(0, SHOWN);
   return (
@@ -157,7 +157,7 @@ function LinkList({ g, parent }: { readonly g: LinkGroup; readonly parent?: stri
               <span className="key">{t.text}</span>
             )}
             {t.title ? <span className="t">{t.title}</span> : null}
-            {t.state || t.text === parent ? <span className="st">{[t.text === parent ? 'Its parent' : '', t.state?.text ?? ''].filter(Boolean).join(', ')}</span> : null}
+            {t.state ? <span className="st">{t.state.text}</span> : null}
           </li>
         ))}
       </ul>
@@ -170,16 +170,15 @@ function LinkList({ g, parent }: { readonly g: LinkGroup; readonly parent?: stri
   );
 }
 
-/** The rail: its facts, when it should be done, its links, and the rest of its record. */
+/** The rail: its facts, its links, when it should be done, and the rest of its record. */
 export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string | null }) {
   const more = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
+  // The parent leads the page; a link to it here would say it again.
+  const up = m.partOf?.parent.key;
+  const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => t.text !== up) })).filter((g) => g.targets.length);
   return (
     <aside className="ic-rail" aria-label="Its facts">
       <dl className="ic-facts">
-        <Fact label="State">
-          <Ring cls={m.cls} />
-          <b>{m.state.text}</b>
-        </Fact>
         <OwnerFact m={m} />
         <HoldersFact m={m} />
         <Fact label="Asked by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
@@ -195,24 +194,17 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
             {m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
           </Fact>
         ) : null}
+        {more.map((r, i) => (
+          <Fact key={`${r.label}-${i}`} label={r.label}>
+            <PropValue p={r} />
+          </Fact>
+        ))}
       </dl>
-      {held ? <p className="ic-held">{held}: the forecast waits too.</p> : m.forecast ? <Forecast f={m.forecast} /> : null}
-      {m.links?.groups.map((g) => <LinkList key={g.label} g={g} parent={m.partOf?.parent.key} />)}
+      {groups.map((g) => (
+        <LinkList key={g.label} g={g} />
+      ))}
       {m.links?.hidden ? <p className="ic-none">{m.links.hidden} more links you may not see.</p> : null}
-      {more.length ? (
-        <section className="ic-more-facts" aria-labelledby="ic-rec">
-          <h2 className="ic-label" id="ic-rec">
-            On record
-          </h2>
-          <dl className="ic-facts">
-            {more.map((r, i) => (
-              <Fact key={`${r.label}-${i}`} label={r.label}>
-                <PropValue p={r} />
-              </Fact>
-            ))}
-          </dl>
-        </section>
-      ) : null}
+      {held ? <p className="ic-held">{held}: the forecast waits too.</p> : m.forecast ? <Forecast f={m.forecast} /> : null}
       {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
     </aside>
   );

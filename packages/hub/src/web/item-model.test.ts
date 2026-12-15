@@ -2,7 +2,7 @@ import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import type { ItemPageModel } from './item-page.ts';
 import { itemModel, standsOf, type ItemModel, type PropValue } from './item-model.ts';
 import type { Card } from '../tracking/read.ts';
-import { setTimeZone } from '../day.ts';
+import { calendarDay, setTimeZone } from '../day.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { Related } from '../tracking/related.ts';
 import type { TimelineEntry } from './item-timeline.ts';
@@ -213,12 +213,12 @@ describe("an item's place among the others (VAN-5011)", () => {
   test('parts list each part with its state, owner, forecast, and space, with done of total', () => {
     const p = page(card({ related: TREE }), WS).parts;
     expect([p?.done, p?.total, p?.hidden]).toEqual([1, 2, 1]);
-    expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', state: 'Planned', owner: 'No owner', when: '85% by 2026-12-10', setsDate: true, away: 'ops' });
+    expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', state: 'Planned', owner: null, when: `By ${calendarDay('2026-12-10')}`, setsDate: true, away: 'ops' });
     expect(p?.rows[0]?.away).toBeUndefined();
   });
 
   test('a person who writes it adds a part; a reader does not', () => {
-    expect(page(card({ related: TREE }), WS).parts?.add).toBe('Add a part: SHOP-12');
+    expect(page(card({ related: TREE }), WS).parts?.add).toBe('Add a part by its key, like SHOP-12');
     expect(itemModel(WS, base(card({ related: TREE }), { author: false })).parts?.add).toBeUndefined();
   });
 
@@ -228,7 +228,7 @@ describe("an item's place among the others (VAN-5011)", () => {
 
   test('a forecast from its parts links to them and names the part that sets the date', () => {
     const m = page(card({ related: TREE, outlook: { p50: '2026-12-08', p85: '2026-12-10', basis: 'It finishes when its last part does, 1 open part.', fromParts: true, waits: [] } }), WS);
-    expect(m.forecast?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a>, Run the kit in the cluster, is the last to finish and sets the date.');
+    expect(m.forecast?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. The last to finish is <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a> (Run the kit in the cluster), so it sets the date.');
   });
 
   test('an item with parts opens its own plan; one with no parts and no links has neither', () => {

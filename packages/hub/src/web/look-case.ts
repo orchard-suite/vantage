@@ -75,8 +75,10 @@ export const CASE_CSS = `
 .tl-list>li>.avatar,.tl-list>li>.ag-face{margin-top:1px}
 .tl-proof{width:20px;height:20px;border-radius:var(--r-pill);display:grid;place-items:center;background:var(--ok-bg);color:var(--ok-ink);box-shadow:inset 0 0 0 1px var(--ok-line)}
 .tl-b{display:flex;flex-direction:column;gap:6px;min-width:0}
-.tl-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-size:var(--fs-m);line-height:20px}
+.tl-h{margin:0;font-size:var(--fs-m);line-height:20px}
+.tl-h>*+*{margin-left:8px}
 .tl-h b{font-weight:var(--w-medium)}
+.tl-h a.key{color:var(--accent-ink)}
 .tl-for,.tl-h time{color:var(--muted);font-size:var(--fs-s)}
 .tl-ed{color:var(--muted);font-size:var(--fs-s);font-style:italic}
 .tl-fix summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}
@@ -88,6 +90,10 @@ export const CASE_CSS = `
 .tl-tag.tl-by-agent{background:var(--sunken);color:var(--ink2);box-shadow:none}
 .tl-tag.tl-by-proof{background:var(--ok-bg);color:var(--ok-ink);box-shadow:none}
 .tl-ch{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:0;font-size:var(--fs-s)}
+.tl-ch>div{display:contents}
+.tl-ch.set{display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--muted)}
+.tl-ch.set>div{display:flex;gap:6px}
+.tl-ch.set dd{color:var(--ink2)}
 .tl-ch dt{color:var(--muted)}
 .tl-ch dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
 .tl-ch s{color:var(--muted)}

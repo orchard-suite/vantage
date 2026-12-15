@@ -30,6 +30,8 @@ export interface PartRow {
   readonly stateText: string;
   readonly class: ItemState['class'];
   readonly owner: string | null;
+  /** The first person working on it, when someone is. */
+  readonly holder?: string;
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The open part with the latest 85% date: the one its parent finishes with. */
   readonly setsDate?: true;
@@ -107,9 +109,10 @@ interface ItemRow {
   readonly definition: KindDef;
   readonly owner_kind: 'user' | 'team' | null;
   readonly owner_id: string | null;
+  readonly holders: readonly string[];
 }
 
-const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id`;
+const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders`;
 const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
 
 /** An item's state in its kind's words, with its class. */
@@ -220,9 +223,10 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
     ctx.dbRead.query<{ rel: LinkRel; item_id: string }>("select rel, item_id from item_links where target = $1 and rel <> 'part-of'", [item.id]),
   ]);
   const fc = await forecastOf(ctx.db, item.orgId);
-  const owners = await ownerLabels(ctx.dbRead, partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
+  const owners = await ownerLabels(ctx.dbRead, [...partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)), ...partRows.flatMap((r) => r.holders.map((id) => ({ kind: 'user' as const, id })))]);
   const rows: PartRow[] = partRows.map((r) => {
     const x = fc.items[r.id];
+    const holder = r.holders.map((id) => owners.get(`user:${id}`)).find(Boolean);
     return {
       key: r.key,
       title: r.title,
@@ -231,6 +235,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
       stateText: stateOf(r.definition, r.state)?.text ?? r.state,
       class: r.class,
       owner: r.owner_kind && r.owner_id ? (owners.get(ownerKey({ kind: r.owner_kind, id: r.owner_id })) ?? 'a person') : null,
+      ...(holder ? { holder } : {}),
       ...(x ? { forecast: { p50: x.p50, p85: x.p85 } } : {}),
     };
   });

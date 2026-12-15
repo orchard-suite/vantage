@@ -47,23 +47,23 @@ describe('an item', () => {
 
   test('names its parent with its state, and when the parent waits on the reader, the way there leads the moves', () => {
     const asks = item();
-    const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...asks, partOf: { ...asks.partOf!, parent: { ...asks.partOf!.parent, asks: 'answer its question' } } } }} />);
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...asks, partOf: { ...asks.partOf!, parent: { ...asks.partOf!.parent, asks: 'answer its question', question: 'Ship it on Friday?' } } } }} />);
     expect(container.querySelector('.ic-up .ic-parent')?.getAttribute('href')).toBe('/w/shop/work/SW-2');
     expect(container.querySelector('.ic-up-st')?.textContent).toBe('Triage, 1 of 3 parts done');
-    expect(container.querySelector('.ic-flag')?.textContent).toBe('Waits on you');
+    expect(container.querySelector('.ic-parent.asks')).not.toBeNull();
     const lead = container.querySelector('.ic-move .btn.primary');
-    expect([lead?.textContent, lead?.getAttribute('href')]).toEqual(['Open SW-2', '/w/shop/work/SW-2']);
-    expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([
-      ['Submit', 'btn'],
-      ['Drop', 'btn ghost'],
-    ]);
+    expect([lead?.textContent, lead?.getAttribute('href')]).toEqual(['Answer the question', '/w/shop/work/SW-2']);
+    expect(container.querySelector('.ic-q')?.textContent).toBe('Ship it on Friday?');
+    expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([['Submit', 'btn']]);
+    // A move out of the track is rare and ends the work: it waits in the menu, not beside the moves on.
+    expect([...container.querySelectorAll('.ic-menu [role=menuitem]')].map((b) => b.textContent)).toContain('Drop');
     // A parent whose move is someone else's sends the reader nowhere: the move on leads.
     const plain = drawIn(<ItemView view={{ kind: 'item', item: item() }} />).container;
-    expect(plain.querySelector('.ic-flag')).toBeNull();
+    expect(plain.querySelector('.ic-parent.asks')).toBeNull();
     expect(plain.querySelector('.ic-move .btn.primary')?.textContent).toBe('Submit');
   });
 
-  test('says when it should be done, lists every link with its state, and names open work it waits on as a need', () => {
+  test('says when it should be done, and lists every link with its state', () => {
     const forecast: NonNullable<ItemModel['forecast']> = { head: 'Done when you approve it', sub: 'if sent back, likely Dec 14, almost surely by Dec 18', range: { likely: 0.4, surely: 0.8, likelyText: 'Dec 14', surelyText: 'Dec 18' }, basis: { html: 'From 12 finished items.' }, review: true };
     const links: NonNullable<ItemModel['links']> = {
       groups: [
@@ -76,14 +76,11 @@ describe('an item', () => {
     const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true };
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: item({ forecast, links, agents: { runs } }) }} />);
     expect(container.querySelector('.ic-fc-h')?.textContent).toBe('Done when you approve it');
-    expect(container.querySelector('.ic-fc-line')?.getAttribute('aria-label')).toBe('Likely Dec 14, almost surely by Dec 18');
     expect([...container.querySelectorAll('.ic-links li')].map((li) => [li.querySelector('.key')?.textContent, li.querySelector('.st')?.textContent])).toEqual([
       ['SW-7', 'Doing'],
       ['SW-9', 'Open'],
       ['SHOP-2001', undefined],
     ]);
-    // Open work it waits on is what the move needs from elsewhere.
-    expect([...container.querySelectorAll('.ic-needs li .key')].map((k) => k.textContent)).toEqual(['SW-7']);
   });
 
   test('a reader with moves open reads Your move only when the one fold names them, never while a run moves it (ORC-4026)', () => {
@@ -91,7 +88,7 @@ describe('an item', () => {
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...base, state: { ...base.state, yours: false } } }} />);
     expect(container.querySelector('.ic-says')?.textContent).toBe('Doing since today. Nobody works on it now.');
     expect(container.querySelector('.ic-whose')?.textContent).toBe('Where it stands');
-    expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Submit', 'Drop']);
+    expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Submit']);
   });
 
   test('an item standing aside of its track says its state and who holds it in the band, to a reader with no move', () => {
@@ -111,7 +108,7 @@ describe('an item', () => {
     expect(sent).toMatchObject([{ url: `${api}/move`, method: 'POST', body: { to: 'review' } }]);
     expect(sent[0]!.key).toBeTruthy();
     expect(refreshed()).toBe(1);
-    press('Drop');
+    fireEvent.click([...container.querySelectorAll('.ic-menu [role=menuitem]')].find((b) => b.textContent === 'Drop')!);
     const form = container.querySelector('form.it-note')!;
     expect((form.querySelector('input[name=note]') as HTMLInputElement).required).toBe(true);
     fireEvent.change(form.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
@@ -271,10 +268,10 @@ describe("an item's sections", () => {
 
   test('parts show done of total, mark the one that sets the date, and detach through the link verb', async () => {
     const sent = wire();
-    const parts: ItemModel['parts'] = { total: 3, done: 1, rows: [{ key: 'SW-5', url: '/w/shop/work/SW-5', title: 'Warm it', cls: 'not-started', state: 'Open', owner: 'No owner', when: '85% by 2026-12-20', setsDate: true }], more: { n: 2, read: 'vantage_read SW-4#parts' }, hidden: 0, add: 'Add a part: SW-12' };
+    const parts: ItemModel['parts'] = { total: 3, done: 1, rows: [{ key: 'SW-5', url: '/w/shop/work/SW-5', title: 'Warm it', cls: 'not-started', state: 'Open', owner: null, when: 'By Dec 20', setsDate: true }], more: { n: 2, read: 'vantage_read SW-4#parts' }, hidden: 0, add: 'Add a part: SW-12' };
     const { container } = drawWith(item({ parts }));
     expect(container.querySelector('progress')?.getAttribute('aria-label')).toBe('1 of 3 parts done');
-    expect(container.querySelector('.item-parts .sets')?.textContent).toBe('85% by 2026-12-20 · sets the date');
+    expect(container.querySelector('.item-parts .sets')?.textContent).toBe('By Dec 20, sets the date');
     expect(container.querySelector('#parts p.none')?.textContent).toBe('2 more; vantage_read SW-4#parts lists them all.');
     fireEvent.click([...container.querySelectorAll('.item-parts button')].find((b) => b.textContent === 'Detach')!);
     await settle();

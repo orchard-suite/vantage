@@ -26,7 +26,7 @@ const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; nam
   const src = pictureSrc(key, e);
   return src && 'name' in e ? { picture: { src, name: e.name } } : {};
 };
-import { dayOf, dayText, whenText } from '../day.ts';
+import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
 import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
 import type { ProposalView } from '../tracking/proposal.ts';
@@ -65,6 +65,7 @@ export interface ParentRef extends ChainStep {
   readonly parts?: { readonly done: number; readonly total: number };
   /** "answer its question": the parent's move is the reader's, and this is it. */
   readonly asks?: string;
+  readonly question?: string;
 }
 
 /** A move open to the reader: its words in the state menu, its button, and whether it asks for a note. */
@@ -177,7 +178,7 @@ export interface ItemModel {
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
   readonly goal?: GoalModel;
   readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
-  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string; readonly when: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
+  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Plan this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
   /** Handed to the owner's agents to chart, and waiting for one to take it. */
@@ -366,7 +367,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const r = c.related;
   const parent = r.chain[r.chain.length - 1];
   const home = (k: string): string => itemUrl(r.workspace, k);
-  const flow = m.flowUrl ? { href: m.flowUrl, text: `How ${c.kindName} flows` } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: `How ${c.kindName} moves` } : undefined;
+  const flow = m.flowUrl ? { href: m.flowUrl, text: 'How it flows' } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: 'How it moves' } : undefined;
   const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
   const horizon = label('horizon');
   const size = label('size');
@@ -376,7 +377,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const shownParts = c.goal ? [] : r.parts;
   const partsTotal = c.goal ? 0 : r.partsTotal;
   const partsHidden = c.goal ? 0 : r.partsHidden;
-  const add = m.author && m.partKinds.length ? `Add a part: ${m.partKinds[0]!}-12` : undefined;
+  const add = m.author && m.partKinds.length ? `Add a part by its key, like ${m.partKinds[0]!}-12` : undefined;
   const f = m.frontier;
   const unknown = m.author ? m.unknownKind : undefined;
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
@@ -401,7 +402,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
-    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}) } } } : {}),
+    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
@@ -442,7 +443,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           parts: {
             total: partsTotal,
             done: c.goal ? 0 : r.partsDone,
-            rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, state: x.stateText, owner: x.owner ?? 'No owner', when: x.forecast ? `85% by ${x.forecast.p85}` : x.class === 'done' ? 'Done' : 'No forecast', setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
+            rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, state: x.stateText, owner: x.owner, ...(x.holder ? { holder: x.holder } : {}), ...(x.forecast && x.class !== 'done' ? { when: `By ${calendarDay(x.forecast.p85)}` } : {}), setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
             ...(partsTotal > shownParts.length ? { more: { n: partsTotal - shownParts.length, read: `vantage_read ${c.key}#parts` } } : {}),
             hidden: partsHidden,
             ...(add ? { add } : {}),
@@ -473,7 +474,10 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
     // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
     files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
-    timeline: timelineModel(entries, m.older, m.keys, m.me),
+    timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
+      const t = m.lifecycle.states.find((s) => s.id === id)?.text;
+      return t ? cap(t) : undefined;
+    }),
     ...(forecast ? { forecast } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };

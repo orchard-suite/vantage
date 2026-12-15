@@ -53,7 +53,7 @@ export function forecastOf(c: Card, keys: KeyLinks, approves: boolean, today: st
   const open = review ? [] : o.waits.filter((w) => w.class !== 'done');
   const after = open.length ? ` Counted from when ${list(open.map((w) => (w.title ? `${keyedHtml(w.key, keys)} (${escapeHtml(w.title.replace(/[.\s]+$/, ''))})` : keyedHtml(w.key, keys))))} ${open.length > 1 ? 'finish' : 'finishes'}.` : '';
   const last = c.related.parts.find((x) => x.setsDate);
-  const sets = last ? ` <a href="${escapeHtml(last.url)}" title="${escapeHtml(last.title)}">${escapeHtml(last.key)}</a>, ${escapeHtml(last.title.replace(/[.\s]+$/, ''))}, is the last to finish and sets the date.` : '';
+  const sets = last ? ` The last to finish is <a href="${escapeHtml(last.url)}" title="${escapeHtml(last.title)}">${escapeHtml(last.key)}</a> (${escapeHtml(last.title.replace(/[.\s]+$/, ''))}), so it sets the date.` : '';
   const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + sets : escapeHtml(named(o.basis));
   if (review) return { head: approves ? 'Done when you approve it' : 'Done when it is approved', sub: `if sent back, ${words}`, ...range, basis: { html: `${basis}${after}` }, review: true };
   return { head: o.p50 === o.p85 ? `Almost surely by ${surelyText}` : `Likely ${likelyText}`, ...(o.p50 === o.p85 ? {} : { sub: `almost surely by ${surelyText}` }), ...range, basis: { html: `${basis}${after}` }, review: false };

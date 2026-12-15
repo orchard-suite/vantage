@@ -16,6 +16,8 @@ export interface ParentTurn {
   readonly parts: { readonly done: number; readonly total: number };
   /** What it waits on the reader to do, as the turn says it: "answer its question". Absent when its move is someone else's. */
   readonly asks?: string;
+  /** The question it waits on the reader to answer, in its asker's words. */
+  readonly question?: string;
 }
 
 /** The words of a turn after whom it names: "Ada Example, to answer its question: …" is "answer its question". */
@@ -28,5 +30,6 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
   const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
   const who = turn?.person?.who;
   const asks = f.item.class !== 'done' && turn && who?.kind === 'user' && who.id === p.userId ? doing(turn.text) : undefined;
-  return { parts: { done: related.partsDone, total: related.partsTotal }, ...(asks ? { asks } : {}) };
+  const question = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
+  return { parts: { done: related.partsDone, total: related.partsTotal }, ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
 }
