@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.114.0](https://github.com/orchard-suite/vantage/compare/v6.113.0...v6.114.0) (2026-12-15)
+
+### Features
+
+* **vantage:** bench times the timeline and pages ([f0b59a6](https://github.com/orchard-suite/vantage/commit/f0b59a6bcbc1a402f11c1b60f668d413b558f552))
+
 ## [6.113.0](https://github.com/orchard-suite/vantage/compare/v6.112.1...v6.113.0) (2026-12-15)
 
 ### Features
