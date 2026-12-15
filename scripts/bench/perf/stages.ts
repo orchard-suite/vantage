@@ -1,6 +1,6 @@
 /**
- * A twin's bench goes through sizes in steps (VAN-0016): 1x, the 10M goal,
- * 10x, and 100x, each measured on its own. The twin keeps where it stands
+ * A twin's bench goes through sizes in steps (VAN-0018): 1x, the 10M goal,
+ * and 10x, each measured on its own, and a larger one only once 1x passes. The twin keeps where it stands
  * in its own database, in the `bench` schema, so a later job picks up from
  * there, and a point the twin was saved at (DEV-3005) carries it too.
  *

@@ -1,5 +1,5 @@
 # One step of a perf twin's bench, run once inside the environment beside
-# the hub. A measure at every level, or a fill to 100x, may run long, so
+# the hub. A measure at every level, or a fill to 10x, may run long, so
 # the job may too.
 apiVersion: batch/v1
 kind: Job
@@ -24,7 +24,7 @@ spec:
           image: vantage-bench
           command: ["/bench/bench.sh"]
           env:
-            - { name: STAGES, value: "1x,10m,10x,100x" }
+            - { name: STAGES, value: "1x,10m,10x" }
             - { name: LEVELS, value: "1,10,200" }
             - { name: SECONDS_EACH, value: "60" }
             - { name: REDRAWS, value: "1" }

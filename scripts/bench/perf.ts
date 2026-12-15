@@ -22,9 +22,9 @@
  * its own database restored from production's backups, `--hub` names its
  * address in place of `--server`, and nothing starts on this machine:
  *
- *   step   one step of the twin's bench (VAN-0016): makes the crew the
+ *   step   one step of the twin's bench (VAN-0018): makes the crew the
  *          bench acts as, fills to the next of `--stages` (default
- *          1x,10m,10x,100x: n times production, or n million events), or
+ *          1x,10m,10x: n times production, or n million events), or
  *          measures the stage the twin holds, as `run` does. Where it
  *          stands is kept in the twin's own database (`--database-url`,
  *          `--database-auth azure` for the pod's workload identity), so
@@ -78,7 +78,7 @@ if (TWIN && verb === 'step') {
     hub: TWIN,
     databaseUrl: TWIN_DB,
     databaseAuth: TWIN_DB_AUTH,
-    stages: opt('stages', '1x,10m,10x,100x').split(','),
+    stages: opt('stages', '1x,10m,10x').split(','),
     run: { levels: opt('levels', '1,10,200').split(',').map(Number), seconds: Number(opt('seconds', '60')), statements: args.includes('--statements'), redrawsPerMinute: Number(opt('redraws', '1')) },
     log,
   });
