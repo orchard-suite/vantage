@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.99.1](https://github.com/orchard-suite/vantage/compare/v6.99.0...v6.99.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** say page labels in everyday words ([3506608](https://github.com/orchard-suite/vantage/commit/3506608b8eec2445f1c43294dd441f89e81fd39f))
+
 ## [6.99.0](https://github.com/orchard-suite/vantage/compare/v6.98.0...v6.99.0) (2026-12-15)
 
 ### Features
