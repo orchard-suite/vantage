@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.118.0](https://github.com/orchard-suite/vantage/compare/v6.117.0...v6.118.0) (2026-12-15)
+
+### Features
+
+* **vantage:** an item agents work leads with it ([80586cd](https://github.com/orchard-suite/vantage/commit/80586cdbb7df4069c389241311fa33d66aacb22b))
+
+### Bug Fixes
+
+* **vantage:** set-aside work raises no finding ([59a6980](https://github.com/orchard-suite/vantage/commit/59a69800b560cf3d52653119abdefdf8789ce99b))
+* **vantage:** a clash names the agent that filed it ([e350308](https://github.com/orchard-suite/vantage/commit/e3503089b45433f07c1d07d7479c77bd964125d0))
+
 ## [6.117.0](https://github.com/orchard-suite/vantage/compare/v6.116.0...v6.117.0) (2026-12-15)
 
 ### Features
