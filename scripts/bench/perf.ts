@@ -82,7 +82,9 @@ if (TWIN && verb === 'pad') {
   const shape = shapeOf(await censusOf(TWIN, lead));
   const t = totals(shape, times - 1);
   log(`pad: the twin holds ${totals(shape).items} items; adding ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.people} people to reach ${times} times`);
-  const built = await makeScenario([TWIN], shape, times - 1, { log, origin: TWIN });
+  // The twin holds real data, so every key the pad makes carries a mark no real key has.
+  const mark = `Z${String.fromCharCode(65 + Math.floor(Math.random() * 26), 65 + Math.floor(Math.random() * 26))}`;
+  const built = await makeScenario([TWIN], shape, times - 1, { log, origin: TWIN, mark });
   log(`pad: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents in ${Math.round(built.seconds)} s; ${built.refused.length} writes refused`);
   for (const r of built.refused.slice(0, 10)) log(`  refused: ${r}`);
   mkdirSync(DIR, { recursive: true });
@@ -155,6 +157,10 @@ async function promote(hub: string, databaseUrl: string, lead: string): Promise<
   await call(hub, lead, 'GET', '/me');
   const db = connectPostgres(databaseUrl, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: TWIN_DB_AUTH }) });
   try {
+    // A pad that stopped part way left its people behind, and a second pad
+    // would count them as the twin's own: such a twin is made again.
+    const padded = await db.query<{ n: string }>("select count(*) as n from users where lower(email) like 'person-%@example.com' and lower(email) <> $1", [lead]);
+    if (Number(padded[0]?.n ?? 0) > 0) throw new Error(`the twin holds ${padded[0]!.n} people an earlier pad made, so its census is no longer production's: remove the twin and make a new one`);
     const rows = await db.query<{ id: string }>("update users set system_role = 'platform' where lower(email) = $1 returning id", [lead]);
     if (!rows.length) throw new Error(`${lead} signed in but has no row in the twin's database; is --database-url the twin's?`);
   } finally {
