@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.106.0](https://github.com/orchard-suite/vantage/compare/v6.105.1...v6.106.0) (2026-12-15)
+
+### Features
+
+* **vantage:** every empty spot says how to start ([3c018f4](https://github.com/orchard-suite/vantage/commit/3c018f414e29a9081c8261ed51314b92afc8878f))
+
 ## [6.105.1](https://github.com/orchard-suite/vantage/compare/v6.105.0...v6.105.1) (2026-12-15)
 
 ### Bug Fixes
