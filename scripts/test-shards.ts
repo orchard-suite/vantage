@@ -81,9 +81,7 @@ export function tally(output: string): Tally | undefined {
   return { pass: count('pass'), fail: count('fail'), skip: count('skip'), todo: count('todo'), tests: Number(ran[1]), files: Number(ran[2]) };
 }
 
-/** Each file's seconds, summed from a JUnit report's test cases. */
-export function fileTimes(junit: string): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const m of junit.matchAll(/<testcase [^>]*?time="([\d.]+)"[^>]*? file="([^"]+)"/g)) out[m[2]!] = (out[m[2]!] ?? 0) + Number(m[1]);
-  return out;
+/** One part of `count`, as `--part 2/6` names it: every `count`th unit, from the `index`th, costliest first, so the parts weigh about the same. */
+export function part(all: readonly Unit[], index: number, count: number): Unit[] {
+  return [...all].sort((a, b) => b.seconds - a.seconds || a.files[0]!.localeCompare(b.files[0]!)).filter((_, i) => i % count === index - 1);
 }

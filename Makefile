@@ -1,11 +1,12 @@
 .PHONY: check evals eval-schedule land proof
 
-# The full check: typecheck, tests, sizes. It runs on the machine that lands
-# and in CI before every release.
+# The check: sizes, the typecheck, and tests. On the machine that lands it
+# runs the tests the change reaches (scripts/test-reach.ts). GitHub runs
+# every test on every push, in parts at once: make check PART=2/6.
 check:
 	bun install --frozen-lockfile
 	bun run build
-	bun run check
+	bun run check $(if $(PART),--all --part $(PART))
 
 # The evals judge the plugin agents load, and never a landing (VAN-5047,
 # VAN-5061): they call a model with the runner's own Claude credential,

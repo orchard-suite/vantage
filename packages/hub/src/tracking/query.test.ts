@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { pageModel, testApp, workPage } from '../testing.ts';
+import { pageModel, testApp, workPage, world, type TestApp } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
 import { allOf, parseQuery, queryText } from './query.ts';
 
@@ -18,8 +18,7 @@ views: []
 
 const item = (title: string, labels: string, more = ''): string => `---\ntitle: ${title}\nowner: none\nlabels:\n${labels}\n${more}---\n\n${title} body.\n`;
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const me = await t.bearer('author');
   const hub = await agent(t, me.headers);
   expect(await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] })).toContain('saved');
@@ -27,6 +26,13 @@ async function seeded() {
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', '  area: web', 'parent: AUTH-1\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket', '  area: api') }] });
   await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-3', link: { rel: 'waits-on', target: 'AUTH-1' } }, { item: 'AUTH-1', move: 'doing' }] } });
+  return { me };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { me } = t.made;
+  const hub = await agent(t, me.headers);
   const ask = async (q: string, headers = me.headers) => t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers });
   const keys = async (q: string, headers = me.headers): Promise<string[]> => ((await ask(q, headers)).body['rows'] as { key: string }[]).map((r) => r.key).sort();
   return { t, me, hub, ask, keys };
@@ -152,7 +158,7 @@ describe('the item query', () => {
 });
 
 describe('the command form', () => {
-  const command = (t: Awaited<ReturnType<typeof seeded>>['t'], headers: Record<string, string>, text: string, key: string = crypto.randomUUID()) => t.json('/api/v1/items/command', { method: 'POST', headers: { ...headers, 'idempotency-key': key }, body: JSON.stringify({ command: text }) });
+  const command = (t: TestApp, headers: Record<string, string>, text: string, key: string = crypto.randomUUID()) => t.json('/api/v1/items/command', { method: 'POST', headers: { ...headers, 'idempotency-key': key }, body: JSON.stringify({ command: text }) });
 
   test('changes each item it found through the gate, and says what changed and what was refused', async () => {
     const { t, me, keys } = await seeded();

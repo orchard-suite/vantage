@@ -23,10 +23,15 @@ concurrency:
 
 jobs:
   test:
+    name: check, part ${{ matrix.part }} of 6
     runs-on: ubuntu-latest
-    # The proofs that need a real Postgres (every test file that reads
-    # VANTAGE_TEST_DATABASE_URL) run against this service; every other hub
-    # test runs on PGlite.
+    # Every test, split into parts that run at once, so the whole suite
+    # answers in the time of its slowest part. A part that fails leaves
+    # the others to finish, so one run names every break.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:17
@@ -51,6 +56,7 @@ jobs:
       # here reads it in, and every draw in the tests starts warm.
       - name: start the browser once
         run: chromium --headless=new --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/warm" --screenshot="$RUNNER_TEMP/warm.png" about:blank > /dev/null 2>&1
-      # The full check: typecheck, tests (the hub's on PGlite, and its
-      # real-Postgres proofs on the service), and the file-size gate.
-      - run: make check
+      # The check on this part: the file-size gate, the typecheck, and one
+      # sixth of the tests (the hub's on PGlite, and its real-Postgres
+      # proofs on the service, in the part they fall to).
+      - run: make check PART=${{ matrix.part }}/6
