@@ -91,7 +91,7 @@ class SeatProcess extends EventEmitter implements SpawnedProcess {
   exitCode: number | null = null;
   private ws: WebSocket | undefined;
   private over = false;
-  private readonly queue: (Uint8Array | string)[] = [];
+  private readonly queue: (Uint8Array<ArrayBuffer> | string)[] = [];
 
   constructor(
     private readonly pipe: SeatPipe,
@@ -119,7 +119,7 @@ class SeatProcess extends EventEmitter implements SpawnedProcess {
     return true;
   }
 
-  private send(m: Uint8Array | string): void {
+  private send(m: Uint8Array<ArrayBuffer> | string): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(m);
     else this.queue.push(m);
   }

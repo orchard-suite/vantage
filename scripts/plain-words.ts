@@ -4,7 +4,7 @@
  * JSX expression or a visible attribute, and any other string that reads
  * as a sentence. `plain-words.test.ts` holds each to the plain-word list.
  */
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 /** One piece of text a person may read, where it sits in the source. */
 export interface Shown {

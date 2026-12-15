@@ -1,17 +1,8 @@
 /** Test fixtures: an app context over PGlite and an in-memory blob store. */
-import { syncBroker } from './events/outbox.ts';
-import { syncCatalogPush } from './catalog/push.ts';
-import { syncIndexPush } from './indexing/feed.ts';
-import { trace, type Meter } from '@opentelemetry/api';
-import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
-import { connectPglite, outOfRoom } from './db/pglite.ts';
+import type { Meter } from '@opentelemetry/api';
 import { scoped } from './db/test-scope.ts';
 import { eventReadsChecked } from './db/event-reads.ts';
-import { migrate } from './db/migrate.ts';
-import { memoryBlobStore } from './blob/blob.ts';
-import { loadConfig, type Config } from './config.ts';
 import { silentLogger } from './log.ts';
-import { createHubMetrics, createLoadMetrics } from './metrics.ts';
 import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
 import { ensureUser, type Identity } from './auth/identity.ts';
@@ -19,15 +10,11 @@ import { DEFAULT_ORG } from './auth/authenticate.ts';
 import type { Principal, SystemRole } from './auth/principal.ts';
 import { createHubApp } from './web/app.ts';
 import { createToken } from './auth/tokens.ts';
-import { createRegistry, type Connector } from '@vantage/connectors';
-import { defaultTargets, IndexTargetRegistry, type IndexTarget } from '@vantage/publish';
-import { createRenderPool } from './render/pool.ts';
+import type { Connector } from '@vantage/connectors';
+import type { IndexTarget } from '@vantage/publish';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import { connectorTokensFrom } from './auth/connector-token.ts';
 import { issuerTokensFrom } from './auth/issuer-token.ts';
-import { providerFromConfig } from './revise/provider.ts';
-import { Load } from './load/load.ts';
-import { measuredBlob, measuredDb, measuredFetch, measuredRender } from './load/measure.ts';
 import { follow } from './models/model.ts';
 import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
@@ -38,6 +25,7 @@ import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
 import type { ViewKind, ViewOf } from './web/views.ts';
 import { noNetwork, scratchContext } from './scratch.ts';
+import { testPool } from './db/test-pool.ts';
 
 export { noNetwork };
 
@@ -74,9 +62,17 @@ export async function servedIssuer(audience: string, role = TEST_CONNECTOR_ROLE)
   return { url, sign, stop: () => void server.stop(true) };
 }
 
+let issuer: ReturnType<typeof generateKeyPair> | undefined;
+
+/** The test issuer's key pair, made once: an RSA key costs a tenth of a second of work, and every test hub wants one. */
+function issuerKey(): ReturnType<typeof generateKeyPair> {
+  issuer ??= generateKeyPair('RS256');
+  return issuer;
+}
+
 /** A signing key that stands in for the issuer: connector tokens the test hub accepts, and ones it must refuse. */
 export async function connectorIssuer() {
-  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const { privateKey, publicKey } = await issuerKey();
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
   const sign = (clientId: string, claims: Record<string, unknown> = {}, opts: { aud?: string; iss?: string } = {}) =>
     new SignJWT({ azp: clientId, idtyp: 'app', roles: [TEST_CONNECTOR_ROLE], ...claims })
@@ -123,10 +119,14 @@ export interface TestOptions {
   readonly meter?: Meter;
 }
 
+/** A hub's context on a clean database from the process's pool, given back when the test that opened it ends. */
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
-  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, wrap: (db) => eventReadsChecked(scoped(db)) });
+  return contextOn((await testPool.take()).db, opts);
 }
 
+function contextOn(db: Db, opts: TestOptions): Promise<AppContext> {
+  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, db, wrap: (lent) => eventReadsChecked(scoped(lent)) });
+}
 
 /** One request a fakeFetch saw; header names are lowercase. */
 export interface FakeCall {
@@ -197,7 +197,10 @@ export interface TestApp {
 
 /** An app in proxy mode so requests without credentials are anonymous; tests authenticate with bearer tokens. */
 export async function testApp(opts: TestOptions = {}): Promise<TestApp> {
-  const base = await testContext({ ...opts, env: { AUTH_MODE: 'proxy', ...(opts.env ?? {}) } });
+  return appOn(await testContext({ ...opts, env: { AUTH_MODE: 'proxy', ...(opts.env ?? {}) } }));
+}
+
+async function appOn(base: AppContext): Promise<TestApp> {
   const issuer = await connectorIssuer();
   const ctx: AppContext = { ...base, connectorTokens: issuer.tokens, issuerTokens: issuer.people };
   const app = createHubApp(ctx);
@@ -230,6 +233,39 @@ export async function testApp(opts: TestOptions = {}): Promise<TestApp> {
       }
       return { status: res.status, body: withReader(res, body) };
     },
+  };
+}
+
+/** What a world keeps beside its rows: what its builder answered, and the files the hub stored. */
+interface KeptWorld {
+  readonly made: unknown;
+  readonly files: readonly (readonly [string, Uint8Array])[];
+}
+
+let worlds = 0;
+
+/**
+ * A seeded hub that many tests start from. `build` seeds it through the
+ * hub's own doors once in a process; the pool keeps the rows and files it
+ * wrote, and every test that asks gets a hub holding exactly those, with
+ * what `build` answered as `made`. What it answers is plain data (tokens,
+ * headers, ids): each test gets a copy of its own, on an app of its own.
+ */
+export function world<T>(build: (t: TestApp) => Promise<T>, opts: TestOptions = {}): () => Promise<TestApp & { readonly made: T }> {
+  const name = `world ${++worlds}`;
+  return async () => {
+    const loan = await testPool.take(name);
+    const t = await appOn(await contextOn(loan.db, { ...opts, env: { AUTH_MODE: 'proxy', ...(opts.env ?? {}) } }));
+    const kept = loan.kept as KeptWorld | undefined;
+    if (kept) {
+      await Promise.all(kept.files.map(([key, data]) => t.ctx.blob.put(key, data, 'application/octet-stream')));
+      return { ...t, made: structuredClone(kept.made) as T };
+    }
+    const made = await build(t);
+    const keys = await t.ctx.blob.list('');
+    const files = await Promise.all(keys.map(async (key) => [key, (await t.ctx.blob.get(key))!] as const));
+    await loan.keep({ made, files } satisfies KeptWorld);
+    return { ...t, made: structuredClone(made) };
   };
 }
 
