@@ -70,7 +70,7 @@ export async function step(o: StepOptions): Promise<StepResult> {
     if (next.act === 'done') return done('done', state);
     if (next.act === 'measure') {
       if (o.outside) await reachOutside(db, o.outside, o.log);
-      const run = await runBench(remoteHub(o.hub, o.databaseUrl), o.databaseUrl, state.manifest!, { ...o.run, log: o.log });
+      const run = await runBench(remoteHub(o.hub, o.databaseUrl), o.databaseUrl, state.manifest!, { ...o.run, databaseAuth: o.databaseAuth, log: o.log });
       const outside = o.outside ? ((await (await fetch(`${o.outside}/stats`)).json()) as OutsideStats) : undefined;
       state = { ...state, measured: [...state.measured, next.stage] };
       await write(db, state);

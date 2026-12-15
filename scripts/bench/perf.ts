@@ -83,7 +83,7 @@ if (TWIN && verb === 'step') {
     databaseUrl: TWIN_DB,
     databaseAuth: TWIN_DB_AUTH,
     stages: opt('stages', '1x,10m,10x').split(','),
-    run: { levels: opt('levels', '1,10,200').split(',').map(Number), seconds: Number(opt('seconds', '60')), statements: args.includes('--statements'), redrawsPerMinute: Number(opt('redraws', '1')) },
+    run: { levels: opt('levels', '1,10,200').split(',').map(Number), seconds: Number(opt('seconds', '60')), only: args.includes('--only') ? opt('only').split(',') : undefined, statements: args.includes('--statements'), redrawsPerMinute: Number(opt('redraws', '1')) },
     log,
     ...(args.includes('--outside') ? { outside: opt('outside') } : {}),
   });
