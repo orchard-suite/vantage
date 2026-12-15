@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.63.2](https://github.com/orchard-suite/vantage/compare/v6.63.1...v6.63.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give stage use its catalog answer ([408a950](https://github.com/orchard-suite/vantage/commit/408a9509d66979862d8f14960168515b7afa25b3))
+
 ## [6.63.1](https://github.com/orchard-suite/vantage/compare/v6.63.0...v6.63.1) (2026-12-15)
 
 ### Bug Fixes
