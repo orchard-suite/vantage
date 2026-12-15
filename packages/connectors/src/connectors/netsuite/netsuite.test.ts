@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createHash, createPublicKey, generateKeyPairSync, verify, constants } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { FetchLike } from '../../connector.ts';
-import { drain, testContext } from '../../testing.ts';
+import { drain, fixtureContext } from '../../testing.ts';
 import { BatchSchema } from '../../batch.ts';
 import { monthsBack } from '../../time.ts';
 import { baseString, clientAssertion, hostOf, netsuiteConnector, NetsuiteConfigSchema, tbaHeader, type NetsuiteConfig } from './netsuite.ts';
@@ -45,7 +45,7 @@ const config = (over: Record<string, unknown> = {}): NetsuiteConfig => NetsuiteC
 describe('the netsuite time source', () => {
   test('reads a month as one push: hours and planned hours by person, line, and day, the lines they charge, people, calendars, and labor cost', async () => {
     const f = suiteqlFetch();
-    const batches = await drain(netsuiteConnector.discover(testContext(config(), f.fetch, secrets)));
+    const batches = await drain(netsuiteConnector.discover(fixtureContext(config(), f.fetch, secrets)));
     expect(batches).toHaveLength(1);
     const b = BatchSchema.parse(batches[0]);
     const t = b.time!;
@@ -76,14 +76,14 @@ describe('the netsuite time source', () => {
   });
 
   test('reads the months a config asks for, oldest first, one push each', async () => {
-    const batches = await drain(netsuiteConnector.discover(testContext(config({ months: 3 }), suiteqlFetch().fetch, secrets)));
+    const batches = await drain(netsuiteConnector.discover(fixtureContext(config({ months: 3 }), suiteqlFetch().fetch, secrets)));
     expect(batches.map((b) => b.time!.periods[0]!.from)).toEqual(['2026-08-01', '2026-09-01', '2026-10-01']);
     expect(monthsBack(new Date('2026-01-15T00:00:00Z'), 2)).toEqual([{ from: '2025-12-01', to: '2026-01-01' }, { from: '2026-01-01', to: '2026-02-01' }]);
   });
 
   test("a query the config replaces runs in its place; a calendar's days off NetSuite will not read become a warning, never a failure", async () => {
     const f = suiteqlFetch({ nonWorking: 400 });
-    const batches = await drain(netsuiteConnector.discover(testContext(config({ taskCode: 'custevent_task_code', queries: { people: 'SELECT e.id, e.email FROM employee e WHERE e.isinactive = \'F\'' } }), f.fetch, secrets)));
+    const batches = await drain(netsuiteConnector.discover(fixtureContext(config({ taskCode: 'custevent_task_code', queries: { people: 'SELECT e.id, e.email FROM employee e WHERE e.isinactive = \'F\'' } }), f.fetch, secrets)));
     expect(batches[0]!.warnings?.[0]).toContain('days off the calendars name');
     expect(batches[0]!.time!.calendars[0]!.nonWorking).toEqual([]);
     const qs = f.calls.map((c) => (JSON.parse(c.body) as { q: string }).q);
@@ -101,7 +101,7 @@ describe('the netsuite time source', () => {
     const h = tbaHeader({ method: 'POST', url, realm: '1234567_SB1', consumerKey: 'ck', consumerSecret: 'cs', tokenId: 'tk', tokenSecret: 'ts', timestamp: 1700000000, nonce: 'n1' });
     expect(h.startsWith('OAuth realm="1234567_SB1", oauth_consumer_key="ck", oauth_token="tk", oauth_signature_method="HMAC-SHA256", oauth_timestamp="1700000000", oauth_nonce="n1", oauth_version="1.0", oauth_signature="')).toBe(true);
     const f = suiteqlFetch();
-    await drain(netsuiteConnector.discover(testContext(config(), f.fetch, secrets)));
+    await drain(netsuiteConnector.discover(fixtureContext(config(), f.fetch, secrets)));
     expect(f.calls[0]!.headers['authorization']).toMatch(/^OAuth realm="1234567_SB1", oauth_consumer_key="test-consumer", oauth_token="test-token", oauth_signature_method="HMAC-SHA256"/);
     expect(hostOf('1234567_SB1')).toBe('https://1234567-sb1.suitetalk.api.netsuite.com');
     expect(createHash('sha256').update(h).digest('hex')).toHaveLength(64);
@@ -116,7 +116,7 @@ describe('the netsuite time source', () => {
     expect(JSON.parse(Buffer.from(body, 'base64url').toString())).toMatchObject({ iss: 'client-1', scope: ['rest_webservices'], exp: 1793181900 });
     expect(verify('sha256', Buffer.from(`${head}.${body}`), { key: createPublicKey(publicKey.export({ type: 'spki', format: 'pem' })), padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, Buffer.from(sig, 'base64url'))).toBe(true);
     const f = suiteqlFetch();
-    await drain(netsuiteConnector.discover(testContext(config({ auth: { kind: 'm2m', clientId: 'cid', certificateId: 'cert-1', privateKey: 'pk' } }), f.fetch, { cid: 'client-1', pk: pem })));
+    await drain(netsuiteConnector.discover(fixtureContext(config({ auth: { kind: 'm2m', clientId: 'cid', certificateId: 'cert-1', privateKey: 'pk' } }), f.fetch, { cid: 'client-1', pk: pem })));
     expect(f.calls[0]!.url).toBe('https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token');
     expect(f.calls[0]!.body).toContain('grant_type=client_credentials');
     expect(f.calls[1]!.headers['authorization']).toBe('Bearer m2m-access');

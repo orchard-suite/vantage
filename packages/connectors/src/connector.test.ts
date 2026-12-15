@@ -4,7 +4,7 @@ import type { Batch } from './batch.ts';
 import { consoleLogger, createRegistry, fetchJson, HttpError, memoryLogger, type Connector } from './connector.ts';
 import { builtinConnectors, defaultRegistry } from './connectors/index.ts';
 import { runConnector } from './run.ts';
-import { testContext } from './testing.ts';
+import { fixtureContext } from './testing.ts';
 
 describe('registry', () => {
   test('holds the built-in connectors by id and refuses a duplicate', () => {
@@ -36,7 +36,7 @@ describe('logging', () => {
 
 describe('fetchJson', () => {
   test('throws an HttpError with the status on a failed response', async () => {
-    const ctx = testContext({}, async () => new Response('nope', { status: 503 }));
+    const ctx = fixtureContext({}, async () => new Response('nope', { status: 503 }));
     await expect(fetchJson(ctx, 'https://x.example.test/')).rejects.toBeInstanceOf(HttpError);
     expect(ctx.log.records.at(-1)).toMatchObject({ level: 'error', fields: { status: 503 } });
   });
@@ -55,7 +55,7 @@ describe('runConnector', () => {
   };
 
   test('stamps the source, folds slices, and logs counts', async () => {
-    const ctx = testContext<unknown>({ n: 3 }, fetch);
+    const ctx = fixtureContext<unknown>({ n: 3 }, fetch);
     const run = await runConnector(echo, ctx, 'my-echo');
     expect(run.batch.source).toBe('my-echo');
     expect(run.batch.entities).toHaveLength(3);
@@ -64,7 +64,7 @@ describe('runConnector', () => {
   });
 
   test('a connector that yields nothing still produces an empty full batch', async () => {
-    const run = await runConnector(echo, testContext<unknown>({ n: 0 }, fetch), 'empty');
+    const run = await runConnector(echo, fixtureContext<unknown>({ n: 0 }, fetch), 'empty');
     expect(run.batch).toEqual({ source: 'empty', observed: '2026-10-28T10:00:00.000Z', entities: [], relations: [] });
   });
 });

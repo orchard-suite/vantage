@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { runConnector } from '../../run.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { jiraConnector, JiraConfigSchema } from './jira.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -39,7 +39,7 @@ const config = JiraConfigSchema.parse({
 describe('jira connector', () => {
   test('posts each JQL to the v3 search, follows the page token, and signs with basic auth', async () => {
     const f = routed();
-    const ctx = testContext(config, f.fetch, { JIRA_TOKEN: 'secret' });
+    const ctx = fixtureContext(config, f.fetch, { JIRA_TOKEN: 'secret' });
     const batches = await drain(jiraConnector.discover(ctx));
     expect(batches).toHaveLength(2);
     expect(f.calls.map((c) => c.url.split('#')[0])).toEqual(Array(3).fill('https://example.atlassian.net/rest/api/3/search/jql'));
@@ -52,7 +52,7 @@ describe('jira connector', () => {
   });
 
   test('names the thing by label prefix and points at an observed key, one item per name', async () => {
-    const [labels] = await drain(jiraConnector.discover(testContext(config, routed().fetch, { JIRA_TOKEN: 's' })));
+    const [labels] = await drain(jiraConnector.discover(fixtureContext(config, routed().fetch, { JIRA_TOKEN: 's' })));
     expect(labels!.items).toEqual([
       { id: 'OPS-101', kind: 'issue', title: 'OPS-101 Relay drops long-lived connections', url: 'https://example.atlassian.net/browse/OPS-101', severity: 'critical', status: 'In Progress', updated: '2026-10-28T08:15:00.000Z', target: { key: 'catalog:k8s-deployment:relay' } },
       { id: 'OPS-102', kind: 'issue', title: 'OPS-102 Rotate the shop database password', url: 'https://example.atlassian.net/browse/OPS-102', severity: 'medium', status: 'To Do', updated: '2026-10-27T16:00:00.000Z', target: { key: 'catalog:k8s-deployment:shop-db' } },
@@ -61,7 +61,7 @@ describe('jira connector', () => {
   });
 
   test('names the thing by a list field and points at a fact, with the mapping kind and a configured priority', async () => {
-    const ctx = testContext(config, routed().fetch, { JIRA_TOKEN: 's' });
+    const ctx = fixtureContext(config, routed().fetch, { JIRA_TOKEN: 's' });
     const [, components] = await drain(jiraConnector.discover(ctx));
     expect(components!.items?.map((i) => [i.kind, i.severity, i.target])).toEqual([
       ['incident', 'critical', { fact: 'service', value: 'relay' }],
@@ -72,14 +72,14 @@ describe('jira connector', () => {
   test('warns about issues that name nothing, and sends a bearer token without an email', async () => {
     const f = routed();
     const { email: _e, ...rest } = config;
-    const ctx = testContext({ ...rest, mappings: [config.mappings[0]!] }, f.fetch, { JIRA_TOKEN: 's' });
+    const ctx = fixtureContext({ ...rest, mappings: [config.mappings[0]!] }, f.fetch, { JIRA_TOKEN: 's' });
     await drain(jiraConnector.discover(ctx));
     expect(f.calls[0]!.headers.authorization).toBe('Bearer s');
     expect(ctx.log.records.find((r) => r.message === 'jira issues name nothing')?.fields).toMatchObject({ issues: 1, by: 'label svc:' });
   });
 
   test('runConnector folds the mappings into one full batch of items', async () => {
-    const run = await runConnector(jiraConnector, testContext<unknown>(config, routed().fetch, { JIRA_TOKEN: 's' }), 'ops-jira');
+    const run = await runConnector(jiraConnector, fixtureContext<unknown>(config, routed().fetch, { JIRA_TOKEN: 's' }), 'ops-jira');
     expect(run.batch.partial).toBeUndefined();
     expect(run.batch.source).toBe('ops-jira');
     expect(run.batch.items).toHaveLength(5);
@@ -101,7 +101,7 @@ describe('jira connector', () => {
       const issues = jql.includes('"OPS-7"') ? [{ key: 'OPS-7', fields: { summary: 'Vault keys', status: { name: 'In Progress' }, updated: '2026-10-28T08:15:00.000+0000' } }] : [];
       return Response.json({ issues, isLast: true });
     };
-    const ctx = testContext(jiraConnector.readTickets!(JiraConfigSchema.parse({ url: 'https://example.atlassian.net', token: 'JIRA_TOKEN' }), ['OPS-7', 'OPS-8', 'OPS-404']), fetch, { JIRA_TOKEN: 's' });
+    const ctx = fixtureContext(jiraConnector.readTickets!(JiraConfigSchema.parse({ url: 'https://example.atlassian.net', token: 'JIRA_TOKEN' }), ['OPS-7', 'OPS-8', 'OPS-404']), fetch, { JIRA_TOKEN: 's' });
     const { batch } = await runConnector(jiraConnector, ctx, 'ops-jira');
     expect(asked).toEqual(['key in ("OPS-7", "OPS-8", "OPS-404") AND statusCategory != Done', 'key in ("OPS-7") AND statusCategory != Done', 'key in ("OPS-8") AND statusCategory != Done', 'key in ("OPS-404") AND statusCategory != Done']);
     expect(batch.items).toEqual([
