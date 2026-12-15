@@ -160,6 +160,13 @@ async function promote(hub: string, databaseUrl: string, lead: string): Promise<
   } finally {
     await db.close();
   }
+  // Each web process remembers a sign-in for a while, so the new role
+  // shows only once every process has read it again: five answers in a row.
+  for (let seen = 0, i = 0; seen < 5; i++) {
+    if (i === 60) throw new Error(`the twin did not see ${lead} as its admin within ten minutes`);
+    seen = (await call<{ system?: string }>(hub, lead, 'GET', '/me')).system === 'platform' ? seen + 1 : 0;
+    if (seen < 5) await new Promise((r) => setTimeout(r, seen ? 200 : 10_000));
+  }
   log(`pad: ${lead} is the twin's admin`);
 }
 
