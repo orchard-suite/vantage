@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadModelFromText } from '@vantage/model';
@@ -16,11 +16,12 @@ const read = (p: string): string | undefined => {
 };
 const icons: Record<string, string> = { 'Azure/Web/App Services.svg': 'azure/app-service', 'Azure/Databases/SQL Database.svg': 'azure/sql-database' };
 
-describe('ilograph import', () => {
-  const bytes = new Uint8Array(readFileSync(join(dir, 'shop.ilograph')));
-  const r = importDiagram(bytes, { filename: 'shop.ilograph', readRelative: read, iconResolver: (h) => icons[h] });
+const bytes = new Uint8Array(readFileSync(join(dir, 'shop.ilograph')));
+const r = importDiagram(bytes, { filename: 'shop.ilograph', readRelative: read, iconResolver: (h) => icons[h] });
 
-  test('library resources become types and instances become typed nodes', () => {
+test('an Ilograph file comes across whole: types, typed nodes, perspectives, sequences, and walkthroughs', () => {
+  // library resources become types and instances become typed nodes
+  {
     const types = r.document.types ?? {};
     expect(Object.keys(types).sort()).toEqual(['Lib.App', 'Lib.Cloud', 'Lib.Database', 'Lib.Gateway']);
     expect(types['Lib.App']!.icon).toBe('azure/app-service');
@@ -29,9 +30,9 @@ describe('ilograph import', () => {
     expect(model!.nodes.get('web')!.typeName).toBe('Lib.App');
     expect(model!.nodes.get('orders-db')!.style.plural).toBe(true);
     expect(model!.nodes.get('front-door')!.parentId).toBe('azure');
-  });
-
-  test('perspectives become views with extends, reparent, colors, and bracket expansion', () => {
+  }
+  // perspectives become views with extends, reparent, colors, and bracket expansion
+  {
     const { model, diagnostics } = loadModelFromText(r.yaml);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     const ctx = model!.views.find((v) => v.id === 'context')!;
@@ -45,9 +46,9 @@ describe('ilograph import', () => {
     expect(base.hidden).toBe(true);
     const l = layoutView(model!, ctx);
     expect(l.boxes.find((b) => b.id === 'front-door')!.parentId).toBe('grp');
-  });
-
-  test('sequences and walkthroughs come across', () => {
+  }
+  // sequences and walkthroughs come across
+  {
     const { model } = loadModelFromText(r.yaml);
     const seq = model!.views.find((v) => v.id === 'place-an-order')!;
     if (seq.kind !== 'sequence') throw new Error();
@@ -60,19 +61,23 @@ describe('ilograph import', () => {
     expect(tour.steps[1]!.highlight).toEqual(['web', 'api']);
     expect(r.report.format).toBe('ilograph');
     expect(r.report.pages.length).toBe(3);
-  });
+  }
+});
 
-  test('reference lists split on commas outside brackets and expand globs', () => {
+test('Ilograph reference lists split outside brackets and expand globs, and a path in a perspective name becomes its group', () => {
+  // reference lists split on commas outside brackets and expand globs
+  {
     expect(list('a, b/[c, d]/e, f')).toEqual(['a', 'b/c/e', 'b/d/e', 'f']);
     expect(list('x/[*]')).toEqual(['x/*']);
-  });
-
-  test('a "::" path in a perspective name becomes the picker group and the leaf becomes the title', () => {
+  }
+  // a "::" path in a perspective name becomes the picker group and the leaf becomes the title
+  {
     const text = `resources:\n  - name: A\n  - name: B\nperspectives:\n  - name: Workloads::Identity::Code\n    relations:\n      - from: A\n        to: B\n`;
     const out = importIlograph(text, { filename: 'paths.ilograph' });
     const view = out.input.views![0]!;
     expect(view.title).toBe('Code');
     expect(view.group).toBe('Workloads / Identity');
     expect(view.hidden).toBeUndefined();
-  });
+  }
 });
+

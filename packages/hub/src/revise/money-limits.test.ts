@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 
 /** The limit tables, the revisions, and the view as a hub kept them when limits were counted in tokens. */
 const BEFORE = `
@@ -22,7 +22,7 @@ create view ai_use as
 `;
 
 test('a hub that counted limits in tokens moves to money: old use is priced once, a token limit becomes a dollar for each million, and a person sits below the organization', async () => {
-  const ctx = await testContext();
+  const { ctx } = await bare();
   const db = ctx.db;
   const [ada, bob, cy] = await Promise.all(['ada', 'bob', 'cy'].map(async (s) => (await testUser(ctx, s)).principal));
   const org = ada!.orgId;
@@ -62,7 +62,7 @@ test('a hub that counted limits in tokens moves to money: old use is priced once
 });
 
 test('an organization with a limit and no limit for each person gets one, at half', async () => {
-  const ctx = await testContext();
+  const { ctx } = await bare();
   const { principal } = await testUser(ctx, 'ada');
   await ctx.db.exec(BEFORE);
   await ctx.db.query('insert into ai_limits (org_id, org_monthly_tokens) values ($1, 5000)', [principal.orgId]);

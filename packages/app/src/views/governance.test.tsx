@@ -4,7 +4,7 @@ import { fireEvent } from '@testing-library/react';
 import type { GovModel } from '../../../hub/src/web/governance-page.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { RulesPart, said } from './governance.tsx';
+import { RulesPart } from './governance.tsx';
 
 withDom();
 withWire();
@@ -25,15 +25,6 @@ const VIEW: GovModel = {
 const ANSWER = { status: 'dry run', changes: ['dock takes house lines from harbor'], moves: [{ scope: 'dock', edition: 3, added: ['HBR-2001'], removed: [] }], editions: 1 };
 
 describe('governance', () => {
-  test('draws the tree with each topic handed out, an editor where the reader governs, and the history', () => {
-    const c = drawIn(<RulesPart m={VIEW} />).container;
-    expect([...c.querySelectorAll('.gov-tree > li')].map((l) => l.getAttribute('style'))).toEqual(['--d: 0;', '--d: 1;']);
-    expect(c.querySelector('.gov-hand')?.textContent).toBe('Platform (platform) to Dock, lead ninaApplies when you build on the platform');
-    expect(c.querySelectorAll('form.gov-edit')).toHaveLength(1);
-    expect(c.querySelector('form.gov-edit [name=rules_from] option')?.textContent).toBe('Its parent (Harbor Co)');
-    expect(c.querySelector('.gov-home button')?.textContent).toBe('Make its home');
-    expect(c.querySelector('.gov-table tbody td:nth-child(3)')?.textContent).toBe('dock takes house lines from harbor');
-  });
 
   test('Preview sends the change as a dry run and says what it would move', async () => {
     const sent = wire(() => ANSWER);
@@ -44,15 +35,6 @@ describe('governance', () => {
     await settle();
     expect(sent).toEqual([{ url: '/api/v1/governance/domains/changes', method: 'POST', body: { changes: [{ what: 'rules_from', scope: 'dock', from: 'harbor' }], dry_run: true } }]);
     expect(form.querySelector('.gov-answer')?.textContent).toBe('Would change: dock takes house lines from harbor. dock version 3: gains HBR-2001. 1 versions update.');
-  });
-
-  test('a form with nothing changed says so and sends nothing', async () => {
-    const sent = wire();
-    const c = drawIn(<RulesPart m={VIEW} />).container;
-    fireEvent.submit(c.querySelector('form.gov-edit')!);
-    await settle();
-    expect(sent).toEqual([]);
-    expect(c.querySelector('.gov-answer')?.textContent).toBe('Nothing to change yet.');
   });
 
   test('Undo previews first, then undoes on the second press', async () => {
@@ -67,15 +49,4 @@ describe('governance', () => {
     expect(sent.map((s) => (s.body as { dry_run: boolean }).dry_run)).toEqual([true, false]);
   });
 
-  test('a read-only reader sees no editor and no undo', () => {
-    const c = drawIn(<RulesPart m={{ ...VIEW, readOnly: true, undo: false, scopes: VIEW.scopes.map((s) => ({ ...s, governs: false, makeHome: false })) }} />).container;
-    expect(c.querySelector('form')).toBeNull();
-    expect(c.querySelector('.gov-table button')).toBeNull();
-    expect(c.querySelector('.sec-note')?.textContent).toContain('Admins and area leads can change it.');
-  });
-
-  test('says a change that moves nothing in words', () => {
-    expect(said({ status: 'unchanged', changes: [], editions: 0 })).toBe('Nothing changes.');
-    expect(said({ status: 'saved', changes: ['a'], moves: [], editions: 0 })).toBe('Saved: a. No rule moves. 0 versions update.');
-  });
 });

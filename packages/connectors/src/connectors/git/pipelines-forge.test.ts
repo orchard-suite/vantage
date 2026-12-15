@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { BatchSchema } from '../../batch.ts';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
@@ -8,8 +8,9 @@ const dir = `${import.meta.dir}/fixtures`;
 const C0 = `c0c0c0c0c${'0'.repeat(31)}`;
 const E0 = `e0e0e0e0e${'1'.repeat(31)}`;
 
-describe('3070: the git connector reads whether a commit named as a pipeline passed release-damnit verify', () => {
-  test('on GitHub: the commit\'s workflow runs, a green run\'s jobs, and a job log behind its redirect, read without the token', async () => {
+test('a forge’s pipelines, jobs, and logs are read for a commit on GitHub and GitLab, and none for a commit named only as one', async () => {
+  // on GitHub: the commit\'s workflow runs, a green run\'s jobs, and a job log behind its redirect, read without the token
+  {
     const log = readFileSync(`${dir}/github-job-log.txt`, 'utf8');
     const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
@@ -31,9 +32,9 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
     // The release job is read first; the signed address is read without the token.
     expect(f.calls.filter((c) => c.url.includes('/actions/jobs/')).map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop/actions/jobs/2/logs']);
     expect(f.calls.find((c) => c.url.startsWith('https://logs.example.com'))!.headers.authorization).toBeUndefined();
-  });
-
-  test('on GitHub: a commit named as a commit only reads no pipelines', async () => {
+  }
+  // on GitHub: a commit named as a commit only reads no pipelines
+  {
     const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
       { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: C0 }] },
@@ -44,9 +45,9 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
     const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(batch!.changes![0]!.checked![0]!.verify).toBeUndefined();
     expect(f.calls.some((c) => c.url.includes('/actions/'))).toBe(false);
-  });
-
-  test('on GitLab: the commit\'s pipelines, a green one\'s jobs, and a job trace, with the token', async () => {
+  }
+  // on GitLab: the commit\'s pipelines, a green one\'s jobs, and a job trace, with the token
+  {
     const project = 'projects/acme%2Fplatform%2Frelay';
     const f = fixtureFetch(dir, [{ match: '/merge_requests', json: [] }, { match: 'repository/tags?per_page', json: [] },
       { match: `${project}/repository/commits?ref_name=main`, json: [{ id: E0, message: 'feat(relay): land it', committed_date: '2026-11-29T18:00:00.000+00:00' }] },
@@ -63,5 +64,6 @@ describe('3070: the git connector reads whether a commit named as a pipeline pas
     expect(batch!.changes![0]!.checked![0]!.verify).toEqual({ state: 'verified', pipeline: '901', at: '2026-11-29T18:07:00.000Z', check: 'make check' });
     expect(f.calls.some((c) => c.url.endsWith(`${project}/pipelines?sha=${E0}&per_page=10&order_by=id&sort=desc`))).toBe(true);
     expect(f.calls.filter((c) => c.url.includes('/trace')).every((c) => c.headers['private-token'] === 'glpat')).toBe(true);
-  });
+  }
 });
+

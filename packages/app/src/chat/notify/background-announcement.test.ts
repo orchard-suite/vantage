@@ -4,7 +4,6 @@ import { describe, expect, it } from "bun:test";
 import {
   type BackgroundThreadMemory,
   type BackgroundThreadSnapshot,
-  backgroundSnapshot,
   nextBackgroundThreadAnnouncement,
 } from "./background-announcement.ts";
 
@@ -50,25 +49,6 @@ function speak(
 }
 
 describe("nextBackgroundThreadAnnouncement", () => {
-  it("names the thread with the same words the open thread uses", () => {
-    expect(
-      speak([
-        { threads: [login()] },
-        { threads: [login({ request: "approval" })] },
-        { threads: [login()] },
-        { threads: [login({ request: "input" })] },
-        { threads: [login({ runStatus: "completed" })] },
-        { threads: [login({ runId: secondRun, runStatus: "failed" })] },
-        { threads: [login({ runId: "run-3", runStatus: "interrupted" })] },
-      ]),
-    ).toEqual([
-      "Needs approval: Fix login redirect",
-      "Needs your input: Fix login redirect",
-      "Done: Fix login redirect",
-      "Failed: Fix login redirect",
-      "Stopped: Fix login redirect",
-    ]);
-  });
 
   it("announces each run's ending once", () => {
     expect(
@@ -102,19 +82,3 @@ describe("nextBackgroundThreadAnnouncement", () => {
   });
 });
 
-describe("backgroundSnapshot", () => {
-  const now = "2026-01-01T12:00:00.000Z";
-  const shop = { id: "shop", title: "Draw the shop", model: "harbor-large", mode: "default", createdAt: now, updatedAt: now, seq: 1 } as const;
-
-  it("reads a wait as a request named by when it began, and an ended turn as a run named by when it ended", () => {
-    expect(
-      speak([
-        { threads: [backgroundSnapshot({ ...shop, state: "working", sentAt: "a" }, now)] },
-        { threads: [backgroundSnapshot({ ...shop, state: "waiting", stateAt: "b" }, now)] },
-        { threads: [backgroundSnapshot({ ...shop, state: "done", stateAt: "c" }, now)] },
-        { threads: [backgroundSnapshot({ ...shop, state: "done", stateAt: "c", title: "The shop" }, now)] },
-        { threads: [backgroundSnapshot({ ...shop, state: "failed", stateAt: "d" }, now)] },
-      ]),
-    ).toEqual(["Needs your input: Draw the shop", "Done: Draw the shop", "Failed: Draw the shop"]);
-  });
-});

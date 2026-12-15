@@ -72,15 +72,9 @@ describe('the initiative contract', () => {
 });
 
 describe('the words a message sends', () => {
-  test('one line loses the space around it', () => {
+  test('a message keeps the shape of code it carries: one line is trimmed, several keep the first indent, a command loses its own', () => {
     expect(trimMessageText('  Draw the shop  \n')).toBe('Draw the shop');
-  });
-
-  test("several lines keep the first line's indent, so a fragment of code keeps its shape", () => {
     expect(trimMessageText('\n    if ready:\n        print("go")\n')).toBe('    if ready:\n        print("go")');
-  });
-
-  test('a command loses its indent even over several lines', () => {
     expect(trimMessageText('  /plan the till\n  and the dock')).toBe('/plan the till\n  and the dock');
   });
 });

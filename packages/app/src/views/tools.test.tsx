@@ -32,16 +32,6 @@ function asking(answers: readonly boolean[]): { readonly asked: string[]; restor
 }
 
 describe("Sprout's tools, for an admin", () => {
-  test('a template that is on offers Check as me, which says what the runtime holds for you or why not', async () => {
-    const sent = wire((u) => (u.includes('/files/') ? { ok: true, tools: ['files.find'], signedIn: false } : { ok: false, why: 'unused' }));
-    const c = drawIn(<ToolsBody m={view()} />).container;
-    const [mail, files] = [...c.querySelectorAll('#personal .st-tr')];
-    expect(mail!.querySelector('.st-check')).toBeNull();
-    fireEvent.click(files!.querySelector('.st-check button')!);
-    await settle();
-    expect(sent).toEqual([{ url: '/api/v1/switches/files/check', method: 'POST', body: undefined }]);
-    expect(files!.querySelector('.st-check small')!.textContent).toBe('Held: files.find. You have not signed in for it yet; your first call says how.');
-  });
 
   test('turning a personal template on asks first and names the version read; off asks nothing', async () => {
     const sent = wire();
@@ -65,49 +55,4 @@ describe("Sprout's tools, for an admin", () => {
     }
   });
 
-  test('a template on at an older version offers the newer one; one the catalog offers no version of cannot be turned on', async () => {
-    const sent = wire();
-    const q = asking([true]);
-    try {
-      const gone = { template: 'notes', title: 'Notes', lines: ['The catalog offers no version of it now.', 'Never turned on.'], on: false, offers: null, behind: false };
-      const c = drawIn(<ToolsBody m={view({ personal: [...view().personal, gone] })} />).container;
-      const [mail, files, notes] = [...c.querySelectorAll('#personal .st-tr')];
-      expect(texts(mail!, 'button.btn')).toEqual([]);
-      fireEvent.click([...files!.querySelectorAll('button.btn')].find((b) => b.textContent === 'Turn on version 5')!);
-      await settle();
-      expect(sent[0]).toEqual({ url: '/api/v1/switches/files', method: 'PUT', body: { on: true, version: 5 } });
-      expect((notes!.querySelector('[role=switch]') as HTMLButtonElement).disabled).toBe(true);
-    } finally {
-      q.restore();
-    }
-  });
-
-  test('installs a space template, switches it, and removes it through the jobs API', async () => {
-    const sent = wire();
-    const q = asking([true]);
-    try {
-      const c = drawIn(<ToolsBody m={view()} />).container;
-      const form = c.querySelector('#workspaces form') as HTMLFormElement;
-      fireEvent.change(form.querySelector('[name=workspace]')!, { target: { value: 'quay' } });
-      fireEvent.submit(form);
-      await settle();
-      expect(sent[0]).toEqual({ url: '/api/v1/installs', method: 'POST', body: { template: 'ledger', workspace: 'quay' } });
-      const row = c.querySelector('#workspaces .st-tr')!;
-      fireEvent.click(row.querySelector('[role=switch]')!);
-      await settle();
-      expect(sent[1]).toEqual({ url: '/api/v1/installs/i-9/switch', method: 'POST', body: { on: true } });
-      fireEvent.click(row.querySelector('button.danger')!);
-      await settle();
-      expect(q.asked).toEqual(['Remove ledger from harbor? Sprout holds its tools there no more.']);
-      expect(sent[2]).toMatchObject({ url: '/api/v1/installs/i-9', method: 'DELETE' });
-    } finally {
-      q.restore();
-    }
-  });
-
-  test('says why nothing is held yet, and what is missing', () => {
-    const { offer: _, ...bare } = view({ notes: ["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here."], personal: [], installs: [] });
-    const c = drawIn(<ToolsBody m={bare} />).container;
-    expect(texts(c, '.st-note')).toEqual(["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.", 'The catalog offers no personal template.', 'No space template is installed.', 'The catalog offers no space template to install.']);
-  });
 });

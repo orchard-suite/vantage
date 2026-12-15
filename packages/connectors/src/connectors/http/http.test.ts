@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mergeBatches } from '../../batch.ts';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { httpConnector, HttpConfigSchema, resolveHeaders, select } from './http.ts';
@@ -23,8 +23,9 @@ const catalog = HttpConfigSchema.parse({
   relations: [{ items: '$.dependencies[*]', from: 'service:{{item.id}}', to: 'service:{{rel.id}}', label: 'calls', kind: 'sync' }],
 });
 
-describe('http connector', () => {
-  test('resolves secret refs in headers, selects items by JSONPath, follows paging, and templates entities', async () => {
+test('the HTTP connector resolves each secret ref once, follows paging, selects items by JSONPath or GraphQL, and templates entities and relations', async () => {
+  // resolves secret refs in headers, selects items by JSONPath, follows paging, and templates entities
+  {
     const f = fixtureFetch(dir, [
       { match: 'page=2', file: 'services-2.json' },
       { match: '/api/services', file: 'services-1.json' },
@@ -41,9 +42,9 @@ describe('http connector', () => {
     expect(checkout?.facts).toEqual({ Language: 'go', Owner: 'team-payments', Runtime: 'go 1.23', Deps: [{ id: 'svc-002', via: 'grpc' }, { id: 'svc-003', via: 'http' }] });
     expect(all.entities[1]?.url).toBeUndefined();
     expect(ctx.log.records.filter((r) => r.message === 'http item skipped')).toHaveLength(1);
-  });
-
-  test('builds relations from sub items', async () => {
+  }
+  // builds relations from sub items
+  {
     const f = fixtureFetch(dir, [
       { match: 'page=2', file: 'services-2.json' },
       { match: '/api/services', file: 'services-1.json' },
@@ -54,9 +55,9 @@ describe('http connector', () => {
       { from: 'service:svc-001', to: 'service:svc-003', label: 'calls', kind: 'sync' },
       { from: 'service:svc-003', to: 'service:svc-002', label: 'calls', kind: 'sync' },
     ]);
-  });
-
-  test('posts a GraphQL query and reads items from the data path', async () => {
+  }
+  // posts a GraphQL query and reads items from the data path
+  {
     const f = fixtureFetch(dir, [{ match: '/graphql', file: 'graphql.json' }]);
     const config = HttpConfigSchema.parse({
       url: 'https://git.example.test/graphql',
@@ -72,16 +73,16 @@ describe('http connector', () => {
     expect(all.entities).toHaveLength(2);
     expect(all.entities[0]?.facts).toEqual({ Language: 'TypeScript', Archived: false, Stars: 12 });
     expect(all.entities[1]?.facts).toEqual({ Archived: true, Stars: 0 });
-  });
-
-  test('without a path a top-level array is the item list and an object is one item', () => {
+  }
+  // without a path a top-level array is the item list and an object is one item
+  {
     expect(select([1, 2], undefined)).toEqual([1, 2]);
     expect(select({ a: 1 }, undefined)).toEqual([{ a: 1 }]);
     expect(select({ data: [{ x: 1 }] }, '$.data')).toEqual([{ x: 1 }]);
     expect(select({ data: [{ x: 1 }, { x: 2 }] }, '$.data[*].x')).toEqual([1, 2]);
-  });
-
-  test('resolveHeaders leaves plain values alone and resolves each ref once', async () => {
+  }
+  // resolveHeaders leaves plain values alone and resolves each ref once
+  {
     const asked: string[] = [];
     const out = await resolveHeaders({ a: 'Bearer {{secret:one}}', b: '{{secret:one}}-{{ secret:two }}', c: 'plain' }, async (ref) => {
       asked.push(ref);
@@ -89,5 +90,6 @@ describe('http connector', () => {
     });
     expect(out).toEqual({ a: 'Bearer v-one', b: 'v-one-v-two', c: 'plain' });
     expect(asked.sort()).toEqual(['one', 'two']);
-  });
+  }
 });
+

@@ -1,6 +1,6 @@
 /** An item waits on a run in the catalog, hears its end as a hint, and goes on (ORC-1019). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, TEST_MODULE_ROLE, type FakeCall, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world, TEST_MODULE_ROLE, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { itemOutline } from '../text/items.ts';
 import { findItem } from '../tracking/access.ts';
@@ -11,11 +11,6 @@ import { queue } from '../tracking/queue.ts';
 import { NOBODY_LOOKED } from '../tracking/waited.ts';
 import { readRun, RUN_ASK, runCause, runsNet, RUNS_EVENT } from './runs.ts';
 import { waitingElsewhere } from './waits.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
@@ -39,18 +34,25 @@ function catalog() {
   return { fetch, calls, run };
 }
 
-async function world() {
+const gateway = world(
+  async (t) => {
+    const admin = await t.bearer('admin', { admin: true });
+    const ada = await t.bearer('ada');
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    for (const yaml of [WORK, TASKS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
+    await link(t.ctx, ada.principal, 'ADA-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
+    return { admin, ada, ws };
+  },
+  { env: { CATALOG_ASK: JSON.stringify(ASK), BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) }, fetch: catalog().fetch },
+);
+
+async function seeded() {
   const net = catalog();
-  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) }, fetch: net.fetch });
-  opened.push(t);
-  const admin = await t.bearer('admin', { admin: true });
-  const ada = await t.bearer('ada');
-  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  for (const yaml of [WORK, TASKS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const t = await gateway({ fetch: net.fetch });
+  const { admin, ada, ws } = t.made;
   const p = ada.principal;
-  await put(t.ctx, p, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
-  await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
   /** Runs the run reads the hub queued, as a worker runs them. */
   const work = async () => {
     const queued = await t.ctx.db.query<{ payload: { run: string; cause: string } }>("delete from jobs where kind = 'catalog-run' returning payload");
@@ -70,18 +72,14 @@ async function world() {
 }
 
 describe('an item that waits on a catalog run', () => {
-  test('is blocked, reads the run as the person who linked it, and its next turn names who decides it', async () => {
-    const w = await world();
+  test('is blocked, reads the run as the person who linked it, and its next turn names who decides it; it goes on when the run ended well', async () => {
+    const w = await seeded();
     expect(await w.blocked()).toBe(true);
     expect(await w.work()).toEqual([{ ended: false, missed: false, items: 1 }]);
     expect(w.net.calls.at(-1)!.url).toBe('https://catalog.example.com/v1/action-runs/r1?for=ada%40example.com');
     const outline = await itemOutline(w.t.ctx, w.p, 'ADA-1');
     expect(outline).toContain('the catalog runs it waits on: run:orrery#r1 (Apply on shop network), waiting for ada@example.com to decide it');
-  });
-
-  test('goes on when the catalog says the run ended well: one event, carried to the broker, and no longer blocked', async () => {
-    const w = await world();
-    await w.work();
+    // The catalog says the run ended well: one event, carried to the broker, and no longer blocked.
     w.net.run.state = 'succeeded';
     const heard = await w.send(w.ended('e1', ['r1', 'r-nobody-waits-on']));
     expect(heard.status).toBe(202);
@@ -97,7 +95,7 @@ describe('an item that waits on a catalog run', () => {
   });
 
   test('a run that is declined asks the owner what follows, with the reason and the answers, and the item stays where it is', async () => {
-    const w = await world();
+    const w = await seeded();
     const state = (await w.item()).state;
     w.net.run.state = 'declined';
     w.net.run.summary = 'Not during the sale.';
@@ -118,7 +116,7 @@ describe('an item that waits on a catalog run', () => {
   });
 
   test('a run that fails on an item delegated to agents asks nobody: its next run hears it, and the queue offers it (VAN-3162)', async () => {
-    const w = await world();
+    const w = await seeded();
     await put(w.t.ctx, w.p, { item: 'ADA-1', delegate: true }, 'd1');
     w.net.run.state = 'failed';
     w.net.run.summary = 'webhook answered 500';
@@ -138,7 +136,7 @@ describe('an item that waits on a catalog run', () => {
   });
 
   test('the net reads a run no event named, and reports its end as a missed event', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.work();
     w.net.run.state = 'succeeded';
     await w.t.ctx.db.query("update catalog_runs set read_at = now() - interval '1 hour'");
@@ -147,7 +145,7 @@ describe('an item that waits on a catalog run', () => {
   });
 
   test('a link to a run is a wait only, and a question may not ask a person to decide one', async () => {
-    const w = await world();
+    const w = await seeded();
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'relates', target: 'run:orrery#r2' }, 'l2')).rejects.toThrow('only ever waited on');
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery' }, 'l3')).rejects.toThrow('a run is run:<catalog>#<id>');
     await put(w.t.ctx, w.p, { kind: 'ST', title: 'Open the gateway', owner: 'me' }, 'p2');
@@ -155,7 +153,7 @@ describe('an item that waits on a catalog run', () => {
   });
 
   test("the Inbox row of the run's approval names the item it frees", async () => {
-    const w = await world();
+    const w = await seeded();
     const first = await waitingElsewhere(w.t.ctx, w.p);
     expect(first?.rows).toEqual([]);
     const read = await w.t.ctx.db.query<{ payload: { user: string } }>("delete from jobs where kind = 'catalog-read' returning payload");

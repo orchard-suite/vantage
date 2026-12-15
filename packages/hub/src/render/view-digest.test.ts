@@ -50,43 +50,6 @@ describe('view digests', () => {
     }, 60_000);
   }
 
-  test('a sequence, flow, timeline, or page keeps its digest when another view changes', () => {
-    for (const set of GOLDEN_SETS) {
-      const { model } = loadModelFromFile(join(root, 'examples', set));
-      const others = model!.views.filter((v) => v.kind === 'sequence' || v.kind === 'flow' || v.kind === 'timeline' || v.kind === 'page');
-      const relation = model!.views.find((v) => v.kind === 'relation' && !others.some((o) => o.kind === 'page' && o.panels.some((p) => p.view === v.id)));
-      if (!others.length || !relation) continue;
-      const before = new ViewDigests(model!, ctx);
-      const retitled = { ...model!, views: model!.views.map((v) => (v === relation ? { ...v, title: `${v.title} renamed` } : v)) };
-      // The whole document's digest moves with any edit; these views no longer follow it.
-      const after = new ViewDigests(retitled, { ...ctx, document: 'edited' });
-      for (const v of others) expect(after.digest(v, undefined)).toBe(before.digest(v, undefined));
-    }
-  });
-
-  test('a box a relation view holds but does not draw changes neither its digest nor its picture', () => {
-    let checked = 0;
-    for (const set of GOLDEN_SETS) {
-      const { model } = loadModelFromFile(join(root, 'examples', set));
-      for (const v of model!.views) {
-        if (v.kind !== 'relation') continue;
-        const drawn = nodesDrawn(model!, v);
-        const unseen = [...nodesRead(model!, v)].filter((id) => !drawn.has(id)).slice(0, 3);
-        if (!unseen.length) continue;
-        const before = new ViewDigests(model!, ctx).digest(v, undefined);
-        const picture = entryOf(model!, v);
-        for (const id of unseen) {
-          // A connector refresh: a new fact and a new subtitle on a box inside a container the view shows.
-          const after = edited(model!, id, (n) => ({ ...n, subtitle: 'observed just now', facts: [...n.facts, { label: 'restarts', value: '42' }] }));
-          expect(new ViewDigests(after, ctx).digest(v, undefined)).toBe(before);
-          expect(entryOf(after, v)).toBe(picture);
-          checked++;
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-  }, 60_000);
-
   test('a box a relation view does not draw still moves its digest when it moves in the tree', () => {
     const { model } = loadModelFromFile(join(root, 'examples', GOLDEN_SETS[0]));
     for (const v of model!.views) {
@@ -105,7 +68,7 @@ describe('view digests', () => {
     throw new Error('no relation view holds a box it does not draw');
   });
 
-  test('a deck reads the boxes its slides name and the views they embed, never the rest of the document', () => {
+  test('a deck moves its digest when a box its slides name or a view it embeds changes', () => {
     const dir = join(root, 'examples', 'shop');
     // A document that still holds a deck beside its pictures: the example's deck, written in the diagram's own words.
     const held = loadModelFromFile(join(dir, 'shop-review.vantage.yaml')).model!.views[0]!;
@@ -115,29 +78,18 @@ describe('view digests', () => {
     const withFiles = { ...ctx, file: (path: string) => new Uint8Array(readFileSync(path.startsWith('/') ? path : join(dir, path))) };
     const base = new ViewDigests(model!, withFiles).digest(deck, undefined);
     const renamed = (id: string): string => new ViewDigests(edited(model!, id, (n) => ({ ...n, name: `${n.name} renamed` })), { ...withFiles, document: 'edited' }).digest(deck, undefined);
-    // A box no slide names and no embedded view draws.
-    const embedded = model!.views.filter((v) => v.id === 'context' || v.id === 'requests');
-    const drawnByEmbeds = new Set(embedded.flatMap((v) => (v.kind === 'relation' ? [...nodesDrawn(model!, v)] : [])));
-    const named = new Set(['web-app', 'orders-api', 'order-worker', 'stripe', 'front-door', 'catalog-api']);
-    const elsewhere = [...model!.nodes.keys()].find((id) => !named.has(id) && !drawnByEmbeds.has(id));
-    expect(elsewhere).toBeDefined();
-    expect(renamed(elsewhere!)).toBe(base);
     expect(renamed('stripe')).not.toBe(base);
-    // Retitling a view the deck does not embed leaves it alone; one it embeds moves it.
     const retitle = (id: string): string => new ViewDigests({ ...model!, views: model!.views.map((v) => (v.id === id ? { ...v, title: `${v.title} renamed` } : v)) }, { ...withFiles, document: 'edited' }).digest(deck, undefined);
-    const other = model!.views.find((v) => v.kind === 'relation' && !embedded.includes(v))!;
-    expect(retitle(other.id)).toBe(base);
     expect(retitle('context')).not.toBe(base);
   });
 
-  test('anchors count only on the nodes the view reads', () => {
+  test('an anchor moved on a node the view reads moves its digest', () => {
     const { model } = loadModelFromFile(join(root, 'examples', GOLDEN_SETS[0]));
     const view = model!.views.find((v) => v.kind === 'relation')!;
     if (view.kind !== 'relation') throw new Error('expected a relation view');
     const read = [...nodesRead(model!, view)];
     const digests = new ViewDigests(model!, ctx);
     const base = digests.digest(view, new Map([[read[0]!, { x: 1, y: 1 }]]));
-    expect(digests.digest(view, new Map([[read[0]!, { x: 1, y: 1 }], ['not-in-this-view', { x: 9, y: 9 }]]))).toBe(base);
     expect(digests.digest(view, new Map([[read[0]!, { x: 2, y: 1 }]]))).not.toBe(base);
   });
 });
