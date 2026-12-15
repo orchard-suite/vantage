@@ -6,8 +6,9 @@
  * a step waits on the one before, so a load's time is the page's whole
  * time, waterfall included.
  *
- * A new page, widget, route, or tool adds its surface here in the same
- * commit (VAN-0012), with its budget in `budgets.ts`.
+ * A feature adds nothing here (VAN-0020): the speed analysis adds each
+ * surface its ledger shows and this list misses, held to the bar unless
+ * `budgets.ts` sets it a tighter budget.
  */
 
 /** Who a load is made for: a person in a browser, or an agent through the API or MCP. */
