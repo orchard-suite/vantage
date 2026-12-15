@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.82.1](https://github.com/orchard-suite/vantage/compare/v6.82.0...v6.82.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** steer and join a run from the dock ([f8cc00d](https://github.com/orchard-suite/vantage/commit/f8cc00def2831ba5e3979b330901f7eab2168618))
+
 ## [6.82.0](https://github.com/orchard-suite/vantage/compare/v6.81.2...v6.82.0) (2026-12-15)
 
 ### Features
