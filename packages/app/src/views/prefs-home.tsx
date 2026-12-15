@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PrefName } from '../../../hub/src/prefs/model.ts';
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
-import { SIZE_WORD, WIDGET_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
+import { SIZE_WORD, TODAY_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
 import { LENS_WORD, MINE_LENSES, type MineLens } from '../../../hub/src/prefs/mine.ts';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
@@ -177,7 +177,7 @@ export function TodayWidgetsPref({ m, s }: { readonly m: Prefs; readonly s: Save
   return (
     <Sec id="today" title="Today" lead="Turn off what you never read, and pick how much each part shows. Today places them." act={<Mark m={m} s={s} name="today.widgets" />}>
       <ol className="st-order">
-        {WIDGET_KINDS.map((k) => {
+        {TODAY_KINDS.map((k) => {
           const w = WIDGETS[k];
           const on = !pref.hidden.includes(k);
           const size = sizeOf(k, pref.sizes[k]);

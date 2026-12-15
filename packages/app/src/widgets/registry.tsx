@@ -11,6 +11,8 @@ import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
 import { AgentsWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
 import { SproutWidget } from './sprout.tsx';
+import { ItemWidget, OrreryWidget, ProgramWidget } from './pinned.tsx';
+import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 
 type Draw<K extends WidgetKind> = (p: { readonly data: WidgetData[K]; readonly size: WidgetSize }) => ReactNode;
 
@@ -23,6 +25,11 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   upkeep: (p) => <UpkeepWidget {...p} />,
   shipped: (p) => <ShippedWidget {...p} />,
   programs: (p) => <ProgramsWidget {...p} />,
+  item: (p) => <ItemWidget {...p} />,
+  program: (p) => <ProgramWidget {...p} />,
+  orrery: (p) => <OrreryWidget {...p} />,
+  action: (p) => <ActionWidget {...p} />,
+  actions: (p) => <ActionsWidget {...p} />,
 };
 
 /** One widget, drawn by its kind's draw. */

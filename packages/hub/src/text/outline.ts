@@ -77,6 +77,7 @@ import { showcasesText } from '../tracking/showcases.ts';
 import { workspaceGoalsText } from './goal-text.ts';
 import { UNUSED_DAYS, workspaceUnused } from '../setup/unused.ts';
 import { dayAddress, yourDayOutline } from '../day/text.ts';
+import { dashboardOutline, dashboardsText } from '../dashboards/text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -396,6 +397,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await queriesText(ctx, p)).split('\n'), 'GET /api/v1/queries');
     case 'query':
       return fit((await savedOutline(ctx, p, a.slug)).split('\n'), `vantage_outline "?saved: ${a.slug} page: 2"`);
+    case 'dashboards':
+      return fit((await dashboardsText(ctx, p, a.workspace)).split('\n'), `vantage_outline ${a.workspace}/dashboards/<slug>`);
+    case 'dashboard':
+      return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
     case 'mine':
       return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':

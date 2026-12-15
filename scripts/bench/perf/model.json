@@ -53,6 +53,7 @@
   "mcp-find": 0.1179,
   "mcp-outline": 0.0578,
   "mcp-program": 0,
+  "mcp-path": 0,
   "mcp-queue": 0.0007,
   "mcp-item": 0.0766,
   "mcp-record": 0,

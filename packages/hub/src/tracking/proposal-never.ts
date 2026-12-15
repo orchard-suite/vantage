@@ -35,6 +35,7 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
     case 'kind':
     case 'board':
     case 'query':
+    case 'dashboard':
       return undefined;
   }
 }

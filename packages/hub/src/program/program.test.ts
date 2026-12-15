@@ -39,9 +39,9 @@ const plain = world(async (t) => ({ a: await shop(t) }));
 
 // Titles copied from another tracker keep the stored limit (VAN-0010), so a large program can still carry long ones.
 const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
-// The card shows at most three rows a part, so a few more than that fill it as many would; risks read whole as twenty.
+// The card shows at most three rows a part and five programs, so a few more than that fill it as many would; risks read whole as twenty.
 const large = world(async (t) => {
-  const a = await shop(t, Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
+  const a = await shop(t, Array.from({ length: 4 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
   let n = 0;
   const key = () => `k${n++}`;
   for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
@@ -69,7 +69,12 @@ describe('the program read', () => {
     for (const h of ['## Initiative and owner', '## Roadmap by horizon', '## Milestones', '## Critical path and slack', '## Chains held by an open wait', '## Overdue and aging', '## Questions and reviews waiting on people', '## Open risks by exposure', '## Requests not triaged', '## Proposals waiting', '## Open insights', "## Departures from the scope's standard", '## Agent load and spend', '## Programs under it, worst first']) expect(body).toContain(h);
     for (const part of ['roadmap', 'milestones', 'late', 'risks', 'requests', 'programs', 'since']) expect(body).toContain(`more: vantage_read program/shop#${part}`);
     expect(body).toContain('Outcome: Shoppers pay in one step');
-    // The outline answers the same card, and a part reads whole.
+  });
+
+  // Each read of a department's card works out every program under it (VANW-1976), so the large program's reads are split across tests.
+  test('on a large program the outline answers inside its budget, and a part reads whole, worst first', async () => {
+    const t = await large();
+    const { a } = t.made;
     expect((await outline(t.ctx, a, parseAddress('program/shop'))).length).toBeLessThanOrEqual(BUDGET.outlineChars);
     const risks = await text(t, a, 'program/shop#risks');
     expect(risks).toContain('25 open risks');

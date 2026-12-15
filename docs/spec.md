@@ -1232,6 +1232,44 @@ export interface IndexTarget {
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
+- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5 and 11
+  amend it), above its line: Today first, then the person's own, then,
+  after a rule, those shared from the spaces they belong to, each with
+  its space's name. There is no place for them on the rail. A dashboard
+  (`/dashboard/<workspace>/<slug>`) is a name and widgets in order, each
+  with its size; they sit across four columns, each as wide as its size
+  spans and as tall as what it shows, packed in order so no hole sits
+  under a short one, two columns under 1100 pixels and one on a phone. Every kind
+  Today draws can be added, and five that only a dashboard holds. Four
+  point at one thing: an item (its state, whose move, its goal's bar, and
+  at the medium size its Done when line by line), a program (its health
+  and its work), an Orrery saved query (its first 8 or 25 rows, as Orrery
+  shows them to the person, and a link that opens it in Orrery), and an
+  Orrery self-service action (its section, its last run, and Run). The
+  fifth is the list of every Orrery action the person may run, by
+  section, six at the medium size and every one at the large. Orrery is
+  read and asked through the catalog `for=` the person, never with the
+  hub's reach (VAN-5058 point 8). Run opens the action's form in a
+  dialog when the hub draws every input (one line, several lines, a
+  switch, one value of a fixed list, and up to 50 things to run it on),
+  as an approval's act does (VAN-5013); the run is asked in the person's
+  name, an action that asks for a check shows what was filled in first,
+  and what the run did shows in place with a link to it in Orrery. Any
+  other form opens in Orrery. Only a person runs one; an agent's token
+  is refused. A thing the person may not open, or that is gone, says so
+  in its place. The plus beside the tabs names a new one, for the person
+  alone or for everyone in a space they own; its owner changes it in
+  place (Customize, as on Today): Add a widget (a gallery of every kind,
+  built from the catalog), each widget's sizes by its buttons or by
+  dragging its corner, arrows and dragging to move it,
+  Remove, a new name, and Delete, each change saved at once from the
+  version read. An item's page, a goal's, and a program's offer Pin to
+  dashboard, onto any dashboard the person changes or a new one; a pin
+  never lands on Today. A person's own dashboards live in their personal
+  workspace; a space's are its owner's to change, and each member reads
+  them, hides one (`dashboards.hidden`), or copies it to their own. A
+  dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
+  with the five verbs.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
   now to later. The year's goals sit in one line on top, behind pace
   counted, that opens to every goal against pace. Under it the person's
@@ -3282,8 +3320,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the tickets, that reports who changed which fields and when without changing
   the item; the timeline reads in the order things happened (VAN-3090). Every run
   also carries the project's setup, its statuses and boards (VAN-3052): each
-  status is one state of the kind's own lifecycle, with the class the mapping
-  gave it or Jira's category and every move between two states drawn, the
+  status is one state of the kind's lifecycle, with the class the mapping
+  gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
+  a status the base names takes its state, the kind names the base and draws
+  a free lifecycle only where it differs, and a workflow several projects
+  share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
+  setup names each workflow's base and what fits it poorly; the mirror's own
+  board views give way to a new workflow, and a person's view that names a
+  state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
@@ -3524,12 +3568,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   flow page previews the items a save moves or strands and the setup it
   breaks, and lists the kind's saved versions, any of which a person
   puts back through the same checks. A space's unused setup (stages no
-  item entered, board views nobody opened, shared saved queries nobody
-  ran, over a window of 90 days or one it reads) is read at
-  `<space>#unused` and raises the `unused-setup` insight, whose act is a
-  clean-up proposal to the space's leads, whose changes remove board
-  views, take stages out of a kind, and stop sharing saved queries
-  (VAN-3179 point 8). When an item
+  item entered, board views and shared dashboards nobody opened, shared
+  saved queries nobody ran, over a window of 90 days or one it reads) is
+  read at `<space>#unused` and raises the `unused-setup` insight, whose
+  act is a clean-up proposal to the space's leads, whose changes remove
+  board views and shared dashboards, take stages out of a kind, and stop
+  sharing saved queries (VAN-3179 point 8). When an item
   last entered each stage is the `stage-entries` read model; a saved
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a

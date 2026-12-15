@@ -19,13 +19,14 @@ import type { SetupChange } from './setup-change.ts';
 
 type Space = Pick<WorkspaceRow, 'id' | 'org_id' | 'slug' | 'owner_user_id'>;
 
-/** What a setup change changes, in a person's words: the space's kinds, its boards, or its shared saved queries. */
-export const setupWhat = (c: Pick<SetupChange, 'do'>): string => (c.do === 'kind' ? 'kinds' : c.do === 'query' ? 'saved queries' : 'boards');
+/** What a setup change changes, in a person's words: the space's kinds, its boards, its shared saved queries, or its shared dashboards. */
+export const setupWhat = (c: Pick<SetupChange, 'do'>): string => (c.do === 'kind' ? 'kinds' : c.do === 'query' ? 'saved queries' : c.do === 'dashboard' ? 'dashboards' : 'boards');
 
 /** The proposal's title, as its leads read it on their Desk. */
 function titleOf(c: SetupChange): string {
   if (c.do === 'kind') return c.base ? `A change to the ${c.space}/${c.document} kind` : `A new kind, ${c.space}/${c.document}`;
   if (c.do === 'query') return `Stop sharing the saved query ${c.query} in ${c.space}`;
+  if (c.do === 'dashboard') return `Remove the dashboard ${c.dashboard} from ${c.space}`;
   return `${c.remove ? 'Remove' : 'Set'} the ${c.board} board's view ${c.view} in ${c.space}`;
 }
 

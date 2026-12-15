@@ -9,6 +9,7 @@ import { SearchView } from './search.tsx';
 import { LibraryView } from './library.tsx';
 import { BundleView } from './bundle.tsx';
 import { TodayView } from './today.tsx';
+import { DashboardView } from './dashboard.tsx';
 import { MineView } from './mine.tsx';
 import { GoalsPlaceView } from './goals-place.tsx';
 import { DeskView } from './desk.tsx';
@@ -77,6 +78,7 @@ const VIEWS: Views = {
   bundle: BundleView,
   desk: DeskView,
   today: TodayView,
+  dashboard: DashboardView,
   mine: MineView,
   'goals-place': GoalsPlaceView,
   library: LibraryView,

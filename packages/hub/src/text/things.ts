@@ -64,6 +64,7 @@ import { analyticsLink, analyticsThing } from '../analytics/text.ts';
 import { utilizationThing } from '../time/utilization-text.ts';
 import { askText, queriesText, savedThing } from './query-text.ts';
 import { dayThing } from '../journal/text.ts';
+import { dashboardThing, dashboardsText } from '../dashboards/text.ts';
 import { showcasesText } from '../tracking/showcases.ts';
 
 /** One thing's text as it stands, and the version to send back with a change to it. */
@@ -209,6 +210,10 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { address: 'queries', version: String(Date.now()), text: await queriesText(ctx, p), kind: 'markdown' };
     case 'query':
       return savedThing(ctx, p, a.slug);
+    case 'dashboards':
+      return { address: thingAddress(a), version: String(Date.now()), text: await dashboardsText(ctx, p, a.workspace), kind: 'markdown' };
+    case 'dashboard':
+      return dashboardThing(ctx, p, a.workspace, a.slug);
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'document': {

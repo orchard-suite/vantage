@@ -45,9 +45,17 @@ export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): str
   return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
 }
 
+/** Where an item's lane comes from, in words: its line in the lineup, and whether anyone has handed it out. */
+export function laneText(f: Pick<ItemForecast, 'lane' | 'line'>): string {
+  const n = `${f.lane} item${f.lane === 1 ? '' : 's'}`;
+  if (!f.line) return `its owner works ${n} at once in its kind`;
+  const which = f.line.key ? `its line, ${f.line.key},` : 'its line of work under no initiative';
+  return `${which} starts ${n} at a time${f.line.running ? '' : '; nobody has handed it out, so this counts as if it were handed out today'}`;
+}
+
 /** An item's forecast in one line. */
 export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>): string {
-  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.outside.length ? [`waits on ${f.outside.join(', ')}, counted from today`] : [])].join('; ');
+  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.line && !f.line.running ? ['as if its line were handed out today'] : []), ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.outside.length ? [`waits on ${f.outside.join(', ')}, counted from today`] : [])].join('; ');
 }
 
 const pathText = (path: readonly PathStep[]): string => path.map((s) => s.key).join(' → ');
@@ -66,7 +74,7 @@ export function itemForecastPart(key: string, f: ItemForecast | undefined, names
   return [
     `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
     `from: ${basisText(f.basis, names)}`,
-    ...(f.basis.group === 'parts' ? [] : [`lane: its owner works ${f.lane} item${f.lane === 1 ? '' : 's'} at once`]),
+    ...(f.basis.group === 'parts' ? [] : [`lane: ${laneText(f)}`]),
     `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.outside.length ? `; ${f.outside.join(', ')}, whose end is not known, so it is counted from today` : ''}`,
     `A forecast never sets ${key}'s own dates; set start and end from a person or stated capacity.`,
     path,

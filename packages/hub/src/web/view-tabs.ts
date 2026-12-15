@@ -15,6 +15,8 @@ export interface ViewTab {
   readonly sep?: boolean;
   /** The view it names, for a page that remembers the pick. */
   readonly view?: string;
+  /** Where it comes from, said quietly after its label: the space a shared dashboard is from. */
+  readonly from?: string;
 }
 
 export const VIEW_TABS_CSS = `
@@ -24,6 +26,9 @@ export const VIEW_TABS_CSS = `
 .vtab:hover{background:var(--hover);color:var(--ink)}
 .vtab[aria-current=page]{background:var(--press);color:var(--ink)}
 .vtab.sep{margin-left:8px;position:relative}
+/* A long name, such as a dashboard's, ends early so one tab never crowds out the rest; the page it opens names it whole. */
+.vtab-t{max-width:26ch;overflow:hidden;text-overflow:ellipsis}
+.vtab small{font-weight:400;font-size:var(--fs-xs);color:var(--muted)}
 .vtab.sep::before{content:"";position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:var(--line2)}
 .vtabs-ph{display:none}
 @container main (max-width:1000px){.vtab>svg{display:none}.vtab{padding:0 8px}}

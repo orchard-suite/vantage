@@ -4,7 +4,7 @@ import type { TrackerSetup } from '@vantage/connectors';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
-import { f, MAPPING, seeded, ticket } from './mirror-kit.ts';
+import { f, MAPPING, seeded, SHOP, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
 import { applyTrackerSetup, MOVES_LINE } from './mirror-setup.ts';
 import { WORKFLOW_VIEW } from './mirror-workflow.ts';
@@ -34,28 +34,29 @@ async function mirrored() {
 }
 
 describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
-  test("the workflow becomes the kind's lifecycle, each status its own state, the items restated and owed a full read", async () => {
+  test("the workflow lands on the nearest base, each status its own state, the items restated and owed a full read", async () => {
     const m = await mirrored();
     expect(await m.states()).toEqual({ 'SHOP-1': 'open', 'SHOP-2': 'doing', 'SHOP-3': 'done' });
     const r = await applyTrackerSetup(m.t.ctx, m.source, SETUP);
     expect(r).toMatchObject({ drawn: ['shop-jira/shop'], remapped: true });
     const kind = (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!;
     expect(kind.definition.drawnIn.view).toBe(WORKFLOW_VIEW);
-    // Board order first, then the rest by class; the classes the mapping chose stand, the rest are Jira's.
+    // Board order first, then the rest by class. A status the base has takes its state; the classes the mapping chose stand, the rest are the base's or Jira's.
+    expect(kind.definition.base).toBe('people-work');
     expect(kind.definition.states.map((s) => [s.id, s.text, s.class])).toEqual([
       ['backlog', 'Backlog', 'not-started'],
-      ['to-do', 'To Do', 'not-started'],
-      ['in-progress', 'In Progress', 'in-progress'],
+      ['todo', 'To do', 'not-started'],
+      ['in-progress', 'In progress', 'in-progress'],
       ['qa', 'QA', 'in-progress'],
       ['waiting-for-client', 'Waiting for Client', 'in-progress'],
       ['done', 'Done', 'done'],
-      ['canceled', 'Canceled', 'done'],
+      ['canceled', 'Canceled', 'parked'],
     ]);
     expect(kind.definition.moves).toHaveLength(7 * 6);
     expect(kind.definition.labels.some((l) => l.name === 'due')).toBe(true);
-    expect(await m.states()).toEqual({ 'SHOP-1': 'to-do', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
+    expect(await m.states()).toEqual({ 'SHOP-1': 'todo', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
     const mirror = (await mirrorOfWorkspace(m.t.ctx.db, m.workspaceId))!;
-    expect(parseMapping(mirror.mapping).states['shop']).toEqual({ Backlog: 'backlog', 'To Do': 'to-do', 'In Progress': 'in-progress', QA: 'qa', 'Waiting for Client': 'waiting-for-client', Done: 'done', Canceled: 'canceled' });
+    expect(parseMapping(mirror.mapping).states['shop']).toEqual({ Backlog: 'backlog', 'To Do': 'todo', 'In Progress': 'in-progress', QA: 'qa', 'Waiting for Client': 'waiting-for-client', Done: 'done', Canceled: 'canceled' });
     expect(parseMapping(mirror.mapping).people).toEqual({ 'acct-ada': 'ada@example.com', 'acct-bob': 'bob@example.com' });
     expect(mirror.read_all).toBe(true);
     // A ticket now lands in its exact status.
@@ -74,7 +75,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     ]);
     expect(views[0]!.columns).toEqual([
       { name: 'Backlog', states: ['backlog'] },
-      { name: 'To Do', states: ['to-do'] },
+      { name: 'To Do', states: ['todo'] },
       { name: 'Doing', states: ['in-progress', 'qa'], limit: 3 },
       { name: 'Client', states: ['waiting-for-client'] },
       { name: 'Done', states: ['done'] },
@@ -83,6 +84,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
     expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toEqual([
       MOVES_LINE,
+      'workflow of shop-jira/shop: lands on people-work; what fits it poorly: adds QA, Waiting for Client; leaves out In review',
       "board Ada's SHOP board: shows one person's items, which Mine shows on every view",
       "board Bob's SHOP board: its filter could not be read: Jira answered 403; its view shows every item",
       'board Client view: its filter does not come across, as it filters on labels, which the mirror does not map (labels = client); its view shows every item',
@@ -94,6 +96,45 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
       ['SHOP board', null],
       ["Cy's SHOP board", 'owner: bob@example.com'],
     ]);
+  });
+
+  test("a workflow that changes in Jira is drawn again over the mirror's own board views, and only a person's view that names a state it drops holds it back", async () => {
+    const m = await mirrored();
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    const renamed = { ...SETUP, statuses: SETUP.statuses.map((s) => (s.id === '12' ? { ...s, name: 'Testing' } : s)) };
+    const r = await applyTrackerSetup(m.t.ctx, m.source, renamed);
+    expect(r?.drawn).toEqual(['shop-jira/shop']);
+    expect((await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.definition.states.map((s) => s.id)).toContain('testing');
+    expect((await m.views())[0]!.columns!.find((c) => c.name === 'Doing')!.states).toEqual(['in-progress', 'testing']);
+    const mine = { id: 'my-slice', name: 'My slice', query: 'state: testing', by: m.ada.principal.userId, made: '2026-12-01' };
+    await keepBoardViews(m.t.ctx.db, m.workspaceId, `${m.mirror}/shop`, [...(await m.views()), mine]);
+    const held = await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    expect(held?.drawn).toEqual([]);
+    expect(held?.lines.find((l) => l.includes('not drawn'))).toContain('My slice');
+    expect((await m.views()).map((v) => v.id)).toEqual(['shop-board', 'bob-s-shop-board', 'client-view', 'my-slice']);
+  });
+
+  test('a workflow two projects share becomes one base, and each kind builds on it', async () => {
+    const m = await mirrored();
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    const r = await m.t.json('/api/v1/workspaces', { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ name: 'Beacon Jira' }) });
+    const beacon = String(r.body['slug']);
+    expect((await m.t.json(`/api/v1/workspaces/${beacon}/documents`, { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ yaml: SHOP }) })).status).toBe(201);
+    const w = (await m.t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [beacon]))[0]!;
+    await m.t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm2', $1, 'Jira BCN', 'jira-mirror', $2, 'jira', 'jm2-client', $3)", [m.source.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'BCN', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
+    expect((await m.t.json(`/api/v1/workspaces/${beacon}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(200);
+    const second = (await sourceById(m.t.ctx.db, 'jm2'))!;
+    const made = await applyTrackerSetup(m.t.ctx, second, SETUP);
+    const base = (await kindNamed(m.t.ctx.db, m.source.org_id, `${beacon}/shop`))!.definition.base!;
+    expect(base).toMatch(new RegExp(`^${beacon}/tracker-flow-`));
+    expect(made?.lines).toContain(`workflow of ${beacon}/shop: lands on people-work; what fits it poorly: adds QA, Waiting for Client; leaves out In review; shared with shop-jira/shop, so it builds on ${base}`);
+    // The first project's kind moves onto it on its own run, its items where they stood.
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    const shop = (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!;
+    expect([shop.definition.base, shop.definition.drawnIn.kind]).toEqual([base, base]);
+    expect((await kindNamed(m.t.ctx.db, m.source.org_id, base))!.definition.base).toBe('people-work');
+    expect(await m.states()).toEqual({ 'SHOP-1': 'todo', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
+    expect(await applyTrackerSetup(m.t.ctx, m.source, SETUP)).toMatchObject({ drawn: [] });
   });
 
   test('a setup that changed nothing writes nothing, and a view a person made stays', async () => {

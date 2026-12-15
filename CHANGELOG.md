@@ -2,6 +2,45 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.70.0](https://github.com/orchard-suite/vantage/compare/v6.69.3...v6.70.0) (2026-12-15)
+
+### Features
+
+* **vantage:** dashboards as tabs beside today ([2fa48a1](https://github.com/orchard-suite/vantage/commit/2fa48a121aace2da4537181bc94cf2b0e69a815c))
+* **vantage:** shared dashboards as unused setup ([27e79d2](https://github.com/orchard-suite/vantage/commit/27e79d2c2b0b337e10762bf1b4d526b832e35575))
+
+### Bug Fixes
+
+* **vantage:** dashboard phone targets and action list ([7f88996](https://github.com/orchard-suite/vantage/commit/7f88996d0f21a5694338121f50f3219758ebf732))
+* **vantage:** give the shared host its catalog answer ([43b63bf](https://github.com/orchard-suite/vantage/commit/43b63bf277b576c2a031fdce4700c4e153f7de2d))
+* **vantage:** keep main's shared host answer ([887d9a0](https://github.com/orchard-suite/vantage/commit/887d9a0cd4b4bfeccaea83f13125ee9d8b3815ba))
+
+## [6.69.3](https://github.com/orchard-suite/vantage/compare/v6.69.2...v6.69.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** count every part as the item's own work ([b1521a6](https://github.com/orchard-suite/vantage/commit/b1521a6850d3801c11cedbe11b5c48e880865bd8))
+* **vantage:** forecast work in its line of the lineup ([ecadbee](https://github.com/orchard-suite/vantage/commit/ecadbeef25268f9d3bd6faa7bef3761eb88f1f3d))
+* **vantage:** read the forecast's lines with no new query ([48827b5](https://github.com/orchard-suite/vantage/commit/48827b502e84e3856c562abc3509614600c354fb))
+
+## [6.69.2](https://github.com/orchard-suite/vantage/compare/v6.69.1...v6.69.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give the shared host table its answer ([7e1720c](https://github.com/orchard-suite/vantage/commit/7e1720cfebdedacf71e6f0b822ef4726dfc3352e))
+
+## [6.69.1](https://github.com/orchard-suite/vantage/compare/v6.69.0...v6.69.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** older tests send their person's words ([10b6ca8](https://github.com/orchard-suite/vantage/commit/10b6ca8769ff34bf6738ebcf4257d7d66c95b67d))
+
+## [6.69.0](https://github.com/orchard-suite/vantage/compare/v6.68.0...v6.69.0) (2026-12-15)
+
+### Features
+
+* **vantage:** land tracker workflows on a base ([5aea22f](https://github.com/orchard-suite/vantage/commit/5aea22f989a8f037582f9ce600b23a06ed1183b9))
+
 ## [6.68.0](https://github.com/orchard-suite/vantage/compare/v6.67.1...v6.68.0) (2026-12-15)
 
 ### Features
