@@ -339,5 +339,16 @@ describe('the shared host', () => {
     expect(h.inner.woken).toEqual([]);
     // Each turn counts against its person's allowance, as a turn the hub runs does.
     expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, run.id].sort());
+
+    // A quiet conversation's files are the runtime's to keep and read back, never a person's, and they go with the conversation.
+    const files = (as: Readonly<Record<string, string>>, method: 'GET' | 'PUT', body?: Uint8Array) => h.t.app.request(`/api/v1/sprout/shared/${chat.id}/files`, { method, headers: { ...as, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin }, ...(body ? { body: body as BodyInit } : {}) });
+    const pack = new Uint8Array([40, 181, 47, 253, 1, 2, 3]);
+    expect((await files(h.runtime!, 'GET')).status).toBe(404);
+    expect((await files(BEN, 'PUT', pack)).status).toBe(403);
+    expect((await files(h.runtime!, 'PUT', pack)).status).toBe(200);
+    expect(new Uint8Array(await (await files(h.runtime!, 'GET')).arrayBuffer())).toEqual(pack);
+    expect((await files(BEN, 'GET')).status).toBe(403);
+    await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
+    expect((await files(h.runtime!, 'GET')).status).toBe(404);
   });
 });

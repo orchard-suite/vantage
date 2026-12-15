@@ -40,7 +40,8 @@ export type ContentBlockParam = Exclude<SDKUserMessage['message']['content'], st
 
 const ID = /^[0-9a-f]{64}\.(png|jpg|gif|webp|pdf|txt)$/;
 const prefix = (conversationId: string): string => `sprout/${conversationId}/`;
-const keyOf = (conversationId: string, id: string): string => `${prefix(conversationId)}${id}`;
+/** Where a file of a conversation is kept: every key under it goes when the conversation does. */
+export const keyOf = (conversationId: string, id: string): string => `${prefix(conversationId)}${id}`;
 
 /** How an id is served: its type and kind, or nothing for an id the hub never gave. */
 export function servedAs(id: string): { readonly type: string; readonly kind: AttachmentKind } | undefined {
