@@ -39,7 +39,7 @@ const drawn = (slot: WidgetSlot) =>
   );
 
 describe("Orrery's actions on a dashboard", () => {
-  test('one pinned action shows its section, its last run, and Run; the form it draws runs as the reader and says what the run did', async () => {
+  test('Run sends what the person filled in, on the thing they picked, and says what the run did', async () => {
     const { sent } = wire({ restart: RESTART });
     const slot: WidgetSlot = { kind: 'action', size: 'm', ref: 'restart', data: { id: 'restart', title: 'Restart a workload', description: 'Rolls every pod.', group: 'Platform', last: { state: 'failed', at: AT, href: 'https://orrery.example.com/actions/runs/run-9' }, href: 'https://orrery.example.com/actions/restart' } };
     const { container, getByRole } = drawn(slot);
@@ -59,7 +59,7 @@ describe("Orrery's actions on a dashboard", () => {
     expect(refreshed.length).toBeGreaterThan(0);
   });
 
-  test('an action that asks for a check shows what was filled in before it runs; one whose form the hub does not draw opens in Orrery', async () => {
+  test('an action that asks for a check never runs before the person confirms; one whose form the hub does not draw opens in Orrery', async () => {
     const rotate: ActionForm = { id: 'rotate', title: 'Rotate a secret', fields: [{ name: 'secret', label: 'Secret', type: 'pick', required: true, values: ['signing-key', 'printer-token'] }], approval: true, confirm: true, href: 'https://orrery.example.com/actions/rotate' };
     const access: ActionForm = { id: 'access', title: 'Ask for repository access', approval: false, confirm: false, href: 'https://orrery.example.com/actions/access' };
     const { sent } = wire({ rotate, access });

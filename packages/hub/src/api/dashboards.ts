@@ -30,7 +30,7 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   const app = new Hono<HubEnv>();
   const widgets = (ws: readonly z.infer<typeof WidgetBody>[]) => ws.map((w, i) => checkWidget(w, `widget ${i + 1}`));
 
-  reg.add({ method: 'get', path: '/dashboards', summary: "The dashboards the caller changes, their own first, for a pin menu: each with its workspace, the space's name, slug, name, page, and what it already pins (`kind:ref`). A space's dashboards show here only for its owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ dashboards: [{ ref, workspace, space, slug, name, href, own, pins }] }' } });
+  reg.add({ method: 'get', path: '/dashboards', summary: "The dashboards the caller changes, their own first, for a pin menu: each with its space's slug, its name, slug, name, page, and what it already pins (`kind:ref`). A space's dashboards show here only for its owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ dashboards: [{ ref, workspace, space, slug, name, href, own, pins }] }' } });
   app.get('/dashboards', async (c) => {
     const p = principal(c);
     const spaces = (await memberWorkspaces(ctx.db, p)).filter((w) => mayChangeDashboards(p, w));
@@ -41,7 +41,7 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ dashboards: [...out.filter((d) => d.own), ...out.filter((d) => !d.own)] });
   });
 
-  reg.add({ method: 'post', path: '/dashboards', summary: "Make a dashboard, in the caller's own workspace or a space they own, as a tab beside Today; its slug comes from its name", tag: 'dashboards', auth: 'user', body: { name: 'Launch', workspace: 'optional: a space the caller owns', widgets: 'optional: [{ kind, size, ref }]' }, responses: { '200': '{ status, message, workspace, slug, href, version }', '403': 'a space the caller does not own' } });
+  reg.add({ method: 'post', path: '/dashboards', summary: "Make a dashboard, in the caller's own space or a space they own, as a tab beside Today; its slug comes from its name", tag: 'dashboards', auth: 'user', body: { name: 'Launch', workspace: 'optional: a space the caller owns', widgets: 'optional: [{ kind, size, ref }]' }, responses: { '200': '{ status, message, workspace, slug, href, version }', '403': 'a space the caller does not own' } });
   app.post('/dashboards', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: Name, workspace: z.string().optional(), widgets: z.array(WidgetBody).max(MOST_WIDGETS).optional() }).strict());
@@ -49,24 +49,24 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...r, href: dashboardHref(r.workspace, r.slug) });
   });
 
-  reg.add({ method: 'put', path: '/dashboards/{workspace}/{slug}', summary: 'Save a dashboard whole: its name and its widgets in order, each with its size and what it points at. Only its workspace\'s owner; a version that is not the one saved now is refused', tag: 'dashboards', auth: 'user', body: { name: 'Launch', widgets: '[{ kind, size, ref }]', version: 'the version read' }, responses: { '200': '{ status, message, version }', '403': "not the workspace's owner", '409': 'it changed since that version' } });
+  reg.add({ method: 'put', path: '/dashboards/{workspace}/{slug}', summary: 'Save a dashboard whole: its name and its widgets in order, each with its size and what it points at. Only its space\'s owner; a version that is not the one saved now is refused', tag: 'dashboards', auth: 'user', body: { name: 'Launch', widgets: '[{ kind, size, ref }]', version: 'the version read' }, responses: { '200': '{ status, message, version }', '403': "not the space's owner", '409': 'it changed since that version' } });
   app.put('/dashboards/:ws/:slug', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: Name, widgets: z.array(WidgetBody).max(MOST_WIDGETS), version: z.string() }).strict());
     return c.json(await saveDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'), { name: input.name, widgets: widgets(input.widgets) }, input.version));
   });
 
-  reg.add({ method: 'delete', path: '/dashboards/{workspace}/{slug}', summary: "Remove a dashboard; only its workspace's owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message }', '403': "not the workspace's owner" } });
+  reg.add({ method: 'delete', path: '/dashboards/{workspace}/{slug}', summary: "Remove a dashboard; only its space's owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message }', '403': "not the space's owner" } });
   app.delete('/dashboards/:ws/:slug', async (c) => c.json(await saveDashboard(ctx, principal(c), c.req.param('ws'), c.req.param('slug'), undefined)));
 
-  reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/pin', summary: 'Add one widget at the end of a dashboard: an item, a program, an Orrery saved query, or one of Today\'s kinds. One it already shows stays where it is', tag: 'dashboards', auth: 'user', body: { kind: 'item', size: 'optional', ref: 'SHOP-12' }, responses: { '200': '{ status, message, version }', '403': "not the workspace's owner" } });
+  reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/pin', summary: 'Add one widget at the end of a dashboard: an item, a program, an Orrery saved query, or one of Today\'s kinds. One it already shows stays where it is', tag: 'dashboards', auth: 'user', body: { kind: 'item', size: 'optional', ref: 'SHOP-12' }, responses: { '200': '{ status, message, version }', '403': "not the space's owner" } });
   app.post('/dashboards/:ws/:slug/pin', async (c) => {
     const p = principal(c);
     const w = checkWidget(await body(c, WidgetBody));
     return c.json(await pinWidget(ctx, p, c.req.param('ws'), c.req.param('slug'), w));
   });
 
-  reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/copy', summary: "Copy a dashboard the caller may open into their own workspace, theirs to change: how a member makes a space's dashboard their own", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message, workspace, slug, href }' } });
+  reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/copy', summary: "Copy a dashboard the caller may open into their own space, theirs to change: how a member makes a space's dashboard their own", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message, workspace, slug, href }' } });
   app.post('/dashboards/:ws/:slug/copy', async (c) => {
     const r = await copyDashboard(ctx, principal(c), c.req.param('ws'), c.req.param('slug'));
     return c.json({ ...r, href: dashboardHref(r.workspace, r.slug) });

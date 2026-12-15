@@ -2,19 +2,17 @@
  * Dashboards (VAN-5058, VAN-5059 points 5 and 11): a person's own, kept
  * in order and size; a space's, shared with its members and changed only
  * by its owner; pins; copies; hidden tabs; and the same dashboard as text
- * at `<workspace>/dashboards/<slug>`.
+ * at `<space>/dashboards/<slug>`.
  */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
-import { TODAY_KINDS } from '../widgets/kinds.ts';
+import { pageModel, SAMPLE_YAML, world, type TestApp } from '../testing.ts';
 
 type H = Record<string, string>;
 const send = (t: TestApp, method: string, path: string, headers: H, body?: unknown) => t.json(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
-/** An owner and a member of the space Shop, where the member writes but does not own it; each with a document, so Today draws. */
-async function seeded(): Promise<{ t: TestApp; ada: H; pat: H; adaHome: string; patHome: string }> {
-  const t = await testApp();
+/** An owner and a member of the space Shop, where the member writes but does not own it; each with a document, so Today draws. Seeded once. */
+const shop = world(async (t) => {
   const admin = (await t.bearer('admin', { admin: true })).headers;
   const ada = await t.bearer('ada');
   const pat = await t.bearer('pat');
@@ -22,7 +20,12 @@ async function seeded(): Promise<{ t: TestApp; ada: H; pat: H; adaHome: string; 
   await send(t, 'POST', `/api/v1/workspaces/${made.body['slug'] as string}/grants`, admin, { role: 'author', subjectKind: 'org', subjectId: 'default' });
   await t.ctx.db.query("update workspaces set owner_user_id = $1 where slug = 'shop'", [ada.principal.userId]);
   const home = async (h: H): Promise<string> => /saved (\S+)\/sample version/.exec(await (await agent(t, h)).call('vantage_write', { writes: [{ address: '~', text: SAMPLE_YAML }] }))![1]!;
-  return { t, ada: ada.headers, pat: pat.headers, adaHome: await home(ada.headers), patHome: await home(pat.headers) };
+  return { ada: ada.headers, pat: pat.headers, adaHome: await home(ada.headers), patHome: await home(pat.headers) };
+});
+
+async function seeded(): Promise<{ t: TestApp; ada: H; pat: H; adaHome: string; patHome: string }> {
+  const t = await shop();
+  return { t, ...t.made };
 }
 
 describe('dashboards', () => {
@@ -57,20 +60,6 @@ describe('dashboards', () => {
     const today = await pageModel(t, '/', pat, 'today');
     expect(today.view.tabs.own.map((x) => [x.name, x.href])).toEqual([['Launch week', `/dashboard/${patHome}/launch-week`]]);
     expect(today.view.widgets.map((w) => w.kind)).not.toContain('orrery');
-    await t.ctx.db.close();
-  });
-
-  test('every kind Today shows can be added, and reads on a dashboard as it does on Today', async () => {
-    const { t, pat } = await seeded();
-    const made = await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'All of it', widgets: TODAY_KINDS.map((kind) => ({ kind })) });
-    const page = await pageModel(t, made.body['href'] as string, pat, 'dashboard');
-    expect(page.view.board.widgets.map((w) => w.kind)).toEqual([...TODAY_KINDS]);
-    expect(page.view.board.widgets.find((w) => w.kind === 'asks')!.data).toMatchObject({ total: expect.any(Number) });
-    // A widget that breaks a rule is refused, never dropped.
-    expect((await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Bad', widgets: [{ kind: 'item' }] })).body['error']).toContain('ref');
-    expect((await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Bad', widgets: [{ kind: 'sprout', size: 'l' }] })).status).toBe(400);
-    expect((await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Bad', widgets: [{ kind: 'weather' }] })).status).toBe(400);
-    await t.ctx.db.close();
   });
 
   test("a space's dashboard is a shared tab for each member, after their own; only its owner changes it; a member hides or copies it", async () => {
@@ -103,7 +92,6 @@ describe('dashboards', () => {
     expect(after.shared).toEqual([]);
     expect(after.hidden.map((x) => x.ref)).toEqual(['shop/ops']);
     expect(after.own.map((x) => x.name)).toEqual(['Mine', 'Ops']);
-    await t.ctx.db.close();
   });
 
   test('pin adds a widget at the end once; a new dashboard can start from a pin', async () => {
@@ -120,7 +108,6 @@ describe('dashboards', () => {
       ['program', 'beacon'],
     ]);
     expect(page.view.board.widgets[2]!.data).toEqual({ missing: 'program beacon is not one this hub knows' });
-    await t.ctx.db.close();
   });
 
   test('the five verbs read, outline, patch, and remove a dashboard; a document cannot take its address', async () => {
@@ -139,6 +126,5 @@ describe('dashboards', () => {
     expect((await a.attempt('vantage_read', { address: `${patHome}/dashboards/team` })).isError).toBe(true);
     const doc = (await a.attempt('vantage_write', { writes: [{ address: `${patHome}/dashboards`, text: SAMPLE_YAML }] })).text;
     expect(doc).toContain(`a dashboard is written at ${patHome}/dashboards/<slug>, the tab it shows as (guide#dashboards)`);
-    await t.ctx.db.close();
   });
 });

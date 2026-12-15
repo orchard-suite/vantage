@@ -2313,8 +2313,8 @@ them.
 
 A dashboard is a tab beside Today that a person lays out: a name and
 widgets in order, each at a size its kind offers. Its address is
-`<workspace>/dashboards/<slug>`; `<workspace>/dashboards` lists a
-workspace's. A person's own live in their personal workspace (`~`); a
+`<space>/dashboards/<slug>`; `<space>/dashboards` lists a space's.
+A person's own live in their personal space (`~`); a
 space's show for every member of the space, after their own, and only
 the space's owner changes them. Its text is YAML, the order of the list
 the order on the page:
