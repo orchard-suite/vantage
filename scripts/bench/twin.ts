@@ -8,7 +8,10 @@
  * stage (`dev env reset <stage>`) and measures it without filling again.
  * Each measured stage's run is written to `--out`.
  *
- *   bun scripts/bench/twin.ts --env <twin> [--until 10x] [--out out/bench]
+ *   bun scripts/bench/twin.ts --env <twin> [--until 10x] [--out out/bench] [--attach]
+ *
+ * `--attach` follows a step already running in place of deploying a new
+ * one, as after a driver that stopped while its job went on.
  *
  * It stops after measuring `--until`, when every stage is measured, or on
  * the first step that fails.
@@ -29,10 +32,15 @@ const UNTIL = args.includes('--until') ? opt('until') : undefined;
 const OUT = opt('out', 'out/bench');
 const log = (line: string): void => console.error(`${new Date().toLocaleTimeString('en-US', { hour12: false })} ${line}`);
 
+// --attach follows the bench job already running, from its start, before the first deploy.
+let attach = args.includes('--attach');
 for (;;) {
-  const began = new Date();
-  log('deploying the bench job');
-  await dev(['deploy', 'perf', '--env', ENV, '--service', 'bench']);
+  const began = attach ? new Date(0) : new Date();
+  if (!attach) {
+    log('deploying the bench job');
+    await dev(['deploy', 'perf', '--env', ENV, '--service', 'bench']);
+  }
+  attach = false;
   const result = await stepOf(began);
   log(`${result.act} ${result.stage || '(nothing)'}: ${result.multiple} times production's events, ${result.seconds} s`);
   if (result.act === 'done') break;
@@ -56,32 +64,51 @@ async function dev(argv: readonly string[]): Promise<void> {
   if ((await p.exited) !== 0) throw new Error(`dev ${argv.join(' ')} failed`);
 }
 
-/** Follows the bench's log, from lines written after `since`, until its step's JSON is complete. */
+/**
+ * Follows the bench's log, from lines written after `since`, until its
+ * step's JSON is complete. A stream the controller cuts (a controller that
+ * rolls, a dropped connection) is followed again from the start of the
+ * step, so a long fill outlives it; lines already shown are not shown twice.
+ */
 async function stepOf(since: Date): Promise<StepResult> {
-  const p = Bun.spawn(['dev', 'logs', 'bench', '--env', ENV, '--follow', '--json'], { stdout: 'pipe', stderr: 'inherit' });
-  const lines: string[] = [];
-  let inside = false;
-  let rest = '';
-  const decoder = new TextDecoder();
-  try {
-    for await (const chunk of p.stdout) {
-      rest += decoder.decode(chunk, { stream: true });
-      const parts = rest.split('\n');
-      rest = parts.pop()!;
-      for (const raw of parts) {
-        if (!raw.trim()) continue;
-        const line = JSON.parse(raw) as { time?: string; message?: string };
-        // Only log lines carry a time; an earlier pod's lines are older than this deploy.
-        if (!line.time || new Date(line.time) < since) continue;
-        const text = line.message ?? '';
-        if (text === '--- step.json ---') inside = true;
-        else if (text === '--- end step.json ---') return JSON.parse(lines.join('\n')) as StepResult;
-        else if (inside) lines.push(text);
-        else console.error(`  ${text}`);
+  let shown = since;
+  for (let attempt = 1; ; attempt++) {
+    const p = Bun.spawn(['dev', 'logs', 'bench', '--env', ENV, '--follow', '--json'], { stdout: 'pipe', stderr: 'inherit' });
+    const lines: string[] = [];
+    let inside = false;
+    let rest = '';
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of p.stdout) {
+        rest += decoder.decode(chunk, { stream: true });
+        const parts = rest.split('\n');
+        rest = parts.pop()!;
+        for (const raw of parts) {
+          let line: { time?: string; message?: string };
+          try {
+            line = JSON.parse(raw) as { time?: string; message?: string };
+          } catch {
+            continue; // not a frame: a word dev printed about the stream itself
+          }
+          // Only log lines carry a time; an earlier pod's lines are older than this deploy.
+          if (!line.time) continue;
+          const at = new Date(line.time);
+          if (at < since) continue;
+          const text = line.message ?? '';
+          if (text === '--- step.json ---') inside = true;
+          else if (text === '--- end step.json ---') return JSON.parse(lines.join('\n')) as StepResult;
+          else if (inside) lines.push(text);
+          else if (at > shown) {
+            console.error(`  ${text}`);
+            shown = at;
+          }
+        }
       }
+    } finally {
+      p.kill();
     }
-  } finally {
-    p.kill();
+    if (attempt === 60) throw new Error("the bench's log was cut 60 times before its step ended; read it with dev logs bench");
+    log('the log stream was cut; following the step again');
+    await Bun.sleep(10_000);
   }
-  throw new Error("the bench's log ended before its step did; read it with dev logs bench");
 }
