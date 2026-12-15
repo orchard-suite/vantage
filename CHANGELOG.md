@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.10](https://github.com/orchard-suite/vantage/compare/v6.109.9...v6.109.10) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a job run reads its conversation ([93b71cb](https://github.com/orchard-suite/vantage/commit/93b71cbd4bdee0b12da836b1c4a8f55b2822e71e))
+
 ## [6.109.9](https://github.com/orchard-suite/vantage/compare/v6.109.8...v6.109.9) (2026-12-15)
 
 ### Bug Fixes
