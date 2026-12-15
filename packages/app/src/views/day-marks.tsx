@@ -6,7 +6,8 @@
  * mail that came, above the line, and each sent, below it, a dashed arc
  * from a reply to what it answers; a dot's ring, size, halo, and corner say
  * where it came from and what became of it. Work: each ask a span from when
- * it came to when it was settled, or to now while it waits, and each close a
+ * it came to when it was settled, or to now while it waits (asks that came
+ * together and stand the same fold into one span), and each close a
  * pin. Made for you: a pin for each journal stretch, job report, and
  * showcase. Agents: a bar for each run. Each lane is drawn by a plain
  * call, not as a component, so the ribbon knows every mark before it
@@ -167,16 +168,32 @@ export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; 
   );
 }
 
+/** How an ask stands: waiting, or how it came off the plate. */
+const standing = (a: Activity): string => a.settled ?? 'open';
+
+/** Asks that came within this many pixels of each other and stand the same draw as one span. */
+const TOGETHER = 12;
+
+/** The work lane's spans: asks that came together and stand the same fold into one, which opens them all. */
+export function askSpans(asks: readonly Activity[], l: Pick<LaneIn, 'x' | 'min' | 'nowAt' | 'width'>): { items: Activity[]; left: number; right: number }[] {
+  const groups: { items: Activity[]; at: number }[] = [];
+  for (const a of [...asks].sort((p, q) => l.min(p.at) - l.min(q.at))) {
+    const at = l.x(l.min(a.at));
+    const g = groups.findLast((g) => standing(g.items[0]!) === standing(a) && at - g.at <= TOGETHER);
+    if (g) g.items.push(a);
+    else groups.push({ items: [a], at });
+  }
+  return groups.map(({ items, at: left }) => {
+    const a = items[0]!;
+    const end = a.settled ? Math.max(...items.map((b) => l.x(l.min(b.end ?? b.at)))) : l.nowAt !== undefined ? l.x(l.nowAt) : l.width;
+    // A span too short to read grows back from its end, so an ask that waits never reaches past now.
+    const w = a.settled ? ASK_DONE_W : ASK_WAIT_W;
+    return end - left >= w ? { items, left, right: end } : a.settled ? { items, left, right: left + w } : { items, left: end - w, right: end };
+  });
+}
+
 export function workLane({ asks, closes, l }: { readonly asks: readonly Activity[]; readonly closes: readonly Activity[]; readonly l: LaneIn }): ReactNode {
-  const spans = [...asks]
-    .sort((p, q) => l.min(p.at) - l.min(q.at))
-    .map((a) => {
-      const left = l.x(l.min(a.at));
-      const end = a.settled ? l.x(l.min(a.end ?? a.at)) : l.nowAt !== undefined ? l.x(l.nowAt) : l.width;
-      // A span too short to read grows back from its end, so an ask that waits never reaches past now.
-      const w = a.settled ? ASK_DONE_W : ASK_WAIT_W;
-      return end - left >= w ? { a, left, right: end } : a.settled ? { a, left, right: left + w } : { a, left: end - w, right: end };
-    });
+  const spans = askSpans(asks, l);
   const rows = rowsByPixels(spans.map((s) => ({ l: s.left, r: s.right })));
   const pinTop = 8 + rows.count * ASK_ROW;
   const sorted = [...closes].sort((p, q) => l.min(p.at) - l.min(q.at));
@@ -184,11 +201,15 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
   const height = pinTop + (closes.length ? 30 : 0) + (rows.count || closes.length ? 0 : 24);
   return (
     <div className="rb-track rb-work" style={{ width: px(l.width), height }}>
-      {spans.map(({ a, left, right }, i) => {
-        const sat = (a.settled ? l.min(a.end ?? a.at) : (l.nowAt ?? 1440)) - l.min(a.at);
-        const word = sat < 1 ? (a.settled ? 'settled at once' : 'just came') : a.settled ? `sat ${minutesWord(sat)}` : l.nowAt !== undefined ? `waits ${minutesWord(sat)}` : 'still waits';
+      {spans.map(({ items, left, right }, i) => {
+        const a = items[0]!;
+        const n = items.length;
+        const sat = (a.settled ? Math.max(...items.map((b) => l.min(b.end ?? b.at) - l.min(b.at))) : (l.nowAt ?? 1440) - l.min(a.at));
+        const one = sat < 1 ? (a.settled ? 'settled at once' : 'just came') : a.settled ? `sat ${minutesWord(sat)}` : l.nowAt !== undefined ? `waits ${minutesWord(sat)}` : 'still waits';
+        const word = n === 1 ? one : a.settled ? `${n} ${a.settled}` : sat < 1 || l.nowAt === undefined ? `${n} still wait` : `${n} wait ${minutesWord(sat)}`;
+        const said = n === 1 ? `${a.key ? `${a.key} ` : ''}${a.title} · came ${l.clock(a.at)}, ${a.settled ? `${a.settled} ${l.clock(a.end ?? a.at)}` : 'waits on you'}` : `${n} asks came ${l.clock(a.at)}${a.settled ? `, all ${a.settled}` : ', all wait on you'}`;
         return (
-          <button key={a.id} type="button" className={`rb-ask ${a.settled ? `done s-${a.settled}` : 'open'}`} style={{ left: px(left), width: px(right - left), top: 8 + rows.rows[i]! * ASK_ROW }} {...l.mark(a.id, [a], `${a.key ? `${a.key} ` : ''}${a.title} · came ${l.clock(a.at)}, ${a.settled ? `${a.settled} ${l.clock(a.end ?? a.at)}` : 'waits on you'}`)}>
+          <button key={a.id} type="button" className={`rb-ask ${a.settled ? `done s-${a.settled}` : 'open'}${n > 1 ? ' many' : ''}`} style={{ left: px(left), width: px(right - left), top: 8 + rows.rows[i]! * ASK_ROW }} {...l.mark(n === 1 ? a.id : `asks:${a.id}`, items, said)}>
             <span className="rb-aw">{word}</span>
             <span className="rb-end">
               <Icon name={a.settled === 'declined' ? 'close' : a.settled ? 'check' : 'inbox'} size={10} />

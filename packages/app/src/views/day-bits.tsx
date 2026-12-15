@@ -218,7 +218,7 @@ export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (a
       <span className="dd-rt">{clock(a.at)}</span>
       <Icon name={KIND[a.kind].icon} size={14} />
       <span className="dd-rl">
-        {a.kind === 'closed' && a.key ? <KeyChip k={a.key} {...(a.href ? { href: a.href } : {})} /> : null}{' '}
+        {(a.kind === 'closed' || a.kind === 'asked') && a.key ? <KeyChip k={a.key} {...(a.href ? { href: a.href } : {})} /> : null}{' '}
         {a.href ? (
           <a href={a.href} {...(out ? { target: '_blank', rel: 'noreferrer' } : {})}>
             {title}
