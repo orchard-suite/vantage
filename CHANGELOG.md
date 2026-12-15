@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.88.0](https://github.com/orchard-suite/vantage/compare/v6.87.3...v6.88.0) (2026-12-15)
+
+### Features
+
+* **vantage:** fold asks that came together ([4b39115](https://github.com/orchard-suite/vantage/commit/4b3911575d92744f57d21c62baf324063b16cd20))
+
 ## [6.87.3](https://github.com/orchard-suite/vantage/compare/v6.87.2...v6.87.3) (2026-12-15)
 
 ### Bug Fixes
