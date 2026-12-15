@@ -27,15 +27,17 @@ function machine(version = '6.60.0') {
   fake('claude', 'exit 0');
   fake('uname', 'echo Darwin');
   fake('hostname', 'echo Laptop-1.local');
-  fake('launchctl', `echo "$*" >> "${calls}/launchctl"\ncase "$1" in print) [ -e "${calls}/loaded" ] && echo 'state = running' ;; bootstrap) : > "${calls}/loaded" ;; bootout) rm -f "${calls}/loaded" ;; esac`);
+  fake('dscl', `echo "NFSHomeDirectory: ${home}"`);
+  // Loaded, it says the plist it runs from and that it runs.
+  fake('launchctl', `echo "$*" >> "${calls}/launchctl"\ncase "$1" in print) [ -e "${calls}/loaded" ] && cat "${calls}/loaded" && echo 'state = running' ;; bootstrap) echo "path = $3" > "${calls}/loaded" ;; bootout) rm -f "${calls}/loaded" ;; esac`);
   const config = join(home, '.config');
   // Run apart from this process, which serves the hub the script calls.
-  const run = async (script: string, cmd: string) => {
-    const p = Bun.spawn(['sh', script, cmd], { env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+  const run = async (script: string, cmd: string, as = home) => {
+    const p = Bun.spawn(['sh', script, cmd], { env: { HOME: as, PATH: `${bin}:/usr/bin:/bin` }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
     const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
     return { code: await p.exited, out, err };
   };
-  return { home, config, calls, plugin, ensure: () => run(join(plugin, 'scripts', 'listen.sh'), 'ensure'), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
+  return { home, config, calls, plugin, ensure: (as?: string) => run(join(plugin, 'scripts', 'listen.sh'), 'ensure', as), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
 }
 
 /** A hub that answers a beat spoken with KEY by `answer`, and keeps each beat's body and each wake's reported outcome. */
@@ -109,6 +111,13 @@ describe('the listener', () => {
     rmSync(join(m.calls, 'loaded'));
     await m.ensure();
     expect(existsSync(plist) && existsSync(join(m.calls, 'loaded'))).toBe(true);
+    // A sandbox's session, whose HOME is not its person's, sets nothing up; and a label some other plist took is taken back.
+    const sandbox = join(m.home, '..', 'sandbox');
+    await m.ensure(sandbox);
+    expect(existsSync(join(sandbox, 'Library'))).toBe(false);
+    writeFileSync(join(m.calls, 'loaded'), `path = ${join(sandbox, 'Library', 'LaunchAgents', 'dev.vantage.listener.plist')}\n`);
+    await m.ensure();
+    expect(readFileSync(join(m.calls, 'loaded'), 'utf8')).toBe(`path = ${plist}\n`);
     // A session of an older plugin leaves the newer copy running.
     writeFileSync(join(listener, 'version'), '6.61.0');
     writeFileSync(join(listener, 'listen.sh'), '# newer\n');
