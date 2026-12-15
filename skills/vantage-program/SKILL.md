@@ -159,8 +159,10 @@ it would reopen, each reopening a challenge on its record
   them to publish.
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
   in `now`, nothing open they wait on, and an owner. An item with no
-  initiative goes under the one that fits best, with a note of your
-  pick, or stays flat when none fits: never a question (VAN-3186). At a
+  parent goes under the parent it serves, found as triage finds it: the
+  item it names or builds on first, and an initiative only when no item
+  fits. Note your pick; it stays flat when nothing fits: never a
+  question (VAN-3186). At a
   steering department, a quiet program or one far under its share needs
   ready, delegated work more than a busy one does. The lineup and the
   limits are the steward's: propose a change to them on an item (an
@@ -170,8 +172,9 @@ it would reopen, each reopening a challenge on its record
   (`ask`, with `asks`), one question per decision: a ruling against a
   record or an item (`ruling`), a choice between two answers that are
   each the best (`choice`), or a step only the owner can do (`yours`).
-  The hub refuses any other. Where an item is filed, which initiative
-  it serves, who owns it, and whether agents take it are yours: pick,
+  The hub refuses any other. Where an item is filed, which parent it
+  serves (the item it builds on before any initiative), who owns it,
+  and whether agents take it are yours: pick,
   note your pick on the item, and go on. Write it for an owner who opens it
   cold: name each item by its title, say in `why` what their answer
   changes for them, never which insight it ends, and offer only answers
