@@ -142,6 +142,29 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     await t.ctx.db.close();
   });
 
+  test('an approval the approver gave in the pipeline passes the gate, and one by someone outside the role does not', async () => {
+    const { t, me, push, batch } = await seeded([gated('author@example.com')]);
+    // Someone the hub knows who holds no role on the kind.
+    await t.bearer('bea');
+    // An apply to production the catalog records as a deployment, with who approved its run (VAN-3171 points 5 and 6).
+    const done = (c: string): string => (c === 'a' ? '2026-11-03T09:00:00Z' : '2026-11-03T10:00:00Z');
+    const apply = (c: string, by: string) => ({ id: `apply-${c}`, repository: SHOP, environment: 'prod', tier: 'production', sha: sha(c), at: done(c), approvals: [{ by, at: '2026-11-03T08:00:00Z' }] });
+    const carried = (c: string) => ({ deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha(c) }, { environment: 'production', at: done(c), revision: sha(c) }] });
+    await batch({ deployments: [apply('a', 'bea@example.com'), apply('b', 'Author@Example.com')] });
+    for (const [key, c] of [['AUTH-1', 'a'], ['AUTH-2', 'b']] as const) {
+      await put(t.ctx, me.principal, { kind: 'CHK', title: `Checkout change ${c}` }, `r-${c}`);
+      await push(SHOP, [commit(c, '2026-11-01T10:00:00Z', [key])]);
+      await move(t.ctx, me.principal, key, { to: 'delivery', note: 'done' }, `m-${c}`);
+      await push(SHOP, [commit(c, '2026-11-01T10:00:00Z', [key], [], carried(c))]);
+    }
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('test');
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-2')).item;
+    expect(item.state).toBe('shipped');
+    const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'validated'", [item.id]);
+    expect(notes.map((n) => n.note.split(';')[0])).toEqual(['approved in the pipeline by author@example.com']);
+    await t.ctx.db.close();
+  });
+
   test('an approver approves their own submission unless the space turns self approval off', async () => {
     const { t, me, push } = await seeded([gated('author@example.com')]);
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');

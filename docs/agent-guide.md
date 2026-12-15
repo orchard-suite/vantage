@@ -8136,9 +8136,16 @@ document.
   is a tier needs no entry, and a name that reaches no tier is a warning
   on the run, its deployments read by no path. `undeployed: true` on a branch or
   release entry applies it only to a repository with no deployments, so
-  a library ships on its release. The hub walks an item forward from where
+  a library ships on its release. An infrastructure apply the catalog
+  records as a deployment is a deployment here: its `service`'s
+  repository is where its commit lives (VAN-3171 point 6). The hub walks an item forward from where
   it stands, through each evidence state whose evidence carries every
-  commit naming it, and stops at a gate (an approval move). Send back
+  commit naming it, and stops at a gate (an approval move), unless a
+  holder of the gate's role approved, in the pipeline, a run that
+  carried every commit: the catalog's approval of an apply that made a
+  deployment meets it, and the move's note names who (VAN-3171 point 5).
+  Where self approval is off, the person who submitted the work never
+  meets it so. Send back
   returns it to building; evidence that carries every commit, one of them
   landed after the send back, moves it forward again on its own. The
   shipped templates are `delivery-expedited` (building, in delivery,

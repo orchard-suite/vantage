@@ -43,6 +43,7 @@ import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { EvidenceContext } from './evidence.ts';
+import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { inService } from '../in-service.ts';
@@ -285,9 +286,10 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
         break;
       }
       const summary = proofSummary(proof);
-      for (const { to, at: when } of steps) {
+      for (const { to, at: when, approvedBy } of steps) {
         const was = s;
-        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
+        const why = approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : '';
+        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `${why}worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer() });
         told.push({ before: was, after: s, data, actor: HUB });
       }
@@ -412,12 +414,12 @@ export function gradeNow(def: KindDef, s: Pick<ItemState, 'state' | 'class' | 'g
   return byProofOnly || GRADES.indexOf(earned) < GRADES.indexOf(s.grade ?? 'attested') ? earned : undefined;
 }
 
-/** The repositories the catalog shows a deployment for, among an item's commits (VAN-3059). */
-export async function evidenceContext(db: Db, orgId: string, commits: readonly CommitProof[]): Promise<EvidenceContext> {
+/** The repositories the catalog shows a deployment for, among an item's commits (VAN-3059), and who approved those deployments' runs, for a gate (VAN-3171). */
+export async function evidenceContext(db: Db, orgId: string, commits: readonly CommitProof[], gate?: { readonly def: KindDef; readonly item: ItemState }): Promise<EvidenceContext> {
   const repositories = [...new Set(commits.map((c) => c.repository))];
   if (!repositories.length) return { deployed: new Set() };
   const rows = await db.query<{ repository: string }>("select distinct repository from deployments where org_id = $1 and repository = any($2::text[]) and status = 'succeeded'", [orgId, repositories]);
-  return { deployed: new Set(rows.map((r) => r.repository)) };
+  return { deployed: new Set(rows.map((r) => r.repository)), gate: gate && rows.length ? await gateReader(db, orgId, gate.def, gate.item, commits) : undefined };
 }
 
 /**
@@ -440,7 +442,7 @@ async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, pro
   const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread') && !proof.verified.length;
   const path = (want: ItemState['class']): Step[] => provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
   if (hasDeliveryPath(def) && byCommits) {
-    const ctx = await evidenceContext(tx, orgId, proof.commits);
+    const ctx = await evidenceContext(tx, orgId, proof.commits, { def, item: s });
     // Commits start nothing: the walk begins once someone is on it (VAN-3136).
     if (classOf(def, s.state) === 'not-started') return held ? path('in-progress') : [];
     if (!stillCarried(def, s.state, proof.commits, proof, ctx)) return path('in-progress');
