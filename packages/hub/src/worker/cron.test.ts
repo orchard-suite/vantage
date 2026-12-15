@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
 import { createScheduler, scheduleDue } from './schedule.ts';
-import { testContext } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 
 describe('cron', () => {
@@ -29,7 +29,7 @@ describe('cron', () => {
   });
 
   test('the scheduler enqueues due publications and reviews once per minute across workers, and never a connector without an interval', async () => {
-    const ctx = await testContext({ env: { REVIEW_CRON: '0 3 * * *' } });
+    const { ctx } = await bare({ env: { REVIEW_CRON: '0 3 * * *' } });
     await ctx.db.query("insert into workspaces (id, org_id, kind, name, slug) values ('w1', $1, 'team', 'W', 'w')", [DEFAULT_ORG]);
     await ctx.db.query("insert into documents (id, org_id, workspace_id, name, slug) values ('d1', $1, 'w1', 'D', 'd')", [DEFAULT_ORG]);
     await ctx.db.query(`insert into publications (id, org_id, workspace_id, document_id, name, formats, target, config, trigger) values ('p1', $1, 'w1', 'd1', 'P', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"schedule","cron":"30 3 * * *"}'), ('p2', $1, 'w1', 'd1', 'Q', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"manual"}'), ('p3', $1, 'w1', 'd1', 'R', '["png"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"schedule","cron":"nope"}')`, [DEFAULT_ORG]);

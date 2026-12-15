@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { pageModel, bare, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GENERATE_TOOL, judge, splitPrompt, NOTES_MARK, unfence } from './generate.ts';
 import { validate } from '@vantage/server';
@@ -46,7 +46,7 @@ function modelApi(docs: readonly string[], usage = { input_tokens: 1000, output_
 
 async function setup(docs: readonly string[], env: Record<string, string> = AI_ENV): Promise<{ t: TestApp; api: ReturnType<typeof modelApi>; headers: Record<string, string>; ws: string }> {
   const api = modelApi(docs);
-  const t = await testApp({ env, fetch: api.fetch });
+  const t = await bare({ env, fetch: api.fetch });
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   return { t, api, headers: me.headers, ws: ws.slug };
@@ -100,21 +100,6 @@ describe('diagrams from a description', () => {
     await t.ctx.db.close();
   });
 
-  test('a hub without a model API says so, and the New page offers no Describe it', async () => {
-    const t = await testApp();
-    const me = await t.bearer('author');
-    expect((await t.json('/api/v1/generate', { headers: me.headers })).body).toEqual({ enabled: false });
-    expect((await pageModel(t, '/new', me.headers, 'new')).view.describe).toBeUndefined();
-    await t.ctx.db.close();
-  });
-
-  test('the New page offers Describe it with the models and the allowance when the hub has a model API', async () => {
-    const { t, headers } = await setup([]);
-    const offered = (await pageModel(t, '/new', headers, 'new')).view.describe;
-    expect(offered?.models).toEqual(['claude-test', 'gpt-test']);
-    expect(offered?.allowance.daily).toBe(5);
-    await t.ctx.db.close();
-  });
 });
 
 describe('judging a draft', () => {

@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { randomId } from '../crypto.ts';
 import { monthStart } from '../day.ts';
 import { monthlyTotals, spendByPerson, spentSince, usageForMonth } from '../revise/usage.ts';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 import { createConversation, deleteConversations } from './store.ts';
 import { recordTurn } from './usage.ts';
 
 describe("Sprout's turns on the organization's spend", () => {
   test("count toward a person's limits beside their revisions, show as their own kind, and outlive the conversation they came from", async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'ana');
     const owner = { orgId: principal.orgId, userId: principal.userId };
     const c = await createConversation(ctx.db, owner, '');
@@ -35,7 +35,7 @@ describe("Sprout's turns on the organization's spend", () => {
   });
 
   test('keep each turn its tool calls by name, and the ones that failed, and nothing a call said', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'ana');
     const owner = { orgId: principal.orgId, userId: principal.userId };
     const c = await createConversation(ctx.db, owner, '');

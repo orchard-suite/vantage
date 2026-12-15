@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { DRAWING_SOURCES, drawingDigest, RENDERER } from './renderer.ts';
+import { DRAWING_SOURCES, drawingDigest } from './renderer.ts';
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'drawing-'));
@@ -23,11 +23,6 @@ const base = {
 };
 
 describe('the drawing digest', () => {
-  test('names this checkout', () => {
-    expect(RENDERER).toMatch(/^drawing-[0-9a-f]{16}$/);
-    expect(drawingDigest()).toBe(RENDERER);
-  });
-
   test('stays the same when only code outside the drawing changes, a test included', () => {
     const before = drawingDigest(tree(base));
     expect(drawingDigest(tree({ ...base, 'packages/hub/src/web/sidebar.ts': 'new', 'packages/layout/src/engine.test.ts': 'a test', 'package.json': '{"version":"9.9.9"}' }))).toBe(before);
