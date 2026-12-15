@@ -7512,9 +7512,9 @@ the lineup above across every program on the hub:
   (`<KIND>#sizes`), in agent time once the lanes move: when the item is done,
   likely and late, the total work, the longest chain, and each step with
   no size.
-- **The fast path.** The acts that would start it soonest: hand out a line
-  that runs nothing, or place a step first in its line. The path takes
-  none; each is the owner's, through their chief of staff.
+- **The fast path.** Past the person steps, the acts that would start a
+  step sooner: place it first in its line, past the steps ahead of it.
+  The path takes none; each is the owner's, through their chief of staff.
 
 The item page shows the same path under its forecast.
 

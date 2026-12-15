@@ -173,8 +173,8 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
   if (path.chain.length > 1) out.push(`longest chain: ${path.chain.map((id) => items.get(id)?.visible ? items.get(id)!.key : HIDDEN).join(' -> ')}`);
   if (path.fast.length)
     out.push(
-      'fast path, none taken; each is the owner\'s act, through the chief of staff:',
-      ...path.fast.map((a) => (a.kind === 'handout' ? `  hand out ${lineName(a.line)}` : `  place ${name(a.id)} first in ${lineName(a.line)}: ${a.ahead} fewer step${a.ahead === 1 ? '' : 's'} before it`)),
+      'fast path past the person steps, none taken; each is the owner\'s act, through the chief of staff:',
+      ...path.fast.map((a) => `  place ${name(a.id)} first in ${lineName(a.line)}: ${a.ahead} fewer step${a.ahead === 1 ? '' : 's'} before it`),
     );
   if (capped) out.push(`the path reached ${PATH_ITEMS} items and stops there; read a wait's own path with vantage_read <key>#path`);
   out.push('times are agent time from each size (vantage_outline <kind>#sizes); a forecast in days: vantage_read ' + key + '#forecast');

@@ -382,8 +382,8 @@ Answer in its order, every key a link with its title:
    by side, and which steps wait on another lane.
 3. **The finish**, likely and late, in agent time once the lanes move,
    the total work, the longest chain, and any step with no size.
-4. **The fast path**, as choices for the person: what each act would
-   save. Take none of them. Handing a line out, or changing its order,
+4. **The fast path**, when it names one, as choices for the person:
+   what each act would save. Take none of them. Handing a line out, or changing its order,
    is the owner's, through their chief of staff.
 
 ## Gaps

@@ -87,8 +87,13 @@ export type PersonStep =
   | { readonly kind: 'day'; readonly id: string; readonly day: string }
   | { readonly kind: 'gate'; readonly id: string };
 
-/** An act that would start the item sooner. The path takes none. */
-export type FastAct = { readonly kind: 'handout'; readonly line: PathLine } | { readonly kind: 'first'; readonly id: string; readonly line: PathLine; readonly ahead: number };
+/** An act past the person steps that would start a step sooner: place it first in its line. The path takes none. */
+export interface FastAct {
+  readonly id: string;
+  readonly line: PathLine;
+  /** How many steps ahead of it in its line it would pass. */
+  readonly ahead: number;
+}
 
 export interface Path {
   readonly done: boolean;
@@ -278,13 +283,13 @@ export function pathOf(input: PathInput): Path {
   const own = (l: PathLane): number => Number(l.steps.some((s) => s.why === 'target' || s.why === 'part'));
   lanes.sort((a, b) => own(b) - own(a));
 
-  const fast: FastAct[] = person.flatMap((s) => (s.kind === 'handout' ? [{ kind: 'handout' as const, line: s.line }] : []));
+  const fast: FastAct[] = [];
   for (const l of lanes) {
     if (!l.line) continue;
     for (const s of l.steps) {
       if (s.why !== 'target' && s.why !== 'part' && s.why !== 'wait') continue;
       const ahead = l.steps.filter((x) => x.why === 'ahead' && l.line!.leaves.indexOf(x.id) < l.line!.leaves.indexOf(s.id)).length;
-      if (ahead) fast.push({ kind: 'first', id: s.id, line: l.line, ahead });
+      if (ahead) fast.push({ id: s.id, line: l.line, ahead });
     }
   }
 

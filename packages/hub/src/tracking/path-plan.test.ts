@@ -13,7 +13,8 @@ describe('the path to an item', () => {
     expect(p.lanes[0]!.steps.map((s) => [s.id, s.why])).toEqual([['a', 'ahead'], ['b', 'ahead'], ['c', 'target']]);
     expect([p.likely, p.late, p.work]).toEqual([30, 60, 30]);
     expect(p.chain).toEqual(['a', 'b', 'c']);
-    expect(p.fast.map((f) => f.kind)).toEqual(['handout', 'first']);
+    // The hand-out is a person step already; the fast path adds only what it would pass.
+    expect(p.fast).toEqual([{ id: 'c', line: expect.objectContaining({ id: 'L' }), ahead: 2 }]);
   });
 
   test('an item ahead that the lineup passes over now does not stand before it, and a started item after it does', () => {
