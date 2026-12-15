@@ -205,8 +205,10 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const doc = await content('document', it.workspace);
     const rec = await content('record', it.workspace);
     const word = it.title.split(/\W+/).find((w) => w.length >= 5) ?? 'service';
+    // A space that keeps no journal opens on its Overview, so the journal is read in the person's own space, which always keeps one.
+    const journal = (await as<{ slug: string }>(hub.url, email, 'GET', '/workspaces/~').catch(() => ({ slug: it.workspace }))).slug;
     const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
-    out.push({ subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day }, token });
+    out.push({ subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal }, token });
   }
   return out;
 }
