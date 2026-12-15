@@ -191,7 +191,9 @@ still runs there, and what its person may still spend. Each turn there
 counts against its person's model allowance.
 
 A job the hub fires runs there too, as a conversation (ORC-0077 point 1),
-while the runtime holds the shared host's line. Its conversation is its
+while the runtime holds the shared host's line and the job's template is
+one its catalog entry marks `hosted`: the runtime serves every tool it
+needs there. Its conversation is its
 person's, or for a space job its installer's, on the job's template, and
 its first message is the fire's brief. Its read-back names the job
 (`job`: the install, the run, its workspace, mode, and how it acts), and

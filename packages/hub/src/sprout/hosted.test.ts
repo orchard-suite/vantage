@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED } from './hosted-bench.ts';
+import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED } from './hosted-bench.ts';
 import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
 import { tellAway } from './hosted.ts';
@@ -363,7 +363,7 @@ describe('the shared host', () => {
     expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
     expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }, { name: JOB, title: JOB, discipline: 'work' }]);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }, { name: JOB, title: JOB, discipline: 'work' }, { name: UNHOSTED, title: UNHOSTED, discipline: 'work' }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
     expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
@@ -394,12 +394,18 @@ describe('the shared host', () => {
     const line = h.connect(SHARED);
     await until(() => sharedLineLive(h.t.ctx.db, h.orgId), (live) => live);
     const ws = ((await h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
-    const install = (await h.call(ANA, '/api/v1/installs', 'POST', { workspace: ws.slug, template: JOB, people: ['ana@example.com'] })).body['id'] as string;
-    expect((await h.call(ANA, `/api/v1/installs/${install}/switch`, 'POST', { on: true })).status).toBe(200);
-    const fired = await h.call(ANA, `/api/v1/installs/${install}/run`, 'POST', {});
-    expect(fired.status).toBe(202);
-    const run = fired.body['run'] as string;
-    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, failed: 0 });
+    const fire = async (template: string): Promise<{ install: string; run: string }> => {
+      const install = (await h.call(ANA, '/api/v1/installs', 'POST', { workspace: ws.slug, template, people: ['ana@example.com'] })).body['id'] as string;
+      expect((await h.call(ANA, `/api/v1/installs/${install}/switch`, 'POST', { on: true })).status).toBe(200);
+      const fired = await h.call(ANA, `/api/v1/installs/${install}/run`, 'POST', {});
+      expect(fired.status).toBe(202);
+      return { install, run: fired.body['run'] as string };
+    };
+    const { install, run } = await fire(JOB);
+    // A template whose runtime does not say the shared host runs it, every tool it needs served there, still goes to the events port, which this hub holds no token for.
+    const elsewhere = await fire(UNHOSTED);
+    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, failed: 1 });
+    expect(await h.t.ctx.db.query('select id from sprout_conversation_rows where job_run = $1', [elsewhere.run])).toEqual([]);
     const [job] = await h.t.ctx.db.query<{ id: string; user_id: string }>('select id, user_id from sprout_conversation_rows where job_run = $1', [run]);
     expect(job?.user_id).toBe(h.key(ANA).userId);
     await h.when(job!.id, (e) => h.ended(e).length === 1);
