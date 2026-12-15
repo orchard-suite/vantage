@@ -1,7 +1,7 @@
 /** Every line that reaches a scope applies; a record says how it stands against each; clashes become conflicts (VAN-3019). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 
 const TREE = `source: hub
@@ -53,7 +53,7 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
   const items = async (): Promise<string> => admin.call('vantage_outline', { address: 'SC' });
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bob = await agent(t, (await t.bearer('bob')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Pay', 'PAY'], ['Fin', 'FIN'], ['Chk', 'CHK']] as const) {

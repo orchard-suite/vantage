@@ -39,6 +39,7 @@ import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
+import { pathPart } from '../tracking/path.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 import { mergeRewrite } from './item-merge.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -91,7 +92,7 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
@@ -100,7 +101,7 @@ const PARTS_MAX = 500;
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
   const round = CHECKPOINT_PART.exec(part);
   if (round) return checkpointPart(ctx, p, await findItem(ctx, p, key), round[1]!, round[2]);
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment|path)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -126,6 +127,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     }
     case 'forecast':
       return forecastPart(ctx, p, f);
+    case 'path':
+      return pathPart(ctx, p, f);
     case 'measure':
       return measurePart(ctx, p, f, before);
     case 'toward':
