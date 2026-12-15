@@ -9,7 +9,7 @@ import { listsFor } from './projects.ts';
 import { beat } from './liveness.ts';
 import { hold, link, put, release } from './write.ts';
 import { append, HUB, stateById } from './store.ts';
-import { orderPass } from './order-check.ts';
+import { lookAgain, NUDGE_MINUTES, orderPass } from './order-check.ts';
 import type { EventData } from './state.ts';
 import type { OrderNews } from './order.ts';
 
@@ -59,7 +59,11 @@ async function seeded() {
   };
   /** Every part the order was told, oldest first. */
   const told = async (key: string) => (await t.ctx.db.query<{ parts: OrderNews }>("select e.data -> 'parts' as parts from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [key])).map((r) => r.parts);
-  return { t, p, plan, rest, order, item, pass, happen, told };
+  /** Moves every event on the item back past the look-back's wait, as if that much time went by. */
+  const age = async (key: string) => {
+    await t.ctx.db.query(`update item_events set at = at - make_interval(mins => ${NUDGE_MINUTES + 1}) where item_id = $1`, [(await item(key)).id]);
+  };
+  return { t, p, plan, rest, order, item, pass, happen, told, age };
 }
 
 describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-3165)', () => {
@@ -133,5 +137,47 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     await w.happen(goal, { type: 'moved', from: 'reported', to: 'shipped', class: 'done' });
     await w.pass();
     expect((await w.told(key)).flatMap((x) => x.shipped)).toEqual([`${goal} (Cache the price list) is done.`]);
+  });
+
+  test('a goal its proof keeps in progress, left by its last run with nobody on it, starts again after a look back; one taken up in time never does', async () => {
+    const w = await seeded();
+    const goal = await w.plan('Retire the old API');
+    const part = await w.plan('Move the readers off the old API', goal);
+    const key = await w.order([goal]);
+    await w.pass();
+    // The run works a part, its proof moves the goal, and it lets the part go with the goal still open.
+    await hold(w.t.ctx, w.p, part, 'me', 'h1');
+    await w.happen(goal, { type: 'moved', from: 'planned', to: 'building', class: 'in-progress' });
+    await w.pass();
+    await release(w.t.ctx, w.p, part, 'me', 'x1');
+    await w.pass();
+    const looks = await w.t.ctx.db.query<{ payload: { order: string; look: string } }>("select payload from jobs where kind = 'order-pass' and payload ? 'look'");
+    expect(looks.map((j) => j.payload.look)).toEqual([(await w.item(goal)).id]);
+    // Inside the wait it is still under way: the next run may be taking it up.
+    await lookAgain(w.t.ctx, w.p.orgId, looks[0]!.payload.order);
+    expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes('starts again'))).toEqual([]);
+    await w.age(part);
+    await lookAgain(w.t.ctx, w.p.orgId, looks[0]!.payload.order);
+    expect((await w.told(key)).at(-1)!.next).toEqual([expect.stringContaining(`Nobody works on ${goal} (Retire the old API) since its last run let go, so it starts again`)]);
+    expect((await w.item(key)).labels['move']).toBe('machine');
+    // Taken up again in time, it is never started twice.
+    await hold(w.t.ctx, w.p, part, 'me', 'h2');
+    await w.age(part);
+    await lookAgain(w.t.ctx, w.p.orgId, looks[0]!.payload.order);
+    expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes('starts again'))).toHaveLength(1);
+  });
+
+  test("a question on a goal's part reaches the order's person, and stays in what waits on them", async () => {
+    const w = await seeded();
+    const goal = await w.plan('Retire the old API');
+    const part = await w.plan('Move the readers off the old API', goal);
+    const key = await w.order([goal]);
+    await w.pass();
+    await w.happen(part, { type: 'asked', id: 'q1', text: 'Which readers go first?', to: [{ kind: 'user', id: w.p.userId }], by: null });
+    await w.pass();
+    expect((await w.told(key)).at(-1)!.waits).toEqual([`${part} (Move the readers off the old API), a part of ${goal}, asks you: Which readers go first?`]);
+    await w.happen(goal, { type: 'noted', text: 'Reading the old API.' });
+    await w.pass();
+    expect((await w.item(key)).labels['move']).toBe('person');
   });
 });

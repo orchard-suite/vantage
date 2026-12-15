@@ -3882,9 +3882,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   queues an `order-pass` while an order is open, and the pass reads the
   item events after its bookmark (`order_cursors`). It starts the next
   goal as the order's person, delegating it to the seat's template or to
-  their own agents. A goal at rest counts as under way only once the
-  order started it after its last move; its `told` event names the goals
-  it started. A goal whose stream is full does not start: the order
+  their own agents. A goal counts as under way only while it or a part
+  of it is held, or the order started it after its last move and no run
+  on it or a part let go since; its state and its delegation say nothing
+  of that. Its `told` event names the goals it started. When a run lets
+  go of a goal or a part with nobody left on it, the pass queues one
+  `order-pass` for the order ten minutes on, which starts the goal again
+  if nobody took it up. A question on a goal's part is the order's news
+  and its person's move, as one on the goal is. A goal whose stream is full does not start: the order
   names what fills the stream under what waits on the person, and it is
   their move. A goal said done is not said again for a move between done
   states. A run that goes quiet (its claim ended `lost`) is

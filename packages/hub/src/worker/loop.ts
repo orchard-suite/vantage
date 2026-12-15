@@ -12,7 +12,7 @@ import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
-import { nudgeRanOut, orderPass } from '../tracking/order-check.ts';
+import { lookAgain, nudgeRanOut, orderPass } from '../tracking/order-check.ts';
 import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { releasedPass } from '../jobs/released.ts';
@@ -182,8 +182,12 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
-    // Orders (VAN-5049): a pass over the item events carries each open order they touch, or one nudge of a quiet run ran out.
-    if (job.kind === 'order-pass') return typeof job.payload['order'] === 'string' ? nudgeRanOut(ctx, job.org_id, job.payload['order'], String(job.payload['goal'])) : orderPass(ctx, job.org_id);
+    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, or one look at a goal a run let go of.
+    if (job.kind === 'order-pass') {
+      const order = job.payload['order'];
+      if (typeof order !== 'string') return orderPass(ctx, job.org_id);
+      return typeof job.payload['look'] === 'string' ? lookAgain(ctx, job.org_id, order) : nudgeRanOut(ctx, job.org_id, order, String(job.payload['goal']));
+    }
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
