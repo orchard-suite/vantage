@@ -14,30 +14,27 @@ const LIST = Array.from({ length: 8 }, (_, i) => ({ id: `a${i}`, title: `Action 
 const RESTART = { id: 'restart', title: 'Restart a workload', description: 'Rolls every pod.', blueprint: 'workload', canRun: true, inputs: { reason: { type: 'text', title: 'Why', required: true }, notify: { type: 'boolean', title: 'Tell its owners', default: true }, by: { type: 'string', value: '{{ inputs.reason }}' } } };
 const ACCESS = { id: 'access', title: 'Ask for repository access', canRun: true, inputs: { repository: { type: 'entity', blueprint: 'repository' } } };
 
-const net = fakeFetch([
+const CATALOG = [
   { match: '/v1/actions/restart/targets', json: { entities: [{ blueprint: 'workload', key: 'checkout-api', title: 'checkout-api' }], approval: [], total: 1 } },
   { match: '/v1/actions/restart/run', json: { id: 'run-12', state: 'succeeded', summary: 'Restarted checkout-api' } },
   { match: '/v1/actions/restart?', json: RESTART },
   { match: '/v1/actions/access?', json: ACCESS },
   { match: '/v1/actions?', json: { actions: [...LIST, { id: 'restart', title: 'Restart a workload', home: { id: 'program:beacon', title: 'Beacon' }, lastRun: null }] } },
-]);
+];
 
 /** A person, Ada, whose organization holds the catalog's ask token. Seeded once. */
-const hub = world(
-  async (t) => {
-    const ada = await t.bearer('ada');
-    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
-    return { ada };
-  },
-  { env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch },
-);
+const hub = world(async (t) => {
+  const ada = await t.bearer('ada');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+  return { ada };
+});
 
-/** The hub, and the catalog calls this test makes from here on. */
+/** The hub, wired to a catalog of its own, and the calls it makes. */
 async function seeded() {
-  const t = await hub();
-  const from = net.calls.length;
+  const net = fakeFetch(CATALOG);
+  const t = await hub({ env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
   const browser = { 'x-forwarded-user': 'ada@example.com', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
-  return { t, ada: t.made.ada, browser, calls: () => net.calls.slice(from) };
+  return { t, ada: t.made.ada, browser, calls: () => net.calls };
 }
 
 describe("Orrery's self-service actions on a dashboard", () => {
