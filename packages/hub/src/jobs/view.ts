@@ -10,7 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { notFound } from '../http.ts';
-import { installById, isOn, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { installById, isOn, jobSettings, liveInstalls, modelFor, type Install, type JobTrigger } from './install.ts';
 import { jobRunner } from './runner.ts';
 import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
@@ -148,7 +148,8 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
     template: i.template,
     workspace: view!.workspace,
     mode: i.mode,
-    model: i.model,
+    // An install that names the strongest model reads back as the one the estate names now.
+    model: modelFor(i, await jobSettings(ctx.db, i.orgId)),
     budget: i.budget,
     on,
     by: i.mode === 'personal' ? null : view!.by,

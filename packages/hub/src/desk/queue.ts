@@ -165,6 +165,10 @@ function recordRow(r: WaitingRecord, names: DeskInput['names']): Bare {
 
 function conflictRow(c: WaitingConflict): Bare {
   const [a = `Conflict ${c.number}`, b] = c.records;
+  if (c.challenges) {
+    const title = c.declined ? 'You turned down the last change. A new one is on the way.' : c.challenges === 1 ? 'An agent found a better way than this record. Change it?' : `Agents found ${c.challenges} better ways than this record. Here is the first.`;
+    return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, title, what: 'challenge', who: { kind: 'hub' }, where: c.challenges === 1 ? `Challenge ${c.number}` : `Challenge ${c.number}, 1 of ${c.challenges}`, at: c.filed, href: c.url };
+  }
   const title = c.declined ? 'You turned down the last fix. A new one is on the way.' : c.way === 'none' ? 'These may disagree. Check and settle it.' : c.way === 'blend' ? 'These two records disagree. Merge them into one?' : 'These two records disagree. Change one to agree?';
   return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `Conflict ${c.number}`, at: c.filed, href: c.url };
 }

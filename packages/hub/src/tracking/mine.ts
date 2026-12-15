@@ -272,7 +272,7 @@ export function mineText(m: Mine, root = ''): string {
     `Records that wait on you to accept or decline them (${rec.total}); only your person rules, at the link or POST /api/v1/decisions/<ref>/rule:`,
     ...(rec.rows.length ? rec.rows.map((r) => recordLine(r, root)) : ['  none']),
     ...(rec.total > rec.rows.length ? [`  ${rec.total - rec.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
-    `Conflicts between records that wait on you to settle them (${m.waiting.conflicts.total}); only your person settles one, read it with vantage_read conflicts/<n>:`,
+    `Conflicts between records, and challenges to one, that wait on you to settle them (${m.waiting.conflicts.total}); only your person settles one, read it with vantage_read conflicts/<n>:`,
     ...(m.waiting.conflicts.rows.length ? m.waiting.conflicts.rows.map((c) => `  conflicts/${c.number}  ${c.records.join(' and ')}  ${conflictAsk(c)}  ${root}${c.url}`) : ['  none']),
     `Insights that wait on you, by space and detector; act on each or dismiss it, or hand them to a program agent (vantage_read one for its evidence and act):`,
     ...(m.waiting.insights.length ? m.waiting.insights.map((g) => `  ${g.workspace}  ${g.detector}  ${g.total} card${g.total === 1 ? '' : 's'}  first ${g.first.key} ${g.first.title}  more: vantage_outline "?label: detector=${g.detector} state: open"`) : ['  none']),

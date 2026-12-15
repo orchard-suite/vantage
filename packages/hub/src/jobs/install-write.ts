@@ -18,14 +18,14 @@ import { findItem } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
-import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
+import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
 import { turnsSaved } from './fire.ts';
 import { treeOf } from '../steering/rules.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
-import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
+import { checkValues, EVERY, templateFits, TIMES, type Values } from './fit.ts';
 import { OWN } from './fence.ts';
 import { BudgetSchema } from './budget.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
@@ -86,7 +86,7 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
     if (t) throw badRequest(`${template.name} is a live template: Sprout calls its tools for a person who is there, and nothing fires it, so it takes no trigger`);
     return { on: 'live' };
   }
-  if (template.options.some((o) => o.name === TIMES)) {
+  if (template.options.some((o) => o.name === TIMES || o.name === EVERY)) {
     if (t) throw badRequest(`${template.name} runs at the times each person picks; it takes no trigger`);
     return { on: 'times', each: template.each };
   }
@@ -129,10 +129,14 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   return { on: 'item', events: (t.events ?? ['created', 'moved']) as EventType[], ...(t.kinds?.length ? { kinds: t.kinds.map((k) => k.toUpperCase()) } : {}) };
 }
 
-/** A model the admin allows; null runs the template's own. */
+/** A model the admin allows, or the word `strongest` once the estate names one; null runs the template's own. */
 async function modelOf(ctx: AppContext, orgId: string, model: string | null | undefined): Promise<string | null | undefined> {
   if (model === undefined || model === null) return model;
-  const { models } = await jobSettings(ctx.db, orgId);
+  const { models, strongest } = await jobSettings(ctx.db, orgId);
+  if (model === STRONGEST) {
+    if (!strongest) throw badRequest('the estate names no strongest model yet: whoever acts in the Jobs room names it, at Admin, Jobs, or with PUT /api/v1/jobs/settings and {"strongest": "<model>"}');
+    return model;
+  }
   if (!models.includes(model)) throw badRequest(`model ${model} is not one an admin allows for jobs; ${models.length ? `they allow ${models.join(', ')}` : 'none is allowed yet, so a job runs its template\'s own'}`);
   return model;
 }
@@ -225,7 +229,8 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   if (mode === 'workspace' && input.people?.length) throw badRequest(`${template.name} is a space job: it works for no one person, so it names no people`);
   const people = mode === 'personal' ? await peopleOf(ctx, ws, input.people?.length ? input.people : ws.kind === 'personal' ? [await addressOf(ctx, ws.owner_user_id)] : []) : [];
   if (mode === 'personal' && !people.length) throw badRequest(`${template.name} is a personal job: name the people it serves (people), each of whom turns it on for themselves`);
-  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model)) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template) };
+  // A template that names the strongest model runs on whichever one the estate names at each run.
+  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model ?? (template.model === STRONGEST ? STRONGEST : undefined))) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template) };
   const request = made.request ?? null;
   const id = newInstallId();
   const installed = await ctx.db.transaction(async (tx) => {
@@ -394,15 +399,21 @@ export async function holdWorkspace(ctx: AppContext, p: Principal, slug: string,
   return { held: (await heldWorkspace(ctx.db, ws.id)) !== undefined };
 }
 
-export const JobSettingsSchema = z.object({ models: z.array(z.string().min(1).max(120)).max(50).optional(), cap: z.number().min(0).max(10_000_000).nullable().optional() }).strict();
+export const JobSettingsSchema = z.object({ models: z.array(z.string().min(1).max(120)).max(50).optional(), strongest: z.string().trim().min(1).max(120).nullable().optional(), cap: z.number().min(0).max(10_000_000).nullable().optional() }).strict();
 
-/** Sets the models a job may pick and the organization's monthly cap on what jobs spend: an admin's. */
-export async function putJobSettings(ctx: AppContext, p: Principal, input: z.output<typeof JobSettingsSchema>): Promise<{ readonly models: readonly string[]; readonly cap: number | null }> {
+/** Sets the models a job may pick, the model the estate names as its strongest, and the organization's monthly cap on what jobs spend: an admin's. */
+export async function putJobSettings(ctx: AppContext, p: Principal, input: z.output<typeof JobSettingsSchema>): Promise<JobSettings> {
   requireAdmin(p);
   const now = await jobSettings(ctx.db, p.orgId);
   const models = input.models ? [...new Set(input.models.map((m) => m.trim()).filter(Boolean))] : now.models;
+  const strongest = input.strongest === undefined ? now.strongest : input.strongest;
+  if (!strongest && now.strongest) {
+    // An install that names the strongest model has no other to run on.
+    const using = await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1 and removed_at is null and model = $2', [p.orgId, STRONGEST]);
+    if (using.length) throw badRequest(`${using.length} ${using.length === 1 ? 'install runs' : 'installs run'} on the strongest model; name another model as strongest, never none`);
+  }
   const cap = input.cap === undefined ? now.cap : input.cap;
-  await ctx.db.query('insert into job_settings (org_id, models, cap, set_by, set_at) values ($1, $2, $3, $4, now()) on conflict (org_id) do update set models = excluded.models, cap = excluded.cap, set_by = excluded.set_by, set_at = now()', [p.orgId, models, cap, p.userId]);
-  ctx.log.info('jobs.settings', { models: models.length, cap });
-  return { models, cap };
+  await ctx.db.query('insert into job_settings (org_id, models, strongest, cap, set_by, set_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id) do update set models = excluded.models, strongest = excluded.strongest, cap = excluded.cap, set_by = excluded.set_by, set_at = now()', [p.orgId, models, strongest, cap, p.userId]);
+  ctx.log.info('jobs.settings', { models: models.length, strongest, cap });
+  return { models, strongest, cap };
 }

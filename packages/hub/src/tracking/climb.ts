@@ -63,7 +63,7 @@ export async function climb(ctx: AppContext, p: Principal, reach: ClimbReach, it
   const linkers = [item.id, ...chain.map((r) => r.id)];
   const rows = await ctx.db.query<{ id: string; ref: string; by: string; workspace_id: string; bytes: number }>(
     `select d.id, g.prefix || '-' || lpad(d.number::text, 4, '0') as ref, i.key as by, g.workspace_id,
-       octet_length(d.title) + octet_length(d.context) + octet_length(d.decision) + octet_length(d.consequences) + octet_length(d.alternatives::text) as bytes
+       octet_length(d.title) + octet_length(d.context) + octet_length(d.decision) + octet_length(d.design) + octet_length(d.consequences) + octet_length(d.alternatives::text) as bytes
      from item_links l join items i on i.id = l.item_id join decisions d on d.id = l.target join decision_registries g on g.id = d.registry_id
      where l.rel = 'decision' and l.item_id = any($1::text[]) order by array_position($1::text[], i.id), g.prefix, d.number`,
     [linkers],

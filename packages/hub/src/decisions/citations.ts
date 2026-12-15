@@ -48,7 +48,7 @@ export const CITATION_TOKEN = /(?<![A-Za-z0-9-])(adr:[0-9A-Za-z]{26}|[A-Z][A-Z0-
 
 type RecordText = Pick<PlacedRow, 'title' | 'context' | 'decision' | 'consequences' | 'alternatives'>;
 
-/** The prose fields of a record by name, the ones a citation can sit in. */
+/** The prose fields of a record by name that say what it decides and why; its Design is advice, and is not among them (VAN-0015). */
 export function recordFields(row: RecordText): [string, string][] {
   return [
     ['title', row.title],
@@ -60,9 +60,9 @@ export function recordFields(row: RecordText): [string, string][] {
 }
 
 /** Every citation token in a record's prose, by field. */
-export function bodyCites(row: RecordText): Cite[] {
+export function bodyCites(row: RecordText & { readonly design?: string }): Cite[] {
   const out: Cite[] = [];
-  for (const [field, text] of recordFields(row)) for (const m of text.matchAll(CITATION_TOKEN)) out.push({ kind: 'body', id: field, text: m[1]! });
+  for (const [field, text] of [...recordFields(row), ['design', row.design ?? ''] as [string, string]]) for (const m of text.matchAll(CITATION_TOKEN)) out.push({ kind: 'body', id: field, text: m[1]! });
   return out;
 }
 

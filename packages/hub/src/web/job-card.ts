@@ -3,7 +3,7 @@
  * jobs, each space's Jobs page, and the admin's Jobs build on the same
  * rows, so a job reads the same wherever it shows. The app draws them.
  */
-import type { Values } from '../jobs/fit.ts';
+import { EVERY, type Values } from '../jobs/fit.ts';
 import type { InstallView, MeteredInstall } from '../jobs/view.ts';
 import type { JobTrigger } from '../jobs/install.ts';
 import type { LastRun } from '../jobs/last-run.ts';
@@ -15,7 +15,7 @@ import { itemUrl } from './work-views.ts';
 export const usd = (amount: number): string => money({ currency: 'USD', amount });
 
 /** What fires a job, in words. */
-export function triggerWords(t: JobTrigger, you = true): string {
+export function triggerWords(t: JobTrigger, you = true, every = false): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its space';
   if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
@@ -25,9 +25,12 @@ export function triggerWords(t: JobTrigger, you = true): string {
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
   if (t.on === 'nightly') return `runs each night at ${t.at}, in its person's own time zone, when their journal changed that day`;
-  if (t.on === 'times') return `runs at the times ${you ? 'you pick' : 'its person picks'}${t.each ? '' : ' when something changed'}`;
+  if (t.on === 'times') return `runs ${every ? 'as often as' : 'at the times'} ${you ? 'you pick' : 'its person picks'}${t.each ? '' : ' when something changed'}`;
   return `runs when items are ${t.events.join(', ')}${t.kinds?.length ? ` (${t.kinds.join(', ')})` : ''}`;
 }
+
+/** Whether an install's template offers how often it runs, in place of clock times. */
+const often = (i: Pick<MeteredInstall, 'options'>): boolean => i.options.some((o) => o.name === EVERY);
 
 const actsWords = (a: MeteredInstall['acts']): string => (a === 'do' ? 'makes changes where the policy allows' : 'suggests changes for a person to accept');
 
@@ -130,7 +133,7 @@ export function personalRow(i: MeteredInstall, person: string, reader: string, c
     id: i.id,
     template: i.template,
     ...(you ? {} : { person }),
-    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
+    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
     last: lastRunOf(last),
     pills: pillsOf(i, theirs.values),
     meter: meterOf({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, catalog, scale),
@@ -145,7 +148,7 @@ export function workspaceRow(i: MeteredInstall, opts: { readonly holds: boolean;
   return {
     id: i.id,
     template: i.template,
-    lines: [`Works on ${i.workspace}; ${triggerWords(i.trigger)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`],
+    lines: [`Works on ${i.workspace}; ${triggerWords(i.trigger, true, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`],
     last: lastRunOf(opts.last),
     pills: opts.holds ? pillsOf(i, i.values) : [],
     ...(opts.holds ? { settings: { acts: i.acts, model: i.model, models: opts.models, budget: i.budget?.amount ?? null, per: i.budget?.per ?? '30d', guidance: i.guidance } } : {}),
