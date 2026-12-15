@@ -192,22 +192,30 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
   const ids = fires.map((f) => f.run);
   // A workspace job's run is its admins' to read whole: every act it left, whoever's Desk it landed on.
   const spaces = fires.filter((f) => f.space !== null).map((f) => f.run);
-  const [acts, catalog, seen] = await Promise.all([
+  const [acts, catalog, seen, talks] = await Promise.all([
     ctx.db.query<ActRow>('select * from job_acts where run = any($2::text[]) and (person = $1 or run = any($3::text[])) order by at', [p.userId, ids, spaces]),
     jobRuns(ctx, p.orgId),
     ctx.db.query<{ id: string }>('select id from runs where org_id = $1 and id = any($2::text[])', [p.orgId, ids]),
+    // The conversation a sent fire runs as, at work or failed: its host tells the catalog only when a turn ends, and never when its sandbox did not open.
+    ctx.db.query<{ job_run: string; state: 'working' | 'failed'; error: string | null }>(
+      `select c.job_run, c.state, (select e.body ->> 'error' from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'turn.ended' order by e.seq desc limit 1) as error
+         from sprout_conversation_rows c where c.org_id = $1 and c.job_run = any($2::text[]) and c.state in ('working', 'failed')`,
+      [p.orgId, ids],
+    ),
   ]);
   const told = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r]));
+  const talk = new Map(talks.map((t) => [t.job_run, t]));
   const pages = new Set(seen.map((r) => r.id));
   const out: DeskRun[] = [];
   for (const f of fires) {
     const mine = acts.filter((a) => a.run === f.run);
     const c = told.get(f.run);
+    const t = !c && f.sent_at ? talk.get(f.run) : undefined;
     out.push({
       run: f.run,
       template: f.template,
       at: f.at,
-      state: f.refused ? 'refused' : f.held ? 'held' : (c?.state ?? 'sent'),
+      state: f.refused ? 'refused' : f.held ? 'held' : (c?.state ?? t?.state ?? 'sent'),
       made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')),
       moved: mine.filter((a) => a.kind !== 'made').length,
       report: f.report && f.area ? `/w/${encodeURIComponent(f.area)}/${encodeURIComponent(f.report)}` : null,
@@ -217,7 +225,7 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
       ...(f.fresh !== undefined ? { fresh: f.fresh } : {}),
       space: f.space,
       // A fire the hub could not send yet waits on what its last try met, such as the runtime's line being down.
-      why: f.refused ?? f.held ?? c?.held ?? (!c && !f.sent_at ? f.last_error : null),
+      why: f.refused ?? f.held ?? c?.held ?? (!c && !f.sent_at ? f.last_error : t?.state === 'failed' ? t.error : null),
       runtime: c ? { cost: c.cost, started: c.started, ended: c.ended, summary: c.summary, url: c.url, log: c.log, held: c.held } : null,
     });
   }

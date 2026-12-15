@@ -9,6 +9,9 @@ import { liveInstalls } from '../jobs/install.ts';
 import { moveDocument } from '../documents/move.ts';
 import { actCounts, deskRun, movedAct, openActs, recentRuns } from './acts.ts';
 import { aboutOf } from '../sprout/about.ts';
+import { append, createConversation } from '../sprout/store.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
+import { NO_TOKENS } from '../sprout/meter.ts';
 
 async function world() {
   const s = await seeded();
@@ -88,5 +91,11 @@ describe('what jobs did for a person', () => {
     await fire('run-2');
     await t.ctx.db.query("update job_fires set last_error = 'the runtime''s shared host line is down' where run = 'run-2'");
     expect((await deskRun(t.ctx, bob.principal, 'run-2')).why).toBe("the runtime's shared host line is down");
+    // A sent fire whose sandbox never opened tells the catalog nothing: it reads failed, with why, from its conversation.
+    await fire('run-3');
+    await t.ctx.db.query("update job_fires set sent_at = now() where run = 'run-3'");
+    const talk = await createConversation(t.ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId }, '', SHARED_HOST, 'day-brief', 'run-3');
+    await append(t.ctx.db, talk.id, [{ kind: 'turn.started', turn: 'trn-1', model: '' }, { kind: 'turn.ended', turn: 'trn-1', outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: 'Its sandbox did not open' }, { kind: 'state', state: 'failed' }]);
+    expect(await deskRun(t.ctx, bob.principal, 'run-3')).toMatchObject({ state: 'failed', why: 'Its sandbox did not open' });
   });
 });
