@@ -4,6 +4,8 @@ import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { seamBlocks } from './seams.ts';
 import { paged } from './sweep.ts';
+import { fileRecordConflict } from './records.ts';
+import { conflictsWaitingOn } from './waiting.ts';
 import type { Decision } from '../decisions/types.ts';
 
 const BASE = { category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
@@ -147,6 +149,16 @@ describe('conflicts between records', () => {
     expect(amended).toMatch(/related:\n  - ARC-3002/);
     expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('state: settled');
     expect((await settle(1, { accept: true })).status).toBe(409);
+  });
+
+  test('the agent that files a clash is its finder; one a person files names them, never the hub', async () => {
+    const ada = (await t.bearer('ada')).principal;
+    const text = conflictText(['ARC-3001', 'ARC-3002'], ['Nothing leaves the hub but the change feed.', 'Every item event goes onto the broker'], { way: 'none', confidence: 'split' });
+    await fileRecordConflict(t.ctx, { ...ada, agent: { id: 'agent-1', label: 'vantage on laptop-1' }, surface: 'mcp' }, text, 'mcp');
+    expect((await conflictsWaitingOn(t.ctx, ada, 10)).rows.map((r) => r.finder)).toEqual([{ agent: 'vantage on laptop-1' }]);
+    await t.ctx.db.query('delete from standard_conflicts');
+    await fileRecordConflict(t.ctx, ada, text, 'api');
+    expect((await conflictsWaitingOn(t.ctx, ada, 10)).rows.map((r) => r.finder)).toEqual([{ person: 'ada@example.com' }]);
   });
 
   test('a pair ruled not a conflict is never raised again', async () => {

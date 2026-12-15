@@ -262,6 +262,8 @@ export interface ConflictRow {
   readonly against: string | null;
   readonly pair: string | null;
   readonly filed_by: string | null;
+  /** The agent that filed it for its person, when one did. */
+  readonly filed_agent: string | null;
   readonly filed_at: Date;
   readonly ruled_by: string | null;
   readonly ruled_at: Date | null;
