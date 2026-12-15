@@ -13,8 +13,10 @@ import { ConversationList } from './conversation-list.tsx';
 import { selection } from './selection.ts';
 import { undoStore } from './use-list.ts';
 
-export const at = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString();
-export const ahead = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
+/** The one instant every time here is counted from, so two rows made with the same minutes hold the same time and the order between them never turns on the clock. */
+const NOW = Date.now();
+export const at = (minutesAgo: number): string => new Date(NOW - minutesAgo * 60_000).toISOString();
+export const ahead = (minutes: number): string => new Date(NOW + minutes * 60_000).toISOString();
 
 export const c = (id: string, title: string, over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title, state: 'done', model: 'harbor-large', mode: 'default', createdAt: at(600), updatedAt: at(60), seq: 0, ...over });
 
