@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.119.0](https://github.com/orchard-suite/vantage/compare/v6.118.0...v6.119.0) (2026-12-15)
+
+### Features
+
+* **vantage:** hold a host's line with no checkout ([cf73192](https://github.com/orchard-suite/vantage/commit/cf73192df52aef724d963ebf78739202a9854a4a))
+
 ## [6.118.0](https://github.com/orchard-suite/vantage/compare/v6.117.0...v6.118.0) (2026-12-15)
 
 ### Features
