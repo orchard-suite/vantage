@@ -84,5 +84,9 @@ describe('what jobs did for a person', () => {
     expect(about.text).toContain('Undo in the Inbox');
     // Another person's Ask on it finds nothing.
     await expect(aboutOf(t.ctx, ada.principal, { run: 'run-1' })).rejects.toThrow();
+    // A fire the hub could not send says what stopped it, never only that it waits.
+    await fire('run-2');
+    await t.ctx.db.query("update job_fires set last_error = 'the runtime''s shared host line is down' where run = 'run-2'");
+    expect((await deskRun(t.ctx, bob.principal, 'run-2')).why).toBe("the runtime's shared host line is down");
   });
 });

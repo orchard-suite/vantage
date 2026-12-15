@@ -165,13 +165,13 @@ export interface DeskRun {
   readonly fresh?: boolean;
   /** The workspace a workspace job ran for, by name; null for a job that ran for the reader. */
   readonly space: string | null;
-  /** Why it never ran or waits: the hub's reason it refused or held the fire, else the runtime's reason it holds the run back. */
+  /** Why it never ran or waits: the hub's reason it refused or held the fire, the runtime's reason it holds the run back, or what stopped the hub sending it. */
   readonly why: string | null;
   /** What its runtime said of it in the catalog, once it took the run. */
   readonly runtime: Omit<JobRun, 'install' | 'person' | 'state' | 'at' | 'run'> | null;
 }
 
-type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; space: string | null; fresh?: boolean };
+type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; space: string | null; sent_at: Date | null; last_error: string | null; fresh?: boolean };
 
 /**
  * The fires whose runs the reader sees ($1 the organization, $2 the
@@ -180,7 +180,7 @@ type FireRow = { run: string; template: string; at: Date; held: string | null; r
  * Platform admin (VAN-5040 point 8). A personal job's run, fenced or not, is
  * its person's alone.
  */
-const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, case when f.person is null then w.name end as space, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
+const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, f.sent_at, f.last_error, case when f.person is null then w.name end as space, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
       from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and (f.person = $2 or (f.person is null and i.mode = 'workspace' and w.disabled_at is null and ($3::boolean or w.owner_user_id = $2)))`;
 
@@ -216,7 +216,8 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
       undone: mine.filter((a) => a.undone_at).length,
       ...(f.fresh !== undefined ? { fresh: f.fresh } : {}),
       space: f.space,
-      why: f.refused ?? f.held ?? c?.held ?? null,
+      // A fire the hub could not send yet waits on what its last try met, such as the runtime's line being down.
+      why: f.refused ?? f.held ?? c?.held ?? (!c && !f.sent_at ? f.last_error : null),
       runtime: c ? { cost: c.cost, started: c.started, ended: c.ended, summary: c.summary, url: c.url, log: c.log, held: c.held } : null,
     });
   }
