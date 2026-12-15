@@ -7,7 +7,8 @@ import { madeThings } from '../text/change-lines.ts';
 import { wordText } from '../../../office/src/docx.ts';
 import { excelText } from '../../../office/src/xlsx.ts';
 import { cellBody, cellChanges } from './cells.ts';
-import { driveWorld, etag } from './fixture.ts';
+import { ALL_TOOLS, driveWorld, etag } from './fixture.ts';
+import { makeFile } from './store.ts';
 
 const mcp = { surface: 'mcp' } as const;
 
@@ -81,7 +82,7 @@ describe('a new file', () => {
   });
 
   test('the chat makes an empty file, or saves one dropped from a disk, at the top of the store', async () => {
-    const { t, bob, drive } = await driveWorld();
+    const { t, bob, drive, rt } = await driveWorld();
     const made = await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Budget.xlsx' }) });
     expect(made.status).toBe(201);
     expect(made.body['file']).toMatchObject({ name: 'Budget.xlsx', kind: 'excel', address: 'files/NEW4' });
@@ -91,6 +92,18 @@ describe('a new file', () => {
     expect(wordText(drive.get('NEW5')!.bytes).text).toStartWith('# Till 4.2 rollout');
     expect((await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Deck.pptx' }) })).status).toBe(400);
     expect((await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Plan.docx', from: 'shop/deck' }) })).status).toBe(400);
+     expect(rt.calls.some((c) => c.tool === 'share')).toBe(false);
+  });
+
+  test('a deck made into PowerPoint answers a link for its organization, and only a file made to share is shared', async () => {
+    const { t, bob, rt } = await driveWorld();
+    const deck = await makeFile(t.ctx, bob.principal, 'Deck.pptx', new Uint8Array([1]), true);
+    expect(deck.share).toBe(`https://share.example.com/${deck.id}`);
+    expect(rt.calls.filter((c) => c.tool === 'share').map((c) => [c.inputs.path, c.inputs.body])).toEqual([[`/v1.0/me/drive/items/${deck.id}/createLink`, { type: 'view', scope: 'organization' }]]);
+    const none = await driveWorld(ALL_TOOLS.filter((x) => x.id !== 'files.share'));
+    const kept = await makeFile(none.t.ctx, none.bob.principal, 'Deck.pptx', new Uint8Array([1]), true);
+    expect(kept.share).toBeUndefined();
+    expect(kept.unshared).toContain('an admin adds share');
   });
 });
 

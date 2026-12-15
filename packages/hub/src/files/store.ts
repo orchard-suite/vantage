@@ -39,6 +39,10 @@ export interface FileRow {
   readonly size?: number;
   /** Where the file opens in its own app. */
   readonly open?: string;
+  /** A link anyone in the person's organization opens it with, on a deck made to share (VAN-3187 point 2). */
+  readonly share?: string;
+  /** Why a file made to share has no such link: the fix, in words its reader acts on. */
+  readonly unshared?: string;
 }
 
 /** One version the store keeps, newest first. */
@@ -65,7 +69,7 @@ function rowOf(d: DriveItem): FileRow | undefined {
   return { id: d.id, address: fileAddress(d.id), name: d.name, ...(kind ? { kind } : {}), version: d.eTag ?? '', ...(d.lastModifiedDateTime ? { modified: d.lastModifiedDateTime } : {}), ...(d.size !== undefined ? { size: d.size } : {}), ...(d.webUrl ? { open: d.webUrl } : {}) };
 }
 
-async function json<T>(call: Call, inputs: Record<string, unknown>, tool: 'read' | 'save' | 'restore' | 'preview' = 'read'): Promise<T> {
+async function json<T>(call: Call, inputs: Record<string, unknown>, tool: Parameters<Call>[0] = 'read'): Promise<T> {
   const said = await call(tool, inputs);
   if (said.state !== 'succeeded') throw refused(said);
   const body = answerOf(said.text).body.trim();
@@ -137,10 +141,35 @@ export function newName(name: string): { readonly name: string; readonly kind: O
   return { name: n, kind };
 }
 
-/** Saves new bytes as a new file at the top of the person's store; a name already there is refused, never written over. */
-export async function makeFile(ctx: AppContext, p: Principal, name: string, bytes: Uint8Array): Promise<FileRow> {
+const NO_SHARE = "your file tools hold no share tool, so it has no link others can open yet: an admin adds share to the files template in Sprout's tools";
+
+/**
+ * Saves new bytes as a new file at the top of the person's store; a name
+ * already there is refused, never written over. A file made to share (a
+ * deck made into PowerPoint) comes back with a link anyone in the person's
+ * organization opens, where the template can share; any other stays the
+ * person's own.
+ */
+export async function makeFile(ctx: AppContext, p: Principal, name: string, bytes: Uint8Array, share = false): Promise<FileRow> {
   const n = newName(name);
-  return withStore(ctx, p, (call) => makeAt(call, n.name, n.kind, bytes));
+  return withStore(ctx, p, async (call, has) => {
+    const made = await makeAt(call, n.name, n.kind, bytes);
+    if (!share) return made;
+    if (!has('share')) return { ...made, unshared: NO_SHARE };
+    // The file is saved by now, so a share the store refuses leaves it made, and says so.
+    return shareAt(call, made.id).then(
+      (url) => ({ ...made, share: url }),
+      (err: unknown) => ({ ...made, unshared: `it is saved, but the store did not share it (${err instanceof Error ? err.message : String(err)}); share it from its app` }),
+    );
+  });
+}
+
+/** A view link to a file for anyone in the person's organization, as the store makes one. */
+export async function shareAt(call: Call, id: string): Promise<string> {
+  const said = await json<{ link?: { webUrl?: string } }>(call, { method: 'POST', path: `${DRIVE}/items/${id}/createLink`, body: { type: 'view', scope: 'organization' } }, 'share');
+  const url = said.link?.webUrl;
+  if (!url || !/^https:\/\//.test(url)) throw new HttpError(502, 'the store shared the file but named no link');
+  return url;
 }
 
 export async function makeAt(call: Call, name: string, kind: OfficeKind, bytes: Uint8Array): Promise<FileRow> {

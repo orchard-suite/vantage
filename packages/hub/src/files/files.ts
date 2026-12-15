@@ -68,8 +68,8 @@ function kept(key: string): Read | undefined {
   return r && Date.now() - r.at <= HELD_MS ? r : undefined;
 }
 
-/** One call to a tool of the person's file template: read, save, set cells, restore a version, or ask for a preview. */
-export type Call = (tool: 'read' | 'save' | 'cells' | 'restore' | 'preview', inputs: Record<string, unknown>) => Promise<GateSaid>;
+/** One call to a tool of the person's file template: read, save, set cells, restore a version, ask for a preview, or share. */
+export type Call = (tool: 'read' | 'save' | 'cells' | 'restore' | 'preview' | 'share', inputs: Record<string, unknown>) => Promise<GateSaid>;
 
 /** Runs `use` with the person's file store, through a live session opened for it and ended after. */
 export async function withStore<T>(ctx: AppContext, p: Principal, use: (call: Call, has: (tool: Parameters<Call>[0]) => boolean) => Promise<T>): Promise<T> {

@@ -23,7 +23,7 @@ export interface Stored {
 }
 export type Inputs = { method?: string; path: string; query?: Record<string, string>; body?: unknown; save?: boolean; stamp?: string; file?: { type: string; data: string } };
 
-export const ALL_TOOLS = ['read', 'save', 'cells', 'restore', 'preview'].map((t) => ({ id: `files.${t}`, tier: 'person' }));
+export const ALL_TOOLS = ['read', 'save', 'cells', 'restore', 'preview', 'share'].map((t) => ({ id: `files.${t}`, tier: 'person' }));
 
 /** A version stamp, as the store writes one: no dots, so a change's line reads it whole. */
 export const etag = (id: string, f: Stored): string => `"{${id.replace(/\W/g, '')}},${f.tag}"`;
@@ -104,6 +104,7 @@ export async function driveWorld(tools: readonly { id: string; tier: string }[] 
       change(f, back);
       return answer('succeeded', '204 No Content\n');
     }
+    if (tool === 'share') return at === 'createLink' ? answer('succeeded', `201 Created\n${JSON.stringify({ link: { scope: (inputs.body as { scope?: string }).scope, webUrl: `https://share.example.com/${id}` } })}`) : answer('failed', '400 Bad Request\n{}');
     if (tool === 'preview') return rt.preview ? answer('succeeded', `200 OK\n${JSON.stringify({ getUrl: `https://preview.example.com/${id}?key=one-time` })}`) : answer('failed', '403 Forbidden\n{}');
     if (at === 'versions') return answer('succeeded', `200 OK\n${JSON.stringify({ value: [f.tag, ...f.was.map((_, i) => i + 1).reverse()].map((n) => ({ id: `${n}.0`, lastModifiedDateTime: `2026-12-0${Math.min(n, 9)}T10:00:00Z` })) })}`);
     if (at === 'content') {

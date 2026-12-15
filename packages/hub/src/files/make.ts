@@ -61,12 +61,13 @@ export async function newBytes(ctx: AppContext, p: Principal, kind: OfficeKind, 
 export async function newFile(ctx: AppContext, p: Principal, name: string, from: string | undefined): Promise<FileRow> {
   const n = newName(name);
   if (n.kind !== 'powerpoint' && from) throw new HttpError(400, 'from names the deck a PowerPoint file is made of; a Word or Excel file starts empty');
-  return makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, from ?? ''));
+  return makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, from ?? ''), n.kind === 'powerpoint');
 }
 
 /** A write to `files/new/<name>`: the new file, made and saved, answered as created at the address its store gave it. */
 export async function writeNewFile(ctx: AppContext, p: Principal, name: string, text: string): Promise<ChangeResult> {
   const n = newName(name);
-  const made = await makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, text));
-  return { address: made.address, status: 'created', version: made.version, link: fileLink(ctx, made.id), message: `created ${made.address}: ${made.name}` };
+  const made = await makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, text), n.kind === 'powerpoint');
+  const shared = made.share ? `; anyone in your organization opens it at ${made.share}` : made.unshared ? `; ${made.unshared}` : '';
+  return { address: made.address, status: 'created', version: made.version, link: fileLink(ctx, made.id), message: `created ${made.address}: ${made.name}${shared}` };
 }
