@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIAGNOSTIC_TOPICS } from '@vantage/model';
-import { guideTopics } from './guide-text.ts';
+import { guideText, guideTopics } from './guide-text.ts';
 
 const PACKAGES = join(import.meta.dir, '..', '..');
 /** Where a problem with a document is raised: the engine, and the hub's check of a version. */
@@ -30,5 +30,13 @@ describe('an error teaches', () => {
     expect([...codes].filter((c) => !DIAGNOSTIC_TOPICS[c]).sort()).toEqual([]);
     const topics = new Set(guideTopics());
     expect([...new Set(Object.values(DIAGNOSTIC_TOPICS))].filter((t) => !topics.has(t)).sort()).toEqual([]);
+  });
+});
+
+describe('each door reads its own guide', () => {
+  test('a direct connection never reads of tools only the bridge has, and no fence leaks', () => {
+    expect(guideText('direct').match(/vantage_checkout|vantage_sync/g)).toBeNull();
+    expect(guideText('bridge')).toContain('vantage_checkout');
+    for (const door of ['bridge', 'direct'] as const) expect(guideText(door)).not.toContain('<!--');
   });
 });

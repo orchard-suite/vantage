@@ -17,7 +17,9 @@ import { readerNarrowing } from '../access/narrowing.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { timed } from '../load/work.ts';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { guideDoor, type Principal } from '../auth/principal.ts';
+import { writingSetting } from '../writing/settings.ts';
+import { guideWith } from '../writing/topic.ts';
 import { readPage } from '../documents/pages.ts';
 import { headVersion, listDocuments } from '../documents/repo.ts';
 import { listDecisions, listRegistries, searchDecisions } from '../decisions/read.ts';
@@ -127,7 +129,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
     }
     case 'guide':
-      return { hays: [hay('guide', guideText())] };
+      return { hays: [hay('guide', guideWith(guideText(guideDoor(p)), await writingSetting(ctx.dbRead, p.orgId)))] };
     case 'document':
       return { hays: partOf(a) === undefined ? await documentHays(ctx, p, a) : [await thingHay(ctx, p, a)] };
     case 'item':

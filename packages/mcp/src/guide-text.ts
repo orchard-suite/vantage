@@ -7,22 +7,38 @@
 import { authoringGuide, schema } from '@vantage/server';
 import { headingOutline, headings, markdownRange, sliceLines } from './markdown.ts';
 
-export function guideText(): string {
-  return authoringGuide();
+/**
+ * How an agent reaches the hub: through the plugin's bridge on its machine,
+ * which has the tools that work on files and reads a file from its path,
+ * or straight to the hub, which has neither. The guide fences what holds
+ * for one door alone as `<!-- bridge -->...<!-- /bridge -->` or
+ * `<!-- direct -->...<!-- /direct -->`, and each reader gets only its own.
+ */
+export type GuideDoor = 'bridge' | 'direct';
+
+/** A fence on lines of its own, then one inside a line. */
+const BLOCK = /^<!-- (bridge|direct) -->\n([\s\S]*?)^<!-- \/\1 -->\n/gm;
+const INLINE = /<!-- (bridge|direct) -->([\s\S]*?)<!-- \/\1 -->/g;
+
+/** The guide as one door reads it; with no door, both doors' passages, as a check of its topics reads it. */
+export function guideText(door?: GuideDoor): string {
+  const keep = (_m: string, d: string, body: string): string => (door === undefined || d === door ? body : '');
+  return authoringGuide().replace(BLOCK, keep).replace(INLINE, keep);
 }
 
-export function guideTopics(): string[] {
-  return headings(guideText()).map((h) => h.slug);
+export function guideTopics(door?: GuideDoor): string[] {
+  return headings(guideText(door)).map((h) => h.slug);
 }
 
-export function guideOutline(): string {
-  return ['guide: the language and the rules, by topic. Read one with vantage_read guide#<topic>.', ...headingOutline(guideText(), 3)].join('\n');
+export function guideOutline(door: GuideDoor): string {
+  return ['guide: the language and the rules, by topic. Read one with vantage_read guide#<topic>.', ...headingOutline(guideText(door), 3)].join('\n');
 }
 
 /** One topic of the guide, or undefined when no heading has that name. */
-export function guidePart(part: string): string | undefined {
-  const range = markdownRange(guideText(), part);
-  return range ? sliceLines(guideText(), range) : undefined;
+export function guidePart(part: string, door: GuideDoor): string | undefined {
+  const text = guideText(door);
+  const range = markdownRange(text, part);
+  return range ? sliceLines(text, range) : undefined;
 }
 
 type Json = Record<string, unknown>;

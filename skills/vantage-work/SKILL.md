@@ -313,8 +313,8 @@ you; these are the ones that differ:
 ## While you work
 
 - Change the item's body, title, or labels with `vantage_patch`; never
-  write the whole item to change a line. On a laptop, `vantage_checkout`
-  of the type's list gives you its items as files under
+  write the whole item to change a line. Where `vantage_checkout` is among
+  your tools, a checkout of the type's list gives you its items as files under
   `work/<space>/<kind>/`.
 - Before a long edit of a record, a page, or a document the item needs,
   lease it: `vantage_lease {"address": "SHOP-2001"}`. A lease tells others

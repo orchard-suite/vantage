@@ -206,7 +206,7 @@ Write only after the person says yes, and only what they agreed to:
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, `guide#writing-for-a-person`),
   `labels`, `parent` (the item it is part of), and the initiative as its
-  body. On a laptop, many items at once: `vantage_checkout` the list
+  body. Many items at once, where `vantage_checkout` is among your tools: check out the list
   and write files under `work/<space>/<kind>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
 - A change of shape, in one act each (`guide#working-with-items`): a

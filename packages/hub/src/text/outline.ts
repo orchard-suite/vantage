@@ -19,7 +19,7 @@ import { linkedFrom, linkedLines } from '../identity/linked.ts';
 import { parseDocumentText } from '@vantage/model';
 import { STALE, staleOf } from './stale.ts';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { guideDoor, type Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { readPage } from '../documents/pages.ts';
 import { listDecisions, listRegistries, requireRegistry } from '../decisions/read.ts';
@@ -315,7 +315,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'root':
       return root(ctx, p);
     case 'guide':
-      return guideOutline();
+      return guideOutline(guideDoor(p));
     case 'schema':
       return schemaOutline();
     case 'scopes':

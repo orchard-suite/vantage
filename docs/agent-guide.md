@@ -188,12 +188,13 @@ The id works everywhere an icon does: on a node, on a local type, with
 `size: icon`. A space in the hub may also hold an icon pack every
 document in it can name (the `vantage_workspace_icons` tool, through
 `vantage_tool`); a document's own `icons:` win over the space's, and
-both over the shipped packs. On a machine with a disk, put an icon by its
-`file` path; with no disk, send its bytes as `data`.
+both over the shipped packs. <!-- bridge -->Put an icon by its `file`
+path.<!-- /bridge --><!-- direct -->Send an icon's bytes as `data`.<!-- /direct -->
 
-In the hub, the files a document names travel with it. In a working copy
+In the hub, the files a document names travel with it. <!-- bridge -->In a working copy
 they are files in the document's folder, and `vantage_sync` sends a new one.
-With no disk, pass them to `vantage_write` as `assets`. The document's
+Or give `vantage_write` each file's path in `assets`.<!-- /bridge --><!-- direct -->Pass
+them to `vantage_write` as `assets` (guide#files-on-a-direct-connection).<!-- /direct --> The document's
 outline lists the files attached. A write without `assets` keeps the files
 already attached; a file the YAML stops naming is dropped.
 
@@ -571,11 +572,11 @@ VAN-3110). Its form is read from what it holds:
 - A copy that stands alone (an HTML export, an embed, a publication)
   carries both sides: a page's copy holds the picture it walks, and a
   diagram's copy holds the pages that walk its pictures.
-- On a disk the folder is the space: `map>seam` reads
+<!-- bridge -->- On a disk the folder is the space: `map>seam` reads
   `map.vantage.yaml` in the same folder, or in a folder `map`, as a
   checkout lays them out. A document the folder lacks is left for the
   hub to check.
-- A document from before this rule that still holds pages or decks
+<!-- /bridge -->- A document from before this rule that still holds pages or decks
   beside its pictures draws as before, and the check warns
   (`doc-elsewhere`, `deck-elsewhere`). An admin moves every one at once
   with `POST /api/v1/admin/one-form`: a dry run by default, which lists
@@ -1017,9 +1018,11 @@ and each slide that no longer fits it. A variant (`extends: brand/acme`)
 changes only the parts the style it extends lists in `open`
 (`style-closed`).
 
+<!-- bridge -->
 On a disk, a deck names a style file by its path from the deck's own
 folder: `style: ../styles/acme/acme`.
 
+<!-- /bridge -->
 ### A second tree over the same resources
 
 `reparent` moves nodes under other containers for one view only. The
@@ -2246,13 +2249,12 @@ theme, and title block a file does: png, svg, pdf, drawio, and vsdx for
 one view, html, pdf, drawio, and vsdx for the whole document. Send `text`
 only for YAML that is saved nowhere.
 
-### On a machine with a disk
+<!-- bridge -->
+### Files on a disk
 
-`vantage_checkout` and `vantage_sync` are the Vantage plugin's own tools.
-A connection straight to the hub has neither, and no disk: there, send
-text in the call, and a file as `assets` (its bytes in base64 or a data
-URL; a text file such as html, css, svg, or md as its text). A path on a
-disk is refused there, never stored as the file.
+This connection is the Vantage plugin's bridge on your machine: it
+has `vantage_checkout` and `vantage_sync`, and it reads a file from its
+path wherever a tool takes content.
 
 Work on files. `vantage_checkout` writes a document, a registry, a record,
 or a space into a folder: each document in `workspace/document/` with
@@ -2272,6 +2274,24 @@ for each asset, a space icon's `file`, `dir` for a folder of records to
 import. With `out`, a render, an export, or an explore writes its file to
 that path and answers the notes, a saved document's too; open the picture
 when the question is how the diagram looks.
+<!-- /bridge -->
+<!-- direct -->
+### Files on a direct connection
+
+This connection goes straight to the hub, and the hub cannot read your
+disk. Send text in the call, and a file as `assets`: its bytes in base64
+or a data URL, or a text file (html, css, svg, md) as its text. A path is
+refused, never stored as the file.
+
+The Vantage plugin can run on your machine as a bridge that works on
+files: a whole space copied into a folder, edited with your own tools, and
+sent back, and every file sent from its path. That bridge comes with the
+plugin installed from its repository (`/plugin marketplace add
+orchard-suite/vantage`, with `bun` on the path), in every release from
+4.0.0 on. The plugin released as a zip, which an estate's own marketplace
+serves, connects straight to the hub as this one does, in every release,
+whatever its `evaluated` branch points at.
+<!-- /direct -->
 
 ### Every other tool
 
@@ -2794,8 +2814,8 @@ names the link changes it.
   never an agent's). Every such act says in the record's history that an
   admin did it, and for whom.
 - `vantage_decision_import` brings a repository's Markdown records in.
-  On a machine with a disk give it `dir`, the folder that holds them; the
-  files never pass through you. Each keeps its number, dates, status,
+  <!-- bridge -->Give it `dir`, the folder that holds them; the
+  files never pass through you. <!-- /bridge -->Each keeps its number, dates, status,
   decision makers, and supersede links; the answer lists every file with
   its new citation and link, and what it could not map. `dryRun: true`
   writes nothing.
@@ -4102,7 +4122,7 @@ the item that replaced it.
   `threatens` (an item or a milestone) or `became` (an item, or
   `incident:<id>` on the event desk), from a goal `follows` (the goal of
   an earlier year it carries on), `box` or `view`
-  (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
+  (`workspace/document#id`), or `decision` (`SHOP-2001`). <!-- bridge -->`attach` takes the file's path.<!-- /bridge -->
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -4945,10 +4965,10 @@ note you may change has Edit or retract under it.
   Where your session's estate names a cost meter, a finish with no `cost`
   carries what the meter says the run cost, from the local bridge or the
   plugin's hook alike; send `cost` only when your runtime reported one. The skill `vantage-work` walks through it.
-- `vantage_checkout` of a type's list writes its items as files under
+<!-- bridge -->- `vantage_checkout` of a type's list writes its items as files under
   `work/<space>/<kind>/`; a new file there is a new item of that type on
   sync.
-- A module calls the same work over HTTP, as forms of the nine verbs
+<!-- /bridge -->- A module calls the same work over HTTP, as forms of the nine verbs
   under `/api/v1`: `GET /items?list=queue` is the queue; `POST
   /items/SW-12/hold` with `{"claim": true}` or `{"claim": 30}` claims and
   `{"renew": true}` renews; `POST /items/SW-12/move` with `{"ask": "..."}`
@@ -6956,7 +6976,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 | Agree a draft | `{"item": "GOAL-3", "move": "active"}` |
 | Measure | `{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}` |
 | Note from a place | `{"item": "GOAL-3", "note": "Agreed at the one to one.", "from": "https://..."}` |
-| Attach evidence | `{"item": "GOAL-3", "attach": {"name": "deploys.csv", "data": "<base64>", "contentType": "text/csv"}}`; on a machine with a disk, `{"file": "/path/deploys.csv"}` in place of name and data. A link is a note with `from` |
+| Attach evidence | `{"item": "GOAL-3", "attach": {"name": "deploys.csv", "data": "<base64>", "contentType": "text/csv"}}`<!-- bridge -->; or `{"file": "/path/deploys.csv"}` in place of name and data<!-- /bridge -->. A link is a note with `from` |
 | Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
 | Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
 | Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
@@ -8364,7 +8384,7 @@ document.
   each milestone its items link toward as a marker at its date.
 - A roadmap kept in Markdown comes in with `vantage_work_import`, reader
   `markdown`: a table with an initiative column, or bullets under Now, Next,
-  and Later. On a machine with a disk give `file`. Running it again makes
+  and Later. <!-- bridge -->Give `file`, its path. <!-- /bridge -->Running it again makes
   nothing twice. A team's tickets come in the same way; see Moving in from
   another tracker.
 - An item that cannot start before another says so with a `waits-on`
@@ -10128,8 +10148,8 @@ position:
   does not answer, the session line and the read both say how long ago
   the copy was fetched: treat it as stale. The gate checks every change
   against the current edition, so a stale copy costs a redo, never a
-  breach. `vantage_checkout standard/<scope>` writes the same copy into
-  any folder; it is never sent back.
+  breach.<!-- bridge --> `vantage_checkout standard/<scope>` writes the same copy into
+  any folder; it is never sent back.<!-- /bridge -->
 - `vantage_outline standard` lists every scope's edition and any that
   wait or were refused; `vantage_outline standard/<scope>` lists its areas
   and its editions.

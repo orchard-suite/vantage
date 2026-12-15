@@ -10,6 +10,7 @@ import { goalsPlaceText } from './goals-place-text.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { BUDGET, guideOutline, schemaOutline } from '@vantage/mcp';
+import { guideDoor } from '../auth/principal.ts';
 import { DOCUMENTS_PART, MAP_PART, UNUSED_PART, parseAddress, partOf, type Address } from './address.ts';
 import { outline, workspaceDocuments } from './outline.ts';
 import { taught, topicOf } from './teach.ts';
@@ -92,7 +93,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
         continue;
       }
       if ((a.kind === 'guide' || a.kind === 'schema') && part === undefined) {
-        const o = a.kind === 'guide' ? guideOutline() : schemaOutline();
+        const o = a.kind === 'guide' ? guideOutline(guideDoor(p)) : schemaOutline();
         out.push(`=== ${a.kind}: read it by part ===\n${o}`);
         room -= o.length;
         continue;

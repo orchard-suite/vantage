@@ -19,7 +19,7 @@ import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal, SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
-import { IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
+import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
@@ -287,6 +287,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       ...(session ? { session } : {}),
       ...(background ? { background } : {}),
       ...(importing(req) ? { importing: true as const } : {}),
+      ...(viaBridge(req) ? { bridge: true as const } : {}),
       ...pick(user),
       // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
       ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.system_role === 'platform' || user.is_reader) ? { reader: true as const } : {}),
@@ -327,9 +328,12 @@ async function withCallerHeaders(db: Db, a: Authenticated, req: Request): Promis
   const background = runKind(req);
   const run = runHeader(req) ?? (a.principal ? await keyedRun(db, req, a.principal.orgId, a.principal.userId) : undefined);
   const session = sessionHeader(req);
-  if (!a.principal || (!background && !run && !session && !importing(req))) return a;
-  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
+  if (!a.principal || (!background && !run && !session && !importing(req) && !viaBridge(req))) return a;
+  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}), ...(viaBridge(req) ? { bridge: true as const } : {}) } };
 }
+
+/** Whether the call comes through the plugin's bridge. It only picks the guide the caller reads, never lets a call do more. */
+const viaBridge = (req: Request): boolean => req.headers.get(DOOR_HEADER)?.trim() === 'bridge';
 
 /** Whether the caller marks the call as an import's (VAN-3027). It only says who wrote, never lets a call do more. */
 const importing = (req: Request): boolean => req.headers.get(IMPORT_HEADER)?.trim() === '1';

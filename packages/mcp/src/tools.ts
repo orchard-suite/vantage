@@ -45,11 +45,11 @@ export function registerGuideDoor(server: McpServer): void {
   const part = (address: string): string | undefined => {
     const [head, name] = address.split('#');
     if (head !== 'guide' && head !== 'schema') return undefined;
-    if (!name) return head === 'guide' ? guideOutline() : schemaOutline();
-    return (head === 'guide' ? guidePart(name) : schemaPart(name)) ?? `${head} has no part ${name}; vantage_outline ${head} lists them`;
+    if (!name) return head === 'guide' ? guideOutline('bridge') : schemaOutline();
+    return (head === 'guide' ? guidePart(name, 'bridge') : schemaPart(name)) ?? `${head} has no part ${name}; vantage_outline ${head} lists them`;
   };
   server.registerTool(OUTLINE.name, { description: OUTLINE.description, inputSchema: OUTLINE.shape }, async ({ address }) => {
-    if (address === 'guide') return answer(guideOutline());
+    if (address === 'guide') return answer(guideOutline('bridge'));
     if (address === 'schema') return answer(schemaOutline());
     return answer(`This machine is not signed in to a hub, so the addresses here are guide and schema. ${TOPIC}`, address !== undefined);
   });

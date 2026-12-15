@@ -121,7 +121,7 @@ does, naming the related records and why they do not.
   (`SHOP`), in the record's text form. It takes the next number in its
   category; `vantage_decision_next` shows which.
 
-On a machine with a disk, several records at once are easier as files:
+Where `vantage_checkout` is among your tools, several records at once are easier as files:
 `vantage_checkout` the registry, edit or add files under
 `decisions/<REGISTRY>/`, and `vantage_sync`.
 

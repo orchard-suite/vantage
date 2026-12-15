@@ -18,7 +18,7 @@ import { STALE, staleOf } from './stale.ts';
 import { mineText } from '../tracking/mine.ts';
 import { openWork } from '../desk/held.ts';
 import type { AppContext } from '../context.ts';
-import type { Principal, Role } from '../auth/principal.ts';
+import { guideDoor, type Principal, type Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { documentFollowing } from '../identity/documents.ts';
@@ -138,8 +138,11 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'guide': {
       // The writing topic is the organization's own (VAN-3150); its version moves when they change it.
       const w = await writingSetting(ctx.dbRead, p.orgId);
-      const text = guideWith(guideText(), w);
-      return { address: 'guide', version: isDefault(w) ? HUB_VERSION : `${HUB_VERSION}+${(await sha256(text)).slice(0, 12)}`, text, kind: 'markdown' };
+      const door = guideDoor(p);
+      const text = guideWith(guideText(door), w);
+      // Each door reads its own text, so its version names the door.
+      const version = `${HUB_VERSION}${door === 'bridge' ? '+bridge' : ''}`;
+      return { address: 'guide', version: isDefault(w) ? version : `${version}+${(await sha256(text)).slice(0, 12)}`, text, kind: 'markdown' };
     }
     case 'schema':
       return { address: 'schema', version: HUB_VERSION, text: schemaText(), kind: 'json' };

@@ -38,8 +38,8 @@ or numbers may take a layout and the organization's style.
    and `guide#doc-a-page-of-prose` for pages. Never read it whole. For an
    exact field name, read one part of `schema`. If there is no brief, run
    the `vantage-brief` skill first. To change a document that exists,
-   follow `guide#working-in-a-hub`: on a machine with a disk,
-   `vantage_checkout` it, edit the files, and `vantage_sync`; otherwise
+   follow `guide#working-in-a-hub`: where `vantage_checkout` is among
+   your tools, check it out, edit the files, and `vantage_sync`; otherwise
    find the line and `vantage_patch` it. Do not read a whole document to
    change one line of it.
 2. Write the model: `nodes` as a tree of boundaries (cloud, subscription,
@@ -108,7 +108,7 @@ or numbers may take a layout and the organization's style.
    space, put them in a bundle (`vantage_bundle`, through
    `vantage_tool`), never a copy: they read each one live.
 10. Save to the hub and answer with the link the save gives, as
-   `[Name](url)`: `vantage_sync` a working copy, `vantage_patch` a saved
+   `[Name](url)`: `vantage_sync` a working copy you checked out, `vantage_patch` a saved
    document, or `vantage_write` a new one (`~` is the person's own
    space). Only when no hub is connected (`vantage_outline` with no
    address says so), export with `vantage_export` (through
