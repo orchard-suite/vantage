@@ -34,20 +34,15 @@ import { DASHBOARDS } from '../dashboards/model.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
-import { auditExit, mayGo, type AreaExit, type Leaving } from '../areas/area.ts';
+import { auditCrossing, mayGo, type AreaCrossing, type Leaving, type Mover } from '../areas/area.ts';
 import { relinkMoved, type Relinked } from './relink.ts';
 
-export interface MoveActor {
+export interface MoveActor extends Mover {
   readonly orgId: string;
-  readonly userId: string;
   readonly who: string;
   readonly surface: Surface;
-  /** Whether the mover acts in a person's own session (VAN-2023). */
-  readonly inSession: boolean;
   /** A move inside a reorganization writes no audit entry of its own: the act writes one for all its moves (VAN-3045). */
   readonly quiet?: boolean;
-  /** Why a thing leaves an area: its steward says so, and the audit keeps it (VAN-2033 point 7). */
-  readonly why?: string | undefined;
 }
 
 export interface MoveTarget {
@@ -68,11 +63,11 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   if (slug === DASHBOARDS) throw badRequest(`${DASHBOARDS} is the address of a space's dashboards; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
-  let exit: AreaExit | undefined;
+  let exit: AreaCrossing | undefined;
   if (across) {
     // A thing goes only into a workspace at its level or higher (VAN-2015): its level is the one it leaves.
     const from = await maybe<Leaving>(ctx.db, 'select id, slug, level, area_of, owner_user_id, steward_user_id from workspaces where id = $1', [document.workspace_id]);
-    if (from) exit = mayGo(actor, document.slug, from, to);
+    if (from) exit = await mayGo(ctx.db, actor.orgId, actor, document.slug, from, to);
   }
   const head = across ? await headVersion(ctx.db, document) : undefined;
   // A workspace icon is named as pack/name; the head's text says which ones it uses.
@@ -121,7 +116,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
     if (!actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
     if (across && !actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });
-    await auditExit(tx, ctx.log, actor, exit, to.slug);
+    await auditCrossing(tx, ctx.log, actor, exit, to.slug);
     return rows[0]!;
   });
   // Live data comes from the workspace's connectors, so only a new workspace draws it again.

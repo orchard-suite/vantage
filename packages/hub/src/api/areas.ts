@@ -6,7 +6,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { MEMBERS_MAX, MemberSchema } from '../workspace-members.ts';
-import { areaAct, areaNames, areasSeen, setAreaNames } from '../areas/space-area.ts';
+import { areaAct, areasSeen, setAreaNames } from '../areas/space-area.ts';
+import { AreaDefinitionSchema } from '../areas/definitions.ts';
 import { foldTwin } from '../areas/fold.ts';
 
 const AreaBody = z
@@ -20,11 +21,11 @@ const AreaBody = z
 export function areaRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/areas', summary: "A space's areas the caller may know of: every one for its owner or a Platform admin, else the ones that clear them; and the names an area may take", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/areas', summary: "A space's areas the caller may know of: every one for its owner or a Platform admin, else the ones that clear them, each with its definition (what it holds, VAN-2040); and the estate's definitions an area may take", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace/areas', async (c) => {
     const p = principal(c);
-    const { space, areas } = await areasSeen(ctx, p, c.req.param('workspace'));
-    return c.json({ space: space.slug, areas, names: await areaNames(ctx.db, p.orgId) });
+    const { space, areas, definitions } = await areasSeen(ctx, p, c.req.param('workspace'));
+    return c.json({ space: space.slug, areas, names: definitions.map((d) => d.name), definitions });
   });
 
   reg.add({ method: 'put', path: '/workspaces/:workspace/areas/:name', summary: "Add an area to a space, named for what it protects, or change who it clears and who stewards it (VAN-2033). The space's owner or a Platform admin", tag: 'workspaces', params: ['workspace', 'name'], body: { members: 'optional: [{ who, role: viewer|author }] the area clears', replace: 'optional: true sets the whole list', steward: 'optional: the cleared person who moves things out, by email' }, auth: 'user', responses: { '200': 'what changed' } });
@@ -38,9 +39,9 @@ export function areaRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ message: await areaAct(ctx, principal(c), c.req.param('workspace'), { name: c.req.param('name'), remove: true }) });
   });
 
-  reg.add({ method: 'put', path: '/area-names', summary: "The estate's list of area names: what an area may protect (VAN-2033 point 2). A Platform admin", tag: 'workspaces', body: { names: '[name]' }, auth: 'admin', responses: { '200': 'set' } });
+  reg.add({ method: 'put', path: '/area-names', summary: "The estate's area definitions: what an area of each name holds (VAN-2033 point 2, VAN-2040). A Platform admin", tag: 'workspaces', body: { names: '[name or { name, line, holds: [{ kind, means }], not: [line] }]; a bare name keeps its starting definition, or holds nothing' }, auth: 'admin', responses: { '200': 'set' } });
   app.put('/area-names', async (c) => {
-    const { names } = await body(c, z.object({ names: z.array(z.string().min(1).max(40)).min(1).max(20) }).strict());
+    const { names } = await body(c, z.object({ names: z.array(z.union([z.string().min(1).max(40), AreaDefinitionSchema])).min(1).max(20) }).strict());
     return c.json({ message: await setAreaNames(ctx, principal(c), names) });
   });
 

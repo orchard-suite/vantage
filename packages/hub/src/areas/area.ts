@@ -20,6 +20,7 @@ import { RESTRICTED } from '../authz.ts';
 import { indexWorkspaceItems } from '../tracking/store.ts';
 import { audit } from '../audit.ts';
 import { AREA_NAME } from './words.ts';
+import { areaDefinition, definitionText } from './definitions.ts';
 
 /** What tells one area from another: its kind, and whose it is. */
 export interface AreaShape {
@@ -105,57 +106,76 @@ export interface Leaving extends Leveled {
   readonly steward_user_id: string | null;
 }
 
-/** Who moves a thing, and why: a move out of a space's area keeps both (VAN-2033 point 7). */
+/** Who moves a thing, and why: a move out of a space's area keeps both (VAN-2033 point 7), and a move in names what it is (VAN-2040). */
 export interface Mover {
   readonly userId: string;
   readonly inSession: boolean;
   readonly why?: string | undefined;
+  /** What the thing is, as one of the kinds the area it goes into holds. */
+  readonly as?: string | undefined;
+  /** The hub carries it for a one-time act that already decided the move (a fold, a narrowing retired): no kind is asked. */
+  readonly carried?: boolean | undefined;
 }
 
-/** A thing leaving an area for a place more people read: the caller audits it as `area.out` with the move. */
-export interface AreaExit {
-  readonly areaId: string;
-  readonly area: string;
-  readonly what: string;
-  readonly why: string | null;
-}
+/** A thing leaving an area for a place more people read, or going into an area of a space: the caller audits it with the move. */
+export type AreaCrossing =
+  | { readonly way: 'out'; readonly areaId: string; readonly area: string; readonly what: string; readonly why: string | null }
+  | { readonly way: 'in'; readonly areaId: string; readonly area: string; readonly what: string; readonly as: string };
+
+/** What a move reads of the workspace a thing goes into. */
+export type Entering = Leveled & AreaShape & { readonly id: string; readonly slug: string; readonly area_name: string | null };
 
 /**
- * Refuses a move that would lower a thing's level (VAN-2015): a thing goes only into a workspace at
- * its level or higher. The one way down is out of an area: a person takes what is theirs out of their
- * own area, and a space's area's steward takes a thing out of it, saying why; each in their own
- * session, never a background run (VAN-2023, VAN-2033). Answers the exit for the caller to audit.
+ * Judges a move across workspaces. Into an area of a space (VAN-2040), the thing names one of the
+ * kinds the area's definition holds, or the move is refused with the definition, so the mover judges
+ * again: a thing stays in its space unless it surely must be hidden. Out, a move never lowers a
+ * thing's level (VAN-2015) but one way: a person takes what is theirs out of their own area, and a
+ * space's area's steward takes a thing out of it, saying why; each in their own session, never a
+ * background run (VAN-2023, VAN-2033). Answers the crossing for the caller to audit.
  */
-export function mayGo(actor: Mover, what: string, from: Leaving, to: Leveled & { readonly slug: string }): AreaExit | undefined {
+export async function mayGo(db: Db, orgId: string, actor: Mover, what: string, from: Leaving, to: Entering): Promise<AreaCrossing | undefined> {
+  if (spaceArea(to) && from.id !== to.id && !actor.carried) return { way: 'in', areaId: to.id, area: to.slug, what, as: await kindIn(db, orgId, actor, what, to) };
   const was = levelOf(from.level);
   const into = levelOf(to.level);
   if (holds(into, was)) return undefined;
   const why = actor.why?.trim() || null;
   if (from.area_of && from.owner_user_id !== null) {
-    if (from.owner_user_id === actor.userId && actor.inSession) return { areaId: from.id, area: from.slug, what, why };
+    if (from.owner_user_id === actor.userId && actor.inSession) return { way: 'out', areaId: from.id, area: from.slug, what, why };
     throw forbidden(`${what} sits in ${from.slug}, a restricted area: only its person takes things out of it, in their own session, never a background run`);
   }
   if (from.area_of) {
     if (from.steward_user_id !== actor.userId || !actor.inSession) throw forbidden(`${what} sits in ${from.slug}, an area of its space: only its steward takes things out of it, in their own session, never a background run`);
     if (!why) throw badRequest(`say why ${what} leaves ${from.slug} (why): a move out of an area is kept with who and why`);
-    return { areaId: from.id, area: from.slug, what, why };
+    return { way: 'out', areaId: from.id, area: from.slug, what, why };
   }
   throw badRequest(`${what} sits in ${from.slug}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a space at its level or higher (VAN-2015). Move it to a ${was} space, or have the owner lower its level first`);
 }
 
-/** A move between two workspaces by id, judged as mayGo judges it; answers the exit to audit once the move is made. */
-export async function crossing(db: Db, mover: Mover, what: string, fromId: string, toId: string): Promise<AreaExit | undefined> {
-  if (fromId === toId) return undefined;
-  const rows = await db.query<Leaving>('select id, slug, level, area_of, owner_user_id, steward_user_id from workspaces where id = any($1::text[])', [[fromId, toId]]);
-  const from = rows.find((r) => r.id === fromId);
-  const to = rows.find((r) => r.id === toId);
-  return from && to ? mayGo(mover, what, from, to) : undefined;
+/** The kind a move into a space's area names, checked against the area's definition (VAN-2040). */
+async function kindIn(db: Db, orgId: string, actor: Mover, what: string, to: Entering): Promise<string> {
+  const definition = to.area_name ? await areaDefinition(db, orgId, to.area_name) : undefined;
+  const named = actor.as?.trim().toLowerCase();
+  const kind = named ? definition?.holds.find((k) => k.kind.toLowerCase() === named) : undefined;
+  if (kind) return kind.kind;
+  const rule = definition ? definitionText(definition) : `${to.area_name ?? to.slug} has no definition, so it takes nothing in; a Platform admin defines it (vantage_workspaces action areaNames)`;
+  const said = named ? `${actor.as} is not what ${to.slug} holds` : `say what ${what} is (as) before it goes into ${to.slug}`;
+  throw badRequest(`${said}. ${rule} A thing stays in its space unless it surely must be hidden (VAN-2040): keep ${what} in the space, or name its kind as as.`);
 }
 
-/** Keeps a move out of an area in the audit log, with who and why (VAN-2033 point 7). */
-export async function auditExit(db: Db, log: Logger, actor: { readonly orgId: string; readonly who: string; readonly surface: Principal['surface'] }, exit: AreaExit | undefined, to: string): Promise<void> {
-  if (!exit) return;
-  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'area.out', surface: actor.surface, target: `workspace:${exit.areaId}`, details: { area: exit.area, what: exit.what, to, why: exit.why } });
+/** A move between two workspaces by id, judged as mayGo judges it; answers the crossing to audit once the move is made. */
+export async function crossing(db: Db, orgId: string, mover: Mover, what: string, fromId: string, toId: string): Promise<AreaCrossing | undefined> {
+  if (fromId === toId) return undefined;
+  const rows = await db.query<Leaving & Entering>('select id, slug, kind, level, area_of, area_name, owner_user_id, steward_user_id from workspaces where id = any($1::text[])', [[fromId, toId]]);
+  const from = rows.find((r) => r.id === fromId);
+  const to = rows.find((r) => r.id === toId);
+  return from && to ? mayGo(db, orgId, mover, what, from, to) : undefined;
+}
+
+/** Keeps a move out of an area, with who and why (VAN-2033 point 7), or into a space's area, with the kind it named (VAN-2040), in the audit log. */
+export async function auditCrossing(db: Db, log: Logger, actor: { readonly orgId: string; readonly who: string; readonly surface: Principal['surface'] }, crossed: AreaCrossing | undefined, to: string): Promise<void> {
+  if (!crossed) return;
+  const details = crossed.way === 'out' ? { area: crossed.area, what: crossed.what, to, why: crossed.why } : { area: crossed.area, what: crossed.what, as: crossed.as };
+  await audit(db, log, { orgId: actor.orgId, who: actor.who, what: `area.${crossed.way}`, surface: actor.surface, target: `workspace:${crossed.areaId}`, details });
 }
 
 /** The refusal for sharing an area or handing it over: a person's own opens only to its person; a space's clears people through its space (VAN-2033 point 3). */

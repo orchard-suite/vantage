@@ -33,7 +33,7 @@ import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
 import { documentById, documentBySlug, type DocumentRow } from '../documents/repo.ts';
 import { moveDocument } from '../documents/move.ts';
-import { auditExit, crossing, inSession, type AreaExit } from '../areas/area.ts';
+import { auditCrossing, crossing, inSession, type AreaCrossing } from '../areas/area.ts';
 import { workspaceScope } from '../decisions/owner.ts';
 import { requireDecision, requireRegistry, recordUrl } from '../decisions/read.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
@@ -60,6 +60,7 @@ export const StepSchema = z
     folder: z.string().trim().max(800).optional().describe('For a document: the folder it goes in, by its names from the top split by /, made when missing; empty for the top. For a folder step: where the folder goes, its own name last'),
     from: z.string().trim().min(1).max(800).optional().describe('A folder step: the folder that moves, by its path or x/<id>, in the space thing names'),
     drop: z.boolean().optional().describe('With from: remove the folder, which must be empty as the plan leaves it'),
+    as: z.string().trim().min(1).max(30).optional().describe("Into an area of a space: what the thing is, one of the kinds the area's definition holds (VAN-2040)"),
   })
   .strict();
 export type Step = z.output<typeof StepSchema>;
@@ -97,10 +98,10 @@ export interface ReorganizeReport {
   readonly already?: readonly string[];
 }
 
-type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string; readonly exit: AreaExit | undefined };
+type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string; readonly exit: AreaCrossing | undefined };
 /** Where a document's folder goes: by model id in the target workspace's model, with the names before and after. */
 type Filing = { readonly model: FolderModel; readonly at: string | null; readonly before: readonly string[]; readonly after: readonly string[] };
-type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string; readonly filing: Filing | null };
+type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string; readonly filing: Filing | null; readonly as: string | undefined };
 /** A folder made, moved, or dropped: `before` and `after` its names, empty for none. */
 type FolderStep = { readonly kind: 'folder'; readonly act: 'make' | 'move' | 'drop'; readonly model: FolderModel; readonly ws: AccessibleWorkspace; readonly id: string; readonly before: readonly string[]; readonly after: readonly string[]; readonly back: readonly string[] };
 type Planned = RecordStep | DocumentStep | FolderStep;
@@ -171,7 +172,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     held.add(number);
     reserved.set(to.id, held);
     // A record that crosses into or out of an area passes the same check a move of it alone does (VAN-2033).
-    const exit = await crossing(ctx.db, { userId: p.userId, inSession: inSession(p), why }, refOf(row), row.workspace_id, to.workspace_id);
+    const exit = await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, refOf(row), row.workspace_id, to.workspace_id);
     return { kind: 'record', row, workspace: toWorkspace, exit, m: { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number } };
   }
   if (found.thing.kind === 'document') {
@@ -183,7 +184,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     requireDelete(p, from, doc.created_by);
     const to = s.workspace ? await requireWorkspace(ctx.db, p, s.workspace, 'author') : from;
     // Judged before anything moves, so a refused document stops the whole plan; the move itself keeps the audit.
-    await crossing(ctx.db, { userId: p.userId, inSession: inSession(p), why }, `${from.slug}/${doc.slug}`, from.id, to.id);
+    await crossing(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why, as: s.as }, `${from.slug}/${doc.slug}`, from.id, to.id);
     const slug = s.slug ?? doc.slug;
     if (slugOf(slug) !== slug || slug === JOURNAL) throw badRequest(`${slug} is not a slug a document can take`);
     // A document that changes workspace lands at its top, unless the step names a folder there.
@@ -207,14 +208,14 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     if (!across && slug === doc.slug && !filing) return { kind: 'already', name: `${from.slug}/${doc.slug}` };
     if (!across && slug === doc.slug) {
       slugs.add(`${to.id}/${slug}`);
-      return { kind: 'document', doc, from, to, slug, filing };
+      return { kind: 'document', doc, from, to, slug, filing, as: s.as };
     }
     const key = `${to.id}/${slug}`;
     const there = await documentBySlug(ctx.db, to.id, slug);
     if (slugs.has(key) || (there && there.id !== doc.id)) throw new HttpError(409, `${to.slug}/${slug} is taken; pick another slug`);
     if (await addressHeld(ctx.db, p.orgId, 'document', to.id, slug, doc.id)) throw new HttpError(409, `${to.slug}/${slug} was another document's address, and an old address always finds the thing that had it; pick another slug`);
     slugs.add(key);
-    return { kind: 'document', doc, from, to, slug, filing };
+    return { kind: 'document', doc, from, to, slug, filing, as: s.as };
   }
   throw badRequest(`${s.thing} is a ${found.thing.kind}; a plan moves records and documents`);
 }
@@ -336,7 +337,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   // Folders first, in one transaction per workspace, so a document filed into a new one finds it.
   const ids = new Map<string, string>();
   for (const m of models.values()) for (const [k, id] of await ctx.db.transaction((tx) => m.write(tx, { orgId: p.orgId, who, surface: p.surface }, ctx.log))) ids.set(k, id);
-  for (const d of documents) if (d.to.id !== d.from.id || d.slug !== d.doc.slug) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true, why: v.message }, d.doc, { workspace: d.to, slug: d.slug });
+  for (const d of documents) if (d.to.id !== d.from.id || d.slug !== d.doc.slug) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true, why: v.message, as: d.as }, d.doc, { workspace: d.to, slug: d.slug });
   for (const d of documents) if (d.filing) await ctx.db.query('update documents set folder_id = $2 where id = $1', [d.doc.id, d.filing.at === null ? null : (ids.get(d.filing.at) ?? d.filing.at)]);
   const moves = movesOf(ids);
   const inverse = { steps: inverseSteps(planned, models, ids) };
@@ -345,7 +346,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   const recordSources = [...sources.values()].filter((s) => s.kind === 'record');
   rewritten.push(...(await moveRecords(ctx, p, records.map((r) => ({ row: r.row, m: r.m })), recordSources.map((s) => s.id), message)).map((id) => recordSources.find((s) => s.id === id)!.place));
   for (const r of records) {
-    await auditExit(ctx.db, ctx.log, { orgId: p.orgId, who, surface: p.surface }, r.exit, r.workspace);
+    await auditCrossing(ctx.db, ctx.log, { orgId: p.orgId, who, surface: p.surface }, r.exit, r.workspace);
   }
   for (const s of sources.values()) {
     if (s.kind !== 'document') continue;

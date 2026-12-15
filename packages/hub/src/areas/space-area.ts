@@ -21,31 +21,34 @@ import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { accessibleWorkspaces, isWorkspaceOwner, RESTRICTED, requireWorkspace, type WorkspaceRow } from '../authz.ts';
 import { userByEmail } from '../library/invites.ts';
-import { orgSetting, setOrgSetting } from '../org-settings.ts';
+import { setOrgSetting } from '../org-settings.ts';
 import { overrides } from '../roles.ts';
 import { setRole, setRoster, type Member, type MembersAnswer } from '../workspace-members.ts';
-import { AREA_NAME, STARTING_NAMES } from './words.ts';
+import { AREA_NAME } from './words.ts';
+import { areaDefinitions, definitionText, DEFINITIONS_KEY, type AreaDefinition } from './definitions.ts';
 
-/** The org setting that holds the estate's own list of area names. */
-const NAMES_KEY = 'areaNames';
-
-/** The names a space's owner picks an area's from: the estate's own list, else Legal and Security. */
+/** The names a space's owner picks an area's from: the estate's definitions, else Legal and Security. */
 export async function areaNames(db: Db, orgId: string): Promise<readonly string[]> {
-  const kept = await orgSetting(db, orgId, NAMES_KEY);
-  return Array.isArray(kept) && kept.every((n) => typeof n === 'string') && kept.length ? (kept as string[]) : STARTING_NAMES;
+  return (await areaDefinitions(db, orgId)).map((d) => d.name);
 }
 
-/** Sets the estate's list of area names: a Platform admin only. A name says what an area protects, never a subject or a team. */
-export async function setAreaNames(ctx: AppContext, p: Principal, names: readonly string[]): Promise<string> {
-  if (!overrides(p)) throw forbidden("only a Platform admin sets the estate's list of area names");
-  const clean = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
-  if (!clean.length) throw badRequest('name at least one area, such as Legal or Security');
-  if (clean.some((n) => n.toLowerCase() === AREA_NAME.toLowerCase())) throw badRequest(`${AREA_NAME} is not an estate's to name: it is a person's own area`);
-  const long = clean.filter((n) => n.length > 40);
+/**
+ * Sets the estate's area definitions (VAN-2040): a Platform admin only. A name says what an area
+ * protects, never a subject or a team; a bare name is Legal's or Security's starting definition, or
+ * holds nothing until it is defined.
+ */
+export async function setAreaNames(ctx: AppContext, p: Principal, given: readonly (string | AreaDefinition)[]): Promise<string> {
+  if (!overrides(p)) throw forbidden("only a Platform admin sets the estate's area definitions");
+  const defs = given.map((g) => (typeof g === 'string' ? g.trim() : g)).filter((g) => (typeof g === 'string' ? g.length > 0 : true));
+  const names = defs.map((d) => (typeof d === 'string' ? d : d.name));
+  if (!names.length) throw badRequest('name at least one area, such as Legal or Security');
+  if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) throw badRequest('each area name once');
+  if (names.some((n) => n.toLowerCase() === AREA_NAME.toLowerCase())) throw badRequest(`${AREA_NAME} is not an estate's to name: it is a person's own area`);
+  const long = names.filter((n) => n.length > 40);
   if (long.length) throw badRequest(`an area's name is a word or two for what it protects; ${long.join(', ')} is too long`);
-  await setOrgSetting(ctx.db, p.orgId, NAMES_KEY, clean);
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'area.names', surface: p.surface, target: `org:${p.orgId}`, details: { names: clean } });
-  return `areas in this estate are named from: ${clean.join(', ')}`;
+  await setOrgSetting(ctx.db, p.orgId, DEFINITIONS_KEY, defs);
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'area.names', surface: p.surface, target: `org:${p.orgId}`, details: { names } });
+  return (await areaDefinitions(ctx.db, p.orgId)).map(definitionText).join('\n');
 }
 
 /** An area of a space, as its owner reads it. */
@@ -68,13 +71,17 @@ export async function areasOf(db: Db, spaceId: string): Promise<AreaLine[]> {
   );
 }
 
-/** The areas of a space the caller may know of: every one for its owner or a Platform admin, else the ones that clear them. */
-export async function areasSeen(ctx: AppContext, p: Principal, spaceSlug: string): Promise<{ space: WorkspaceRow; areas: AreaLine[] }> {
+/** An area with what it holds (VAN-2040), as an agent reads it before it moves a thing in. */
+export type AreaSeen = AreaLine & { readonly definition: AreaDefinition | undefined };
+
+/** The areas of a space the caller may know of, each with its definition: every one for its owner or a Platform admin, else the ones that clear them. */
+export async function areasSeen(ctx: AppContext, p: Principal, spaceSlug: string): Promise<{ space: WorkspaceRow; areas: AreaSeen[]; definitions: readonly AreaDefinition[] }> {
   const space = await requireWorkspace(ctx.db, p, spaceSlug, 'viewer', { over: 'membership' });
-  const all = await areasOf(ctx.db, space.id);
-  if (isWorkspaceOwner(p, space)) return { space, areas: all };
+  const [all, definitions] = await Promise.all([areasOf(ctx.db, space.id), areaDefinitions(ctx.db, p.orgId)]);
+  const defined = all.map((a) => ({ ...a, definition: definitions.find((d) => d.name.toLowerCase() === a.name.toLowerCase()) }));
+  if (isWorkspaceOwner(p, space)) return { space, areas: defined, definitions };
   const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.slug));
-  return { space, areas: all.filter((a) => open.has(a.slug)) };
+  return { space, areas: defined.filter((a) => open.has(a.slug)), definitions };
 }
 
 /** What the space's owner asks of one area. */

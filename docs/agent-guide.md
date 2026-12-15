@@ -9985,10 +9985,22 @@ team's own scope (VAN-3075).
   name, with `members`, `replace`, `steward`, or `remove`; with no
   `area`, it lists the areas you may see). Only the space's owner or an
   org admin adds one and clears people for it; being in the space clears
-  nobody. A thing goes in by its usual move: `vantage_move` a document or
-  a registry to the area's slug (`<space>-legal`), or an item with the
-  work verb `area` (`{"item": "SW-12", "area": "Legal"}`), keeping its
-  key. Only the area's steward moves a thing out, in their own session,
+  nobody. A thing stays in its space unless it surely must be hidden
+  (VAN-2040): far less is confidential than people need to see. Each
+  area name has a definition, the kinds of thing it holds and what it
+  does not hold; the area list shows it, and so does the area's
+  outline (`holds:`). Read it before you move a thing in, and judge the
+  thing against it. When it fits a kind, the move names that kind as
+  `as`; when you are not sure, it stays in the space. A thing goes in by
+  its usual move: `vantage_move` a document or a registry to the area's
+  slug (`<space>-legal`) with `as` (`"as": "contract"`), or an item
+  with the work verb `area` and `as` (`{"item": "SW-12", "area":
+  "Legal", "as": "pricing"}`), keeping its key. A move in with no `as`,
+  or one the area does not hold, is refused with the definition. A
+  person's own planning, a status page, or a dashboard is never Legal or
+  Security. A Platform admin sets the definitions (`vantage_workspaces`
+  action `areaNames` with `definitions`: `name`, `line`, `holds` as
+  `kind` and `means`, and `not`). Only the area's steward moves a thing out, in their own session,
   with `why` (the move's `message`, or the verb's `why`); `"area":
   false` brings an item back to its space. A run that reads an area is
   marked as above, and the steward clears it. Outside the area, a part

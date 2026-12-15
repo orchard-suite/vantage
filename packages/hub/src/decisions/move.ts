@@ -20,7 +20,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { accessibleWorkspaces, type WorkspaceRow } from '../authz.ts';
-import { auditExit, inSession, mayGo, type AreaExit } from '../areas/area.ts';
+import { auditCrossing, inSession, mayGo, type AreaCrossing } from '../areas/area.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
@@ -49,6 +49,7 @@ export const MoveSchema = z
     owner: z.string().trim().min(1).max(120).optional().describe("The person who owns it after the move, by email; on a move to another scope, that scope's steward when absent (VAN-3073)"),
     dryRun: z.boolean().optional(),
     message: z.string().max(500).optional(),
+    as: z.string().trim().min(1).max(30).optional().describe("A move into an area of a space: what the record is, one of the kinds the area's definition holds (VAN-2040)"),
   })
   .strict()
   .refine((m) => m.registry !== undefined || m.number !== undefined || m.category !== undefined, 'name a registry, a number, or a category');
@@ -228,11 +229,11 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const { row: to, workspace: toWorkspace } = v.registry && v.registry !== from.prefix ? await requireRegistry(ctx, p, v.registry, 'author') : { row: from, workspace };
   const number = await targetNumber(ctx.db, row, to, v);
   if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
-  let exit: AreaExit | undefined;
+  let exit: AreaCrossing | undefined;
   if (to.workspace_id !== row.workspace_id) {
     const [leaving, into] = await Promise.all([maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]), maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [to.workspace_id])]);
-    const mover = { userId: p.userId, inSession: inSession(p), why: v.message };
-    if (leaving && into) exit = mayGo(mover, refOf(row), leaving, into);
+    const mover = { userId: p.userId, inSession: inSession(p), why: v.message, as: v.as };
+    if (leaving && into) exit = await mayGo(ctx.db, p.orgId, mover, refOf(row), leaving, into);
   }
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
@@ -263,7 +264,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
     return { ...base, rewritten: [], cannot: [] };
   }
   const done = await applyMove(ctx, p, row, m, planned, `${v.message ?? `${base.from} moved to ${base.to}`}${await forOwnerNote(ctx, p, owner)}`, { owner });
-  await auditExit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, exit, base.to);
+  await auditCrossing(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, exit, base.to);
   return { ...base, ...done };
 }
 
