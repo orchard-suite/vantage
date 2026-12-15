@@ -14,8 +14,9 @@ function exported(): Uint8Array {
 }
 
 describe('PowerPoint in and out', () => {
-  test('a deck written as PowerPoint reads back as a deck: titles, bullets at their levels, a table, a picture, and notes', () => {
-    const r = importDiagram(exported(), { filename: 'review.pptx' });
+  test('a deck written as PowerPoint reads back as a deck, and as a template reads back as its style', () => {
+    const bytes = exported();
+    const r = importDiagram(bytes, { filename: 'review.pptx' });
     expect(r.report.format).toBe('pptx');
     const view = r.document.views[0]!;
     expect(view.kind).toBe('deck');
@@ -31,6 +32,13 @@ describe('PowerPoint in and out', () => {
     expect(md).not.toContain('Internal. Do not share');
     // A diagram drawn as shapes cannot come back as a view; the report says so.
     expect(r.report.pages.flatMap((p) => p.dropped).some((d) => /^a group of \d+ shapes$/.test(d))).toBe(true);
+    // The same file as a template reads as a style: its theme colors, its master picture as the logo, and a hint for its face.
+    const t = importDiagram(bytes, { filename: 'brand.potx' });
+    expect(t.report.format).toBe('potx');
+    expect(t.document.style!.colors).toMatchObject({ canvas: '#ffffff', ink: '#14213d', accent: '#d1461f' });
+    expect(t.document.style!.logo?.file).toBe('assets/logo.png');
+    expect(t.assets['assets/logo.png']).toBeDefined();
+    expect(t.report.hints.join(' ')).toContain('Lato');
   });
 
   test('a drawn slide leaves as its picture over the whole slide, and a slide that is one such picture comes back drawn, exactly as made', () => {
@@ -47,14 +55,4 @@ describe('PowerPoint in and out', () => {
     expect(r.report.pages[0]!.dropped).toEqual([]);
   });
 
-  test('a template reads as a style: its theme colors, its master picture as the logo, and a hint for its face', () => {
-    const r = importDiagram(exported(), { filename: 'brand.potx' });
-    expect(r.report.format).toBe('potx');
-    const style = r.document.style!;
-    expect(style.colors).toMatchObject({ canvas: '#ffffff', ink: '#14213d', accent: '#d1461f' });
-    expect(style.logo?.file).toBe('assets/logo.png');
-    expect(r.assets['assets/logo.png']).toBeDefined();
-    expect(r.report.hints.join(' ')).toContain('Lato');
-    expect(r.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-  });
 });

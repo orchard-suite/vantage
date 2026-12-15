@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { createKubectlConnector, KubectlConfigSchema, type KubectlDeps } from './kubectl.ts';
 import { configReferences } from './resources.ts';
 
@@ -28,7 +28,7 @@ describe('kubectl connector, kubeconfig mode', () => {
 
   test('runs kubectl get per resource with the context and all namespaces', async () => {
     const deps = execDeps();
-    const ctx = testContext(config, fetch);
+    const ctx = fixtureContext(config, fetch);
     const [batch] = await drain(createKubectlConnector(deps).discover(ctx));
     expect(deps.calls).toHaveLength(8);
     expect(deps.calls[0]).toEqual(['get', 'namespaces', '-o', 'json', '--context', 'home']);
@@ -39,14 +39,14 @@ describe('kubectl connector, kubeconfig mode', () => {
 
   test('scopes namespaced resources to the configured namespaces', async () => {
     const deps = execDeps();
-    const ctx = testContext({ ...config, namespaces: ['relay', 'monitoring'] }, fetch);
+    const ctx = fixtureContext({ ...config, namespaces: ['relay', 'monitoring'] }, fetch);
     await drain(createKubectlConnector(deps).discover(ctx));
     expect(deps.calls.filter((c) => c[1] === 'deployments').map((c) => c[c.indexOf('-n') + 1])).toEqual(['relay', 'monitoring']);
     expect(deps.calls.filter((c) => c[1] === 'nodes')).toHaveLength(1);
   });
 
   test('produces entities with namespace parents, a cluster root, and facts per kind', async () => {
-    const ctx = testContext(config, fetch);
+    const ctx = fixtureContext(config, fetch);
     const [batch] = await drain(createKubectlConnector(execDeps()).discover(ctx));
     const byId = new Map(batch?.entities.map((e) => [e.id, e]));
     expect(byId.get('cluster:home')?.type).toBe('cluster');
@@ -61,7 +61,7 @@ describe('kubectl connector, kubeconfig mode', () => {
   });
 
   test('derives service selection, ingress routing, and config reads with synthesized configmaps and secrets', async () => {
-    const ctx = testContext(config, fetch);
+    const ctx = fixtureContext(config, fetch);
     const [batch] = await drain(createKubectlConnector(execDeps()).discover(ctx));
     const rels = batch?.relations ?? [];
     const pairs = (label: string) => rels.filter((r) => r.label === label).map((r) => `${r.from}>${r.to}`).sort();
@@ -92,7 +92,7 @@ describe('kubectl connector, in-cluster mode', () => {
       { match: '/api/v1/services', file: 'services.json' },
     ]);
     const deps: KubectlDeps = { exec: async () => { throw new Error('in-cluster mode spawns nothing'); }, readFile: async (p) => readFileSync(p, 'utf8') };
-    const ctx = testContext(config, f.fetch);
+    const ctx = fixtureContext(config, f.fetch);
     const [batch] = await drain(createKubectlConnector(deps).discover(ctx));
     expect(f.calls.map((c) => c.url)).toEqual(['https://10.96.0.1/api/v1/namespaces', 'https://10.96.0.1/apis/apps/v1/deployments', 'https://10.96.0.1/api/v1/services']);
     expect(f.calls.every((c) => c.headers.authorization === 'Bearer sa-token-value')).toBe(true);
@@ -109,7 +109,7 @@ describe('kubectl connector, in-cluster mode', () => {
       { match: '/namespaces/relay/deployments', file: 'deployments.json' },
     ]);
     const deps: KubectlDeps = { exec: async () => '', readFile: async (p) => readFileSync(p, 'utf8') };
-    await drain(createKubectlConnector(deps).discover(testContext({ ...config, namespaces: ['relay'] }, f.fetch)));
+    await drain(createKubectlConnector(deps).discover(fixtureContext({ ...config, namespaces: ['relay'] }, f.fetch)));
     expect(f.calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/v1/namespaces', '/apis/apps/v1/namespaces/relay/deployments', '/api/v1/namespaces/relay/services']);
   });
 });

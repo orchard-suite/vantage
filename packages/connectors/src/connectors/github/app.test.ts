@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync, verify } from 'node:crypto';
-import { fixtureFetch, testContext } from '../../testing.ts';
+import { fixtureFetch, fixtureContext } from '../../testing.ts';
 import { appJwt, githubSigner, type GithubApp } from './app.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -9,7 +9,7 @@ const BASE = 'https://api.github.com';
 
 function appContext(app: GithubApp, routes: Parameters<typeof fixtureFetch>[1]) {
   const f = fixtureFetch('', routes);
-  return { f, ctx: testContext<{ app: GithubApp }>({ app }, f.fetch, { KEY: pem }) };
+  return { f, ctx: fixtureContext<{ app: GithubApp }>({ app }, f.fetch, { KEY: pem }) };
 }
 
 describe('github sign-in', () => {
@@ -59,9 +59,9 @@ describe('github sign-in', () => {
 
   test('a token signs every repository alike, and no sign-in sends none', async () => {
     const f = fixtureFetch('', []);
-    const byToken = await githubSigner(testContext({ token: 'T' }, f.fetch, { T: 'ghp' }), BASE, { metadata: 'read' });
+    const byToken = await githubSigner(fixtureContext({ token: 'T' }, f.fetch, { T: 'ghp' }), BASE, { metadata: 'read' });
     expect((await byToken('a/b')).authorization).toBe('Bearer ghp');
-    expect((await (await githubSigner(testContext({}, f.fetch), BASE, { metadata: 'read' }))('a/b')).authorization).toBeUndefined();
+    expect((await (await githubSigner(fixtureContext({}, f.fetch), BASE, { metadata: 'read' }))('a/b')).authorization).toBeUndefined();
     expect(f.calls).toHaveLength(0);
   });
 });
