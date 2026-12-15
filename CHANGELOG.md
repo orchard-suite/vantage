@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.70.1](https://github.com/orchard-suite/vantage/compare/v6.70.0...v6.70.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a migration reaches the catalog test ([10a437e](https://github.com/orchard-suite/vantage/commit/10a437e0f62b940cc95d5b58c4fd1aceb1ddb2dd))
+* **vantage:** seed the large program test lean ([3e44711](https://github.com/orchard-suite/vantage/commit/3e447113c4b30cdfdba00fd25d87753e12325509))
+* **vantage:** move sprout's pin, split card reads ([7f2dea3](https://github.com/orchard-suite/vantage/commit/7f2dea3f070d22bed17b4a53a4742b09b5762172))
+
 ## [6.70.0](https://github.com/orchard-suite/vantage/compare/v6.69.3...v6.70.0) (2026-12-15)
 
 ### Features
