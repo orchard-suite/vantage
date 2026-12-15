@@ -10,6 +10,7 @@
  * out again in the same transaction, so an item nobody is on goes back to
  * where its work starts (VAN-3136).
  */
+import { turnRan } from './wake-outcome.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
@@ -190,6 +191,7 @@ export type Turn = 'agent' | 'person';
 export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: Turn): Promise<{ readonly turn: Turn | null }> {
   const row = await maybe<{ turn: Turn }>(ctx.db, 'update runs set turn = $4, turn_at = now() where org_id = $1 and id = $2 and user_id = $3 returning turn', [p.orgId, run, p.userId, turn]);
   if (row) await tellPerson(ctx.db, p.userId);
+  if (row && turn === 'agent') await turnRan(ctx.db, p.orgId, p.userId, run);
   return { turn: row?.turn ?? null };
 }
 

@@ -8371,6 +8371,26 @@ and the broker carries it as `vantage.item.woke`.
   same listener holds the machine's line to the hub, and a chat its
   person starts on that machine in Sprout runs there.
 
+#### Whether a wake landed
+
+The hub keeps what became of every wake. The listener says whether it
+landed, or why not: it failed (the next beat tries again), it names
+no session, or the machine lacks the app. The next turn of that
+thread or session marks that a turn ran.
+
+- A wake for a machine with no listener fails as it is made. So does
+  a wake that no listener picked up before its hold ended (missed).
+- A wake for an item whose last wake to the same session is still
+  unpicked folds into it. The session hears the newest news once.
+- `vantage_read wakes` answers the last seven days: the share of wakes
+  that started a turn, by machine and app, each wake that failed or
+  never landed, and the machines that cannot be woken. It shows your
+  own, or every person's to a reader of the Health room.
+- Before you tell your person the hub will wake this conversation, read
+  `wakes`: when this machine cannot be woken, say so instead. An order
+  you write says so too when nothing can wake the conversation that
+  wrote it.
+
 ### Orchestrate
 
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its

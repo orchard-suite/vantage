@@ -3,7 +3,7 @@
  * the plugin and turns on by itself. It speaks for its person with a key
  * the plugin made on that machine and sent over its own signed-in
  * connection: the hub keeps the key's hash tied to the person, and the key
- * opens the listener's beat and nothing else. A machine signed in by a
+ * opens the listener's beat and its report of each wake, and nothing else. A machine signed in by a
  * token speaks with that token.
  *
  * Only an admin turns a listener off, for the whole hub (the `listeners`

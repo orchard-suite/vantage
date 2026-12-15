@@ -36,7 +36,7 @@ import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels } from './labels.ts';
-import { measureNow } from './measure.ts';
+import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
@@ -271,7 +271,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
     const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
-    const a = await measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+    const a = await afterWrite(ctx, p, await change(ctx, p, found, input, key), input.labels, false);
     if (shaken.length && a.status === 'done') await applyMarks(ctx, p, shaken, input.touches, grounds, `${found.item.key}'s text changed`);
     return a;
   }
@@ -324,15 +324,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     ];
     return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
-  return measured(ctx, p.orgId, made, input);
-}
-
-/** A goal whose measure now reads a source takes its value from it at once (VAN-3085), and the answer says so. */
-async function measured(ctx: AppContext, orgId: string, a: WriteAnswer, input: PutInput): Promise<WriteAnswer> {
-  if (a.status !== 'done' || !input.labels || !('reads' in input.labels || 'measure' in input.labels)) return a;
-  const s = await maybe<{ id: string; workspace_id: string; labels: Record<string, LabelValue> }>(ctx.db, 'select id, workspace_id, labels from items where org_id = $1 and key = $2', [orgId, a.key]);
-  const keys = s ? await measureNow(ctx, { id: s.id, workspaceId: s.workspace_id, labels: s.labels }) : [];
-  return keys.length ? { ...a, line: `${a.line}; measured from its source` } : a;
+  return afterWrite(ctx, p, made, input.labels, true);
 }
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {

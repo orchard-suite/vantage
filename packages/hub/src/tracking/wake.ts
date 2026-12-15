@@ -20,26 +20,10 @@ import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
-import { LOST_SECONDS, WAKE_HOLD_DAYS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { LOST_SECONDS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { WAKE_HELD } from './wake-hold.ts';
 import { wakeWords, type OrderNews } from './order.ts';
-
-/**
- * Whether a wake's hold still holds: before its end, or, for no longer
- * than WAKE_HOLD_DAYS after the wake, while the waiting run still beats,
- * or while its machine's listener sleeps or woke less than a hold ago.
- * `org`, `run`, and `until` are SQL for the organization, the waiting
- * run, and the hold's end.
- */
-export function wakeHoldSql(org: string, run: string, until: string): string {
-  const wokeAt = `(${until} - make_interval(mins => ${WAKE_HOLD_MINUTES}))`;
-  const beats = `(wr.ended is null and wr.beats and greatest(wr.seen_at, wr.last_at) > now() - make_interval(secs => ${LOST_SECONDS}))`;
-  const listens = `exists (select 1 from listeners li where li.org_id = wr.org_id and li.user_id = wr.user_id and li.machine = wr.seat ->> 'machine'
-      and (li.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) or greatest(li.awake_since, ${wokeAt}) > now() - make_interval(mins => ${WAKE_HOLD_MINUTES})))`;
-  return `(${until} > now() or (${wokeAt} > now() - make_interval(days => ${WAKE_HOLD_DAYS}) and exists (select 1 from runs wr where wr.org_id = ${org} and wr.id = ${run} and (${beats} or ${listens}))))`;
-}
-
-/** The item (aliased `i`) is held for the session a wake named. */
-export const WAKE_HELD = `(i.resume_woke and ${wakeHoldSql('i.org_id', 'i.resume_run', 'i.resume_until')})`;
+import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
 
 /** Whether two runs are one session: the same run, or seats that name the same app session or desktop thread, as a session resumed in a new process is. */
 export async function sameSession(db: Db, orgId: string, a: string, b: string): Promise<boolean> {
@@ -48,11 +32,6 @@ export async function sameSession(db: Db, orgId: string, a: string, b: string): 
   if (rows.length < 2) return false;
   const [x, y] = rows.map((r) => r.seat ?? {}) as [Seat, Seat];
   return (!!x.thread && x.thread === y.thread) || (!!x.session && x.session === y.session);
-}
-
-/** Whether the wake on this item still holds it for the session that waited. */
-export async function wakeHolds(db: Db, orgId: string, run: string, until: string): Promise<boolean> {
-  return !!(await maybe<{ holds: boolean }>(db, `select ${wakeHoldSql('$1', '$2', '$3::timestamptz')} as holds`, [orgId, run, until]))?.holds;
 }
 
 /** Items whose waiter's wait has ended and that nobody holds: what the pass wakes. */
@@ -65,6 +44,8 @@ const WOKEN = `i.waiter is not null and i.class not in ('done', 'parked') and no
  * it woke.
  */
 export async function wakePass(ctx: AppContext, orgId?: string): Promise<number> {
+  const missed = await missWakes(ctx.db, orgId);
+  if (missed) ctx.log.warn('wake.missed', { count: missed });
   const due = await ctx.db.query<{ id: string; org_id: string }>(`select i.id, i.org_id from items i where ${WOKEN} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.updated_at limit 200`, [orgId ?? null]);
   let woke = 0;
   for (const d of due) {
@@ -82,6 +63,7 @@ export async function wakePass(ctx: AppContext, orgId?: string): Promise<number>
       const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
       const session = seat?.session ?? w.run;
       await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
+      await noteWake(tx, { orgId: d.org_id, itemId: s.id, key: s.key, run: w.run, userId: w.userId, seat, until });
       ctx.log.info('item.woke', { item: s.key, run: w.run, machine: seat?.machine, app: seat?.app });
       return true;
     });
@@ -128,6 +110,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
       order by i.resume_until limit 50`,
     [c.orgId, c.userId, c.machine],
   );
+  await pickWakes(db, c.orgId, c.userId, rows.map((r) => ({ item: r.key, run: r.run, until: r.until.toISOString() })));
   return rows.map((r) => {
     const told = r.told ? { news: r.told.news, message: wakeWords(r, r.told.parts ?? { shipped: [], next: [r.told.news], waits: [] }) } : {};
     return { item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...told };

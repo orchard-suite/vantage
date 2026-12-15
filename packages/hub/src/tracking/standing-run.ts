@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { checkScope } from './owner.ts';
 import type { Seat } from './wake-shape.ts';
+import { unwakeable } from './wake-outcome.ts';
 
 /** A standing conversation: its run, and the seat its machine's listener resumes it by. */
 export interface Standing {
@@ -35,7 +36,9 @@ export async function nameStanding(db: Db, p: Principal, scope: string): Promise
     [p.orgId, p.userId, id, p.run],
   );
   const s = standingWords({ run: p.run, seat: { ...run.seat, machine: run.seat.machine } });
-  return before && before.run_id !== p.run ? `this conversation (${s}) stands for ${id} now, in place of the one before; an order you start in a browser wakes it` : `this conversation (${s}) stands for ${id}; an order you start in a browser wakes it`;
+  const why = await unwakeable(db, p.orgId, p.userId, run.seat);
+  const wakes = why ? `an order you start in a browser cannot wake it yet: ${why}` : 'an order you start in a browser wakes it';
+  return before && before.run_id !== p.run ? `this conversation (${s}) stands for ${id} now, in place of the one before; ${wakes}` : `this conversation (${s}) stands for ${id}; ${wakes}`;
 }
 
 /** The standing conversation a person named for a scope, while its run still sits on a machine; none when they named none. */

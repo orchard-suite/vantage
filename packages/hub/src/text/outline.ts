@@ -52,6 +52,7 @@ import { favoritesOutline } from '../favorites/text.ts';
 import { loadBudgetsThing, loadOutline } from '../load/text.ts';
 import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubOutline } from '../web/hub-text.ts';
+import { wakesOutline } from '../tracking/wakes-text.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -329,6 +330,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await loadBudgetsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${LOAD_BUDGETS}`);
     case 'hub':
       return fit(await hubOutline(ctx, p), 'vantage_read hub#<section>');
+    case 'wakes':
+      return fit(await wakesOutline(ctx, p), 'vantage_read wakes#<section>');
     case 'hub-settings':
       return fit((await hubSettingsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${HUB_SETTINGS}`);
     case 'timesheet': {

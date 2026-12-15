@@ -4,7 +4,7 @@
  * read one answer. `w` names a window for a scope, `events` reads a run's
  * events on from a position.
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { body } from './common.ts';
 import { beat, endRun, setTurn } from '../tracking/liveness.ts';
 import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
+import { REPORTED, reportWake } from '../tracking/wake-outcome.ts';
 import { LISTEN_SECONDS, listenerKeyPerson, listenerOn, QUIET_SECONDS, wakeLines } from '../tracking/listener.ts';
 import { HttpError } from '../http.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
@@ -42,6 +43,14 @@ export const BeatBody = z.object({
 
 /** A listener on a person's machine (ORC-1027): the machine, and the apps it resumes sessions in. */
 const ListenerBody = z.object({ machine: z.string().min(1).max(200), apps: z.array(z.string().max(40)).max(10).default([]) }).strict();
+const OutcomeBody = z.object({ id: z.string().min(1).max(400), outcome: z.enum(REPORTED), reason: z.string().max(300).optional() }).strict();
+
+/** The person a listener speaks for: a token's, or its machine key's. */
+async function listenerPerson(ctx: AppContext, c: Context<HubEnv>): Promise<{ readonly orgId: string; readonly userId: string }> {
+  const p = c.get('principal') ?? (await listenerKeyPerson(ctx.db, c.req.raw));
+  if (!p) throw new HttpError(401, 'a listener takes a token, or the listener key its machine sent over its signed-in connection (Bearer vlk_<key>)');
+  return p;
+}
 
 export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -63,10 +72,9 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.post('/runs/:id/turn', async (c) => c.json(await setTurn(ctx, principal(c), c.req.param('id'), (await body(c, TurnBody)).turn)));
   reg.add({ method: 'post', path: '/runs/:id/spend', summary: "What one of your runs spent so far (VAN-3065), in the one shape every runtime sends (ORC-4007): its tokens by kind for each model, and its peak, the most context one of its turns read since its report before. Totals only, never words. The hub prices it at API prices and keeps it when it adds to the report before; an item's activity counts it against the items the run worked", tag: 'floor', params: ['id'], body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, auth: 'user', responses: { '200': '{ kept, usd? }' } });
   app.post('/runs/:id/spend', async (c) => c.json(await reportSpend(ctx, principal(c), c.req.param('id'), await body(c, SpendSchema))));
-  reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORC-1027): the listener the plugin set up on its person's machine is awake. Answers whether it listens (only an admin turns it off, for the hub or for one person, ORC-0076), the seconds to its next beat, and the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in. A call that accepts text/plain gets plain lines a shell reads: on|off <seconds>, then wake, its id, app, thread or session, folder, item, and words, split by tabs. Its bearer is a token, or the listener key its machine sent over its signed-in connection, as Bearer vlk_<key>, which opens this route alone", tag: 'floor', auth: 'none', body: { machine: 'its name', apps: '["t3", "claude"]' }, responses: { '200': '{ on, every, wakes }, or plain lines', '401': 'no token and no listener key the hub keeps' } });
+  reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORC-1027): the listener the plugin set up on its person's machine is awake. Answers whether it listens (only an admin turns it off, for the hub or for one person, ORC-0076), the seconds to its next beat, and the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in. A call that accepts text/plain gets plain lines a shell reads: on|off <seconds>, then wake, its id, app, thread or session, folder, item, and words, split by tabs. Its bearer is a token, or the listener key its machine sent over its signed-in connection, as Bearer vlk_<key>, which opens the listener's routes alone", tag: 'floor', auth: 'none', body: { machine: 'its name', apps: '["t3", "claude"]' }, responses: { '200': '{ on, every, wakes }, or plain lines', '401': 'no token and no listener key the hub keeps' } });
   app.post('/listeners/beat', async (c) => {
-    const p = c.get('principal') ?? (await listenerKeyPerson(ctx.db, c.req.raw));
-    if (!p) throw new HttpError(401, 'a listener beat takes a token, or the listener key its machine sent over its signed-in connection (Bearer vlk_<key>)');
+    const p = await listenerPerson(ctx, c);
     const b = await body(c, ListenerBody);
     const on = await listenerOn(ctx, p.orgId, p.userId);
     const who = { orgId: p.orgId, userId: p.userId, machine: b.machine };
@@ -74,6 +82,12 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     if (!on && (await listenerEnd(ctx.db, who))) ctx.log.info('listener.quiet', { userId: p.userId, machine: b.machine });
     if (c.req.header('accept')?.includes('text/plain')) return c.text(wakeLines(on, wakes));
     return c.json({ on, every: on ? LISTEN_SECONDS : QUIET_SECONDS, wakes });
+  });
+  reg.add({ method: 'post', path: '/listeners/wakes', summary: "A listener says what became of a wake it tried (ORC-1027): landed, failed (the next beat tries again), no-session (it names no thread or session), or app-gone (this machine lacks its app), with why. A turn of that session already marked stands. Its bearer is the beat's", tag: 'floor', auth: 'none', body: { id: "the wake's id, as the beat gave it", outcome: 'landed | failed | no-session | app-gone', reason: 'why, at most 300 characters' }, responses: { '200': '{ kept }', '401': 'no token and no listener key the hub keeps' } });
+  app.post('/listeners/wakes', async (c) => {
+    const p = await listenerPerson(ctx, c);
+    const b = await body(c, OutcomeBody);
+    return c.json({ kept: await reportWake(ctx.db, p, b.id, b.outcome, b.reason) });
   });
   reg.add({ method: 'get', path: '/past-sessions', summary: "The caller's own runs that no session reported (VAN-3167), with their events in a window, oldest first: a run the hub named for a connection (whole: one session's), and the run that holds the calls that named no run of each agent that signed in from the caller's own machine. The machine that ran the sessions places each event against its transcripts, then joins them with the POST. A transcript names an item by the key it had then: was is the key an event's item held as the event was written, when it took another number since, and held gives each other key that still finds an item, by the key it holds now. A page of five thousand events; next names the position to read on from", tag: 'floor', query: ['from', 'to', 'after'], auth: 'user', responses: { '200': '{ parts: [{ id, whole }], events: [{ part, position, at, key, was?, type, surface }], held?: { <key>: [<key it held>] }, next? }' } });
   app.get('/past-sessions', async (c) => {

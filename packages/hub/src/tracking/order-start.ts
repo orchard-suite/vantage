@@ -17,6 +17,7 @@ import { isOrder, MACHINE } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { standingWords, type Standing } from './standing-run.ts';
 import type { Seat } from './wake-shape.ts';
+import { unwakeable } from './wake-outcome.ts';
 import { link, type WriteAnswer } from './write.ts';
 import { fileOrder } from './order-file.ts';
 
@@ -108,7 +109,8 @@ export async function startFromPage(ctx: AppContext, p: Principal, ref: string, 
   );
   const order = open?.key ?? (await opened(ctx, p, f, scope, at, key));
   const linked = await link(ctx, p, order, { rel: 'waits-on', target: f.item.key }, `${key}:goal`);
-  const where = standing ? `it wakes your conversation (${standingWords(standing)})` : `it runs on ${at}`;
+  const cannot = standing && (await unwakeable(ctx.db, p.orgId, p.userId, standing.seat));
+  const where = !standing ? `it runs on ${at}` : cannot ? `it cannot wake your conversation (${standingWords(standing)}) yet: ${cannot}` : `it wakes your conversation (${standingWords(standing)})`;
   ctx.log.info('order.started-from-page', { item: f.item.key, order, seat: at, opened: !open, status: linked.status });
   return { status: linked.status, key: order, line: `${f.item.key} is the last goal of ${open ? 'your order' : 'a new order'} ${order}; ${where}` };
 }

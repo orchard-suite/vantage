@@ -5084,13 +5084,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each later session keeps it current and puts it back if removed. It is
   a shell script, and speaks for its person with a key the plugin made
   and sent over its signed-in connection (`Bearer vlk_<key>`), which
-  opens the beat alone, or with a saved token. It beats like a bridge and
+  opens the listener's routes alone, or with a saved token. It beats like a bridge and
   hears only the wakes of its person's sessions started on that machine;
   it resumes a T3 Code thread with `t3 thread send` and a terminal Claude
   Code session with `claude --resume`. The beat answers plain lines to a
   call that asks for text. Only an admin turns it off (ORC-0076), for the
   hub in Hub settings or for one person in People; its beat then answers
-  off and no wakes.
+  off and no wakes. The hub keeps what became of each wake (VANW-1940):
+  a beat marks it picked, the listener reports it landed, failed, named
+  no session, or found no app (`POST /listeners/wakes`), and the next
+  turn of that thread or session marks that a turn ran. A wake for a
+  machine with no listener fails as it is made, one no listener picked
+  up before its hold ended is missed, and a wake for an item whose last
+  wake to the same session waits unpicked folds into it. `wakes` reads
+  the last seven days: the share that started a turn by machine and
+  app, each failure, and the machines that cannot be woken. An answer
+  that promises a wake, and a new order, say so when nothing can wake
+  the conversation.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals
