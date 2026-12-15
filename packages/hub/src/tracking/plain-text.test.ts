@@ -8,7 +8,7 @@ import { ask } from './questions.ts';
 import { QUESTION_MAX, WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
-const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
+const choose = (...labels: string[]) => ({ header: 'A question', why: 'The work waits on it.', asks: 'choice' as const, choices: labels.map((label, i) => ({ label, line: `Pick ${label}.`, ...(i === 0 ? { pick: true, because: 'It is the safer path.' } : {}) })) });
 
 
 const WORK = `title: Shop work

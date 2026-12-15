@@ -71,7 +71,7 @@ describe('who moves next', () => {
     expect(claimed.card).toStartWith('run run-a, since ');
 
     // A question waits on the person it asks, since it was asked, even while the run holds it.
-    await ask(t.ctx, run, three, 'Which region holds the cache?', 'q3', { header: 'Region', why: 'The deploy waits on it.', words: true });
+    await ask(t.ctx, run, three, 'Which region holds the cache?', 'q3', { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' });
     const asked = (await mover(three)).fold!;
     const q = (await findItem(t.ctx, p, three)).item.questions[0]!;
     expect(asked).toEqual({ kind: 'person', who: p.userId, since: q.at });

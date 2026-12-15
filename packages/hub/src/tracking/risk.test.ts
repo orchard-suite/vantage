@@ -91,7 +91,7 @@ describe('risks', () => {
     // Its asker is outside the team, so it is weighed before it is accepted (VAN-3148).
     await align(t.ctx, a, 'ADA-7', { verdict: 'fits', brief: 'The shop solves this problem.' }, 'q4a');
     await move(t.ctx, a, 'ADA-7', { to: 'accepted', note: 'It fits.' }, 'q4');
-    await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5', { header: 'A question', why: 'The work waits on it.', words: true });
+    await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['ADA-5', 'new'], ['ADA-6', 'new']]);
   });
 });
@@ -128,7 +128,7 @@ describe('requests', () => {
     await link(t.ctx, bot, 'ADA-2', { rel: 'duplicates', target: 'ADA-1' }, 't3');
     await move(t.ctx, bot, 'ADA-2', { to: 'duplicate' }, 't4');
     // Unclear, it asks the asker, who hears the question.
-    await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true });
+    await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Its asker is outside the team, so accepting waits for an alignment, which the agent writes (VAN-3148).

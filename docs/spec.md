@@ -4615,7 +4615,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words on purpose, when the answer is a fact only the person holds. A
   question with neither, with no pick, or with a pick that gives no
   reason is refused with the shape, and so is one that lists choices in
-  its words and sends none. The side that asked rewords an open question
+  its words and sends none. An agent's question is one of three things,
+  which it names (VAN-3186): a ruling where the work clashes with a
+  record or an item it names, a choice between two answers that are each
+  the best, or a step only the person can do, or a fact only they hold.
+  Any other is refused with what to do in its place: leave to go on is
+  never asked, and where an item is filed is the agent's pick, noted on
+  the item. A woken conversation tells its person what shipped and what
+  waits on them, never what runs next. The side that asked rewords an open question
   in place, and it keeps whom it asks, who asked, and the run that waits
   on it. A question still open when its item closes closes with it. The
   item page leads with an open question, above the item, and

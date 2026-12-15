@@ -129,7 +129,7 @@ describe('a wake names the session that waited', () => {
     const w = await seeded();
     const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2')).key;
     await claim(w.t.ctx, w.a, key, undefined, 'c4');
-    await ask(w.t.ctx, w.a, key, '**How large is the cache?**', 'a1', { choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
+    await ask(w.t.ctx, w.a, key, '**How large is the cache?**', 'a1', { asks: 'choice', choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
     await release(w.t.ctx, w.a, key, undefined, 'r2');
     expect((await findItem(w.t.ctx, w.ada.principal, key)).item.waiter).toMatchObject({ run: 'run-a' });
     expect(await wakePass(w.t.ctx)).toBe(0);
@@ -142,7 +142,7 @@ describe('a wake names the session that waited', () => {
     const w = await seeded();
     await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Show the gateway on the map', owner: 'me' }, 'p3');
     await link(w.t.ctx, w.b, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
-    await ask(w.t.ctx, w.b, 'ADA-2', '**Which map shows it?**', 'a2', { choices: [{ pick: true, because: 'It is the one people open.', label: 'The shop map', line: 'Where the gateway sits.' }, { label: 'A new map', line: 'One for the network.' }], header: 'A question', why: 'The plan names it.' });
+    await ask(w.t.ctx, w.b, 'ADA-2', '**Which map shows it?**', 'a2', { asks: 'choice', choices: [{ pick: true, because: 'It is the one people open.', label: 'The shop map', line: 'Where the gateway sits.' }, { label: 'A new map', line: 'One for the network.' }], header: 'A question', why: 'The plan names it.' });
     expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toBeNull();
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-2', { option: 'The shop map' }, 'q2');
     await w.approved();

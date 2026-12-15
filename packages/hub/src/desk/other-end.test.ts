@@ -60,7 +60,7 @@ describe('what an act on a card will cause', () => {
     expect(await s.end('ADA-3')).toMatchObject({ where: 'running', run: expect.stringContaining('run-1') });
     expect(await note('ADA-3')).toBe('run');
     // The agent asks and lets go: the card says it stopped, never that it waits.
-    await ask(s.t.ctx, s.runner, 'ADA-3', 'Should the cache live a week?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true });
+    await ask(s.t.ctx, s.runner, 'ADA-3', 'Should the cache live a week?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     await release(s.t.ctx, s.runner, 'ADA-3', undefined, 'r3');
     expect((await s.end('ADA-3', { kind: 'agent', name: 'runner on box-1', live: false })).where).toBe('stopped');
   });

@@ -9,7 +9,7 @@ import { ask, withdrawQuestion } from './questions.ts';
 import { findItem } from './access.ts';
 
 const WORK = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
-const choose = { header: 'Which parent?', why: 'Its place on the roadmap waits on it.', choices: [{ label: 'Checkout', line: 'Put it under checkout.', pick: true, because: 'It serves checkout.' }, { label: 'Search', line: 'Put it under search.' }] };
+const choose = { header: 'Which parent?', why: 'Its place on the roadmap waits on it.', asks: 'choice' as const, choices: [{ label: 'Checkout', line: 'Put it under checkout.', pick: true, because: 'It serves checkout.' }, { label: 'Search', line: 'Put it under search.' }] };
 
 const base = world(async (t) => {
   const me = await t.bearer('author');
@@ -50,6 +50,7 @@ describe('a question names what it names (VAN-0005)', () => {
     const { t, agent } = await seeded();
     await ask(t.ctx, agent, 'AUTH-2', 'Does AUTH-2 serve AUTH-1?', 'a1', {
       header: 'Which parent?',
+      asks: 'choice',
       why: 'Placing it under AUTH-1 puts it on the roadmap.',
       choices: [
         { label: 'AUTH-1', line: 'Put it under AUTH-1.', pick: true, because: 'It serves checkout.' },

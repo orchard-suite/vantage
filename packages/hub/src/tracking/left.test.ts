@@ -71,7 +71,7 @@ describe("what is left of a run's order", () => {
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, me.principal, 'ADA-6', undefined, 'c4');
     await move(t.ctx, me.principal, 'ADA-6', { to: 'doing' }, 'm4');
-    await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4', { header: 'A question', why: 'The work waits on it.', words: true });
+    await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.handout).toBe('Open the shop');
     // ADA-1 is carried by its parts; ADA-5 is Bob's and stays out. The run takes them in the program's one order: the stream it started first.
@@ -105,7 +105,7 @@ describe("what is left of a run's order", () => {
     const { t, me, a } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Order the till', owner: 'me' }, 'w9');
     await claim(t.ctx, a, 'ADA-7', undefined, 'c1', { words: 'ADA-7 alone', items: ['ADA-7'] });
-    await ask(t.ctx, a, 'ADA-7', 'Which till?', 'q1', { header: 'A question', why: 'The order waits on it.', words: true });
+    await ask(t.ctx, a, 'ADA-7', 'Which till?', 'q1', { header: 'A question', why: 'The order waits on it.', words: true, asks: 'yours' });
     const text = await runsThing(t.ctx, a, 'this', 'left');
     expect(text).toContain('Waits on a person or another run (1): name these in your closing reply.');
     expect(text).toContain('Nothing left is yours now. Write your closing reply once.');
