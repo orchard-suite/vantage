@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.5](https://github.com/orchard-suite/vantage/compare/v6.109.4...v6.109.5) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a step that is yours says what to do ([c695205](https://github.com/orchard-suite/vantage/commit/c6952052c2871d3e11f180a42858c1ea68d5b399))
+
 ## [6.109.4](https://github.com/orchard-suite/vantage/compare/v6.109.3...v6.109.4) (2026-12-15)
 
 ### Bug Fixes
