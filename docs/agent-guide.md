@@ -9300,10 +9300,24 @@ to that link.
   the rest by category. A state keeps the class the mapping already gave
   its status (Canceled mapped to `dropped` stays parked); a new one takes
   Jira's category (To Do is not-started, In Progress in-progress, Done
-  done). The type draws them as its own lifecycle, `tracker-workflow`,
-  with every move between two states, since Jira's transitions are not
-  read. The mapping then maps each status to its own state, and the
-  mirror owes one full read, so every item lands in its exact status.
+  done). The workflow lands on the nearest shipped base (VAN-3179):
+  today `people-work`, since a binding base keeps gates a tracker's
+  workflow cannot. A status whose name is a state of the base takes that
+  state, with the base's id, name, and class (Jira's To Do is `todo`,
+  Canceled is parked), unless the mapping chose its class; the rest keep
+  their own. The type names the base and draws the states as its own
+  lifecycle, `tracker-workflow`, free, since Jira's transitions are not
+  read; one that is the base as it stands draws none and follows it. So
+  the type reads as its difference from the base: what it adds and what
+  it leaves out. A workflow several projects share becomes one base: the
+  run that first finds a second project with the same workflow makes a
+  type for it, `<space>/tracker-flow-<id>`, and each project's type
+  builds on it from its own run, so a change to it reaches them all. A
+  project whose workflow changes moves off it on its next run. The
+  mapping then maps each status to its own state, and the mirror owes
+  one full read, so every item lands in its exact status. The mirror's
+  own views follow the new workflow; a view a person saved that names a
+  state the workflow drops holds the draw back, and the setup names it.
   Each board becomes a shared view of the type's board (`View: <board>`),
   its columns folding states as Jira folds them, with each column's limit;
   a state no column holds sits in a last column, `Not on the board`. Its
@@ -9320,7 +9334,11 @@ to that link.
   stays. What does not come across (a filter that does not translate or
   could not be read, NOT, `~`, a field the mapping does not keep, other
   projects, a personal board, the transitions) is listed under
-  Settings and in the mirror's answer, as `setup.notCarried`.
+  Settings and in the mirror's answer, as `setup.notCarried`, with a
+  line for each type's workflow: the base it landed on, what fits it
+  poorly, and the shared base it builds on (`workflow of shop-jira/shop:
+  lands on people-work; what fits it poorly: adds QA; leaves out In
+  review`).
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

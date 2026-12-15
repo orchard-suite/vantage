@@ -3282,8 +3282,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the tickets, that reports who changed which fields and when without changing
   the item; the timeline reads in the order things happened (VAN-3090). Every run
   also carries the project's setup, its statuses and boards (VAN-3052): each
-  status is one state of the kind's own lifecycle, with the class the mapping
-  gave it or Jira's category and every move between two states drawn, the
+  status is one state of the kind's lifecycle, with the class the mapping
+  gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
+  a status the base names takes its state, the kind names the base and draws
+  a free lifecycle only where it differs, and a workflow several projects
+  share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
+  setup names each workflow's base and what fits it poorly; the mirror's own
+  board views give way to a new workflow, and a person's view that names a
+  state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
