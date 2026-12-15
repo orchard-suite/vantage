@@ -1659,7 +1659,14 @@ export interface IndexTarget {
     deleted workspaces a new grace leaves on their dates, and the people
     who used Sprout this month with the turns a lower cap would have
     stopped. Only a second press saves, audited with each value before.
-    The same settings are YAML at `hub/settings` for an admin's agent.
+    The same settings are YAML at `hub/settings` for an admin's agent,
+    with the organization's tiers under `delivery.tiers` (VAN-3171): the
+    tiers a delivery path names, test, staging, and production to start.
+    A tier a kind's path names cannot be dropped, and a kind is refused
+    when its path names a tier the organization does not hold. Each
+    catalog binding maps the environment names it reads to tiers once
+    (`deployments.tiers` on an `orrery` connector); a name that is a tier
+    needs no entry, and a name that reaches no tier is listed on the run.
     What only the deployment sets is listed under them, read only.
     Pinned for everyone holds the organization's pins (VAN-5012).
     Notices names who the organization's notices reach while it rolls

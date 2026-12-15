@@ -18,6 +18,7 @@ import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
 import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
 import { renameKinds } from './roster.ts';
 import { openDoor } from '../filers.ts';
@@ -293,6 +294,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const address = at.address;
   const id = existing?.id ?? randomId();
   const def = await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built);
+  await checkTiers(tx, input.orgId, def);
   const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
   if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
   // A space keeps one kind for each front door and inbox (VAN-3103): a second is refused, naming the one it has.

@@ -73,7 +73,7 @@ function EvidenceRow({ e, onSet, onRemove }: { readonly e: Evidence; readonly on
           </option>
         ))}
       </select>
-      <input className="field" value={value} placeholder={kind === 'deployment' ? 'production' : kind === 'release' ? 'v*' : 'main or release/*'} {...(kind === 'deployment' ? { list: 'fl-envs' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
+      <input className="field" value={value} placeholder={kind === 'deployment' ? 'production' : kind === 'release' ? 'v*' : 'main or release/*'} {...(kind === 'deployment' ? { list: 'fl-tiers' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
       <label>
         <input
           type="checkbox"
@@ -276,8 +276,8 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
         <option value="author" label="anyone who writes the space" />
         <option value="owner" label="the item's owner" />
       </datalist>
-      <datalist id="fl-envs">
-        {m.environments.map((e) => (
+      <datalist id="fl-tiers">
+        {m.tiers.map((e) => (
           <option key={e} value={e} />
         ))}
       </datalist>

@@ -33,8 +33,8 @@ export interface FlowPageModel {
   /** What the kind builds on, and how it differs from it; undefined for a kind on no base. */
   readonly base?: FlowBase | undefined;
   readonly counts: Readonly<Record<string, number>>;
-  /** Environments the hub knows: from the catalog's deployments, and those kinds name. */
-  readonly environments: readonly string[];
+  /** The organization's tiers, which a deployment on a path names (VAN-3171). */
+  readonly tiers: readonly string[];
   readonly workspaceSelf: boolean;
   /** The kind document's head version, which a save starts from. */
   readonly version?: string | undefined;
@@ -160,13 +160,13 @@ export function sproutSteps(def: KindDef, plan: StepLevel<'plan'> | undefined): 
   });
 }
 
-/** What the editor starts from: the path as it holds it (null when the lifecycle is one it does not write), the templates, the known environments, and the version a save starts from. */
+/** What the editor starts from: the path as it holds it (null when the lifecycle is one it does not write), the templates, the organization's tiers, and the version a save starts from. */
 export interface FlowEditorModel {
   readonly address: string;
   readonly version: string | null;
   readonly spec: FlowSpec | null;
   readonly templates: Readonly<Record<Template, FlowSpec>>;
-  readonly environments: readonly string[];
+  readonly tiers: readonly string[];
   readonly intro: string;
   readonly document?: string;
 }
@@ -193,7 +193,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
             version: m.version ?? null,
             spec: m.spec ?? null,
             templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') },
-            environments: m.environments,
+            tiers: m.tiers,
             intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Edit these steps in their document, or start over from a template.',
             ...(m.documentUrl ? { document: m.documentUrl } : {}),
           },

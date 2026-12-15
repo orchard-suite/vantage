@@ -389,19 +389,27 @@ export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', '
 /**
  * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
  * key on an evidence entry, whose value says which one of its kind: a branch
- * or a tag by glob, a deployment by environment. The hub reads each kind
+ * or a tag by glob, a deployment by tier. The hub reads each kind
  * through its own reader, so a new kind is one more name here and one more
  * reader in the hub.
  */
 export const EVIDENCE_KINDS = ['branch', 'release', 'deployment'] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
+/**
+ * A tier of environment a delivery path names (VAN-3171): never a spelling.
+ * Each source that reads deployments maps the names it finds to a tier, and
+ * an organization names its own tiers; the hub starts it with these.
+ */
+export const DEFAULT_TIERS: readonly string[] = ['test', 'staging', 'production'];
+export const TierSchema = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a tier is lower case letters, digits, and dashes');
+
 /** One piece of evidence that can put an item in a state: exactly one kind key, and shared modifiers. */
 export const EvidenceEntrySchema = z
   .object({
     branch: z.string().min(1).max(200).optional().describe('A branch that carries every commit, by glob: main, release/*'),
     release: z.string().min(1).max(200).optional().describe('A release tag that carries every commit, by glob: v*'),
-    deployment: z.string().min(1).max(100).optional().describe('An environment a deployment that carries every commit went to, as the catalog names it: production, test'),
+    deployment: TierSchema.optional().describe("The tier a deployment that carries every commit went to, one the organization holds: production, test. Each catalog binding maps its environments' names to tiers"),
     undeployed: z.literal(true).optional().describe('Applies only to a repository the catalog shows no deployment for, such as a library that ships on its tag'),
   })
   .strict()

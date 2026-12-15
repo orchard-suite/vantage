@@ -29,7 +29,7 @@ const VIEW: ViewOf<'flow'> = {
   self: 'Here, nobody approves their own work unless a check allows it.',
   picture: '<svg class="fl-rail"><text>first</text></svg>',
   rules: [{ html: '<b>Shipped</b> when deployed to production.' }],
-  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, environments: ['production', 'test'], intro: 'Change what moves an item into each step.' },
+  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, tiers: ['production', 'test'], intro: 'Change what moves an item into each step.' },
 };
 
 const wait = (ms: number): Promise<void> => act(() => new Promise<void>((r) => setTimeout(r, ms)));

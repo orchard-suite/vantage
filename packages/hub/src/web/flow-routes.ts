@@ -5,7 +5,6 @@
  * kind, for its leads. Both read the kind as the gate does.
  */
 import { Hono } from 'hono';
-import { evidenceOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { accessibleWorkspaces, ownWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
@@ -25,13 +24,7 @@ import { levelOf, spaceSteps } from '../tracking/steps.ts';
 import { flowHref, flowView, type FlowBase, type FlowVersions, type NewKindView } from './flow-page.ts';
 import { sendPage } from './app-page.ts';
 import { leadNames, leads, leadsOf, requireLead } from '../leads.ts';
-
-/** Environments a person may pick for a deployment: those the catalog's deployments ran in, and those any kind names. */
-export async function knownEnvironments(ctx: AppContext, orgId: string, kinds: readonly KindRow[]): Promise<string[]> {
-  const seen = (await ctx.dbRead.query<{ environment: string }>('select distinct environment from deployments where org_id = $1 order by environment', [orgId])).map((r) => r.environment);
-  const named = kinds.flatMap((k) => k.definition.states.flatMap((s) => (s.evidence ?? []).flatMap((e) => (evidenceOf(e).kind === 'deployment' ? [evidenceOf(e).value.toLowerCase()] : []))));
-  return [...new Set([...seen, ...named])].sort();
-}
+import { orgTiers } from '../tracking/tiers.ts';
 
 /** The newest saved versions of a kind's document, each with who saved it, for an author to put one back. */
 async function versionsOf(ctx: AppContext, documentId: string, head: string): Promise<FlowVersions> {
@@ -100,7 +93,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       spec: specOf(def.states, def.moves, def.roles),
       base: await flowBase(ctx, def, readable),
       counts,
-      environments: await knownEnvironments(ctx, p.orgId, await kindsIn(ctx.db, p.orgId, [ws.id])),
+      tiers: await orgTiers(ctx.dbRead, p.orgId),
       workspaceSelf: selfOf(ws.settings),
       version: doc?.head ?? undefined,
       plan: levelOf('plan', def.steps, spaceSteps(ws.settings)),

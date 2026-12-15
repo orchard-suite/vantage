@@ -5651,6 +5651,8 @@ approvals:
 keeping:
   versions: 50          # versions each document keeps, the newest; a workspace may keep its own count
   purge_grace_days: 30  # days a deleted workspace waits before the purge; it may be restored until then
+delivery:
+  tiers: [test, staging, production]  # the tiers a delivery path names (VAN-3171); one a path names stays
 ```
 
 What one Sprout turn may spend is Sprout's, under `turns` at `sprout`.
@@ -8124,8 +8126,15 @@ document.
   the commit), `{release: v*}` (a release whose tag matches; `**` takes
   any release the repository's own rule names, a landing too, as the
   bases do), `{deployment: production}`
-  (a deployment to that environment, read from the catalog by an `orrery`
-  connector with `deployments` set). `undeployed: true` on a branch or
+  (a deployment to that tier, read from the catalog by an `orrery`
+  connector with `deployments` set). A path names a tier, never an
+  environment's spelling (VAN-3171): the organization's tiers are
+  `delivery.tiers` at `hub/settings` (test, staging, and production to
+  start), and a kind that names any other is refused. Each catalog
+  binding maps the names it reads to tiers once, under
+  `deployments.tiers` (`{prod-east: production, uat: test}`); a name that
+  is a tier needs no entry, and a name that reaches no tier is a warning
+  on the run, its deployments read by no path. `undeployed: true` on a branch or
   release entry applies it only to a repository with no deployments, so
   a library ships on its release. The hub walks an item forward from where
   it stands, through each evidence state whose evidence carries every
