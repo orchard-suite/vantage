@@ -17,7 +17,7 @@ import { body } from './common.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
-import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, setTurn } from '../tracking/liveness.ts';
+import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack, setTurn } from '../tracking/liveness.ts';
 import { leftOf } from '../tracking/left.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { BeatBody } from './runs.ts';
@@ -78,11 +78,12 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));
   });
-  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {
     const p = await session(c);
-    const reason = leftReason(await leftOf(ctx, p, p.run));
-    if (reason) return c.json({ decision: 'block', reason });
+    const left = await leftOf(ctx, p, p.run);
+    const reason = leftReason(left);
+    if (reason && (await sendsBack(ctx, p, p.run, left.mark))) return c.json({ decision: 'block', reason });
     await setTurn(ctx, p, p.run, 'person');
     return c.json({});
   });

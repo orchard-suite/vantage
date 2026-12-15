@@ -112,6 +112,8 @@ describe('a question on an item', () => {
     const request = { root: 'request', base: 'request' } as unknown as KindDef;
     const owner = { kind: 'team' as const, id: 'shop' };
     expect(askedOf(request, { askerId: 'u-ana', owner })).toEqual([{ kind: 'user', id: 'u-ana' }]);
+    // A ruling on a request is its owner's, never the person who asked for the work.
+    expect(askedOf(request, { askerId: 'u-ana', owner }, undefined, 'ruling')).toEqual([owner]);
     expect(askedOf(work, { askerId: 'u-ana', owner })).toEqual([owner]);
     expect(askedOf(work, { askerId: 'u-ana', owner: null })).toEqual([{ kind: 'user', id: 'u-ana' }]);
     expect(askedOf(work, { askerId: null, owner: null }, 'u-ben')).toEqual([{ kind: 'user', id: 'u-ben' }]);

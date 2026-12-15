@@ -2,7 +2,8 @@
  * A session works all it was handed (VAN-3131). When an agent ends its
  * turn, the Stop hook asks the hub what is left of its run's hand-out.
  * While any open piece is the run's own turn, the turn does not end: the
- * hook sends the session back with the next pieces. It ends when what
+ * hook sends the session back with the next pieces, once for each place
+ * they stand. It ends when what
  * is left waits on a person (a question, an approval, a run they decide)
  * or on another run, and the session names those to its person.
  */
@@ -39,7 +40,7 @@ export function leftReason(left: LeftAnswer): string | undefined {
     ...(rest ? [`- and ${rest} more`] : []),
     ...(left.after.length ? ['Then these, which wait on the pieces above:', ...lines(left.after)] : []),
     ...(left.more ? [`The order reaches ${left.more} more items past what was read.`] : []),
-    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act: a ruling against a record, a choice between two top answers, or a step only they can do (an approval, a sign-in). Never ask leave to go on, or where a thing is filed: pick, note it, and go on. Ask in your reply and on the item (vantage_item ask, with asks) for words, file their task under the item (vantage_item task) for an act only they can do, or link it waits-on the run they decide; then name it in your reply. An approval or a review the lifecycle draws is never a task: the item already waits on that person, so name it in your reply as waiting on them, with its link.',
+    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act: a ruling against a record, a choice between two top answers, or a step only they can do (an approval, a sign-in). Never ask leave to go on, or where a thing is filed: pick, note it, and go on. A piece you cannot build from where you run, because its fix belongs to another team or another system, is never a question to a person: link it waits-on the ticket of that team when its space reads their tracker, else note why on the piece, name it in your reply, and stop. Ask in your reply and on the item (vantage_item ask, with asks) for words, file their task under the item (vantage_item task) for an act only they can do, or link it waits-on the run they decide; then name it in your reply. An approval or a review the lifecycle draws is never a task: the item already waits on that person, so name it in your reply as waiting on them, with its link.',
     REPLY_SHOWN,
   ].join('\n');
 }
