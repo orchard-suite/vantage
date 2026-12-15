@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.81.1](https://github.com/orchard-suite/vantage/compare/v6.81.0...v6.81.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** read an item's runs in one statement ([e4dcf1c](https://github.com/orchard-suite/vantage/commit/e4dcf1c917a03795bbb95ed3af59b3603cc09e7e))
+
 ## [6.81.0](https://github.com/orchard-suite/vantage/compare/v6.80.0...v6.81.0) (2026-12-15)
 
 ### Features
