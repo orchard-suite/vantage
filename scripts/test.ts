@@ -4,8 +4,10 @@
  * the files it is given one after another in a single process; this runs
  * several of those at once, balanced by what each file cost the last time,
  * and adds their counts up the way one run would print them. Every run on
- * the machine shares one pool of that many processes (`test-slots.ts`), so
- * runs at once take turns instead of each starting its own set.
+ * the machine shares one pool of test processes, one for each core
+ * (`test-slots.ts`), and a free one goes to the run that holds the fewest,
+ * so a small run starts beside a large one and the cores are never asked
+ * for more than they hold.
  *
  *   bun run test                  the files the change since origin/main reaches (`test-reach.ts`)
  *   bun run test --all            every file
@@ -34,14 +36,14 @@ const named = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--pa
 
 /** Per-file seconds from earlier runs on this machine; never part of the tree. */
 const TIMES = join(homedir(), '.cache', 'vantage', 'test-times.json');
-/** The test processes every run on this machine shares, from every checkout. */
+/** The test processes every run on this machine shares, from every checkout: one for each core. */
 const SLOTS = join(homedir(), '.cache', 'vantage', 'test-slots');
 /** Files from before the limit that still cost more than it, one a line. A file leaves the list when it is rebuilt; the list goes when it is empty. */
 const OWED = join(root, 'scripts', 'test-over-limit.txt');
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
 const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
-const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
+const slots = new Slots(SLOTS, availableParallelism(), { onWait: () => console.error('bun test: other runs hold every test process; these start as theirs end') });
 
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();

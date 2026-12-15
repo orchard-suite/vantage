@@ -10,9 +10,34 @@
  * run touches it while it holds it. A slot whose run is gone, or that has not
  * been touched for a while (its process id now names another program), is
  * taken back.
+ *
+ * A free slot goes to the waiting run that holds the fewest, so a run of one
+ * file starts beside a run of the whole suite and never behind it. A waiting
+ * run says so with a ticket, a file beside the slots that names when it began
+ * to wait and its process id, and touches it each time it looks.
  */
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** A ticket nobody touched this long is left by a run that stopped looking. */
+const TICKET_STALE_MS = 30_000;
+const TICKET = /^wait-(\d+)-(\d+)-[0-9a-f-]+$/;
+
+/** A run that waits for a slot. */
+export interface Waiting {
+  /** The ticket's file name. */
+  readonly ticket: string;
+  /** The run's process id, as its slots name it. */
+  readonly run: string;
+  /** When it began to wait. */
+  readonly since: number;
+}
+
+/** The waiting run the next free slot goes to: the one that holds the fewest slots, then the one that has waited longest. */
+export function nextUp(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting | undefined {
+  const has = (w: Waiting): number => held.get(w.run) ?? 0;
+  return [...waiting].sort((a, b) => has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket))[0];
+}
 
 export interface SlotOptions {
   /** A held slot untouched this long is taken back. Infinity frees a slot only when its run is gone, for a run that blocks while it holds it. */
@@ -29,6 +54,9 @@ export class Slots {
   private readonly pollMs: number;
   private readonly onWait: (() => void) | undefined;
   private readonly beat: ReturnType<typeof setInterval> | undefined;
+  private readonly queue: ((slot: number) => void)[] = [];
+  private ticket: string | undefined;
+  private pumping = false;
   private waited = false;
 
   constructor(
@@ -37,7 +65,7 @@ export class Slots {
     options: SlotOptions = {},
   ) {
     this.staleMs = options.staleMs ?? 60_000;
-    this.pollMs = options.pollMs ?? 250;
+    this.pollMs = options.pollMs ?? 50;
     this.onWait = options.onWait;
     mkdirSync(dir, { recursive: true });
     this.beat = Number.isFinite(this.staleMs) ? setInterval(() => this.touch(), this.staleMs / 4) : undefined;
@@ -55,15 +83,77 @@ export class Slots {
   }
 
   /** Waits for a free slot and holds it. */
-  async take(): Promise<number> {
-    for (;;) {
-      for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
-      if (!this.waited) {
-        this.waited = true;
-        this.onWait?.();
+  take(): Promise<number> {
+    return new Promise((resolve) => {
+      this.queue.push(resolve);
+      void this.pump();
+    });
+  }
+
+  /** Hands this run's waiting takes a slot each, in the order they asked, as the pool gives this run its turns. */
+  private async pump(): Promise<void> {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (this.queue.length > 0) {
+        const slot = this.turn();
+        if (slot !== undefined) {
+          this.queue.shift()?.(slot);
+          continue;
+        }
+        if (!this.waited) {
+          this.waited = true;
+          this.onWait?.();
+        }
+        await Bun.sleep(this.pollMs);
       }
-      await Bun.sleep(this.pollMs);
+    } finally {
+      this.pumping = false;
+      this.leave();
     }
+  }
+
+  /** Claims a free slot when it is this run's turn. */
+  private turn(): number | undefined {
+    this.ticket ??= `wait-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
+    const mine = join(this.dir, this.ticket);
+    const now = new Date();
+    try {
+      utimesSync(mine, now, now);
+    } catch {
+      writeFileSync(mine, '');
+    }
+    const held = new Map<string, number>();
+    for (let i = 0; i < this.size; i++) {
+      const run = this.holder(this.path(i));
+      if (run !== undefined) held.set(run, (held.get(run) ?? 0) + 1);
+    }
+    if (nextUp(this.waiting(), held)?.ticket !== this.ticket) return undefined;
+    for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
+    return undefined;
+  }
+
+  /** Every run that waits now. A ticket whose run is gone, or stopped looking, is thrown away. */
+  private waiting(): Waiting[] {
+    const out: Waiting[] = [];
+    for (const ticket of readdirSync(this.dir)) {
+      const [, since, run] = TICKET.exec(ticket) ?? [];
+      if (since === undefined || run === undefined) continue;
+      const path = join(this.dir, ticket);
+      try {
+        if (alive(Number(run)) && Date.now() - statSync(path).mtimeMs <= TICKET_STALE_MS) out.push({ ticket, run, since: Number(since) });
+        else rmSync(path, { force: true });
+      } catch {
+        // Its run took it away between the listing and the look.
+      }
+    }
+    return out;
+  }
+
+  /** Stops waiting: this run's ticket goes. */
+  private leave(): void {
+    if (this.ticket !== undefined) rmSync(join(this.dir, this.ticket), { force: true });
+    this.ticket = undefined;
   }
 
   give(slot: number): void {
@@ -76,6 +166,7 @@ export class Slots {
   close(): void {
     clearInterval(this.beat);
     for (const slot of [...this.held]) this.give(slot);
+    this.leave();
   }
 
   private claim(slot: number): boolean {

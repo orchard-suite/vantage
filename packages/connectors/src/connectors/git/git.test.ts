@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { BatchSchema } from '../../batch.ts';
 import { keptStore } from '../../kept.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { gitConnector, GitConfigSchema, RELEASE_TAGS, repositoryHost, watches } from './git.ts';
 
 const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, author: { name: 'Ada Example', email: 'ada@example.com', date }, committer: { date } }, files });
@@ -21,7 +21,7 @@ describe('git connector', () => {
   test('reads the default branch oldest first, with each commit\'s files and cut diffs, as a valid batch', async () => {
     const f = api();
     const config = GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { T: 'ghs' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { T: 'ghs' })));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const changes = batch!.changes![0]!;
     expect([changes.repository, changes.branch, changes.counted, changes.head]).toEqual(['github.com/acme/shop', 'main', true, 'ccc3333']);
@@ -39,7 +39,7 @@ describe('git connector', () => {
     const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] }, { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
       { match: 'repos/acme/shop/commits?sha=release', json: [{ sha: 'aaa1111' }] },
       { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', []) }]);
-    const [batch] = await drain(gitConnector.discover(testContext(GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'release' }), f.fetch)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'release' }), f.fetch)));
     expect([batch!.changes![0]!.branch, batch!.changes![0]!.counted]).toEqual(['release', undefined]);
     expect(batch!.changes![0]!.commits[0]!.author).toEqual({ name: 'Ada Example', email: 'ada@example.com' });
   });
@@ -47,9 +47,9 @@ describe('git connector', () => {
   test('reads a commit once: the next run takes it from what it kept, and paths narrow the files', async () => {
     const kept = keptStore();
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', paths: ['src/'] });
-    await drain(gitConnector.discover({ ...testContext(config, api().fetch), kept }));
+    await drain(gitConnector.discover({ ...fixtureContext(config, api().fetch), kept }));
     const again = api();
-    const [batch] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(config, again.fetch), kept: keptStore(kept.entries()) }));
     expect(again.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop', 'https://api.github.com/repos/acme/shop/commits?sha=main&per_page=100&page=1', 'https://api.github.com/repos/acme/shop/tags?per_page=100&page=1']);
     expect(batch!.changes![0]!.commits.map((c) => c.files.length)).toEqual([1, 0, 1]);
   });
@@ -64,7 +64,7 @@ describe('git connector', () => {
       { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', [{ filename: 'src/orders/api.ts' }]) },
     ]);
     const config = GitConfigSchema.parse({ app: { id: 'Iv23app', privateKey: 'KEY' }, repositories: ['acme/shop'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { KEY: pem })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { KEY: pem })));
     expect(batch!.changes![0]!.head).toBe('aaa1111');
     const [lookup, mint, ...reads] = f.calls;
     expect(lookup!.url).toBe('https://api.github.com/repos/acme/shop/installation');
@@ -86,7 +86,7 @@ describe('git connector', () => {
     const refusing = async (input: Parameters<typeof f.fetch>[0], init?: Parameters<typeof f.fetch>[1]) =>
       String(input).includes('access_tokens') && String(init?.body).includes('pull_requests') ? (f.calls.push({ url: String(input), method: 'POST', headers: {}, body: String(init?.body), init }), new Response('{"message":"The permissions requested are not granted to this installation."}', { status: 422 })) : f.fetch(input, init);
     const config = GitConfigSchema.parse({ app: { id: 'Iv23app', privateKey: 'KEY', installation: 41 }, repositories: ['acme/shop', 'acme/cart'] });
-    const ctx = testContext(config, refusing, { KEY: pem });
+    const ctx = fixtureContext(config, refusing, { KEY: pem });
     const batches = await drain(gitConnector.discover(ctx));
     expect(batches.map((b) => b.changes![0]!.repository)).toEqual(['github.com/acme/shop', 'github.com/acme/cart']);
     const asked = f.calls.filter((c) => c.url.includes('access_tokens')).map((c) => JSON.parse(c.body!).permissions);
@@ -114,7 +114,7 @@ describe('git connector', () => {
     const config = gitConnector.checkCommits!(GitConfigSchema.parse({ repositories: ['acme/shop'] }), ['github.com/acme/shop@ddd4444', 'github.com/acme/shop@eee5555', 'github.com/acme/shop@fff6666', 'github.com/acme/other@aaa1111']);
     expect(gitConnector.readsRepository!(config, 'github.com/acme/shop')).toBe(true);
     expect(gitConnector.readsRepository!(config, 'gitlab.com/acme/shop')).toBe(false);
-    const [batch] = await drain(gitConnector.discover(testContext(config, both)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, both)));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     expect(batch!.changes![0]!.checked).toEqual([
       { sha: 'ddd4444', full: on, at: '2025-06-01T10:00:00.000Z', branches: [{ name: 'main', at: '2025-06-01T10:00:00.000Z' }] },
@@ -140,13 +140,13 @@ describe('git connector', () => {
 
   test('a glob in paths narrows the files a run keeps', async () => {
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', paths: ['*.md'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, api().fetch)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, api().fetch)));
     expect(batch!.changes![0]!.commits.map((c) => c.files.map((x) => x.path))).toEqual([[], ['README.md'], []]);
   });
 
   test('reads the Work trailers of each commit as the items it names', async () => {
     const config = GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, api().fetch, { T: 'ghs' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, api().fetch, { T: 'ghs' })));
     expect(batch!.changes![0]!.commits.map((c) => c.work)).toEqual([undefined, undefined, ['SW-12', 'PLAN-3']]);
   });
 
@@ -154,7 +154,7 @@ describe('git connector', () => {
     const config = GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'], branch: 'main' });
     const old = keptStore({ 'acme/shop@aaa1111': { sha: 'aaa1111', files: [] }, 'acme/shop@bbb2222': { sha: 'bbb2222', files: [] }, 'acme/shop@ccc3333': { sha: 'ccc3333', files: [] } });
     const f = api();
-    const [batch] = await drain(gitConnector.discover({ ...testContext(config, f.fetch, { T: 'ghs' }), kept: old }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(config, f.fetch, { T: 'ghs' }), kept: old }));
     expect(f.calls.filter((c) => c.url.includes('/commits/') && !c.url.includes('/pulls')).length).toBe(3);
     expect(batch!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
@@ -185,13 +185,13 @@ describe('git connector', () => {
     };
     const kept = keptStore();
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' });
-    const [batch] = await drain(gitConnector.discover({ ...testContext(config, both), kept }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(config, both), kept }));
     const commits = batch!.changes![0]!.commits;
     expect(commits[2]!.release).toEqual({ tag: 'v1.0.0', at: '2026-11-03T10:00:00.000Z' });
     expect(commits[0]!.release).toBeUndefined();
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const again = fixtureFetch('', [{ match: /repos\/acme\/shop$/, json: { default_branch: 'main' } }, { match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }] }, { match: 'commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] }]);
-    const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
+    const [second] = await drain(gitConnector.discover({ ...fixtureContext(config, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[2]!.release?.tag).toBe('v1.0.0');
     expect(again.calls.some((c) => c.url.includes('compare'))).toBe(false);
   });
@@ -209,11 +209,11 @@ describe('git connector', () => {
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' });
     const kept = keptStore();
     // Before any tag: the commit is kept with no release.
-    const [first] = await drain(gitConnector.discover({ ...testContext(config, forge(false).fetch), kept }));
+    const [first] = await drain(gitConnector.discover({ ...fixtureContext(config, forge(false).fetch), kept }));
     expect(first!.changes![0]!.commits[2]!.release).toBeUndefined();
     // The component tags exist now; the kept commit is asked about again, and the first of them that carries it ships it.
     const cut = forge(true);
-    const [second] = await drain(gitConnector.discover({ ...testContext(config, cut.fetch), kept: keptStore(kept.entries()) }));
+    const [second] = await drain(gitConnector.discover({ ...fixtureContext(config, cut.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[2]!.release).toEqual({ tag: 'api-v3.16.0', at: '2026-11-03T10:00:00.000Z' });
     expect(second!.changes![0]!.commits[0]!.release).toBeUndefined();
     expect(cut.own.calls.some((c) => c.url.includes('nightly-build'))).toBe(false);
@@ -228,11 +228,11 @@ describe('git connector', () => {
     };
     // The hub has PLAN and not SW: the commit's SW-12 is a citation, not an item.
     const only = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', delivery: { kinds: ['PLAN'] } });
-    const [batch] = await drain(gitConnector.discover({ ...testContext(only, both), kept: keptStore() }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(only, both), kept: keptStore() }));
     expect(batch!.changes![0]!.commits[2]!.work).toEqual(['PLAN-3']);
     const none = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', delivery: { kinds: ['RISK'] } });
     const quiet = api();
-    const [nothing] = await drain(gitConnector.discover({ ...testContext(none, quiet.fetch), kept: keptStore() }));
+    const [nothing] = await drain(gitConnector.discover({ ...fixtureContext(none, quiet.fetch), kept: keptStore() }));
     expect(nothing!.changes![0]!.commits.every((c) => c.work === undefined)).toBe(true);
     expect(quiet.calls.some((c) => c.url.includes('/compare/'))).toBe(false);
   });
@@ -240,14 +240,14 @@ describe('git connector', () => {
   test('3057: releases false reads no tags', async () => {
     const f = api();
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', releases: false });
-    await drain(gitConnector.discover(testContext(config, f.fetch)));
+    await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(f.calls.some((c) => c.url.includes('/tags'))).toBe(false);
   });
 
   test('3057: a repository that releases by landing reads no tags, and each commit that names an item is its own release, named after the branch, cut when it landed', async () => {
     const f = api();
     const config = GitConfigSchema.parse({ repositories: [{ repository: 'acme/shop', releases: 'landing' }], branch: 'main' });
-    const [batch] = await drain(gitConnector.discover({ ...testContext(config, f.fetch), kept: keptStore() }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(config, f.fetch), kept: keptStore() }));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const commits = batch!.changes![0]!.commits;
     expect(commits[2]!.release).toEqual({ tag: 'main', at: '2026-11-03T10:00:00.000Z' });
@@ -265,11 +265,11 @@ describe('git connector', () => {
       return r.status === 404 ? api().fetch(input, init) : r;
     };
     const shop = GitConfigSchema.parse({ ...config, repositories: ['acme/shop'], branch: 'main' });
-    const [batch] = await drain(gitConnector.discover({ ...testContext(shop, both), kept: keptStore() }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(shop, both), kept: keptStore() }));
     expect(batch!.changes![0]!.checked![0]!.release).toEqual({ tag: 'main', at: '2026-11-01T10:00:00.000Z' });
     const tags = GitConfigSchema.parse({ repositories: [{ repository: 'acme/shop', releases: false }], branch: 'main', releases: 'landing' });
     const quiet = api();
-    const [none] = await drain(gitConnector.discover({ ...testContext(tags, quiet.fetch), kept: keptStore() }));
+    const [none] = await drain(gitConnector.discover({ ...fixtureContext(tags, quiet.fetch), kept: keptStore() }));
     expect(none!.changes![0]!.commits.every((c) => c.release === undefined)).toBe(true);
   });
 

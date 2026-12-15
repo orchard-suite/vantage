@@ -29,9 +29,8 @@
  *
  * One judge runs on a machine at a time. A second waits for the first to
  * end, so two runs never share the machine's processors and its model
- * limits, and no score is judged under another run's load. The lock is the
- * test pool's slot with one place (`test-slots.ts`); a judge that dies frees
- * it.
+ * limits, and no score is judged under another run's load. The lock is a
+ * pool of one place (`test-slots.ts`); a judge that dies frees it.
  */
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';

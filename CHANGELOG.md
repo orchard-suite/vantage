@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.56.1](https://github.com/orchard-suite/vantage/compare/v6.56.0...v6.56.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** share one fair test pool per core ([ea4fd5e](https://github.com/orchard-suite/vantage/commit/ea4fd5e5625194ac87953d0ef068a0736e97b5fb))
+
+## [6.56.0](https://github.com/orchard-suite/vantage/compare/v6.55.1...v6.56.0) (2026-12-15)
+
+### Features
+
+* **vantage:** let a test wire the world it starts from ([44f2cc9](https://github.com/orchard-suite/vantage/commit/44f2cc99cf4af27f085815ff0c02f45d7f6ff6c2))
+
+### Bug Fixes
+
+* **vantage:** count list fixture times from one instant ([808c467](https://github.com/orchard-suite/vantage/commit/808c4670104c8082e54e846db1d75f8ecf83db2d))
+* **vantage:** let test runs share the machine freely ([59b1c02](https://github.com/orchard-suite/vantage/commit/59b1c02e8b3a81fadfb4dc94d1df32b311d5b5a8))
+
 ## [6.55.1](https://github.com/orchard-suite/vantage/compare/v6.55.0...v6.55.1) (2026-12-15)
 
 ### Bug Fixes
