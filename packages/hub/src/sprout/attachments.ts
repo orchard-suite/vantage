@@ -48,8 +48,8 @@ export function servedAs(id: string): { readonly type: string; readonly kind: At
   return ID.test(id) ? SERVED[id.slice(id.lastIndexOf('.') + 1)] : undefined;
 }
 
-/** Keeps one file a person sends: refused with a reason when the model cannot read it, it is too large, or it is not what its type says. */
-export async function keepAttachment(blob: BlobStore, conversationId: string, name: string, type: string, bytes: Uint8Array): Promise<SproutAttachment> {
+/** A file a person gives, checked: refused with a reason when the model cannot read it, it is too large, or it is not what its type says; else its id (its bytes' hash and extension) and how it is served. */
+export function checkedFile(name: string, type: string, bytes: Uint8Array): { readonly id: string; readonly mimeType: string; readonly served: string; readonly kind: AttachmentKind } {
   const kind = attachmentKind(name, type);
   if (!kind) throw new HttpError(415, `Sprout reads pictures (PNG, JPEG, GIF, WebP), PDFs, and text files; ${name} is none of these`);
   if (bytes.length === 0) throw new HttpError(400, `${name} is empty`);
@@ -58,11 +58,15 @@ export async function keepAttachment(blob: BlobStore, conversationId: string, na
   const ext = EXTENSION[mimeType] ?? 'txt';
   if (kind === 'text' && !isUtf8(bytes)) throw new HttpError(415, `${name} is not text`);
   if (MAGIC[ext] && !MAGIC[ext].some((m) => m.every((b, i) => bytes[i] === b))) throw new HttpError(415, `${name} is not the ${kind === 'pdf' ? 'PDF' : 'picture'} its type says`);
-  const hash = createHash('sha256').update(bytes).digest('hex');
-  const id = `${hash}.${ext}`;
+  return { id: `${createHash('sha256').update(bytes).digest('hex')}.${ext}`, mimeType, served: SERVED[ext]!.type, kind };
+}
+
+/** Keeps one file a person sends, once it passes checkedFile. */
+export async function keepAttachment(blob: BlobStore, conversationId: string, name: string, type: string, bytes: Uint8Array): Promise<SproutAttachment> {
+  const f = checkedFile(name, type, bytes);
   // The same bytes keep one copy; a file already there is not written again.
-  if ((await blob.size(keyOf(conversationId, id))) === undefined) await blob.put(keyOf(conversationId, id), bytes, SERVED[ext]!.type);
-  return { id, name: name.slice(0, 200) || 'file', mimeType, size: bytes.length };
+  if ((await blob.size(keyOf(conversationId, f.id))) === undefined) await blob.put(keyOf(conversationId, f.id), bytes, f.served);
+  return { id: f.id, name: name.slice(0, 200) || 'file', mimeType: f.mimeType, size: bytes.length };
 }
 
 /** A file of the conversation, with how it is served; nothing for an id it does not hold. */

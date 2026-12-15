@@ -1,7 +1,8 @@
 /**
  * Revision rows: one per request to the organization's model, kept as the
- * record of who spent what (usage.ts adds it up). A revision carries out a
- * document's open comments; a generation draws a new diagram from words.
+ * record of who spent what (usage.ts adds it up). A generation draws a new
+ * diagram from words; rows of kind revise are the history of a feature that
+ * is gone (VAN-5068), still counted in what was spent.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -42,31 +43,8 @@ export interface RevisionRow {
   readonly updated_at: Date;
 }
 
-/** Minutes after which a queued or running revision is taken as dead: well past two model calls and a queue wait. */
+/** Minutes after which a queued or running generation is taken as dead: well past two model calls and a queue wait. */
 const STALE_MINUTES = 15;
-
-export interface NewRevision {
-  readonly orgId: string;
-  readonly documentId: string;
-  readonly baseVersionId: string;
-  readonly requestedBy: string;
-  readonly commentIds: readonly string[];
-  readonly model: string;
-}
-
-/** Records a queued revision; a document runs one at a time, so a second while one is queued or running is a 409. */
-export async function createRevision(db: Db, r: NewRevision): Promise<RevisionRow> {
-  const id = randomId();
-  // A revision whose worker died never moves on; past the longest a run can take it no longer holds the document.
-  await db.query(`update revisions set state = 'failed', error = 'the revision stopped without an answer', updated_at = now() where document_id = $1 and state in ('queued', 'running') and updated_at < now() - interval '${STALE_MINUTES} minutes'`, [r.documentId]);
-  const rows = await db.query<RevisionRow>(
-    `insert into revisions (id, org_id, document_id, base_version_id, requested_by, comment_ids, model, state) values ($1, $2, $3, $4, $5, $6, $7, 'queued')
-       on conflict (document_id) where state in ('queued', 'running') do nothing returning *`,
-    [id, r.orgId, r.documentId, r.baseVersionId, r.requestedBy, r.commentIds, r.model],
-  );
-  if (!rows[0]) throw new HttpError(409, 'a revision of this document is already running; wait for it to finish');
-  return rows[0];
-}
 
 export interface NewGeneration {
   readonly orgId: string;
@@ -90,11 +68,6 @@ export async function createGeneration(db: Db, g: NewGeneration): Promise<Revisi
 
 export async function revisionById(db: Db, id: string): Promise<RevisionRow | undefined> {
   return maybe<RevisionRow>(db, 'select * from revisions where id = $1', [id]);
-}
-
-/** The newest revisions of a document, newest first. */
-export async function listRevisions(db: Db, documentId: string, limit = 10): Promise<RevisionRow[]> {
-  return db.query<RevisionRow>('select * from revisions where document_id = $1 order by created_at desc limit $2', [documentId, limit]);
 }
 
 /** Moves a revision on from one of the states it may leave; false when it was already elsewhere. */
@@ -130,24 +103,4 @@ export async function addUsage(db: Db, id: string, usage: Usage, costUsd: number
     'update revisions set input_tokens = input_tokens + $2, output_tokens = output_tokens + $3, cache_read_tokens = cache_read_tokens + $4, cache_write_tokens = cache_write_tokens + $5, cost_usd = cost_usd + $6, updated_at = now() where id = $1',
     [id, usage.input, usage.output, usage.cacheRead, usage.cacheWrite, costUsd.toFixed(6)],
   );
-}
-
-export function publicRevision(r: RevisionRow): Record<string, unknown> {
-  return {
-    id: r.id,
-    kind: r.kind,
-    state: r.state,
-    model: r.model,
-    base: r.base_version_id,
-    comments: r.comment_ids,
-    summary: r.summary,
-    addressed: r.addressed,
-    error: r.error,
-    tokens: { input: r.input_tokens, output: r.output_tokens, cacheRead: r.cache_read_tokens, cacheWrite: r.cache_write_tokens },
-    costUsd: Number(r.cost_usd),
-    version: r.version_id,
-    requestedBy: r.requested_by,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
 }

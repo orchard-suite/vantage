@@ -118,7 +118,7 @@ function deploymentRules(p: DeploymentRules, now: number): [string, string][] {
     ['Team spaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let'],
     ['Approving work', APPROVAL_RULE],
     ['Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub'],
-    ['AI revisions from comments', p.AI_BASE_URL ? `On, with ${p.AI_MODEL ?? 'the default model'}` : 'Off on this hub'],
+    ['AI diagrams from words', p.AI_BASE_URL ? `On, with ${p.AI_MODEL ?? 'the default model'}` : 'Off on this hub'],
     ['Time zone', `${p.TIME_ZONE}: days, months, and schedules count in it`],
     ['Nightly review', reviewRule(p, now)],
     ['Who signs in', p.SIGN_IN_GROUPS.length ? p.SIGN_IN_GROUPS.join(', ') : 'Anyone the identity provider signs in'],

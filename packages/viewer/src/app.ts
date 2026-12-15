@@ -75,7 +75,7 @@ export class App {
   private svg: SVGSVGElement | undefined;
   private readonly walk: Walk;
   private readonly reader: Reader;
-  private readonly slides: SlideShow;
+  readonly slides: SlideShow;
   private readonly overview: Overview;
   /** The stage area; overlays such as the visual diff mount here. */
   readonly main: HTMLElement;

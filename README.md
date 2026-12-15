@@ -312,7 +312,7 @@ cited as `VAN-NNNN`.
 | `packages/host` | The host contract (ORC-0077): the frames the hub and anything that runs an agent conversation speak, the suite every host passes (`vantage host check`), and the smallest host that keeps it; `docs/host-contract.md` is the contract in words |
 | `packages/cli` | The `vantage` command |
 | `examples/` | Three made-up example sets that cover every view kind and story primitive |
-| `packages/hub` | The self-hosted hub: Postgres, OIDC or proxy auth, workspaces, versions, worker, web viewer, REST, remote MCP, guest links, comments on boxes with @mentions, reactions for review sessions, YAML editing in the browser with a live picture, revisions from comments and diagrams from a description on the organization's model API, live presence and follow, voice walkthroughs, audit |
+| `packages/hub` | The self-hosted hub: Postgres, OIDC or proxy auth, workspaces, versions, worker, web viewer, REST, remote MCP, guest links, comments on boxes with @mentions, reactions for review sessions, YAML editing in the browser with a live picture, comments on any part of a page sent to Sprout in one batch, diagrams from a description on the organization's model API, live presence and follow, voice walkthroughs, audit |
 | `deploy/`, `Dockerfile` | The image and the Helm chart; see `docs/deploy.md` |
 | `skills/`, `.claude-plugin/`, `.mcp.json` | The Claude Code plugin: skills and MCP wiring. `.mcp.json` runs the local bridge from a checkout; `.claude-plugin/mcp.remote.json` and `scripts/mcp-headers.sh` are the remote wiring the released zip carries |
 

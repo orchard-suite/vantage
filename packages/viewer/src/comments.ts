@@ -2,10 +2,7 @@
  * The Comments panel: the open comments on the view, each with the boxes
  * it points at, the ones on the selected box first; a composer that
  * points a new comment at the selected box or at boxes picked on the
- * diagram; and the resolved ones folded away. When the hub revises from
- * comments, each open comment has a tick for whether the next revision
- * carries it out, and the revise section sits under the list. Typing `@`
- * in the composer mentions a person; reactions on the selected box and the
+ * diagram; and the resolved ones folded away. Typing `@` in the composer mentions a person; reactions on the selected box and the
  * view's most flagged boxes sit under the composer.
  */
 import type { ViewerContext } from './bundle.ts';
@@ -22,8 +19,6 @@ export interface CommentsHost {
   /** The people a comment may mention. */
   readonly people: () => Promise<readonly HubPerson[]>;
   readonly reactions: Reactions;
-  /** Fires when the ticked comments change, so the revise section can count them. */
-  readonly ticked: () => void;
 }
 
 export class CommentsPanel {
@@ -34,27 +29,12 @@ export class CommentsPanel {
   private readonly drafts = new Map<string, string>();
   /** People picked from the `@` list per view, name to id, so a redraw keeps who a draft mentions. */
   private readonly picked = new Map<string, Map<string, string>>();
-  /** Open comments the reader unticked; the rest of the view's open comments go into a revision. */
-  private readonly unticked = new Set<string>();
-  /** Shown under the list when the hub revises from comments. */
-  private revise: HTMLElement | undefined;
 
   constructor(private readonly host: CommentsHost) {}
 
   setComments(comments: readonly HubComment[]): void {
     this.comments = comments;
     if (this.ctx) this.render(this.ctx);
-  }
-
-  /** Puts the revise section under the list and the ticks beside each open comment. */
-  attachRevise(el: HTMLElement): void {
-    this.revise = el;
-    if (this.ctx) this.render(this.ctx);
-  }
-
-  /** The open comments on the view the next revision carries out. */
-  ticked(): string[] {
-    return this.open().filter((c) => !this.unticked.has(c.id)).map((c) => c.id);
   }
 
   render(ctx: ViewerContext): void {
@@ -76,7 +56,6 @@ export class CommentsPanel {
       for (const c of done) fold.appendChild(this.comment(c));
       this.el.appendChild(fold);
     }
-    if (this.revise) this.el.appendChild(this.revise);
   }
 
   private open(): HubComment[] {
@@ -141,19 +120,6 @@ export class CommentsPanel {
     const avatar = h('span', 'v-avatar', who.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').slice(0, 2).map((w) => w[0]).join('') || '?');
     avatar.setAttribute('aria-hidden', 'true');
     const meta = h('div', 'meta');
-    if (this.revise && !resolved) {
-      const tick = h('input');
-      tick.type = 'checkbox';
-      tick.checked = !this.unticked.has(c.id);
-      tick.setAttribute('aria-label', 'Carry this comment out in the next revision');
-      tick.title = 'Carry this comment out in the next revision';
-      tick.addEventListener('change', () => {
-        if (tick.checked) this.unticked.delete(c.id);
-        else this.unticked.add(c.id);
-        this.host.ticked();
-      });
-      meta.appendChild(tick);
-    }
     meta.appendChild(h('span', 'who', who));
     meta.appendChild(h('span', undefined, ago(c.createdAt)));
     meta.appendChild(button(resolved ? 'Reopen' : 'Resolve', () => void this.host.resolve(c.id, !resolved), resolved ? 'Reopen this comment' : 'Mark this comment resolved', 'v-link'));

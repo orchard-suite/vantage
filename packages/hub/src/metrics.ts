@@ -29,11 +29,9 @@ export interface HubMetrics {
   readonly firstPicture: Histogram;
   /** One per organization a new release has redrawn, in seconds from its first document to its last, by `release`. */
   readonly releaseRedraw: Histogram;
-  /** One per revision that ends, by `outcome` (ready, failed, accepted, rejected). */
-  readonly revisions: Counter;
   /** One per diagram drawn from a description that ends, by `outcome` (ready, failed). */
   readonly generations: Counter;
-  /** Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by `model` and `direction` (input, output, cache_read, cache_write). */
+  /** Tokens generations, Sprout's turns, and small asks spent on the organization's model API, by `model` and `direction` (input, output, cache_read, cache_write). */
   readonly aiTokens: Counter;
   /** One per Sprout turn that ends, by `outcome` (done, stopped, failed) and `model`. */
   readonly sproutTurns: Counter;
@@ -171,9 +169,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     renderPass: meter.createHistogram('vantage.render.pass.duration', { unit: 's', description: 'How long one render pass took until its picture was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     firstPicture: meter.createHistogram('vantage.render.first_picture.duration', { unit: 's', description: 'From a save until the first picture of the new version was stored.', advice: { explicitBucketBoundaries: RENDER_SECONDS } }),
     releaseRedraw: meter.createHistogram('vantage.release.redraw.duration', { unit: 's', description: 'How long a new release took to redraw every document an older one drew.', advice: { explicitBucketBoundaries: [10, 30, 60, 120, 300, 600, 1800, 3600] } }),
-    revisions: meter.createCounter('vantage.revisions', { description: 'Revisions from comments that ended, by initiative.' }),
     generations: meter.createCounter('vantage.generations', { description: 'Diagrams drawn from a description that ended, by initiative.' }),
-    aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by model and direction." }),
+    aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens generations, Sprout's turns, and small asks spent on the organization's model API, by model and direction." }),
     sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by initiative and model.' }),
     aiAsks: meter.createCounter('vantage.ai.asks', { description: 'Small asks on a page (reword, title, summary) that ended, by ask and initiative.' }),
     sproutSkillReads: meter.createCounter('vantage.sprout.skill_reads', { description: "Reads of the estate's skill marketplace, by `outcome`: read or failed." }),

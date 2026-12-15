@@ -8,10 +8,15 @@
  *   instruction layers (layers-text.ts).
  * - `skills`, `skills/<plugin>/<name>`: the skill catalog and each skill
  *   (skills/text.ts).
+ * - `comments`, `comments/<batch>`: the person's own comments on pages, and
+ *   each batch they sent Sprout with what came of each comment
+ *   (page-comments/text.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { ChangeResult } from '../text/change.ts';
+import { COMMENTS_ROOT } from '../page-comments/contract.ts';
+import { commentsThing, writeComments } from '../page-comments/text.ts';
 import { INSTRUCTIONS, instructionsThing, writeInstructions } from './layers-text.ts';
 import { SPROUT, sproutSettingsThing, writeSproutSettings } from './settings.ts';
 import { SKILLS, skillsThing, writeSkill } from './skills/text.ts';
@@ -26,6 +31,7 @@ export async function sproutThing(ctx: AppContext, p: Principal, path: string): 
   const { root, rest } = split(path);
   if (root === INSTRUCTIONS) return instructionsThing(ctx, p, rest);
   if (root === SKILLS) return skillsThing(ctx, p, rest);
+  if (root === COMMENTS_ROOT) return commentsThing(ctx, p, rest);
   return sproutSettingsThing(ctx, p);
 }
 
@@ -33,5 +39,6 @@ export async function writeSproutThing(ctx: AppContext, p: Principal, path: stri
   const { root, rest } = split(path);
   if (root === INSTRUCTIONS) return writeInstructions(ctx, p, rest, text);
   if (root === SKILLS) return writeSkill(ctx, p, rest, text);
+  if (root === COMMENTS_ROOT) return writeComments(ctx, p, rest, text);
   return writeSproutSettings(ctx, p, text);
 }

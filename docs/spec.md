@@ -25,7 +25,7 @@ that were made for the operator to confirm or overturn.
 | Push shape | Vantage batch, a superset of Backstage catalog entities | Existing providers feed it; our extensions ride along |
 | Hub location | This repository, `packages/hub`, `packages/connectors`, `packages/publish` | Engine and hub release together; one check gate |
 | Deployment | One image, two deployments (web, worker) and an optional connector pool, one Postgres, one blob store | Stateless web pods scale by replica count; workers absorb bursts |
-| Agents | Bring your own, over MCP on HTTP with OAuth; in the browser, revisions from comments and diagrams drawn from a description, on a model API the organization configures | The hub never provides a model; it calls one only with the organization's key and counts each person's use |
+| Agents | Bring your own, over MCP on HTTP with OAuth; in the browser, comments on any part of a page sent to Sprout in one batch and diagrams drawn from a description, on a model API the organization configures | The hub never provides a model; it calls one only with the organization's key and counts each person's use |
 | Editing | YAML (in the browser's code editor or any agent) plus steering, never coordinates; pins for imports | Layout survives change; imports keep fidelity |
 | Open source | The repository is public and estate-neutral; interfaces (push shape, connector, target) are its public surface | Any estate runs the same hub |
 | Name | Vantage, to be checked before any external link carries it | Common product name |
@@ -2048,7 +2048,7 @@ export interface IndexTarget {
   document whole, pages included, as the version would hold it after any
   merge, and saves nothing when it has errors. The answer is 422 with each
   error's code, message, path, and line. Warnings save. Create, save,
-  source save, edits, steer, page saves, restore, revision accept, drawing
+  source save, edits, steer, page saves, restore, drawing
   import, and the MCP save tools all write through it; a zip import names
   each refused file and imports the rest. `POST
   /workspaces/:workspace/check` runs the same check without saving and can
@@ -2209,19 +2209,24 @@ export interface IndexTarget {
   person per box, toggled. The hub viewer draws the counts as a small badge
   on the box with who on hover; exported pictures never carry them. "Looks
   wrong" takes an optional sentence and files a comment on the box, so it
-  enters the comment and revise flow. The Comments panel sums up the view's
+  enters the comment flow. The Comments panel sums up the view's
   most flagged boxes. A box a later save drops keeps its reactions, marked
   orphaned. Reactions go to open viewers on the document's live channel.
   REST under `.../reactions` (list, add, remove) and `vantage_reactions`.
-- Revisions from comments: with `AI_BASE_URL`, `AI_API_KEY`, and
-  `AI_MODEL` set, an author ticks open comments on a view, picks a model
-  the key may use, and sends them in one go. A worker job asks the model
-  for edit operations through a forced tool call (Anthropic Messages for
-  Claude models, OpenAI Responses for the rest), applies them to the base
-  version as `vantage_edit` does, and asks once more when they do not apply
-  or add errors. The proposal shows as a visual diff; accept saves it as a
-  version, merged when the head moved, and resolves the comments it carried
-  out; reject saves nothing. One revision runs per document at a time.
+- Comments on a page, sent in one batch (VAN-5068): on any page of the
+  hub a reader selects words, a box, a group, or a line in a diagram, or
+  a part of a slide, and presses Comment (C) beside Ask Sprout. A comment holds its
+  words and up to four pictures, and is saved at once in the reader's own
+  state (`page_comments`), which no one else reads. The page lights each
+  passage and numbers it; the header line counts the comments not sent and
+  opens a tray to edit, remove, add a note, pick the conversation, and
+  Send. Send hands every comment on the page to Sprout as one message with
+  its pictures (`POST /sprout/conversations/:id/send`, type `comments`),
+  numbered, so one turn handles them all. Sprout writes each comment's
+  result (open, changed, answered, needs-you) and answer at
+  `comments/<batch>`, and the page shows them for 14 days. Leaving a page
+  with comments added on the visit asks Send, Keep for later, or Stay;
+  nothing is thrown away. REST under `/me/comments`.
 - Diagrams from words: with the same model API, the New page offers
   Describe it: the system in words, optional pasted notes, a model, and
   Generate (`POST /generations`). A worker job asks the model for a whole
@@ -2837,18 +2842,18 @@ export interface IndexTarget {
   Nothing is saved until the person saves the page. Each call is checked
   against the person's limits first and metered to them (`ai_asks`), and
   counts as an `ask` in use and spend.
-- Spend on the shared key: every revision, generation, Sprout turn, and
+- Spend on the shared key: every generation, Sprout turn, and
   small ask records who asked, the model, its kind, its tokens (fresh input,
   output, cached input read, cached input written), and what they cost
   in US dollars, and the rows outlive
   their documents and conversations. A Sprout turn's cost is the one
-  Claude Code reports; a revision's and a generation's is its tokens at
+  Claude Code reports; a generation's is its tokens at
   the hub's prices: the list price of each model it knows, with
   `AI_PRICES` over it, and the dearest rate it knows for a model with no
   price, so a limit is never reached late. The admin
   console's AI spend page shows a 12-month trend against the organization's monthly
   limit and each person's use in a picked month, split by model and
-  kind (revise, drawn, or sprout), with a
+  kind (drawn, sprout, or ask, and revise for the days before it was retired), with a
   CSV of it (`/api/v1/admin/ai-usage`, `/api/v1/admin/ai-usage.csv`).
   Limits are counted in money (VAN-5033). Admins set them there, in US
   dollars (`/api/v1/admin/ai-limits`): each person's

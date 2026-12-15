@@ -2078,6 +2078,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck, answered with a link anyone in the person's organization opens. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
+| `comments`, `comments/<batch>` | the person's own comments on parts of pages: the batches they sent, and the pages holding comments not sent; one batch with each comment and what came of it, whose result and answer lines you patch (guide#your-comments-on-a-page) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -2610,6 +2611,27 @@ In a review, people react to boxes: thumbs up (`up`), looks wrong
 comment. A box marked orphaned is no longer in the view; its reactions are
 kept for the record. `action: add` and `action: remove` put your own on or
 take it off.
+
+### Your comments on a page
+
+A person can comment on any part of a page: a passage of text, diagram
+boxes, a diagram's line, or a part of a slide. Their comments are their own and wait on the
+page until they send them all at once. Send puts one message in a Sprout
+conversation: a numbered line for each comment, with the quoted words (a
+quote card) or where the part is, what the person said, and their
+pictures as the message's files (`comment-2-picture-1.png` is comment 2's
+first). The message ends with the address that keeps what came of each
+comment, `comments/<batch>`.
+
+Act on every comment in the one turn: change the thing where the person
+is right, as them. Then patch the batch's lines `Comment <n> result:`
+and `Comment <n> answer:`, one patch for every comment. A result is
+`changed` (the answer says what changed), `answered` (nothing changed,
+and the answer says why), or `needs-you` (the answer is the question the
+person must answer). Every other line of the batch is what was sent, and
+a write that changes one is refused. The page draws each result on its
+comment's mark. `comments` alone lists the person's batches and the pages
+that hold comments not sent; it is read only.
 
 ## Decision records in a hub
 

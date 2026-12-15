@@ -1,5 +1,5 @@
 /**
- * What the revise section says about the reader's limits: what stops them
+ * What the Describe panel says about the reader's limits: what stops them
  * now, the warning once a limit is 80% spent, and the plain line of what
  * they have spent. Limits are counted in money. The hub's limits are the
  * ones that count; this only says them.

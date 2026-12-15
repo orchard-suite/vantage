@@ -32,6 +32,7 @@ import { dock, NEW_CHAT, todayOf, useDock, type DockStore } from './dock-store.t
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { PageDecl } from './page-sprout.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
+import { NotSent } from './comments/not-sent.tsx';
 
 /** How many of the person's conversations the dock's menu lists; the rest are on Sprout's page. */
 const RECENT = 8;
@@ -218,6 +219,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
       if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
       <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} inPane={inPane} />
+      {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider>
           <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />

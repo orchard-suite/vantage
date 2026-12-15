@@ -1,7 +1,7 @@
 /**
  * Hub mode: the dock with the Steer, Comments, and History panels, the hub
- * client behind them, the box picker comments point with, the revise
- * section when the hub has a model API, reactions on boxes with their
+ * client behind them, the box picker comments point with, reactions on
+ * boxes with their
  * badges on the stage, the decision records that govern boxes (a badge,
  * a panel section, and links on doc pages), and the live refresh that keeps the stage, the
  * selection, and the panels in step with saves and reactions from anywhere.
@@ -22,7 +22,6 @@ import { SteerPanel } from './steer.ts';
 import { CommentsPanel } from './comments.ts';
 import { HistoryPanel } from './history.ts';
 import { Picker } from './pick.ts';
-import { RevisePanel } from './revise.ts';
 import type { SteerAction } from './steer-actions.ts';
 
 const POLL_MS = 800;
@@ -34,7 +33,6 @@ export class Collab {
   private readonly comments: CommentsPanel;
   private readonly history: HistoryPanel;
   private readonly picker: Picker;
-  private readonly revise: RevisePanel;
   private readonly reactions: Reactions;
   private readonly decisions: Decisions;
   private readonly plan: Plan;
@@ -77,19 +75,6 @@ export class Collab {
       picker: this.picker,
       people: () => (this.people ??= this.client.people().then((r) => r.people)),
       reactions: this.reactions,
-      ticked: () => this.revise.render(),
-    });
-    this.revise = new RevisePanel({
-      client: this.client,
-      ticked: () => this.comments.ticked(),
-      view: () => app.context.view,
-      saved: async (v) => {
-        this.own.add(v);
-        this.say('Saved the revision. Rendering.');
-        await this.refreshComments();
-        await this.awaitVersion(v);
-      },
-      say: (text, tone) => this.say(text, tone),
     });
     this.history = new HistoryPanel({
       canEdit: hub.canEdit,
@@ -124,7 +109,7 @@ export class Collab {
     const bar = h('div', 'v-tabs-bar');
     bar.append(tabs, app.dockClose);
     dock.append(bar, ...panels.map(([, el]) => el), this.status);
-    app.main.append(this.history.overlay, this.revise.overlay);
+    app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
     app.onContext = (ctx) => this.onContext(ctx);
     this.onContext(app.context);
@@ -133,7 +118,6 @@ export class Collab {
     void this.refreshReactions();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
-    if (hub.canEdit) void this.loadRevise();
     // A new picture replaces the stage's children; the badges go back on it.
     const stage = this.stage();
     // Only a new picture counts: the badge layer is the stage's child too, and painting it must not paint again.
@@ -262,15 +246,6 @@ export class Collab {
     }
   }
 
-  /** Puts the revise section under the comments when this hub revises for this reader. */
-  private async loadRevise(): Promise<void> {
-    try {
-      if (await this.revise.load()) this.comments.attachRevise(this.revise.el);
-    } catch (err) {
-      this.say(`Revisions could not be loaded: ${(err as Error).message}`, 'error');
-    }
-  }
-
   /** Called after any bundle refresh; notices a head that moved and says whose save it was. */
   onBundle(bundle: Bundle): void {
     const v = bundle.hub?.version;
@@ -290,7 +265,6 @@ export class Collab {
     this.paint();
     this.fillPanel(ctx);
     this.history.render(ctx);
-    this.revise.render();
   }
 
   private show(name: string): void {
@@ -355,7 +329,6 @@ export class Collab {
     try {
       const { comments, counts } = await this.client.comments();
       this.comments.setComments(comments);
-      this.revise.render();
       this.app.setBadges(counts.byView, counts.total);
     } catch (err) {
       this.say(`Comments could not be loaded: ${(err as Error).message}`, 'error');

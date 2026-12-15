@@ -2,6 +2,7 @@
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { parseQuoteHref, type PageQuote } from '../../../hub/src/sprout/quotes.ts';
 import { DockStore } from './dock-store.ts';
 import type { PageAt } from './dock.tsx';
@@ -44,7 +45,11 @@ describe('Ask Sprout on a passage of the page', () => {
   test("a selection offers Ask Sprout; its note goes with the quote into the dock's open conversation", async () => {
     const main = drawBody();
     const dock = new DockStore({ getItem: () => null, setItem: () => undefined } as unknown as Storage);
-    const v = render(<PageCite page={PAGE} from={dock} />);
+    const v = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PageCite page={PAGE} from={dock} />
+      </QueryClientProvider>,
+    );
     select(main.querySelector('p')!, 'berth four');
     await frames();
     await act(async () => void fireEvent.click(v.getByRole('button', { name: 'Ask Sprout about the selection' })));

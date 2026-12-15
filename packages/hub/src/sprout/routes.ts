@@ -48,6 +48,8 @@ import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { putSecret } from '../secrets.ts';
+import { NOTE_MAX_LENGTH } from '../page-comments/contract.ts';
+import { sendComments } from '../page-comments/send.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
 
@@ -74,6 +76,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z
     .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), background: z.object({ usd: z.number().positive(), steps: z.number().int().positive() }).optional() })
     .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0, { message: 'a message needs words or a file', path: ['text'] }),
+  z.object({ type: z.literal('comments'), page: z.string().min(1).max(2000).regex(/^\/(?!\/)/), note: z.string().max(NOTE_MAX_LENGTH).optional(), zone: z.string().max(64).optional() }).strict(),
   z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
@@ -94,7 +97,7 @@ const NewSchema = z
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
 /** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
-const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
+const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'comments', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -319,11 +322,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     if (row.host !== null) {
       if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words and a stop`);
-      if (s.type === 'send' && row.host === SHARED_HOST) {
+      if ((s.type === 'send' || s.type === 'comments') && row.host === SHARED_HOST) {
         // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
         const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
         if (no) throw no;
-      } else if (s.type === 'send') {
+      } else if (s.type === 'send' || s.type === 'comments') {
         // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
         await heldHost(ctx.db, { ...o, machine: row.host });
       }
@@ -340,6 +343,16 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);
         return c.json({ id }, 202);
+      }
+      case 'comments': {
+        if (row.host === null && !sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
+        // The comments are the person's own: only they send them, into their own conversation.
+        if (row.user_id !== p.userId) throw new HttpError(403, "a person's comments go only into their own conversation");
+        const sent = await sendComments(ctx, o, row, s.page, s.note);
+        const id = await enqueue(ctx.db, row.id, sent.text, { zone: s.zone && knownZone(s.zone) ? s.zone : undefined, attachments: sent.attachments.length ? sent.attachments : undefined });
+        ctx.log.info('sprout.comments.sent', { conversationId: row.id, batch: sent.batch.id, comments: sent.batch.comments.length, pictures: sent.attachments.length });
+        wake(row.id);
+        return c.json({ id, batch: sent.batch.id }, 202);
       }
       case 'stop':
         await engine.control(row.id, s.force ? { kind: 'stop', force: true } : { kind: 'stop' });

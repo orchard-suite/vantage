@@ -6,16 +6,6 @@ import { allowance, left, refusal, type Allowance } from './limits.ts';
 
 const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '5' };
 
-const YAML = `title: Shop
-nodes:
-  - name: Orders API
-    type: api
-views:
-  - id: context
-    title: Context
-    include: { nodes: [orders-api] }
-`;
-
 interface Spend {
   readonly user: string;
   readonly model?: string;
@@ -39,16 +29,13 @@ async function spent(t: TestApp, rows: readonly Spend[]): Promise<void> {
   }
 }
 
-async function setup(): Promise<{ t: TestApp; admin: Awaited<ReturnType<TestApp['bearer']>>; author: Awaited<ReturnType<TestApp['bearer']>>; id: string; comment: string }> {
+async function setup(): Promise<{ t: TestApp; admin: Awaited<ReturnType<TestApp['bearer']>>; author: Awaited<ReturnType<TestApp['bearer']>>; ws: string }> {
   const { fetch } = fakeFetch([{ match: '/models', json: { data: [{ id: 'claude-test' }] } }]);
   const t = await bare({ env: AI_ENV, fetch });
   const admin = await t.bearer('boss', { admin: true });
   const author = await t.bearer('author');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  const created = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: author.headers, body: JSON.stringify({ yaml: YAML }) });
-  const id = (created.body['document'] as { id: string }).id;
-  const c = await t.json(`/api/v1/documents/${id}/comments`, { method: 'POST', headers: author.headers, body: JSON.stringify({ text: 'Say the runtime', view: 'context', targets: ['orders-api'] }) });
-  return { t, admin, author, id, comment: c.body['id'] as string };
+  const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  return { t, admin, author, ws };
 }
 
 describe('usage over time', () => {
@@ -114,9 +101,9 @@ describe('usage over time', () => {
 
 describe('limits', () => {
   test('are in US dollars: defaults come from the deployment until an admin sets them; a person may have their own or be blocked', async () => {
-    const { t, admin, author, id, comment } = await setup();
-    const ask = () => t.json(`/api/v1/documents/${id}/revisions`, { method: 'POST', headers: author.headers, body: JSON.stringify({ comments: [comment] }) });
-    const allowance = async () => (await t.json(`/api/v1/documents/${id}/revise`, { headers: author.headers })).body['allowance'];
+    const { t, admin, author, ws } = await setup();
+    const ask = () => t.json('/api/v1/generations', { method: 'POST', headers: author.headers, body: JSON.stringify({ workspace: ws, description: 'A shop with an orders API' }) });
+    const allowance = async () => (await t.json('/api/v1/generate', { headers: author.headers })).body['allowance'];
     const put = (body: unknown, headers = admin.headers) => t.json('/api/v1/admin/ai-limits', { method: 'PUT', headers, body: JSON.stringify(body) });
     const own = (user: string, body: unknown) => t.json(`/api/v1/admin/ai-limits/users/${user}`, { method: 'PUT', headers: admin.headers, body: JSON.stringify(body) });
     expect((await t.json('/api/v1/admin/ai-limits', { headers: admin.headers })).body).toEqual({ defaults: { dailyUsd: 5, monthlyUsd: null, orgMonthlyUsd: null }, people: [] });
