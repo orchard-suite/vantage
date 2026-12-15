@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.98.0](https://github.com/orchard-suite/vantage/compare/v6.97.0...v6.98.0) (2026-12-15)
+
+### Features
+
+* **vantage:** open a space on its dashboards ([8eb4723](https://github.com/orchard-suite/vantage/commit/8eb4723ae91cc447a736321ce276e73ddce202e2))
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin, name a test's ask ([e264594](https://github.com/orchard-suite/vantage/commit/e26459478ae02330470894bcac3d06af1aeaf195))
+
 ## [6.97.0](https://github.com/orchard-suite/vantage/compare/v6.96.0...v6.97.0) (2026-12-15)
 
 ### Features
