@@ -7,7 +7,7 @@ import { overLimit, scaled, type Costs } from './test-cost.ts';
 test('a test file made slow on purpose is over the limit, and a quick one beside it is not', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cost-'));
   try {
-    writeFileSync(join(dir, 'slow.test.ts'), "import { test } from 'bun:test';\ntest('burns', () => { const end = process.cpuUsage().user + 600_000; while (process.cpuUsage().user < end); });\n");
+    writeFileSync(join(dir, 'slow.test.ts'), "import { test } from 'bun:test';\ntest('burns', () => { const end = process.cpuUsage().user + 600_000; while (process.cpuUsage().user < end); }, 300_000);\n");
     writeFileSync(join(dir, 'quick.test.ts'), "import { test } from 'bun:test';\ntest('adds', () => { if (1 + 1 !== 2) throw new Error('no'); });\n");
     const report = join(dir, 'cost.json');
     const run = Bun.spawn(['bun', 'test', '--preload', join(import.meta.dir, 'test-cost.ts'), './slow.test.ts', './quick.test.ts'], { cwd: dir, env: { ...process.env, VANTAGE_TEST_COST: report }, stdout: 'ignore', stderr: 'ignore' });
