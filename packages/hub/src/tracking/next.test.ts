@@ -74,7 +74,7 @@ async function world() {
 }
 
 describe('the one order', () => {
-  test('initiatives go horizon first, then place; parts go by place; an item with open parts is never next, its first open part is', async () => {
+  test('initiatives go horizon first, then place; parts go by horizon, then place; an item with open parts is never next, its first open part is', async () => {
     const w = await world();
     const later = await w.plan('Retire the old API', { horizon: 'later' });
     await w.plan('Remove the old routes', { parent: later });
@@ -86,6 +86,10 @@ describe('the one order', () => {
     // Place orders the parts: the second part moved first is next.
     await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'move-read');
     expect(await w.answer()).toEqual([`${now}:${read}`]);
+    // A rank is written against its own horizon, so a part in later placed first still runs after a part in now.
+    await put(w.t.ctx, w.p, { item: cache, labels: { horizon: 'now' } }, 'cache-now');
+    await put(w.t.ctx, w.p, { item: read, labels: { horizon: 'later' }, place: 'first' }, 'read-later');
+    expect(await w.answer()).toEqual([`${now}:${cache}`]);
   });
 
   test('an item held, blocked, or past its initiative\'s limit is skipped, and the answer says why', async () => {

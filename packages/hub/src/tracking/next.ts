@@ -6,7 +6,8 @@
  *
  * A program's outcomes go horizon first, then place; work under no
  * outcome is a stream of its own, last. Inside an outcome, place orders
- * the parts, at every depth. An item with open parts is never next; its
+ * the parts, at every depth, and a place is horizon, then rank, as every
+ * list shows it. An item with open parts is never next; its
  * first open part is. An item that is held, blocked, asks a question, or
  * would start one past its stream's limit is skipped, and the answer says
  * why. Asked for a program, the answer is the next item of each running
@@ -108,21 +109,23 @@ async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promi
   const nodes = kindIds.length ? await db.query<Node>(TREE, [orgId, [...kindIds]]) : [];
   const defs = new Map<string, KindDef | undefined>();
   for (const k of new Set(nodes.map((n) => n.kind_id))) defs.set(k, (await kindById(db, k))?.definition);
+  const horizon = (n: Node): number => {
+    const def = defs.get(n.kind_id);
+    const at = ((def && horizonOf(def)) ?? []).indexOf(n.horizon ?? '');
+    return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+  };
+  // A rank is written only against its own horizon (rank.ts), so a place is the horizon, then the rank, at every depth.
+  const inPlace = (a: Node, b: Node): number => horizon(a) - horizon(b) || byPlace(a, b);
   const kids = new Map<string, Node[]>();
   for (const n of nodes) if (n.parent_id) kids.set(n.parent_id, [...(kids.get(n.parent_id) ?? []), n]);
-  for (const xs of kids.values()) xs.sort(byPlace);
+  for (const xs of kids.values()) xs.sort(inPlace);
   const walk = (n: Node, all: Node[], leaves: Node[]): void => {
     all.push(n);
     const under = kids.get(n.id) ?? [];
     if (!under.length) leaves.push(n);
     for (const c of under) walk(c, all, leaves);
   };
-  const horizon = (n: Node): number => {
-    const def = defs.get(n.kind_id);
-    const at = ((def && horizonOf(def)) ?? []).indexOf(n.horizon ?? '');
-    return at < 0 ? Number.MAX_SAFE_INTEGER : at;
-  };
-  const tops = nodes.filter((n) => !n.parent_id).sort((a, b) => horizon(a) - horizon(b) || byPlace(a, b));
+  const tops = nodes.filter((n) => !n.parent_id).sort(inPlace);
   const streams: Laid[] = [];
   const loose = new Map<string, Node[]>();
   for (const t of tops) {
