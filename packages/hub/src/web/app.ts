@@ -28,6 +28,7 @@ import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
+import { withHosts } from '../sprout/hosted-engine.ts';
 import { recordRoutes } from '../sprout/record-routes.ts';
 import type { ListModels } from '../sprout/models.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
@@ -57,7 +58,7 @@ export interface SproutParts {
 }
 
 export function sproutParts(ctx: AppContext): SproutParts {
-  return { engine: ctx.config.SPROUT_EMBEDDED ? createSproutEngine(ctx) : engineFront(ctx), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
+  return { engine: withHosts(ctx, ctx.config.SPROUT_EMBEDDED ? createSproutEngine(ctx) : engineFront(ctx), { sweep: ctx.config.SPROUT_EMBEDDED }), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
 }
 
 export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<HubEnv> {

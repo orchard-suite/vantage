@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.56.0](https://github.com/orchard-suite/vantage/compare/v6.55.1...v6.56.0) (2026-12-15)
+
+### Features
+
+* **vantage:** let a test wire the world it starts from ([44f2cc9](https://github.com/orchard-suite/vantage/commit/44f2cc99cf4af27f085815ff0c02f45d7f6ff6c2))
+
+### Bug Fixes
+
+* **vantage:** count list fixture times from one instant ([808c467](https://github.com/orchard-suite/vantage/commit/808c4670104c8082e54e846db1d75f8ecf83db2d))
+* **vantage:** let test runs share the machine freely ([59b1c02](https://github.com/orchard-suite/vantage/commit/59b1c02e8b3a81fadfb4dc94d1df32b311d5b5a8))
+
+## [6.55.1](https://github.com/orchard-suite/vantage/compare/v6.55.0...v6.55.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** ask no owner for mirrored tickets ([7e7f2f6](https://github.com/orchard-suite/vantage/commit/7e7f2f69be0167d28a3c93c32d3781e207aa31b8))
+
+## [6.55.0](https://github.com/orchard-suite/vantage/compare/v6.54.0...v6.55.0) (2026-12-15)
+
+### Features
+
+* **vantage:** add the host contract and suite ([48865f8](https://github.com/orchard-suite/vantage/commit/48865f8e676e32f78707d79bb4b7a3efc2b49324))
+* **vantage:** carry the host contract to a hub ([9eac617](https://github.com/orchard-suite/vantage/commit/9eac61702667f24c12c93fdb7f475582d8cb1182))
+* **vantage:** run a chat on its person's machine ([e768f16](https://github.com/orchard-suite/vantage/commit/e768f167637e8aab9fbd404e4f2a78d04ad8ba8f))
+
+### Bug Fixes
+
+* **vantage:** let the cost test's slow file finish ([156af36](https://github.com/orchard-suite/vantage/commit/156af3600a5ea567e341ffe4d8702519cf0b104f))
+
 ## [6.54.0](https://github.com/orchard-suite/vantage/compare/v6.53.0...v6.54.0) (2026-12-15)
 
 ### Features

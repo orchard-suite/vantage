@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, listen, bundle, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, listen, host, bundle, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -13,6 +13,7 @@ import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { landedCommand } from './landed.ts';
 import { listen } from './listen.ts';
+import { HOST_HELP, hostCommand } from './host.ts';
 
 interface Args {
   readonly cmd: string;
@@ -64,10 +65,12 @@ const HELP = `vantage <command> [options]
                   has no order, or this machine is not signed in. When none are, the session's turn is its person's.
   turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
                   as a turn starts and person as it ends. Silent when this machine is not signed in.
-  listen          The listener (ORC-1027): resumes this machine's own agent sessions when a wait they made ends. The
-                  plugin sets it up by itself on every session; --install does the same now, and --once beats once and
-                  says what it resumed. A T3 Code thread resumes by t3 thread send, a terminal Claude Code session by
-                  claude --resume. Only an admin turns it off, on the hub.
+  listen          The listener (ORC-1027): resumes this machine's own agent sessions when a wait they made ends, and
+                  where a checkout is here, holds the machine's line as a host (vantage host run). The plugin sets it
+                  up by itself on every session; --install does the same now, and --once beats once and says what it
+                  resumed. A T3 Code thread resumes by t3 thread send, a terminal Claude Code session by claude
+                  --resume. Only an admin turns it off, on the hub.
+${HOST_HELP}
 ${BUNDLE_HELP}
   init <file>     Write a starter document
   connector run <id>  Run one space connector outside the hub and push what it finds. It signs in as its own OAuth client:
@@ -81,6 +84,8 @@ ${BUNDLE_HELP}
 `;
 
 async function main(argv: string[]): Promise<number> {
+  // A host's command follows `--` whole, so `host` reads its own arguments.
+  if (argv[0] === 'host') return hostCommand(argv.slice(1));
   const { cmd, positional, flags } = parse(argv);
   const str = (k: string): string | undefined => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
   // The observed layer is always applied, as the hub applies it: with no batches, observe blocks still add their views, empty.

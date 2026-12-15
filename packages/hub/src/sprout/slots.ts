@@ -23,8 +23,8 @@ export interface Admission {
 
 /** The turns a conversation's person runs now: each was let in, and its runner still beats. */
 const BUSY = '(select count(*) from sprout_conversations b where b.user_id = c.user_id and b.turn_at is not null and b.runner_until >= now())';
-/** No turn of the conversation runs: none was let in, or the copy that ran it stopped beating. */
-const FREE = '(c.turn_at is null or c.runner_until is null or c.runner_until < now())';
+/** The hub's own to run, and no turn of it runs: none was let in, or the copy that ran it stopped beating. A conversation with a host is its host's to run (ORC-0077). */
+const FREE = '(c.host is null and (c.turn_at is null or c.runner_until is null or c.runner_until < now()))';
 
 /** Holds the line until the transaction ends: no copy lets a turn in meanwhile. */
 export async function holdLine(tx: Db): Promise<void> {

@@ -11,6 +11,9 @@
 #   run     the login agent: beats each hub this machine speaks to, and
 #           resumes each session whose wait ended.
 #   once    one beat, and says what it resumed.
+# Where the full edition's checkout is on the machine, `run` also keeps its
+# `vantage host run` going beside the beats, which holds the machine's line
+# as a host while its person names it one (ORC-0077).
 # It speaks for its person with the key the headers helper made for each hub
 # and sent over the signed-in connection (Bearer vlk_<key>), or with the
 # token `vantage login` saved for that hub. It runs from its own copy in the
@@ -131,6 +134,21 @@ beat() {
   printf '%s' "${next:-15}"
 }
 
+# Keeps the checkout's host line running: started when it is not, and again from a checkout that moved.
+host() {
+  h_root="$(cat "$home/root" 2>/dev/null)"
+  if [ -n "$host_pid" ] && { ! kill -0 "$host_pid" 2>/dev/null || [ "$h_root" != "$host_root" ]; }; then
+    kill "$host_pid" 2>/dev/null
+    host_pid=""
+  fi
+  # The command speaks with the token `vantage login` saved: a machine with none holds no line.
+  [ -z "$host_pid" ] && [ -f "$h_root/packages/cli/src/main.ts" ] && [ -f "$cfg/hub.json" ] || return 0
+  h_bun="$(command -v bun 2>/dev/null)" || return 0
+  "$h_bun" "$h_root/packages/cli/src/main.ts" host run </dev/null >&2 &
+  host_pid=$!
+  host_root="$h_root"
+}
+
 # The copy the login agent runs, and the programs and PATH the session found, kept in the config folder.
 copy() {
   c_changed=1
@@ -145,6 +163,9 @@ copy() {
   done
   [ -z "$c_mine" ] || printf '%s' "$c_mine" > "$home/version"
   [ -z "${PATH:-}" ] || printf '%s' "$PATH" > "$home/path"
+  # The full edition's checkout, whose command holds the machine's line as a host (ORC-0077); the hosted edition has none.
+  c_root="$(cd "$here/.." && pwd)"
+  if [ -f "$c_root/packages/cli/src/main.ts" ]; then printf '%s' "$c_root" > "$home/root"; else rm -f "$home/root"; fi
   for p in t3 claude; do
     rm -f "$home/$p"
     c_at="$(program "$p")" && printf '%s' "$c_at" > "$home/$p"
@@ -231,12 +252,16 @@ case "$cmd" in
     [ -s "$home/path" ] && PATH="$(cat "$home/path"):$PATH" && export PATH
     started="$(cksum < "$here/listen.sh")"
     log "listening on $(vantage_machine)"
+    host_pid=""
+    host_root=""
+    trap '[ -z "$host_pid" ] || kill "$host_pid" 2>/dev/null; exit 0' TERM INT
     while :; do
+      host
       # A hub no connection named for thirty days is let go.
       find "$home/hubs" -name url -mtime +30 2>/dev/null | while read -r gone; do rm -rf "$(dirname "$gone")"; done
       wait="$(beat)"
       # A newer copy: stop, and the login agent starts it again.
-      [ "$(cksum < "$here/listen.sh" 2>/dev/null)" = "$started" ] || { log 'a newer copy came; starting again'; exit 0; }
+      [ "$(cksum < "$here/listen.sh" 2>/dev/null)" = "$started" ] || { log 'a newer copy came; starting again'; [ -z "$host_pid" ] || kill "$host_pid" 2>/dev/null; exit 0; }
       sleep "${wait:-15}"
     done
     ;;
