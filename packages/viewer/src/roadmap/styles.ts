@@ -11,7 +11,7 @@ export const RM_CSS = `
 .rm-seg button[aria-pressed=true]{background:var(--panel);color:var(--accent-ink);box-shadow:var(--shadow)}
 .rm-error{margin:0;padding:8px 16px;background:var(--bad-bg);color:var(--bad-ink)}
 .rm-stage{flex:1;min-height:0;display:flex}
-.rm-body{flex:1;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.rm-body{flex:1;min-width:0;min-height:0;overflow:auto;container-type:inline-size;-webkit-overflow-scrolling:touch}
 .rm-dock{flex:none;width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel)}
 .rm-none{padding:32px 16px;color:var(--muted);text-align:center}
 .rm-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);font-weight:590;white-space:nowrap}
@@ -181,9 +181,10 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
 .rm-sheet ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .rm-sheet li>*{display:flex;gap:8px;align-items:baseline;color:inherit;text-decoration:none}
 .rm-sheet li>a{margin:-4px -6px;padding:4px 6px;border-radius:var(--r-s)}.rm-sheet li>a:hover{background:var(--hover)}
-.rm-sheet a.rm-open{align-self:flex-start;color:var(--accent);font-weight:590;text-decoration:none}
+.rm-sheet a.rm-open{align-self:flex-start;color:var(--accent-ink);font-weight:590;text-decoration:none}
 
 @media (max-width:720px){
+  .rm-sheet a.rm-open{display:inline-flex;align-items:center;min-height:44px}
   .rm-tabs{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto}
   .rm-tabs button{flex:0 0 auto;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--ink2);font:inherit;font-weight:590}
   .rm-tabs button[aria-current=true]{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}

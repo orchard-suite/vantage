@@ -1313,16 +1313,16 @@ A type's items, live, for people (VAN-3036, VAN-3166). The view holds no
 item: each time it is read, the hub answers the items the reader may see.
 On screen a roadmap is a page of its own, not a picture on the diagram
 canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
-the look switch (Schedule, Ranked, Timeline), the filters (a program, and
+the look switch (Builders, Initiatives, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The same surface is
-three views of a roadmap type's Work tab, Schedule, Ranked, and Timeline,
-beside Focus, List, and Table, narrowed by the tab's filters; there the
+three views of a roadmap type's Work tab, Builders, Initiatives, and
+Timeline, beside Focus, List, and Table, narrowed by the tab's filters; there the
 tab switches the look, and a person picks items for the tab's acts on
 many from any of the three. A work type's Work tab has Ranked in place
 of a backlog: its own items in the program's lineup, dragged to rank.
-The surface is also a space's or a person's Map. On Schedule and Ranked, the bar's two status dots, Waiting on you and Stuck, count every gate that
+The surface is also a space's or a person's Orchestrate page (VAN-3180). On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
 act, and Nudge tells a stuck builder to say where it stands. Each
@@ -1330,7 +1330,7 @@ program holds only the items whose scope falls in it. Tapping an item opens a sh
 rank, time, waits, when it likely ends, its parts, its proof, its
 forecast, and a link to its page. Its looks:
 
-- `schedule` (the default): each program's builder slots as lanes, from
+- `schedule`, called Builders (the default): each program's builder slots as lanes, from
   its start limit and the freeze (`cap` and `why` in steering). Free
   slots count room to start work, never builders that finished: the
   limit less the builders at work, one held slot at the limit (it says
@@ -1357,12 +1357,38 @@ forecast, and a link to its page. Its looks:
   order or a walk-in, it moves the item to that lane's order; a card or a
   line from the tray onto a free slot opens a new order that waits on it
   (a card leaves the order it was on), unless the limit holds the slot. A
-  card at work stays where it is. An order needs no drag: a click on a free slot picks a
+  part with an open part of its initiative before it never starts alone
+  (VAN-5063): dropped on a free slot it opens the order sheet to start
+  its initiative from the top, and writes nothing until the person opens
+  the order. A card at work stays where it is. An order needs no drag: a click on a free slot picks a
   line, and a line's Hand out sends it to the program's next free slot.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
-- `ranked`: each program's open work as one list in its order, grouped by
+- `initiatives`: each program's initiatives, its open top items, as
+  rows in the order they run (VAN-3180). A row names the initiative, its
+  standing in a word (Moving, Paused, Blocked, Not started),
+  where Moving means a builder or a person is on a part or on the
+  initiative itself, and the item's own page says the same word; then
+  its parts done of the total and a meter of what shipped, and the work
+  outside it that it waits on. Then its open parts as a line of stops in
+  the order they run: the part at work filled, the next one ringed, a
+  part that waits outside red. Each program's stops share one step, so a
+  longer line means more left to do. The row ends with the agent time
+  left, likely and late, and the order that carries it, or Order it.
+  Pressing the title opens the row: what runs next in order, what
+  shipped and when, and the work it crosses. Order it opens the order
+  sheet: the parts in the order they run, their agent time, and their
+  waits outside, then Open the order, which opens one order of the
+  program's orders type that waits on the initiative (VAN-5063).
+  Pressing a stop past the first opens the same sheet to start from the
+  top: one order that waits on every part up to it, in order. Neither
+  offers itself when the reader may not steer, the program has no
+  orders type, an order already carries the initiative, or every part is
+  at work or on an order already. Timeline's sheet on a top item holds
+  the same Order it.
+- `ranked`: a work type's own Work tab, in place of a backlog, not
+  Orchestrate: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits
   on, how many it frees, and when it likely starts. Rails at the left join
   an item to what it waits on, red where it is ranked ahead of it.
@@ -1417,7 +1443,7 @@ cache"). Fill it when you write the item.
     kind: roadmap
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
-    look: schedule    # where it opens: schedule (default), ranked, timeline, path, or flow
+    look: schedule    # where it opens: schedule (default), initiatives, ranked, timeline, path, or flow
     toward: PLAN-30   # with look: path, the initiative to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
@@ -1432,10 +1458,20 @@ or Visio file leaves it out, and so does a scheduled publication, which
 has no reader. The CLI draws one from a file of items as the hub answers
 them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
 filters): `vantage render plan.yaml --view plan --items items.json --look
-path`. The Schedule and Ranked draw the builders' schedule as the hub
+path`. Builders and Ranked draw the builders' schedule as the hub
 answers it (`GET /api/v1/schedule?kind=<space>:<kind>`, or `?space=<space>`
 for every program the space serves): `--schedule schedule.json`; with
-none they draw the timeline.
+none they draw the timeline, and an export of Initiatives draws the
+timeline too. `?item=<key>` reads the program of the item's type with
+that item as an initiative of its own, even a part of a larger one.
+
+An open item with parts opens its page with its run sheet (VAN-3181),
+read that way: how it stands in a word, its parts done of the total, the
+part at work and its builder, the agent time left, what shipped and
+when, the parts still to run in order, and the work it crosses. It holds
+Order it, or names the order that carries it, and each part after the
+first offers Start here, which starts the initiative from the top up to
+that part.
 
 ### Goals view
 
@@ -1806,11 +1842,12 @@ mention. An item "waits on nobody" when it is in no one's Inbox.
 
 What a person owns, holds, or asked for, and what is coming.
 
-#### Programs {#word-programs}
+#### Orchestrate {#word-orchestrate}
 
-The page with every program's roadmap on one timeline.
+The page with every program's roadmap, where a person runs the work:
+its builders, its initiatives in order, and its timeline.
 
-- **In files:** `/map`
+- **In files:** `/orchestrate`, `#orchestrate`, `/map`
 
 #### Agents {#word-agents}
 
@@ -7690,8 +7727,9 @@ document.
   whether or not the box still exists.
 - People see a type's items on its document as a roadmap (see Roadmap
   view), and on the space's Work tab,
-  `/w/<workspace>?tab=work&kind=PLAN`, as the same Schedule, Ranked, and
-  Timeline (`&view=schedule`, `ranked`, `timeline`), or a list.
+  `/w/<workspace>?tab=work&kind=PLAN`, as the same Builders, Initiatives,
+  and Timeline (`&view=schedule`, `initiatives`, `timeline`), or a list;
+  a work type's tab has Ranked (`&view=ranked`).
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: next`, and its order inside the horizon with `place`.
@@ -7854,19 +7892,19 @@ and the broker carries it as `vantage.item.woke`.
   same listener holds the machine's line to the hub, and a chat its
   person starts on that machine in Sprout runs there.
 
-### The map
+### Orchestrate
 
-A roadmap belongs to a scope, and a person is a scope (VAN-3126). The
-map is one timeline with a lane per program: an item falls in the
+A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its
+page, Orchestrate (VAN-3180), is one timeline with a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
 space's), else the program its space serves, else its
 space. It has two modes:
 
-- **Mine**, a person's own map: the work they own, hold, or asked for,
+- **Mine**, a person's own: the work they own, hold, or asked for,
   what their agents work now or hold to resume, and what waits on them
   to act. It reads only the spaces they belong to: an admin's reach
   over every space is never their plan.
-- **Ours**, a team or program space's map: all the work that serves the
+- **Ours**, a team or program space's: all the work that serves the
   space, at every level: everything under its owner scope (else the
   space alone). Its members' work elsewhere, their own spaces and other
   programs, is theirs, never the space's.
@@ -7880,29 +7918,30 @@ Both keep finished work for 90 days behind today. Each lane counts the
 open items of any type it holds, so a lane with work and no initiative over
 it is a gap to raise. Read it as text:
 
-- `<workspace>#map`: Mine, or Ours.
-- `<workspace>#map:everything`: Everything.
-- `<workspace>#map:everything:<lane>`: one lane opened, at every level;
-  `#map:<lane>` opens one of Mine. A lane is its program scope's id (the
-  one `program/<scope>` reads), or `space:<slug>`, as the map names it.
+- `<workspace>#orchestrate`: Mine, or Ours.
+- `<workspace>#orchestrate:everything`: Everything.
+- `<workspace>#orchestrate:everything:<lane>`: one lane opened, at every
+  level; `#orchestrate:<lane>` opens one of Mine. A lane is its program
+  scope's id (the one `program/<scope>` reads), or `space:<slug>`, as the
+  page names it. `#map`, its old name, reads the same.
 
 Open work comes first in each lane and finished work after it. Past 400
-items the map draws open work first, so the cap leaves out finished work
+items it draws open work first, so the cap leaves out finished work
 before it leaves out open work, and it says how many it left out.
 
-A personal space's map is its person's own; nobody else reads it.
+A personal space's Orchestrate is its person's own; nobody else reads it.
 `GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-The Map gives the timeline the whole frame: one thin bar above names
+Orchestrate gives the timeline the whole frame: one thin bar above names
 it and switches its mode, and one thin bar below holds the navigator,
-Not dated, Gaps, and Layers. On the hub a person's map is Programs on the rail, at
-`/map`; a space's is its Roadmap line in the Spaces panel, at
-`/w/<space>/map`, and a space's roadmap types leave its Boards for that
-line. Far out each lane is a place (`byPlace` in the answer), its top
+Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
+rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces
+panel, at `/w/<space>/orchestrate`, and a space's roadmap types leave its
+Boards for that line. An old `/map` address opens the same page. Far out each lane is a place (`byPlace` in the answer), its top
 items as bars; a lane opens to its initiatives, and an initiative to its path.
-Link a person to `/map?mode=everything&lane=<lane>` to open one lane.
+Link a person to `/orchestrate?mode=everything&lane=<lane>` to open one lane.
 
 The timeline draws layers over its bars, each one a reader turns on or
 off under Layers, kept in their browser: wait lines, milestones, agents
@@ -7922,7 +7961,7 @@ plan's own are the answer's `gaps`, each with a `kind`, a `key`, and
 says what it means for the code, and that no item links), `quiet-program`
 (a lane with open work and no change in 14 days), and `goal-unmoved` (an
 open goal no open work moves, by `toward` or as a part). They are listed
-under Gaps, a menu in the bar below the lanes, and in the map's text after its lanes. An item's facts
+under Gaps, a menu in the bar below the lanes, and in the page's text after its lanes. An item's facts
 (`stale`, `quiet`, `blocked`, `unproven`) read in `facts`, the same as
 the facts a query filters on. File the work a gap names, or link it, and
 the gap goes.
@@ -9064,7 +9103,7 @@ admin to take it, from the person's page.
 
 A Platform admin's and an org reader's wider reach opens a place a read
 names: a space, a scope, a type, or an item by key (VAN-3132). A read
-that names none (a query across the hub, the Map, the Inbox, the Floor)
+that names none (a query across the hub, Orchestrate, the Inbox, the Floor)
 holds their own work, as anyone's: their own spaces, their teams', the
 organization's, and the items that name them. To read work in a space
 they do not belong to, name the space.

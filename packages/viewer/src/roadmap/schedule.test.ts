@@ -34,10 +34,18 @@ describe('a drag on the schedule', () => {
     }
   });
 
-  test('a card dropped on a free slot the limit leaves open opens an order for it, off the order it was on', () => {
-    const d = dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0);
-    expect(d).toMatchObject({ kind: 'handout', orders: 'shop/orders', goal: 'SW-13', from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
+  test('a card under no initiative dropped on a free slot the limit leaves open opens an order for it, off the order it was on', () => {
+    const { stream: _stream, ...alone } = unheld.cards['SW-13']!;
+    const p: ScheduleProgram = { ...unheld, cards: { ...unheld.cards, 'SW-13': alone } };
+    const d = dropCard(p, 'SW-13', p.lanes[1]!, 0);
+    expect(d).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-13'], from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
     expect(d.says).toContain('Opening an order for SW-13');
+  });
+
+  test('the first part of an initiative starts alone, and a part in the middle opens the start from the top, never a one-item order (VAN-5063)', () => {
+    expect(dropCard(unheld, 'SW-51', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'handout', goals: ['SW-51'] });
+    expect(dropCard(unheld, 'SW-52', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-52', stream: 'SW-50' });
+    expect(dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-13', stream: 'SW-40' });
   });
 
   test('every lane with an order takes a card: a walk-in as well as a planned order', () => {
@@ -50,7 +58,7 @@ describe('a drag on the schedule', () => {
 
   test('a line dropped on a free slot the limit leaves open hands it out as an order that waits on it', () => {
     const d = dropLine(unheld, shop.tray[0]!, unheld.lanes[1]!);
-    expect(d).toMatchObject({ kind: 'handout', orders: 'shop/orders', goal: 'SW-50', title: 'Build Search finds products' });
+    expect(d).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-50'], title: 'Build Search finds products' });
     expect(d.says).toContain('SW-51 (Index the catalog)');
   });
 
@@ -133,7 +141,7 @@ describe('the schedule drawn', () => {
     const handed: string[] = [];
     const opened: string[] = [];
     const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [unheld, ...SCHEDULE_FIXTURE.programs.slice(1)] };
-    const host = { data, phone: false, now: Date.parse(data.now), open: (k: string) => void opened.push(k), hand: (d: { goal: string }) => void handed.push(d.goal) };
+    const host = { data, phone: false, now: Date.parse(data.now), open: (k: string) => void opened.push(k), hand: (d: { goals: readonly string[] }) => void handed.push(...d.goals) };
     const el = renderSchedule(host);
     const slot = el.querySelector<HTMLElement>('.sc-free.open')!;
     const list = slot.querySelector<HTMLElement>('.sc-pick')!;
@@ -252,7 +260,7 @@ describe('the surface on its schedule', () => {
     };
   };
 
-  test('opens on the Schedule under the pinned bar, switches to Ranked, and a card opens its sheet', async () => {
+  test('opens on Builders under the pinned bar, switches to Initiatives, and a card opens its sheet', async () => {
     const { RoadmapSurface } = await import('./surface.ts');
     const src = source();
     const looks: string[] = [];
@@ -260,7 +268,8 @@ describe('the surface on its schedule', () => {
     document.body.append(s.el);
     await s.load();
     expect(s.el.firstElementChild!.classList.contains('rm-bar')).toBe(true);
-    expect(s.el.querySelector('.rm-seg [aria-pressed="true"]')!.textContent).toBe('Schedule');
+    expect([...s.el.querySelectorAll('.rm-seg button')].map((b) => b.textContent)).toEqual(['Builders', 'Initiatives', 'Timeline']);
+    expect(s.el.querySelector('.rm-seg [aria-pressed="true"]')!.textContent).toBe('Builders');
     expect(s.el.querySelector('.rm-error')!.textContent).toBe('');
     expect(s.el.querySelector('.rm-fresh')!.textContent).toContain('1 at work');
     expect(s.el.querySelector('.rm-bar .sc-status')).not.toBeNull();
@@ -275,8 +284,8 @@ describe('the surface on its schedule', () => {
     expect(src.asked).toEqual(['SW-13']);
     s.el.querySelector<HTMLButtonElement>('.rm-seg button:nth-child(2)')!.click();
     await frame();
-    expect(looks).toEqual(['ranked']);
-    expect(s.el.querySelectorAll('.rk-row:not(.rk-cols)')).toHaveLength(5);
+    expect(looks).toEqual(['initiatives']);
+    expect(s.el.querySelectorAll('.in-row')).toHaveLength(2);
     s.el.remove();
   });
 

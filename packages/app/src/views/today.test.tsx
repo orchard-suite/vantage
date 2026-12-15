@@ -90,7 +90,7 @@ describe('Today', () => {
     const hid = drawIn(<TodayView view={today({ counts: { ...base.counts, stopped: 1, risk: 2 }, widgets: base.widgets.filter((w) => w.kind !== 'agents' && w.kind !== 'programs'), hidden: ['day', 'agents', 'programs'] })} />).container;
     expect([...hid.querySelectorAll('.td-facts a.warn')].slice(1).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['1agent stopped', '/floor'],
-      ['2programs need a look', '/map'],
+      ['2programs need a look', '/orchestrate'],
     ]);
   });
 

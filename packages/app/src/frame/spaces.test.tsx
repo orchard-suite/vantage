@@ -80,31 +80,31 @@ describe('a space with goals in the panel', () => {
 });
 
 describe('a space with a roadmap in the panel', () => {
-  test('shows one Roadmap line above the boards, opening its map, and its roadmap kind leaves the boards', () => {
+  test('shows one Orchestrate line above the boards, opening it, and its roadmap kind leaves the boards', () => {
     const base = testFrame();
     const harbor = base.shell.spaces['harbor']!;
     const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [...harbor.kinds, { address: 'harbor/roadmap', name: 'Harbor roadmap', count: 4, goal: false, roadmap: true }] } } } });
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
-    const line = c.querySelector('a[href="/w/harbor/map"]')!;
-    expect(line.textContent).toContain('Roadmap');
+    const line = c.querySelector('a[href="/w/harbor/orchestrate"]')!;
+    expect(line.textContent).toContain('Orchestrate');
     expect(line.textContent).toContain('4');
     const html = c.innerHTML;
-    expect(html.indexOf('href="/w/harbor/map"')).toBeLessThan(html.indexOf('kind=harbor-work'));
+    expect(html.indexOf('href="/w/harbor/orchestrate"')).toBeLessThan(html.indexOf('kind=harbor-work'));
     expect(html).not.toContain('kind=roadmap');
   });
 
-  test('a space with no kinds of its own still shows its Roadmap, since its Map reads the work that serves it', () => {
+  test('a space with no kinds of its own still shows its Orchestrate line, since it reads the work that serves it', () => {
     const base = testFrame();
     const harbor = base.shell.spaces['harbor']!;
     const frame = testFrame({ shell: { ...base.shell, spaces: { ...base.shell.spaces, harbor: { ...harbor, kinds: [] } } } });
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node={undefined} onClose={() => undefined} onCreate={() => undefined} />, frame).container;
-    expect(c.querySelector('a[href="/w/harbor/map"]')?.textContent).toContain('Roadmap');
+    expect(c.querySelector('a[href="/w/harbor/orchestrate"]')?.textContent).toContain('Orchestrate');
   });
 
-  test('lights while its map is open', () => {
+  test('lights while its Orchestrate page is open', () => {
     const frame = testFrame();
     const c = drawIn(<SpacesPanel frame={frame} open="harbor" node="map" onClose={() => undefined} onCreate={() => undefined} />, frame).container;
-    expect(c.querySelector('a[href="/w/harbor/map"]')?.getAttribute('aria-current')).toBe('page');
+    expect(c.querySelector('a[href="/w/harbor/orchestrate"]')?.getAttribute('aria-current')).toBe('page');
   });
 });
 

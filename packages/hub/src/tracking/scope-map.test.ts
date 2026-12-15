@@ -138,11 +138,14 @@ describe('a space’s map', () => {
   });
 });
 
-describe('the map as text and over the API', () => {
+describe('Orchestrate as text and over the API', () => {
   test('an agent reads lanes, the gap, and the read that opens a lane', async () => {
     const { t, ada, personal } = await world();
-    const text = (await read(t.ctx, ada.principal, [`${personal}#map:everything`])).text;
-    expect(text).toContain('Your map, Everything: 2 items in 3 lanes');
+    const text = (await read(t.ctx, ada.principal, [`${personal}#orchestrate:everything`])).text;
+    expect(text).toContain('Orchestrate, Everything: 2 items in 3 lanes');
+    // Its old name reads the same, under the address it was asked by.
+    const body = (s: string): string => s.slice(s.indexOf('\n'));
+    expect(body((await read(t.ctx, ada.principal, [`${personal}#map:everything`])).text)).toBe(body(text));
     expect(text).toContain('Loose (space:loose): 0 drawn, 1 open items of any kind; work with no initiative over it');
     expect(text).toContain('SHR-1');
     const lane = (await read(t.ctx, ada.principal, [`${personal}#map:everything:p-ships`])).text;
@@ -159,24 +162,34 @@ describe('the map as text and over the API', () => {
   });
 });
 
-describe('the map on the rail and in a space', () => {
-  test('/map is the reader\'s own, lighting the rail, with Mine and Everything; their own space\'s map leads there', async () => {
+describe('Orchestrate on the rail and in a space (VAN-3180)', () => {
+  test('/orchestrate is the reader\'s own, lighting the rail, with Mine and Everything; their own space\'s leads there', async () => {
     const { t, ada, personal } = await world();
-    const m = await pageModel(t, '/map?mode=everything', ada.headers, 'map');
+    const m = await pageModel(t, '/orchestrate?mode=everything', ada.headers, 'map');
     expect(m.place).toEqual({ kind: 'map' });
-    expect(m.view.modes.map((o) => [o.text, o.href, o.on])).toEqual([['Mine', '/map', false], ['Everything', '/map?mode=everything', true]]);
+    expect(m.view.title).toBe('Orchestrate');
+    expect(m.view.modes.map((o) => [o.text, o.href, o.on])).toEqual([['Mine', '/orchestrate', false], ['Everything', '/orchestrate?mode=everything', true]]);
     expect(m.view.mount.map).toEqual({ space: personal, mode: 'everything' });
-    const r = await t.app.request(`/w/${personal}/map`, { headers: ada.headers });
-    expect(r.headers.get('location')).toBe('/map');
+    const r = await t.app.request(`/w/${personal}/orchestrate`, { headers: ada.headers });
+    expect(r.headers.get('location')).toBe('/orchestrate');
   });
 
-  test("a space's map is its Roadmap line's page, with Ours and Everything; another person's space has none", async () => {
+  test("a space's Orchestrate is its line's page, with Ours and Everything; another person's space has none", async () => {
     const { t, ada, bob, personal } = await world();
-    const m = await pageModel(t, '/w/team/map', ada.headers, 'map');
+    const m = await pageModel(t, '/w/team/orchestrate', ada.headers, 'map');
     expect(m.node).toBe('map');
+    expect(m.view.title).toBe('Orchestrate');
     expect(m.view.modes.map((o) => o.text)).toEqual(['Ours', 'Everything']);
     expect(m.view.mount.map).toEqual({ space: 'team', mode: 'mine' });
-    expect((await t.app.request(`/w/${personal}/map`, { headers: bob.headers })).status).toBe(404);
+    expect((await t.app.request(`/w/${personal}/orchestrate`, { headers: bob.headers })).status).toBe(404);
+  });
+
+  test('an old Map link opens Orchestrate, keeping what it asked for', async () => {
+    const { t, ada } = await world();
+    const own = await t.app.request('/map?mode=everything', { headers: ada.headers });
+    expect([own.status, own.headers.get('location')]).toEqual([301, '/orchestrate?mode=everything']);
+    const space = await t.app.request('/w/team/map', { headers: ada.headers });
+    expect([space.status, space.headers.get('location')]).toEqual([301, '/w/team/orchestrate']);
   });
 });
 
