@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { scopeReaches, type TokenScope } from '../auth/principal.ts';
-import { HttpError } from '../http.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
 import { personOf } from '../standards/steward.ts';
 import { findItem } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
@@ -112,6 +112,16 @@ export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Us
     ctx.log.warn('catalog.templates.failed', { error, ms: Date.now() - started });
     return { templates: [], error };
   }
+}
+
+/** The template by this name the person may use, as the catalog says now (ORC-0077 point 13): what lets a conversation run on the shared host. A refusal says why. */
+export async function heldTemplate(ctx: AppContext, p: Principal, name: string): Promise<Usable> {
+  const usable = await usableTemplates(ctx, p);
+  if (!usable) throw badRequest('this hub reads no catalog, so it runs no agent template');
+  if (usable.error) throw new HttpError(502, `the catalog did not answer for the agent templates: ${usable.error}`);
+  const t = usable.templates.find((x) => x.name === name);
+  if (!t) throw forbidden(`${name} is not an agent template you may use`);
+  return t;
 }
 
 /** The kinds a template's `offered` field names, as the runtime writes it: kind names joined by commas, each an address or a code that was a kind's prefix. */

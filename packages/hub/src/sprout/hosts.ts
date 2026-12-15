@@ -6,8 +6,8 @@
  * (`hosts.own_machines` in Sprout's settings). The setting is the admin's
  * switch: off, no machine is named, no conversation is sent to one, and a
  * machine's line to the hub is refused. The shared host is Graft, which runs
- * each person's conversation in a sandbox of its own, where the estate turns
- * it on (`hosts.shared`).
+ * a conversation on an agent template its person holds, in a sandbox of its
+ * own, where the estate turns it on (`hosts.shared`).
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
@@ -42,7 +42,7 @@ export type Line = HostKey | SharedLine;
 /** The shared host's line for an organization. */
 export const sharedLine = (orgId: string): SharedLine => ({ orgId, machine: SHARED_HOST });
 
-/** Whether the organization runs a new conversation that names no machine on the shared host. */
+/** Whether the organization runs conversations on agent templates on the shared host. */
 export async function sharedHost(db: Db, orgId: string): Promise<boolean> {
   return (await sproutSettings(db, orgId)).sharedHost;
 }

@@ -103,7 +103,7 @@ export const SproutSettingsSchema = z
     hosts: z
       .object({
         own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
-        shared: z.boolean().default(false).describe("A new conversation that names no machine runs in a sandbox of its own in Graft, the shared host, behind the gate, in place of the hub; off by default"),
+        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation that names an agent template its person holds in a sandbox of its own, behind the gate; a conversation that names none stays in the hub, the assistant; off by default"),
       })
       .strict()
       .default({ own_machines: false, shared: false })
@@ -154,7 +154,7 @@ export interface SproutConfig {
   readonly persona: string;
   /** People may name their own machine as a host. */
   readonly ownMachines: boolean;
-  /** A new conversation that names no machine runs on the shared host. */
+  /** The shared host runs a conversation that names an agent template its person holds. */
   readonly sharedHost: boolean;
 }
 

@@ -41,7 +41,7 @@ to do a verb says so with `cannot`, which may hold `interrupt`, `steer`,
 and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
 Every host does the other four verbs.
 
-A shared host runs every person's conversations: Graft, which opens a
+A shared host runs every person's conversations on agent templates: Graft, which opens a
 sandbox of its own for each one. Its hello names no person, `"person": ""`,
 and it runs each conversation for the person its start or resume names. Only
 the hub's own runtime may hold a shared host's line.
@@ -182,8 +182,10 @@ names another person.
 The shared host holds the same line for every person's conversations, as
 the hub's own runtime: `GET` and `POST /api/v1/shared-host/frames`. A
 conversation on it names its host `sandbox`. Where an admin turns the shared
-host on (`hosts.shared` in Sprout's settings), a new conversation that names
-no machine runs there. Graft reads each one back before it opens a sandbox
+host on (`hosts.shared` in Sprout's settings), a conversation that names an
+agent template its person holds runs there (ORC-0077 point 13); one that
+names none stays in the hub, as the assistant, and the shared host refuses
+it. Graft reads each one back before it opens a sandbox
 for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
 still runs there, and what its person may still spend. Each turn there
 counts against its person's model allowance.

@@ -6,6 +6,7 @@
  * The stream sends every event after the last one the reader holds (the
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
+import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -89,7 +90,7 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
 const NewSchema = z
-  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional() })
+  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
 /** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
@@ -144,10 +145,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
   });
 
-  // The machines the person named as hosts: a new conversation may run on one.
+  // Where a new conversation may run: the machines the person named, and, where the hub runs the shared host, each agent template they hold.
   app.get(SPROUT_HOSTS_API, async (c) => {
     const o = owner(c);
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...((await sharedHost(ctx.db, o.orgId)) ? { shared: true } : {}) } satisfies SproutHosts);
+    const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
@@ -176,7 +178,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       }
       return c.json(summaryOf(row), made ? 201 : 200);
     }
-    const { row } = await startConversation(ctx, c.get('principal')!, o, { model: input.model ?? defaultModel(ctx), ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(input.zone ? { zone: input.zone } : {}) });
+    const p = c.get('principal')!;
+    // A template runs only for a person who holds it, as the catalog says now (ORC-0077 point 13).
+    const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
+    const { row } = await startConversation(ctx, p, o, { model: input.model ?? defaultModel(ctx), ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
     return c.json(summaryOf(row), 201);
   });
 
