@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.82.0](https://github.com/orchard-suite/vantage/compare/v6.81.2...v6.82.0) (2026-12-15)
+
+### Features
+
+* **vantage:** each sprout answer links what it read ([b7495aa](https://github.com/orchard-suite/vantage/commit/b7495aa956a5573c39721c862c070136602e4748))
+
 ## [6.81.2](https://github.com/orchard-suite/vantage/compare/v6.81.1...v6.81.2) (2026-12-15)
 
 ### Bug Fixes
