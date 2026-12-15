@@ -14,7 +14,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { inProcess } from '@vantage/mcp';
 import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { SPROUT_TOOLS } from './engine.ts';
 import { webDoor, WEB_TOOLS } from './web.ts';
 import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
@@ -27,7 +27,7 @@ const prints = (tools: readonly Tool[]): Record<string, string> => Object.fromEn
 
 /** What Sprout is told and holds, as fingerprints. */
 async function surface(): Promise<Record<string, unknown>> {
-  const t = await testApp();
+  const t = await bare();
   const me = await t.bearer('ada', { admin: true });
   const door = sproutDoor(t.ctx, me.principal, waitsAlone(), async () => 'held');
   const front = inProcess(door.server);

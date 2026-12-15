@@ -1,6 +1,6 @@
 /** Sprout on the web (VAN-5042 point 18): off by default, and every search and fetch kept to the estate's lists and to public addresses. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { conversationTools } from './tools.ts';
 import { createConversation } from './store.ts';
@@ -65,8 +65,8 @@ describe("the web at the estate's settings", () => {
   const web = 'skills:\n  workspaces: []\nweb:\n  on: true\n  allow: []\n  block: [bad.example]\n';
 
   beforeAll(async () => {
-    t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
-    gateway = await testApp({ env: { AI_BASE_URL: 'https://gateway.example.com/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test' } });
+    t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+    gateway = await bare({ env: { AI_BASE_URL: 'https://gateway.example.com/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test' } });
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
   });
   afterAll(async () => {

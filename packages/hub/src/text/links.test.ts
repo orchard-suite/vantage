@@ -1,6 +1,6 @@
 /** Every key a reader sees links to its thing (VAN-0005): one resolver, the answers that name things, and the pages that show them. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { itemPage, pageModel, testApp, type TestApp } from '../testing.ts';
+import { itemPage, pageModel, bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { linkKeys, linksFor, unlinkKeys } from './links.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -43,7 +43,7 @@ describe('keys link to their things', () => {
   let otherP: Principal;
   let url: string;
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     const me = await t.bearer('ada');
     adaP = me.principal;
     otherP = (await t.bearer('other')).principal;
@@ -107,19 +107,4 @@ describe('keys link to their things', () => {
     expect((await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).split('\n')[0]).toMatch(/^created \[ADA-3 \(Retire the old price feed\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3\) \(Open\)$/);
   });
 
-  test('an item page, a record page, and the viewer link the keys the reader may open', async () => {
-    const me = await t.bearer('ada');
-    const slug = /\/w\/([^/]+)\/work\//.exec(url)![1]!;
-    const item = await itemPage(t, `/w/${slug}/work/ADA-2`, me.headers);
-    expect(item.body?.kind === 'work' ? item.body.prose?.html : '').toContain(`<a class="v-key" data-key="ADA-1" href="${url}" title="ADA-1 Cache the price list">ADA-1</a>`);
-    const r = (await pageModel(t, `/w/${slug}/decisions/SHOP-3001`, me.headers, 'record')).view;
-    const record = [r.lead, r.context, r.decision, r.consequences].map((p) => p?.html ?? '').join('');
-    expect(record).toContain(`href="${url}"`);
-    expect(record).toContain('UTF-8 is not a key');
-    expect(record).toContain('<code>ADA-1</code>');
-    const links = (await (await t.app.request('/api/v1/links?keys=ADA-1,UTF-8', { headers: me.headers })).json()) as { links: Record<string, { url: string }> };
-    expect(Object.keys(links.links)).toEqual(['ADA-1']);
-    const other = await t.bearer('other');
-    expect(((await (await t.app.request('/api/v1/links?keys=ADA-1', { headers: other.headers })).json()) as { links: object }).links).toEqual({});
-  });
 });

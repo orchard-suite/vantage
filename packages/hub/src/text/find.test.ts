@@ -52,7 +52,7 @@ const shop = world(async (t) => {
   const own = (text: string, name: string): string => new RegExp(`saved (\\S+)/${name} version`).exec(text)![1]!;
   // Even granted grace's personal space, ada's search across the hub never looks there.
   await t.json(`/api/v1/workspaces/${own(theirs, 'notes')}/grants`, { method: 'POST', body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: ada.principal.userId }), headers: grace.headers });
-  for (let i = 0; i <= FIND_PAGE; i++) await put(t.ctx, ada.principal, { kind: 'SW', title: i === 0 ? 'Cache the Prices' : `Stock the till ${i}` }, `p${i}`);
+  for (let i = 0; i <= FIND_PAGE; i++) await put(t.ctx, ada.principal, { kind: 'SW', title: i === FIND_PAGE ? 'Cache the Prices' : `Stock the till ${i}` }, `p${i}`);
   return { ada: ada.headers, grace: grace.headers, mine: own(saved, 'scratch'), theirs: own(theirs, 'notes') };
 });
 
@@ -69,7 +69,7 @@ test("a find across the hub reads a record, a page, and an item, the caller's ow
   expect(at(`${mine}/scratch/pages/guide.md:`)).toBeGreaterThan(at('platform/shop/pages/guide.md:'));
   expect(found.join('\n')).not.toContain(theirs);
   expect(await (await agent(t, t.made.grace)).call('vantage_find', { query: 'apps sign in' })).not.toContain(`${mine}/`);
-  expect(await a.call('vantage_find', { query: 'cache prices' })).toContain('[SW-1 (Cache the Prices)]');
+  expect(await a.call('vantage_find', { query: 'cache prices' })).toContain('[SW-61 (Cache the Prices)]');
   // A miss answers counts and the call that reads more, never loose lines.
   const missed = await a.call('vantage_find', { query: 'how do apps sign in' });
   expect(missed).not.toMatch(/:\d+: /);
@@ -80,13 +80,14 @@ test('a pattern reads one page of a kind and names the page that opens the next;
   const t = await shop();
   const a = await agent(t, t.made.ada);
   const kind = 'platform/work/shop-work';
-  const first = await a.call('vantage_find', { query: 'prices|till 60', regex: true, in: kind });
+  // The kind reads newest first: the last item made is on the first page, the first one made on the next.
+  const first = await a.call('vantage_find', { query: 'prices|till 0$', regex: true, in: kind });
   const next = /more: vantage_find in: (\S+)/.exec(first)?.[1];
   expect(next).toBe(`${kind}#page-2`);
-  const second = await a.call('vantage_find', { query: 'prices|till 60', regex: true, in: next! });
+  expect(first).toContain('Cache the Prices');
+  const second = await a.call('vantage_find', { query: 'prices|till 0$', regex: true, in: next! });
   expect(second).toContain(`items ${FIND_PAGE + 1}-${FIND_PAGE + 1} of ${FIND_PAGE + 1}`);
-  expect([first, second].filter((page) => page.includes('Cache the Prices'))).toHaveLength(1);
-  expect([first, second].filter((page) => page.includes('Stock the till 60'))).toHaveLength(1);
+  expect(second).toContain('Stock the till 0');
   // An agent writes (?i) as other engines take it; matchCase is the hub's own switch.
   expect(await a.call('vantage_find', { query: '(?i)PRICES', regex: true, in: kind })).toContain('Cache the Prices');
   expect(await a.call('vantage_find', { query: 'prices', regex: true, matchCase: true, in: kind })).not.toContain('Cache the Prices');

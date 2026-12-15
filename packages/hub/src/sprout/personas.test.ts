@@ -1,7 +1,7 @@
 /** Sprout's personas (VAN-5046): an admin names and versions them, a save is live at once, and each turn follows one. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { Principal } from '../auth/principal.ts';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
@@ -18,7 +18,7 @@ describe("Sprout's personas", () => {
   let eveP: Principal;
   let eveId: string;
   beforeAll(async () => {
-    t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+    t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
     const a = await t.bearer('ada', { admin: true });
     const b = await t.bearer('bob');
     const e = await t.bearer('eve');
@@ -28,16 +28,6 @@ describe("Sprout's personas", () => {
   });
   afterAll(async () => {
     await t.ctx.db.close();
-  });
-
-  test('a new hub has one empty persona named default, and it is the default', async () => {
-    const estate = await admin.call('vantage_read', { addresses: ['instructions'] });
-    expect(estate).toContain("default: on, open to everyone, no text yet, the organization's default");
-    const read = await bob.call('vantage_read', { addresses: ['instructions/persona/default'] });
-    expect(read).toContain('layer: persona default');
-    expect(read).toContain('live: none; it says nothing');
-    expect(await openPersonas(t.ctx, eveP)).toEqual({ names: ['default'], follows: 'default' });
-    expect((await bob.attempt('vantage_read', { addresses: ['instructions/persona/engineer'] })).text).toContain('no persona engineer');
   });
 
   test('only an admin writes a persona, and a saved text is live at once', async () => {

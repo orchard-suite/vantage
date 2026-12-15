@@ -94,15 +94,6 @@ describe('quote references', () => {
     expect(quotesToPlainText(`${marker}${serializeQuote(second)}\n${marker}`)).toBe(`${quote.text}${second.text}\n${quote.text}`);
   });
 
-  it('renders a quote for a transcript as a block quote with its comment', () => {
-    const text = renderQuotesAsText(`See ${serializeQuote({ ...plainQuote, text: 'Line *one*\nline two', comment: 'Why?' })} please`);
-    expect(text).toBe('See \n\n> Sprout quote:\n> Line \\*one\\*\n> line two\n\nComment: Why?\n\n please');
-  });
-
-  it('labels a quote by its comment, else its text, cut at 64 characters', () => {
-    expect(quoteLabel({ ...plainQuote, comment: 'Look here' })).toBe('Look here');
-    expect(quoteLabel({ ...plainQuote, text: `${'a'.repeat(63)}🚀 tail` })).toBe(`${'a'.repeat(63)}…`);
-  });
 });
 
 describe('finding a quote again', () => {

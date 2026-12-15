@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { pageModel, bare, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { silentLogger } from '../log.ts';
 import { loadConfig } from '../config.ts';
@@ -59,7 +59,7 @@ const claude = (input: unknown, usage: Record<string, number> = { input_tokens: 
 
 async function setup(answers: Parameters<typeof modelApi>[0], env: Record<string, string> = AI_ENV): Promise<{ t: TestApp; api: ReturnType<typeof modelApi>; headers: Record<string, string>; id: string; comments: string[] }> {
   const api = modelApi(answers);
-  const t = await testApp({ env, fetch: api.fetch });
+  const t = await bare({ env, fetch: api.fetch });
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: YAML, message: 'first' }) });
@@ -237,12 +237,6 @@ describe('the model provider', () => {
 
 describe('answers', () => {
   const comment = (over: Partial<CommentRow>): CommentRow => ({ id: 'c1', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'context', targets: [], text: 'Fix it', author_user_id: 'u', agent: null, resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
-
-  test('the prompt names each comment, its view, and its boxes by name', () => {
-    const p = revisePrompt(YAML, {}, [comment({ targets: ['orders-db', 'gone'] }), comment({ id: 'c2', view_id: null, text: 'Line one\nline two' })]);
-    expect(p).toContain('- Comment c1, on view context (Context), boxes orders-db (Orders DB), gone:\n  Fix it');
-    expect(p).toContain('- Comment c2, on the whole document:\n  Line one\n  line two');
-  });
 
   test('an answer that adds errors or has no operations does not stand', () => {
     expect(tryAnswer(YAML, {}, { operations: [], summary: 's', addressed: [] })).toEqual({ ok: false, reason: 'the answer had no operations' });

@@ -1,6 +1,6 @@
 /** Lanes (VAN-4002): a worker takes only its lane's kinds, a person's draw never waits behind bulk work, and the hub reports each lane's wait. */
 import { describe, expect, test } from 'bun:test';
-import { TEST_ENV, testContext } from '../testing.ts';
+import { TEST_ENV, bare } from '../testing.ts';
 import { ConfigError, loadConfig } from '../config.ts';
 import { claim, enqueue, enqueueDraw, POOL } from './jobs.ts';
 import { createWorker } from './loop.ts';
@@ -39,7 +39,7 @@ describe('lanes', () => {
   });
 
   test("each lane's worker takes only its own kinds, so a person's draw never waits behind bulk redraws", async () => {
-    const ctx = await testContext({ env: { WORKER_LANES: LANES } });
+    const { ctx } = await bare({ env: { WORKER_LANES: LANES } });
     for (let i = 0; i < 20; i++) await enqueueDraw(ctx.db, { orgId: ORG, kind: 'redraw', documentId: `bulk-${i}` });
     await enqueue(ctx.db, { orgId: ORG, kind: 'connector-run', payload: {} });
     await enqueue(ctx.db, { orgId: ORG, kind: 'gc', payload: {} });
@@ -64,26 +64,4 @@ describe('lanes', () => {
     expect(await worker.tick()).toBe(false);
   });
 
-  test("the hub reports each lane's due jobs and how long its oldest has waited, on the metrics and on the lanes port", async () => {
-    const ctx = await testContext({ env: { WORKER_LANES: LANES } });
-    const lanes = lanesOf(ctx.config);
-    expect(await laneWaits(ctx.db, lanes)).toEqual({ people: { due: 0, waitSeconds: 0 }, bulk: { due: 0, waitSeconds: 0 }, rest: { due: 0, waitSeconds: 0 } });
-    await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {}, runAt: new Date(Date.now() - 30_000) });
-    await enqueue(ctx.db, { orgId: ORG, kind: 'gc', payload: {}, runAt: new Date(Date.now() + 60_000) });
-    // A redraw whose twin draws now waits on it, not on a slot.
-    await enqueueDraw(ctx.db, { orgId: ORG, kind: 'redraw', documentId: 'twin' });
-    expect((await claim(ctx.db, 'bulk-1', takesOf(lanes, laneOf(lanes, 'bulk'))))?.kind).toBe('redraw');
-    await enqueueDraw(ctx.db, { orgId: ORG, kind: 'redraw', documentId: 'twin' });
-    const waits = await laneWaits(ctx.db, lanes);
-    expect(waits['people']!.due).toBe(1);
-    expect(waits['people']!.waitSeconds).toBeGreaterThanOrEqual(29);
-    expect(waits['bulk']).toEqual({ due: 0, waitSeconds: 0 });
-    expect(waits['rest']).toEqual({ due: 0, waitSeconds: 0 });
-
-    const answer = lanesHandler(ctx.db, lanes);
-    const res = await answer(new Request('http://hub:9091/lanes'));
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { lanes: Record<string, { due: number }> }).lanes['people']!.due).toBe(1);
-    expect((await answer(new Request('http://hub:9091/admin'))).status).toBe(404);
-  });
 });

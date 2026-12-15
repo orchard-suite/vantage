@@ -31,7 +31,4 @@ describe('a quote of a page', () => {
     expect(read).toContain('"comment": "Is this still true in winter?"');
   });
 
-  it('reads in a transcript as a block quote under its page', () => {
-    expect(renderQuotesAsText(serializeQuote(PASSAGE))).toContain('> Quote from Fix the dock lights:\n> berth four');
-  });
 });

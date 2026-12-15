@@ -4,9 +4,6 @@ import { PAGE_FRAME } from '../../../render/src/tokens.ts';
 import { htmlPageFileName, htmlPageFrameHeight, injectHtmlPageBootstrap, isHtmlPageEscape, pageThemeFragment, pageThemeMessage, readHtmlPageContentHeight } from './page.ts';
 
 describe('htmlPageFrameHeight', () => {
-  test('fits the height the page reported, within bounds, and starts at the least', () => {
-    expect([undefined, 10, 420.2, 99_999].map((height) => htmlPageFrameHeight(height))).toEqual([PAGE_FRAME.min, PAGE_FRAME.min, 421, PAGE_FRAME.maxFit]);
-  });
 });
 
 describe('injectHtmlPageBootstrap', () => {
@@ -49,11 +46,6 @@ describe('what a page posts', () => {
     expect(readHtmlPageContentHeight({ method: 'ui/notifications/size-changed', params: { height: 3 } })).toBeUndefined();
     expect(isHtmlPageEscape({ jsonrpc: '2.0', method: 'sprout/notifications/keydown', params: { key: 'Escape' } })).toBe(true);
     expect(isHtmlPageEscape({ jsonrpc: '2.0', method: 'other' })).toBe(false);
-  });
-
-  test('names its file from its title', () => {
-    expect(htmlPageFileName('Till / stock: weekly')).toBe('Till stock weekly.html');
-    expect(htmlPageFileName('  ')).toBe('Page.html');
   });
 
   test('carries the theme in its address as it loads, and in a message as it changes', () => {

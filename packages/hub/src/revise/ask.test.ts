@@ -1,6 +1,6 @@
 /** A small ask on a page (VAN-5042 point 12): one plain model call, metered to the person, with no Sprout session. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { fakeFetch, testApp, type TestApp } from '../testing.ts';
+import { fakeFetch, bare, type TestApp } from '../testing.ts';
 import { usageForMonth } from './usage.ts';
 
 const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '0.01' };
@@ -18,7 +18,7 @@ describe('a small ask on a page', () => {
   const ask = (body: unknown) => t.json('/api/v1/ask', { method: 'POST', headers, body: JSON.stringify(body) });
 
   beforeAll(async () => {
-    t = await testApp({ env: AI_ENV, fetch: api.fetch });
+    t = await bare({ env: AI_ENV, fetch: api.fetch });
     const me = await t.bearer('ada');
     [headers, userId] = [me.headers, me.principal.userId];
   });

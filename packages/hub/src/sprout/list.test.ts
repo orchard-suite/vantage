@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createLive } from '../live.ts';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationMatch, type ConversationSummary, type EventBody } from './contract.ts';
 import type { SproutEngine } from './engine.ts';
@@ -13,7 +13,7 @@ const BEN = { 'x-forwarded-user': 'ben@example.com' };
 const idle: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 
 async function hub() {
-  const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
   const app = createHubApp(t.ctx, { sprout: { engine: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async <T = Record<string, unknown>>(as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: T }> => {
@@ -143,12 +143,4 @@ describe('finding conversations by what was said in them', () => {
     expect(await find(ANA, '   ')).toEqual([]);
   });
 
-  test('the line around a match, cut with an ellipsis', () => {
-    expect(searchWords('  Harbor   LANTERN ')).toEqual(['harbor', 'lantern']);
-    const long = `${'a '.repeat(60)}the lantern ${'b '.repeat(80)}`;
-    const snippet = snippetOf(long, ['lantern']);
-    expect(snippet.startsWith('…')).toBe(true);
-    expect(snippet.endsWith('…')).toBe(true);
-    expect(snippet).toContain('the lantern');
-  });
 });

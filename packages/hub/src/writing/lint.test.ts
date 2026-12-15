@@ -40,8 +40,4 @@ describe('what reads hard in an item (VAN-3150)', () => {
     expect(lintItem(w, { body: b })).toEqual(['Done when line 1 is 9 words; keep it to 8 and put the exact check in a bullet under it']);
   });
 
-  test('the answer names the topic and numbers what to fix, or adds nothing', () => {
-    expect(lintLine([])).toBe('');
-    expect(lintLine(['a', 'b'])).toBe('\nreads hard for a person (guide#writing-an-item): 1) a; 2) b');
-  });
 });

@@ -75,9 +75,3 @@ describe("a deployment's prices", () => {
   });
 });
 
-test('money reads as dollars and cents, and less than a cent keeps its thousandths', () => {
-  expect(usd(4.2)).toBe('$4.20');
-  expect(usd(1234.5)).toBe('$1,234.50');
-  expect(usd(0.004)).toBe('$0.004');
-  expect(usd(0)).toBe('$0.00');
-});

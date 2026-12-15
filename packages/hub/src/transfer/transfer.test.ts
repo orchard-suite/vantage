@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { resolve } from '../identity/resolve.ts';
 import { aliasAddresses } from '../identity/describe.ts';
 import { keptLog, rebuild } from '../tracking/store.ts';
@@ -58,7 +58,7 @@ const RECORD = {
 };
 
 async function hub(): Promise<{ t: TestApp; headers: Record<string, string>; orgId: string; ws: string; me: Awaited<ReturnType<TestApp['bearer']>>['principal'] }> {
-  const t = await testApp();
+  const t = await bare();
   const me = await t.bearer('owner', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   return { t, headers: me.headers, orgId: me.principal.orgId, ws, me: me.principal };
