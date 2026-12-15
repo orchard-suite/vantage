@@ -332,8 +332,18 @@ async function withCallerHeaders(db: Db, a: Authenticated, req: Request): Promis
   return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}), ...(viaBridge(req) ? { bridge: true as const } : {}) } };
 }
 
-/** Whether the call comes through the plugin's bridge. It only picks the guide the caller reads, never lets a call do more. */
-const viaBridge = (req: Request): boolean => req.headers.get(DOOR_HEADER)?.trim() === 'bridge';
+/**
+ * Whether the call comes through the plugin's bridge. It only picks the
+ * guide the caller reads, never lets a call do more. A bridge says so in the
+ * door header; one from before the header always asked /mcp for every tool,
+ * which the plugin's direct wiring never does.
+ */
+function viaBridge(req: Request): boolean {
+  const door = req.headers.get(DOOR_HEADER)?.trim();
+  if (door) return door === 'bridge';
+  const url = new URL(req.url);
+  return url.pathname.endsWith('/mcp') && url.searchParams.get('tools') === 'all';
+}
 
 /** Whether the caller marks the call as an import's (VAN-3027). It only says who wrote, never lets a call do more. */
 const importing = (req: Request): boolean => req.headers.get(IMPORT_HEADER)?.trim() === '1';

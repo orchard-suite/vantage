@@ -71,12 +71,12 @@ export interface Activity {
   /** A meeting: the app it is joined on, and its join link. `href` is the entry in the calendar. */
   readonly joins?: JoinsOn;
   readonly join?: string;
-  /** A mail in: sent from outside the person's organization, by their manager, marked important, or sorted out of Focused. */
+  /** A mail in: sent from outside the person's organization, by their manager, marked important, or sorted out of Focused. A mail out: sent to anyone outside, or to the manager. */
   readonly outside?: boolean;
   readonly manager?: boolean;
   readonly important?: boolean;
   readonly other?: boolean;
-  /** A mail in from inside: from a mailbox that is no person (an alert), or from a colleague, by their directory id, which reads their photo. */
+  /** A mail in from inside: from a mailbox that is no person (an alert), or from a colleague, by their directory id, which reads their photo. A mail out: its first recipient's id, when a colleague. */
   readonly alert?: boolean;
   readonly photo?: string;
   /** A mail in: what the person last did with it, and the id of the sent mail of the day that answers it. */

@@ -5712,7 +5712,9 @@ day is `day/<YYYY-MM-DD>`.
   what came since the person last looked; past hours that held nothing
   fold to a sliver and the hours outside work to a cap a press opens; a
   calendar lane of each meeting and entry, a mail lane with each mail's
-  marks (a colleague's mail as their photo, an alert as a bell), a Work lane where each ask spans from when it came to when it
+  marks (a colleague's mail, in or sent, as their photo ringed in blue
+  for in and teal for sent with an arrow for its way, the manager as an
+  amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled (asks that came together and stand the same are one span
   with a count, whose card lists each), a Made for you lane, and the agents' runs. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press

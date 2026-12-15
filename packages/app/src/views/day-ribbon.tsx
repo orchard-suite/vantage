@@ -60,7 +60,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   const acts = [...activityOf(m.fold.chapters), ...m.fold.beside];
   const of = (...kinds: readonly Activity['kind'][]) => acts.filter((a) => kinds.includes(a.kind));
   const cal = of('meeting', 'call', 'entry');
-  const photos = usePhotos(of('mail-in'));
+  const photos = usePhotos([...of('mail-in'), ...of('mail-out')]);
   const nowAt = now ? min(now) : undefined;
   const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
   const axis = axisOf({
@@ -322,12 +322,13 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
       </div>
       <details className="rb-key">
         <summary>Key</summary>
-        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span></i>From a colleague</span>
+        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span><i className="rb-way">{'\u2193'}</i></i>A colleague wrote to you</span>
+        <span><i className="rb-dot dk-mail-out m-face"><span>AE</span><i className="rb-way">{'\u2191'}</i></i>You wrote to a colleague</span>
         <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
         <span><i className="rb-dot dk-mail-in" />Mail</span>
-        <span><i className="rb-dot dk-mail-in m-ext" />From outside your organization</span>
+        <span><i className="rb-dot dk-mail-in m-ext" />From or to outside your organization</span>
         <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
-        <span><i className="rb-dot dk-mail-in m-mgr" />From your manager</span>
+        <span><i className="rb-dot dk-mail-in m-face m-mgr"><span>AE</span><i className="rb-boss" /></i>From or to your manager</span>
         <span><i className="rb-dot dk-mail-in m-imp" />Marked important</span>
         <span><i className="rb-dot dk-mail-in m-gone" />Deleted or archived since</span>
         <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>

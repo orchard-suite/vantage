@@ -122,10 +122,15 @@ function MailOut({ a, all, clock }: { readonly a: Activity; readonly all: Readon
     <>
       <Head k="mail-out" icon="send" word="Sent" at={clock(a.at)} />
       <h3 className="rb-pt">{a.title}</h3>
-      <p className="rb-pm">To {a.who.join(', ') || 'nobody named'}{a.people && a.people > a.who.length ? ` and ${a.people - a.who.length} more` : ''}</p>
-      {to ? (
+      <p className="rb-pm rb-from">
+        {a.photo ? <Face name={a.who[0] ?? '?'} photo={photoOf(a.photo)} /> : null}
+        To {a.who.join(', ') || 'nobody named'}{a.people && a.people > a.who.length ? ` and ${a.people - a.who.length} more` : ''}
+      </p>
+      {to || a.manager || a.outside ? (
         <p className="rb-pm">
-          <Chip cls="c-ok" icon="undo">{`Answers ${to.who[0] ?? 'a mail'}, ${clock(to.at)}`}</Chip>
+          {a.manager ? <Chip cls="c-mgr" icon="user">To your manager</Chip> : null}
+          {a.outside ? <Chip cls="c-ext" icon="globe">Went outside your organization</Chip> : null}
+          {to ? <Chip cls="c-ok" icon="undo">{`Answers ${to.who[0] ?? 'a mail'}, ${clock(to.at)}`}</Chip> : null}
         </p>
       ) : null}
       {a.href ? (

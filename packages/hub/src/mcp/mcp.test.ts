@@ -1,6 +1,6 @@
 /** The hub's agent door (VAN-0002): who may call it, what it lists, and the climb from outline to patch that every agent uses. */
 import { describe, expect, test } from 'bun:test';
-import { BUDGET, CORE, GROUPS, INSTRUCTIONS_LEAD, TOKEN_HEADER, TOOL_DOOR } from '@vantage/mcp';
+import { BUDGET, CORE, DOOR_HEADER, GROUPS, INSTRUCTIONS_LEAD, TOKEN_HEADER, TOOL_DOOR } from '@vantage/mcp';
 import { world, SAMPLE_YAML } from '../testing.ts';
 import { agent } from './testing.ts';
 import { JOURNAL_TOOLS } from './journal-tools.ts';
@@ -20,6 +20,17 @@ const hub = world(async (t) => {
 });
 
 describe('the agent door over http', () => {
+  test('a bridge, old or new, reads the guide with the tools that work on files, and a direct connection never reads of them', async () => {
+    const t = await hub();
+    const reads = async (headers: Record<string, string>, query: string): Promise<boolean> =>
+      (await (await agent(t, { ...t.made.headers, ...headers }, query)).call('vantage_find', { query: 'vantage_checkout', in: 'guide' })).includes('guide:');
+    expect(await reads({ [DOOR_HEADER]: 'bridge' }, '?tools=all')).toBe(true);
+    // A bridge from before the door header always asked for every tool; the plugin's direct wiring never does.
+    expect(await reads({}, '?tools=all')).toBe(true);
+    expect(await reads({}, '')).toBe(false);
+    expect(await reads({ [DOOR_HEADER]: 'direct' }, '?tools=all')).toBe(false);
+  });
+
   test('rejects without a bearer, lists the core and the tool door, and sends the climb', async () => {
     const t = await hub();
     const me = t.made;

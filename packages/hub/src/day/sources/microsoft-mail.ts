@@ -6,12 +6,12 @@
  * id, for their photo); from their manager, marked important, or sorted
  * out of Focused; whether they replied to it or
  * forwarded it; and whether it was deleted, archived, or filed since. A
- * sent mail that answers a mail of the same day names it, and that mail
- * names its answer.
+ * sent mail carries the same marks for whom it went to, and one that
+ * answers a mail of the same day names it, and that mail names its answer.
  *
  * Only the ids of the person's well-known folders are kept, in memory, so
  * a read costs no call to find them again. The organization's domains, the
- * manager's address, and who in the directory sent each mail are read with
+ * manager's address, and who in the directory each mail is from or to are read with
  * the day and dropped with it. A mark the directory cannot back is left
  * off: unread domains mark nothing outside, and an unread directory marks
  * no alert.
@@ -212,12 +212,34 @@ export async function mailIn(call: ProductCall, w: DayWindow, marks: MailMarks):
   return came.map((m) => cameOf(m, marked, names));
 }
 
-/** The mail the person sent in the window. */
-export async function mailOut(call: ProductCall, w: DayWindow): Promise<Threaded[]> {
+/**
+ * The mail the person sent in the window, marked like mail that came: the
+ * face it shows is its first recipient's, with their directory id for their
+ * photo when they are a colleague; it went to the manager when any
+ * recipient is the manager, and outside when any recipient is outside.
+ */
+export async function mailOut(call: ProductCall, w: DayWindow, marks: Pick<MailMarks, 'domains' | 'manager'>): Promise<Threaded[]> {
   const got = await all<Message>(call, '/v1.0/me/mailFolders/sentitems/messages', { $filter: `sentDateTime ge ${iso(w.start)} and sentDateTime lt ${iso(w.end)}`, $select: 'id,subject,toRecipients,sentDateTime,webLink,conversationId', $orderby: 'sentDateTime desc', $top: '100' });
-  return got
-    .filter((m) => m.sentDateTime)
-    .map((m) => ({ id: `sent:${m.id}`, kind: 'mail-out' as const, at: utc(m.sentDateTime!), title: m.subject || '(no subject)', who: (m.toRecipients ?? []).slice(0, 3).map(nameOf), people: m.toRecipients?.length ?? 0, ...(m.webLink ? { href: m.webLink } : {}), ...(m.conversationId ? { thread: m.conversationId } : {}) }));
+  const sent = got.filter((m) => m.sentDateTime);
+  const firsts = marks.domains.size ? sent.map((m) => addressOf(m.toRecipients?.[0])).filter((a) => a && !outsideOf(a, marks.domains)) : [];
+  const people = firsts.length ? await sendersOf(call, firsts) : undefined;
+  return sent.map((m) => {
+    const to = (m.toRecipients ?? []).map(addressOf);
+    const first = people?.get(to[0] ?? '');
+    return {
+      id: `sent:${m.id}`,
+      kind: 'mail-out' as const,
+      at: utc(m.sentDateTime!),
+      title: m.subject || '(no subject)',
+      who: (m.toRecipients ?? []).slice(0, 3).map(nameOf),
+      people: m.toRecipients?.length ?? 0,
+      ...(m.webLink ? { href: m.webLink } : {}),
+      ...(to.some((a) => a && outsideOf(a, marks.domains)) ? { outside: true } : {}),
+      ...(first?.person ? { photo: first.id } : {}),
+      ...(marks.manager && to.includes(marks.manager) ? { manager: true } : {}),
+      ...(m.conversationId ? { thread: m.conversationId } : {}),
+    };
+  });
 }
 
 /** Pairs each sent mail with the newest mail of its conversation that came before it, and drops the conversations. */
