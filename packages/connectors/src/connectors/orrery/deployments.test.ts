@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { orreryConnector, OrreryConfigSchema } from './orrery.ts';
 import { repositoryFromKey, repositoryOf } from './deployments.ts';
 
@@ -40,7 +40,7 @@ describe('orrery deployments (VAN-3059)', () => {
       { match: 'blueprint=argocd_app', json: apps },
     ]);
     const config = OrreryConfigSchema.parse({ url: 'https://catalog.example.test', token: 'T', blueprints: [], alerts: false, deployments: { days: 14 } });
-    const ctx = testContext(config, f.fetch, { T: 'tok' });
+    const ctx = fixtureContext(config, f.fetch, { T: 'tok' });
     const [batch] = await drain(orreryConnector.discover(ctx));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     expect(batch!.deployments!.map(({ id, repository, environment, sha, at }) => [id, repository, environment, sha.slice(0, 1), at])).toEqual([
@@ -59,7 +59,7 @@ describe('orrery deployments (VAN-3059)', () => {
   test('a config without deployments reads none', async () => {
     const f = fixtureFetch('', [{ match: '/v1/whoami', json: { web: 'https://catalog.example.com/' } }]);
     const config = OrreryConfigSchema.parse({ url: 'https://catalog.example.test', token: 'T', blueprints: [], alerts: false });
-    expect(await drain(orreryConnector.discover(testContext(config, f.fetch, { T: 'tok' })))).toEqual([]);
+    expect(await drain(orreryConnector.discover(fixtureContext(config, f.fetch, { T: 'tok' })))).toEqual([]);
     expect(f.calls.some((c) => c.url.includes('sw_deployment'))).toBe(false);
   });
 });

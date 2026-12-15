@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mergeBatches } from '../../batch.ts';
 import type { FetchLike } from '../../connector.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { AzureResourceGraphConfigSchema, createAzureResourceGraphConnector, DEFAULT_ARG_QUERY, referencesOf, resourceGroupId, subscriptionId } from './azure-resource-graph.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -26,7 +26,7 @@ const config = AzureResourceGraphConfigSchema.parse({ subscriptions: [SUB], page
 describe('azure resource graph connector', () => {
   test('posts the KQL per page with the bearer token and follows the skip token', async () => {
     const a = arg();
-    const ctx = testContext(config, a.fetch);
+    const ctx = fixtureContext(config, a.fetch);
     const batches = await drain(createAzureResourceGraphConnector(tokens).discover(ctx));
     expect(a.calls).toHaveLength(2);
     expect(a.calls[0]?.url).toBe('https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01');
@@ -42,7 +42,7 @@ describe('azure resource graph connector', () => {
   });
 
   test('synthesizes subscription and resource group parents and maps resource facts', async () => {
-    const ctx = testContext(config, arg().fetch);
+    const ctx = fixtureContext(config, arg().fetch);
     const all = mergeBatches(await drain(createAzureResourceGraphConnector(tokens).discover(ctx)), '2026-10-28T10:00:00Z');
     const byId = new Map(all.entities.map((e) => [e.id, e]));
     expect(byId.get(subscriptionId(SUB))).toMatchObject({ type: 'microsoft.resources/subscriptions', name: 'Shop Prod' });
@@ -57,7 +57,7 @@ describe('azure resource graph connector', () => {
   });
 
   test('derives relations from well-known properties and synthesizes subnets under their vnet', async () => {
-    const ctx = testContext(config, arg().fetch);
+    const ctx = fixtureContext(config, arg().fetch);
     const all = mergeBatches(await drain(createAzureResourceGraphConnector(tokens).discover(ctx)), '2026-10-28T10:00:00Z');
     const rel = (label: string) => all.relations.filter((r) => r.label === label).map((r) => `${r.from.slice(prefix.length)}>${r.to.slice(prefix.length)}`);
     expect(rel('hosted on')).toEqual(['/resourcegroups/rg-web/providers/microsoft.web/sites/app-shop>/resourcegroups/rg-web/providers/microsoft.web/serverfarms/plan-web']);
