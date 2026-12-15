@@ -286,6 +286,9 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     if (!existing) return undefined;
     if (items) throw badRequest(`this document defines kind ${existing.address}, which has ${items} item(s); a kind with items keeps its kind block`);
     if (dependents.length) throw badRequest(`kinds ${dependents.join(', ')} build on ${existing.address}, so it keeps its kind block; change their base first`);
+    // The items view leaves a discarded item out (VAN-3109), and its history is kept, so its kind stays with it.
+    const kept = (await tx.query<{ key: string }>('select key from item_rows where kind_id = $1 order by key limit 5', [existing.id])).map((r) => r.key);
+    if (kept.length) throw badRequest(`this document defines kind ${existing.address}, and the hub keeps the history of its discarded item${kept.length === 1 ? '' : 's'} ${kept.join(', ')}; a kind stays while any item of it is kept, so this document stays too`);
     await tx.query('delete from item_kinds where id = $1', [existing.id]);
     return undefined;
   }

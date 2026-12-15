@@ -21,6 +21,17 @@ type T = Awaited<ReturnType<typeof bare>>;
 const keysOf = async (t: T, p: Awaited<ReturnType<T['bearer']>>['principal'], q: Parameters<typeof find>[2] = { kinds: ['PER'] }) => (await find(t.ctx, p, q)).rows.map((r) => r.key).sort();
 
 describe('discard (VAN-3109)', () => {
+  test('a document whose kind has only a discarded item is refused its delete in plain words, never with a database error', async () => {
+    const { t, ada, a, mine } = await seeded();
+    expect((await t.json(`/api/v1/workspaces/${mine}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Scratch\nkind: { prefix: SCR, name: Scratch, base: task }\nviews: []\n' }) })).status).toBe(201);
+    const { key } = await put(t.ctx, a, { kind: 'SCR', title: 'A scratch step', owner: 'me' }, 's1');
+    await move(t.ctx, a, key, { to: 'done' }, 's2');
+    await discard(t.ctx, a, key, { note: 'Made by a check.' }, 's3');
+    const r = await t.json(`/api/v1/workspaces/${mine}/documents/scratch`, { method: 'DELETE', headers: ada.headers });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain(`the hub keeps the history of its discarded item ${key}`);
+  });
+
   test('an open item is refused; a closed one leaves every list, search, query, count, and the goals page', async () => {
     const { t, a, mine } = await seeded();
     expect((await refusal(discard(t.ctx, a, 'ADA-1', { note: 'A mistake.' }, 'x1'))).status).toBe(409);
