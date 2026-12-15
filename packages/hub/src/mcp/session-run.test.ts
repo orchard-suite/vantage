@@ -2,20 +2,27 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { SAMPLE_YAML, world } from '../testing.ts';
 
 type Answer = { content: { text: string }[]; isError?: boolean };
 
+/** Bob holds a restricted area with a private plan in it, beside his own space. */
+const restricted = world(async (t) => {
+  const ada = await t.bearer('ada', { admin: true });
+  const bob = await t.bearer('bob');
+  const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
+  const area = String(on.body['area']);
+  expect((await t.json(`/api/v1/workspaces/${area}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Private plan', yaml: SAMPLE_YAML }) })).status).toBe(201);
+  const doc = (await t.ctx.db.query<{ slug: string }>('select d.slug from documents d join workspaces w on w.id = d.workspace_id where w.slug = $1', [area]))[0]!.slug;
+  const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.slug;
+  return { area, doc, home };
+});
+
 describe('a session over HTTP', () => {
   test('two connections with one token are two runs: the one that reads an area is marked, the other still writes', async () => {
-    const t = await testApp();
-    const ada = await t.bearer('ada', { admin: true });
+    const t = await restricted();
     const bob = await t.bearer('bob');
-    const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
-    const area = String(on.body['area']);
-    expect((await t.json(`/api/v1/workspaces/${area}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Private plan', yaml: SAMPLE_YAML }) })).status).toBe(201);
-    const doc = (await t.ctx.db.query<{ slug: string }>('select d.slug from documents d join workspaces w on w.id = d.workspace_id where w.slug = $1', [area]))[0]!.slug;
-    const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.slug;
+    const { area, doc, home } = t.made;
 
     const connect = async () => {
       const transport = new StreamableHTTPClientTransport(new URL('http://hub.test/mcp?tools=all'), {
@@ -49,11 +56,10 @@ describe('a session over HTTP', () => {
     expect(marked.map((m) => m.run)).toEqual([one.transport.sessionId!]);
     await one.client.close();
     await two.client.close();
-    await t.ctx.db.close();
   });
 
   test('a run the caller names in its run header wins over the connection', async () => {
-    const t = await testApp();
+    const t = await restricted();
     const me = await t.bearer('agent');
     const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } } };
     const headers = { ...me.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
@@ -62,6 +68,5 @@ describe('a session over HTTP', () => {
     expect(named.headers.get('mcp-session-id')).toBe('run-7');
     const plain = await t.app.request('/mcp', { method: 'POST', headers, body: JSON.stringify(init) });
     expect(plain.headers.get('mcp-session-id')).toMatch(/^mcp:[\w-]+$/);
-    await t.ctx.db.close();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fakeFetch, testApp, testContext } from '../testing.ts';
+import { fakeFetch, bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { htmlSlidesFor } from './html-slides.ts';
 
@@ -24,7 +24,7 @@ function renderer() {
 describe('HTML slides', () => {
   test('the renderer draws a slide with every file it names, followed through its stylesheet, once; a check reads only what was kept', async () => {
     const r = renderer();
-    const ctx = await testContext({ fetch: r.fetch, env: { SLIDE_RENDERER_URL: 'http://renderer.test' } });
+    const { ctx } = await bare({ fetch: r.fetch, env: { SLIDE_RENDERER_URL: 'http://renderer.test' } });
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'kept')).toEqual({});
     expect(r.calls).toEqual([]);
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'live')).toEqual({ 'slides/garden.html': PNG });
@@ -37,8 +37,8 @@ describe('HTML slides', () => {
     expect(r.calls).toHaveLength(2);
   });
 
-  test('a deck saves with an HTML slide: the markup and every file it names are kept, as plain text where they are text', async () => {
-    const t = await testApp();
+  test('a deck saves with an HTML slide, the markup and every file it names kept as plain text where they are text, and an agent patches it at its address', async () => {
+    const t = await bare();
     const me = await t.bearer('author');
     const a = await agent(t, me.headers);
     const b64 = (b: Uint8Array): string => Buffer.from(b).toString('base64');
@@ -46,16 +46,10 @@ describe('HTML slides', () => {
     expect(said).toContain('saved');
     const kept = (await t.ctx.db.query<{ attachments: { path: string; contentType: string }[] }>("select v.attachments from versions v join documents d on d.head_version_id = v.id where d.slug = 'talk'"))[0]!.attachments;
     expect(Object.fromEntries(kept.map((x) => [x.path, x.contentType]))).toMatchObject({ 'slides/garden.html': 'text/plain; charset=utf-8', 'style/deck.css': 'text/plain; charset=utf-8', 'style/fonts/serif.woff2': 'font/woff2', 'slides/art/seed.svg': 'image/svg+xml' });
-    await t.ctx.db.close();
-  });
 
-  test('an agent changes a slide by patching its HTML at its address, as it would a page', async () => {
-    const t = await testApp();
-    const me = await t.bearer('author');
-    const a = await agent(t, me.headers);
-    const ws = /saved (\S+)\/talk /.exec(await a.call('vantage_write', { writes: [{ address: '~/talk', text: DECK }, { address: '~/talk/pages/talk.md', text: SLIDES }, { address: '~/talk/slides/garden.html', text: '<h1>A garden</h1>' }] }))![1]!;
-    expect(await a.call('vantage_patch', { edits: [{ address: `${ws}/talk/slides/garden.html`, old: 'A garden', new: 'A platform is a garden' }] })).toContain('saved');
-    expect(await a.call('vantage_read', { addresses: [`${ws}/talk/slides/garden.html`] })).toContain('<h1>A platform is a garden</h1>');
-    await t.ctx.db.close();
+    // An agent changes a slide by patching its HTML at its address, as it would a page.
+    const ws = /saved (\S+)\/talk /.exec(said)![1]!;
+    expect(await a.call('vantage_patch', { edits: [{ address: `${ws}/talk/slides/garden.html`, old: 'A platform is a garden', new: 'A platform grows' }] })).toContain('saved');
+    expect(await a.call('vantage_read', { addresses: [`${ws}/talk/slides/garden.html`] })).toContain('<h1>A platform grows</h1>');
   });
 });
