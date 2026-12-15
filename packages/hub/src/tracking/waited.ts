@@ -43,7 +43,7 @@ export interface WaitAsk {
 }
 
 /** The line that says no agent looked, on the owner's question. */
-export const NOBODY_LOOKED = 'No agent works this item, so nobody has looked into why.';
+export const NOBODY_LOOKED = 'No agent is working on this item, so nobody has looked into why.';
 
 /** The question an owner gets when a wait did not end well and no agent works the item: `head` says what ended and how, `link` opens it. */
 export function waitQuestion(ask: WaitAsk, head: string, reason: string | undefined, link: string): HubQuestion {
@@ -74,7 +74,9 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
       await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${before.key}: told its next run`, named });
       return;
     }
-    const asked = await hubAsks(tx, orgId, s, kind.definition, waitQuestion(ask, head, data.reason, link), named);
+    // A person reads what it waited for in plain words; the id is for the agents and the history.
+    const plain = what ? `**${what} ${ran}.**` : head;
+    const asked = await hubAsks(tx, orgId, s, kind.definition, waitQuestion(ask, plain, data.reason, link), named);
     if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `${head} ${said(data.reason ?? ask.noReason)}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
 }

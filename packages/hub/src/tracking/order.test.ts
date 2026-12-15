@@ -259,7 +259,7 @@ describe('the check carries an order', () => {
     await w.pass();
     const o = await w.item(key);
     expect([o.labels['move'], o.labels['tries']]).toEqual(['person', 2]);
-    expect(o.questions.map((q) => q.text)).toEqual([`**Try ${w.one} (Cache the prices) again, or let it go?** An agent started on it 2 times, and each time the run stopped before the work was done.`]);
+    expect(o.questions.map((q) => q.text)).toEqual([`**Try ${w.one} (Cache the prices) again, or let it go?** An agent started work on it 2 times. Each time the agent stopped before the work was done.`]);
     expect(o.questions[0]!.choices!.map((c) => c.label)).toEqual(['Try it again', 'Let it go']);
     expect(await w.news(key)).toEqual([`${w.one} (Cache the prices) stopped 2 times. It waits on you: look at it, then say to try again or let it go.`]);
     // A goal that closes clears the count.

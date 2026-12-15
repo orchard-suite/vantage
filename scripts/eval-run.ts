@@ -361,7 +361,7 @@ async function after(commit: string, gitDir: string): Promise<number> {
         console.log(`eval run: main moved its eval inputs past ${short(commit)}; a run of ${short(head)} judges both. Its log is ${start(repo, head, HOME)}`);
         return undefined;
       }
-      return runAfter(tree, commit, {
+      const judgedMain = await runAfter(tree, commit, {
         repo,
         home: HOME,
         judge: (t, picked, reports) => {
@@ -370,6 +370,9 @@ async function after(commit: string, gitDir: string): Promise<number> {
         },
         file: (text) => fileItem(tree, text),
       });
+      // The day's cards from agents are read on the same turn (VAN-0014 point 5); a fault there is never the run's.
+      await (await import('./cold-cards.ts')).readDayCards().catch((e: unknown) => console.log(`eval run: the day's cards were not read: ${e instanceof Error ? e.message : String(e)}`));
+      return judgedMain;
     });
   } finally {
     // What is left to do needs no tree, and nothing may run from a folder that is gone.

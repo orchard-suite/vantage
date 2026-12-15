@@ -15,19 +15,36 @@
  * answer, words alone decide nothing and go with a choice as its note, a
  * choice that needs words waits for them, and a choice only the owning
  * system can take opens it there.
+ *
+ * A card has three ways out (VAN-0014 point 6), and each says what it
+ * does. Answer: the box says it is the answer, beside Send. Explain: one
+ * press has the agent working the item, or Sprout, write on the card what
+ * this is, what happened since the reader last acted, and what each answer
+ * does; the card looks for the words until they are there, and the
+ * question stays open. Something
+ * else: hands the item to Sprout's conversation, where the reader says what
+ * they want in their own words; the question stays open there too.
  */
-import { useMemo, useState, type FormEvent } from 'react';
-import type { AskCard } from '../../../hub/src/tracking/questions.ts';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { AskCard, Explained } from '../../../hub/src/tracking/questions.ts';
+import { mentionSource } from '../chat/composer/menu-items.ts';
+import { dock as shared, type DockStore } from '../frame/dock-store.ts';
+import { Icon } from '../kit/icon.tsx';
+import { send as post } from '../lib/api.ts';
 import { QuestionPanel } from '../chat/composer/question-panel.tsx';
 import type { PendingQuestion } from '../chat/composer/pending-questions.ts';
 import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from '../chat/composer/pending-user-input.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 
+/** How often the card asks whether its explanation is written, and how many times before it stops asking. */
+const LOOK_MS = 2_000;
+const LOOKS = 90;
+
 /** How the card marks the asker's pick, as the chat's asking tool does. */
 const PICK = ' (Recommended)';
 
-export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonly onDone?: (said: string) => void }) {
+export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore }) {
   const w = useWrite();
   // What picking a choice starts is on the choice only when the choices differ in it.
   const differ = new Set(card.choices.map((c) => c.then ?? '')).size > 1;
@@ -39,6 +56,26 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
   const labelOf = useMemo(() => new Map(card.choices.map((c) => [c.pick ? `${c.label}${PICK}` : c.label, c.label])), [card]);
   const [draft, setDraft] = useState<PendingUserInputDraftAnswer | undefined>(undefined);
   const approval = card.kind === 'approval';
+  // Explain is a press of its own: it answers nothing, so the card stays as it is and shows what came back.
+  const ex = useWrite();
+  const [told, setTold] = useState<Explained | undefined>(undefined);
+  const explained = told ?? card.explained;
+  const ways = card.ways;
+  // Whoever writes it does so apart from the press, so the card looks until the words are there, then stops.
+  const writing = explained?.writing;
+  useEffect(() => {
+    if (!writing || !ways) return;
+    let looks = 0;
+    const timer = setInterval(() => {
+      if (++looks >= LOOKS) clearInterval(timer);
+      void post<Explained>('GET', `${ways.explain}?card=${encodeURIComponent(card.id ?? '')}`)
+        .then((now) => {
+          if (now.text || now.failed) setTold(now);
+        })
+        .catch(() => undefined);
+    }, LOOK_MS);
+    return () => clearInterval(timer);
+  }, [writing, ways, card.id]);
   // An approval's words are a note beside its choice; a question's words take the place of a pick, as in the chat.
   const [note, setNote] = useState('');
   const words = (approval ? note : (draft?.customAnswer ?? '')).trim();
@@ -114,7 +151,10 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
           }}
         />
         <div className="iq-foot">
-          {goes ? <span className="iq-said">{goes}</span> : null}
+          <span className="iq-said">
+            {approval ? 'This box is a note that goes with your choice.' : 'This box is your answer.'}
+            {goes ? ` ${goes}` : ''}
+          </span>
           <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
             Send
           </button>
@@ -122,6 +162,45 @@ export function ItemQuestion({ card, onDone }: { readonly card: AskCard; readonl
         {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
         <WriteError text={w.error} />
       </form>
+      {ways ? (
+        <div className="iq-ways">
+          {explained?.text ? (
+            <div className="iq-explained" role="status">
+              <b>{explained.by === 'agent' ? 'Explained by the agent that asked' : 'Explained by Sprout'}</b>
+              <p>{explained.text}</p>
+              <span>The question is still open. Answer above when you are ready.</span>
+            </div>
+          ) : explained?.writing ? (
+            <p className="iq-explained" role="status">
+              {explained.writing === 'agent' ? `The agent working on ${ways.item} is writing the explanation.` : 'Sprout is writing the explanation.'} It shows here when it is done, and the question stays open.
+            </p>
+          ) : explained?.failed ? (
+            <p className="iq-explained" role="status">
+              Sprout could not write the explanation. Press Explain to try again, or Something else to ask in your own words.
+            </p>
+          ) : null}
+          <div className="iq-out">
+            <span>Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.</span>
+            <button type="button" className="btn sm" disabled={ex.busy || !!explained?.writing} title="Writes here what this is, what happened since you last acted, and what each answer does. The question stays open." onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => setTold(a))}>
+              {ex.busy || explained?.writing ? 'Explaining' : explained?.text ? 'Explain again' : 'Explain'}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              title="Opens Sprout on this, to say what you want in your own words. The question stays open."
+              onClick={() => {
+                // Leaving the card for a conversation counts against whoever wrote it; the conversation opens whether or not the count lands.
+                void post('POST', ways.back, { card: card.id }).catch(() => undefined);
+                dock.handOver(mentionSource(ways.item));
+              }}
+            >
+              <Icon name="chat" size={14} />
+              <span className="lbl">Something else</span>
+            </button>
+          </div>
+          <WriteError text={ex.error} />
+        </div>
+      ) : null}
     </div>
   );
 }

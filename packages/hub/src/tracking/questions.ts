@@ -21,6 +21,7 @@ import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
 
@@ -65,6 +66,25 @@ export interface AskShape {
   readonly words?: boolean | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
+  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. */
+  readonly explain?: boolean | undefined;
+}
+
+/** The longest explanation a card keeps: it is read on a phone. */
+export const EXPLAIN_MAX = 1_200;
+
+/** The asking side explains its own open question, after its person pressed Explain. Nothing moves, and the question still waits on its answer. */
+async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined): Promise<WriteAnswer> {
+  if (text.length > EXPLAIN_MAX) throw badRequest(`an explanation is at most ${EXPLAIN_MAX} characters: say what this is, what happened since the person last acted, and what each answer does`);
+  const f = await findItem(ctx, p, ref);
+  const def = f.kind.definition;
+  const members = await membersOf(ctx.db, p.orgId, def);
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+    const s = before!;
+    const old = [...s.questions].reverse().find((x) => askingSide(x, s, p));
+    if (!old) throw new HttpError(409, `${s.key} has no open question your side asked`);
+    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+  });
 }
 
 /** A question as every surface draws it with the chat's question card: an old question's bare labels are choices with no line. */
@@ -81,6 +101,18 @@ export interface QuestionCard {
   readonly then?: string | undefined;
   /** What stays stuck with no answer. */
   readonly silent?: string | undefined;
+  /** What its Explain shows (VAN-0014 point 7): the words, or that its agent is writing them. */
+  readonly explained?: Explained | undefined;
+  /** The card's other two ways out beside an answer: where Explain is pressed, where leaving for a conversation is counted, and the item Something else takes there. */
+  readonly ways?: { readonly explain: string; readonly back: string; readonly item: string } | undefined;
+}
+
+/** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
+export interface Explained {
+  readonly text?: string;
+  readonly by?: 'sprout' | 'agent';
+  readonly writing?: 'sprout' | 'agent';
+  readonly failed?: true;
 }
 
 /** A question card a page draws: where its answer goes, and what answering causes, when the hub can say. */
@@ -221,10 +253,19 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (again) return again;
   const q = question.trim();
   if (!q) throw badRequest('a question has words');
-  plainQuestion(q);
-  refuseRunQuestion(q);
+  if (shape?.explain) return explainOwn(ctx, p, ref, q, key);
   const f = await findItem(ctx, p, ref);
-  const { text: named, shape: asked } = await titled(ctx, p, q, shapeOf(q, shape));
+  let checked: Awaited<ReturnType<typeof titled>>;
+  try {
+    plainQuestion(q);
+    refuseRunQuestion(q);
+    checked = await titled(ctx, p, q, shapeOf(q, shape));
+  } catch (err) {
+    // An ask the hub refuses as written is a miss against its writer (VAN-0014 point 9), and the refusal goes back as it was.
+    if (err instanceof HttpError && err.status === 400) await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'refused-ask', writer: await writerOf(ctx.db, p.orgId, { agent: p.agent?.id ?? null, by: p.userId, run: p.run ?? null }), itemId: f.item.id });
+    throw err;
+  }
+  const { text: named, shape: asked } = checked;
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);

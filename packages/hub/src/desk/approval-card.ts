@@ -21,7 +21,7 @@ import { planOfItem } from '../tracking/plan-ready.ts';
 import type { AskCard, CardChoice } from '../tracking/questions.ts';
 import { people } from '../tracking/read.ts';
 import { move } from '../tracking/write.ts';
-import { leadUp, noAnswer } from './card-facts.ts';
+import { leadUp, noAnswer, waysOf } from './card-facts.ts';
 import { outcomeOf } from './other-end.ts';
 
 /** What a choice does when it is picked: the item's move, or one of the owning system's actions. */
@@ -101,6 +101,7 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
     multi: false,
     before: await leadUp(ctx, f, { id: '', at: new Date().toISOString() }, p.userId),
     silent: await noAnswer(ctx, f, {}, 'nobody goes on with it'),
+    ...(await waysOf(ctx, s, `move:${s.state}`)),
   };
   return { card, does };
 }
@@ -137,6 +138,7 @@ async function elsewhereCard(ctx: AppContext, p: Principal, f: Found, a: Approva
     multi: false,
     before: await leadUp(ctx, f, { id: '', at: new Date().toISOString() }, p.userId),
     silent: await noAnswer(ctx, f, {}, `${a.source} keeps waiting`),
+    ...(await waysOf(ctx, s, `approval:${a.key}`)),
   };
   return { card, does };
 }

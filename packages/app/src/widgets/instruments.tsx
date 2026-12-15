@@ -238,7 +238,7 @@ function Split({ s }: { readonly s: TodayProgram['split'] }) {
       <span className="wg-key">
         {parts
           .filter(([, n]) => n)
-          .map(([, n, w]) => `${n} ${w}`)
+          .map(([, n, w], i) => `${n}${i ? '' : n === 1 ? ' item' : ' items'} ${w}`)
           .join(' · ')}
       </span>
     </span>
@@ -281,7 +281,7 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
               {shown.map((p) => (
                 <li key={p.scope}>
                   <p>
-                    <a href={p.href}>{p.name}</a> is <span className={`wg-grade g-${GRADE[p.grade]}`}>{p.grade}</span>
+                    <a href={p.href}>{p.name}</a> is <span className={`wg-grade g-${GRADE[p.grade]}`}>{p.grade === 'watch' ? 'on watch' : p.grade}</span>
                     {p.why ? `: ${p.why}` : '.'}
                   </p>
                   <Split s={p.split} />

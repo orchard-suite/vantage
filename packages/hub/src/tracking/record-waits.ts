@@ -57,18 +57,18 @@ export const recordText = (w: WaitedRecord): string => `${w.ref}, for ${w.rulers
 
 /** What the hub asks when a record an item waits on was ruled any way but accepted. */
 export const RECORD_ASK: WaitAsk = {
-  header: 'The record was not accepted',
-  why: 'This item waited on that ruling, and cannot go on until you say what follows.',
-  before: 'This item could not start until a proposed decision was ruled on. It was ruled, and not accepted.',
+  header: 'A decision it needed was turned down',
+  why: 'This item waited on that decision, and cannot go on until you say what follows.',
+  before: 'This item could not start until a proposed decision was accepted. The decision was turned down instead.',
   silent: 'With no answer, this item stays open with nothing to wait on and nobody working on it.',
   choices: [
-    { label: 'Change the work', line: 'An agent changes what the item asks for to fit the ruling.', then: 'Your agents read your answer the next time one runs, and rework the item to fit the ruling.' },
-    { label: 'Drop the work', line: 'The item is dropped, with the ruling as its reason.', then: 'Your agents read your answer the next time one runs, and drop the item.' },
+    { label: 'Change the work', line: 'An agent changes what this item asks for, so it no longer needs that decision.', then: 'Your agents read your answer the next time one starts, and change the item.' },
+    { label: 'Drop the work', line: 'This item is closed as not done, with the decision as the reason.', then: 'Your agents read your answer the next time one starts, and close the item.' },
   ],
   follows: 'What follows is yours to say: change the work, or drop it.',
-  linkWord: 'The record',
-  noReason: 'The ruling gave no reason.',
-  said: 'The ruling said',
+  linkWord: 'The decision',
+  noReason: 'No reason was given.',
+  said: 'Whoever turned it down said',
   whatWord: 'It waited on',
   agents: 'Read the ruling, and change the work to fit it. Ask the owner only for a decision that is theirs, such as whether to drop the work, with your pick (VAN-3162).',
 };

@@ -29,4 +29,30 @@ describe('ItemQuestion', () => {
     // Each choice says what picking it starts, since the two differ.
     expect(container.textContent).toContain('SW-1 goes to Ready. An agent starts on it.');
   });
+
+  test('a card has three ways out, and each says what it does', () => {
+    const open: AskCard = { ...card, ways: { explain: '/api/v1/cards/SW-1/explain', back: '/api/v1/cards/SW-1/back', item: 'SW-1' }, then: 'Your answer goes to the agent working on SW-1.' };
+    const { container } = drawIn(<ItemQuestion card={open} />);
+    // Answer: the box says it is the answer, beside Send.
+    expect(container.querySelector('.iq-foot')!.textContent).toContain('This box is your answer. Your answer goes to the agent working on SW-1.');
+    // Explain and Something else sit under it, and neither is the answer.
+    const out = [...container.querySelectorAll<HTMLButtonElement>('.iq-out button')];
+    expect(out.map((b) => b.textContent)).toEqual(['Explain', 'Something else']);
+    for (const b of out) expect(b.title).toContain('The question stays open.');
+  });
+
+  test('an explanation shows on the card, and the question is still open under it', () => {
+    const explained: AskCard = { ...card, ways: { explain: '/api/v1/cards/SW-1/explain', back: '/api/v1/cards/SW-1/back', item: 'SW-1' }, explained: { text: 'You are asked whether to build the cache now.', by: 'sprout' } };
+    const { container } = drawIn(<ItemQuestion card={explained} />);
+    const box = container.querySelector('.iq-explained')!;
+    expect(box.textContent).toContain('Explained by Sprout');
+    expect(box.textContent).toContain('You are asked whether to build the cache now.');
+    expect(box.textContent).toContain('The question is still open.');
+    expect(container.querySelector('.iq-box textarea')).not.toBeNull();
+    expect(container.querySelector('.iq-out button')!.textContent).toBe('Explain again');
+    // While its agent writes, the card says who is writing.
+    cleanup();
+    const writing = drawIn(<ItemQuestion card={{ ...explained, explained: { writing: 'agent' } }} />).container;
+    expect(writing.querySelector('.iq-explained')!.textContent).toContain('The agent working on SW-1 is writing the explanation.');
+  });
 });

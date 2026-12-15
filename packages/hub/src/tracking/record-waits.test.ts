@@ -70,11 +70,11 @@ describe('an item that waits on a proposed record', () => {
     expect(waited).toEqual({ type: 'waited', data: expect.objectContaining({ state: 'declined', well: false }) });
     expect(asked?.type).toBe('asked');
     const text = String(asked?.data['text']);
-    expect(text).toContain(`**${w.proposed.ref} was declined.**`);
+    expect(text).toContain(`**${w.proposed.ref} (${w.proposed.title}) was declined.**`);
     expect(text).toContain('Orders stay where they are this year.');
     expect(text).toContain(`/w/${w.ws.slug}/decisions/${w.proposed.ref}`);
     // It names the record by its title, whose words the reason is, and that no agent looked (VAN-3162).
-    expect(text).toContain(`It waited on: ${w.proposed.ref} (${w.proposed.title}). The ruling said: declined: Orders stay where they are this year.`);
+    expect(text).toContain('Whoever turned it down said: declined: Orders stay where they are this year.');
     expect(text).toContain(NOBODY_LOOKED);
   });
 
@@ -88,7 +88,7 @@ describe('an item that waits on a proposed record', () => {
     expect(rest).toEqual([]);
     expect(noted).toEqual({ type: 'noted', data: expect.objectContaining({ to: 'next' }) });
     const text = String(noted?.data['text']);
-    expect(text).toContain(`**${w.proposed.ref} was declined.** It waited on: ${w.proposed.ref} (${w.proposed.title}). The ruling said: declined: Orders stay where they are this year.`);
+    expect(text).toContain(`**${w.proposed.ref} was declined.** It waited on: ${w.proposed.ref} (${w.proposed.title}). Whoever turned it down said: declined: Orders stay where they are this year.`);
     expect(text).toContain(RECORD_ASK.agents);
     expect((await w.item()).questions).toEqual([]);
     expect((await queue(w.t.ctx, w.p)).cards.find((c) => c.key === 'ADA-1')?.next).toContain(`${w.proposed.ref} was declined`);

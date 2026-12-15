@@ -39,18 +39,18 @@ const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled'
 
 /** What the hub asks when a run did not end well (VAN-3147). */
 export const RUN_ASK: WaitAsk = {
-  header: 'The run did not end well',
-  why: 'This item waits on that run, and cannot go on until you say what follows.',
-  before: 'This item asked the catalog to run something, and waited for it. The run ended without doing what was asked.',
+  header: 'A job it waited on did not finish',
+  why: 'This item waits on that job, and cannot go on until you say what follows.',
+  before: 'This item asked another system to do a job for it, and waited. The job ended without doing what was asked.',
   silent: 'With no answer, nothing is asked for again and this item keeps waiting.',
   choices: [
-    { label: 'Ask for it again', line: 'Sends the same request to the catalog again.', then: 'Your agents read your answer the next time one runs, and ask the catalog again.' },
-    { label: 'Change the work', line: 'An agent changes what the item asks for, then asks again.', then: 'Your agents read your answer the next time one runs, and rework the item before they ask again.' },
+    { label: 'Ask for it again', line: 'Sends the same request again, unchanged. Right when what stopped it is fixed now.', then: 'Your agents read your answer the next time one starts, and send the request again.' },
+    { label: 'Change the work', line: 'An agent changes the request so the reason above no longer stops it, then sends it. Right when the request itself was wrong.', then: 'Your agents read your answer the next time one starts, and change the item before they ask again.' },
   ],
   follows: 'What follows is yours to say: ask for it again, or change the work.',
-  linkWord: 'Its run',
-  noReason: 'The catalog gave no reason.',
-  said: 'The catalog said',
+  linkWord: 'See the job',
+  noReason: 'The other system gave no reason.',
+  said: 'The other system said',
   whatWord: 'It asked for',
   agents: 'Find why in the system the run called (its logs, its correlation id), and fix what you can. Ask the owner only for a decision that is theirs, with your pick (VAN-3162).',
 };

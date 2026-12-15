@@ -4527,6 +4527,18 @@ note you may change has Edit or retract under it.
   `true` takes the newest open question your side asked. Reword a
   question that reads badly; never withdraw and ask again. A question
   still open when its item closes closes with it.
+- `{"item": "SW-12", "ask": "<the explanation>", "explain": true}`
+  explains the newest open question your side asked (VAN-0014). A card
+  has three ways out: Answer, Explain, and Something else, which opens a
+  conversation and leaves the question open. When your person presses
+  Explain on a card you wrote while you work its item, the hub tells you
+  on your next beat. Send the explanation, 1200 characters at most:
+  what this is, what happened since they last acted on the item, and
+  what each answer does, for a person back from a month away. It shows
+  on the card, the question stays open, and you keep waiting for the
+  answer. With no run working the item, Sprout writes it from the card.
+  Each press counts against whoever wrote the card: a card that needs
+  explaining was written badly.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the
@@ -8146,6 +8158,13 @@ views: []
   - `wait-rise`: asks and approvals on a scope waited, at the median,
     twice as long in the week under way as over the four weeks before,
     with at least three waits this week;
+  - `card-misses`: names the writer with the most missed cards in the
+    last seven days, two or more (VAN-0014). A miss is a card its reader
+    could not act on as written: they pressed Explain, they left it for
+    a conversation, the hub refused the ask, or the cold reader that
+    reads each agent's open cards once a day failed it. The writer is an agent,
+    a job, or one of the hub's own cards by its title. Its act is to
+    read those cards and change how that writer asks;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `quiet-item`: an item under way has had no event for 14 days;

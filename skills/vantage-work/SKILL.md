@@ -298,8 +298,12 @@ you; these are the ones that differ:
   so never write those, and never let `why` say the question again. The
   hub refuses any other shape. A question that reads badly is reworded
   in place with `"reword": true`, never withdrawn and asked
-  again. It moves nothing: the item stays in its state, reads as
-  waiting on that person, and leaves the queue until they answer. Stop; do not guess. The hub
+  again. When the hub tells you your person pressed Explain on a card
+  you wrote, send the explanation with `"explain": true` (what this
+  is, what happened since they last acted, what each answer does) and
+  keep waiting: the question stays open. A question moves nothing: the
+  item stays in its state, reads as waiting on that person, and leaves
+  the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
 - A question you asked is no longer needed: the fact that settles it

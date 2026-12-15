@@ -188,6 +188,9 @@ export interface Submitted extends Submitter {
   readonly at: string;
 }
 
+/** Who wrote a card (VAN-0014 point 9): an agent, a job, a person, or a line of the hub's own, by its title. */
+export interface CardWriter { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }
+
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
@@ -264,6 +267,10 @@ export type EventData =
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
   | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
+  /** A person pressed Explain on a card (VAN-0014 point 7): it moves nothing and counts against the card's writer; `to` is who writes it: the run working the item, or `sprout`. */
+  | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: CardWriter; readonly to: string }
+  /** A card's explanation, by Sprout or by the agent that asked; the question stays open. */
+  | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent' }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
   | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
@@ -523,6 +530,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'note-edited':
+    case 'explain-asked':
+    case 'explained':
     case 'waited':
     case 'told':
     case 'suggested':

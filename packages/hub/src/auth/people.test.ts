@@ -170,7 +170,7 @@ describe('a person by any of their addresses', () => {
   test('a scope whose steward names nobody is an insight, filed above it', async () => {
     const { t, ada, wsId } = await seeded([scope('estate'), { ...scope('ops', 'team:nobody', 'estate'), name: 'Operations' }, scope('fine', 'person:ada@example.com', 'estate')]);
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the hosts' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the hosts', owner: null }, 'p1');
     const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
     expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
     expect(found[0]!.title).toBe('Operations has no lead, so 1 open item has no owner');
@@ -208,7 +208,7 @@ describe('a person by any of their addresses', () => {
     expect(alone.map((f) => f.subject)).toEqual(['scopes/site']);
     expect(alone[0]!.title).toBe('site has no lead');
     // Once the team scope is a finding of its own, the program folds into it: one card per missing steward.
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Pick a lead', scope: 'devs' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Pick a lead', scope: 'devs', owner: null }, 'p1');
     const folded = await found();
     expect(folded.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/devs', scope: 'org', severity: 'high' }]);
     expect(folded[0]!.evidence.map((e) => e.line)).toContain('site points to it for its lead, so it has no lead either');

@@ -142,7 +142,7 @@ describe('the Inbox', () => {
     const { container, getAllByText } = drawIn(<DeskView view={v} />);
     expect(getAllByText('Nothing asks you for anything.').length).toBe(1);
     expect(container.querySelector('.sg-empty .sg-ask')?.textContent).toBe('All clear.');
-    expect(container.querySelector('.ib-ahead')?.textContent).toBe('Ahead3with agents now12 wkof open work at your pace');
+    expect(container.querySelector('.ib-ahead')?.textContent).toBe('Also yours3with agents now12 wkof open work at your pace');
     expect(container.querySelector('.ib-ahead a.over')?.getAttribute('href')).toBe('/mine');
   });
 
@@ -369,7 +369,7 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     expect(container.querySelector('.sg-end')?.textContent).toBe('vantage on laptop-1 asked this, then stopped working on SW-1.');
     // The old fixed words are gone: nothing claims work happens when it does not.
     expect(container.textContent).not.toContain('Nothing works on it until you answer');
-    expect(container.querySelector('.iq-said')?.textContent).toBe(outcome.before);
+    expect(container.querySelector('.iq-said')?.textContent).toBe(`This box is your answer. ${outcome.before}`);
     const fx = [...container.querySelectorAll('.sg-fx li')].map((li) => li.textContent);
     expect(fx[0]).toContain('Asking moves nothing and wakes nothing.');
     expect(fx[1]).toBe('ApproveNot open to you: you submitted the work on SW-1, and nobody approves their own submission here.');

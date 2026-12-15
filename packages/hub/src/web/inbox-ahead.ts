@@ -21,8 +21,8 @@ export function aheadOf(desk: Desk, mine: Pick<Mine, 'running' | 'stopped' | 'du
   if (mine.stopped.total) out.push({ n: String(mine.stopped.total), text: mine.stopped.total === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished', href: '/floor' });
   // An order its machine holds is a row of what the reader waits on, with the rest of it (ORC-4026 point 6).
   const waits = desk.waits?.total ?? 0;
-  if (waits) out.push({ n: String(waits), text: 'you wait on', href: deskHref('waits') });
-  if (mine.owned.total) out.push({ n: String(mine.owned.total), text: 'open that you own', href: MINE });
+  if (waits) out.push({ n: String(waits), text: 'you wait on others for', href: deskHref('waits') });
+  if (mine.owned.total) out.push({ n: String(mine.owned.total), text: 'open items you own', href: MINE });
   const w = mine.load.weeks;
   if (mine.load.open && w !== null) out.push({ n: `${w < 10 ? Math.round(w * 10) / 10 : Math.round(w)} wk`, text: 'of open work at your pace', href: MINE, ...(mine.load.over ? { over: true as const } : {}) });
   else if (mine.load.open && mine.load.over) out.push({ n: String(mine.load.open), text: 'open, none finished lately', href: MINE, over: true });

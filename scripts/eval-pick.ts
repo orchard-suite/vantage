@@ -23,6 +23,14 @@ const WORLDS_DIR = `${HARNESS_DIR}/worlds`;
 export const SPROUT_DIR = 'packages/hub/src/sprout/evals/cases';
 /** Everything Sprout's cases share: their runner, their world, and the pin of Sprout's surface. */
 const SPROUT_SHARED = ['packages/hub/src/sprout/evals/', 'scripts/sprout-eval.ts'] as const;
+/** The folder of the cold reader's cases, one file each (VAN-0014 points 5 and 10). */
+export const COLD_DIR = 'scripts/cold/cases';
+/**
+ * What the cold reader's cases read: the hub's own words, wherever they
+ * are written. A page's words are the hub's code and the app's, so any
+ * change to either runs them, the next day main is judged.
+ */
+const COLD_READS = ['packages/hub/src', 'packages/app/src', 'scripts/cold', 'scripts/cold-eval.ts', 'evals/worlds/shop.ts'] as const;
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
@@ -34,13 +42,14 @@ const RIG_HOOK = 'scripts/eval-reply.sh';
 /**
  * What the evals judge: the plugin an agent loads (its skills, the wiring
  * of its hooks, its manifest and server config), the cases and their
- * worlds, and the rig that gives a run its hub. A path outside these is no
- * eval input: the hub's own code and the scripts the hooks run are held by
- * their tests, and are judged here with the next input that changes.
+ * worlds, and the rig that gives a run its hub. The hub's own code and the
+ * app's are an input of the cold reader's cases alone, which read the words
+ * they draw. A path outside these is no eval input: the scripts the hooks
+ * run are held by their tests.
  */
-export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
+export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts', ...COLD_READS] as const;
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
-const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/];
+const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/, /^packages\/(?:hub|app)\/src\/.*\.test\.tsx?$/];
 
 /** Whether a path is one the evals judge. */
 export function isInput(path: string): boolean {
@@ -83,7 +92,7 @@ export function worldsOf(tree: string, file: string, seen: Set<string> = new Set
   return [...seen].sort();
 }
 
-/** Every case in a tree: the harness's, one folder each, and Sprout's, one file each. */
+/** Every case in a tree: the harness's, one folder each, and Sprout's and the cold reader's, one file each. */
 export function casesIn(tree: string): Case[] {
   const skills = isDir(join(tree, 'skills')) ? readdirSync(join(tree, 'skills')).filter((s) => isDir(join(tree, 'skills', s))) : [];
   const cases: Case[] = [];
@@ -98,16 +107,31 @@ export function casesIn(tree: string): Case[] {
     for (const file of readdirSync(join(tree, SPROUT_DIR)).sort()) {
       if (file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts')) cases.push({ name: file.slice(0, -3), dir: SPROUT_DIR, skills: [], worlds: [] });
     }
+  if (isDir(join(tree, COLD_DIR)))
+    for (const file of readdirSync(join(tree, COLD_DIR)).sort()) {
+      if (file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts')) cases.push({ name: file.slice(0, -3), dir: COLD_DIR, skills: [], worlds: [] });
+    }
   return cases;
 }
 
 /** The cases a set of changed paths touches, in the order the cases came. */
 export function pick(changed: readonly string[], cases: readonly Case[]): Case[] {
   const picked = new Set<Case>();
-  const harness = cases.filter((c) => c.dir !== SPROUT_DIR);
+  const harness = cases.filter((c) => c.dir !== SPROUT_DIR && c.dir !== COLD_DIR);
+  const cold = cases.filter((c) => c.dir === COLD_DIR);
+  const under = (path: string, roots: readonly string[]): boolean => roots.some((r) => path === r || path.startsWith(`${r}/`));
+  /** A path that only the cold reader's cases read: the hub's code and the app's, outside what the other suites read. */
+  const coldOnly = (path: string): boolean => under(path, COLD_READS) && !under(path, INPUTS.filter((i) => !COLD_READS.includes(i as (typeof COLD_READS)[number])));
   const sprout = cases.filter((c) => c.dir === SPROUT_DIR);
   for (const path of changed) {
     if (!isInput(path)) continue;
+    // Sprout's own cases draw no word of a page.
+    if (under(path, COLD_READS) && !under(path, ['packages/hub/src/sprout/evals'])) {
+      // A case's own file runs it alone; any other word the hub draws runs them all.
+      const own = cold.find((c) => path === `${COLD_DIR}/${c.name}.ts`);
+      for (const c of own ? [own] : path.startsWith(`${COLD_DIR}/`) && path !== `${COLD_DIR}/index.ts` ? [] : cold) picked.add(c);
+      if (coldOnly(path)) continue;
+    }
     const skill = /^skills\/([^/]+)\//.exec(path)?.[1];
     const inSuite = new RegExp(`^${HARNESS_DIR}/([^/]+)/`).exec(path)?.[1];
     if (skill) {

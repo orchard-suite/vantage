@@ -105,10 +105,10 @@ describe('an item that waits on a catalog run', () => {
     const said = await w.events();
     expect(said.map((e) => e.type)).toEqual(['waited', 'asked']);
     // It says what was asked in plain words, whose words the reason is, and that no agent looked (VAN-3162).
-    expect(String(said[1]!.data['text'])).toContain('**run:orrery#r1 was declined.** It asked for: Apply on shop network (East zone), approved by ada@example.com. The catalog said: Not during the sale.');
+    expect(String(said[1]!.data['text'])).toContain('**Apply on shop network (East zone), approved by ada@example.com was declined.** The other system said: Not during the sale.');
     expect(String(said[1]!.data['text'])).toContain(NOBODY_LOOKED);
     // The hub says why and offers both, with no pick: it has no view to recommend (VAN-3147).
-    expect(said[1]!.data).toMatchObject({ header: 'The run did not end well', why: expect.stringContaining('waits on that run'), choices: [{ label: 'Ask for it again' }, { label: 'Change the work' }], to: [{ kind: 'user', id: w.p.userId }] });
+    expect(said[1]!.data).toMatchObject({ header: 'A job it waited on did not finish', why: expect.stringContaining('waits on that job'), choices: [{ label: 'Ask for it again' }, { label: 'Change the work' }], to: [{ kind: 'user', id: w.p.userId }] });
     expect((said[1]!.data['choices'] as { pick?: true }[]).some((c) => c.pick)).toBe(false);
     expect(await w.blocked()).toBe(false);
     const after = await w.item();
@@ -127,7 +127,7 @@ describe('an item that waits on a catalog run', () => {
     expect(said.map((e) => e.type)).toEqual(['waited', 'noted']);
     expect(said[1]!.data).toMatchObject({ to: 'next' });
     const text = String(said[1]!.data['text']);
-    expect(text).toContain('**run:orrery#r1 failed.** It asked for: Apply on shop network (East zone), approved by ada@example.com. The catalog said: webhook answered 500 [Its run](https://catalog.example.com/actions/runs/r1).');
+    expect(text).toContain('**run:orrery#r1 failed.** It asked for: Apply on shop network (East zone), approved by ada@example.com. The other system said: webhook answered 500 [See the job](https://catalog.example.com/actions/runs/r1).');
     expect(text).toContain(RUN_ASK.agents);
     const after = await w.item();
     expect(after.questions).toHaveLength(0);
@@ -151,7 +151,7 @@ describe('an item that waits on a catalog run', () => {
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'relates', target: 'run:orrery#r2' }, 'l2')).rejects.toThrow('only ever waited on');
     await expect(link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: 'run:orrery' }, 'l3')).rejects.toThrow('a run is run:<catalog>#<id>');
     await put(w.t.ctx, w.p, { kind: 'ST', title: 'Open the gateway', owner: 'me' }, 'p2');
-    await expect(ask(w.t.ctx, w.p, 'ST-1', '**Approve [the apply](https://catalog.example.com/actions/runs/r9)?**', 'a1', { header: 'A question', why: 'The work waits on it.', words: true })).rejects.toThrow('guide#waiting-on-a-run');
+    await expect(ask(w.t.ctx, w.p, 'ADA-2', '**Approve [the apply](https://catalog.example.com/actions/runs/r9)?**', 'a1', { header: 'A question', why: 'The work waits on it.', words: true })).rejects.toThrow('guide#waiting-on-a-run');
   });
 
   test("the Inbox row of the run's approval names the item it frees", async () => {

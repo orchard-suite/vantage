@@ -3423,7 +3423,31 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   point 11): a move that is the reader's yes, or an approval in another
   system the item waits on, shows first on the item's page with its
   choices and the same three lines, and `POST /approvals/card/<item>`
-  makes the choice picked, so the answer is the approval. An
+  makes the choice picked, so the answer is the approval. A card has
+  three ways out (VAN-0014 points 6 and 7): Answer, a choice or words,
+  with a line by the box that says the box is the answer; Explain, one
+  press (`POST /cards/<item>/explain`, `desk/explain.ts`) that writes on
+  the card what this is, what happened since the reader last acted, and
+  what each answer does, and moves nothing; and Something else, which
+  hands the item to Sprout's conversation and leaves the question open.
+  The agent working the item writes the explanation (the hub tells its
+  run, and it answers with `ask` and `explain: true`); with none,
+  Sprout does: the press waits in `card_explains`, and a copy that runs
+  Sprout writes it within seconds (`sprout/explain-run.ts`), in one
+  metered call on Sprout's own credential, with the card's facts and
+  the cold reader's instructions (`desk/cold-reader.md`), the one file
+  the daily eval run judges by too. The card reads
+  `GET /cards/<item>/explain` until the words are there. A press is an `explain-asked` event that
+  names who wrote the card. Misses are counted (VAN-0014 point 9,
+  `tracking/card-misses.ts`): an Explain press, a card left for a
+  conversation (`POST /cards/<item>/back`), an ask the hub refused
+  as written, and a card the daily cold reader failed each keep a row in `card_misses` against the card's
+  writer, an agent, a job, a person, or a line of the hub's own by its
+  title. The telemetry carries the last seven days as
+  `vantage.cards.questions` and `vantage.cards.misses`, by kind of
+  writer, so a board draws misses per hundred questions; who it was
+  rides on the `card.miss` log line. The `card-misses` insight names
+  the writer with the most. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the
@@ -5382,6 +5406,17 @@ Required additions, in order:
   eval inputs passed, and a case that stays low holds it and files one
   work item. Each run keeps its cases, scores, time, and cost. The
   program evals (VAN-0003) each carry a call budget.
+- The cold reader's cases under `scripts/cold/cases/` (VAN-0014 points 5
+  and 10): the item page with an open question, the Inbox, Today, and
+  each question the hub writes itself, read as text on the shop world
+  and judged in one call by `desk/cold-reader.md`, the file Explain
+  writes by. A page the judge cannot act on fails its case like any
+  other, and the old "Who owns it?" card is kept as the case the judge
+  must fail. The hub's code and the app's are their input, so they run
+  each day main moved. The same run then reads the day's open cards
+  from agents (`GET /cards/unread`), judges each once, and sends the
+  verdict back (`POST /cards/<item>/read`, kept in `card_reads`); a
+  card that fails is a `cold-read` miss against its writer.
 
 ### Agent cost
 

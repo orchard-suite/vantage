@@ -13,7 +13,8 @@ import { dayOf, dayText } from '../day.ts';
 import type { Found } from '../tracking/access.ts';
 import { stateOf } from '../tracking/kinds.ts';
 import { people } from '../tracking/read.ts';
-import type { Choice, EventData, Question } from '../tracking/state.ts';
+import type { Explained, QuestionCard } from '../tracking/questions.ts';
+import type { Choice, EventData, ItemState, Question } from '../tracking/state.ts';
 import { outcomeOf } from './other-end.ts';
 
 /** What the hub adds to a question's card. Each choice carries what picking it starts. */
@@ -122,4 +123,30 @@ export async function cardFactsOf(ctx: AppContext, f: Found, q: Question, reader
   const goes = (await outcomeOf(ctx, f, { type: 'answered' }, 'answer')).before;
   const choices = (q.choices ?? (q.options ?? []).map((label): Choice => ({ label, line: '' }))).map((c) => ({ ...c, then: c.then ?? goes }));
   return { before: q.before ?? (await leadUp(ctx, f, q, reader)), silent: q.silent ?? (await noAnswer(ctx, f, q)), choices, then: goes };
+}
+
+/** Where a card's ways out that are not an answer are pressed: `explain`, or `back` for leaving to a conversation. */
+const cardApi = (key: string, way: 'explain' | 'back'): string => `/api/v1/cards/${encodeURIComponent(key)}/${way}`;
+
+/** What a card shows of its Explain, read from the item's own events: the newest explanation of this card, or who was asked to write one and has not yet. */
+export async function explainedOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'claim'>, cardId: string): Promise<Explained | undefined> {
+  const [row] = await ctx.dbRead.query<{ type: string; text: string | null; by: string | null; to: string | null }>(
+    `select type, data ->> 'text' as text, data ->> 'by' as by, data ->> 'to' as to from item_events where item_id = $1 and type in ('explain-asked', 'explained') and data ->> 'asked' = $2 order by position desc limit 1`,
+    [item.id, cardId],
+  );
+  if (!row) return undefined;
+  if (row.type === 'explained' && row.text) return { text: row.text, by: row.by === 'agent' ? 'agent' : 'sprout' };
+  if (row.to === 'sprout') {
+    // Sprout's press waits in its own table until a copy that runs Sprout ends it.
+    const [press] = await ctx.dbRead.query<{ outcome: string | null }>('select outcome from card_explains where item_id = $1 and card = $2 order by asked_at desc limit 1', [item.id, cardId]);
+    return !press ? undefined : press.outcome === 'failed' ? { failed: true } : { writing: 'sprout' };
+  }
+  // Its agent is writing only while its run still holds the item; once it let go, the next press is Sprout's.
+  return row.to && item.claim?.run === row.to && Date.parse(item.claim.until) > Date.now() ? { writing: 'agent' } : undefined;
+}
+
+/** A card's two ways out beside an answer (VAN-0014 point 6), and what its Explain shows so far. */
+export async function waysOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'key' | 'claim'>, cardId: string): Promise<Pick<QuestionCard, 'explained' | 'ways'>> {
+  const explained = await explainedOf(ctx, item, cardId);
+  return { ways: { explain: cardApi(item.key, 'explain'), back: cardApi(item.key, 'back'), item: item.key }, ...(explained ? { explained } : {}) };
 }

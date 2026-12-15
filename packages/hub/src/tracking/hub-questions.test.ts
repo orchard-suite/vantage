@@ -1,25 +1,15 @@
 /** Every question the hub writes itself says what led to it, what each answer starts, and what stays stuck with no answer, and offers choices wherever its answers can be listed (VAN-0014 points 2 to 4). */
 import { describe, expect, test } from 'bun:test';
-import { RUN_ASK } from '../catalog/runs.ts';
-import { orphanQuestion, ownerQuestion, personLineQuestion, stoppedQuestion } from './hub-questions.ts';
+import { hubLines } from './hub-question-lines.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { HEADER_MAX, LINE_MAX } from './questions.ts';
-import { RECORD_ASK } from './record-waits.ts';
 import { QUESTION_MAX } from './state.ts';
-import { waitQuestion } from './waited.ts';
 
 const ADA = { owner: { kind: 'user' as const, id: 'u-ada' }, name: 'Ada Lovelace' };
 const BOB = { owner: { kind: 'user' as const, id: 'u-bob' }, name: 'Bob Stone' };
 
-/** Each question the hub writes, built as the hub builds it. A new one is added here with its builder. */
-const LINES: Readonly<Record<string, HubQuestion>> = {
-  owner: ownerQuestion('SW-12', [ADA, BOB], 'They were the last person to change it.'),
-  orphan: orphanQuestion('SW-12'),
-  'person line': personLineQuestion('SW-12', 'Is the new price list signed off?'),
-  'stopped goal': stoppedQuestion('SW-40 (Ship the cache)', 'SW-12 (Cache the prices)', 2),
-  'run ended badly': waitQuestion(RUN_ASK, '**The run failed.**', 'The plan was refused.', ' [Its run](https://catalog.example/runs/1).'),
-  'record not accepted': waitQuestion(RECORD_ASK, '**SHOP-2001 was declined.**', undefined, ''),
-};
+/** Each question the hub writes, built as the hub builds it. */
+const LINES: Readonly<Record<string, HubQuestion>> = hubLines('SW-12', 'Cache the prices', [ADA, BOB]);
 
 /** Words a reader back from a month away would not know. */
 const INSIDE = /\b(?:steward of its scope|Done when|mover|lane|claim|delegat\w*|orphan)\b/i;
