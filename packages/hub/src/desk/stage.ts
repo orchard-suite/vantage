@@ -26,7 +26,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
 import { recordAsk, recordCase, type RecordCase } from './record-case.ts';
-import { conflictView } from '../web/conflict-routes.ts';
+import { conflictView } from '../web/conflict-view.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { workspaceSlug } from '../text/links.ts';
 import type { Asker, DeskRow } from './queue.ts';
