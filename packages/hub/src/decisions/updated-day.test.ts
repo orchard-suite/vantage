@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { setTimeZone } from '../day.ts';
 import { RECORD } from './test-kit.ts';
 import type { Decision } from './types.ts';
@@ -13,7 +13,7 @@ const dec = (body: Record<string, unknown>): Decision => body['decision'] as Dec
 
 describe('the day a record is stamped with', () => {
   test('a write that leaves out Last updated gets today in the estate zone, not UTC', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);

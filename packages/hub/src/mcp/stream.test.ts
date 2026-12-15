@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 
 describe('mcp initiative', () => {
   test('a stateless server refuses the GET initiative, so a client asks once and stops', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('agent');
     const direct = await t.app.request('/mcp', { method: 'GET', headers: { ...me.headers, accept: 'text/event-stream' } });
     expect(direct.status).toBe(405);
@@ -24,6 +24,5 @@ describe('mcp initiative', () => {
     await new Promise((resolve) => setTimeout(resolve, 1_300));
     expect(gets).toBe(1);
     await client.close();
-    await t.ctx.db.close();
   });
 });

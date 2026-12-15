@@ -1,8 +1,8 @@
 /** Ruling policies are text at `policies`: who may change each layer, the lock, the preview of who gains and loses, deputies, and the old setting's migration (VAN-2016). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -24,6 +24,18 @@ workspaces:
   shop: shop
 `;
 
+/** The Shop space with its registry, and the scope tree: Ada stewards Acme, Bob stewards Shop, Cara leads. */
+const shop = world(async (t) => {
+  const admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
+  await t.bearer('bob');
+  await t.bearer('cara', { groups: ['leads'] });
+  await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
+  await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'shop', prefix: 'SHOP', name: 'Shop decisions' } });
+  await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  return {};
+});
+
+/** The tests share one hub, in order: the audit reads every change the ones before it made. */
 describe('policies as text', () => {
   let t: TestApp;
   let ada: { headers: Record<string, string>; principal: Principal };
@@ -32,17 +44,11 @@ describe('policies as text', () => {
   let admin: Agent;
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await shop();
     ada = await t.bearer('ada', { admin: true });
     bob = await t.bearer('bob');
     cara = await t.bearer('cara', { groups: ['leads'] });
     admin = await agent(t, ada.headers);
-    await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
-    await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'shop', prefix: 'SHOP', name: 'Shop decisions' } });
-    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
   });
 
   test('an admin writes and reads them with the text verbs, and the save says who gains the right to rule', async () => {
@@ -119,7 +125,7 @@ describe('policies as text', () => {
 
 describe('the old rulings setting', () => {
   test('moves into a layer per kind, and the estate for estate and default', async () => {
-    const t = await testApp();
+    const t = await bare();
     const org = 'default';
     await t.ctx.db.query(`update orgs set settings = jsonb_set(settings, '{standard}', $2::jsonb) where id = $1`, [org, JSON.stringify({ rulings: { program: { separate: true }, default: { separate: true }, team: { separate: false } } })]);
     const sql = readFileSync(join(import.meta.dir, '../../migrations/0078_ruling_policies.sql'), 'utf8');
@@ -128,6 +134,5 @@ describe('the old rulings setting', () => {
     expect(await layerPolicy(t.ctx.db, org, 'estate')).toEqual({ separate: true });
     expect(await layerPolicy(t.ctx.db, org, 'kind:team')).toBeUndefined();
     expect((await t.ctx.db.query<{ s: unknown }>(`select settings #> '{standard,rulings}' as s from orgs where id = $1`, [org]))[0]!.s).toBeNull();
-    await t.ctx.db.close();
   });
 });

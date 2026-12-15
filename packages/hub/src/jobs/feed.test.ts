@@ -70,6 +70,5 @@ describe("a job's feed", () => {
     expect((await feed(bob, { method: 'POST', body: JSON.stringify({ through: last.token }) })).body['moved']).toBe(true);
     const idle = await check(t.ctx, { install: install.id, person: bob.principal.userId, schedule: '2026-11-05T02:00' }, ada.principal.orgId);
     expect(idle.skipped).toBe('its feed is read to the end');
-    await t.ctx.db.close();
   });
 });
