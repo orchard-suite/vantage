@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.63.1](https://github.com/orchard-suite/vantage/compare/v6.63.0...v6.63.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** run costly witness tests only on CI ([f8ef54d](https://github.com/orchard-suite/vantage/commit/f8ef54da188a047a6e693ad867cfa5eca1b46435))
+
 ## [6.63.0](https://github.com/orchard-suite/vantage/compare/v6.62.1...v6.63.0) (2026-12-15)
 
 ### Features
