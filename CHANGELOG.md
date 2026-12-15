@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.69.3](https://github.com/orchard-suite/vantage/compare/v6.69.2...v6.69.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** count every part as the item's own work ([b1521a6](https://github.com/orchard-suite/vantage/commit/b1521a6850d3801c11cedbe11b5c48e880865bd8))
+* **vantage:** forecast work in its line of the lineup ([ecadbee](https://github.com/orchard-suite/vantage/commit/ecadbeef25268f9d3bd6faa7bef3761eb88f1f3d))
+* **vantage:** read the forecast's lines with no new query ([48827b5](https://github.com/orchard-suite/vantage/commit/48827b502e84e3856c562abc3509614600c354fb))
+
 ## [6.69.2](https://github.com/orchard-suite/vantage/compare/v6.69.1...v6.69.2) (2026-12-15)
 
 ### Bug Fixes
