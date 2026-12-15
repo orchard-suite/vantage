@@ -48,6 +48,7 @@ import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
+import type { PathView } from './item-path.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -180,6 +181,8 @@ export interface ItemModel {
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
+  /** Every step to its done, beside the forecast (item-path.ts). */
+  readonly path?: PathView;
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
@@ -461,6 +464,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: timelineModel(entries, m.older, m.keys, m.me),
     ...(forecast ? { forecast } : {}),
+    ...(m.path ? { path: m.path } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
 }

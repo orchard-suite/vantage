@@ -1,7 +1,7 @@
 ---
 name: roadmap
-description: "Plan a roadmap in Vantage at your level and the ones above and below it: initiatives, sizes, order, parts. Use to plan or sequence work, check a roadmap's health (--review), or map what this conversation's work waits on (here)."
-argument-hint: "[here | --review | --chart <item>] [type or program]"
+description: "Plan a roadmap in Vantage at your level and those around it: initiatives, sizes, order, parts. Use to plan or order work, check its health (--review), map this conversation's work (here), or say what must finish before an item (path)."
+argument-hint: "[here | path <item> | --review | --chart <item>] [type or program]"
 ---
 
 # Roadmap
@@ -11,7 +11,7 @@ space. Read `guide#roadmaps` and `guide#working-with-items` once per
 session: they hold the text form, the labels, and the links. Vantage is
 the ledger. There is no local copy to sync and no tracker to write.
 
-Four modes, never mixed in one pass:
+Five modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
@@ -24,6 +24,10 @@ Four modes, never mixed in one pass:
   touched, with what blocks it and what it blocks: the hub's flow
   picture, shown in the reply and live at its link (step 10). Run it at
   any moment, as often as you like.
+- **Path** (`/roadmap path <item>`): read only. Every step that must
+  finish before one item is done, across programs, in order, with its
+  lanes (step 11). Use it whenever someone asks what stands before an
+  item, how to get it done, or when it lands.
 
 An agent that runs a program for its owner under a standing delegation,
 started by an event, keeps its plan true with the `vantage-program`
@@ -360,6 +364,27 @@ hub so it is true when it is read (VAN-0002). Never draw it from memory.
    what the work blocks, what closed since the conversation began, and
    the item marked Next to move. Every key is a link with its title.
    Write nothing else.
+
+## 11. The path to an item
+
+Asked what stands before an item, how to get it done, or when it lands,
+`vantage_read <KEY>#path` first, and answer from it (guide#the-path).
+Never answer with a forecast date alone, and never work the order out
+yourself from waits and parts: the path already followed them across
+every program.
+
+Answer in its order, every key a link with its title:
+
+1. **The person steps**, first, with who takes each: a line to hand
+   out, a question, a record to rule, an approval.
+2. **Each lane**, with whether it runs now and how many it starts at a
+   time, then its steps in the order they run. Say which lanes run side
+   by side, and which steps wait on another lane.
+3. **The finish**, likely and late, in agent time once the lanes move,
+   the total work, the longest chain, and any step with no size.
+4. **The fast path**, as choices for the person: what each act would
+   save. Take none of them. Handing a line out, or changing its order,
+   is the owner's, through their chief of staff.
 
 ## Gaps
 

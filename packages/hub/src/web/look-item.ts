@@ -20,6 +20,23 @@ export const ITEM_CSS = `
 .it-fc-l0{left:0;transform:none}
 .it-fc-basis{margin:0;color:var(--muted);font-size:var(--fs-m);line-height:1.5}
 .it-fc-basis a{color:var(--accent-ink)}
+.it-path{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
+.it-path-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.it-path-h h3{margin:0;font:var(--w-medium) var(--fs-l)/1.3 var(--font);color:var(--ink)}
+.it-path-h span,.it-path-time,.it-path-more{margin:0;color:var(--muted);font-size:var(--fs-m)}
+.it-path h4{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 6px;font:var(--w-medium) var(--fs-s)/1.4 var(--font);color:var(--ink2)}
+.it-path h4 a{color:var(--ink)}
+.it-path h4 span{font-weight:400;color:var(--muted)}
+.it-path-person ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-m)}
+.it-path-person li{padding:6px 10px;border-radius:var(--r-m);background:var(--accent-soft);color:var(--ink)}
+.it-path-person li::first-letter{text-transform:uppercase}
+.it-path-person a,.it-path-lane a{color:var(--accent-ink)}
+.it-path-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 24px}
+.it-path-lane ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}
+.it-path-lane li{display:flex;align-items:center;gap:8px;min-height:28px;min-width:0;padding:0 6px;border-radius:var(--r-m);font-size:var(--fs-m)}
+.it-path-lane li[data-why=target]{box-shadow:inset 3px 0 0 var(--accent);background:var(--accent-soft)}
+.it-path-lane li>a,.it-path-lane li>.t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-path-lane .st,.it-path-lane .end{flex:none;color:var(--muted);font-size:var(--fs-s);font-variant-numeric:tabular-nums}
 .it-chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
 .it-chain h3{margin:0 0 6px;font:var(--w-medium) var(--fs-s)/1.4 var(--font);color:var(--muted)}
 .it-chain ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}

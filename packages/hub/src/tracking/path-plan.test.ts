@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { pathOf, type PathItem, type PathLine } from './path-plan.ts';
 
 const T = (likely: number) => ({ likely, late: likely * 2, from: 'agent' as const });
-const item = (id: string, o: Partial<PathItem> = {}): PathItem => ({ id, key: id, title: id, workspace: 'shop', state: 'planned', open: true, started: false, size: 'S', time: T(10), asked: false, waits: [], leaves: [], visible: true, ...o });
+const item = (id: string, o: Partial<PathItem> = {}): PathItem => ({ id, key: id, title: id, workspace: 'shop', state: 'planned', open: true, started: false, size: 'S', time: T(10), asked: false, gate: false, waits: [], leaves: [], visible: true, ...o });
 const line = (id: string, leaves: string[], o: Partial<PathLine> = {}): PathLine => ({ id, top: { key: id, title: id, workspace: 'shop' }, running: false, limit: 1, leaves, ...o });
 const map = (...xs: PathItem[]) => new Map(xs.map((x) => [x.id, x]));
 
@@ -17,11 +17,12 @@ describe('the path to an item', () => {
   });
 
   test('an item ahead that the lineup passes over now does not stand before it, and a started item after it does', () => {
-    const items = map(item('a', { asked: true }), item('b'), item('c', { started: true }), item('x'));
+    const items = map(item('a', { asked: true }), item('b'), item('c', { started: true, gate: true }), item('x'));
     const p = pathOf({ target: 'b', items, lines: [line('L', ['a', 'b', 'c'], { running: true }), line('M', ['x'])] });
     expect(p.lanes[0]!.steps.map((s) => s.id)).toEqual(['c', 'b']);
     expect(p.lanes[0]!.skipped).toEqual([{ id: 'a', why: 'waits on the answer to its question' }]);
-    expect(p.person).toEqual([]);
+    // The started item at a gate holds the line's one slot until a person passes it.
+    expect(p.person).toEqual([{ kind: 'gate', id: 'c' }]);
   });
 
   test('a wait is followed into another line, with what stands before it there, and the lanes run side by side', () => {
@@ -33,6 +34,11 @@ describe('the path to an item', () => {
     expect(p.chain).toEqual(['x', 'y', 'b']);
     expect(p.person).toEqual([{ kind: 'record', name: 'SHOP-2001', for: 'b' }]);
     expect(p.outside).toEqual([{ name: 'OPS-12', for: 'b' }]);
+    // The lineup passes over a part that still waits, so the free part behind it runs first; neither is passed over.
+    const top = pathOf({ target: 'top', items: new Map([...items, ['top', item('top', { leaves: ['b', 'a'] })]]), lines: [line('L', ['b', 'a'], { running: true }), line('M', ['x', 'y'], { running: true })] });
+    expect(top.lanes[0]!.steps.map((s) => [s.id, s.why])).toEqual([['a', 'part'], ['b', 'part']]);
+    expect(top.lanes[0]!.skipped).toEqual([]);
+    expect(top.likely).toBe(70);
   });
 
   test('an item with parts is done with its last part, and a done item has no path', () => {

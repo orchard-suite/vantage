@@ -12,7 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { personLabels } from '../auth/people.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { reachOf, visibleWhere, type Found } from './access.ts';
-import { ASKED, DATE_WAIT } from './facts.ts';
+import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
 import { kindById } from './kinds.ts';
 import { laidOut, streamKinds } from './next.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
@@ -27,7 +27,7 @@ export const LANE_STEPS = 15;
 /** The most lanes one answer names; it counts the rest. */
 export const PATH_LANES = 12;
 
-const HIDDEN = 'an item you may not see';
+export const HIDDEN = 'an item you may not see';
 
 interface Row {
   readonly id: string;
@@ -42,19 +42,21 @@ interface Row {
   readonly day: string | null;
   readonly holders: string[];
   readonly asked: boolean;
+  readonly gate: boolean;
+  readonly visible: boolean;
   readonly waits: { target: string; name: string; item: boolean }[];
 }
 
-/** These items and every open item under them, with what each waits on and is not closed. */
-async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<Row[]> {
+/** These items and every open item under them, with what each waits on and is not closed, and whether the reader may see it. */
+async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<Row[]> {
   return ctx.dbRead.query<Row>(
     `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, w.slug as workspace, i.labels ->> 'size' as size,
-            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, ${ASKED} as asked,
+            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target)) order by l.target), '[]'::json)
                from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits
-       from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id in (select id from t)`,
-    [orgId, [...ids]],
+       from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.id in (select id from t)`,
+    [orgId, [...ids], ...vis.params],
   );
 }
 
@@ -67,10 +69,12 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   const lineOf = new Map<string, (typeof streams)[number]>();
   for (const s of streams) for (const n of s.leaves) lineOf.set(n.id, s);
 
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
   // Read outward from the item: each round reads what the last one reached, its line's other items and its waits.
+  // The item's own line is known already, so the first round reads it too.
   const rows = new Map<string, Row>();
   const asked = new Set<string>();
-  let want = [f.item.id];
+  let want = [f.item.id, ...(lineOf.get(f.item.id)?.leaves.map((n) => n.id).filter((id) => id !== f.item.id) ?? [])];
   let capped = false;
   while (want.length) {
     if (rows.size >= PATH_ITEMS) {
@@ -78,7 +82,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       break;
     }
     for (const id of want) asked.add(id);
-    for (const r of await rowsOf(ctx, orgId, want)) rows.set(r.id, r);
+    for (const r of await rowsOf(ctx, orgId, want, vis)) rows.set(r.id, r);
     const next = new Set<string>();
     for (const r of rows.values()) {
       for (const w of r.waits) if (w.item) next.add(w.target);
@@ -88,12 +92,11 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
     want = [...next].filter((id) => !rows.has(id) && !asked.has(id));
   }
 
-  const reach = await reachOf(ctx, p);
-  const vis = visibleWhere(reach, 3);
-  const seen = new Set((await ctx.dbRead.query<{ id: string }>(`select i.id from items i where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [orgId, [...rows.keys()], ...vis.params])).map((r) => r.id));
-  const people = await personLabels(ctx.dbRead, [...rows.values()].flatMap((r) => r.holders));
+  const holders = [...rows.values()].flatMap((r) => r.holders);
+  const people = holders.length ? await personLabels(ctx.dbRead, holders) : new Map<string, string>();
+  // Only a kind with a sized item on the path reads its sizes; an item with no size is drawn at the default.
   const sized = new Map<string, readonly SizeRow[]>();
-  for (const kindId of new Set([...rows.values()].map((r) => r.kind_id))) {
+  for (const kindId of new Set([...rows.values()].filter((r) => r.size).map((r) => r.kind_id))) {
     const k = await kindById(ctx.dbRead, kindId);
     sized.set(kindId, k ? await sizesOf(ctx, p, k) : []);
   }
@@ -117,17 +120,18 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       time: timeOf(sized.get(r.kind_id) ?? [], r.size ?? undefined),
       ...(holder ? { holder } : {}),
       asked: r.asked,
+      gate: r.gate,
       ...(r.day ? { day: r.day } : {}),
       waits: r.waits.map(waitOf),
       leaves: leavesOf(r.id),
-      visible: seen.has(r.id),
+      visible: r.visible,
     });
   }
   const lines: PathLine[] = streams
     .filter((s) => s.leaves.some((n) => rows.has(n.id)))
     .map((s) => ({
       id: s.top?.id ?? `loose:${s.kindId}`,
-      ...(s.top ? { top: { key: s.top.key, title: s.top.title, workspace: s.top.workspace } } : {}),
+      ...(s.top ? { top: { key: s.top.key, title: s.top.title, workspace: s.top.workspace } } : { kind: defs.get(s.kindId)?.name ?? 'its kind' }),
       running: s.leaves.some((n) => n.class === 'in-progress' || n.holders.length > 0),
       limit: defs.get(s.kindId)?.startLimit ?? 0,
       leaves: s.leaves.map((n) => n.id),
@@ -145,7 +149,7 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
     if (!it || !it.visible) return HIDDEN;
     return titledLink(it.key, it.title, itemLink(ctx, it.workspace, it.key));
   };
-  const lineName = (l: PathLine): string => (l.top ? titledLink(l.top.key, l.top.title, itemLink(ctx, l.top.workspace, l.top.key)) : 'work under no initiative');
+  const lineName = (l: PathLine): string => (l.top ? titledLink(l.top.key, l.top.title, itemLink(ctx, l.top.workspace, l.top.key)) : looseName(l));
   const steps = path.lanes.reduce((n, l) => n + l.steps.length, 0);
   const out: string[] = [];
   out.push(
@@ -158,7 +162,7 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
     out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no initiative's line`}`);
     for (const [j, s] of l.steps.slice(0, LANE_STEPS).entries()) {
       const it = items.get(s.id)!;
-      const tag = s.why === 'target' ? '  <- this item' : s.why === 'started' ? '  started' : s.why === 'wait' ? `  ${key} waits on it` : '';
+      const tag = s.why === 'target' ? '  <- this item' : s.why === 'part' ? `  part of ${key}` : s.why === 'started' ? '  started' : s.why === 'wait' ? `  ${s.by && items.get(s.by)?.visible ? items.get(s.by)!.key : key} waits on it` : '';
       out.push(`    ${j + 1}. ${name(s.id)}  ${it.state}  ${it.size ?? 'no size'}  ${timeText(it.time)}  ends ${minutesText(s.likely)} to ${minutesText(s.late)}${tag}`);
     }
     if (l.steps.length > LANE_STEPS) out.push(`    and ${l.steps.length - LANE_STEPS} more in this lane`);
@@ -177,17 +181,23 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
   return out.join('\n');
 }
 
-function personLine(s: PersonStep, name: (id: string) => string, lineName: (l: PathLine) => string): string {
+/** A line of work under no initiative, by the kind it belongs to. */
+export const looseName = (l: PathLine): string => `the ${l.kind ?? 'items'} items under no initiative`;
+
+/** A person step in words; `text` makes a plain value safe where the words go (HTML on the page). */
+export function personLine(s: PersonStep, name: (id: string) => string, lineName: (l: PathLine) => string, text: (v: string) => string = (v) => v): string {
   switch (s.kind) {
     case 'handout':
       return `hand out ${lineName(s.line)}: its line runs nothing yet, and only its owner starts it (VAN-3165)`;
     case 'question':
       return `answer the open question on ${name(s.id)}`;
     case 'record':
-      return `rule ${s.name}: ${name(s.for)} waits on it`;
+      return `rule ${text(s.name)}: ${name(s.for)} waits on it`;
     case 'held':
-      return `${name(s.id)} is held by ${s.by}`;
+      return `${name(s.id)} is held by ${text(s.by)}`;
     case 'day':
-      return `${name(s.id)} waits for its start day, ${s.day}`;
+      return `${name(s.id)} waits for its start day, ${text(s.day)}`;
+    case 'gate':
+      return `approve ${name(s.id)}: it waits at a gate only a person passes`;
   }
 }

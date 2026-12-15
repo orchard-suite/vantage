@@ -28,6 +28,8 @@ export interface PathItem {
   /** The people who hold it by hand, by name. */
   readonly holder?: string;
   readonly asked: boolean;
+  /** It stands in a state whose way out is an approval, a check, or a review by someone else (VAN-3152). */
+  readonly gate: boolean;
   /** The day it starts, when that is still to come. */
   readonly day?: string;
   readonly waits: readonly PathWait[];
@@ -40,6 +42,8 @@ export interface PathItem {
 export interface PathLine {
   readonly id: string;
   readonly top?: { readonly key: string; readonly title: string; readonly workspace: string };
+  /** For work under no initiative: the name of the kind whose line it is. */
+  readonly kind?: string;
   readonly running: boolean;
   /** How many it starts at a time; 0 for no limit. */
   readonly limit: number;
@@ -53,12 +57,14 @@ export interface PathInput {
   readonly lines: readonly PathLine[];
 }
 
-/** Why a step is on the path. */
-export type StepWhy = 'target' | 'ahead' | 'started' | 'wait';
+/** Why a step is on the path: the item itself, one of its parts, ahead of a step in its line, started in a step's line, or waited on. */
+export type StepWhy = 'target' | 'part' | 'ahead' | 'started' | 'wait';
 
 export interface PathStep {
   readonly id: string;
   readonly why: StepWhy;
+  /** For a wait: the step that waits on it. */
+  readonly by?: string;
   /** Minutes of agent time from now until it ends, likely and late. */
   readonly likely: number;
   readonly late: number;
@@ -78,7 +84,8 @@ export type PersonStep =
   | { readonly kind: 'question'; readonly id: string }
   | { readonly kind: 'record'; readonly name: string; readonly for: string }
   | { readonly kind: 'held'; readonly id: string; readonly by: string }
-  | { readonly kind: 'day'; readonly id: string; readonly day: string };
+  | { readonly kind: 'day'; readonly id: string; readonly day: string }
+  | { readonly kind: 'gate'; readonly id: string };
 
 /** An act that would start the item sooner. The path takes none. */
 export type FastAct = { readonly kind: 'handout'; readonly line: PathLine } | { readonly kind: 'first'; readonly id: string; readonly line: PathLine; readonly ahead: number };
@@ -119,6 +126,7 @@ export function pathOf(input: PathInput): Path {
   for (const l of input.lines) for (const id of l.leaves) lineOf.set(id, l);
 
   const why = new Map<string, StepWhy>();
+  const by = new Map<string, string>();
   const skipped = new Map<string, Map<string, string>>();
   const person: PersonStep[] = [];
   const personSeen = new Set<string>();
@@ -142,23 +150,25 @@ export function pathOf(input: PathInput): Path {
     if (it.asked) say({ kind: 'question', id }, `q:${id}`);
     if (it.holder && !it.started) say({ kind: 'held', id, by: it.holder }, `h:${id}`);
     if (it.day) say({ kind: 'day', id, day: it.day }, `d:${id}`);
+    if (it.gate) say({ kind: 'gate', id }, `g:${id}`);
     for (const w of it.waits) {
-      if (w.kind === 'item') resolve(w.id, 'wait');
+      if (w.kind === 'item') resolve(w.id, 'wait', id);
       else if (w.kind === 'record') say({ kind: 'record', name: w.name, for: id }, `r:${w.name}:${id}`);
       else outside.push({ name: w.name, for: id });
     }
   };
   /** An item that must be done: itself, or each of its open leaves, with what stands before each in its line. */
-  const resolve = (id: string, w: StepWhy): void => {
+  const resolve = (id: string, w: StepWhy, waiter?: string): void => {
     if (resolved.has(id)) return;
     resolved.add(id);
     const it = items.get(id);
     if (!it || !it.open) return;
     if (it.leaves.length) {
-      for (const leaf of it.leaves) resolve(leaf, w);
+      for (const leaf of it.leaves) resolve(leaf, w === 'target' ? 'part' : w, waiter);
       return;
     }
     step(id, w);
+    if (waiter && !by.has(id)) by.set(id, waiter);
     follow(id);
     const line = lineOf.get(id);
     if (!line) return;
@@ -212,32 +222,45 @@ export function pathOf(input: PathInput): Path {
     const e = ends.get(id);
     return e ? { likely: e.likely, late: e.late, from: id } : { likely: 0, late: 0 };
   };
-  const rounds = why.size + 2;
+  // A lane takes, each time a slot frees, the first step in its order that may start soonest: the lineup passes over a step
+  // that still waits, so a free step behind it goes first. Waits across lanes settle over a few rounds.
+  const rounds = Math.min(why.size + 2, 64);
   for (let r = 0; r < rounds; r++) {
     let moved = false;
     for (const g of byLine.values()) {
       const width = g.line && g.line.limit > 0 ? g.line.limit : g.ids.length;
       const slots: { likely: number; late: number; last?: string }[] = Array.from({ length: Math.max(1, width) }, () => ({ likely: 0, late: 0 }));
-      for (const id of g.ids) {
-        const it = items.get(id)!;
-        let dep = { likely: 0, late: 0, from: undefined as string | undefined };
-        for (const w of it.waits)
-          if (w.kind === 'item') {
-            const e = endOf(w.id);
-            if (e.likely > dep.likely) dep = { likely: e.likely, late: Math.max(dep.late, e.late), from: e.from };
-            else dep = { ...dep, late: Math.max(dep.late, e.late) };
-          }
+      const left = [...g.ids];
+      const ran: string[] = [];
+      while (left.length) {
         const slot = slots.reduce((a, b) => (b.likely < a.likely ? b : a));
-        const startLikely = Math.max(slot.likely, dep.likely);
-        const startLate = Math.max(slot.late, dep.late);
-        const next = { likely: startLikely + it.time.likely, late: startLate + it.time.late, ...((dep.likely > slot.likely ? dep.from : slot.last) ? { prev: (dep.likely > slot.likely ? dep.from : slot.last)! } : {}) };
+        let pick = 0;
+        let best = { at: Infinity, late: 0, from: undefined as string | undefined };
+        left.forEach((id, i) => {
+          let dep = { likely: 0, late: 0, from: undefined as string | undefined };
+          for (const w of items.get(id)!.waits)
+            if (w.kind === 'item') {
+              const e = endOf(w.id);
+              dep = e.likely > dep.likely ? { likely: e.likely, late: Math.max(dep.late, e.late), from: e.from } : { ...dep, late: Math.max(dep.late, e.late) };
+            }
+          const at = Math.max(slot.likely, dep.likely);
+          if (at < best.at) {
+            pick = i;
+            best = { at, late: Math.max(slot.late, dep.late), from: dep.likely > slot.likely ? dep.from : slot.last };
+          }
+        });
+        const id = left.splice(pick, 1)[0]!;
+        const it = items.get(id)!;
+        const next = { likely: best.at + it.time.likely, late: best.late + it.time.late, ...(best.from ? { prev: best.from } : {}) };
         const was = ends.get(id);
         if (!was || was.likely !== next.likely || was.late !== next.late) moved = true;
         ends.set(id, next);
         slot.likely = next.likely;
         slot.late = next.late;
         slot.last = id;
+        ran.push(id);
       }
+      g.ids = ran;
     }
     if (!moved) break;
   }
@@ -248,16 +271,18 @@ export function pathOf(input: PathInput): Path {
 
   const lanes: PathLane[] = [...byLine.values()].map((g) => ({
     ...(g.line ? { line: g.line } : {}),
-    steps: g.ids.map((id) => ({ id, why: why.get(id)!, likely: ends.get(id)?.likely ?? 0, late: ends.get(id)?.late ?? 0 })),
-    skipped: g.line ? [...(skipped.get(g.line.id) ?? new Map<string, string>())].map(([id, w]) => ({ id, why: w })) : [],
+    steps: g.ids.map((id) => ({ id, why: why.get(id)!, ...(by.has(id) ? { by: by.get(id)! } : {}), likely: ends.get(id)?.likely ?? 0, late: ends.get(id)?.late ?? 0 })),
+    // A step the lineup passes over now still runs once its wait ends: it is a step, not passed over.
+    skipped: g.line ? [...(skipped.get(g.line.id) ?? new Map<string, string>())].filter(([id]) => !why.has(id)).map(([id, w]) => ({ id, why: w })) : [],
   }));
-  lanes.sort((a, b) => Number(b.steps.some((s) => s.why === 'target')) - Number(a.steps.some((s) => s.why === 'target')));
+  const own = (l: PathLane): number => Number(l.steps.some((s) => s.why === 'target' || s.why === 'part'));
+  lanes.sort((a, b) => own(b) - own(a));
 
   const fast: FastAct[] = person.flatMap((s) => (s.kind === 'handout' ? [{ kind: 'handout' as const, line: s.line }] : []));
   for (const l of lanes) {
     if (!l.line) continue;
     for (const s of l.steps) {
-      if (s.why !== 'target' && s.why !== 'wait') continue;
+      if (s.why !== 'target' && s.why !== 'part' && s.why !== 'wait') continue;
       const ahead = l.steps.filter((x) => x.why === 'ahead' && l.line!.leaves.indexOf(x.id) < l.line!.leaves.indexOf(s.id)).length;
       if (ahead) fast.push({ kind: 'first', id: s.id, line: l.line, ahead });
     }

@@ -18,9 +18,12 @@ import type { TimelineEntry } from './item-timeline.ts';
 import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
+import type { PathView } from './item-path.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
+  /** Every step to its done, across programs, beside its forecast (VAN-3182). */
+  readonly path?: PathView | undefined;
   readonly body: string;
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */
