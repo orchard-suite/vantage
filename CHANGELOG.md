@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.83.0](https://github.com/orchard-suite/vantage/compare/v6.82.1...v6.83.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run only held templates in a sandbox ([c8879f0](https://github.com/orchard-suite/vantage/commit/c8879f09dc422aeb606395e6011ba082155d28c9))
+
 ## [6.82.1](https://github.com/orchard-suite/vantage/compare/v6.82.0...v6.82.1) (2026-12-15)
 
 ### Bug Fixes
