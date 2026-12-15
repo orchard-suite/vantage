@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.99.0](https://github.com/orchard-suite/vantage/compare/v6.98.0...v6.99.0) (2026-12-15)
+
+### Features
+
+* **vantage:** keep the hub's words off a person's page ([0ccaf4b](https://github.com/orchard-suite/vantage/commit/0ccaf4bc5002eebb8621b066719e4909eb6c6ab7))
+
+### Bug Fixes
+
+* **vantage:** store a sent file whole or refuse it ([a610ddc](https://github.com/orchard-suite/vantage/commit/a610ddc1e0abe593c5e712e491a41e1ba2ba36a9))
+
 ## [6.98.0](https://github.com/orchard-suite/vantage/compare/v6.97.0...v6.98.0) (2026-12-15)
 
 ### Features
