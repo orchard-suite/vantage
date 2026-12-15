@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { drain, fixtureFetch, fixtureContext, TEST_NOW } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
@@ -32,8 +32,9 @@ function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof 
   return { f, kept, files, batches: drain(jiraMirrorConnector.discover(ctx)) };
 }
 
-describe('jira mirror connector (VAN-3076)', () => {
-  test("every run carries the project's setup after its tickets; a setup Jira refuses is a warning, and the tickets still go (VAN-3052)", async () => {
+test('the project\'s setup rides in every run and first in a split push, and a setup Jira refuses is a warning, never lost tickets (VAN-3052)', async () => {
+  // every run carries the project's setup after its tickets; a setup Jira refuses is a warning, and the tickets still go (VAN-3052)
+  {
     const [batch] = await run().batches;
     expect(batch!.setup!.statuses).toHaveLength(7);
     expect(batch!.setup!.boards.map((b) => b.name)).toEqual(['BCN board', "Ada's BCN board", "Bob's BCN board", 'Client view']);
@@ -42,17 +43,29 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(refused!.setup).toBeUndefined();
     expect(refused!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
     expect(refused!.warnings!.some((w) => w.startsWith("the project's statuses and boards were not read"))).toBe(true);
-  });
-
-  test('a batch too big for one push sends its setup first, so the hub writes every ticket by the mapping it makes', async () => {
+  }
+  // a batch too big for one push sends its setup first, so the hub writes every ticket by the mapping it makes
+  {
     const [batch] = await run().batches;
     const pushes = splitBatch({ ...batch!, tickets: Array.from({ length: 30 }, (_, i) => ({ ...batch!.tickets![0]!, key: `BCN-${i + 10}` })) }, 20_000);
     expect(pushes.length).toBeGreaterThan(2);
     expect(pushes[0]!.setup).toEqual(batch!.setup!);
     expect(pushes.slice(1).every((p) => p.setup === undefined)).toBe(true);
-  });
+  }
+  // a batch of many tickets goes as partial slices, each under the push size
+  {
+    const t = (key: string): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: key, body: 'x'.repeat(400), created: '2026-01-01T00:00:00.000Z', fields: {}, links: [], comments: [], attachments: [] });
+    const batch: Batch = { source: 'jira', observed: '2026-01-01T00:00:00.000Z', entities: [], relations: [], tickets: Array.from({ length: 30 }, (_, i) => t(`BCN-${i + 1}`)) };
+    const out = splitBatch(batch, 4_000);
+    expect(out.length).toBeGreaterThan(2);
+    expect(out.flatMap((b) => b.tickets ?? []).map((x) => x.key)).toEqual(batch.tickets!.map((x) => x.key));
+    expect(out.slice(0, -1).every((b) => b.partial && Buffer.byteLength(JSON.stringify(b)) <= 4_000)).toBe(true);
+  }
+});
 
-  test('its first run reads every issue and sends each attachment once, naming it by hash', async () => {
+test('a run reads every ticket the first time, only what changed after, and every ticket again when asked or when its state predates owed files, never sending a file twice (VAN-3078)', async () => {
+  // its first run reads every issue and sends each attachment once, naming it by hash
+  {
     const r = run();
     const [batch] = await r.batches;
     expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
@@ -61,9 +74,9 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(batch!.tickets![0]!.attachments[0]).toMatchObject({ id: '20', sha256: 'b'.repeat(64) });
     expect(r.files.map((b) => new TextDecoder().decode(b))).toEqual(['"png!"']);
     expect(r.kept.get('jira-mirror:since')).toBe(new Date(TEST_NOW).toISOString());
-  });
-
-  test('a later run reads only what Jira changed since the last, with overlap, and never sends a file twice', async () => {
+  }
+  // a later run reads only what Jira changed since the last, with overlap, and never sends a file twice
+  {
     const before = new Date(Date.parse(new Date(TEST_NOW).toISOString()) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }));
     const [batch] = await r.batches;
@@ -71,18 +84,31 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(r.files).toEqual([]);
     expect(batch!.tickets![0]!.attachments[0]!.sha256).toBe('c'.repeat(64));
     expect(batch!.full).toBeUndefined();
-  });
-
-  test('a run the hub asks to read all reads every ticket again, says so, and still sends no file twice (VAN-3078)', async () => {
+  }
+  // a run the hub asks to read all reads every ticket again, says so, and still sends no file twice (VAN-3078)
+  {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readAll!(config));
     const [batch] = await r.batches;
     expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
     expect(r.files).toEqual([]);
     expect(batch).toMatchObject({ full: true, complete: true });
-  });
+  }
+  // state kept before files were owed reads every ticket once more, so a file it lost is found and sent
+  {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {} }));
+    const [batch] = await r.batches;
+    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(r.files.length).toBe(1);
+    expect(r.kept.get('jira-mirror:owed')).toEqual({});
+    expect(batch!.complete).toBe(true);
+  }
+});
 
-  test('a file that fails is owed: the copy does not say complete, and the next run sends it first though its ticket did not change', async () => {
+test('a file that fails is owed until it reaches the hub, and the copy says complete only once nothing is owed', async () => {
+  // a file that fails is owed: the copy does not say complete, and the next run sends it first though its ticket did not change
+  {
     const r1 = run(keptStore(), [], { file: 500 });
     const [b1] = await r1.batches;
     expect(b1!.complete).toBeUndefined();
@@ -98,9 +124,9 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(b2!.tickets!.map((t) => [t.key, t.attachments[0]?.sha256])).toEqual([['BCN-1', 'b'.repeat(64)]]);
     expect(r2.kept.get('jira-mirror:owed')).toEqual({});
     expect(b2!.complete).toBe(true);
-  });
-
-  test('an owed file whose ticket Jira no longer answers is let go, and the copy completes', async () => {
+  }
+  // an owed file whose ticket Jira no longer answers is let go, and the copy completes
+  {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }), [], { changed: false, issue: 404 });
     const [batch] = await r.batches;
@@ -108,9 +134,9 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(batch!.tickets).toEqual([]);
     expect(r.kept.get('jira-mirror:owed')).toEqual({});
     expect(batch!.complete).toBe(true);
-  });
-
-  test('a ticket that owes a file and that the search read anyway is not read again', async () => {
+  }
+  // a ticket that owes a file and that the search read anyway is not read again
+  {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }));
     const [batch] = await r.batches;
@@ -118,111 +144,9 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
     expect(r.files.length).toBe(1);
     expect(batch!.complete).toBe(true);
-  });
-
-  test('a run that fails partway holds the files it sent and those still owed, never the time it read from, so a copy asked to read all reads all again', async () => {
-    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
-    const start = { 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-7': ['70'] } };
-    const r = run(keptStore(start), [], {}, jiraMirrorConnector.readAll!(config));
-    await r.batches;
-    // The batch never landed: the runner stores only what the run held.
-    const held = r.kept.held()!;
-    expect(held['jira-mirror:since']).toBe(before);
-    expect(held['jira-mirror:files']).toEqual({ '20': 'b'.repeat(64) });
-    expect(held['jira-mirror:owed']).toEqual({ 'BCN-7': ['70'] });
-    const again = run(keptStore(held), [], {}, jiraMirrorConnector.readAll!(config));
-    const [batch] = await again.batches;
-    expect(JSON.parse(again.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
-    expect(again.files).toEqual([]);
-    expect(batch).toMatchObject({ full: true, complete: true });
-  });
-
-  test('a run stopped while it sends a file stops, instead of owing every file after it', async () => {
-    const stop = new AbortController();
-    const f = site();
-    const kept = keptStore();
-    const ctx = { ...fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), signal: stop.signal, kept, files: { put: async () => { stop.abort(new Error('connector run exceeded 7200s')); throw new Error('aborted'); } } };
-    await expect(drain(jiraMirrorConnector.discover(ctx))).rejects.toThrow('aborted');
-    expect(kept.held()).toBeUndefined();
-  });
-
-  test('a busy site is waited out, as it names, and the run goes on', async () => {
-    const f = site();
-    let busy = 2;
-    const fetch: typeof f.fetch = async (input, init) => {
-      if (String(input).endsWith('/search/jql') && busy-- > 0) return new Response('{"errorMessages":["The request has been rate-limited."]}', { status: 429, headers: { 'retry-after': '0', 'ratelimit-reason': 'jira-burst-based' } });
-      return f.fetch(input, init);
-    };
-    const ctx = { ...fixtureContext(config, fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore(), files: { put: async () => 'b'.repeat(64) } };
-    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
-    expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
-    expect(ctx.log.records.filter((l) => l.message === 'site busy, waiting').map((l) => l.fields?.['status'])).toEqual([429, 429]);
-  });
-
-  test('state kept before files were owed reads every ticket once more, so a file it lost is found and sent', async () => {
-    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
-    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {} }));
-    const [batch] = await r.batches;
-    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
-    expect(r.files.length).toBe(1);
-    expect(r.kept.get('jira-mirror:owed')).toEqual({});
-    expect(batch!.complete).toBe(true);
-  });
-
-  test("the mapping's fields are resolved once a run and read by every search and bulk read; one the site lacks is a warning, not a failure", async () => {
-    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
-    const named = jiraMirrorConnector.readFields!(config, ['Status', 'Project Number', 'Client Programme']);
-    expect(named.fields).toEqual(['Status', 'Project Number', 'Client Programme']);
-    expect(jiraMirrorConnector.readFields!(named, ['Status', 'Story Points']).fields).toEqual(['Status', 'Project Number', 'Client Programme', 'Story Points']);
-    const f = fixtureFetch(dir, [
-      ...setupRoutes(),
-      { match: /\/rest\/api\/3\/field$/, file: 'jira-fields.json' },
-      { match: /\/issue\/bulkfetch$/, json: { issues: [{ ...(BCN1 as object), fields: { ...(BCN1 as { fields: object }).fields, customfield_10042: '4417' } }] } },
-      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
-      { match: /\/comment\?startAt=1/, json: { comments: [] } },
-    ]);
-    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': { 'BCN-1': ['21'] } }), files: { put: async () => 'b'.repeat(64) } };
-    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
-    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/field')).length).toBe(1);
-    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_10042');
-    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/bulkfetch'))!.body!).fields).toContain('customfield_10042');
-    expect(batch!.tickets![0]!.fields['Project Number']).toEqual({ type: 'text', value: '4417' });
-    expect(batch!.warnings).toEqual(['the mapping names Jira field Client Programme: the site has no such field']);
-  });
-
-  test('a mapping that names hundreds of fields, many the site lacks, still reads and sends a batch the hub takes', async () => {
-    const names = [...Array.from({ length: 190 }, (_, i) => `customfield_${20000 + i}`), ...Array.from({ length: 60 }, (_, i) => `Retired field ${i} ${'x'.repeat(500)}`)];
-    const named = JiraMirrorConfigSchema.parse(jiraMirrorConnector.readFields!(config, names));
-    const fields = names.slice(0, 190).map((id) => ({ id, name: id, custom: true, schema: { type: 'string' } }));
-    const f = fixtureFetch(dir, [
-      ...setupRoutes(),
-      { match: /\/rest\/api\/3\/field$/, json: fields },
-      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
-    ]);
-    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': new Date(Date.parse(TEST_NOW) - 60_000).toISOString(), 'jira-mirror:files': {}, 'jira-mirror:owed': {} }), files: { put: async () => 'b'.repeat(64) } };
-    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
-    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_20189');
-    expect(BatchSchema.safeParse(batch).success).toBe(true);
-    expect(batch!.warnings!.length).toBe(WARNINGS_MAX);
-    expect(batch!.warnings!.at(-1)).toBe('and 11 more warnings');
-  });
-
-  test('a run whose mapping names only the usual fields reads no field list and warns of nothing', async () => {
-    const r = run(keptStore(), [], {}, jiraMirrorConnector.readFields!(config, ['Status', 'Issue Type', 'Assignee']));
-    const [batch] = await r.batches;
-    expect(r.f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
-    expect(batch!.warnings).toBeUndefined();
-  });
-
-  test('a batch of many tickets goes as partial slices, each under the push size', () => {
-    const t = (key: string): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: key, body: 'x'.repeat(400), created: '2026-01-01T00:00:00.000Z', fields: {}, links: [], comments: [], attachments: [] });
-    const batch: Batch = { source: 'jira', observed: '2026-01-01T00:00:00.000Z', entities: [], relations: [], tickets: Array.from({ length: 30 }, (_, i) => t(`BCN-${i + 1}`)) };
-    const out = splitBatch(batch, 4_000);
-    expect(out.length).toBeGreaterThan(2);
-    expect(out.flatMap((b) => b.tickets ?? []).map((x) => x.key)).toEqual(batch.tickets!.map((x) => x.key));
-    expect(out.slice(0, -1).every((b) => b.partial && Buffer.byteLength(JSON.stringify(b)) <= 4_000)).toBe(true);
-  });
-  test('a mail attachment, typed with its folded MIME header and holding no bytes, still reaches the hub and is owed no more', async () => {
+  }
+  // a mail attachment, typed with its folded MIME header and holding no bytes, still reaches the hub and is owed no more
+  {
     const fields = (BCN1 as { fields: Record<string, unknown> }).fields;
     const mailed = { ...(BCN1 as object), fields: { ...fields, attachment: [{ id: '21', filename: 'image1.jpeg', content: 'https://example.atlassian.net/rest/api/3/attachment/content/21', size: 0, mimeType: 'image/jpeg;\r\n\tname=image1.jpeg;\r\n\tx-apple-part-url=516F0000-AAAA' }] } };
     const f = fixtureFetch(dir, [
@@ -252,8 +176,102 @@ describe('jira mirror connector (VAN-3076)', () => {
     } finally {
       hub.stop(true);
     }
-  });
-  test("a run between nets reads only the tickets the tracker's events named, by key, and keeps its mark of what changed", async () => {
+  }
+});
+
+test('a run that stops partway keeps the files it sent and those owed, never the time it read from', async () => {
+  // a run that fails partway holds the files it sent and those still owed, never the time it read from, so a copy asked to read all reads all again
+  {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const start = { 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-7': ['70'] } };
+    const r = run(keptStore(start), [], {}, jiraMirrorConnector.readAll!(config));
+    await r.batches;
+    // The batch never landed: the runner stores only what the run held.
+    const held = r.kept.held()!;
+    expect(held['jira-mirror:since']).toBe(before);
+    expect(held['jira-mirror:files']).toEqual({ '20': 'b'.repeat(64) });
+    expect(held['jira-mirror:owed']).toEqual({ 'BCN-7': ['70'] });
+    const again = run(keptStore(held), [], {}, jiraMirrorConnector.readAll!(config));
+    const [batch] = await again.batches;
+    expect(JSON.parse(again.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(again.files).toEqual([]);
+    expect(batch).toMatchObject({ full: true, complete: true });
+  }
+  // a run stopped while it sends a file stops, instead of owing every file after it
+  {
+    const stop = new AbortController();
+    const f = site();
+    const kept = keptStore();
+    const ctx = { ...fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), signal: stop.signal, kept, files: { put: async () => { stop.abort(new Error('connector run exceeded 7200s')); throw new Error('aborted'); } } };
+    await expect(drain(jiraMirrorConnector.discover(ctx))).rejects.toThrow('aborted');
+    expect(kept.held()).toBeUndefined();
+  }
+});
+
+test('a busy site is waited out, as it names, and the run goes on', async () => {
+  const f = site();
+  let busy = 2;
+  const fetch: typeof f.fetch = async (input, init) => {
+    if (String(input).endsWith('/search/jql') && busy-- > 0) return new Response('{"errorMessages":["The request has been rate-limited."]}', { status: 429, headers: { 'retry-after': '0', 'ratelimit-reason': 'jira-burst-based' } });
+    return f.fetch(input, init);
+  };
+  const ctx = { ...fixtureContext(config, fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore(), files: { put: async () => 'b'.repeat(64) } };
+  const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+  expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
+  expect(ctx.log.records.filter((l) => l.message === 'site busy, waiting').map((l) => l.fields?.['status'])).toEqual([429, 429]);
+});
+
+test('the mapping\'s fields are resolved once a run and read by every search and bulk read; a field the site lacks is a warning, never a failure', async () => {
+  // the mapping's fields are resolved once a run and read by every search and bulk read; one the site lacks is a warning, not a failure
+  {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const named = jiraMirrorConnector.readFields!(config, ['Status', 'Project Number', 'Client Programme']);
+    expect(named.fields).toEqual(['Status', 'Project Number', 'Client Programme']);
+    expect(jiraMirrorConnector.readFields!(named, ['Status', 'Story Points']).fields).toEqual(['Status', 'Project Number', 'Client Programme', 'Story Points']);
+    const f = fixtureFetch(dir, [
+      ...setupRoutes(),
+      { match: /\/rest\/api\/3\/field$/, file: 'jira-fields.json' },
+      { match: /\/issue\/bulkfetch$/, json: { issues: [{ ...(BCN1 as object), fields: { ...(BCN1 as { fields: object }).fields, customfield_10042: '4417' } }] } },
+      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
+      { match: /\/comment\?startAt=1/, json: { comments: [] } },
+    ]);
+    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': { 'BCN-1': ['21'] } }), files: { put: async () => 'b'.repeat(64) } };
+    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/field')).length).toBe(1);
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_10042');
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/bulkfetch'))!.body!).fields).toContain('customfield_10042');
+    expect(batch!.tickets![0]!.fields['Project Number']).toEqual({ type: 'text', value: '4417' });
+    expect(batch!.warnings).toEqual(['the mapping names Jira field Client Programme: the site has no such field']);
+  }
+  // a mapping that names hundreds of fields, many the site lacks, still reads and sends a batch the hub takes
+  {
+    const names = [...Array.from({ length: 190 }, (_, i) => `customfield_${20000 + i}`), ...Array.from({ length: 60 }, (_, i) => `Retired field ${i} ${'x'.repeat(500)}`)];
+    const named = JiraMirrorConfigSchema.parse(jiraMirrorConnector.readFields!(config, names));
+    const fields = names.slice(0, 190).map((id) => ({ id, name: id, custom: true, schema: { type: 'string' } }));
+    const f = fixtureFetch(dir, [
+      ...setupRoutes(),
+      { match: /\/rest\/api\/3\/field$/, json: fields },
+      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
+    ]);
+    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': new Date(Date.parse(TEST_NOW) - 60_000).toISOString(), 'jira-mirror:files': {}, 'jira-mirror:owed': {} }), files: { put: async () => 'b'.repeat(64) } };
+    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_20189');
+    expect(BatchSchema.safeParse(batch).success).toBe(true);
+    expect(batch!.warnings!.length).toBe(WARNINGS_MAX);
+    expect(batch!.warnings!.at(-1)).toBe('and 11 more warnings');
+  }
+  // a run whose mapping names only the usual fields reads no field list and warns of nothing
+  {
+    const r = run(keptStore(), [], {}, jiraMirrorConnector.readFields!(config, ['Status', 'Issue Type', 'Assignee']));
+    const [batch] = await r.batches;
+    expect(r.f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
+    expect(batch!.warnings).toBeUndefined();
+  }
+});
+
+test('a run between nets reads only the tickets the tracker\'s events named; a net reads what changed and the named tickets the search missed', async () => {
+  // a run between nets reads only the tickets the tracker's events named, by key, and keeps its mark of what changed
+  {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const named = jiraMirrorConnector.readKeys!(config, ['BCN-1'], false);
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, named);
@@ -264,9 +282,9 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(batch!.setup).toBeUndefined();
     expect(batch!.complete).toBeUndefined();
     expect(r.kept.entries()['jira-mirror:since']).toBe(before);
-  });
-
-  test('a net reads what changed since its mark and the named tickets the search did not find; with nothing named it is the run of today', async () => {
+  }
+  // a net reads what changed since its mark and the named tickets the search did not find; with nothing named it is the run of today
+  {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     expect(jiraMirrorConnector.readKeys!(config, [], true)).toEqual(config);
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readKeys!(config, ['BCN-1', 'BCN-9'], true));
@@ -275,5 +293,6 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(JSON.parse(r.f.calls.find((c) => c.url.endsWith('/issue/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['BCN-9']);
     expect(batch!.setup).toBeDefined();
     expect(r.kept.entries()['jira-mirror:since']).toBe(new Date(TEST_NOW).toISOString());
-  });
+  }
 });
+
