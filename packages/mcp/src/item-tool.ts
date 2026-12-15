@@ -315,7 +315,7 @@ export const WORK_IMPORT = {
 
 export const QUEUE = {
   name: 'vantage_queue',
-  description: 'What you may pick up: items their owner delegated to agents acting for your person or to you, and items a role you hold waits on; not done, not waiting for a person, and not claimed by another run, oldest first, each with what to read first (addresses and sizes) and the last handoff note. Then claim one with vantage_item.',
+  description: 'What you may pick up: items their owner delegated to agents acting for your person or to you, and items a role you hold waits on; not done, not waiting for a person, and not claimed by another run, in their owner\'s order (horizon, then priority, then place; never the backlog), each with what to read first (addresses and sizes) and the last handoff note. Then claim one with vantage_item.',
   shape: { kinds: z.array(z.string()).optional().describe('Kinds to look in, each by its address (shop/work/bugs); every kind you may work when left out'), limit: z.number().int().min(1).max(20).optional() },
 };
 

@@ -11,6 +11,7 @@
  * and its links. Every button calls the same verbs the API and the agents
  * call; a peek of the Work tab draws the same view.
  */
+import { ItemTitle } from './item-title.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FeedbackOpener } from './feedback-form.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -287,7 +288,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
     <div className="case item-case">
       <header className="ic-head">
         {m.partOf ? <ParentLine p={m.partOf} /> : null}
-        <h1 className="ic-title">{m.title}</h1>
+        <ItemTitle m={m} />
         <p className="ic-meta">
           <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
           <span>{m.kind}</span>

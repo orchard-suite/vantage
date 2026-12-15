@@ -8,7 +8,8 @@
  */
 import { parseDocument, stringify } from 'yaml';
 import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shape.ts';
-import type { LifecycleState } from '@vantage/model';
+import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import { lifecycleFrom, type LifecycleEdit } from './lifecycle-edit.ts';
 
 /** The YAML of a new kind that follows its base, a template's shipped path or another kind, until someone gives it its own. */
 export function newKindYaml(o: { readonly name: string; readonly template: Template; readonly approvers: readonly string[] } | { readonly name: string; readonly base: string }): string {
@@ -42,6 +43,34 @@ export function withFlow(yaml: string, spec: FlowSpec, opening: readonly Lifecyc
     doc.setIn(['views', at], doc.createNode({ ...view, title: String(old.get('title') ?? view.title), question: String(old.get('question') ?? view.question) }));
   } else if (views) doc.addIn(['views'], doc.createNode(view));
   else doc.set('views', doc.createNode([view]));
+  return doc.toString({ lineWidth: 0 });
+}
+
+/**
+ * The document's YAML with its kind drawing these states and moves
+ * (lifecycle-edit.ts): set on its own lifecycle view, every other part of
+ * the view kept (its title, a free or binding mark), or laid into a new
+ * view when the kind followed its base until now.
+ */
+export function withLifecycle(yaml: string, edit: LifecycleEdit, before: { readonly states: readonly LifecycleState[]; readonly moves: readonly LifecycleMove[] }): string {
+  const doc = parseDocument(yaml);
+  const kind = doc.get('kind') as { get(k: string): unknown; set(k: string, v: unknown): void } | undefined;
+  if (!kind || typeof kind.get !== 'function') throw new Error('this document holds no kind');
+  const { states, moves } = lifecycleFrom(edit, before);
+  const named = kind.get('lifecycle');
+  const viewId = typeof named === 'string' && named ? named : 'lifecycle';
+  kind.set('lifecycle', viewId);
+  const views = (doc.get('views') as { items?: unknown[] } | undefined)?.items;
+  const at = views?.findIndex((v) => (v as { get?: (k: string) => unknown }).get?.('id') === viewId) ?? -1;
+  if (views && at >= 0) {
+    doc.setIn(['views', at, 'states'], doc.createNode(states));
+    doc.setIn(['views', at, 'moves'], doc.createNode(moves));
+  } else {
+    const name = String(kind.get('name') ?? 'this kind');
+    const view = { id: viewId, kind: 'lifecycle', title: `How ${name} moves`, states, moves };
+    if (views) doc.addIn(['views'], doc.createNode(view));
+    else doc.set('views', doc.createNode([view]));
+  }
   return doc.toString({ lineWidth: 0 });
 }
 

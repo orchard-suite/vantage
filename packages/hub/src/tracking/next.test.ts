@@ -161,7 +161,7 @@ describe('the one order', () => {
     expect(path).not.toContain('hand out');
   });
 
-  test('the queue gives a program\'s items in its order, not oldest first', async () => {
+  test('the queue gives a program\'s items in its order, not its owners\'', async () => {
     const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const old = await w.plan('Cache the price list', { parent: outcome });

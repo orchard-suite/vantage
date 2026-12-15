@@ -7,7 +7,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { EvidenceEntrySchema, parseDocumentText } from '@vantage/model';
+import { EvidenceEntrySchema, parseDocumentText, STATE_CLASSES } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -20,7 +20,8 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
 import { lifecycleOf, specProblems, TEMPLATES, type FlowSpec } from '../flow/shape.ts';
-import { newKindYaml, withFlow, withStepSprout } from '../flow/write.ts';
+import { newKindYaml, withFlow, withLifecycle, withStepSprout } from '../flow/write.ts';
+import { editProblems, lifecycleFrom, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import { railSvg } from '../flow/svg.ts';
 
 const StageBody = z.object({
@@ -33,7 +34,16 @@ const StageBody = z.object({
   ]),
 });
 const FlowBody = z.object({ stages: z.array(StageBody).min(1).max(12) });
-const SaveBody = FlowBody.extend({ expectedVersion: z.string().min(1) });
+/** Any lifecycle, as its states and moves (lifecycle-edit.ts), in place of a delivery path's stages. */
+const LifecycleBody = z.object({
+  lifecycle: z.object({
+    states: z.array(z.object({ id: z.string().max(60), text: z.string().max(80), class: z.enum(STATE_CLASSES), description: z.string().max(300).optional() })).min(1).max(40),
+    moves: z.array(z.object({ from: z.string().max(60), to: z.string().max(60), label: z.string().max(80), who: z.array(z.string().min(1).max(40)).max(10), approval: z.boolean(), note: z.boolean() })).max(200),
+  }),
+});
+const PreviewBody = z.union([FlowBody, LifecycleBody]);
+const Version = { expectedVersion: z.string().min(1) };
+const SaveBody = z.union([FlowBody.extend(Version), LifecycleBody.extend(Version)]);
 const StepSproutBody = z.object({ button: z.string().max(40).optional(), instructions: z.string().max(4000).optional(), expectedVersion: z.string().min(1) });
 const NewBody = z.union([
   z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) }).strict(),
@@ -57,21 +67,31 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return { p, kind, ws };
   };
 
-  reg.add({ method: 'post', path: '/kinds/:kind/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture, what keeps it from being saved, and what a save would touch: the items it moves or strands and the setup it breaks (VAN-3179)", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order' }, auth: 'author', responses: { '200': '{ svg, problems, impact?: { moves, stranded, breaks } }' } });
+  reg.add({ method: 'post', path: '/kinds/:kind/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture, what keeps it from being saved, and what a save would touch: the items it moves or strands and the setup it breaks (VAN-3179)", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', lifecycle: 'in place of stages, any lifecycle: { states: [{ id, text, class, description? }], moves: [{ from, to, label, who, approval, note }] }' }, auth: 'author', responses: { '200': '{ svg, problems, impact?: { moves, stranded, breaks } }' } });
   app.post('/kinds/:kind/flow/preview', async (c) => {
     const { kind, ws } = await kindOf(c);
-    const spec: FlowSpec = await body(c, FlowBody);
+    const input = await body(c, PreviewBody);
+    const workspaceSelf = selfOf(ws.settings);
+    if ('lifecycle' in input) {
+      const e: LifecycleEdit = input.lifecycle;
+      const w = lifecycleFrom(e, kind.definition);
+      const problems = editProblems(e);
+      const read = problems.length ? undefined : await flowImpact(ctx, kind, (yaml) => withLifecycle(yaml, e, kind.definition));
+      if (read?.refused) problems.push(read.refused);
+      return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: kind.definition.roles, workspaceSelf }), problems, ...(read?.impact ? { impact: read.impact } : {}) });
+    }
+    const spec: FlowSpec = input;
     const w = lifecycleOf(spec, kind.definition.states);
     const problems = specProblems(spec);
-    const impact = problems.length ? undefined : await flowImpact(ctx, kind, spec);
-    return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf: selfOf(ws.settings) }), problems, ...(impact ? { impact } : {}) });
+    const impact = problems.length ? undefined : (await flowImpact(ctx, kind, (yaml) => withFlow(yaml, spec, kind.definition.states)))?.impact;
+    return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf }), problems, ...(impact ? { impact } : {}) });
   });
 
-  reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
+  reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', lifecycle: 'in place of stages, any lifecycle: { states, moves }, as preview takes it', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
   app.post('/kinds/:kind/flow', async (c) => {
     const { p, kind, ws } = await kindOf(c);
     const input = await body(c, SaveBody);
-    const problems = specProblems(input);
+    const problems = 'lifecycle' in input ? editProblems(input.lifecycle) : specProblems(input);
     if (problems.length) throw new HttpError(422, problems.join(' '));
     if (!kind.document_id) throw new HttpError(422, `${kind.name} ships with the hub, and its flow is the hub's; a kind of your own, built on it, draws its own`);
     const doc = await documentById(ctx.db, kind.document_id);
@@ -79,12 +99,12 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!doc || !head) throw notFound('document');
     let yaml: string;
     try {
-      yaml = withFlow(head.yaml, input, kind.definition.states);
+      yaml = 'lifecycle' in input ? withLifecycle(head.yaml, input.lifecycle, kind.definition) : withFlow(head.yaml, input, kind.definition.states);
     } catch (err) {
       throw badRequest(err instanceof Error ? err.message : String(err));
     }
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, documentId: doc.id, yaml, message: FLOW_MESSAGE, expectedVersionId: input.expectedVersion, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
-    ctx.log.info('flow.saved', { prefix: kind.address, documentId: doc.id, status: r.status, stages: input.stages.length, by: p.userId });
+    ctx.log.info('flow.saved', { prefix: kind.address, documentId: doc.id, status: r.status, ...('lifecycle' in input ? { states: input.lifecycle.states.length, moves: input.lifecycle.moves.length } : { stages: input.stages.length }), by: p.userId });
     if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
     return c.json({ status: r.status, version: r.version.id });
   });
@@ -121,19 +141,18 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   return app;
 }
 
-/** What saving this path would touch, read as the save reads it: the kind's document with the path laid in, over its base. Undefined for a kind the hub ships, which no save changes. */
-async function flowImpact(ctx: AppContext, kind: KindRow, spec: FlowSpec): Promise<KindImpact | undefined> {
+/** What saving this change would touch, read as the save reads it: the kind's document with the change laid in, over its base; or why the kind cannot take it, in the save's own words. Undefined for a kind the hub ships, which no save changes. */
+async function flowImpact(ctx: AppContext, kind: KindRow, lay: (yaml: string) => string): Promise<{ readonly impact?: KindImpact; readonly refused?: string } | undefined> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!head) return undefined;
   try {
-    const parsed = parseDocumentText(withFlow(head.yaml, spec, kind.definition.states), 'kind.vantage.yaml').document;
+    const parsed = parseDocumentText(lay(head.yaml), 'kind.vantage.yaml').document;
     const def = parsed ? kindOf(parsed, await baseOf(ctx.db, kind.definition)) : undefined;
-    return def ? await kindImpact(ctx.db, kind, def) : undefined;
+    return def ? { impact: await kindImpact(ctx.db, kind, def) } : undefined;
   } catch (err) {
-    // A path the kind cannot take is what the save refuses, in its own words.
     ctx.log.debug('flow.impact.unread', { prefix: kind.address, error: err as Error });
-    return undefined;
+    return { refused: err instanceof Error ? err.message : String(err) };
   }
 }
 

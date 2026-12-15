@@ -100,6 +100,8 @@ export interface ItemPageModel {
   readonly doneTo?: string | undefined;
   /** For its owner, once it shipped: they may say what is wrong with it, one row for each problem (VAN-3135). */
   readonly feedback?: true | undefined;
+  /** Its kind's choice labels, in the kind's order, for a reader who may set them from the page (priority, size, horizon). */
+  readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[] }[] | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
 }

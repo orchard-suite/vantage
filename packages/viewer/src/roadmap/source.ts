@@ -58,18 +58,10 @@ function steeringOf(api: string, csrf: string | undefined): Steering {
       return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(to)}/links`, { rel: 'waits-on', target: key });
     },
     async handOut(kind, title, goals, from) {
-      const res = await fetch(`${api}/items`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: JSON.stringify({ kind, title }) });
-      const j = (await res.json().catch(() => ({}))) as { key?: string; item?: { key?: string }; message?: string; error?: string };
-      const key = j.key ?? j.item?.key;
-      if (!res.ok || !key) return j.message ?? j.error ?? 'The order did not land; try again.';
       const off = from && goals[0] ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goals[0], remove: true }) : undefined;
       if (off) return off;
-      // One link at a time, so the order's goals keep the order they run in.
-      for (const goal of goals) {
-        const why = await send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
-        if (why) return why;
-      }
-      return undefined;
+      // The order and its goals, in the order they run, land in one act or not at all.
+      return send(api, csrf, 'PUT', '/items', { kind, title, waits: goals });
     },
     nudge: (run, text) => send(api, csrf, 'POST', `/runs/${encodeURIComponent(run)}/steer`, { text }),
   };

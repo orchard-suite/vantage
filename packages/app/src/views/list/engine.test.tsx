@@ -62,5 +62,20 @@ describe('the board', () => {
     expect(sent[1]!.body).toMatchObject({ item: 'SW-3', place: {} });
   });
 
+  test('a key on a focused card sends the change a drop would: ] to the next column, a digit to a priority, and none past the last column', async () => {
+    const sent = wire();
+    const base = source();
+    const priority = { id: 'l-priority', text: 'Priority', groups: ['highest', 'high'].map((v) => ({ id: v, text: v, drop: { label: 'priority', value: v } })) };
+    const { container } = draw({ ...base, groupings: [...base.groupings, priority] }, display());
+    const card = container.querySelector('[data-key="SW-1"]')!;
+    fireEvent.keyDown(card, { key: ']' });
+    fireEvent.keyDown(card, { key: '2' });
+    await settle();
+    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([
+      ['POST', '/api/v1/items/SW-1/move', { to: 'doing' }],
+      ['PUT', '/api/v1/items', { item: 'SW-1', labels: { priority: 'high' } }],
+    ]);
+  });
+
 });
 

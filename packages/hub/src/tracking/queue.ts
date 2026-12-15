@@ -13,7 +13,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
 import { kindIsNamed, kindNames, type KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
-import { ASKED, STARTED, WAITS } from './facts.ts';
+import { ASKED, STARTED, WAITS, factWhere } from './facts.ts';
 import { STALE } from './sql-rules.ts';
 import { boundAgent, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
@@ -27,11 +27,18 @@ import { inOneOrder, placesIn, streamKinds } from './next.ts';
 /** The most rows the queue orders under steering before it cuts to the limit. */
 const CANDIDATES = 1000;
 
+/** Where a label's value stands in its kind's choices (`k`, the item `i`); a value the kind lacks, or none, after every choice. */
+const choiceAt = (label: string): string =>
+  `coalesce((select array_position(array(select jsonb_array_elements_text(l -> 'choices')), i.labels ->> '${label}') from jsonb_array_elements(k.definition -> 'labels') l where l ->> 'name' = '${label}' limit 1), 2147483647)`;
+
+/** The owner's order (VAN-3061): horizon in the kind's choice order, then priority, highest first, then place on the board, then oldest. */
+export const OWNER_ORDER = `${choiceAt('horizon')}, ${choiceAt('priority')}, i.rank collate "C" nulls last, i.updated_at asc, i.key`;
+
 /** What the queue answers: the cards, how many the caller may take now, and under steering how many a cap holds back. */
 export interface QueueAnswer {
   readonly cards: QueueCard[];
   readonly total: number;
-  /** The order is the steering's (VAN-3086), not oldest first. */
+  /** The order is the steering's (VAN-3086), not the owners'. */
   readonly steered?: true;
   /** New work held back because its program is at its cap. */
   readonly held?: number;
@@ -41,6 +48,8 @@ export interface QueueAnswer {
   readonly limited?: number;
   /** Items that wait their turn in the one order: their stream is at its start limit, or their open parts are the work (VAN-3165). */
   readonly turn?: number;
+  /** Approved items left out because they are in the backlog: no horizon and no milestone yet (VAN-3060). */
+  readonly backlog?: number;
 }
 
 /**
@@ -97,7 +106,9 @@ export interface QueueCard {
  * owner's people started, with a line of its Done when open that a commit
  * or a check meets, is already work the owner's agents may finish
  * (VAN-3129), unless the owner held it back. Any other item nobody
- * delegated is never offered. Oldest first, so nothing starves,
+ * delegated is never offered, nor the backlog: approved work nobody gave a
+ * horizon or a milestone yet (VAN-3060). In the owner's order (VAN-3061):
+ * horizon, then priority, then place, oldest first only to break a tie,
  * unless a scope above the items steers (VAN-3086): then floors, its
  * lineup, and a rotation across its programs set the order, and a program
  * at its cap holds back new work. An item whose work would start in a state
@@ -144,14 +155,18 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
         or (${STARTED} and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
         or ${ANSWERED}
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
-  const where = `${open} and not ${limited}`;
+  // The backlog is never offered (VAN-3060): it waits until its owner gives it a horizon or a milestone.
+  const backlog = factWhere('backlog');
+  const where = `${open} and not ${limited} and not ${backlog}`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
-  const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited}`, params))[0]?.n ?? 0) : 0;
+  const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited} and not ${backlog}`, params))[0]?.n ?? 0) : 0;
+  // The last parameter is the full states, which only the limit reads.
+  const shelved = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${backlog}`, params.slice(0, -1)))[0]?.n ?? 0);
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
   const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null; answered: boolean }>(
     `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.address, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until, i.answer is not null as answered
-       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, i.updated_at asc, i.key limit ${CANDIDATES}`,
+       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, ${OWNER_ORDER} limit ${CANDIDATES}`,
     params,
   );
   // A program's items come in its one order, and one that may not start now waits (VAN-3164, VAN-3165).
@@ -178,15 +193,15 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
   }
-  return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(skipped ? { turn: skipped } : {}) };
+  return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(skipped ? { turn: skipped } : {}), ...(shelved ? { backlog: shelved } : {}) };
 }
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more wait their turn in the lineup: their initiative starts no more now, or their open parts are the work (guide#the-one-order)` : ''].filter(Boolean).join('; ');
+  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more wait their turn in the lineup: their initiative starts no more now, or their open parts are the work (guide#the-one-order)` : '', q.backlog ? `${q.backlog} more are in the backlog: approved, with no horizon or milestone, so not offered until their owner gives them one` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
-  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first, and a program\'s items in its one order'}:`];
+  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'in their owner\'s order (horizon, then priority, then place), and a program\'s items in its one order'}:`];
   if (held) lines.push(held);
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);

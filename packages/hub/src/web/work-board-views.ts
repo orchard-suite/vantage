@@ -12,7 +12,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { people } from '../tracking/read.ts';
 import { dayOf } from '../day.ts';
-import { boardViewsAt, keepBoardViews, orderedColumns, type BoardView } from '../prefs/board-views.ts';
+import { boardViewsAt, classView, CLASS_VIEW, keepBoardViews, orderedColumns, SHIPPED_BY, type BoardView } from '../prefs/board-views.ts';
 import { nameOf } from './people.ts';
 import type { Display, DisplayOptions } from './list/display.ts';
 import type { Group, Grouping, ListSource } from './list/model.ts';
@@ -37,19 +37,22 @@ export interface BoardViews {
 /** The query that narrows a board to the reader's own items. */
 export const MINE_QUERY = 'owner: me';
 
-/** The views of a board, and which is open: `bv` in the address names one (`all` for none), else the reader's last. */
+/** The views of a board, and which is open: `bv` in the address names one (`all` for none), else the reader's last, else the one it ships with first, its states by class (VAN-3060). */
 export async function boardViewsFor(ctx: AppContext, ws: AccessibleWorkspace, place: string, kind: KindRow | undefined, q: Readonly<Record<string, string>>, prefs: Readonly<Record<string, unknown>>): Promise<BoardViews> {
   const kept = boardViewsAt(ws.settings, place);
+  // A kind's board ships with its states by class, first, until the space saves its own of that id.
+  const shipped = kind && !kept.some((v) => v.id === CLASS_VIEW) ? [classView(kind.definition)] : [];
+  const all = [...shipped, ...kept];
   const names = await people(ctx, kept.map((v) => v.by));
-  const views = kept.map((v) => ({ ...v, byName: nameOf(names.get(v.by) ?? 'a person') }));
+  const views = all.map((v) => ({ ...v, byName: v.by === SHIPPED_BY ? 'Vantage' : nameOf(names.get(v.by) ?? 'a person') }));
   const last = (prefs['board.view'] as Readonly<Record<string, string>> | undefined)?.[place];
   const asked = q['bv'];
-  const id = asked ?? last;
+  const id = asked ?? last ?? (kind ? CLASS_VIEW : undefined);
   const active = id && id !== 'all' ? views.find((v) => v.id === id) : undefined;
   const remember = asked !== undefined && (asked === 'all' || active) && asked !== (last ?? 'all') ? asked : undefined;
   const today = dayOf();
   // The day a view was last opened, kept once a day, so an author sees which views people use.
-  if (active && active.opened !== today) await keepBoardViews(ctx.db, ws.id, place, kept.map((v) => (v.id === active.id ? { ...v, opened: today } : v)));
+  if (active && active.opened !== today && kept.some((v) => v.id === active.id)) await keepBoardViews(ctx.db, ws.id, place, kept.map((v) => (v.id === active.id ? { ...v, opened: today } : v)));
   const author = ws.granted === 'author';
   return { views, ...(active ? { active } : {}), mine: q['mine'] === '1', ...(author ? { api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/boards/${encodeURIComponent(kind?.address ?? 'all')}` } : {}), ...(remember ? { remember } : {}) };
 }
@@ -103,7 +106,7 @@ export interface BoardBar {
   readonly mine: { readonly href: string; readonly on: boolean };
   readonly said: string;
   /** Where an author saves the board as it stands as a view, and what it saves. */
-  readonly save?: { readonly api: string; readonly now: { readonly query?: string; readonly lanes?: string; readonly props: readonly string[]; readonly order: string } };
+  readonly save?: { readonly api: string; readonly now: { readonly query?: string; readonly lanes?: string; readonly props: readonly string[]; readonly order: string; readonly done?: string } };
   readonly remove?: { readonly url: string; readonly name: string };
   /** The view the address opened, for the page to remember as the reader's next. */
   readonly remember?: string;
@@ -118,8 +121,8 @@ export function boardBar(bv: BoardViews, href: (keep: { bv?: string; mine?: stri
     views,
     mine: { href: href({ ...(a ? { bv: a.id } : { bv: 'all' }), ...(bv.mine ? {} : { mine: '1' }) }), on: bv.mine },
     said: a ? `Shared by everyone here. Made by ${a.byName}${a.opened ? `, last opened ${a.opened}` : ''}.` : 'All items. Saved views are shared.',
-    ...(bv.api ? { save: { api: bv.api, now: { ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order } } } : {}),
-    ...(bv.api && a ? { remove: { url: `${bv.api}/views/${a.id}`, name: a.name } } : {}),
+    ...(bv.api ? { save: { api: bv.api, now: { ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order, ...(a?.done ? { done: a.done } : {}) } } } : {}),
+    ...(bv.api && a && a.by !== SHIPPED_BY ? { remove: { url: `${bv.api}/views/${a.id}`, name: a.name } } : {}),
     ...(bv.remember ? { remember: bv.remember } : {}),
   };
 }

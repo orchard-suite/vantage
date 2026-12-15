@@ -35,6 +35,7 @@ export const BoardViewInputSchema = z
     order: Id.optional(),
     density: z.enum(DENSITIES).optional(),
     columns: z.array(ViewColumnSchema).max(VIEW_COLUMNS_MAX).optional().describe('States folded into named columns; together they hold every state once'),
+    done: z.string().trim().min(1).max(500).optional().describe('The query its done columns hold, such as moved: -30d; with none, what finished this week'),
   })
   .strict();
 export type BoardViewInput = z.output<typeof BoardViewInputSchema>;
@@ -76,6 +77,23 @@ export function columnsProblem(def: KindDef | undefined, columns: readonly ViewC
   }
   const missing = def.states.filter((s) => !seen.has(s.id)).map((s) => s.id);
   return missing.length ? `every state sits in a column; ${missing.join(', ')} ${missing.length === 1 ? 'sits' : 'sit'} in none` : undefined;
+}
+
+/** What a board's done columns hold when a view says nothing else: what finished this week (VAN-3060). */
+export const DONE_WINDOW = 'moved: -7d';
+
+/** The view every board of a kind ships with, first (VAN-3060): its states folded by class into To do, In progress, and Done. A space changes it by saving a view of the same id. */
+export const CLASS_VIEW = 'to-do-in-progress-done';
+export const SHIPPED_BY = 'vantage';
+
+const CLASS_NAMES: Readonly<Record<string, string>> = { 'not-started': 'To do', 'in-progress': 'In progress', done: 'Done', parked: 'Set aside' };
+
+export function classView(def: Pick<KindDef, 'states'>): BoardView {
+  const columns = Object.entries(CLASS_NAMES).flatMap(([cls, name]) => {
+    const states = def.states.filter((s) => s.class === cls).map((s) => s.id);
+    return states.length ? [{ name, states }] : [];
+  });
+  return { id: CLASS_VIEW, name: 'To do, in progress, done', columns, by: SHIPPED_BY, made: '' };
 }
 
 /** A view's id from its name: lower case, dashes between words. */

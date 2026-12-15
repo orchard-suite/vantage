@@ -4,7 +4,8 @@
  * to its place, and a drop on another group asks the hub for the change
  * that group stands for (a move, or a label), one call each through the
  * same verbs the API and the agents call; a cell's plus makes an item
- * there. Every view of the engine reads these from one context.
+ * there; a key on a focused row does the same without the peek. Every
+ * view of the engine reads these from one context.
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Display } from '../../../../hub/src/web/list/display.ts';
@@ -44,6 +45,33 @@ export interface ListActs {
   readonly group: (id: string, drop: Group['drop']) => GroupDrop;
   /** Makes an item in a cell, with the cell's values. */
   readonly add: (drop: Group['drop']) => void;
+  /** Asks the hub for each change a group stands for that the row's own group does not, as a drop does. */
+  readonly change: (key: string, from: Group['drop'], to: Group['drop']) => void;
+}
+
+/**
+ * What a key does on a focused row or card, with no peek open (VAN-3060):
+ * [ and ] send it to the group before or after it under the grouping
+ * shown (a move, or a label), 1 to 5 set its priority and 0 clears it,
+ * and c adds an item where it stands. Each is the change a drop or the
+ * plus would ask for, through the same verbs.
+ */
+export function rowKeyAct(l: ListActs, r: ListRow, key: string): (() => void) | null {
+  const shown = l.src.groupings.find((g) => g.id === l.d.group);
+  const at = shown ? shown.groups.findIndex((g) => g.id === r.groups[shown.id]) : -1;
+  const here = shown && at >= 0 ? shown.groups[at] : undefined;
+  if (key === 'c') return l.src.add ? () => l.add(here?.drop) : null;
+  if (!l.src.author) return null;
+  if ((key === '[' || key === ']') && shown && here) {
+    const to = shown.groups[at + (key === '[' ? -1 : 1)];
+    return to?.drop ? () => l.change(r.key, here.drop, to.drop) : null;
+  }
+  const priority = l.src.groupings.find((g) => g.id === 'l-priority');
+  if (priority && /^[0-5]$/.test(key)) {
+    const to = key === '0' ? priority.groups.find((g) => g.id === '') : priority.groups[Number(key) - 1];
+    return to?.drop && to.id !== r.groups[priority.id] ? () => l.change(r.key, undefined, to.drop) : null;
+  }
+  return null;
 }
 
 export interface RowDrag {
@@ -188,6 +216,8 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
     [src.add, refresh, say],
   );
 
-  const value = useMemo<ListActs>(() => ({ src, d, peek, open, picked, pick, clear, say, row, group, add }), [src, d, peek, open, picked, pick, clear, say, row, group, add]);
+  const change = useCallback((key: string, from: Group['drop'], to: Group['drop']): void => void land(changes(key, drops(from), drops(to))), [land]);
+
+  const value = useMemo<ListActs>(() => ({ src, d, peek, open, picked, pick, clear, say, row, group, add, change }), [src, d, peek, open, picked, pick, clear, say, row, group, add, change]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

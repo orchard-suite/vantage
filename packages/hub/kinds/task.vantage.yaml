@@ -6,6 +6,7 @@ kind:
   name: Task
   labels:
     - { name: due, type: date, title: Due }
+    - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
   lifecycle: lifecycle
 views:
   - id: lifecycle

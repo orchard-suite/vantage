@@ -18,6 +18,7 @@ import { navigate } from '../lib/router.ts';
 import { RAIL } from './rail.tsx';
 import { dock } from './dock-store.ts';
 import { filterHref, listFilter, phraseClause } from './list-filter.ts';
+import { useItemCommands, type ItemCall, type ItemCommand } from './palette-item.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
 export type PaletteAct = 'theme' | 'panel' | `create:${CreateForm}`;
@@ -74,7 +75,7 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   return <Icon name={m.icon} size={14} />;
 }
 
-type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly ask: string } | { readonly filter: string };
+type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly item: ItemCommand } | { readonly ask: string } | { readonly filter: string };
 
 /** A phrase that starts with ?, or words with a space in them, read as a question for Sprout. */
 export const asksSprout = (q: string): boolean => q.startsWith('?') || /\S\s+\S/.test(q);
@@ -89,7 +90,9 @@ const GO: readonly Found[] = ['spaces', 'people'];
 /** The commands whose words hold what was typed. */
 export const commandsFor = (q: string): Command[] => COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
 
-export function Palette({ open, start, onClose, onAct }: { readonly open: boolean; readonly start: string; readonly onClose: () => void; readonly onAct: (a: PaletteAct) => void }) {
+export function Palette({ open, start, onClose, onAct, onItem }: { readonly open: boolean; readonly start: string; readonly onClose: () => void; readonly onAct: (a: PaletteAct) => void; readonly onItem?: (call: ItemCall) => void }) {
+  // Read first, while the row or card that had focus still has it.
+  const itemCmds = useItemCommands(open && !!onItem);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(start);
@@ -203,6 +206,25 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
       ),
     );
   }
+  const mine = itemCmds.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
+  if (mine.length) {
+    head('item', 'This item');
+    for (const c of mine)
+      parts.push(
+        option(
+          { item: c },
+          <>
+            <span className="mk">
+              <Icon name="check" size={14} />
+            </span>
+            <span className="t">
+              <Lit text={c.label} q={q} />
+            </span>
+            <span className="r" />
+          </>,
+        ),
+      );
+  }
   const cmds = commandsFor(q);
   const go = hits(GO);
   if (go.length || cmds.length) {
@@ -224,7 +246,7 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
         ),
       );
   }
-  if (answer && answer.q === q && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length)
+  if (answer && answer.q === q && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length && !mine.length)
     parts.push(
       <p key="none" className="none">
         Nothing you can open matches. Press Enter to search everything.
@@ -234,6 +256,12 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
     onClose();
     if ('ask' in r) return dock.handOver(r.ask);
     if ('filter' in r) return list ? navigate(filterHref(list, r.filter)) : undefined;
+    if ('item' in r) {
+      const c = r.item.call;
+      if (typeof c !== 'function') return onItem?.(c);
+      const title = (prompt('New title') ?? '').trim();
+      return title ? onItem?.(c(title)) : undefined;
+    }
     const href = 'hit' in r ? r.hit.href : r.cmd.href;
     if (href) navigate(href);
     else if ('cmd' in r && r.cmd.act) onAct(r.cmd.act);

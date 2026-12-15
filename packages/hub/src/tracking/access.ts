@@ -158,6 +158,17 @@ export interface Found {
 
 const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline <space>/work/<kind> lists a kind's items`);
 
+/** Items by key, as ids in the order named, each one the reader may read, and none twice. */
+export async function findItems(ctx: AppContext, p: Principal, refs: readonly string[]): Promise<string[]> {
+  const reach = await reachOf(ctx, p);
+  const ids: string[] = [];
+  for (const ref of refs) {
+    const id = (await findItem(ctx, p, ref, reach)).item.id;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
 /**
  * The item a key names, as the caller may see it. An item they may not see
  * is answered exactly as one that does not exist; a discarded one they may

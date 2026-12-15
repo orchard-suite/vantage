@@ -3371,6 +3371,13 @@ views: []
   stage would strand, and the setup it would break. Save stays off while
   anything is stranded or broken. `POST /api/v1/kinds/<kind>/flow/preview`
   answers the same, as `impact`.
+- The flow page edits any lifecycle, not only a delivery path: a row per
+  state (its name, class, and what it means) and a row per move (from, to,
+  its label, who makes it, approval, and whether it needs a note). Send
+  `{"lifecycle": {"states": [...], "moves": [...]}}` to `/flow/preview`
+  and, with `expectedVersion`, to `/flow`. What the form does not show (a
+  state's evidence or limit, a move's step or gates) stays as the kind had
+  it. A save that strands items or breaks setup is refused, as above.
 - Any saved version of a kind can be put back. The flow page lists the
   kind's document's newest saved versions, and Put back saves the one
   picked as the newest version; the one in use stays in the history. It
@@ -4173,6 +4180,17 @@ the item that replaced it.
   and `place` moves it there in one write. A horizon changed alone puts
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
+- A person works an item from the board and the list as you do, through
+  the same verbs. A section of the list and a column of the board add an
+  item with their values. On a focused row or card, `[` and `]` send it to
+  the group before or after it in the grouping shown (a move, or a
+  label), `1` to `5` set its priority and `0` clears it, and `c` adds an
+  item where it stands. The item's page, and the peek that draws it, set
+  each choice label (priority, size, horizon) in place, rename it, and
+  remove a closed one (`discard`). The command bar offers the moves of the
+  item in view and Rename. The shipped types `roadmap-item`, `task`, and
+  `work-item` (so `agentic-work` and `people-work`) carry `priority`:
+  highest, high, medium, low, lowest.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,
@@ -4185,7 +4203,13 @@ the item that replaced it.
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
   yourself, use a query, not a view. A view's column may carry its own
-  `limit` across its states. A person who writes the space adds an
+  `limit` across its states. Every board of a type ships with one view
+  first, `to-do-in-progress-done`, its states folded by class into To
+  do, In progress, Done, and Set aside, and it opens on it until a
+  person picks another. A board's done columns hold what finished this
+  week; a view's `done` query changes that (`"done": "moved: -30d"`), and
+  the list always holds the whole history. A space changes the shipped
+  view by saving one of the same id. A person who writes the space adds an
   item in place with a column's or a swimlane cell's plus: it is made with
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
@@ -4673,8 +4697,11 @@ note you may change has Edit or retract under it.
 
 ### Agents on items
 
-- `vantage_queue` (through `vantage_tool`) lists what you may pick up,
-  oldest first, each with what to read first, the last handoff note,
+- `vantage_queue` (through `vantage_tool`) lists what you may pick up
+  in its owner's order (VAN-3061): by horizon, then priority, highest
+  first, then its place on the board, the oldest first only to break a
+  tie. A person's change to any of them is in the next read. Each card
+  comes with what to read first, the last handoff note,
   and a note its owner left for the next run (`for the next run:`):
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. Work already started
@@ -4685,9 +4712,12 @@ note you may change has Edit or retract under it.
   you take work a person kept only when they ask you to. An item that waits on a ticket in another tracker is not
   offered until that ticket is closed. A stale item (`SW#stale`) is
   not offered, and a claim of it is refused with what moved, until its
-  owner says it still holds or sends it back to be shaped.
+  owner says it still holds or sends it back to be shaped. The backlog
+  (`SW#backlog`: approved, with no horizon and no milestone yet) is not
+  offered either; the answer counts it (`2 more are in the backlog`),
+  and its owner gives an item a horizon when it should be worked.
 - Where a scope above the items steers (guide#steering-a-department),
-  the queue offers them in its order, not oldest first: a program below
+  the queue offers them in its order, not its owners': a program below
   its floor first, then the lineup, then each program in turn, the one
   served longest ago first. New work in a program at its cap is not
   offered; the answer counts it (`3 more wait: their program is at its

@@ -9,9 +9,7 @@
 import { useState } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { RunRef } from '../../../hub/src/web/item-run.ts';
-import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
-import { useActs } from '../lib/acts.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
@@ -22,17 +20,11 @@ type Ask = NonNullable<Sheet['order']>;
 
 const Ref = ({ r }: { readonly r: RunRef }) => (r.url ? <a href={r.url}>{r.title}</a> : <span>{r.title}</span>);
 
-/** Opens an order: a new item of the orders kind that waits on each goal, in the order they run. */
+/** Opens an order: a new item of the orders kind that waits on each goal, in the order they run, made with its goals in one act. */
 function useOrder(): { readonly open: (ask: Ask) => Promise<boolean>; readonly busy: boolean; readonly error: string | null } {
   const w = useWrite();
-  const { refresh } = useActs();
-  const open = (ask: Ask): Promise<boolean> =>
-    w.run<{ key?: string; item?: { key?: string } }>('PUT', '/api/v1/items', { kind: ask.orders, title: ask.title }, async (answer) => {
-      const key = answer.key ?? answer.item?.key;
-      if (!key) throw new Error('The order did not land; try again.');
-      for (const goal of ask.goals) await send('POST', `/api/v1/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
-      await refresh();
-    });
+  // The page reads itself again once the order lands, and its sheet names the order that carries it.
+  const open = (ask: Ask): Promise<boolean> => w.run('PUT', '/api/v1/items', { kind: ask.orders, title: ask.title, waits: ask.goals });
   return { open, busy: w.busy, error: w.error };
 }
 

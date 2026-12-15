@@ -16,6 +16,7 @@ import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import type { KindImpact } from '../../../hub/src/setup/impact.ts';
 import { blocks, FlowImpact } from './flow-impact.tsx';
+import { LifecycleEditor } from './flow-states.tsx';
 
 type Evidence = EvidenceEntry;
 type Entry = Stage['entry'];
@@ -169,7 +170,38 @@ function StageRow({ s, i, count, onSet, onMove, onRemove }: { readonly s: Draft;
 
 const asDrafts = (stages: readonly Stage[], fresh: (s: Stage) => boolean): Draft[] => stages.map((s) => ({ ...s, ...(fresh(s) ? { fresh: true } : {}) }));
 
+/** The one flow editor: a delivery path by its stages, or any lifecycle by its states and moves. */
 export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; readonly onPicture: (svg: string) => void }) {
+  const [states, setStates] = useState(!m.spec);
+  if (!states) return <PathEditor m={m} onPicture={onPicture} onStates={() => setStates(true)} />;
+  return (
+    <section className="fl-edit" aria-labelledby="fl-edit-h">
+      <h2 id="fl-edit-h">Change how it flows</h2>
+      <p>
+        {m.spec ? 'Change its states, what each one means, and the moves between them. Nothing changes until you save.' : m.intro}
+        {m.document ? (
+          <>
+            {' '}
+            <a className="link" href={m.document}>
+              Open its document
+            </a>
+            .
+          </>
+        ) : null}
+      </p>
+      {m.spec ? (
+        <div className="fl-templates">
+          <button className="btn sm" type="button" onClick={() => setStates(false)}>
+            Edit it as a delivery path
+          </button>
+        </div>
+      ) : null}
+      <LifecycleEditor m={m} onPicture={onPicture} />
+    </section>
+  );
+}
+
+function PathEditor({ m, onPicture, onStates }: { readonly m: FlowEditorModel; readonly onPicture: (svg: string) => void; readonly onStates: () => void }) {
   const w = useWrite();
   const [stages, setStages] = useState<readonly Draft[]>(() => asDrafts(m.spec?.stages ?? [], () => false));
   const [problems, setProblems] = useState('');
@@ -228,6 +260,9 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
         ) : null}
       </p>
       <div className="fl-templates" role="group" aria-label="Start from a template">
+        <button className="btn sm" type="button" onClick={onStates}>
+          Edit its states and moves
+        </button>
         <span className="caps">Start from</span>
         <button className="btn sm" type="button" onClick={() => template('expedited')}>
           Expedited: ships on a production deployment

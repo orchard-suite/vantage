@@ -28,7 +28,7 @@ import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
+import { findItem, findItems, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -237,6 +237,8 @@ export interface PutInput {
   readonly copied?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
+  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's goals come this way. */
+  readonly waits?: readonly string[] | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -288,7 +290,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
-    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
+    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
     if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.address} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
@@ -302,6 +304,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
+  const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const askerId = p.module ? (input.asker ?? null) : p.userId;
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
@@ -319,6 +322,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
+      ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
       ...(placed ? placedEvents(id, placed) : []),
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
@@ -328,6 +332,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
 }
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
+  if (input.waits) throw badRequest(`waits names what a new item waits on as it is made; link ${f.item.key} to more with a waits-on link`);
   // The owner delegates what they answer for, whether or not they write its workspace.
   if (!(onlyDelegates(input) && isOwner(f.item.owner, p))) requireAuthor(f);
   const def = f.kind.definition;

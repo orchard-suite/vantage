@@ -68,6 +68,7 @@ export const LIST_CSS = `
 .ls.compact .ls-sub{display:none}
 .ls-more{display:block;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-s);text-align:center;text-decoration:none}
 .ls-more:hover{background:var(--hover);color:var(--ink)}
+.ls-add{display:flex;align-items:center;gap:6px;margin:4px 8px 8px;color:var(--muted)}
 .ls-empty{margin:0;padding:12px 14px;color:var(--muted);font-size:var(--fs-s)}
 .cell{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .cell.size{font:var(--fs-xs) var(--mono);border:1px solid var(--line2);border-radius:var(--r-xs);padding:0 5px;height:20px}
