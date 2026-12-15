@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { drain, fixtureFetch, testContext, TEST_NOW } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext, TEST_NOW } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
 import { memoryLogger, type FetchLike } from '../../connector.ts';
 import { hubFiles } from '../../runner.ts';
@@ -28,7 +28,7 @@ function site(o: { changed?: boolean; file?: number; issue?: number; setup?: num
 
 function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof site>[0] = {}, read = config) {
   const f = site(o);
-  const ctx = { ...testContext(read, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
+  const ctx = { ...fixtureContext(read, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
   return { f, kept, files, batches: drain(jiraMirrorConnector.discover(ctx)) };
 }
 
@@ -141,7 +141,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     const stop = new AbortController();
     const f = site();
     const kept = keptStore();
-    const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), signal: stop.signal, kept, files: { put: async () => { stop.abort(new Error('connector run exceeded 7200s')); throw new Error('aborted'); } } };
+    const ctx = { ...fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), signal: stop.signal, kept, files: { put: async () => { stop.abort(new Error('connector run exceeded 7200s')); throw new Error('aborted'); } } };
     await expect(drain(jiraMirrorConnector.discover(ctx))).rejects.toThrow('aborted');
     expect(kept.held()).toBeUndefined();
   });
@@ -153,7 +153,7 @@ describe('jira mirror connector (VAN-3076)', () => {
       if (String(input).endsWith('/search/jql') && busy-- > 0) return new Response('{"errorMessages":["The request has been rate-limited."]}', { status: 429, headers: { 'retry-after': '0', 'ratelimit-reason': 'jira-burst-based' } });
       return f.fetch(input, init);
     };
-    const ctx = { ...testContext(config, fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore(), files: { put: async () => 'b'.repeat(64) } };
+    const ctx = { ...fixtureContext(config, fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore(), files: { put: async () => 'b'.repeat(64) } };
     const [batch] = await drain(jiraMirrorConnector.discover(ctx));
     expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
     expect(ctx.log.records.filter((l) => l.message === 'site busy, waiting').map((l) => l.fields?.['status'])).toEqual([429, 429]);
@@ -181,7 +181,7 @@ describe('jira mirror connector (VAN-3076)', () => {
       { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
       { match: /\/comment\?startAt=1/, json: { comments: [] } },
     ]);
-    const ctx = { ...testContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': { 'BCN-1': ['21'] } }), files: { put: async () => 'b'.repeat(64) } };
+    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': { 'BCN-1': ['21'] } }), files: { put: async () => 'b'.repeat(64) } };
     const [batch] = await drain(jiraMirrorConnector.discover(ctx));
     expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/field')).length).toBe(1);
     expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_10042');
@@ -199,7 +199,7 @@ describe('jira mirror connector (VAN-3076)', () => {
       { match: /\/rest\/api\/3\/field$/, json: fields },
       { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
     ]);
-    const ctx = { ...testContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': new Date(Date.parse(TEST_NOW) - 60_000).toISOString(), 'jira-mirror:files': {}, 'jira-mirror:owed': {} }), files: { put: async () => 'b'.repeat(64) } };
+    const ctx = { ...fixtureContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': new Date(Date.parse(TEST_NOW) - 60_000).toISOString(), 'jira-mirror:files': {}, 'jira-mirror:owed': {} }), files: { put: async () => 'b'.repeat(64) } };
     const [batch] = await drain(jiraMirrorConnector.discover(ctx));
     expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_20189');
     expect(BatchSchema.safeParse(batch).success).toBe(true);
@@ -243,7 +243,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     try {
       const kept = keptStore();
       const files = hubFiles((url, init) => fetch(url, init), `http://127.0.0.1:${hub.port}/files`, memoryLogger());
-      const ctx = { ...testContext(config, jira, { 'https://vault.example.com/secrets/jira': 't' }), kept, files };
+      const ctx = { ...fixtureContext(config, jira, { 'https://vault.example.com/secrets/jira': 't' }), kept, files };
       const [batch] = await drain(jiraMirrorConnector.discover(ctx));
       expect(got).toEqual([{ type: 'image/jpeg', bytes: 0 }]);
       expect(batch!.tickets![0]!.attachments[0]).toMatchObject({ id: '21', contentType: 'image/jpeg', size: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' });

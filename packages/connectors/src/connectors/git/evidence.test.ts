@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
 import { keptStore } from '../../kept.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { evidenceBranches, evidenceOf } from './evidence.ts';
 import { gitConnector, GitConfigSchema } from './git.ts';
 
@@ -75,14 +75,14 @@ describe('delivery evidence (VAN-3059)', () => {
     });
     expect(served.delivery!.deployments.map((d) => d.repository)).toEqual(['github.com/acme/shop']);
     const kept = keptStore();
-    const [batch] = await drain(gitConnector.discover({ ...testContext(served, f.fetch), kept }));
+    const [batch] = await drain(gitConnector.discover({ ...fixtureContext(served, f.fetch), kept }));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const c = batch!.changes![0]!.commits[0]!;
     expect([c.work, c.closes]).toEqual([['SW-12', 'PLAN-3'], ['SW-12']]);
     expect(c.branches!.map((b) => b.name)).toEqual(['main', 'release/1']);
     expect(c.deployed).toEqual([{ environment: 'production', at: '2026-11-02T00:00:00Z', revision: D1 }]);
     const again = fixtureFetch('', [{ match: /repos\/acme\/shop$/, json: { default_branch: 'main' } }, { match: '/tags?per_page', json: [] }, { match: '/branches?per_page', json: [{ name: 'main' }, { name: 'release/1' }] }, { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: c1 }] }]);
-    const [second] = await drain(gitConnector.discover({ ...testContext(served, again.fetch), kept: keptStore(kept.entries()) }));
+    const [second] = await drain(gitConnector.discover({ ...fixtureContext(served, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[0]!.deployed).toEqual(c.deployed);
     expect(again.calls.some((x) => x.url.includes('compare') || x.url.includes('/pulls'))).toBe(false);
   });
@@ -95,7 +95,7 @@ describe('a deployment the repository cannot read', () => {
       { match: `compare/${D1}...${A}`, json: { status: 'behind' } },
       { match: `compare/${D2}...${A}`, status: 404, json: { message: 'Not Found' } },
     ]);
-    const ctx = testContext(GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] }), f.fetch, { T: 'tok' });
+    const ctx = fixtureContext(GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] }), f.fetch, { T: 'tok' });
     const reader = await (await githubForge(ctx, 'https://api.github.com')).repository('acme/shop');
     expect(await reader.isAncestor(A, D1)).toBe(true);
     expect(await reader.isAncestor(A, D2)).toBe(false);
