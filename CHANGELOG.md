@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.99.3](https://github.com/orchard-suite/vantage/compare/v6.99.2...v6.99.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** file under the item built on first ([cb9201c](https://github.com/orchard-suite/vantage/commit/cb9201cb73f2b48fb0732778c51160f0e050f335))
+
 ## [6.99.2](https://github.com/orchard-suite/vantage/compare/v6.99.1...v6.99.2) (2026-12-15)
 
 ### Bug Fixes
