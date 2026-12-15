@@ -57,7 +57,7 @@ export function personLineQuestion(key: string, words: string): HubQuestion {
  */
 export function stoppedQuestion(order: string, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
   const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
-  const again = host ? 'An agent starts on the goal once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (run `vantage host on` on one).';
+  const again = host ? 'An agent starts on the goal once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (make one a host under Your machines, on Tokens and connections).';
   return {
     text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {

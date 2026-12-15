@@ -3,7 +3,9 @@
 # editions of the plugin, with a shell and curl alone. It hears the wakes of
 # the sessions its person started on this machine, and resumes each in the
 # app it started in: a T3 Code thread by `t3 thread send`, a terminal
-# Claude Code session by `claude --resume`. It acts on nothing else.
+# Claude Code session by `claude --resume`. Beside that, it holds the
+# machine's line to the hub while its person names the machine a host
+# (ORC-0077), and runs the host there. It acts on nothing else.
 #   ensure  the session's first hook: sets the listener up without a word,
 #           as a login agent (launchd on a Mac, a systemd user unit on
 #           Linux), when it is missing, stopped, runs an older copy, or
@@ -13,9 +15,9 @@
 #   run     the login agent: beats each hub this machine speaks to, and
 #           resumes each session whose wait ended.
 #   once    one beat, and says what it resumed.
-# Where the full edition's checkout is on the machine, `run` also keeps its
-# `vantage host run` going beside the beats, which holds the machine's line
-# as a host while its person names it one (ORC-0077).
+#   line    holds this machine's line to one hub as a host (ORC-0077), with
+#           shell and curl alone: `run` keeps one going for each hub, and it
+#           carries a line while its person names the machine a host there.
 # It speaks for its person with the key the headers helper made for each hub
 # and sent over the signed-in connection (Bearer vlk_<key>), or with the
 # token `vantage login` saved for that hub. It runs from its own copy in the
@@ -40,6 +42,7 @@ program() {
   case "$1" in
     t3) set -- "${T3CODE_CLI_PATH:-}" "$(command -v t3 2>/dev/null)" "$HOME/.t3/bin/t3" ;;
     claude) set -- "$(command -v claude 2>/dev/null)" "$HOME/.local/bin/claude" /opt/homebrew/bin/claude /usr/local/bin/claude ;;
+    graft-runner) set -- "$(command -v graft-runner 2>/dev/null)" "$HOME/.local/bin/graft-runner" /opt/homebrew/bin/graft-runner /usr/local/bin/graft-runner ;;
     *) return 1 ;;
   esac
   for p in "$@"; do [ -n "$p" ] && [ -x "$p" ] && { printf '%s' "$p"; return 0; }; done
@@ -147,19 +150,219 @@ beat() {
   printf '%s' "${next:-15}"
 }
 
-# Keeps the checkout's host line running: started when it is not, and again from a checkout that moved.
-host() {
-  h_root="$(cat "$home/root" 2>/dev/null)"
-  if [ -n "$host_pid" ] && { ! kill -0 "$host_pid" 2>/dev/null || [ "$h_root" != "$host_root" ]; }; then
-    kill "$host_pid" 2>/dev/null
-    host_pid=""
+# The folder one hub's line keeps its state in.
+line_dir() {
+  printf '%s/line/%s' "$home" "$(printf '%s' "$1" | sed -E 's#^[a-z]+://##; s#[^A-Za-z0-9._-]+#_#g')"
+}
+
+# Keeps a line going for each hub this machine speaks to; one whose hub went away ends itself.
+lines() {
+  hubs | while read -r l_url _; do
+    [ -n "$l_url" ] || continue
+    l_dir="$(line_dir "$l_url")"
+    l_pid="$(cat "$l_dir/pid" 2>/dev/null)"
+    [ -n "$l_pid" ] && ps -p "$l_pid" -o command= 2>/dev/null | grep -q 'listen\.sh line' && continue
+    (umask 077 && mkdir -p "$l_dir") || continue
+    /bin/sh "$here/listen.sh" line "$l_url" </dev/null >&2 &
+    printf '%s' "$!" > "$l_dir/pid"
+  done
+}
+
+lines_end() {
+  for l_pid in "$home"/line/*/pid; do
+    [ -s "$l_pid" ] && kill "$(cat "$l_pid")" 2>/dev/null
+    rm -f "$l_pid"
+  done
+}
+
+# One call to the hub as this machine's person: prints the status, and keeps the answer in $n_dir/answer.
+call() {
+  printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -m "${n_wait:-10}" -K - -o "$n_dir/answer" -w '%{http_code}' "$@" 2>/dev/null || true
+}
+
+# What the line says in the log, each state once.
+say() {
+  [ "$1" = "$n_said" ] || log "$1"
+  n_said="$1"
+}
+
+# The host this machine runs for its person, as words in "$@": the command they set, with {person} for their address, else the runner.
+runner() {
+  r_person="$1"
+  if [ -s "$home/host-command" ]; then
+    set -f
+    # shellcheck disable=SC2046
+    set -- $(cat "$home/host-command")
+    set +f
+    r_n=$#
+    while [ "$r_n" -gt 0 ]; do
+      r_w="$1"
+      shift
+      while case "$r_w" in *'{person}'*) true ;; *) false ;; esac; do r_w="${r_w%%\{person\}*}$r_person${r_w#*\{person\}}"; done
+      set -- "$@" "$r_w"
+      r_n=$((r_n - 1))
+    done
+    [ $# -gt 0 ] || return 1
+  else
+    r_at="$(program graft-runner)" || return 1
+    set -- "$r_at" --person "$r_person"
   fi
-  # The command speaks with the token `vantage login` saved: a machine with none holds no line.
-  [ -z "$host_pid" ] && [ -f "$h_root/packages/cli/src/main.ts" ] && [ -f "$cfg/hub.json" ] || return 0
-  h_bun="$(command -v bun 2>/dev/null)" || return 0
-  "$h_bun" "$h_root/packages/cli/src/main.ts" host run </dev/null >&2 &
-  host_pid=$!
-  host_root="$h_root"
+  r_argv="$(printf '%s\n' "$@")"
+}
+
+# Sends up what the host said since the last batch, at most 500 lines; with no lines, a beat. Prints the hub's status.
+up() {
+  if [ -s "$c/batch" ]; then
+    { printf '{"lines":['; LC_ALL=C tr -d '\000-\011\013-\037' < "$c/batch" | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/' | paste -sd, -; printf ']}'; } > "$c/body"
+  else
+    printf '{"lines":[]}' > "$c/body"
+  fi
+  n_wait=30 call -X POST -H 'content-type: application/json' --data-binary "@$c/body" "$n_url/api/v1/hosts/$n_at/frames"
+}
+
+# Whether the hub refused the line: not named, hosts off, the sign-in not good, or a hello that names another person.
+refused() {
+  case "$1" in 400 | 401 | 403 | 404 | 409) return 0 ;; esac
+  return 1
+}
+
+# Carries one process of the host from its start to its end, as the host contract's carrier does: the host's hello goes up
+# before the hub's commands come down, what the host says goes up in order and again when the hub did not take it, the
+# line down opens again when it drops, and a quiet line beats. Sets c_how: ended, refused, or stopped.
+carry() {
+  c="$n_dir/carry"
+  if ! { rm -rf "$c" && mkdir "$c" && mkfifo "$c/in" "$c/down"; }; then c_how=ended; return; fi
+  : > "$c/said"
+  printf '%s\n' "$r_argv" > "$c/argv"
+  (
+    set -f
+    IFS='
+'
+    # shellcheck disable=SC2046
+    exec $(cat "$c/argv") < "$c/in" >> "$c/said"
+  ) &
+  c_host=$!
+  # The one end the hub's commands go in by: the host holds only its own, so it reads to the end once this closes.
+  exec 3> "$c/in"
+  c_off=0
+  c_greeted=""
+  c_curl=""
+  c_awk=""
+  c_more=""
+  c_tick=0
+  c_beat=0
+  c_retry=0
+  c_how=""
+  trap 'c_how=stopped' TERM INT
+  while [ -z "$c_how" ]; do
+    c_alive=1
+    kill -0 "$c_host" 2>/dev/null || c_alive=0
+    c_sent=""
+    c_size="$(wc -c < "$c/said" | tr -d ' ')"
+    c_more=""
+    c_n=0
+    if [ "$c_size" -gt "$c_off" ]; then
+      tail -c +"$((c_off + 1))" "$c/said" | head -c "$((c_size - c_off))" > "$c/new"
+      c_n="$(wc -l < "$c/new" | tr -d ' ')"
+      [ "$c_n" -le 500 ] || { c_n=500; c_more=1; }
+      if [ "$c_n" -gt 0 ]; then
+        head -n "$c_n" "$c/new" > "$c/batch"
+        c_status="$(up)"
+        if [ "${c_status#2}" != "$c_status" ]; then
+          c_off=$((c_off + $(wc -c < "$c/batch" | tr -d ' ')))
+          c_greeted=1
+          c_beat=$c_tick
+          c_sent=1
+          [ "$((c_off))" -ge "$c_size" ] || c_more=1
+        elif refused "$c_status"; then
+          log "host: the hub refused this machine's line: $(head -c 300 "$n_dir/answer" 2>/dev/null)"
+          c_how=refused
+        else
+          log "host: the hub did not take what the host said ($c_status); sending it again"
+          c_more=1
+          sleep 2
+        fi
+      fi
+    fi
+    [ -z "$c_how" ] || break
+    # A host that ended is done once every whole line it wrote went up; a last piece with no newline is no frame.
+    if [ "$c_alive" = 0 ] && [ -z "$c_more" ] && [ "$c_n" = 0 ]; then c_how=ended; break; fi
+    # A quiet line beats, so the hub knows the machine is awake.
+    if [ -z "$c_sent" ] && [ $((c_tick - c_beat)) -ge 75 ]; then
+      : > "$c/batch"
+      c_status="$(up)"
+      if refused "$c_status"; then log "host: the hub refused this machine's line: $(head -c 300 "$n_dir/answer" 2>/dev/null)"; c_how=refused; break; fi
+      c_beat=$c_tick
+    fi
+    # The hub's commands come down only once the host's hello went up; a line that drops opens again two seconds on.
+    if [ -n "$c_greeted" ] && { [ -z "$c_curl" ] || ! kill -0 "$c_curl" 2>/dev/null; }; then
+      if [ -n "$c_curl" ]; then
+        c_down="$(sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p' "$c/head" 2>/dev/null)"
+        if refused "$c_down"; then log "host: the hub refused this machine's line ($c_down)"; c_how=refused; break; fi
+        c_curl=""
+        c_retry=$((c_tick + 10))
+      fi
+      if [ "$c_tick" -ge "$c_retry" ]; then
+        : > "$c/head"
+        awk '/^data: / { print substr($0, 7); fflush() }' < "$c/down" >&3 &
+        c_awk=$!
+        printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -N -K - -D "$c/head" -H 'accept: text/event-stream' "$n_url/api/v1/hosts/$n_at/frames" > "$c/down" 2>/dev/null &
+        c_curl=$!
+      fi
+    fi
+    # Quick while the host speaks, a second at a time while it is quiet.
+    if [ -n "$c_sent" ] || [ -n "$c_more" ]; then
+      sleep 0.2
+      c_tick=$((c_tick + 1))
+    else
+      sleep 1
+      c_tick=$((c_tick + 5))
+    fi
+  done
+  trap 'exit 0' TERM INT
+  [ -z "$c_curl" ] || kill "$c_curl" 2>/dev/null
+  [ -z "$c_awk" ] || kill "$c_awk" 2>/dev/null
+  # The host's input ends, and it has ten seconds to end itself.
+  exec 3>&-
+  c_n=0
+  while kill -0 "$c_host" 2>/dev/null && [ "$c_n" -lt 50 ]; do sleep 0.2; c_n=$((c_n + 1)); done
+  kill -9 "$c_host" 2>/dev/null
+  wait 2>/dev/null
+}
+
+# Holds this machine's line to one hub while its person names the machine a host there (ORC-0077), and starts the host
+# again when it ends. A machine nobody named costs one small read every fifteen seconds.
+line() {
+  n_url="$1"
+  n_dir="$(line_dir "$n_url")"
+  n_at="$(vantage_machine)"
+  n_said=""
+  (umask 077 && mkdir -p "$n_dir") || exit 1
+  trap 'exit 0' TERM INT
+  while :; do
+    n_bearer="$(hubs | awk -v u="$n_url" '$1 == u { print $2; exit }')"
+    [ -n "$n_bearer" ] || exit 0
+    n_status="$(call -H 'accept: application/json' "$n_url/api/v1/hosts")"
+    n_look=15
+    if [ "${n_status#2}" = "$n_status" ]; then
+      say "host: $n_url did not say whether $n_at is a host ($n_status)"
+      refused "$n_status" && n_look=300
+    elif ! grep -qF "\"machine\":\"$n_at\"" "$n_dir/answer"; then
+      say "host: $n_at is not named as a host on $n_url"
+    else
+      n_person="$(vantage_field person < "$n_dir/answer")"
+      if ! runner "$n_person"; then
+        say "host: $n_at is named as a host on $n_url, and has no runner: install graft-runner, or set VANTAGE_HOST_COMMAND"
+      else
+        say "host: $n_at runs $n_person's conversations from $n_url with $(printf '%s\n' "$r_argv" | head -n 1)"
+        carry
+        [ "$c_how" = stopped ] && exit 0
+        if [ "$c_how" = refused ]; then log "host: $n_url no longer holds this machine as a host"; else log 'host: the runner ended; starting it again'; fi
+        n_said=""
+      fi
+    fi
+    sleep "$n_look"
+  done
 }
 
 # The copy the login agent runs, and the programs and PATH the session found, kept in the config folder.
@@ -176,10 +379,10 @@ copy() {
   done
   [ -z "$c_mine" ] || printf '%s' "$c_mine" > "$home/version"
   [ -z "${PATH:-}" ] || printf '%s' "$PATH" > "$home/path"
-  # The full edition's checkout, whose command holds the machine's line as a host (ORC-0077); the hosted edition has none.
-  c_root="$(cd "$here/.." && pwd)"
-  if [ -f "$c_root/packages/cli/src/main.ts" ]; then printf '%s' "$c_root" > "$home/root"; else rm -f "$home/root"; fi
-  for p in t3 claude; do
+  # The host's command its person set, which `line` runs in place of the runner; the root an older copy kept is let go.
+  rm -f "$home/root"
+  if [ -n "${VANTAGE_HOST_COMMAND:-}" ]; then printf '%s' "$VANTAGE_HOST_COMMAND" > "$home/host-command"; else rm -f "$home/host-command"; fi
+  for p in t3 claude graft-runner; do
     rm -f "$home/$p"
     c_at="$(program "$p")" && printf '%s' "$c_at" > "$home/$p"
   done
@@ -264,6 +467,11 @@ WantedBy=default.target"
 }
 
 case "$cmd" in
+  line)
+    [ -n "${2:-}" ] || exit 2
+    [ -s "$home/path" ] && PATH="$(cat "$home/path"):$PATH" && export PATH
+    line "${2%/}"
+    ;;
   ensure)
     command -v curl >/dev/null 2>&1 || exit 0
     [ "$(own_home)" = "${HOME%/}" ] || exit 0
@@ -286,16 +494,14 @@ case "$cmd" in
     [ -s "$home/path" ] && PATH="$(cat "$home/path"):$PATH" && export PATH
     started="$(cksum < "$here/listen.sh")"
     log "listening on $(vantage_machine)"
-    host_pid=""
-    host_root=""
-    trap '[ -z "$host_pid" ] || kill "$host_pid" 2>/dev/null; exit 0' TERM INT
+    trap 'lines_end; exit 0' TERM INT
     while :; do
-      host
+      lines
       # A hub no connection named for thirty days is let go.
       find "$home/hubs" -name url -mtime +30 2>/dev/null | while read -r gone; do rm -rf "$(dirname "$gone")"; done
       wait="$(beat)"
       # A newer copy: stop, and the login agent starts it again.
-      [ "$(cksum < "$here/listen.sh" 2>/dev/null)" = "$started" ] || { log 'a newer copy came; starting again'; [ -z "$host_pid" ] || kill "$host_pid" 2>/dev/null; exit 0; }
+      [ "$(cksum < "$here/listen.sh" 2>/dev/null)" = "$started" ] || { log 'a newer copy came; starting again'; lines_end; exit 0; }
       sleep "${wait:-15}"
     done
     ;;

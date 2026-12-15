@@ -2238,7 +2238,9 @@ export interface IndexTarget {
   and held by one suite (`packages/host`, `vantage host check`). The
   first host is a person's own machine. Where a Platform admin turned
   `hosts.own_machines` on in Sprout's settings, a person names a machine
-  with `vantage host on`, and a new chat in Sprout may be started on it:
+  under Your machines on Tokens and connections (or with `vantage host
+  on`), and the listener the plugin set up there holds its line, in
+  either edition, with no checkout. A new chat in Sprout may be started on it:
   the box says where the conversation runs, and a machine's conversation
   runs there in the agent the machine has, with the person's own sign-ins
   and none of the hub's model or tools. Sprout is for everyone, and a
@@ -3944,7 +3946,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   conversation has to stay open to open a worker (ORC-0077 point 14): a
   goal on a template is delegated to it, and a goal on the person's
   machine is delegated to their agents and its conversation started on a
-  machine they named as a host (`vantage host on`), the one the order was
+  machine they named as a host, the one the order was
   written on, else the first they named. Only where they named none does
   the conversation that wrote the order open the worker. A speaking pass
   appends one `told` event and wakes the conversation that wrote the

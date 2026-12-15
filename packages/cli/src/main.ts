@@ -66,7 +66,7 @@ const HELP = `vantage <command> [options]
   turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
                   as a turn starts and person as it ends. Silent when this machine is not signed in.
   listen          The listener (ORC-1027): resumes this machine's own agent sessions when a wait they made ends, and
-                  where a checkout is here, holds the machine's line as a host (vantage host run). The plugin sets it
+                  holds the machine's line as a host while its person names it one. The plugin sets it
                   up by itself on every session; --install does the same now, and --once beats once and says what it
                   resumed. A T3 Code thread resumes by t3 thread send, a terminal Claude Code session by claude
                   --resume. Only an admin turns it off, on the hub.

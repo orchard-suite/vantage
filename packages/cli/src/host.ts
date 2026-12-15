@@ -2,8 +2,10 @@
  * `vantage host`: the host contract's commands (ORC-0077). `check` holds a
  * host to the contract. `on`, `off`, and `list` name this machine as a host
  * of its person's own conversations, and `run` holds this machine's line
- * to the hub with the runner at its end. The listener the plugin sets up
- * runs `run` beside its beats on a machine with a checkout (ORC-1027).
+ * to the hub with the runner at its end, for a machine with no listener:
+ * the listener the plugin sets up holds the same line itself (ORC-1027).
+ * A person names a machine on the hub as well, under Your machines on
+ * Tokens and connections.
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -15,8 +17,8 @@ export const HOST_HELP = `  host on         Name this machine as a host: a conve
                   this machine has, with your own sign-ins. Refused where the hub's admins have not let people.
   host off        Take this machine away as a host. Its conversations keep their words, and run nowhere.
   host list       The machines you named, and whether the hub reaches each now.
-  host run        Hold this machine's line to the hub until stopped. The listener the plugin sets up runs it
-                  by itself on a machine with a checkout.
+  host run        Hold this machine's line to the hub until stopped, where no listener runs. The listener the
+                  plugin sets up holds the same line by itself.
   ${CHECK_HELP}`;
 
 /** How long the loop waits before it looks again: for the machine to be named, or to start a runner that ended. */
@@ -87,7 +89,7 @@ export async function hostLoop(o: HostLoop): Promise<void> {
           if (!o.signal.aborted) o.log(how === 'refused' ? 'vantage host: the hub no longer holds this machine as a host' : 'vantage host: the runner ended; starting it again');
           said = '';
         }
-      } else say(`vantage host: ${o.machine} is not named as a host; vantage host on names it`);
+      } else say(`vantage host: ${o.machine} is not named as a host; vantage host on names it, or Your machines on the hub's Tokens and connections`);
     } catch (err) {
       say(`vantage host: could not reach the hub: ${(err as Error).message}`);
     }
