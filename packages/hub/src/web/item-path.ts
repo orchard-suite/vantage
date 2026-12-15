@@ -29,8 +29,8 @@ export interface PathView {
   readonly head: string;
   /** Its finish and its whole work, in agent time. */
   readonly time: string;
-  /** Steps only a person takes, as HTML with their links. */
-  readonly person: readonly { readonly html: string }[];
+  /** Steps only a person takes, as HTML with their links; `act` marks one its person does (approve, answer, rule, hand out), not a wait. */
+  readonly person: readonly { readonly html: string; readonly act: boolean }[];
   readonly lanes: readonly { readonly name: string; readonly url?: string; readonly note: string; readonly steps: readonly PathStepView[]; readonly more: number }[];
   readonly moreLanes: number;
 }
@@ -52,7 +52,7 @@ export async function pathView(ctx: AppContext, p: Principal, f: Found): Promise
   return {
     head: `${plural(steps, 'step')} in ${plural(path.lanes.length, 'lane')}${path.person.length ? `, after ${plural(path.person.length, 'person step')}` : ''}`,
     time: `Done ${minutesText(path.likely)} to ${minutesText(path.late)} of agent time after the lanes move; ${minutesText(path.work)} of work in all.`,
-    person: path.person.map((s) => ({ html: personLine(s, link, lineLink, escapeHtml) })),
+    person: path.person.map((s) => ({ html: personLine(s, link, lineLink, escapeHtml), act: s.kind !== 'held' && s.kind !== 'day' })),
     lanes: path.lanes.slice(0, PATH_LANES).map((l) => ({
       ...(l.line?.top ? { name: l.line.top.title, url: itemUrl(l.line.top.workspace, l.line.top.key) } : { name: l.line ? looseName(l.line).replace(/^the /, 'The ') : 'In no initiative' }),
       note: l.line ? `${l.line.running ? 'Running' : 'Not handed out'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : 'Its own lane',

@@ -10,7 +10,8 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * offers a hand-over only where one will, one statement (VAN-5043).
  * The item page reads how the item weighs against its program's lines, one
  * statement (VAN-3151), and what Start offers its owner, one statement
- * (ORC-1025). An item with something before it reads its path (VAN-3182):
+ * (ORC-1025), and which open order holds it, one statement (VANW-2145).
+ * An item with something before it reads its path (VAN-3182):
  * the lines with a start limit, then its items and their waits, a statement
  * for each step outward; an item with nothing before it reads none.
  * Today reads the dashboards its tabs name, its own and its spaces', one
@@ -24,8 +25,8 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
 const BUDGETS: Record<string, number> = {
   '/': 32,
   '/w/beacon': 44,
-  '/w/beacon/work/BCN-1': 64,
-  '/w/beacon/work/BCN-2': 69,
+  '/w/beacon/work/BCN-1': 65,
+  '/w/beacon/work/BCN-2': 70,
   '/w/beacon/beacon-map': 30,
 };
 

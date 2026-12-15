@@ -238,8 +238,8 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
     if (was?.state === 'dismissed') throw badRequest(`conflicts/${was.number} was ruled not a conflict${was.ruled_at ? ` on ${dayOf(was.ruled_at)}` : ''}: ${was.note ?? ''}. It is not raised again`);
     const n = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from standard_conflicts where org_id = $1', [p.orgId]))[0]!.n);
     await tx.query(
-      "insert into standard_conflicts (org_id, number, kind, scope, lines, stewards, why, filed_by, passages, evidence, pick, against, pair) values ($1, $2, 'records', '', $3, '[]', $4, $5, $6, $7, $8, $9, $10)",
-      [p.orgId, n, JSON.stringify(rows.map((r) => r.id)), sections.Why, who, JSON.stringify(passages), sections.Evidence, JSON.stringify(pick), sections.Against, pair],
+      "insert into standard_conflicts (org_id, number, kind, scope, lines, stewards, why, filed_by, filed_agent, passages, evidence, pick, against, pair) values ($1, $2, 'records', '', $3, '[]', $4, $5, $6, $7, $8, $9, $10, $11)",
+      [p.orgId, n, JSON.stringify(rows.map((r) => r.id)), sections.Why, who, p.agent?.label ?? null, JSON.stringify(passages), sections.Evidence, JSON.stringify(pick), sections.Against, pair],
     );
     return n;
   });

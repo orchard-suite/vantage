@@ -1,4 +1,4 @@
-/** The acts a job does and the steps of the work a space sets the doer of (VAN-3134, VAN-3135). */
+/** The acts a job does, the steps of the work a space sets the doer of (VAN-3134, VAN-3135), and the states where work nobody moves sits. */
 import { z } from 'zod';
 
 export const JOB_ACTS = ['triage'] as const;
@@ -46,4 +46,10 @@ export const STEP_WORK = {
   job: z.enum(JOB_ACTS).optional().describe('Where an item waits on the job installed in its space that does this (VAN-3134): triage. It waits on no person there; a move into it fires that job, and the job moves it on'),
   sprout: z.string().min(1).max(40).optional().describe("The button that does this step's work with Sprout, the hub's agent (VAN-5043): Shape it with Sprout. A step whose work is a person's names one; a step whose work is an agent's or the hub's names none. Sprout opens on the item with this step's job and the move that ends it"),
   guide: z.string().regex(/^guide#[a-z0-9-]+$/, 'a guide topic: guide#<topic>').optional().describe("The guide's topic that says how this step's work is done (VAN-5043), as guide#<topic>; Sprout reads it when it opens on the step"),
+};
+
+/** Where work nobody moves sits: started work at rest, and work its owner set aside. */
+export const STATE_REST = {
+  rest: z.boolean().optional().describe('Started work nobody is on now (VAN-3164): an in-progress state the hub\'s `work stops` move lands in, so the item reads as started and at rest, never as not started. Proof moves it on once someone is on it again. At most one state rests'),
+  aside: z.boolean().optional().describe('Work its owner set aside: a not-started state an item keeps its progress in while it counts in no stream, and no roadmap health finding asks anything of it. At most one state is aside'),
 };

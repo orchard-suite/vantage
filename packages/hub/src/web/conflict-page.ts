@@ -107,12 +107,14 @@ export function conflictPage(v: ConflictView): ConflictPage {
   const out = outcome(c);
   const docked = dock(v);
   const one = isChallenge(c);
+  // Who found it: the agent that filed it, else the person it was filed for.
+  const by = c.filed_agent ?? c.filed_by;
   return {
     eyebrow: `${one ? 'Challenge' : 'Conflict'} ${c.number}, ${(one && c.state === 'dismissed' ? 'the record stands' : STATE_WORDS[c.state]).toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
     ...(one && v.others && v.records[0] ? { more: { text: `${v.others} more ${v.others === 1 ? 'challenge waits' : 'challenges wait'} on this record`, href: `${recordUrl(v.records[0].workspace, refOf(v.records[0].row))}#rc-challenges` } } : {}),
     headline: fixHeadline(v),
     sure: pick?.confidence ?? null,
-    filed: { day: dayOf(c.filed_at), ...(c.filed_by ? { by: c.filed_by } : {}) },
+    filed: { day: dayOf(c.filed_at), ...(by ? { by } : {}) },
     ...(out ? { outcome: out } : {}),
     fixTitle: pick?.way === 'none' || !pick ? 'What each says' : one ? (c.ruling === 'declined' ? 'The change you declined' : 'The better way') : c.ruling === 'declined' ? 'The fix you declined' : 'The fix',
     cards: fixCards(v),

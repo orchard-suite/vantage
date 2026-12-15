@@ -41,7 +41,7 @@ describe('the Inbox queue', () => {
       stopped: { rows: [row('SW-9', '2026-11-29T08:00:00Z', { agent: 'vantage on laptop-1', resume: 'held for vantage on laptop-1 to resume until 9:00' })], total: 1 },
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
-    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
+    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3', finder: { agent: 'vantage on laptop-1' } }], total: 1 } } };
     const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
       // SW-2 is under way, so its approval comes before a plan change that starts nothing yet.
@@ -63,7 +63,8 @@ describe('the Inbox queue', () => {
     expect(d.mentioned.map((r) => r.id)).toEqual(['mention:c2']);
     const rec = d.rows.find((r) => r.form === 'record')!;
     expect(rec).toMatchObject({ title: 'Prices are cached for a day.', who: { kind: 'person', name: 'bob@example.com' }, where: 'Shop', what: 'proposed record' });
-    expect(d.rows.find((r) => r.form === 'conflict')).toMatchObject({ key: 'SHOP-2001', also: { key: 'SHOP-2002' } });
+    // The agent that filed a clash is its finder, never the hub.
+    expect(d.rows.find((r) => r.form === 'conflict')).toMatchObject({ key: 'SHOP-2001', also: { key: 'SHOP-2002' }, who: { kind: 'agent', name: 'vantage on laptop-1', live: false } });
     expect(d.rows.find((r) => r.id === 'check:SW-9')).toMatchObject({ who: { kind: 'agent', name: 'vantage on laptop-1', live: false }, where: 'Shop, held for vantage on laptop-1 to resume until 9:00' });
     expect(d.rows.find((r) => r.id === 'item:SW-2')!.where).toBe('Shop, your turn: approve');
   });

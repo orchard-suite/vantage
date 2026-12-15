@@ -433,6 +433,9 @@ function checkLifecycle(view: LifecycleView, path: string, bag: DiagnosticBag): 
   const rests = view.states.filter((s) => s.rest);
   for (const s of rests.filter((x) => x.class !== 'in-progress')) bag.error('rest-state', `state ${s.id} rests, so it is in-progress: started work nobody is on now`, { path });
   if (rests.length > 1) bag.error('rest-state', `${rests.map((s) => s.id).join(' and ')} both rest; a lifecycle draws one state for started work at rest`, { path });
+  const asides = view.states.filter((s) => s.aside);
+  for (const s of asides.filter((x) => x.class !== 'not-started')) bag.error('aside-state', `state ${s.id} is aside, so it is not-started: work its owner set aside counts in no stream`, { path });
+  if (asides.length > 1) bag.error('aside-state', `${asides.map((s) => s.id).join(' and ')} are both aside; a lifecycle draws one state for work set aside`, { path });
   const pairs = new Set<string>();
   view.moves.forEach((m, j) => {
     for (const end of [m.from, m.to]) if (!ids.has(end)) bag.error('unknown-state', `move refers to unknown state ${end}`, { path: `${path}.moves[${j}]`, hint: `States: ${[...ids].join(', ')}` });

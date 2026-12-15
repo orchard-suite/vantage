@@ -171,21 +171,24 @@ function recordRow(r: WaitingRecord, names: DeskInput['names']): Bare {
   return { id: `record:${r.ref}`, lane: 'decide', form: 'record', key: r.ref, keyHref: r.url, title: r.lead || r.title, what, who: r.by ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), space: names(r.workspace), at: r.updated, href: r.url };
 }
 
+/** Who found a conflict, as its card names them: the agent that filed it, the person it was filed for, or the hub when nobody did. */
+const finder = (c: WaitingConflict): Asker => (!c.finder ? { kind: 'hub' } : 'agent' in c.finder ? { kind: 'agent', name: c.finder.agent, live: false } : { kind: 'person', name: c.finder.person });
+
 function conflictRow(c: WaitingConflict): Bare {
   const [a = `Conflict ${c.number}`, b] = c.records;
   if (c.challenges) {
     const title = c.declined ? 'You turned down the last change. A new one is on the way.' : c.challenges === 1 ? 'An agent found a better way than this record. Change it?' : `Agents found ${c.challenges} better ways than this record. Here is the first.`;
-    return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, title, what: 'challenge', who: { kind: 'hub' }, where: c.challenges === 1 ? `Challenge ${c.number}` : `Challenge ${c.number}, 1 of ${c.challenges}`, at: c.filed, href: c.url };
+    return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, title, what: 'challenge', who: finder(c), where: c.challenges === 1 ? `Challenge ${c.number}` : `Challenge ${c.number}, 1 of ${c.challenges}`, at: c.filed, href: c.url };
   }
   const title = c.declined ? 'You turned down the last fix. A new one is on the way.' : c.way === 'none' ? 'These may disagree. Check and settle it.' : c.way === 'blend' ? 'These two records disagree. Merge them into one?' : 'These two records disagree. Change one to agree?';
-  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `Conflict ${c.number}`, at: c.filed, href: c.url };
+  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: finder(c), where: `Conflict ${c.number}`, at: c.filed, href: c.url };
 }
 
 /** A conflict an agent settled alone: news the reader may undo, never an ask (VAN-3190). */
 function settledRow(c: WaitingConflict): Bare {
   const [a = `Conflict ${c.number}`, b] = c.records;
   const title = c.way === 'none' ? 'An agent checked these and closed it: they do not clash.' : 'An agent fixed a clash between these records. Undo it if it is wrong.';
-  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'settled', who: { kind: 'hub' }, where: `Conflict ${c.number}, settled by an agent`, at: c.settled ?? c.filed, href: c.url, plain: true };
+  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'settled', who: finder(c), where: `Conflict ${c.number}, settled by an agent`, at: c.settled ?? c.filed, href: c.url, plain: true };
 }
 
 function approvalRow(a: Approval): Bare {

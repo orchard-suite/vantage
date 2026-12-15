@@ -3538,7 +3538,10 @@ views:
   `done`, `parked`. A list or a report reads any type by them.
 - `rest: true` marks the one `in-progress` state where started work
   nobody is on waits (VAN-3164); a proof move into it fires when the
-  item's holder lets go. `start_limit: 1` on a type caps how many items
+  item's holder lets go. `aside: true` marks the one `not-started`
+  state where work its owner set aside waits: it keeps its progress,
+  and no roadmap finding asks anything of it.
+  `start_limit: 1` on a type caps how many items
   each initiative starts at a time (VAN-3165). `now_limit: 4` caps the top
   level initiatives a program holds in `now` (VAN-3164); `0` turns it off.
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
