@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal } from '../../auth/principal.ts';
-import { fakeFetch, testApp, type TestApp } from '../../testing.ts';
+import { fakeFetch, bare, type TestApp } from '../../testing.ts';
 import { agent, type Agent } from '../../mcp/testing.ts';
 import { createConversation } from '../store.ts';
 import { until } from '../testing.ts';
@@ -53,7 +53,7 @@ describe("Sprout's skills", () => {
   const versions = async (ns: string, name: string): Promise<{ version: number; state: string }[]> => t.ctx.db.query('select version, state from sprout_skills where namespace = $1 and name = $2 order by version', [ns, name]);
 
   beforeAll(async () => {
-    t = await testApp({ fetch: forge.fetch });
+    t = await bare({ fetch: forge.fetch });
     const a = await t.bearer('ada', { admin: true });
     const b = await t.bearer('bob');
     const e = await t.bearer('eve');

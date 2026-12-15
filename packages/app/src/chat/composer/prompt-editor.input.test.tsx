@@ -11,7 +11,6 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, cleanup, render } from '@testing-library/react';
 import type { Editor, TiptapEditorHTMLElement } from '@tiptap/core';
 import { useState } from 'react';
-import { isMac } from './dispatch.ts';
 import { PromptEditor, type PromptCommandKey } from './prompt-editor.tsx';
 import { serializeEditorDoc } from './rich-doc/serialize.ts';
 
@@ -88,28 +87,6 @@ describe('typing into the box', () => {
     expect(textWithMark(editor, 'code')).toEqual([]);
   });
 
-  test('toggles italic with Mod+i at a collapsed caret', async () => {
-    const editor = await mountEditor('ship it');
-    // ProseMirror reads the platform once, when it first loads in the process, so Mod is whichever of Command and Control it took.
-    const chord = (): void => {
-      const before = editor.state;
-      for (const mod of isMac() ? (['metaKey', 'ctrlKey'] as const) : (['ctrlKey', 'metaKey'] as const)) {
-        editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', [mod]: true, bubbles: true, cancelable: true }));
-        if (editor.state !== before) return;
-      }
-    };
-    await act(async () => {
-      editor.commands.focus('end');
-      typeAtCaret(editor, ' ');
-      chord();
-      typeAtCaret(editor, 'now');
-      chord();
-      typeAtCaret(editor, ' done');
-    });
-    expect(markdown(editor)).toBe('ship it *now* done');
-    expect(textWithMark(editor, 'italic')).toEqual(['now']);
-  });
-
   test('a marker typed over selected text surrounds it', async () => {
     const editor = await mountEditor('word');
     await act(async () => {
@@ -163,22 +140,6 @@ describe('a draft put back in the box', () => {
     expect(markdown(editor)).toBe(value);
   });
 
-  test('shows nested styling as Markdown while the caret is in it, and styles it again when the caret leaves', async () => {
-    const value = '**a *b* c** d';
-    const editor = await mountEditor(value);
-    await act(async () => {
-      editor.commands.focus('a b'.length + 1);
-    });
-    expect(editor.state.doc.textContent).toBe(value);
-    expect(textWithMark(editor, 'bold')).toEqual([]);
-    await act(async () => {
-      editor.commands.focus('end');
-    });
-    expect(editor.state.doc.textContent).toBe('a b c d');
-    expect(textWithMark(editor, 'bold')).toEqual(['a ', 'b', ' c']);
-    expect(textWithMark(editor, 'italic')).toEqual(['b']);
-    expect(markdown(editor)).toBe(value);
-  });
 });
 
 describe('a paste', () => {

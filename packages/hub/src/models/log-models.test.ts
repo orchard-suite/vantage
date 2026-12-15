@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { settleModels, testApp, type TestApp } from '../testing.ts';
+import { settleModels, bare, type TestApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hold, move, put } from '../tracking/write.ts';
@@ -19,7 +19,7 @@ views: []
 
 /** Two runs of an agent, one priced; a person's hold, time, and a move into done. */
 async function seeded(): Promise<{ t: TestApp; me: Principal }> {
-  const t = await testApp();
+  const t = await bare();
   const author = await t.bearer('author');
   const me = author.principal;
   const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;

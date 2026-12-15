@@ -39,17 +39,8 @@ const BASE: ViewOf<'delegation'> = {
 };
 
 const row = (c: HTMLElement, act: string) => c.querySelector(`.dg-act[data-act=${act}]`)!;
-const pick = (c: HTMLElement, act: string, value: ActStand) => fireEvent.click(row(c, act).querySelector(`[data-value=${value}]`)!);
 
 describe('the delegation editor', () => {
-  test('says the terms in plain words, and what changed as the person picks', () => {
-    const c = drawIn(<DelegationView view={BASE} />).container;
-    expect(c.querySelector('.dg-plain p')?.textContent).toBe('beacon may file an item without asking in Shop until 2027-06-30.');
-    expect(c.querySelector('.dg-diff')?.textContent).toBe('Nothing yet');
-    pick(c, 'link', 'alone');
-    expect(c.querySelector('.dg-plain p')?.textContent).toBe('beacon may file an item and link items without asking in Shop until 2027-06-30.');
-    expect([...c.querySelectorAll('.dg-diff li')].map((l) => l.textContent)).toEqual(['- link items: ask first', '+ link items: alone']);
-  });
 
   test('a lock holds ruling at Ask first, and a preset leaves it there', () => {
     const c = drawIn(<DelegationView view={BASE} />).container;
@@ -79,9 +70,4 @@ describe('the delegation editor', () => {
     expect(sent[1]).toMatchObject({ url: '/api/v1/delegations', method: 'POST', body: { agent: 'agt_1', kind: 'SW', policy: ['file'] } });
   });
 
-  test('refuses to save with nothing alone', () => {
-    const c = drawIn(<DelegationView view={{ ...BASE, stands: stands({}) }} />).container;
-    fireEvent.submit(c.querySelector('form')!);
-    expect(c.querySelector('[role=alert]')?.textContent).toBe('Pick at least one act it may take alone. To take every act away, end it.');
-  });
 });

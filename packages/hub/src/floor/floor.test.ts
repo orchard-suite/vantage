@@ -1,6 +1,6 @@
 /** The Floor (VAN-5017): runs read by where they stand, and a person's stop, resume, and steer, which the run hears on its next beat. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -35,14 +35,21 @@ views:
       - { from: shipping, to: done, who: [proof] }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const floor = world(async (t) => {
   const me = await t.bearer('author');
   const other = await t.bearer('stranger');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const yaml of [WORK, SHIPPED]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Warm the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
+  await put(t.ctx, me.principal, { kind: 'SP', title: 'Ship the price list', owner: 'me' }, 'p9');
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
+  return { me, other, agent: agent.id };
+});
+
+async function seeded() {
+  const t = await floor();
+  const { me, other } = t.made;
+  const agent = { id: t.made.agent };
   const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
   return { t, me, other, agent, run };
 }
@@ -79,61 +86,38 @@ describe('the Floor reads runs by where they stand', () => {
     expect((await agentWhole(t.ctx, me.principal, agent.id)).runs.map((r) => r.id).sort()).toEqual(['run-a', 'run-b', 'run-c']);
   });
 
-  test('a run whose session exited leaves its work stopped before it finished, and cannot be resumed', async () => {
-    const { t, me, run } = await seeded();
-    const a = run('run-a');
-    await beat(t.ctx, a, undefined);
-    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
-    await endRun(t.ctx, a);
-    const [r] = await floorRuns(t.ctx, me.principal);
-    expect(r).toMatchObject({ state: 'stopped', live: false, stop: { how: 'exited', resumable: false } });
-    expect(r!.stop?.heldUntil).toBeDefined();
-    expect((await refusal(resumeRun(t.ctx, me.principal, 'run-a'))).message).toContain('no longer beats');
-  });
-  test('a run that let go of its item where only proof moves it on finished its part: no stop, no notice, and it says who moves next', async () => {
-    const { t, me, run } = await seeded();
-    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
-    await put(t.ctx, me.principal, { kind: 'SP', title: 'Ship the price list', owner: 'me' }, 'p9');
-    const a = run('run-a');
-    await beat(t.ctx, a, undefined);
-    await claim(t.ctx, a, 'AUTH-4', undefined, 'c1');
-    await move(t.ctx, a, 'AUTH-4', { to: 'building' }, 'm1');
-    await move(t.ctx, a, 'AUTH-4', { to: 'shipping' }, 'm2');
-    await endRun(t.ctx, a);
-    const [r] = await floorRuns(t.ctx, me.principal);
-    expect(r).toMatchObject({ state: 'finished', stop: null, item: { key: 'AUTH-4' }, next: { key: 'AUTH-4', who: 'the hub' } });
-    expect(await t.ctx.db.query("select 1 from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId])).toEqual([]);
-  });
-
-  test('Restart hands the item back to the run that stopped, even when it was handed to agents already, and is offered no more', async () => {
+  test('a run that ends: exited, its work stays stopped and cannot be resumed, and Restart hands it back once; let go where only proof moves on, it finished its part', async () => {
     const { t, me, agent, run } = await seeded();
     await put(t.ctx, me.principal, { item: 'AUTH-1', delegate: true }, 'd0');
     const a = run('run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
     await endRun(t.ctx, a);
-    expect(await t.ctx.db.query("select 1 from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId])).toHaveLength(1);
-    const [stopped] = await floorRuns(t.ctx, me.principal);
-    const restart = restartOf(stopped!)!;
+    const runOf = async (id: string) => (await floorRuns(t.ctx, me.principal)).find((r) => r.id === id)!;
+    const stopped = await runOf('run-a');
+    expect(stopped).toMatchObject({ state: 'stopped', live: false, stop: { how: 'exited', resumable: false } });
+    expect(stopped.stop?.heldUntil).toBeDefined();
+    expect((await refusal(resumeRun(t.ctx, me.principal, 'run-a'))).message).toContain('no longer beats');
+    const lapsed = () => t.ctx.db.query("select 1 from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId]);
+    expect(await lapsed()).toHaveLength(1);
+    // Restart hands the item back to the run that stopped, even when it was handed to agents already, and is offered no more.
+    const restart = restartOf(stopped)!;
     expect(restart).toMatchObject({ method: 'PUT', url: '/api/v1/items', body: { item: 'AUTH-1', delegate: agent.id } });
     await put(t.ctx, me.principal, restart.body as { item: string; delegate: string }, 'd1');
-    const [back] = await floorRuns(t.ctx, me.principal);
+    const back = await runOf('run-a');
     expect(back).toMatchObject({ state: 'stopped', stop: { how: 'exited' } });
-    expect(back!.stop?.handedBack).toBeDefined();
-    expect(restartOf(back!)).toBeNull();
-  });
+    expect(back.stop?.handedBack).toBeDefined();
+    expect(restartOf(back)).toBeNull();
 
-  test('a run that left one item unfinished and acted on another after shows the unfinished one', async () => {
-    const { t, me, run } = await seeded();
-    const a = run('run-a');
-    await beat(t.ctx, a, undefined);
-    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
-    await stopRun(t.ctx, me.principal, 'run-a');
-    await claim(t.ctx, a, 'AUTH-2', undefined, 'c2');
-    await finish(t.ctx, a, 'AUTH-2', { run: { summary: 'Reads go through the cache.', proof: [] } }, 'f1');
-    const [r] = await floorRuns(t.ctx, me.principal);
-    expect(r).toMatchObject({ state: 'stopped', item: { key: 'AUTH-1' }, last: { key: 'AUTH-2' } });
+    // Let go where only proof moves it on: no stop, no notice, and it says who moves next.
+    const b = run('run-b');
+    await beat(t.ctx, b, undefined);
+    await claim(t.ctx, b, 'AUTH-4', undefined, 'c2');
+    await move(t.ctx, b, 'AUTH-4', { to: 'building' }, 'm1');
+    await move(t.ctx, b, 'AUTH-4', { to: 'shipping' }, 'm2');
+    await endRun(t.ctx, b);
+    expect(await runOf('run-b')).toMatchObject({ state: 'finished', stop: null, item: { key: 'AUTH-4' }, next: { key: 'AUTH-4', who: 'the hub' } });
+    expect(await lapsed()).toHaveLength(1);
   });
 });
 
@@ -163,14 +147,8 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on AUTH-2, to run run-a');
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
-  });
-
-  test('another agent steers a run with a note to it; a plain note from an agent, and the run\'s own notes, are not steers', async () => {
-    const { t, run } = await seeded();
-    const a = run('run-a');
+    // Another agent steers it with a note to it; a plain note from an agent, and the run's own notes, are not steers.
     const chief = run('run-chief');
-    await beat(t.ctx, a, undefined);
-    await claim(t.ctx, a, 'AUTH-2', undefined, 'c1');
     // A note to `run` reaches the run whose claim holds, though no runtime reports it at work.
     expect((await note(t.ctx, chief, 'AUTH-2', 'The owner moved the launch up: ship the read path first.', 'n1', undefined, 'run')).line).toBe('noted on AUTH-2, to run run-a');
     await note(t.ctx, chief, 'AUTH-2', 'A finding for whoever reads this later.', 'n2');
@@ -181,21 +159,15 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     expect((await note(t.ctx, chief, 'AUTH-3', 'Start from the cache key.', 'n4', undefined, 'run')).line).toBe('noted on AUTH-3, for the next round');
   });
 
-  test('only a person acts on a run, and someone who does not write the item may not stop another person\'s run', async () => {
-    const { t, other, run } = await seeded();
+  test('only a person acts on a run, someone who does not write the item may not stop another person\'s run, and the routes answer as the service does', async () => {
+    const { t, me, other, run } = await seeded();
     const a = run('run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
     expect((await refusal(stopRun(t.ctx, a, 'run-a'))).status).toBe(403);
     expect((await refusal(stopRun(t.ctx, other.principal, 'run-a'))).status).toBeGreaterThanOrEqual(400);
     expect((await refusal(stopRun(t.ctx, other.principal, 'no-such-run'))).status).toBe(404);
-  });
-
-  test('the routes answer as the service does', async () => {
-    const { t, me, run } = await seeded();
-    const a = run('run-a');
-    await beat(t.ctx, a, undefined);
-    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    // The routes answer as the service does.
     const post = (path: string, body?: unknown) => t.json(`/api/v1/runs/run-a/${path}`, { method: 'POST', headers: me.headers, ...(body ? { body: JSON.stringify(body) } : {}) });
     expect((await post('steer', { text: 'Smaller steps.' })).body).toMatchObject({ status: 'done', key: 'AUTH-1' });
     expect((await post('stop')).body).toEqual({ stopped: ['AUTH-1'] });

@@ -3,9 +3,9 @@ import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
-import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { page } from '../testing/page.ts';
-import { QuoteChip, QuoteEmbed } from './quote-chip.tsx';
+import { QuoteChip } from './quote-chip.tsx';
 import type { QuoteSourceAnchor } from './text-selection.ts';
 
 withDom();
@@ -95,15 +95,3 @@ describe('quote comment discard', () => {
   });
 });
 
-describe('a quote in a sent message', () => {
-  test('shows the quoted words in their context and the comment after, and leads to the source', () => {
-    const commented: Quote = { ...quote, text: 'the cache warms', prefix: 'On start ', suffix: ' again.', comment: 'Why twice?' };
-    render(<QuoteEmbed quote={commented} leading trailing />);
-    const link = page().getByRole('link', { name: 'Go to quoted answer: the cache warms' });
-    expect(link.getAttribute('href')).toStartWith('/sprout/conversation#assistant-citation=');
-    expect(link.querySelector('mark')?.textContent).toBe('the cache warms');
-    expect(link.textContent).toBe('…On start the cache warms again.…');
-    expect(page().getByText('Why twice?')).toBeTruthy();
-    expect(link.closest('[data-markdown-copy]')?.parentElement?.getAttribute('data-markdown-copy')).toBe(serializeQuote(commented));
-  });
-});

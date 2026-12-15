@@ -1,8 +1,7 @@
 /** What the mirror tests share: a native workspace, a live Jira mirror of project SHOP under it, and a way to push tickets into it as its connector. */
 import { expect } from 'bun:test';
-import type { Connector, Ticket } from '@vantage/connectors';
-import type { IndexTarget } from '@vantage/publish';
-import { testApp } from '../testing.ts';
+import type { Ticket } from '@vantage/connectors';
+import { world, type TestOptions } from '../testing.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { mirrorTickets } from './mirror.ts';
 import { sourceById } from './repo.ts';
@@ -36,8 +35,8 @@ export function ticket(key: string, over: Partial<Ticket> = {}): Ticket {
   return { key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'What to do.', created: '2026-01-01T00:00:00.000Z', updated: '2026-01-02T00:00:00.000Z', fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-ada'), Priority: f('High') }, links: [], comments: [], attachments: [], ...over };
 }
 
-export async function seeded(opts: { env?: Record<string, string>; indexTargets?: readonly IndexTarget[]; connectors?: readonly Connector[] } = {}) {
-  const t = await testApp(opts);
+/** Ada's native workspace and its live Jira mirror, seeded once in a process. */
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const make = async (name: string): Promise<string> => {
@@ -53,9 +52,15 @@ export async function seeded(opts: { env?: Record<string, string>; indexTargets?
   await t.ctx.blob.put(connectorFileKey(w.org_id, 'jm1', SHA), new TextEncoder().encode('a picture'), 'image/png');
   const on = await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING, sister: native }) });
   expect(on.status).toBe(200);
+  return { ada, bob, native, mirror, workspaceId: w.id };
+});
+
+/** The mirror's hub, wired as the test asks (its env, index targets, connectors). */
+export async function seeded(opts: Pick<TestOptions, 'env' | 'indexTargets' | 'connectors'> = {}) {
+  const t = await shop(opts);
   const source = (await sourceById(t.ctx.db, 'jm1'))!;
   const push = (tickets: Ticket[], observed?: string) => mirrorTickets(t.ctx, source, tickets, observed);
-  return { t, ada, bob, native, mirror, push, workspaceId: w.id };
+  return { t, ...t.made, push };
 }
 
 export type Mirrored = Awaited<ReturnType<typeof seeded>>;

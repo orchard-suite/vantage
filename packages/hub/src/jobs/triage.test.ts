@@ -1,6 +1,6 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
 import { describe, expect, test } from 'bun:test';
-import { seeded } from './fixture.ts';
+import { jobsWorld } from './fixture.ts';
 import { installJob, removeInstall, switchInstall } from './install-write.ts';
 import { check, jobPass } from './fire.ts';
 import { waitingOnMe } from '../tracking/mine.ts';
@@ -9,11 +9,14 @@ import { replaceScopes } from '../scopes/repo.ts';
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
 const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
 
+const requests = jobsWorld(async (t, { ada }) => {
+  expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', facets: [], profile: {}, topics: {} }]);
+});
+
 async function shop() {
-  const s = await seeded();
+  const s = await requests();
   s.net.templates.push(TRIAGE);
-  expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
-  await replaceScopes(s.t.ctx.db, s.ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', facets: [], profile: {}, topics: {} }]);
   const as = (headers: Record<string, string>) => (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const bob = as(s.bob.headers);
   const card = async (key: string) => (await bob('GET', `/items/${key}`)).body['card'] as { state: string; moves: string[]; turn?: string; labels: Record<string, unknown> };
@@ -93,23 +96,15 @@ describe('the triage agent', () => {
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
   });
 
-  test('a request filed after the install queues the pass, and the first pass sends it', async () => {
-    const s = await shop();
-    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
-    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
-    await s.t.ctx.db.query("delete from jobs where kind = 'job-pass'");
-    await s.bob('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
-    expect(await s.t.ctx.db.query("select 1 from jobs where kind = 'job-pass' and state = 'queued'")).toHaveLength(1);
-    expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
-    expect((await s.card('REQ-1')).state).toBe('triaging');
-  });
-
   test('an install that triages by itself is sent each new request, and turned off it gives them back', async () => {
     const s = await shop();
     const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
     await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
     expect(await jobPass(s.t.ctx, s.org)).toEqual({ read: 0, checks: 0 });
+    // A request filed after the install queues the pass, and the first pass sends it.
+    await s.t.ctx.db.query("delete from jobs where kind = 'job-pass'");
     await s.bob('PUT', '/items', { kind: 'REQ', title: 'Show the sale price', owner: 'me' });
+    expect(await s.t.ctx.db.query("select 1 from jobs where kind = 'job-pass' and state = 'queued'")).toHaveLength(1);
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
     expect((await s.card('REQ-1')).state).toBe('triaging');
     expect(await s.waits()).not.toHaveProperty('REQ-1');

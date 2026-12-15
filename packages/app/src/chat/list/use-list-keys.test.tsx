@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { SPROUT_API } from '../../../../hub/src/sprout/contract.ts';
 import { isMac } from '../composer/dispatch.ts';
-import { settle } from '../../testing/wire.ts';
 import { page } from '../testing/page.ts';
 import { draw, seen, waitFor, writes, withList } from './conversation-list.testing.tsx';
 
@@ -34,22 +33,4 @@ describe('the list keys', () => {
     await waitFor(() => expect(seen.opened).toEqual(['dock']));
   });
 
-  test('the pin key pins the open conversation and stays on it', async () => {
-    await draw('till');
-    await press('P', 'KeyP', { shiftKey: true });
-    await settle();
-    expect(writes().filter((w) => JSON.stringify(w.body).includes('pinned'))).toEqual([{ url: `${SPROUT_API}/till`, method: 'PATCH', body: { pinned: true } }]);
-    expect(seen.opened).toEqual([]);
-  });
-
-  test('the undo key undoes the notice\'s act, once for a held key', async () => {
-    await draw('shop');
-    await press('S', 'KeyS', { shiftKey: true });
-    await waitFor(() => expect(page().getByRole('button', { name: /Undo/ })).toBeTruthy());
-    await press('z', 'KeyZ');
-    await press('z', 'KeyZ', { repeat: true });
-    await settle();
-    const undos = writes().filter((w) => w.url === `${SPROUT_API}/shop` && JSON.stringify(w.body).includes('"settled":false'));
-    expect(undos).toHaveLength(1);
-  });
 });

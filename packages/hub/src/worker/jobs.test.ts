@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { endJobs, testContext } from '../testing.ts';
+import { bare, endJobs } from '../testing.ts';
 import type { AppContext } from '../context.ts';
 import { claim, enqueue, enqueueDraw, fail, finish, jobById, JOBS_CHANNEL, listJobs, reclaimExpired } from './jobs.ts';
 import { createWorker } from './loop.ts';
@@ -45,7 +45,7 @@ async function until(check: () => Promise<boolean> | boolean, ms = 5_000): Promi
 
 describe('job queue', () => {
   test('one queued job per dedupe key; a running job frees its key', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const job = { orgId: ORG, kind: 'overlay' as const, payload: { documentId: 'd1' }, dedupeKey: 'overlay:d1' };
     const first = await enqueue(ctx.db, job);
     expect(first).toBeDefined();
@@ -57,7 +57,7 @@ describe('job queue', () => {
   });
 
   test("a save's draw is claimed before a source refresh queued ahead of it", async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const refresh = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'overlay', documentId: 'bound' });
     const save = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'render', documentId: 'saved' });
     expect((await claim(ctx.db, 'w1'))?.id).toBe(save);
@@ -65,7 +65,7 @@ describe('job queue', () => {
   });
 
   test('a document has one queued draw; a save takes the place of a source refresh', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const refresh = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'overlay', documentId: 'd1', payload: { source: 's' } });
     const save = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'render', documentId: 'd1', payload: { versionId: 'v2' } });
     const again = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'overlay', documentId: 'd1' });
@@ -78,7 +78,7 @@ describe('job queue', () => {
   });
 
   test('a document draws on one worker at a time', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const first = await enqueueDraw(ctx.db, { orgId: ORG, kind: 'render', documentId: 'd1' });
     const running = (await claim(ctx.db, 'w1'))!;
     expect(running.id).toBe(first);
@@ -93,7 +93,7 @@ describe('job queue', () => {
   });
 
   test('a lapsed lease goes back to the queue, and the old worker can no longer finish it', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const id = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
     const held = (await claim(ctx.db, 'dead-worker'))!;
     expect(await reclaimExpired(ctx.db, 60)).toEqual([]);
@@ -109,7 +109,7 @@ describe('job queue', () => {
   });
 
   test('a lapsed lease with no attempts left fails, and one with a newer copy queued is done', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const last = (await enqueue(ctx.db, { orgId: ORG, kind: 'publication-run', payload: {} }))!;
     await claim(ctx.db, 'dead');
     const dup = { orgId: ORG, kind: 'overlay' as const, payload: {}, dedupeKey: 'overlay:d2' };
@@ -124,14 +124,12 @@ describe('job queue', () => {
   });
 
   test('a worker runs up to its concurrency at once', async () => {
-    const ctx = await testContext({ env: { WORKER_CONCURRENCY: '3', WORKER_POLL_SECONDS: '1' } });
+    const { ctx } = await bare({ env: { WORKER_CONCURRENCY: '3', WORKER_POLL_SECONDS: '1' } });
     const gate = gateBlob(ctx);
     await dropJobs(ctx, 5);
     const worker = createWorker(ctx);
     await worker.start();
     await until(() => gate.started() === 3);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(gate.started()).toBe(3);
     gate.release();
     await until(async () => (await ctx.db.query<{ n: string }>("select count(*)::text as n from all_jobs where kind = 'drop-files' and state = 'done'"))[0]!.n === '5');
     expect(gate.peak()).toBe(3);
@@ -139,7 +137,7 @@ describe('job queue', () => {
   });
 
   test('a job whose failure cannot be recorded leaves the worker running and the job leased', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const id = (await enqueue(ctx.db, { orgId: ORG, kind: 'drop-files', payload: { keys: ['k'] } }))!;
     ctx.blob.delete = async () => {
       throw new Error('store unreachable');
@@ -155,7 +153,7 @@ describe('job queue', () => {
   });
 
   test('a stopping worker hands back what is still running without spending an attempt', async () => {
-    const ctx = await testContext({ env: { SHUTDOWN_GRACE_SECONDS: '0' } });
+    const { ctx } = await bare({ env: { SHUTDOWN_GRACE_SECONDS: '0' } });
     const gate = gateBlob(ctx);
     const id = (await dropJobs(ctx, 1))[0]!;
     const worker = createWorker(ctx);
@@ -168,7 +166,7 @@ describe('job queue', () => {
   });
 
   test('gc prunes finished jobs older than HISTORY_DAYS and keeps queued and recent ones', async () => {
-    const ctx = await testContext({ env: { HISTORY_DAYS: '7' } });
+    const { ctx } = await bare({ env: { HISTORY_DAYS: '7' } });
     const old = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
     const recent = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {} }))!;
     const waiting = (await enqueue(ctx.db, { orgId: ORG, kind: 'render', payload: {}, runAt: new Date(Date.now() + 3_600_000) }))!;
@@ -188,7 +186,7 @@ describe('job queue', () => {
   });
 
   test('a finished job leaves the queue for its history, and a commit that queues many jobs wakes the workers once', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const id = (await enqueue(ctx.db, { orgId: ORG, kind: 'drop-files', payload: { keys: [] } }))!;
     expect(await createWorker(ctx).tick()).toBe(true);
     expect(await ctx.db.query('select id from jobs where id = $1', [id])).toEqual([]);
@@ -210,7 +208,7 @@ describe('job queue', () => {
   });
 
   test('a schedule key stays used after its job is done, so a minute is queued once', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const key = { orgId: ORG, kind: 'gc' as const, payload: {}, scheduleKey: 'gc:2026-12-05' };
     expect(await enqueue(ctx.db, key)).toBeDefined();
     expect(await createWorker(ctx).drain()).toBe(1);

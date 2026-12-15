@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadModelFromText, type Model, type SequenceStep } from '@vantage/model';
@@ -18,29 +18,30 @@ function loaded(r: ImportResult): Model {
 
 const flat = (steps: readonly SequenceStep[]): SequenceStep[] => steps.flatMap((s) => [s, ...flat(s.steps ?? []), ...flat(s.else ?? [])]);
 
-describe('mermaid flowchart', () => {
-  const r = fixture('checkout.mmd');
-  const model = loaded(r);
-  const view = model.views[0]!;
-  if (view.kind !== 'relation') throw new Error('expected a relation view');
-  const rel = (from: string, to: string) => view.relations.find((x) => x.from === from && x.to === to);
+const r = fixture('checkout.mmd');
+const model = loaded(r);
+const view = model.views[0]!;
+if (view.kind !== 'relation') throw new Error('expected a relation view');
+const rel = (from: string, to: string) => view.relations.find((x) => x.from === from && x.to === to);
 
-  test('nodes keep their labels as names, with slug ids and shape hints', () => {
+test('a Mermaid flowchart imports its nodes, nested subgraphs, every edge form, and stable ids', () => {
+  // nodes keep their labels as names, with slug ids and shape hints
+  {
     expect(model.nodes.get('storefront')!.name).toBe('Storefront');
     expect(model.nodes.get('orders-db')!.typeName).toBe('database');
     expect(model.nodes.get('paid')!.shape).toBe('diamond');
     expect(model.nodes.get('config')!.shape).toBe('hexagon');
     expect(model.nodes.get('event-stream')!.shape).toBe('pill');
-  });
-
-  test('subgraphs are nested containers', () => {
+  }
+  // subgraphs are nested containers
+  {
     expect(model.nodes.get('orders-db')!.parentId).toBe('data-tier');
     expect(model.nodes.get('cold-archive')!.parentId).toBe('data-tier');
     expect(model.nodes.get('blob-store')!.parentId).toBe('cold-archive');
     expect(view.arrange.find((a) => a.node === 'data-tier')?.direction).toBe('down');
-  });
-
-  test('every edge form becomes a relation', () => {
+  }
+  // every edge form becomes a relation
+  {
     expect(view.direction).toBe('right');
     expect(view.title).toBe('Checkout');
     expect(rel('shopper', 'storefront')!.label).toBe('browses');
@@ -51,9 +52,9 @@ describe('mermaid flowchart', () => {
     expect(rel('orders-api', 'config')!.heads?.to).toBe('none');
     expect(rel('orders-api', 'redis')).toBeDefined();
     expect(rel('orders-db', 'blob-store')).toBeDefined();
-  });
-
-  test('unlabelled relations become hints and styling is counted', () => {
+  }
+  // unlabelled relations become hints and styling is counted
+  {
     expect(r.report.hints).toContain('relation orders-api -> order-queue has no label; give it a verb');
     expect(r.report.hints.some((h) => h.includes('shopper -> storefront'))).toBe(false);
     expect(r.report.warnings.some((w) => w.includes('1 classDef lines') && w.includes('1 linkStyle lines'))).toBe(true);
@@ -61,34 +62,34 @@ describe('mermaid flowchart', () => {
     expect(r.report.layout).toBe('auto');
     expect(r.report.originalName).toBe('checkout.original.mmd');
     expect(r.yaml).not.toContain('pins');
-  });
-
-  test('ids are stable for the same input', () => {
+  }
+  // ids are stable for the same input
+  {
     expect(fixture('checkout.mmd').yaml).toBe(r.yaml);
-  });
+  }
 });
 
-describe('mermaid sequence', () => {
+test('a Mermaid sequence keeps its participants, arrows, notes, and nested blocks', () => {
   const r = fixture('login.mmd');
   const model = loaded(r);
   const view = model.views[0]!;
   if (view.kind !== 'sequence') throw new Error('expected a sequence view');
   const all = flat(view.steps);
-
-  test('participants keep their aliases and actors are typed', () => {
+  // participants keep their aliases and actors are typed
+  {
     expect(view.title).toBe('Sign in');
     expect(view.participants).toEqual(['user', 'web-app', 'identity', 'd']);
     expect(model.nodes.get('user')!.typeName).toBe('actor');
     expect(model.nodes.get('d')!.typeName).toBe('database');
-  });
-
-  test('arrows map to sync, reply, and async', () => {
+  }
+  // arrows map to sync, reply, and async
+  {
     expect(view.steps[0]).toMatchObject({ from: 'user', to: 'web-app', label: 'open sign-in' });
     expect(all.find((s) => s.label === 'code')!.kind).toBe('reply');
     expect(all.find((s) => s.label === 'write audit')!.kind).toBe('async');
-  });
-
-  test('notes and blocks come across; a second else nests an alt', () => {
+  }
+  // notes and blocks come across; a second else nests an alt
+  {
     expect(all.find((s) => s.note !== undefined)).toMatchObject({ note: 'The user signs in with a passkey', over: ['user', 'identity'] });
     const alt = view.steps.find((s) => s.alt !== undefined)!;
     expect(alt.alt).toBe('code valid');
@@ -97,11 +98,12 @@ describe('mermaid sequence', () => {
     expect(view.steps.some((s) => s.loop === 'every 5 minutes')).toBe(true);
     expect(view.steps.find((s) => s.par !== undefined)!.steps!.length).toBe(2);
     expect(r.report.warnings.some((w) => w.includes('par audit'))).toBe(true);
-  });
+  }
 });
 
-describe('plantuml', () => {
-  test('a component diagram nests, aliases, and maps arrows', () => {
+test('PlantUML component and sequence diagrams import, and C4 and ER keep their types, boundaries, and attributes', () => {
+  // a component diagram nests, aliases, and maps arrows
+  {
     const r = fixture('platform.puml');
     const model = loaded(r);
     const view = model.views[0]!;
@@ -120,9 +122,9 @@ describe('plantuml', () => {
     expect(view.relations.find((x) => x.from === 'mailer')!.kind).toBe('async');
     expect(r.report.hints).toContain('relation orders-api -> payments-api has no label; give it a verb');
     expect(r.report.warnings.some((w) => w.includes('skinparam') && w.includes('!include'))).toBe(true);
-  });
-
-  test('a sequence diagram maps messages, blocks, notes, and return', () => {
+  }
+  // a sequence diagram maps messages, blocks, notes, and return
+  {
     const r = fixture('pay.puml');
     const model = loaded(r);
     const view = model.views[0]!;
@@ -137,49 +139,9 @@ describe('plantuml', () => {
     expect(all.find((s) => s.note !== undefined)!.over).toEqual(['orders-api', 'orders-db']);
     expect(view.steps[view.steps.length - 1]).toMatchObject({ from: 'orders-api', to: 'shopper', label: '201 Created', kind: 'reply' });
     expect(r.report.hints).toContain('message orders-api -> events has no label; give it a verb');
-  });
-});
-
-describe('markdown', () => {
-  test('every diagram block is a view titled from its heading, and shared boxes are one node', () => {
-    const r = fixture('design.md');
-    const model = loaded(r);
-    expect(r.report.format).toBe('markdown');
-    expect(model.views.map((v) => [v.title, v.kind])).toEqual([['Request flow', 'relation'], ['Payment sequence', 'sequence']]);
-    expect(r.report.merged).toEqual(['Orders API (orders-api) is drawn by more than one diagram; kept once']);
-    expect(r.report.hints[0]).toStartWith('Request flow: ');
-    expect(r.report.originalName).toBe('design.original.md');
-  });
-
-  test('a Markdown file with no diagram blocks is refused', () => {
-    expect(() => text('notes.md', '# Notes\n\nNo diagrams here.\n')).toThrow('no mermaid or plantuml blocks');
-  });
-});
-
-describe('what is not imported warns and never fails', () => {
-  test('an unsupported mermaid kind names itself', () => {
-    const r = fixture('classes.mmd');
-    loaded(r);
-    expect(r.document.views).toEqual([]);
-    expect(r.report.warnings).toEqual(['mermaid classDiagram is not imported; Vantage reads flowchart, sequenceDiagram, C4, and erDiagram']);
-    expect(r.report.counts.dropped).toBe(1);
-  });
-
-  test('an unsupported plantuml kind names itself', () => {
-    const r = text('c.puml', '@startuml\nclass Order\nclass Line\nOrder *-- Line\n@enduml\n');
-    loaded(r);
-    expect(r.report.warnings.some((w) => w.includes('PlantUML class diagram is not imported'))).toBe(true);
-  });
-
-  test('lines it cannot read are listed', () => {
-    const r = text('odd.mmd', 'flowchart TD\n  a --> b\n  ??? what\n');
-    loaded(r);
-    expect(r.report.warnings).toContain('line not understood, skipped: ??? what');
-  });
-});
-
-describe('mermaid C4 and erDiagram', () => {
-  test('C4 elements are typed, boundaries contain, Rel labels', () => {
+  }
+  // C4 elements are typed, boundaries contain, Rel labels
+  {
     const r = text('ctx.mmd', [
       'C4Container',
       'title Shop containers',
@@ -203,9 +165,9 @@ describe('mermaid C4 and erDiagram', () => {
     expect(view.title).toBe('Shop containers');
     expect(view.relations.find((x) => x.from === 'shopper')).toMatchObject({ label: 'Places orders', description: 'HTTPS' });
     expect(view.relations.find((x) => x.to === 'stripe')!.both).toBe(true);
-  });
-
-  test('ER entities keep attributes as facts and cardinality as crow feet', () => {
+  }
+  // ER entities keep attributes as facts and cardinality as crow feet
+  {
     const r = text('er.mmd', ['erDiagram', 'CUSTOMER ||--o{ ORDER : places', 'ORDER {', '  int id PK', '  string status', '}', 'ORDER ||--|{ LINE : contains'].join('\n'));
     const model = loaded(r);
     expect(model.nodes.get('order')!.facts.map((f) => `${f.label}: ${f.value}`)).toEqual(['id: int PK', 'status: string']);
@@ -213,16 +175,52 @@ describe('mermaid C4 and erDiagram', () => {
     if (view.kind !== 'relation') throw new Error('expected a relation view');
     expect(view.relations.find((x) => x.label === 'places')!.heads).toEqual({ from: 'one', to: 'many' });
     expect(view.relations.find((x) => x.label === 'contains')!.heads).toEqual({ from: 'one', to: 'one-or-many' });
-  });
+  }
 });
 
-describe('format detection', () => {
-  const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
-  test('extensions and content pick the text formats', () => {
+test('a Markdown file imports each diagram block as a view with shared boxes as one node', () => {
+  const r = fixture('design.md');
+  const model = loaded(r);
+  expect(r.report.format).toBe('markdown');
+  expect(model.views.map((v) => [v.title, v.kind])).toEqual([['Request flow', 'relation'], ['Payment sequence', 'sequence']]);
+  expect(r.report.merged).toEqual(['Orders API (orders-api) is drawn by more than one diagram; kept once']);
+  expect(r.report.hints[0]).toStartWith('Request flow: ');
+  expect(r.report.originalName).toBe('design.original.md');
+});
+
+test('the format is picked by extension and content, and what cannot be read is refused or listed by name', () => {
+  // a Markdown file with no diagram blocks is refused
+  {
+    expect(() => text('notes.md', '# Notes\n\nNo diagrams here.\n')).toThrow('no mermaid or plantuml blocks');
+  }
+  // an unsupported mermaid kind names itself
+  {
+    const r = fixture('classes.mmd');
+    loaded(r);
+    expect(r.document.views).toEqual([]);
+    expect(r.report.warnings).toEqual(['mermaid classDiagram is not imported; Vantage reads flowchart, sequenceDiagram, C4, and erDiagram']);
+    expect(r.report.counts.dropped).toBe(1);
+  }
+  // an unsupported plantuml kind names itself
+  {
+    const r = text('c.puml', '@startuml\nclass Order\nclass Line\nOrder *-- Line\n@enduml\n');
+    loaded(r);
+    expect(r.report.warnings.some((w) => w.includes('PlantUML class diagram is not imported'))).toBe(true);
+  }
+  // lines it cannot read are listed
+  {
+    const r = text('odd.mmd', 'flowchart TD\n  a --> b\n  ??? what\n');
+    loaded(r);
+    expect(r.report.warnings).toContain('line not understood, skipped: ??? what');
+  }
+  // extensions and content pick the text formats
+  {
     expect(detectFormat(bytes(''), 'a.mermaid')).toBe('mermaid');
     expect(detectFormat(bytes(''), 'a.iuml')).toBe('plantuml');
     expect(detectFormat(bytes(''), 'README.md')).toBe('markdown');
     expect(detectFormat(bytes('@startuml\nA -> B\n@enduml'), 'diagram.txt')).toBe('plantuml');
     expect(detectFormat(bytes('graph LR\n a --> b'), 'diagram.txt')).toBe('mermaid');
-  });
+  }
 });
+
+const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
