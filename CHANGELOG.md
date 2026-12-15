@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.111.1](https://github.com/orchard-suite/vantage/compare/v6.111.0...v6.111.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** eval seeds hand a step as a card ([2ecfdf2](https://github.com/orchard-suite/vantage/commit/2ecfdf21094e7580a04c4b04ec569f79670e5ad5))
+
 ## [6.111.0](https://github.com/orchard-suite/vantage/compare/v6.110.0...v6.111.0) (2026-12-15)
 
 ### Features
