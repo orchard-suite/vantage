@@ -87,6 +87,12 @@ export type StageCore =
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
 export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly empty: true; readonly gone: boolean };
 
+/** A move in the Inbox: the row it opens and that row's card, which take their place in the page the reader holds. */
+export interface DeskCard {
+  readonly open?: string;
+  readonly stage: StageAt;
+}
+
 /** What the asker did, after their name. */
 export const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',

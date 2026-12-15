@@ -1331,6 +1331,9 @@ export interface IndexTarget {
   any card opens beside the queue, drawn from that page's own model, in
   a third column where there is room and over the card where there is
   not, so the person keeps their place; j and k still move the queue.
+  A move from row to row (a click, j, or k) reads only the card it
+  opens, never the whole Inbox again, so it answers at once on a busy
+  hub; an act that changes the queue reads the page whole.
   Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
   notices of the week sit under Updates, and
   `/?show=mentions` lands on the Inbox. Every card about an item says who

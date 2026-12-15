@@ -3,6 +3,9 @@
 /** The header the app sends to ask a page for its model, and the page answers with. */
 export const PAGE_HEADER = 'x-vantage-page';
 
+/** The header a move in the Inbox sends with the page header, to read only the card it opens. */
+export const CARD_HEADER = 'x-vantage-card';
+
 /** Where the app reads the frame again, when something of the reader's moves. */
 export const FRAME_PATH = '/api/app/frame';
 

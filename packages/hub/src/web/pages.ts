@@ -63,7 +63,8 @@ import { spacePage } from './room-page.ts';
 import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskModel, inboxAsk } from './desk-routes.ts';
+import { deskCard, deskModel, inboxAsk } from './desk-routes.ts';
+import { CARD_HEADER } from './app-paths.ts';
 import { mineRoutes } from './mine-page.ts';
 import { goalsPlaceRoutes } from './goals-place-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
@@ -157,6 +158,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
+    // A move from row to row reads only the card it opens (VANW-1179).
+    if (c.req.header(CARD_HEADER)) return c.json(await deskCard(ctx, p, inboxAsk(c, workspaces, [], 'inbox')));
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const prefs = await readPrefs(ctx.dbRead, p.userId);
     const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
