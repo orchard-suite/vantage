@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.87.1](https://github.com/orchard-suite/vantage/compare/v6.87.0...v6.87.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** wait for the twin to see its admin ([3cd1860](https://github.com/orchard-suite/vantage/commit/3cd1860575a543b0ae4783fa3d8da3f635998055))
+
 ## [6.87.0](https://github.com/orchard-suite/vantage/compare/v6.86.0...v6.87.0) (2026-12-15)
 
 ### Features
