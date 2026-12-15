@@ -15,11 +15,15 @@ const gated = (approver: string): string => `title: Checkout roadmap
 kind: { prefix: CHK, name: Checkout roadmap, base: delivery-gated, roles: { approver: [${approver}] } }
 views: []
 `;
+const TEAM = `title: Team work
+kind: { prefix: TW, name: Team work, base: agentic-work }
+views: []
+`;
 const SHOP = 'github.com/acme/shop';
 const LIB = 'github.com/acme/money';
 const sha = (c: string): string => c.repeat(40);
 
-type Carry = { branches?: { name: string; at: string }[]; deployed?: { environment: string; at: string; revision: string }[]; release?: { tag: string; at: string } };
+type Carry = { meets?: string[]; branches?: { name: string; at: string }[]; deployed?: { environment: string; at: string; revision: string }[]; release?: { tag: string; at: string } };
 const commit = (c: string, at: string, work: string[], closes: string[] = [], carry: Carry = {}) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(closes.length ? { closes } : {}), ...carry });
 
 const shop = (kinds: string[]) => async (t: TestApp) => {
@@ -218,3 +222,21 @@ views:
   });
 });
 
+
+describe('work live in production is done, whatever steps it skipped (VAN-3184)', () => {
+  test('an item left in Triage whose commit met its lines goes to Done once production carries it, and not before', async () => {
+    const { t, me, push, batch } = await seeded([TEAM]);
+    // The catalog shows the shop deploys, so a release alone is not live.
+    await batch({ deployments: [{ id: 'd1', repository: SHOP, environment: 'Production', sha: sha('a'), at: '2026-11-02T09:00:00Z' }] });
+    await put(t.ctx, me.principal, { kind: 'TW', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
+    const meets = ['AUTH-1#1'];
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' } })]);
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('triage');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
+    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
+    expect(item).toMatchObject({ state: 'done', stateSince: '2026-11-02T09:00:00.000Z' });
+    const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'done'", [item.id]);
+    expect(notes[0]?.note).toStartWith('live in production before anyone made accept, approve, pass;');
+    await t.ctx.db.close();
+  });
+});

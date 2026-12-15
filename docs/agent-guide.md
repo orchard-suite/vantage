@@ -5007,8 +5007,10 @@ nothing.
    from then, and the time the item took counts from then. Leave `began`
    out for work that starts with the claim.
 3. Tick each line with its evidence: the check you ran and what it said,
-   or the commit. Then finish it as any item: its lifecycle skips no
-   step, and an item with nothing to ship closes by itself.
+   or the commit. Then finish it as any item, and an item with nothing
+   to ship closes by itself. On a type with a delivery path, work that
+   is already live with every line met goes to done by itself, and the
+   move names the steps it skipped (VAN-3184).
 
 A session's own person may ask for this at any time ("file what you
 did"). Only an agent's run says `began`; a person's own claim starts
@@ -8168,7 +8170,10 @@ document.
   carried every commit: the catalog's approval of an apply that made a
   deployment meets it, and the move's note names who (VAN-3171 point 5).
   Where self approval is off, the person who submitted the work never
-  meets it so. Send back
+  meets it so. Work already live is done, whatever steps it skipped
+  (VAN-3184): an open item whose every Done when line is met, and whose
+  commits a done state's evidence all carry, moves there from wherever it
+  stands, and the move's note names the person's steps nobody took. Send back
   returns it to building; evidence that carries every commit, one of them
   landed after the send back, moves it forward again on its own. The
   shipped templates are `delivery-expedited` (building, in delivery,
