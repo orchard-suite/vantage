@@ -106,7 +106,20 @@ export function mixedLine(results: readonly { address: string }[], failed: reado
 
 /** A page's Markdown sent where a document's YAML goes: the refusal that names the page's own address. Undefined when the text is YAML. */
 export function pageSentAsDocument(text: string, address = ''): string | undefined {
-  const first = text.split('\n').find((line) => line.trim() !== '') ?? '';
-  if (!/^#{1,6}[ \t]+\S/.test(first) || isMap(parseDocument(text).contents)) return undefined;
+  if (!isPageMarkdown(text)) return undefined;
   return `${address} is a document, and its text is YAML. What you sent is a page's Markdown: write it to ${address}/pages/<name>.md, and the hub makes the document for it (guide#working-in-a-hub)`;
+}
+
+/** Markdown a page holds: it opens with a heading, or with a front matter block whose body is no YAML map. A document's YAML is a map, even one that opens with `---`. */
+function isPageMarkdown(text: string): boolean {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.trim() !== '');
+  if (start < 0) return false;
+  if (/^#{1,6}[ \t]+\S/.test(lines[start]!)) return !isMap(parseDocument(text).contents);
+  if (lines[start]!.trimEnd() !== '---') return false;
+  const close = lines.findIndex((line, i) => i > start && /^(---|\.\.\.)\s*$/.test(line));
+  if (close < 0) return false;
+  const body = lines.slice(close + 1).join('\n');
+  if (body.trim() === '') return false;
+  return !isMap(parseDocument(body).contents);
 }
