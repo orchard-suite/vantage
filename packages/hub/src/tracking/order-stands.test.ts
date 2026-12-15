@@ -12,6 +12,7 @@ import { link, move, put } from './write.ts';
 import { listenerBeat } from './wake.ts';
 import { orderPass } from './order-check.ts';
 import { wakeWords, type OrderNews } from './order.ts';
+import { readDesk } from '../desk/read.ts';
 
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
@@ -89,6 +90,11 @@ describe("an order's wake says where each open goal stands", () => {
     // It is news to the session that wrote the order: the order just became its person's.
     const [heard] = await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] });
     expect(heard?.message).toContain(`which is yours to move`);
+    // The Inbox asks for the step alone: the order has no move of its own to offer beside it.
+    const { desk } = await readDesk(w.t.ctx, w.p, (slug) => slug);
+    const asked = JSON.stringify(desk);
+    expect(asked).toContain(`"${price}"`);
+    expect(asked).not.toContain(`"${key}"`);
   });
 
   test('a goal that waits only on work others move says who moves it, as the order its person holds', async () => {

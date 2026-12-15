@@ -9,6 +9,8 @@ import type { Principal } from '../auth/principal.ts';
 import { mine, type Mine } from '../tracking/mine.ts';
 import { find, people, type Row } from '../tracking/read.ts';
 import { rootOf, type KindDef } from '../tracking/kinds.ts';
+import { isOrder, orderMoveOf } from '../tracking/order.ts';
+import { standsOf } from '../tracking/order-stands.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
@@ -39,6 +41,31 @@ async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[])
     else if (rootOf(r.definition) === 'task') tasks.add(r.key);
   }
   return { proposals, insights, tasks };
+}
+
+/**
+ * The orders among these that wait on the reader only for steps that are
+ * rows here themselves. Such an order has no move of its own to offer, so
+ * its steps stand for it, and the reader is never asked about it twice.
+ */
+async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, rows: readonly Row[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const keys = new Set(rows.map((r) => r.key));
+  const kinds = keys.size
+    ? await ctx.dbRead.query<{ key: string; definition: KindDef; goals: string[] | null }>(
+        `select i.key, k.definition, (select array_agg(l.target) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and position(':' in l.target) = 0) as goals
+           from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
+        [p.orgId, [...keys]],
+      )
+    : [];
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const orders = kinds.flatMap((k) => (isOrder(k.definition) && byKey.has(k.key) ? [{ row: byKey.get(k.key)!, goals: k.goals ?? [] }] : []));
+  for (const o of orders) {
+    if (orderMoveOf(o.row) !== 'person') continue;
+    const mine = [...(await standsOf(ctx, p.orgId, p.userId, o.goals)).values()].flat().filter((s) => s.mine);
+    if (mine.length && mine.every((s) => keys.has(s.key))) out.add(o.row.key);
+  }
+  return out;
 }
 
 /** The open, recent mentions of the reader that they have not replied to in the comment's thread. */
@@ -108,8 +135,8 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...unproven.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking)]);
-  return { parts: { proposals, insights, tasks, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
+  const [weights, questions, stepped] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, m.waiting.rows)]);
+  return { parts: { proposals, insights, tasks, stepped, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
