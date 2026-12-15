@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.120.1](https://github.com/orchard-suite/vantage/compare/v6.120.0...v6.120.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** the cold reader sees a card's box ([5864acb](https://github.com/orchard-suite/vantage/commit/5864acbfc225a6a96810289d7d328d549d469600))
+
 ## [6.120.0](https://github.com/orchard-suite/vantage/compare/v6.119.1...v6.120.0) (2026-12-15)
 
 ### Features
