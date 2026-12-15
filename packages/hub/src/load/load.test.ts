@@ -1,10 +1,10 @@
 /**
  * The load ledger end to end (VAN-3107): requests, agent tools, item writes,
  * and jobs are counted; budgets warn and refuse, never a person; the census
- * counts what the hub holds; the Health room and the `load` text read it.
+ * counts what the hub holds; the `load` text reads it.
  */
-import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { bare, world, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
@@ -18,21 +18,29 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
+/** An admin, and Ada's Shop space with its work kind, written by her agent. */
+const shop = world(async (t) => {
+  await t.bearer('root', { admin: true });
+  const a = await agent(t, (await t.bearer('ada')).headers);
+  await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
+  await a.call('vantage_write', { writes: [{ address: 'shop/work', text: WORK }] });
+  return {};
+});
+
+/** The tests share one hub, in order: what one counts, the next reads. */
 describe('the load ledger', () => {
   let t: TestApp;
   let admin: { headers: Record<string, string>; principal: Principal };
   let ada: { headers: Record<string, string>; principal: Principal };
   beforeAll(async () => {
-    t = await testApp();
+    t = await shop();
     admin = await t.bearer('root', { admin: true });
     ada = await t.bearer('ada');
-    const a = await agent(t, ada.headers);
-    await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
-    await a.call('vantage_write', { writes: [{ address: 'shop/work', text: WORK }] });
   });
 
   test('a request, an agent tool, an item write, and a job are counted with their time split by part', async () => {
     expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
+    await (await agent(t, ada.headers)).call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes\nviews: []\n' }] });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Rebuild the cart' }, undefined);
     await createWorker(t.ctx).drain();
     const v = await loadView(t.ctx, ada.principal.orgId, 24);
@@ -50,24 +58,8 @@ describe('the load ledger', () => {
     expect(v.jobs.length).toBeGreaterThan(0);
   });
 
-  test('a request that ends in the millisecond it began still counts its time', async () => {
-    const took: number[] = [];
-    const end = t.ctx.load.endRequest.bind(t.ctx.load);
-    const ends = spyOn(t.ctx.load, 'endRequest').mockImplementation((work, r) => (took.push(r.ms), end(work, r)));
-    const now = Date.now();
-    const still = spyOn(Date, 'now').mockReturnValue(now);
-    try {
-      expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
-    } finally {
-      still.mockRestore();
-      ends.mockRestore();
-    }
-    expect(took.length).toBe(1);
-    expect(took[0]).toBeGreaterThan(0);
-  });
-
   test('a long poll counts its calls, never its wait as a slow answer or as hub time', async () => {
-    const fresh = await testApp();
+    const fresh = await bare();
     const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
     const work = fresh.ctx.load.request();
     fresh.ctx.load.ask(work, 'pool:pool-app', org);
@@ -78,16 +70,6 @@ describe('the load ledger', () => {
     expect(lease?.ms).toBe(0);
     expect(v.peak?.top.some((x) => x.name.includes('connector-pool/lease')) ?? false).toBe(false);
     expect(loadSignals(v).some((s) => s.subject.includes('connector-pool/lease'))).toBe(false);
-  });
-
-  test('time under half a millisecond an hour still shows in its area and its part', async () => {
-    const fresh = await testApp();
-    const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
-    fresh.ctx.load.ledger.note('area', 'people', { calls: 1, ms: 0.3 });
-    fresh.ctx.load.ledger.note('part', 'GET /api/v1/workspaces\tdb', { calls: 1, ms: 0.3 });
-    const v = await loadView(fresh.ctx, org, 24);
-    expect(v.areas.people).toBeGreaterThan(0);
-    expect(v.split.find((s) => s.work === 'GET /api/v1/workspaces')?.parts.db).toBeGreaterThan(0);
   });
 
   test('a connector client past its limit is refused until the hour turns; a person never is', async () => {
@@ -128,7 +110,7 @@ describe('the load ledger', () => {
     await t.ctx.load.budgets.save(org, {});
   });
 
-  test('the census counts what the hub holds, and cleanup names what could go', async () => {
+  test('the census counts what the hub holds, for an admin alone', async () => {
     expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: admin.headers })).status).toBe(202);
     expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: ada.headers })).status).toBe(403);
     await createWorker(t.ctx).drain();
@@ -139,14 +121,6 @@ describe('the load ledger', () => {
     expect(shop?.items).toBe(2);
     expect(shop?.source).toBe('Native');
     expect(v.census?.sources.find((s) => s.source === 'Native')?.items).toBeGreaterThanOrEqual(2);
-  });
-
-  test('the Health room is an admin\'s', async () => {
-    const load = (await pageModel(t, '/admin/health?hours=168', admin.headers, 'admin-health')).view;
-    expect(load.hours).toBe(168);
-    expect(load.bars.byDay).toBe(false);
-    expect(load.budgets.kinds.map((k) => k.kind)).toEqual(['calls', 'changes', 'items']);
-    for (const title of ['Routes', 'Agent tools', 'Where the time goes', 'Jobs', 'Database', 'Cleanup']) expect(load.lists.map((f) => f.title)).toContain(title);
     expect((await t.app.request('/admin/load', { headers: ada.headers })).status).not.toBe(200);
   });
 

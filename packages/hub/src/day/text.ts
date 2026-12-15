@@ -42,6 +42,7 @@ export function mailMarks(a: Activity, subjects: ReadonlyMap<string, string>): s
   const marks = [
     a.manager ? 'from your manager' : '',
     a.outside ? 'from outside' : '',
+    a.alert ? 'an alert' : '',
     a.important ? 'marked important' : '',
     a.other ? 'in Other' : '',
     a.answer ? 'you replied today' : a.answered ? `you ${a.answered} to it` : '',

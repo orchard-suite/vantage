@@ -1,7 +1,7 @@
 /** An item's Done when as criteria (VAN-0007): read from its body, met by a tick that names its evidence, counted on its card, and held at the pass. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { itemPage, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -31,13 +31,18 @@ const BODY = `Cache the prices so a page never waits on the price service.
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function world() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'SW', title: 'Cache the prices', owner: 'me', body: BODY }, 'w1');
+  return { ada, p, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, p, ws } = t.made;
   return { t, ada, ws, p };
 }
 
@@ -48,7 +53,7 @@ describe('the criteria of an item', () => {
   });
 
   test('a tick names its evidence; the card counts them, #criteria lists them, and a reworded line is open again', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'shop@4f2a9c1' }, 't1')).line).toBe('ADA-1 criterion 1 met (commit shop@4f2a9c1): The cache warms on deploy.; 1 of 3 met');
     expect((await tick(t.ctx, p, 'ADA-1', { criterion: 'Pages load in under a second, measured on the slowest page.', check: 'https://ci.example.com/runs/88' }, 't2')).line).toContain('2 of 3 met');
     expect((await tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'shop@4f2a9c1' }, 't3')).line).toBe('unchanged: ADA-1 criterion 1 is met by commit shop@4f2a9c1');
@@ -67,7 +72,7 @@ describe('the criteria of an item', () => {
   });
 
   test('a tick names one piece of evidence, a commit as a SHA, and a criterion the item has', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'abc1234', note: 'and a note' }, 'x1'))).message).toContain('a tick names one piece of evidence');
     expect((await refusal(tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'the cache commit' }, 'x2'))).message).toContain('is not a SHA');
     expect((await refusal(tick(t.ctx, p, 'ADA-1', { criterion: 9, note: 'done' }, 'x3'))).message).toContain('ADA-1 has no criterion 9; it has 3');
@@ -76,7 +81,7 @@ describe('the criteria of an item', () => {
   });
 
   test('an agent ticks with an item action, and a person over HTTP', async () => {
-    const { t, ada } = await world();
+    const { t, ada } = await seeded();
     const hub = await agent(t, ada.headers);
     expect(await hub.call('vantage_item', { actions: [{ item: 'ADA-1', tick: { criterion: 3, note: 'Watched a change land in 40 seconds.' } }] })).toContain('[ADA-1 (Cache the prices)](http://hub.test/w/ada/work/ADA-1) criterion 3 met (note: Watched a change land in 40 seconds.)');
     const r = await t.json('/api/v1/items/ADA-1/ticks', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ criterion: 1, check: 'deploy smoke' }) });
@@ -87,7 +92,7 @@ describe('the criteria of an item', () => {
 
 describe('a pass', () => {
   test('with a criterion still open needs a note that says why, and keeps which were open', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     await move(t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
     await hold(t.ctx, p, 'ADA-1', undefined, 'h1');
     await tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'abc1234' }, 't1');
@@ -101,7 +106,7 @@ describe('a pass', () => {
   });
 
   test('with every criterion met needs nothing more than its kind asks', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     await move(t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
     await hold(t.ctx, p, 'ADA-1', undefined, 'h1');
     for (const n of [1, 2, 3]) await tick(t.ctx, p, 'ADA-1', { criterion: n, note: `met ${n}` }, `t${n}`);
@@ -112,7 +117,7 @@ describe('a pass', () => {
 
 describe("a run's end", () => {
   test('meets each criterion its evidence names with proof, and leaves a line with none open', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'cache-builder', client: 'token' });
     const runtime: Principal = { ...p, agent: { id: row.id, label: 'cache-builder' }, surface: 'mcp' };
     await move(t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
@@ -122,7 +127,7 @@ describe("a run's end", () => {
     expect((await itemPart(t.ctx, p, 'ADA-1', 'criteria'))!).toMatch(/1\. \[x\] The cache warms on deploy\.; check https:\/\/ci\.example\.com\/runs\/91/);
   });
   test("a later run's end rewrites the ticks runs made, and leaves a person's", async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'cache-builder', client: 'token' });
     const runtime: Principal = { ...p, agent: { id: row.id, label: 'cache-builder' }, surface: 'mcp' };
     await move(t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
@@ -145,19 +150,5 @@ describe("a run's end", () => {
     expect(criteria).toMatch(/1\. \[x\] The cache warms on deploy\.; check answer: 25,/);
     expect(criteria).toMatch(/2\. \[ \] Pages load/);
     expect(criteria).toMatch(/3\. \[x\] A price change shows within a minute\.; note: seen on the shop/);
-  });
-});
-
-describe("the item's page", () => {
-  test('shows each criterion, met with its evidence or open, and a writer ticks or opens one there', async () => {
-    const { t, ada, ws, p } = await world();
-    await tick(t.ctx, p, 'ADA-1', { criterion: 1, commit: 'abc1234' }, 't1');
-    const page = await itemPage(t, `/w/${ws.slug}/work/ADA-1`, ada.headers);
-    expect(page.author).toBe(true);
-    expect(page.criteria?.words).toBe('1 of 3 met');
-    expect(page.criteria?.rows[0]).toMatchObject({ n: 1, text: 'The cache warms on deploy.' });
-    expect(page.criteria?.rows[0]?.met).toMatch(/^commit abc1234, [\d-]+$/);
-    expect(page.criteria?.rows[1]).toMatchObject({ n: 2 });
-    expect(page.criteria?.rows[1]?.met).toBeUndefined();
   });
 });

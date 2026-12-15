@@ -121,7 +121,7 @@ export type Address =
   | { readonly kind: 'queries' }
   /** One saved query, `queries/<slug>`: its read is its text, its outline its items. */
   | { readonly kind: 'query'; readonly slug: string }
-  /** A workspace; its parts are its goals for a year (VAN-3085), `#goals` for this year or `#goals:2027`, its map (VAN-3126), `#map` or `#map:everything`, and its unused setup (VAN-3179), `#unused` or `#unused:30`. */
+  /** A workspace; its parts are its goals for a year (VAN-3085), `#goals` for this year or `#goals:2027`, its Orchestrate (VAN-3126, VAN-3180), `#orchestrate` or `#orchestrate:everything`, with `#map` its old name, and its unused setup (VAN-3179), `#unused` or `#unused:30`. */
   | { readonly kind: 'workspace'; readonly workspace: string; readonly part?: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
@@ -152,7 +152,7 @@ export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
 export const UNUSED_PART = /^unused(?::(\d{1,4}))?$/;
 
 /** A workspace's map (VAN-3126): Mine or Ours, or Everything, and a lane to open. */
-export const MAP_PART = /^map(?::(mine|ours|everything))?(?::(.+))?$/;
+export const MAP_PART = /^(?:orchestrate|map)(?::(mine|ours|everything))?(?::(.+))?$/;
 
 /** A thing's permanent address: x/ and its id. */
 const PERMANENT = /^x\/[A-Za-z0-9_-]{8,64}$/;
@@ -257,7 +257,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a space has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a space has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);

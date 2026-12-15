@@ -1,6 +1,6 @@
 /** Every item, delegation, and edition event reaches the estate's broker through the outbox, in the suite's envelope (VAN-6002, Orchard decision 1008). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type FakeCall } from '../testing.ts';
+import { bare, world, type FakeCall, type TestApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { put, move } from '../tracking/write.ts';
 import { commitStatus } from '../status/write.ts';
@@ -29,16 +29,25 @@ function endpoint() {
   return { fetch, calls, refuse: (on: boolean) => (refuse = on) };
 }
 
-async function seeded(env: Record<string, string> = { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) }) {
-  const net = endpoint();
-  const t = await testApp({ env, fetch: net.fetch });
+const BROKER = { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) };
+
+/** Ada's Shop work kind, and the broker's token in the hub's secrets. */
+async function shop(t: TestApp): Promise<Record<string, never>> {
   const ada = await t.bearer('ada', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'broker-token', 'tok-123');
+  return {};
+}
+const brokered = world(shop, { env: BROKER });
+
+async function seeded() {
+  const net = endpoint();
+  const t = await brokered({ fetch: net.fetch });
+  const ada = await t.bearer('ada', { admin: true });
   const kept = () => t.ctx.db.query<{ id: string; type: string; attempts: number; delivered_at: Date | null; next_at: Date; last_error: string | null }>('select id, type, attempts, delivered_at, next_at, last_error from event_outbox order by created_at, id');
   const sent = (): CloudEvent<Record<string, unknown>>[] => net.calls.map((c) => parseCloudEvent(JSON.parse(c.body!)) as CloudEvent<Record<string, unknown>>);
-  return { t, ada, ws, net, kept, sent };
+  return { t, ada, net, kept, sent };
 }
 
 describe('events on the broker', () => {
@@ -104,9 +113,11 @@ describe('events on the broker', () => {
   });
 
   test('with no broker set, a commit keeps nothing for one and queues no delivery', async () => {
-    const { t, ada, kept } = await seeded({});
+    const t = await bare();
+    await shop(t);
+    const ada = await t.bearer('ada', { admin: true });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
-    expect(await kept()).toEqual([]);
+    expect(await t.ctx.db.query('select id from event_outbox')).toEqual([]);
     expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'broker'"))[0]!.n).toBe(0);
   });
 });

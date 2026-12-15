@@ -61,36 +61,28 @@ describe('proposing a revision', () => {
     expect(recordText(out)).toContain('why: The judge now checks the line');
   });
 
-  test('it says why, or it is refused with how to propose', async () => {
+  test('it says why, or it is refused with how to propose; a change to the rule itself is refused toward a successor', async () => {
     const s = await hub();
     const d = await s.accepted();
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.' })).rejects.toThrow(/send the same write again with a message that says why/);
-  });
-
-  test('a change to the rule itself is refused toward a successor', async () => {
-    const s = await hub();
-    const d = await s.accepted();
+    // A change to the rule itself is refused toward a successor.
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: { ...POSITION, binding: 'should' }, message: 'Soften it' })).rejects.toThrow(/position.binding: that changes the rule itself.*vantage_decision_supersede/);
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: null, message: 'Drop it' })).rejects.toThrow(/takes the position away/);
     // A ruling is never part of a revision: it is refused as before.
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { status: 'deprecated', message: 'Old' })).rejects.toThrow(/is ruled by/);
   });
 
-  test('one revision waits at a time: its proposer replaces it, another writer is refused', async () => {
+  test('one revision waits at a time: its proposer, or their agent named on it, replaces it; another writer is refused', async () => {
     const s = await hub();
     const d = await s.accepted();
     await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'First.', message: 'One' });
     const again = await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Second.', message: 'Two' });
     expect(again.revision?.why).toBe('Two');
     await expect(updateDecision(s.t.ctx, s.eve.principal, d.ref, { decision: 'Third.', message: 'Three' })).rejects.toThrow(/already has a revision waiting, proposed by bob@example.com/);
-  });
-
-  test('an agent whose person does not rule proposes, and the revision names the agent', async () => {
-    const s = await hub();
-    const d = await s.accepted();
-    const out = await updateDecision(s.t.ctx, await s.agentOf(s.bob), d.ref, { decision: 'Clearer.', message: 'Say it plainly' });
-    expect(out.revision?.via).toBe('claude-code on laptop-1');
-    expect(out.decision).toBe(d.decision);
+    // An agent whose person does not rule proposes, and the revision names the agent.
+    const agents = await updateDecision(s.t.ctx, await s.agentOf(s.bob), d.ref, { decision: 'Clearer.', message: 'Say it plainly' });
+    expect(agents.revision?.via).toBe('claude-code on laptop-1');
+    expect(agents.decision).toBe(d.decision);
   });
 });
 
@@ -114,25 +106,19 @@ describe('ruling on a revision', () => {
     expect((await mine(s.t.ctx, s.cara.principal)).waiting.records.rows).toEqual([]);
   });
 
-  test('a decline changes nothing and keeps the note', async () => {
-    const s = await hub();
-    const d = await s.accepted();
-    await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.', message: 'Change it' });
-    const out = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { decline: 'That reverses it; write a successor' });
-    expect(out.revision).toBeNull();
-    expect(out.decision).toBe(d.decision);
-    expect(out.status).toBe('accepted');
-    const history = await s.t.ctx.db.query<{ message: string }>('select message from decision_revisions where decision_id = $1 order by created_at desc, id desc limit 1', [d.id]);
-    expect(history[0]!.message).toBe('revision by bob@example.com declined: That reverses it; write a successor');
-  });
-
-  test('a revision made against an older record is stale and cannot be accepted', async () => {
+  test('a revision made against an older record is stale and cannot be accepted, and a decline changes nothing and keeps the note', async () => {
     const s = await hub();
     const d = await s.accepted();
     await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.', message: 'Change it' });
     await updateDecision(s.t.ctx, s.cara.principal, d.ref, { decision: 'The ruler changed it first.' });
     expect((await readDecision(s.t.ctx, s.cara.principal, d.ref)).revision?.stale).toBe(true);
     await expect(ruleDecision(s.t.ctx, s.cara.principal, d.ref, { accept: true })).rejects.toThrow(/changed since bob@example.com proposed this revision/);
+    // A decline changes nothing and keeps the note.
+    const out = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { decline: 'That reverses it; write a successor' });
+    expect(out.revision).toBeNull();
+    expect(out.decision).toBe('The ruler changed it first.');
+    const history = await s.t.ctx.db.query<{ message: string }>('select message from decision_revisions where decision_id = $1 order by created_at desc, id desc limit 1', [d.id]);
+    expect(history[0]!.message).toBe('revision by bob@example.com declined: That reverses it; write a successor');
   });
 
   test('through the text verbs: a patch the writer may not make alone answers that it waits, and vantage_item rules on it', async () => {

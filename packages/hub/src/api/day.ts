@@ -12,6 +12,7 @@ import { principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
+import { photoIds, readPhotos } from '../day/photos.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -44,6 +45,12 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
       'content-disposition': `attachment; filename="${file.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
       'cache-control': 'no-store',
     });
+  });
+
+  reg.add({ method: 'get', path: '/day/photos', summary: "Colleagues' photos for the day's mail, read live as the caller and kept nowhere: ids are the photo ids the day hands out, comma separated, at most 40", tag: 'day', query: ['ids'], auth: 'user', responses: { '200': '{ photos: { <id>: data URL or null } }', '400': 'no ids, too many, or one the day does not hand out', '403': 'not signed in for your tools', '409': 'no tools of yours read the directory' } });
+  app.get('/day/photos', async (c) => {
+    const photos = await readPhotos(ctx, principal(c), photoIds(c.req.query('ids')));
+    return c.json({ photos }, 200, { 'cache-control': 'private, max-age=86400' });
   });
 
   return app;

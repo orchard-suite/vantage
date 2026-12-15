@@ -1,16 +1,11 @@
 /** The roadmap health facts (VAN-3067), gathered from a hub: each roadmap's open items with what they wait on, the records that owe work, and the records on no seam of the spine. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { link, move, put } from '../tracking/write.ts';
 import { healthFacts } from './health.ts';
 import { runDetectors } from './run.ts';
 import { findItem } from '../tracking/access.ts';
 import { indexSeams } from '../conflicts/seams.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KINDS = [
   'title: Roadmap\nkind: { prefix: RM, name: Roadmap, base: roadmap-item, parts: [RM], labels: [{ name: size, type: choice, choices: [S, M, L, XL] }] }\nviews: []\n',
@@ -19,13 +14,19 @@ const KINDS = [
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 const CODE = 'Orders pay in one step.\n\n### What this means for the code\n\n- The checkout posts once.';
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+/** Ada's roadmap and insight kinds, and the ARC registry, with nothing in them. */
+const planning = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  return { ws };
+});
+
+async function seeded() {
+  const t = await planning();
+  const { ws } = t.made;
+  const ada = await t.bearer('ada');
   const record = async (title: string, decision: string, decidedOn: string): Promise<void> => {
     expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title, decision, decidedOn }) })).status).toBe(201);
   };
@@ -34,7 +35,7 @@ async function world() {
 
 describe('roadmap health facts', () => {
   test('a roadmap reads each open item with its horizon, size, initiative, parts, and waits, and the detectors raise what is wrong', async () => {
-    const { t, p, ws } = await world();
+    const { t, p, ws } = await seeded();
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
     const outcome = await item('Shoppers pay in one step', { horizon: 'now', size: 'L' });
@@ -64,7 +65,7 @@ describe('roadmap health facts', () => {
   });
 
   test('a record owes work when it says what it means for the code and no item links it, from the day its registry first tracked a record', async () => {
-    const { t, p, record } = await world();
+    const { t, p, record } = await seeded();
     await record('Before tracking', CODE, '2026-10-01');
     await record('Tracked', CODE, '2026-11-01');
     await record('Owes work', CODE, '2026-11-05');
@@ -76,7 +77,7 @@ describe('roadmap health facts', () => {
   });
 
   test('a record filed since the spine and cited on none of its seams is seamless; one before the spine, or on a seam, is not', async () => {
-    const { t, ws, ada, p, record } = await world();
+    const { t, ws, ada, p, record } = await seeded();
     await record('On the seam', 'Orders pay in one step.', '2026-12-01');
     await record('Off the seam', 'Buttons are green.', '2026-12-02');
     const spine = 'title: Spine\nviews:\n  - { id: spine, kind: doc, title: The Spine, file: pages/spine.md }\n';

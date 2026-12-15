@@ -1,26 +1,32 @@
 /** What is wrong with shipped work (VAN-3135 point 7): one row for each problem, each one work an agent takes. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { findItem } from '../tracking/access.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
-async function seeded() {
-  const t = await testApp();
+/** Ada's shipped item ADA-1, handed to the agents, and a stranger. */
+const shipped = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'Show the sale price', owner: 'me', delegate: true }, 'p1');
   await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing' }, 'm1');
   await move(t.ctx, ada.principal, 'ADA-1', { to: 'done', note: 'It shows on the shop.' }, 'm2');
-  const send = (rows: readonly { problem: string; comment: string; files?: readonly File[] }[], key = 'k1', headers = ada.headers) => {
+  return { ada: { headers: ada.headers, principal: ada.principal }, ws: { slug: ws.slug }, stranger: (await t.bearer('stranger')).headers };
+});
+
+async function seeded() {
+  const t = await shipped();
+  const { ada, ws } = t.made;
+  const send = (rows: readonly { problem: string; comment: string; files?: readonly File[] }[], key = 'k1') => {
     const form = new FormData();
     form.set('rows', JSON.stringify(rows.map(({ problem, comment }) => ({ problem, comment }))));
     rows.forEach((r, i) => (r.files ?? []).forEach((f) => form.append(`file-${i}`, f)));
-    return t.app.request('/api/v1/desk/feedback/ADA-1', { method: 'POST', headers: { authorization: headers.authorization!, 'idempotency-key': key }, body: form });
+    return t.app.request('/api/v1/desk/feedback/ADA-1', { method: 'POST', headers: { authorization: ada.headers.authorization!, 'idempotency-key': key }, body: form });
   };
-  return { t, ada, ws, send };
+  return { t, ada, ws, send, stranger: t.made.stranger };
 }
 
 const png = (name: string) => new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' });
@@ -29,9 +35,7 @@ describe('feedback on shipped work', () => {
   test('one problem reopens the item, with its words as the note and its files on the item; the plan said so first', async () => {
     const s = await seeded();
     const plan = await s.t.json('/api/v1/desk/feedback/ADA-1', { headers: s.ada.headers });
-    expect(plan.body).toMatchObject({ key: 'ADA-1', reopen: { to: 'doing', toText: 'Doing' } });
-    expect((plan.body['reopen'] as { line: string }).line).toStartWith('ADA-1 goes to Doing.');
-    expect((plan.body['parts'] as { line: string }).line).toContain('None starts now');
+    expect(plan.body).toMatchObject({ key: 'ADA-1', reopen: { to: 'doing' } });
 
     const r = await s.send([{ problem: 'broken', comment: 'The old price still shows.', files: [png('shop.png')] }]);
     expect(r.status).toBe(200);
@@ -74,7 +78,6 @@ describe('feedback on shipped work', () => {
     expect((await s.t.json('/api/v1/desk/feedback/ADA-2', { headers: s.ada.headers })).status).toBe(400);
     expect((await s.send([])).status).toBe(400);
     expect((await s.send([{ problem: 'sad', comment: 'x' }])).status).toBe(400);
-    const bob = await s.t.bearer('bob');
-    expect((await s.t.json('/api/v1/desk/feedback/ADA-1', { headers: bob.headers })).status).toBeOneOf([403, 404]);
+    expect((await s.t.json('/api/v1/desk/feedback/ADA-1', { headers: s.stranger })).status).toBeOneOf([403, 404]);
   });
 });

@@ -891,7 +891,7 @@ export interface IndexTarget {
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
-  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Programs (`/map`), Agents (`/floor`),
+  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`),
   Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
   Sprout's working face while the dock is shut, and Settings and the
   person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
@@ -923,7 +923,7 @@ export interface IndexTarget {
   that opens create (not on Settings). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Goals, Programs, Sprout, and More; More
+  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More; More
   opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
   and New, and is lit on Agents, Library, and Settings.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
@@ -1118,8 +1118,13 @@ export interface IndexTarget {
   office hatched, busy solid, tentative an outline), over a block for
   each meeting or Teams call at its length, naming the app it is joined
   on with Join while it is on or about to start. A Mail lane: each mail
-  that came as a dot above a line and each one sent below it, a ring when
-  it came from outside the organization, a small dot when sorted into
+  that came as a mark above a line and each one sent below it: a
+  colleague's photo (their initials when they have none) when the
+  directory names the sender a person, a bell when it names an inside
+  mailbox that is no person, a ring when it came from a domain the
+  organization does not own, and a dot when the directory cannot say; a
+  mark the organization's domains and directory cannot back is left off,
+  never guessed. A small dot when sorted into
   Other, an amber halo from the person's manager, a red corner when
   marked important, struck through when deleted or archived since, and
   an arc from a reply to the mail it answers. A Work lane: each ask as a
@@ -3108,8 +3113,9 @@ item, the nine verbs, the change feed, the agent's text form and action
 tool, and the work pages. Phases 11 to 13 land the rest, in the order
 VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
-- **The map** (VAN-3126). A roadmap belongs to a scope, and a person is
-  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#map` draw
+- **Orchestrate** (VAN-3126, VAN-3180). A roadmap belongs to a scope, and a person is
+  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#orchestrate`
+  (`#map`, its old name, reads the same) draw
   one timeline with a lane per program, each counting its open work.
   A person's Mine is the work they own, hold, or asked for, with their
   agents' work and what waits on them, in the workspaces they belong to
@@ -3118,10 +3124,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   alone), never its members' work elsewhere; Everything
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
-  stays 90 days behind today. A person's map is their own: Map on the
-  rail as Programs (`/map`). A space's is its Roadmap line in the
-  Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
-  kinds leave. Far out a lane is a program, its top outcomes as bars; a
+  stays 90 days behind today. A person's is their own: Orchestrate on the
+  rail (`/orchestrate`). A space's is its Orchestrate line in the
+  Spaces panel (`/w/<space>/orchestrate`), above its Boards, which its roadmap
+  kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
   milestones, agents at work, what waits on the reader, done history
   with each item's grade, and gaps are layers a reader toggles. Gaps
@@ -3878,8 +3884,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a picture on the diagram canvas, with native scrolling under a bar
   pinned on top: the look switch, the filters, what waits on the reader,
   how fresh it is, and a help button with how to read the look; on a
-  page with a bar of its own (the Map), they join that bar as one row. It
-  opens on the Schedule (VAN-3166): each program's builder slots as
+  page with a bar of its own (Orchestrate), they join that bar as one row. Its
+  looks are Builders, Initiatives, and Timeline (VAN-3180). It
+  opens on Builders, the schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
   `why`, and its `until`, the item or record whose end lifts the cap by
   itself, VAN-3173, named with its title and link on a held slot; a walk-in
@@ -3901,12 +3908,32 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the goal to that lane's order, and a card or a tray line on a free slot
   opens a new order, unless the limit holds the slot (VAN-5055, VAN-3172
   point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
-  Hand out does the same with no drag, and a drag near the edge scrolls. Ranked is each program's open work as
+  Hand out does the same with no drag, and a drag near the edge scrolls.
+  Work starts at the top of its chain (VAN-5063): a part with an open
+  part of its initiative before it, dropped on a free slot, opens the
+  order sheet to start the initiative from the top, never an order for
+  the part alone. Initiatives is each program's initiatives as rows in
+  the order they run, each its standing in a word, its parts done of
+  the total, what it waits on outside, and its open parts as a line of
+  stops in run order (the part at work, the next, a part blocked
+  outside), with its agent time left and the order that carries it or
+  Order it. A row opens to what runs next, what shipped and when, and
+  what it crosses. Order it opens one order of the program's orders
+  kind that waits on the initiative; pressing a stop past the first
+  starts it from the top, one order that waits on every part up to it,
+  in order. One planner answers both for the look, the drag, Timeline's
+  sheet, and the item page. An open item with parts opens its page with
+  its run sheet (VAN-3181): its standing, parts done, the part at work
+  and its builder, the agent time left, what shipped and when, the
+  parts to run in order with Start here on each after the first, what
+  it crosses, and Order it or the order that carries it. `GET
+  /schedule?item=<key>` reads it, with that item as an initiative of
+  its own. Ranked, on a work kind's Work tab, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers
   it for a kind or a space; the page redraws when an item or a run moves,
-  and an export draws the Schedule and Ranked as pictures too. Its third
+  and an export draws Builders and Ranked as pictures too, and Initiatives as the timeline. Its third
   look is
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
@@ -3920,7 +3947,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws the same surface as three of its views,
-  Schedule, Ranked, and Timeline, beside Focus, List, and Table, so a
+  Builders, Initiatives, and Timeline, beside Focus, List, and Table, so a
   kind reads the same everywhere and no second page shows the same items
   (VAN-3168). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
@@ -4889,8 +4916,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
   engine drawing the same rows: Focus, List, Board, Table, and Tree on
-  the server, and Schedule, Ranked, and Timeline from the roadmap
-  surface. A roadmap kind shows Schedule, Ranked, and Timeline beside
+  the server, and Builders, Initiatives, Ranked, and Timeline from the roadmap
+  surface. A roadmap kind shows Builders, Initiatives, and Timeline beside
   Focus, List, and Table, and no board (VAN-3125, VAN-3168). A work kind
   keeps its Board, and its backlog is the same Ranked view, its own
   items in the program's one order, dragged to rank. Picking several

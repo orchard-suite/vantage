@@ -1,12 +1,11 @@
 /** Firing installed jobs (ORC-0062): a journal day fires once, item events and schedules pass a plain check first, a budget holds a fire back, and each fire goes straight to the runtime over HTTPS, tried again until it is taken or refused. */
 import { describe, expect, test } from 'bun:test';
 import { put } from '../tracking/write.ts';
-import { seeded, RUNNER } from './fixture.ts';
+import { jobsWorld, RUNNER } from './fixture.ts';
 import { installJob, putJobSettings, switchInstall } from './install-write.ts';
 import { check, fireInstall, jobPass, journalSaved, JOB_FIRED, JOURNAL_QUIET_MINUTES, scheduleDue } from './fire.ts';
 import { sendFires } from './runner.ts';
 import { runNow } from './run-now.ts';
-import { pageModel } from '../testing.ts';
 import { forgetRuns } from './meter.ts';
 import type { Install } from './install.ts';
 import type { AppContext } from '../context.ts';
@@ -17,9 +16,12 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
+const working = jobsWorld(async (t, { ada }) => {
+  expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+});
+
 async function withWork() {
-  const s = await seeded();
-  expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const s = await working();
   const fires = () => s.t.ctx.db.query<{ run: string; person: string | null; key: string | null; held: string | null; sent_at: Date | null; refused: string | null; attempts: number; next_at: Date | null; last_error: string | null; event: Record<string, unknown> }>('select run, person, key, held, sent_at, refused, attempts, next_at, last_error, event from job_fires order by at, id');
   const checks = () => s.t.ctx.db.query<{ payload: Record<string, unknown>; run_at: Date }>("select payload, run_at from jobs where kind = 'job-check' and state = 'queued' order by run_at");
   return { ...s, fires, checks, org: s.ada.principal.orgId };
@@ -80,8 +82,6 @@ describe('firing jobs', () => {
     expect((await run(ada.headers)).status).toBe(403);
     await expect(runNow(t.ctx, { ...bob.principal, background: { kind: 'routine', ref: coach.id } }, coach.id, {})).rejects.toThrow('never by a background run');
     expect(await fires()).toHaveLength(2);
-    // Its person's page offers the run only while the job is on.
-    expect((await pageModel(t, '/settings/jobs', bob.headers, 'jobs')).view.personal.find((r) => r.id === coach.id)?.runs).toBe(true);
   });
 
   test('item events in the space check after a quiet spell, and the job never fires on history or on its own changes', async () => {

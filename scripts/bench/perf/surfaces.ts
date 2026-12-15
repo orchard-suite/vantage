@@ -26,6 +26,8 @@ export interface Ask {
   readonly admin?: boolean;
   /** An MCP tool call, sent as the person's agent with their token. */
   readonly tool?: { readonly name: string; readonly args: unknown };
+  /** A body sent as it is, with its own content type, such as a picture. */
+  readonly raw?: { readonly type: string; readonly text: string };
 }
 
 /** What a load acts on, found on the hub for each person before a run. */
@@ -58,6 +60,8 @@ export interface Surface {
   readonly routes: readonly string[];
   /** Changes something: run at every level, but never by the prober more than its share. */
   readonly writes?: boolean;
+  /** Runs at its own named rate beside the people, never in their mix or by the prober: work too heavy to send at a person's pace. */
+  readonly paced?: boolean;
   readonly steps: (s: Subject) => readonly (readonly Ask[])[];
 }
 
@@ -110,6 +114,8 @@ export const SURFACES: readonly Surface[] = [
   { id: 'api-item', name: 'API: an item', who: 'agent', routes: ['GET /api/v1/items/:item'], steps: (s) => [[get(`/api/v1/items/${s.item}`)]] },
   { id: 'api-text-read', name: 'API: read text', who: 'agent', routes: ['GET /api/v1/text/read'], steps: (s) => [[get(`/api/v1/text/read?address=${s.item}`)]] },
   { id: 'api-text-list', name: 'API: outline a space', who: 'agent', routes: ['GET /api/v1/text/list'], steps: (s) => [[get(`/api/v1/text/list?address=${s.workspace}`)]] },
+  // A bulk redraw: a new space icon re-renders every document in the space, so it is timed at its own rate (`--redraws`).
+  { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark.svg`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
   // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix.
   { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: () => [[get('/api/v1/changes?limit=50')]] },
 ];

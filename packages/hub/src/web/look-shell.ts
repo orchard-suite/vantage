@@ -7,8 +7,8 @@
  * page lays itself out by the room it has, not by the window.
  */
 export const FRAME_CSS = `
-.shell{display:grid;grid-template-columns:56px minmax(0,1fr);min-height:100vh;min-height:100dvh;background:var(--bg)}
-.shell.panel-open{grid-template-columns:56px 256px minmax(0,1fr)}
+.shell{--rail:68px;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100vh;min-height:100dvh;background:var(--bg)}
+.shell.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr)}
 .main{min-width:0;background:var(--panel);container:main/inline-size;display:flex;flex-direction:column}
 .rail{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;border-right:1px solid var(--line);background:var(--bg);z-index:35}
 .rail .logo{width:32px;height:32px;border-radius:var(--r-m);display:grid;place-items:center;margin-bottom:10px}
@@ -143,9 +143,9 @@ export const FRAME_CSS = `
 .create .sf{border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .create .sf kbd{margin-left:4px;background:transparent;color:inherit;border-color:var(--on-accent-line)}
 @media (max-width:1100px){
-.shell.panel-open{grid-template-columns:56px minmax(0,1fr)}
+.shell.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
 .shell.panel-open .spaces{display:none}
-.shell.panel-over .spaces{display:flex;position:fixed;left:56px;top:0;bottom:0;width:272px;height:auto;box-shadow:var(--shadow3);z-index:45}
+.shell.panel-over .spaces{display:flex;position:fixed;left:var(--rail);top:0;bottom:0;width:272px;height:auto;box-shadow:var(--shadow3);z-index:45}
 }
 @container main (max-width:900px){
 .topbar .crumb{display:none}
@@ -175,12 +175,12 @@ export const FRAME_CSS = `
 .kbtn{width:44px;height:44px;border:0;background:none}
 .ib{width:44px;height:44px}
 kbd{display:none!important}
-.tabbar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabbar{display:grid;grid-template-columns:repeat(7,minmax(44px,auto));justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 .tabbar>a,.tabbar>button,.tb-more>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 0;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-s)/1 var(--font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tabbar>[aria-current=page],.tb-more>button[aria-current=page],.tabbar>[aria-pressed=true]{color:var(--ink)}
 .tb-more{position:relative;display:flex}
 .tb-more>button{position:relative;width:100%}
-.tb-more>button .rb-badge{top:2px;right:calc(50% - 22px)}
+.tb-more>button .rb-badge{top:0;right:auto;left:calc(50% + 4px)}
 .tb-sheet{position:absolute;right:4px;bottom:calc(100% + 10px);min-width:220px}
 .tb-sheet [role=menuitem]{min-height:44px;height:auto}
 .tb-sheet [role=menuitem] .rb-badge{position:static;margin-left:auto;box-shadow:none}

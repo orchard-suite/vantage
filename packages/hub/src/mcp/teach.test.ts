@@ -1,12 +1,12 @@
 /** Every refusal the five verbs answer names a guide topic the guide has (VAN-5004). */
 import { describe, expect, test } from 'bun:test';
 import { guideTopics } from '@vantage/mcp';
-import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { SAMPLE_YAML, bare } from '../testing.ts';
 import { agent } from './testing.ts';
 
 describe('a refusal teaches', () => {
   test('outline, find, read, patch, and write each name the topic of the rule a refusal broke', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const a = await agent(t, me.headers);
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;

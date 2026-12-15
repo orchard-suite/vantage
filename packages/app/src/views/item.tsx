@@ -21,6 +21,7 @@ import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
+import { RunSheet } from './item-run.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
@@ -394,6 +395,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           ) : null,
         ]}
       />
+      {m.run ? <RunSheet r={m.run} /> : null}
       {m.track ? <Track steps={m.track} /> : null}
       <Band m={m} />
       <Facts m={m} />

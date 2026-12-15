@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { FetchLike } from '../connector.ts';
 import { drain, fixtureContext } from '../testing.ts';
 import { githubIssuesReader, GithubIssuesSourceSchema, keyOfUrl } from './github.ts';
@@ -20,15 +20,16 @@ function forge() {
 
 const source = GithubIssuesSourceSchema.parse({ repo: 'acme/beacon', token: '/home/ada/github.token' });
 
-describe('github issues reader', () => {
-  test('reads every issue page by page, leaves pull requests out, and signs with the token', async () => {
+test('GitHub issues are read page by page with the token, without pull requests, with fields, closing time, and links both ways', async () => {
+  // reads every issue page by page, leaves pull requests out, and signs with the token
+  {
     const gh = forge();
     const tickets = await drain(githubIssuesReader.read(fixtureContext(source, gh.fetch, { '/home/ada/github.token': 'test-token' })));
     expect(tickets.map((t) => t.key)).toEqual(['acme/beacon#1', 'acme/beacon#2', 'acme/beacon#3']);
     expect(gh.calls.every((c) => c.authorization === 'Bearer test-token')).toBe(true);
-  });
-
-  test('gives state, labels, assignees, milestone, and type as fields, and the closing time', async () => {
+  }
+  // gives state, labels, assignees, milestone, and type as fields, and the closing time
+  {
     const [epic, form, idea] = await drain(githubIssuesReader.read(fixtureContext(source, forge().fetch, { '/home/ada/github.token': 't' })));
     expect(epic!.fields).toEqual({
       State: { type: 'choice', values: ['open'] },
@@ -41,9 +42,9 @@ describe('github issues reader', () => {
     expect(form!.resolved).toBe('2026-02-01T00:00:00.000Z');
     expect(idea!.fields['State']).toEqual({ type: 'choice', values: ['not planned'] });
     expect(idea!.reporter).toBeUndefined();
-  });
-
-  test('reads sub-issues and blocked-by only where the summary says there are some, and gives each link from both sides', async () => {
+  }
+  // reads sub-issues and blocked-by only where the summary says there are some, and gives each link from both sides
+  {
     const gh = forge();
     const [epic, form, idea] = await drain(githubIssuesReader.read(fixtureContext(source, gh.fetch, { '/home/ada/github.token': 't' })));
     expect(epic!.links).toEqual([{ type: 'parent-for', key: 'acme/beacon#2' }]);
@@ -52,5 +53,6 @@ describe('github issues reader', () => {
     expect(gh.calls.filter((c) => /sub_issues|dependencies/.test(c.url)).length).toBe(2);
     expect(form!.comments).toEqual([{ id: '1001', author: { login: 'ada' }, at: '2026-01-03T00:00:00.000Z', text: 'Looks good.' }]);
     expect(keyOfUrl('https://api.github.com/repos/acme/comet/issues/9')).toBe('acme/comet#9');
-  });
+  }
 });
+

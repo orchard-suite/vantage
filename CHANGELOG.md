@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.62.0](https://github.com/orchard-suite/vantage/compare/v6.61.1...v6.62.0) (2026-12-15)
+
+### Features
+
+* **vantage:** orchestrate whole initiatives ([b96a340](https://github.com/orchard-suite/vantage/commit/b96a340de56d7ea6fe5e9d698828febaea7eb1ac))
+
+## [6.61.1](https://github.com/orchard-suite/vantage/compare/v6.61.0...v6.61.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** split the render pool test as it ran green ([48b731d](https://github.com/orchard-suite/vantage/commit/48b731d1a96d0f19908af3284b5028f4c119b984))
+
+## [6.61.0](https://github.com/orchard-suite/vantage/compare/v6.60.0...v6.61.0) (2026-12-15)
+
+### Features
+
+* **vantage:** mark mail by who sent it ([8b76be7](https://github.com/orchard-suite/vantage/commit/8b76be7fe357df9c56925966c2f07d27027cf907))
+
+## [6.60.0](https://github.com/orchard-suite/vantage/compare/v6.59.0...v6.60.0) (2026-12-15)
+
+### Features
+
+* **vantage:** load-test a twin by its address ([aa45120](https://github.com/orchard-suite/vantage/commit/aa451200e4a8089d31f685475ef49cea267b608f))
+
 ## [6.59.0](https://github.com/orchard-suite/vantage/compare/v6.58.0...v6.59.0) (2026-12-15)
 
 ### Features

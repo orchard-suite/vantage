@@ -1,6 +1,6 @@
 /** What is left of a run's hand-out (VAN-3131): a run works all it was handed, and stops only where the turn is a person's. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { move, put } from './write.ts';
@@ -36,8 +36,7 @@ views:
  * An outcome with four parts, and an outcome it waits on. One part waits
  * on another, one is another person's, and one asks its person a question.
  */
-async function world() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -53,6 +52,13 @@ async function world() {
   expect((await send('POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' })).status).toBe(200);
   expect((await send('POST', '/items/ADA-1/links', { rel: 'waits-on', target: 'ADA-2' })).status).toBe(200);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  return { agent, bob, me };
+});
+
+async function seeded() {
+  const t = await base();
+  const { agent, bob, me } = t.made;
+  const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...me.headers }, body: JSON.stringify(body) });
   const session = (run: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   return { t, me, bob, a: session('run-aaaa1111'), b: session('run-bbbb2222') };
 }
@@ -61,7 +67,7 @@ const keys = (xs: readonly { key: string }[]): string[] => xs.map((x) => x.key);
 
 describe("what is left of a run's order", () => {
   test('an initiative handed out brings its parts and the work it waits on; each piece stands as next, after, or a person’s', async () => {
-    const { t, me, a } = await world();
+    const { t, me, a } = await seeded();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, me.principal, 'ADA-6', undefined, 'c4');
     await move(t.ctx, me.principal, 'ADA-6', { to: 'doing' }, 'm4');
@@ -77,7 +83,7 @@ describe("what is left of a run's order", () => {
   });
 
   test('a session reads what is left of its own run as text, before it replies, without knowing the run’s name', async () => {
-    const { t, me, a, b } = await world();
+    const { t, me, a, b } = await seeded();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
     const text = await runsThing(t.ctx, a, 'this', 'left');
     expect(text).toContain('runs/this#left: what is left of "Open the shop"');
@@ -96,7 +102,7 @@ describe("what is left of a run's order", () => {
   });
 
   test('once nothing is the run’s, the text says to close, and names what waits on a person', async () => {
-    const { t, me, a } = await world();
+    const { t, me, a } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Order the till', owner: 'me' }, 'w9');
     await claim(t.ctx, a, 'ADA-7', undefined, 'c1', { words: 'ADA-7 alone', items: ['ADA-7'] });
     await ask(t.ctx, a, 'ADA-7', 'Which till?', 'q1', { header: 'A question', why: 'The order waits on it.', words: true });
@@ -107,7 +113,7 @@ describe("what is left of a run's order", () => {
   });
 
   test('a piece another run holds is not this run’s; a run with no order, or another person’s, has nothing left', async () => {
-    const { t, me, bob, a, b } = await world();
+    const { t, me, bob, a, b } = await seeded();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, b, 'ADA-2', undefined, 'c2', { words: 'ADA-2 alone', items: ['ADA-2'] });
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
@@ -119,7 +125,7 @@ describe("what is left of a run's order", () => {
   });
 
   test('a piece whose state only proof moves on waits on that proof, never on the run', async () => {
-    const { t, me, a } = await world();
+    const { t, me, a } = await seeded();
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...me.headers }, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
     await put(t.ctx, me.principal, { kind: 'SP', title: 'Cache the prices', owner: 'me' }, 's1');
@@ -134,7 +140,7 @@ describe("what is left of a run's order", () => {
   });
 
   test('GET /runs/<run>/left answers the same', async () => {
-    const { t, me, a } = await world();
+    const { t, me, a } = await seeded();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
     const r = await t.json('/api/v1/runs/run-aaaa1111/left', { headers: me.headers });
     expect(r.status).toBe(200);

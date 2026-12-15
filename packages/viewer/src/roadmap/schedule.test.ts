@@ -30,9 +30,15 @@ test('a drop on a free slot opens an order only where the limit leaves room, and
     expect(d).toMatchObject({ kind: 'refused' });
     expect(d.says).toContain('one chain until the audit lifts');
   }
-  expect(dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'handout', orders: 'shop/orders', goal: 'SW-13', from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
+  const { stream: _stream, ...alone } = unheld.cards['SW-13']!;
+  const loose: ScheduleProgram = { ...unheld, cards: { ...unheld.cards, 'SW-13': alone } };
+  expect(dropCard(loose, 'SW-13', loose.lanes[1]!, 0)).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-13'], from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
+  // A part in the middle of an initiative never orders alone: it opens the start from the top (VAN-5063).
+  expect(dropCard(unheld, 'SW-51', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'handout', goals: ['SW-51'] });
+  expect(dropCard(unheld, 'SW-52', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-52', stream: 'SW-50' });
+  expect(dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-13', stream: 'SW-40' });
   const line = dropLine(unheld, shop.tray[0]!, unheld.lanes[1]!);
-  expect(line).toMatchObject({ kind: 'handout', orders: 'shop/orders', goal: 'SW-50', title: 'Build Search finds products' });
+  expect(line).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-50'], title: 'Build Search finds products' });
   expect(line.says).toContain('SW-51 (Index the catalog)');
   // A walk-in lane takes a card as a planned order does; a lane with no order to write to refuses it.
   const walkIn: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'run:w', kind: 'walk-in', key: 'SW-61', title: 'Walk-in: Fix the cart', cards: [] }] };
@@ -47,7 +53,7 @@ test('a click hands a line out once and never opens its item, and a drop on a Ra
   const handed: string[] = [];
   const opened: string[] = [];
   const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [unheld, ...SCHEDULE_FIXTURE.programs.slice(1)] };
-  const host = { data, phone: false, now: Date.parse(data.now), open: (k: string) => void opened.push(k), hand: (d: { goal: string }) => void handed.push(d.goal) };
+  const host = { data, phone: false, now: Date.parse(data.now), open: (k: string) => void opened.push(k), hand: (d: { goals: readonly string[] }) => void handed.push(...d.goals) };
   const slot = renderSchedule(host).querySelector<HTMLElement>('.sc-free.open')!;
   slot.querySelector<HTMLButtonElement>('.sc-free-pick')!.click();
   slot.querySelector<HTMLButtonElement>('.sc-pick-line')!.click();

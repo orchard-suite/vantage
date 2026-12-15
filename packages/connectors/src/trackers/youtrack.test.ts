@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { FetchLike } from '../connector.ts';
 import { drain, fixtureContext } from '../testing.ts';
 import { attachmentUrl, youtrackReader, YoutrackSourceSchema } from './youtrack.ts';
@@ -21,16 +21,17 @@ function instance() {
 
 const source = YoutrackSourceSchema.parse({ url: 'https://tracker.example.com', project: 'BCN', token: '/home/ada/youtrack.token', pageSize: 2 });
 
-describe('youtrack reader', () => {
-  test('finds the project by short name, reads its issues page by page, and signs every call with the token', async () => {
+test('YouTrack is read with its token page by page: typed fields, links both ways, comments, attachments, and keys an issue had before', async () => {
+  // finds the project by short name, reads its issues page by page, and signs every call with the token
+  {
     const yt = instance();
     const tickets = await drain(youtrackReader.read(fixtureContext(source, yt.fetch, { '/home/ada/youtrack.token': 'test-token' })));
     expect(tickets.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2', 'BCN-3']);
     expect(yt.calls.every((c) => c.authorization === 'Bearer test-token')).toBe(true);
     expect(yt.calls.some((c) => c.url.includes('/api/admin/projects/0-9/issues') && /skip=2/.test(c.url))).toBe(true);
-  });
-
-  test('types each custom field, keeps times as ISO, and marks the accounts YouTrack acts as', async () => {
+  }
+  // types each custom field, keeps times as ISO, and marks the accounts YouTrack acts as
+  {
     const [epic, task, bug] = await drain(youtrackReader.read(fixtureContext(source, instance().fetch, { '/home/ada/youtrack.token': 't' })));
     expect(epic!.fields).toEqual({
       Type: { type: 'choice', values: ['Epic'] },
@@ -47,9 +48,9 @@ describe('youtrack reader', () => {
     expect(bug!.body).toBe('');
     expect(bug!.reporter).toEqual({ login: 'custom_fields_user_4242', name: 'system', system: true });
     expect(bug!.fields['Assignee']).toBeUndefined();
-  });
-
-  test('reads links from each side, comments with their authors, attachments, and the keys an issue had before it moved', async () => {
+  }
+  // reads links from each side, comments with their authors, attachments, and the keys an issue had before it moved
+  {
     const [epic, task, bug] = await drain(youtrackReader.read(fixtureContext(source, instance().fetch, { '/home/ada/youtrack.token': 't' })));
     expect(epic!.links).toEqual([{ type: 'parent-for', key: 'BCN-2' }]);
     expect(task!.links).toEqual([{ type: 'subtask-of', key: 'BCN-1' }, { type: 'depends-on', key: 'CMT-7' }, { type: 'relates', key: 'BCN-3' }]);
@@ -61,9 +62,9 @@ describe('youtrack reader', () => {
     expect(task!.attachments).toEqual([{ id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1?sign=test', size: 4, contentType: 'image/png' }]);
     expect(task!.formerKeys).toEqual(['CMT-3', 'OPS-5']);
     expect(task!.url).toBe('https://tracker.example.com/issue/BCN-2');
-  });
-
-  test('downloads an attachment with the same token, and finds a file under an instance that lives on a path', async () => {
+  }
+  // downloads an attachment with the same token, and finds a file under an instance that lives on a path
+  {
     const yt = instance();
     const ctx = fixtureContext(source, yt.fetch, { '/home/ada/youtrack.token': 'test-token' });
     const bytes = await youtrackReader.download(ctx, { id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1?sign=test' });
@@ -71,5 +72,6 @@ describe('youtrack reader', () => {
     expect(yt.calls[0]!.authorization).toBe('Bearer test-token');
     expect(attachmentUrl('https://example.com/youtrack', '/youtrack/api/files/1')).toBe('https://example.com/youtrack/api/files/1');
     expect(attachmentUrl('https://example.com/youtrack/', '/api/files/1')).toBe('https://example.com/youtrack/api/files/1');
-  });
+  }
 });
+
