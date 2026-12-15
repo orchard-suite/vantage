@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.101.3](https://github.com/orchard-suite/vantage/compare/v6.101.2...v6.101.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name the kind of ask in the demo seed ([f74185f](https://github.com/orchard-suite/vantage/commit/f74185f0bb844b7ef6d1f9b94955a148d32c02a6))
+
 ## [6.101.2](https://github.com/orchard-suite/vantage/compare/v6.101.1...v6.101.2) (2026-12-15)
 
 ### Bug Fixes
