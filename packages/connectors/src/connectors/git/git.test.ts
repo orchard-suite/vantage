@@ -63,7 +63,7 @@ test('reads a commit once, keeps only the files its paths watch, and reads again
   const old = keptStore({ 'acme/shop@aaa1111': { sha: 'aaa1111', files: [] }, 'acme/shop@bbb2222': { sha: 'bbb2222', files: [] }, 'acme/shop@ccc3333': { sha: 'ccc3333', files: [] } });
   const f = api();
   const reread = await run(GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' }), f.fetch, old);
-  expect(f.calls.filter((c) => c.url.includes('/commits/')).length).toBe(3);
+  expect(f.calls.filter((c) => c.url.includes('/commits/') && !c.url.includes('/pulls')).length).toBe(3);
   expect(reread.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
 });
 
@@ -130,7 +130,7 @@ test('a repository that releases by landing reads no tags: each commit that name
   // An entry's own rule wins over the connector's; a checked commit by landing ships on its own day.
   const config = GitConfigSchema.parse({ repositories: ['acme/shop', { repository: 'acme/deploy' }], releases: 'landing', check: ['github.com/acme/shop@aaa1111'] });
   expect(gitConnector.readsRepository!(config, 'github.com/acme/deploy')).toBe(true);
-  const checked = await run(GitConfigSchema.parse({ ...config, repositories: ['acme/shop'], branch: 'main' }), over([{ match: 'compare/main...aaa1111', json: { status: 'behind' } }]).fetch);
+  const checked = await run(GitConfigSchema.parse({ ...config, repositories: ['acme/shop'], branch: 'main' }), over([{ match: 'compare/main...aaa1111', json: { status: 'behind' } }, { match: /commits\/aaa1111$/, json: detail(`aaa1111${'0'.repeat(33)}`, '2026-11-01T10:00:00Z', 'feat(orders): start', []) }]).fetch);
   expect(checked.checked![0]!.release).toEqual({ tag: 'main', at: '2026-11-01T10:00:00.000Z' });
   const own = await run(GitConfigSchema.parse({ repositories: [{ repository: 'acme/shop', releases: false }], branch: 'main', releases: 'landing' }), api().fetch);
   expect(own.commits.every((c) => c.release === undefined)).toBe(true);
