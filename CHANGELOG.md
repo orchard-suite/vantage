@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.94.1](https://github.com/orchard-suite/vantage/compare/v6.94.0...v6.94.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** call stalled work paused, not at rest ([2828a57](https://github.com/orchard-suite/vantage/commit/2828a576243cee9c0286f08c9bd1efb7f1c7d448))
+
 ## [6.94.0](https://github.com/orchard-suite/vantage/compare/v6.93.1...v6.94.0) (2026-12-15)
 
 ### Features
