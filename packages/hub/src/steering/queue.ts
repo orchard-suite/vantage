@@ -1,6 +1,6 @@
 /**
  * The queue's order under steering (VAN-3086): the rows an agent may take,
- * oldest first, put in the order the steering scopes above them set. With
+ * in their owners' order, put in the order the steering scopes above them set. With
  * no scope steering, the queue keeps its own order.
  */
 import type { Db } from '../db/db.ts';

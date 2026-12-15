@@ -4673,8 +4673,11 @@ note you may change has Edit or retract under it.
 
 ### Agents on items
 
-- `vantage_queue` (through `vantage_tool`) lists what you may pick up,
-  oldest first, each with what to read first, the last handoff note,
+- `vantage_queue` (through `vantage_tool`) lists what you may pick up
+  in its owner's order (VAN-3061): by horizon, then priority, highest
+  first, then its place on the board, the oldest first only to break a
+  tie. A person's change to any of them is in the next read. Each card
+  comes with what to read first, the last handoff note,
   and a note its owner left for the next run (`for the next run:`):
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. Work already started
@@ -4685,9 +4688,12 @@ note you may change has Edit or retract under it.
   you take work a person kept only when they ask you to. An item that waits on a ticket in another tracker is not
   offered until that ticket is closed. A stale item (`SW#stale`) is
   not offered, and a claim of it is refused with what moved, until its
-  owner says it still holds or sends it back to be shaped.
+  owner says it still holds or sends it back to be shaped. The backlog
+  (`SW#backlog`: approved, with no horizon and no milestone yet) is not
+  offered either; the answer counts it (`2 more are in the backlog`),
+  and its owner gives an item a horizon when it should be worked.
 - Where a scope above the items steers (guide#steering-a-department),
-  the queue offers them in its order, not oldest first: a program below
+  the queue offers them in its order, not its owners': a program below
   its floor first, then the lineup, then each program in turn, the one
   served longest ago first. New work in a program at its cap is not
   offered; the answer counts it (`3 more wait: their program is at its

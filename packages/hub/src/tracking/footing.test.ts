@@ -9,7 +9,7 @@ import { isStale } from './footing-read.ts';
 import { queue } from './queue.ts';
 import { replay, type ItemEvent } from './state.ts';
 import { claim } from './work.ts';
-import { link, move } from './write.ts';
+import { link, move, put } from './write.ts';
 import { approved, edition, elsewhere, refusal, SPINE } from './footing-kit.ts';
 
 describe('the pin an approval keeps', () => {
@@ -84,6 +84,8 @@ describe('stale means the footing moved', () => {
 
 test('a stale item leaves the queue, and a claim on it is refused with what moved', async () => {
   const s = await approved();
+  // Given a horizon, so it is not the backlog the queue leaves out.
+  await put(s.t.ctx, s.p, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h');
   const queued = async () => (await queue(s.t.ctx, s.p)).cards.map((c) => c.key);
   expect(await queued()).toContain('AUTH-2');
   await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.' });

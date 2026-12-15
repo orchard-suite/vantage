@@ -64,9 +64,9 @@ describe('a department steers its programs', () => {
   test('three programs with caps of 2 and a lineup that alternates them: agents take turns, and a program at its cap waits until an item finishes', async () => {
     const s = await seeded();
     const { p1, p2, p3 } = s.keys;
-    // With no steering the queue is oldest first, and says so.
+    // With no steering the queue keeps its owners' order, and says so.
     expect(await offered(s)).toEqual(p1.slice(0, 3));
-    expect(queueText(await queue(s.t.ctx, s.agent))).toContain('oldest first');
+    expect(queueText(await queue(s.t.ctx, s.agent))).toContain("in their owner's order");
     const lineup = [p1[0]!, p2[0]!, p3[0]!, p1[1]!, p2[1]!, p3[1]!, p1[2]!, p2[2]!, p3[2]!];
     const saved = await write(s.t.ctx, s.head, [{ address: 'steering', text: `scopes:\n  dept:\n    cap: 2\n    lineup: [${lineup.join(', ')}]\n` }], undefined, { surface: 'mcp' });
     expect(saved[0]!.status).toBe('saved');

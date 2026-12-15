@@ -195,5 +195,5 @@ export function steeringOutline(doc: SteeringDoc): string[] {
     const said = [x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
     return `scopes.${id}  ${said.join('; ')}`;
   });
-  return out.length ? out : ['no scope steers: the queue offers delegated work oldest first (guide#agents-on-items)'];
+  return out.length ? out : ['no scope steers: the queue offers delegated work in its owners\' order: horizon, then priority, then place (guide#agents-on-items)'];
 }

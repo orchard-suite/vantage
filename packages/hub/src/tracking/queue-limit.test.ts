@@ -1,4 +1,4 @@
-/** Limits on work in flight (VAN-3043): a board marks a state past its limit, a person's move still lands, and the agent queue gives out no item whose work would start in a full state. */
+/** The agent queue: limits on work in flight (VAN-3043), where a board marks a state past its limit, a person's move still lands, and no item is given out whose work would start in a full state; and the owner's order (VAN-3061), with the backlog left out. */
 import { describe, expect, test } from 'bun:test';
 import { workPage, world } from '../testing.ts';
 import { queue, queueText } from './queue.ts';
@@ -61,5 +61,66 @@ describe('limits on work in flight (VAN-3043)', () => {
     expect(await board()).toEqual({ most: 1, now: 1 });
     await move(t.ctx, me.principal, 'AUTH-2', { to: 'doing' }, 'm2');
     expect(await board()).toEqual({ most: 1, now: 2 });
+  });
+});
+
+const RANKED = `title: Ranked work
+kind:
+  prefix: RNK
+  name: Ranked work
+  lifecycle: flow
+  labels:
+    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
+    - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How ranked work moves
+    states:
+      - { id: triage, text: Triage, class: not-started }
+      - { id: ready, text: Ready, class: not-started }
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: triage, to: ready, label: approve, approval: true }
+      - { from: ready, to: doing, label: start }
+      - { from: doing, to: done, label: finish }
+`;
+
+const ranked = world(async (t) => {
+  const me = await t.bearer('author');
+  const other = await t.bearer('other-agent');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: RANKED }) })).status).toBe(201);
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $1, 'author' from workspaces where slug = $2", [other.principal.userId, ws.slug]);
+  // Filed oldest first, so an order by age alone would give them out as written.
+  const items: [string, Record<string, string>, boolean][] = [
+    ['Approved, with no horizon yet', {}, true],
+    ['Not yet triaged', {}, false],
+    ['Later, highest', { horizon: 'later', priority: 'highest' }, true],
+    ['Now, low', { horizon: 'now', priority: 'low' }, true],
+    ['Now, high', { horizon: 'now', priority: 'high' }, true],
+  ];
+  for (const [i, [title, labels, approved]] of items.entries()) {
+    await put(t.ctx, me.principal, { kind: 'RNK', title, labels, owner: 'other-agent@example.com' }, `p${i}`);
+    await put(t.ctx, other.principal, { item: `AUTH-${i + 1}`, delegate: true }, `d${i}`);
+    if (approved) await move(t.ctx, other.principal, `AUTH-${i + 1}`, { to: 'ready' }, `a${i}`);
+  }
+  return { me, other };
+});
+
+describe("the owner's order (VAN-3061)", () => {
+  test('the queue gives out by horizon, then priority, then age, leaves the backlog out and counts it, and reads a person\'s change at once', async () => {
+    const t = await ranked();
+    const { me, other } = t.made;
+    const q = await queue(t.ctx, other.principal);
+    expect(q.cards.map((c) => c.key)).toEqual(['AUTH-5', 'AUTH-4', 'AUTH-3', 'AUTH-2']);
+    expect(q.backlog).toBe(1);
+    expect(queueText(q)).toContain('1 more are in the backlog');
+    await put(t.ctx, me.principal, { item: 'AUTH-4', labels: { priority: 'highest' } }, 'r1');
+    await put(t.ctx, me.principal, { item: 'AUTH-1', labels: { horizon: 'next' } }, 'r2');
+    const after = await queue(t.ctx, other.principal);
+    expect(after.cards.map((c) => c.key)).toEqual(['AUTH-4', 'AUTH-5', 'AUTH-1', 'AUTH-3', 'AUTH-2']);
+    expect(after.backlog).toBeUndefined();
   });
 });

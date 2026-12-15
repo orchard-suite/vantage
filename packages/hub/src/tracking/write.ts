@@ -28,7 +28,7 @@ import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
+import { findItem, findItems, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -304,7 +304,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
-  const waits = await waitTargets(ctx, p, input.waits);
+  const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const askerId = p.module ? (input.asker ?? null) : p.userId;
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
@@ -329,16 +329,6 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
   return afterWrite(ctx, p, made, input.labels, true);
-}
-
-/** The items a new item waits on, by id, in the order named; each one the writer may read, and none twice. */
-async function waitTargets(ctx: AppContext, p: Principal, keys: readonly string[] | undefined): Promise<string[]> {
-  const ids: string[] = [];
-  for (const k of keys ?? []) {
-    const id = (await findItem(ctx, p, k.trim())).item.id;
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return ids;
 }
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
