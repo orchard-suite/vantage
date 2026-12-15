@@ -93,7 +93,7 @@ describe('the Inbox', () => {
   test('an agent that asked and let go reads as stopped, ahead of a lighter question, with what answering frees and what its run spent', async () => {
     const s = await seeded();
     // The agent asks on ADA-3, then lets go (its claim opened the walk-in order ADA-4); ADA-5 waits on ADA-3.
-    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', header: 'A question', why: 'The work waits on it.', words: true });
+    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', asks: 'yours', header: 'A question', why: 'The work waits on it.', words: true });
     await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
     await s.call(s.run, 'POST', '/items/ADA-3/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
