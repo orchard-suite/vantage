@@ -69,7 +69,12 @@ describe('the program read', () => {
     for (const h of ['## Initiative and owner', '## Roadmap by horizon', '## Milestones', '## Critical path and slack', '## Chains held by an open wait', '## Overdue and aging', '## Questions and reviews waiting on people', '## Open risks by exposure', '## Requests not triaged', '## Proposals waiting', '## Open insights', "## Departures from the scope's standard", '## Agent load and spend', '## Programs under it, worst first']) expect(body).toContain(h);
     for (const part of ['roadmap', 'milestones', 'late', 'risks', 'requests', 'programs', 'since']) expect(body).toContain(`more: vantage_read program/shop#${part}`);
     expect(body).toContain('Outcome: Shoppers pay in one step');
-    // The outline answers the same card, and a part reads whole.
+  });
+
+  // Each read of a department's card works out every program under it (VANW-1976), so the large program's reads are split across tests.
+  test('on a large program the outline answers inside its budget, and a part reads whole, worst first', async () => {
+    const t = await large();
+    const { a } = t.made;
     expect((await outline(t.ctx, a, parseAddress('program/shop'))).length).toBeLessThanOrEqual(BUDGET.outlineChars);
     const risks = await text(t, a, 'program/shop#risks');
     expect(risks).toContain('25 open risks');
