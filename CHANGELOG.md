@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.85.1](https://github.com/orchard-suite/vantage/compare/v6.85.0...v6.85.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** run only hosted job templates on the line ([ae9e6cd](https://github.com/orchard-suite/vantage/commit/ae9e6cd25bab72267c93de3c777e03cf7f31bbd5))
+
 ## [6.85.0](https://github.com/orchard-suite/vantage/compare/v6.84.0...v6.85.0) (2026-12-15)
 
 ### Features
