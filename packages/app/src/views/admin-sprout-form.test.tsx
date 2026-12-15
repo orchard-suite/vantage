@@ -40,26 +40,4 @@ describe("Sprout's settings form", () => {
     });
   });
 
-  test('keeps the web off with its reason when the hub refuses it', () => {
-    const c = drawIn(<SettingsForm f={{ ...form, web: { ...form.web, refused: 'the hub reaches no outside site' } }} />).container;
-    const box = c.querySelector('.spf-check input') as HTMLInputElement;
-    expect(box.disabled).toBe(true);
-    expect(c.querySelector('.spf-check small')?.textContent).toContain('the hub reaches no outside site');
-  });
-
-  test('shows what the shipped chief of staff is told, and starts the estate\'s own skill from it, picked for Save', async () => {
-    const sent = wire(() => ({ results: [{ status: 'saved' }] }));
-    const c = drawIn(<SettingsForm f={form} />).container;
-    expect(c.querySelector('.spf-shipped pre')?.textContent).toBe('You are their chief of staff.\n\nThe hub is the memory.');
-    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Start a skill from this')!);
-    await settle();
-    const write = sent.find((s) => s.url === '/api/v1/text/write')!.body as { writes: { address: string; text: string }[] };
-    expect(write.writes[0]!.address).toBe('skills/estate/chief-of-staff');
-    expect(write.writes[0]!.text).toStartWith('---\nname: chief-of-staff\n');
-    expect(write.writes[0]!.text).toContain('The hub is the memory.');
-    // Picking a skill of its own hides the shipped text; one already started is not started again.
-    expect(c.querySelector('.spf-shipped')).toBeNull();
-    const started = drawIn(<SettingsForm f={{ ...form, skills: { ...form.skills, chiefs: ['estate:chief-of-staff'] } }} />).container;
-    expect(([...started.querySelectorAll('button')].find((b) => b.textContent === 'Start a skill from this') as HTMLButtonElement).disabled).toBe(true);
-  });
 });

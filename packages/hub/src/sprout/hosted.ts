@@ -21,6 +21,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { EventBody } from './contract.ts';
 import { HOST_AWAY_MS, personOf, type HostKey } from './hosts.ts';
+import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, finishMessage, RUNNING, type Owner } from './store.ts';
@@ -88,10 +89,28 @@ async function put(tx: Db, at: Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'
 /** What the agent is handed for a message: the person's words, with what they quoted as plain text. */
 const wordsOf = (text: string): string => quotesToPlainText(text);
 
+/**
+ * What the conversation is called on its host, among the ones its person
+ * started there themself (ORC-0077 point 5): one sent from a thing carries
+ * that thing's name, as an item's key and title, and any other says it
+ * came from Vantage.
+ */
+export async function hostName(db: Db, at: Pick<Hosted, 'id' | 'title'>, text: string): Promise<string> {
+  const from = await openedFrom(db, at.id);
+  if (from) return from.title.slice(0, 200);
+  return `Vantage: ${at.title || titleFrom(wordsOf(text)) || 'a conversation'}`.slice(0, 200);
+}
+
+/** What the agent is handed for a message: what the conversation was sent from goes once, before the person's first words, as it goes to Sprout's own. */
+async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, text: string): Promise<string> {
+  const about = await untoldAbout(db, at.id);
+  return [about ? aboutText(about) : '', wordsOf(text)].filter((x) => x).join('\n\n');
+}
+
 /** Opens the conversation on its host: in the session the host kept, or a new one. */
 async function open(tx: Db, at: Hosted, text: string): Promise<void> {
   const person = await personOf(tx, at.user_id);
-  const name = at.title || titleFrom(wordsOf(text)) || 'A Vantage conversation';
+  const name = await hostName(tx, at, text);
   await put(tx, at, at.session !== null ? { do: 'resume', conversation: at.id, person, name, session: at.session } : { do: 'start', conversation: at.id, person, name });
   await keep(tx, at, { state: 'opening', n: 0 });
 }
@@ -105,7 +124,7 @@ async function step(tx: Db, at: Hosted): Promise<void> {
     const turn = at.held;
     if (m && at.state === 'closed') return open(tx, at, m.text);
     await keep(tx, at, { held: null });
-    if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, words: wordsOf(m.text) });
+    if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, words: await wordsFor(tx, at, m.text) });
   }
   if (await maybe(tx, `select 1 as runs from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [at.id])) return;
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
@@ -124,7 +143,7 @@ async function step(tx: Db, at: Hosted): Promise<void> {
     { kind: 'state', state: 'working' },
   ]);
   if (at.fresh) await keep(tx, at, { fresh: false });
-  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, words: wordsOf(next.text) });
+  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next.text) });
 }
 
 /** The host will not run the conversation: the message that waited is shown with why, and its turn ends failed. */

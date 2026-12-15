@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AppContext } from '../context.ts';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 import { migrate } from '../db/migrate.ts';
 import { connectPostgres } from '../db/postgres.ts';
 import { silentLogger } from '../log.ts';
@@ -24,7 +24,7 @@ const copy = (runner: string, over: Partial<Admission> = {}): Admission => ({ ru
 
 describe('the line of turns', () => {
   test('lets in the person running the fewest turns first, then the longest wait, and holds a person to their number of turns', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const bob = await person(ctx, 'bob');
     const a1 = await waiting(ctx, ada, 40);
@@ -46,7 +46,7 @@ describe('the line of turns', () => {
   });
 
   test('a person at the keyboard goes ahead of a scheduled prompt, however long that has waited', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const bob = await person(ctx, 'bob');
     const nightly = await waiting(ctx, ada, 600, true);
@@ -61,7 +61,7 @@ describe('the line of turns', () => {
   });
 
   test("a session warm on one copy is that copy's to let in, with or without a free slot, until its lease runs out", async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const c = await waiting(ctx, ada, 5);
     expect(await claimTurn(ctx.db, copy('a'))).toBe(c);
@@ -85,7 +85,7 @@ describe('the line of turns', () => {
   });
 
   test('a turn whose copy died is counted while nobody runs it, and is let in ahead of everything that waits', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const bob = await person(ctx, 'bob');
     const left = await waiting(ctx, ada, 5);
@@ -105,7 +105,7 @@ describe('the line of turns', () => {
   });
 
   test('two copies asking at once never let in one turn more than a person may run', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const ids = await Promise.all([1, 2, 3, 4].map((s) => waiting(ctx, ada, s)));
     const got = await Promise.all(['a', 'b', 'c', 'd'].map((r) => claimTurn(ctx.db, copy(r))));
@@ -117,7 +117,7 @@ describe('the line of turns', () => {
   });
 
   test('a message that waits for a slot is told once, and why; one behind its own running turn is told nothing', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ada = await person(ctx, 'ada');
     const bob = await person(ctx, 'bob');
     const running = await waiting(ctx, ada, 30);
@@ -148,7 +148,7 @@ const url = process.env['VANTAGE_TEST_DATABASE_URL'];
 
 describe.if(Boolean(url))('the line on a real Postgres', () => {
   test('copies on many connections, all asking at once, keep the order and the number of turns a person may run', async () => {
-    const base = await testContext();
+    const { ctx: base } = await bare();
     const db = connectPostgres(url!, silentLogger, { max: 16 });
     await db.exec('drop schema public cascade; create schema public;');
     await migrate(db, silentLogger);
@@ -172,7 +172,7 @@ describe.if(Boolean(url))('the line on a real Postgres', () => {
   });
 
   test('a turn moves from one copy to the next: what it spent is kept, the copy that lost it writes nothing, and it ends once', async () => {
-    const base = await testContext();
+    const { ctx: base } = await bare();
     const db = connectPostgres(url!, silentLogger, { max: 4 });
     await db.exec('drop schema public cascade; create schema public;');
     await migrate(db, silentLogger);

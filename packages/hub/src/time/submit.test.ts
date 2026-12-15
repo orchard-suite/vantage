@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hmacVerify, sha256 } from '../crypto.ts';
@@ -79,7 +79,7 @@ describe('submitting a week', () => {
       },
       { preconnect: () => undefined },
     );
-    t = await testApp({ fetch: fetchImpl });
+    t = await bare({ fetch: fetchImpl });
     const root = await t.bearer('root', { admin: true });
     admin = await agent(t, root.headers);
     ada = await t.bearer('ada');

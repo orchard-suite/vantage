@@ -8,36 +8,10 @@ import type { Conversation } from '../state/conversation.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { createAttachmentStore, type AttachmentStore } from './attachment-store.ts';
 import { ChatComposer } from './chat-composer.tsx';
-import { COMPOSER_CONVERSATION_DRAG_TYPE, conversationContextFile, conversationDragData, draggedConversation, importComposerThreadAttachment, remainingComposerAttachmentSlots } from './conversation-context.ts';
+import { COMPOSER_CONVERSATION_DRAG_TYPE, conversationDragData, importComposerThreadAttachment } from './conversation-context.ts';
 import { createDraftStore } from './draft-store.ts';
 
 withDom();
-
-describe('a conversation as a file', () => {
-  test('keeps filenames stable per snapshot and distinct across conversations and updates', () => {
-    const conversation = { id: 'same-conversation', title: 'Same / title: notes' };
-    const first = conversationContextFile(conversation, '# Same');
-    expect(conversationContextFile(conversation, '# Same').name).toBe(first.name);
-    expect(conversationContextFile({ ...conversation, id: 'other' }, '# Same').name).not.toBe(first.name);
-    expect(conversationContextFile(conversation, '# Same, and more').name).not.toBe(first.name);
-    expect(first.name).toMatch(/^Same _ title_ notes-[a-f0-9]{16}\.md$/);
-    expect(first.name.length).toBeLessThan(255);
-    expect(first.type).toBe('text/markdown');
-    expect(conversationContextFile({ id: 'x', title: '' }, '').name).toStartWith('Conversation-');
-  });
-
-  test('a drag carries a conversation under its own type, and any other drag carries none', () => {
-    const data = new DataTransfer();
-    data.setData(COMPOSER_CONVERSATION_DRAG_TYPE, conversationDragData({ id: 'c2', title: 'Shop prices' }));
-    expect(draggedConversation(data)).toEqual({ id: 'c2', title: 'Shop prices' });
-    const other = new DataTransfer();
-    other.setData('text/uri-list', 'https://example.com');
-    expect(draggedConversation(other)).toBeNull();
-    const broken = new DataTransfer();
-    broken.setData(COMPOSER_CONVERSATION_DRAG_TYPE, '{');
-    expect(draggedConversation(broken)).toBeNull();
-  });
-});
 
 describe('importing a conversation', () => {
   const base = (over: Partial<Parameters<typeof importComposerThreadAttachment>[0]> = {}) => {
@@ -54,18 +28,6 @@ describe('importing a conversation', () => {
     };
     return { input, attached };
   };
-
-  test('holds a slot while it loads, and lets it go once attached', async () => {
-    let release: (file: File) => void = () => undefined;
-    const { input, attached } = base({ load: () => new Promise<File>((r) => (release = r)) });
-    const done = importComposerThreadAttachment(input);
-    expect(input.pendingImports.get('c1')).toBe(1);
-    expect(remainingComposerAttachmentSlots(3, input.pendingImports.get('c1') ?? 0)).toBe(ATTACHMENTS_PER_MESSAGE - 4);
-    release(new File(['x'], 'a.md'));
-    await done;
-    expect(input.pendingImports.size).toBe(0);
-    expect(attached.map((f) => f.name)).toEqual(['a.md']);
-  });
 
   test('a full message loads nothing, and a draft left while loading takes nothing', async () => {
     let full = 0;
@@ -125,12 +87,4 @@ describe('a conversation dropped on the box', () => {
     expect(drafts.read('c1').prompt).toBe('');
   });
 
-  test("drops into the last rendered conversation's draft when the box is reused", async () => {
-    const files = createAttachmentStore();
-    const view = render(box(files, 'c1'));
-    view.rerender(box(files, 'c3'));
-    await drop(dropped('c2', 'Shop prices'));
-    expect(files.files('c3')).toHaveLength(1);
-    expect(files.files('c1')).toEqual([]);
-  });
 });

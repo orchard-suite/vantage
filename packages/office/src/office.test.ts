@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { excelFixture, LABEL, wordFixture } from './fixtures.ts';
 import { wordText, writeWord } from './docx.ts';
@@ -16,8 +16,9 @@ function sameBut(a: Uint8Array, b: Uint8Array, changed: readonly string[]): void
   for (const path of Object.keys(x)) if (!changed.includes(path)) expect([path, y[path]]).toEqual([path, x[path]]);
 }
 
-describe('a Word file as text', () => {
-  test('reads as one line a paragraph, with its outline', () => {
+test('a Word document reads as lines, writes back the same file when unchanged, and a change touches only its own lines', () => {
+  // reads as one line a paragraph, with its outline
+  {
     const { text, outline } = wordText(wordFixture());
     expect(text.split('\n')).toEqual([
       '# Till 4.2 rollout',
@@ -36,14 +37,14 @@ describe('a Word file as text', () => {
       '',
     ]);
     expect(outline).toEqual({ headings: [{ level: 1, text: 'Till 4.2 rollout', line: 1 }, { level: 1, text: 'Steps', line: 3 }, { level: 2, text: 'Questions', line: 12 }], paragraphs: 11, tables: 1, pictures: 1, words: 41 });
-  });
-
-  test('written back unchanged is the very same file', () => {
+  }
+  // written back unchanged is the very same file
+  {
     const bytes = wordFixture();
     expect(writeWord(bytes, wordText(bytes).text)).toBe(bytes);
-  });
-
-  test('changes only the lines changed, keeps each paragraph’s settings, and keeps every other part, the label among them', () => {
+  }
+  // changes only the lines changed, keeps each paragraph’s settings, and keeps every other part, the label among them
+  {
     const bytes = wordFixture();
     const lines = wordText(bytes).text.split('\n');
     lines[1] = 'The shop moves every counter to Till 4.3 next month.';
@@ -64,9 +65,9 @@ describe('a Word file as text', () => {
     expect(xml).toContain('<wp:docPr id="1" name="Picture 1"/>');
     expect(xml).toContain('<w:pgSz w:w="12240" w:h="15840"/>');
     expect(xml).toContain('w14:paraId="1A2B3C0A"');
-  });
-
-  test('a new table row copies its neighbour, a table that loses every row goes, and breaks and tabs come back', () => {
+  }
+  // a new table row copies its neighbour, a table that loses every row goes, and breaks and tabs come back
+  {
     const bytes = wordFixture();
     const lines = wordText(bytes).text.split('\n');
     lines[6] = 'Lane\tLead<br>Third line';
@@ -78,9 +79,9 @@ describe('a Word file as text', () => {
     out = writeWord(out, gone.join('\n'));
     expect(wordText(out).outline.tables).toBe(0);
     expect(wordText(out).text).toBe(gone.join('\n'));
-  });
-
-  test('refuses what it cannot make, and says where to make it', () => {
+  }
+  // refuses what it cannot make, and says where to make it
+  {
     const bytes = wordFixture();
     const at = (i: number, line: string, add = false): string => {
       const lines = wordText(bytes).text.split('\n');
@@ -92,11 +93,22 @@ describe('a Word file as text', () => {
     expect(() => writeWord(bytes, at(8, 'A paragraph among rows', true))).toThrow('falls between two rows');
     expect(() => writeWord(bytes, at(1, '| A | B |'))).toThrow('tables are made and taken apart in Word');
     expect(() => writeWord(new Uint8Array([1, 2, 3]), '')).toThrow('not a Word file');
-  });
+  }
+  // pairs a run of dropped lines with the added run after it as changes
+  {
+    expect(lineEdits(['a', 'b', 'c', 'd'], ['a', 'x', 'y', 'z', 'd'])).toEqual([
+      { kind: 'keep', was: 0, line: 'a' },
+      { kind: 'change', was: 1, line: 'x' },
+      { kind: 'change', was: 2, line: 'y' },
+      { kind: 'add', line: 'z' },
+      { kind: 'keep', was: 3, line: 'd' },
+    ]);
+  }
 });
 
-describe('an Excel file as text', () => {
-  test('reads as one line a cell under each sheet, with its outline', () => {
+test('a workbook reads as cells, writes back the same file when unchanged, and a change keeps the look and the order Excel works formulas', () => {
+  // reads as one line a cell under each sheet, with its outline
+  {
     const { text, outline } = excelText(excelFixture());
     expect(text).toBe(
       ['## Sales', 'A1: Counter', 'B1: Sales', 'A2: Front', 'B2: 120.5', 'C2: =B2*2 → 241', 'A3: Back room', 'B3: 80', 'C3: =B3*2 → 160', 'C4: =(shared) → 0', 'A5: Total', 'B5: =SUM(B2:B3) → 200.5', 'C5: TRUE', '', '## Notes & Plans', "A1: '42", 'A2: Order paper rolls'].join('\n'),
@@ -105,14 +117,14 @@ describe('an Excel file as text', () => {
       { name: 'Sales', range: 'A1:C5', cells: 12, formulas: 4 },
       { name: 'Notes & Plans', range: 'A1:A2', cells: 2, formulas: 0 },
     ]);
-  });
-
-  test('written back unchanged is the very same file', () => {
+  }
+  // written back unchanged is the very same file
+  {
     const bytes = excelFixture();
     expect(writeExcel(bytes, excelText(bytes).text)).toBe(bytes);
-  });
-
-  test('changes cells in place with their look, adds new ones in their rows, and keeps the label', () => {
+  }
+  // changes cells in place with their look, adds new ones in their rows, and keeps the label
+  {
     const bytes = excelFixture();
     const text = excelText(bytes)
       .text.replace('B2: 120.5', 'B2: 130')
@@ -138,33 +150,22 @@ describe('an Excel file as text', () => {
     expect(part(out, 'xl/calcChain.xml')).toBeUndefined();
     expect(part(out, '[Content_Types].xml')).not.toContain('calcChain');
     expect(part(out, 'xl/_rels/workbook.xml.rels')).not.toContain('calcChain');
-  });
-
-  test('a value changed without formulas coming or going keeps the order Excel works them out in', () => {
+  }
+  // a value changed without formulas coming or going keeps the order Excel works them out in
+  {
     const bytes = excelFixture();
     const out = writeExcel(bytes, excelText(bytes).text.replace('B3: 80', 'B3: 90'));
     expect(part(out, 'xl/calcChain.xml')).toBe(part(bytes, 'xl/calcChain.xml'));
     expect(part(out, 'xl/worksheets/sheet2.xml')).toBe(part(bytes, 'xl/worksheets/sheet2.xml'));
-  });
-
-  test('refuses what it cannot make, and says where to make it', () => {
+  }
+  // refuses what it cannot make, and says where to make it
+  {
     const bytes = excelFixture();
     const text = excelText(bytes).text;
     expect(() => writeExcel(bytes, text.replace('## Sales', '## Takings'))).toThrow('in Excel');
     expect(() => writeExcel(bytes, `${text}\nA2: 1`)).toThrow('A2 is given twice');
     expect(() => writeExcel(bytes, `${text}\nnot a cell`)).toThrow('neither a sheet');
     expect(() => writeExcel(bytes, text.replace('B3: 80', 'D9: =(shared)'))).toThrow('written out in full');
-  });
+  }
 });
 
-describe('lines set against lines', () => {
-  test('pairs a run of dropped lines with the added run after it as changes', () => {
-    expect(lineEdits(['a', 'b', 'c', 'd'], ['a', 'x', 'y', 'z', 'd'])).toEqual([
-      { kind: 'keep', was: 0, line: 'a' },
-      { kind: 'change', was: 1, line: 'x' },
-      { kind: 'change', was: 2, line: 'y' },
-      { kind: 'add', line: 'z' },
-      { kind: 'keep', was: 3, line: 'd' },
-    ]);
-  });
-});

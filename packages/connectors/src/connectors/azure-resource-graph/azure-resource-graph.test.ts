@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mergeBatches } from '../../batch.ts';
 import type { FetchLike } from '../../connector.ts';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
@@ -23,8 +23,9 @@ function arg() {
 const tokens = { getToken: async () => 'arm-token' };
 const config = AzureResourceGraphConfigSchema.parse({ subscriptions: [SUB], pageSize: 4, subscriptionNames: { [SUB]: 'Shop Prod' } });
 
-describe('azure resource graph connector', () => {
-  test('posts the KQL per page with the bearer token and follows the skip token', async () => {
+test('Azure Resource Graph is read by KQL with the bearer token and skip token, into resources under their parents with derived relations', async () => {
+  // posts the KQL per page with the bearer token and follows the skip token
+  {
     const a = arg();
     const ctx = fixtureContext(config, a.fetch);
     const batches = await drain(createAzureResourceGraphConnector(tokens).discover(ctx));
@@ -39,9 +40,9 @@ describe('azure resource graph connector', () => {
     expect((a.calls[0]?.init?.headers as Record<string, string>).authorization).toBe('Bearer arm-token');
     expect(batches).toHaveLength(3);
     expect(ctx.log.records.filter((r) => r.message === 'azure resource graph page')).toHaveLength(2);
-  });
-
-  test('synthesizes subscription and resource group parents and maps resource facts', async () => {
+  }
+  // synthesizes subscription and resource group parents and maps resource facts
+  {
     const ctx = fixtureContext(config, arg().fetch);
     const all = mergeBatches(await drain(createAzureResourceGraphConnector(tokens).discover(ctx)), '2026-10-28T10:00:00Z');
     const byId = new Map(all.entities.map((e) => [e.id, e]));
@@ -54,9 +55,9 @@ describe('azure resource graph connector', () => {
     expect(byId.get(`${prefix}/resourcegroups/rg-web/providers/microsoft.web/serverfarms/plan-web`)?.facts?.sku).toEqual({ name: 'P1v3', tier: 'PremiumV3' });
     expect(app?.url).toBe(`https://portal.azure.com/#@/resource${prefix}/resourceGroups/rg-web/providers/Microsoft.Web/sites/app-shop`);
     expect(all.entities.filter((e) => e.type === 'microsoft.resources/subscriptions/resourcegroups')).toHaveLength(3);
-  });
-
-  test('derives relations from well-known properties and synthesizes subnets under their vnet', async () => {
+  }
+  // derives relations from well-known properties and synthesizes subnets under their vnet
+  {
     const ctx = fixtureContext(config, arg().fetch);
     const all = mergeBatches(await drain(createAzureResourceGraphConnector(tokens).discover(ctx)), '2026-10-28T10:00:00Z');
     const rel = (label: string) => all.relations.filter((r) => r.label === label).map((r) => `${r.from.slice(prefix.length)}>${r.to.slice(prefix.length)}`);
@@ -70,9 +71,9 @@ describe('azure resource graph connector', () => {
     const subnet = all.entities.find((e) => e.id.endsWith('/subnets/snet-apps'));
     expect(subnet).toMatchObject({ type: 'microsoft.network/virtualnetworks/subnets', name: 'snet-apps', parent: `${prefix}/resourcegroups/rg-net/providers/microsoft.network/virtualnetworks/vnet-hub` });
     expect(all.entities.filter((e) => e.type === 'microsoft.network/virtualnetworks/subnets')).toHaveLength(2);
-  });
-
-  test('referencesOf reads single and starred paths and skips self references', () => {
+  }
+  // referencesOf reads single and starred paths and skips self references
+  {
     const rels = referencesOf({
       id: '/subscriptions/s/resourceGroups/g/providers/Microsoft.Compute/virtualMachines/vm',
       name: 'vm',
@@ -85,5 +86,6 @@ describe('azure resource graph connector', () => {
       },
     });
     expect(rels.map((r) => `${r.label}:${r.to.split('/').pop()}`)).toEqual(['uses:nic1', 'uses:nic2', 'boots from:os']);
-  });
+  }
 });
+

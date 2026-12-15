@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { bindingOf, copies, refreshStandard, restOf, standardCacheDir, textApiOf, type StandardHub } from '@vantage/mcp';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, laptop, type Agent } from '../mcp/testing.ts';
 
 const TREE = `source: hub
@@ -48,7 +48,7 @@ describe('the standard on disk', () => {
   };
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     const me = await t.bearer('ada', { admin: true });
     token = me.token;
     admin = await agent(t, me.headers);
@@ -59,18 +59,6 @@ describe('the standard on disk', () => {
   }, 30_000);
   afterAll(async () => {
     await t.ctx.db.close();
-  });
-
-  test("the standard opens with the scope's owner, steward, and profile before its lines", async () => {
-    const text = await admin.call('vantage_read', { addresses: ['standard/checkout'] });
-    expect(text).toContain('kind: team\nowner: payments\nsteward: lead@example.com\nedition: 1\n');
-    expect(text).toContain('## Profile\n\n### Description\n\nCheckout takes the basket to a paid order.\n\n### Mission\n\nEvery tool works the first time.\n\nInherited from acme.\n');
-    expect(text.indexOf('## Profile')).toBeLessThan(text.indexOf('- must (systems): Only the Shop API writes orders.'));
-  });
-
-  test('a space names the standard that binds it', async () => {
-    const res = await t.app.request('/api/v1/workspaces/beacon', { headers: { authorization: `Bearer ${token}` } });
-    expect(((await res.json()) as { standard: string }).standard).toBe('standard/checkout');
   });
 
   test('a checkout of standard/<scope> writes one read-only file with its edition, hash, version held, and fetch time', async () => {

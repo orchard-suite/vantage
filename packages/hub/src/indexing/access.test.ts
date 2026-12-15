@@ -1,7 +1,7 @@
 /** Access lists in the search index (VAN-3084): nobody is granted an item Vantage would not show them, for each workspace kind and audience, and members groups keep in step. */
 import { describe, expect, test } from 'bun:test';
 import { fixtureIndexTarget, type AccessEntry, type IndexedItem } from '@vantage/publish';
-import { testApp, testUser } from '../testing.ts';
+import { testUser, world } from '../testing.ts';
 import { accessibleWorkspaces, memberWorkspaces } from '../authz.ts';
 import { ensureUser } from '../auth/identity.ts';
 import { runIndex } from './feed.ts';
@@ -11,15 +11,23 @@ const ENGINEERS = '6f1c2a40-8b7d-4e3a-9c15-2d4e8f0a7b31';
 
 const NOTES = (name: string) => ({ name, yaml: `title: ${name}\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n`, pages: { 'pages/notes.md': `# ${name}\n\nWhat we know.\n` } });
 
+const org = world(
+  async (t) => {
+    const ada = await t.bearer('ada');
+    // Engineers arrives by object id; Designers by display name, as a claim with cloud display names carries it.
+    const ben = await t.bearer('ben', { groups: [ENGINEERS, 'Designers'] });
+    const cy = await t.bearer('cy', { groups: [ENGINEERS, 'Designers'] });
+    const dee = await t.bearer('dee');
+    return { ada, ben, cy, dee };
+  },
+  { env: { INDEX_TARGET: 'fixture' } },
+);
+
 async function seeded() {
   const index = fixtureIndexTarget();
-  const t = await testApp({ env: { INDEX_TARGET: 'fixture' }, indexTargets: [index] });
-  const ada = await t.bearer('ada');
-  // Engineers arrives by object id; Designers by display name, as a claim with cloud display names carries it.
-  const ben = await t.bearer('ben', { groups: [ENGINEERS, 'Designers'] });
-  const cy = await t.bearer('cy', { groups: [ENGINEERS, 'Designers'] });
-  const dee = await t.bearer('dee');
-  const people = { ada, ben, cy, dee };
+  const t = await org({ indexTargets: [index] });
+  const people = t.made;
+  const { ada } = people;
   const orgId = ada.principal.orgId;
   const wsId = async (slug: string) => (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [slug]))[0]!.id;
   const team = async (who: typeof ada, name: string) => {
@@ -93,7 +101,7 @@ describe('access lists in the index (VAN-3084)', () => {
     expect(s.index.groups.get(studio.id)).toEqual(new Set(['oid-ben', 'oid-cy']));
   });
 
-  test('a member added or taken away reaches the members group without pushing the items again', async () => {
+  test('a member added, taken away, or disabled reaches the members group without pushing the items again', async () => {
     const s = await seeded();
     const { ada, dee } = s.people;
     const shop = await s.team(ada, 'Shop');
@@ -116,6 +124,10 @@ describe('access lists in the index (VAN-3084)', () => {
     await testUser(s.t.ctx, 'cy', { groups: [] });
     await s.push();
     expect(s.index.groups.get(shop.id)!.has('oid-cy')).toBe(false);
+    // A disabled person leaves every list.
+    await s.t.ctx.db.query('update users set disabled_at = now() where id = $1', [s.people.ben.principal.userId]);
+    await s.push();
+    expect(s.index.groups.get(shop.id)!.has('oid-ben')).toBe(false);
   });
 
   test('when the access list itself changes, every item in the space is pushed again with it', async () => {
@@ -141,17 +153,6 @@ describe('access lists in the index (VAN-3084)', () => {
     await s.push();
     expect(s.index.groups.get(shop.id)).toEqual(new Set(['oid-ada', 'oid-pat']));
     expect(s.page(mine).acl).toEqual([{ kind: 'person', objectId: 'oid-pat' }]);
-  });
-
-  test('a disabled person leaves every list', async () => {
-    const s = await seeded();
-    const shop = await s.team(s.people.ada, 'Shop');
-    await s.grant(s.people.ada, shop.slug, 'user', s.people.dee.principal.userId);
-    await s.push();
-    expect(s.index.groups.get(shop.id)!.has('oid-dee')).toBe(true);
-    await s.t.ctx.db.query('update users set disabled_at = now() where id = $1', [s.people.dee.principal.userId]);
-    await s.push();
-    expect(s.index.groups.get(shop.id)!.has('oid-dee')).toBe(false);
   });
 
   test('a members group the index refuses stays queued, and its items wait with it', async () => {

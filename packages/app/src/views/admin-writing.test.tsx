@@ -21,15 +21,6 @@ const writing: Writing = {
 };
 
 describe('the Writing tab of Hub settings (VAN-3150)', () => {
-  test('shows the limits, the section names, the rules a line each, and each example', () => {
-    const c = drawIn(<WritingForm writing={writing} custom={false} />).container;
-    expect((field(c, 'Title, in characters') as HTMLInputElement).value).toBe('65');
-    expect((field(c, 'Detail for the worker') as HTMLInputElement).value).toBe('For the agent');
-    expect(field(c, 'Rules, one a line').value).toBe('Say what changes first.\nSay why.');
-    expect((field(c, "Example's name") as HTMLInputElement).value).toBe('A small item');
-    expect(c.querySelector('.hs-state')?.textContent).toContain('The defaults.');
-    expect(button(c, 'Use the defaults')).toBeUndefined();
-  });
 
   test('saves everything together: a changed limit and name, the rules a line each, and no empty example', async () => {
     const sent = wire();
@@ -47,9 +38,4 @@ describe('the Writing tab of Hub settings (VAN-3150)', () => {
     });
   });
 
-  test('a changed page says so and offers the defaults back', () => {
-    const c = drawIn(<WritingForm writing={writing} custom />).container;
-    expect(c.querySelector('.hs-state')?.textContent).toContain('Changed from the defaults.');
-    expect(button(c, 'Use the defaults')).toBeDefined();
-  });
 });

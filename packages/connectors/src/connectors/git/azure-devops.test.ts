@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { azureDevopsHost, gitConnector, GitConfigSchema } from './git.ts';
@@ -23,8 +23,9 @@ function api(extra: Parameters<typeof fixtureFetch>[1] = []) {
   ]);
 }
 
-describe('git connector on Azure DevOps (VAN-3098)', () => {
-  test('reads a repository with its token as basic auth, oldest first, with authors, files, the counted default branch, and the full message of a cut one', async () => {
+test('Azure DevOps is read with its token, oldest first, counting only the default branch, and a named commit is checked on its branch', async () => {
+  // reads a repository with its token as basic auth, oldest first, with authors, files, the counted default branch, and the full message of a cut one
+  {
     const f = api();
     const config = GitConfigSchema.parse({ forge: 'azure-devops', url: base, token: 'ADO_TOKEN', repositories: ['platform/relay'] });
     const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { ADO_TOKEN: 'pat-test' })));
@@ -42,9 +43,9 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
     expect(f.calls.filter((c) => c.url.includes('/pullrequestquery')).map((c) => [c.method, JSON.parse(c.body!).queries.map((q: { type: string }) => q.type)])).toContainEqual(['POST', ['lastMergeCommit', 'commit']]);
     // The listed message of c3 is cut, so its own commit is read; the others come from the list.
     expect(f.calls.filter((c) => /commits\/[0-9a-f]{40}\?/.test(c.url)).map((c) => c.url.slice(repo.length))).toEqual([`/commits/${c3}?api-version=7.1`]);
-  });
-
-  test('a named branch that is not the default is read but not counted', async () => {
+  }
+  // a named branch that is not the default is read but not counted
+  {
     const config = GitConfigSchema.parse({ forge: 'azure-devops', url: base, repositories: ['platform/relay'], branch: 'release', releases: false });
     const f = fixtureFetch(dir, [
       { match: '/pullrequestquery', json: { results: [{}, {}] } },
@@ -55,9 +56,9 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
     const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(batch!.changes![0]!.counted).toBeUndefined();
     expect(f.calls.every((c) => c.headers.authorization === undefined)).toBe(true);
-  });
-
-  test('a named commit is checked on the branch by its common commit, and its build is read for release-damnit verify', async () => {
+  }
+  // a named commit is checked on the branch by its common commit, and its build is read for release-damnit verify
+  {
     const config = GitConfigSchema.parse({ forge: 'azure-devops', url: base, token: 'T', repositories: ['platform/relay'], check: [`dev.azure.com/acme/platform/relay@${c3}`, `dev.azure.com/acme/platform/relay@${a1}`], verify: [`dev.azure.com/acme/platform/relay@${c3}`] });
     const f = api([
       { match: `diffs/commits?baseVersion=${c3}&baseVersionType=commit&targetVersion=main&targetVersionType=branch`, json: { commonCommit: c3, aheadCount: 0, behindCount: 2 } },
@@ -74,13 +75,14 @@ describe('git connector on Azure DevOps (VAN-3098)', () => {
     expect(checked[1]).toEqual({ sha: a1, refused: `commit ${a1.slice(0, 8)} is not on main, the branch dev.azure.com/acme/platform/relay lands on` });
     // The release job's log is read first.
     expect(f.calls.filter((c) => c.url.includes('/logs/')).map((c) => c.url.replace(/^.*\/logs\//, ''))).toEqual(['7?api-version=7.1']);
-  });
-
-  test('an Azure DevOps connector names its organization, and signs in with a token only', () => {
+  }
+  // an Azure DevOps connector names its organization, and signs in with a token only
+  {
     expect(GitConfigSchema.safeParse({ forge: 'azure-devops', repositories: ['platform/relay'] }).success).toBe(false);
     expect(GitConfigSchema.safeParse({ forge: 'azure-devops', url: base, app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['platform/relay'] }).success).toBe(false);
     expect(GitConfigSchema.safeParse({ forge: 'azure-devops', url: base, repositories: ['platform/team/relay'] }).success).toBe(false);
     expect(azureDevopsHost('https://dev.azure.com/acme/')).toBe('dev.azure.com/acme');
     expect(azureDevopsHost('https://tfs.example.com/tfs/DefaultCollection')).toBe('tfs.example.com/tfs/DefaultCollection');
-  });
+  }
 });
+

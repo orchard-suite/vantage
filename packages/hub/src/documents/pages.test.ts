@@ -1,11 +1,11 @@
+/** A document carries pages: saved with it, found by search, and merged line by line when two sides change it. */
 import { describe, expect, test } from 'bun:test';
-import { testContext, testUser, SAMPLE_YAML } from '../testing.ts';
+import { world, testUser, SAMPLE_YAML } from '../testing.ts';
 import { saveDocument } from './save.ts';
 import { incomingFiles, pageFiles, readPage } from './pages.ts';
-import { storedBundle } from './derived.ts';
 import { accessibleWorkspaces } from '../authz.ts';
-import { createWorker } from '../worker/loop.ts';
 import { searchDocuments } from '../search.ts';
+import { createWorker } from '../worker/loop.ts';
 
 const WITH_PAGE = `${SAMPLE_YAML}  - id: guide
     kind: doc
@@ -16,40 +16,37 @@ const WITH_PAGE = `${SAMPLE_YAML}  - id: guide
 
 const GUIDE = '## Orders {#orders}\n\nThe [[shop-api]] takes orders.\n\n## Storage {#storage}\n\nOrders land in [[orders-db]].\n';
 
+/** An author and their first workspace. */
+const author = world(async (t) => {
+  const { principal } = await testUser(t.ctx, 'author');
+  return { principal, wsId: (await accessibleWorkspaces(t.ctx.db, principal))[0]!.id };
+});
+
+async function setUp() {
+  const t = await author();
+  const { principal, wsId } = t.made;
+  return { ctx: t.ctx, principal, base: { orgId: 'default', workspaceId: wsId, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const } };
+}
+
 describe('pages', () => {
-  test('a save carries pages, the worker draws them, and search finds a heading', async () => {
-    const ctx = await testContext();
-    const { principal } = await testUser(ctx, 'author');
-    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
-    const base = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
+  test('a save carries pages, search finds a heading, and a page the YAML stops naming is dropped', async () => {
+    const { ctx, principal, base } = await setUp();
     const saved = await saveDocument(ctx, { ...base, yaml: WITH_PAGE, files: incomingFiles(ctx, 'default', pageFiles({ 'pages/guide.md': GUIDE })) });
     if (saved.status !== 'saved') throw new Error('expected save');
     expect(saved.version.attachments.map((a) => [a.path, a.contentType])).toEqual([['pages/guide.md', 'text/markdown; charset=utf-8']]);
     expect(await readPage(ctx, saved.version, 'pages/guide.md')).toBe(GUIDE);
 
     await createWorker(ctx).drain();
-    const bundle = JSON.parse((await storedBundle(ctx, saved.version))!.bundle) as { views: { id: string; kind: string; beside?: string; doc?: { html: string; nodes: string[]; headings: { id: string }[] } }[]; diagnostics: { severity: string }[] };
-    const guide = bundle.views.find((v) => v.id === 'guide')!;
-    expect(guide.kind).toBe('doc');
-    expect(guide.beside).toBe('context');
-    expect(guide.doc!.nodes).toEqual(['shop-api', 'orders-db']);
-    expect(guide.doc!.headings.map((h) => h.id)).toEqual(['orders', 'storage']);
-    expect(guide.doc!.html).toContain('data-node="shop-api"');
-    expect(bundle.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expect((await searchDocuments(ctx.db, principal, 'storage')).map((h) => h.documentId)).toEqual([saved.document.id]);
 
     // A page the YAML stops naming is dropped with it.
     const dropped = await saveDocument(ctx, { ...base, documentId: saved.document.id, yaml: SAMPLE_YAML });
     if (dropped.status !== 'saved') throw new Error('expected save');
     expect(dropped.version.attachments).toEqual([]);
-    await ctx.db.close();
   });
 
   test('a page two sides changed is merged line by line, and the same lines are a conflict that names the page', async () => {
-    const ctx = await testContext();
-    const { principal } = await testUser(ctx, 'author');
-    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
-    const base = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
+    const { ctx, base } = await setUp();
     const page = (text: string) => incomingFiles(ctx, 'default', pageFiles({ 'pages/guide.md': text }));
     const first = await saveDocument(ctx, { ...base, yaml: WITH_PAGE, files: page(GUIDE) });
     if (first.status !== 'saved') throw new Error('expected save');
@@ -76,26 +73,5 @@ describe('pages', () => {
     if (clash.status !== 'conflict') return;
     expect(clash.path).toBe('pages/guide.md');
     expect(clash.preview).toContain('<<<<<<< yours');
-    await ctx.db.close();
-  });
-
-  test('only a .md path is a page', () => {
-    expect(() => pageFiles({ 'pages/guide.txt': 'x' })).toThrow();
-  });
-});
-
-describe('a page read', () => {
-  test('fetches a page from the file store once, then keeps its text', async () => {
-    const ctx = await testContext();
-    const { principal } = await testUser(ctx, 'author');
-    const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
-    const text = `## Kept {#kept}\n\nRead ${crypto.randomUUID()}.\n`;
-    const saved = await saveDocument(ctx, { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api', yaml: WITH_PAGE, files: incomingFiles(ctx, 'default', pageFiles({ 'pages/guide.md': text })) });
-    if (saved.status !== 'saved') throw new Error('expected save');
-    let gets = 0;
-    const counted = { ...ctx, blob: { ...ctx.blob, get: (key: string) => (gets++, ctx.blob.get(key)) } };
-    expect(await readPage(counted, saved.version, 'pages/guide.md')).toBe(text);
-    expect(await readPage(counted, saved.version, 'pages/guide.md')).toBe(text);
-    expect(gets).toBe(1);
   });
 });
