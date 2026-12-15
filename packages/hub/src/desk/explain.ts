@@ -4,7 +4,9 @@
  * item, and what each answer does. It moves nothing, answers nothing, and
  * leaves the question open. When a run is working the item, its own agent
  * writes the explanation: the hub tells it so, and it hears on its next
- * beat. Otherwise Sprout does: the press waits in `card_explains`, and a
+ * beat. A run of the reader's own in Sprout hears it as a message, which
+ * reaches a turn under way as a steer (ORC-0077 point 12). Otherwise
+ * Sprout does: the press waits in `card_explains`, and a
  * copy that runs Sprout writes it in one call, with the card's own facts
  * and the cold reader's instructions, on the credential Sprout runs on.
  * Each press is an event that names who wrote the card, and a miss of
@@ -19,6 +21,9 @@ import { HttpError } from '../http.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
+import { advance } from '../sprout/hosted.ts';
+import { runOnItem } from '../sprout/item-start.ts';
+import { enqueue } from '../sprout/store.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { findItem, type Found } from '../tracking/access.ts';
@@ -77,6 +82,10 @@ async function workingRun(ctx: AppContext, s: ItemState): Promise<string | undef
 const tellRun = (key: string, header: string): string =>
   `Your person pressed Explain on the card "${header}" of ${key}: they could not act on it as it reads. Write the explanation now, and keep waiting for their answer: {"item": "${key}", "ask": "<the explanation>", "explain": true}. Say what this is, what happened since they last acted on ${key}, and what each answer does, for a person back from a month away who saw none of the work. Small words, short sentences, no inside words.`;
 
+/** What the person's own run in Sprout is sent, in their words: a message, so it reaches a turn under way as a steer. */
+const askRun = (key: string, header: string): string =>
+  `I pressed Explain on the card "${header}" of ${key}: I cannot act on it as it reads. Write the explanation on the card now, and keep waiting for my answer: {"item": "${key}", "ask": "<the explanation>", "explain": true}. Say what this is, what happened since I last acted on ${key}, and what each answer does, for a person back from a month away who saw none of the work. Small words, short sentences, no inside words.`;
+
 /** What whoever explains is asked to do, beside the cold reader's instructions. */
 export const EXPLAIN_JOB = `## Your job now
 
@@ -94,7 +103,9 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
   const f = await findItem(ctx, p, ref);
   const on = await cardOn(ctx, p, f, cardId);
   if (!on) throw new HttpError(409, `${f.item.key} no longer shows this card. Read it again.`);
-  const run = await workingRun(ctx, f.item);
+  const claimed = await workingRun(ctx, f.item);
+  const conversation = claimed ? undefined : await runOnItem(ctx, p, f);
+  const run = claimed ?? (conversation ? `conversation:${conversation.id}` : undefined);
   if (!run) {
     if (!sproutConfigured(ctx.config)) throw new HttpError(404, 'this hub has no Sprout to explain with; use Something else to ask a person');
     const refused = refusal(await allowance(ctx.db, ctx.config, p.orgId, p.userId));
@@ -107,9 +118,13 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
     if (!s) return;
     const named = (x: ItemState) => namedBy(def, x, members);
     s = await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'explain-asked', asked: cardId, writer: on.writer, to: run ?? SPROUT }, actor: actorOf(p), key: undefined, answer: `${s.key}: asked to explain its card`, named });
-    if (run) await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'noted', text: tellRun(s.key, on.card.header), to: run }, actor: HUB, key: undefined, answer: `${s.key}: told its agent to explain`, named });
-    else await tx.query('insert into card_explains (id, org_id, item_id, card, user_id) values ($1, $2, $3, $4, $5)', [`explain_${randomId()}`, p.orgId, s.id, cardId, p.userId]);
+    if (claimed) await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'noted', text: tellRun(s.key, on.card.header), to: claimed }, actor: HUB, key: undefined, answer: `${s.key}: told its agent to explain`, named });
+    else if (!conversation) await tx.query('insert into card_explains (id, org_id, item_id, card, user_id) values ($1, $2, $3, $4, $5)', [`explain_${randomId()}`, p.orgId, s.id, cardId, p.userId]);
   });
+  if (conversation) {
+    await enqueue(ctx.db, conversation.id, askRun(f.item.key, on.card.header));
+    if (conversation.host !== null) await advance(ctx, conversation.id);
+  }
   await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'explain', writer: on.writer, itemId: f.item.id, card: cardId });
   return { writing: run ? 'agent' : 'sprout' };
 }

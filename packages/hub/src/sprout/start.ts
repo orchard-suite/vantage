@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
 import { aboutOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import type { AboutRef } from './contract.ts';
+import { advance } from './hosted.ts';
 import { heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
@@ -62,7 +63,11 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const step = open.about !== undefined && 'item' in open.about && open.about.step === true;
   // A run on an item acts from go (ORC-0077 point 11): its first message is its item, and the hub sends it.
   const run = open.about !== undefined && 'item' in open.about && open.about.start === true;
-  if (about && (step || run)) await enqueue(ctx.db, row.id, step ? STEP_OPENED : RUN_STARTED, { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
+  if (about && (step || run)) {
+    await enqueue(ctx.db, row.id, step ? STEP_OPENED : RUN_STARTED, { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
+    // The hub's engine wakes on the message; a host hears it now, never on the next thing it says.
+    if (host !== undefined) await advance(ctx, row.id);
+  }
   const from = run ? 'start' : open.host !== undefined && open.host !== SHARED_HOST ? 'host' : host !== undefined ? 'shared' : !open.about ? 'new' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(host !== undefined ? { host } : {}), ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });

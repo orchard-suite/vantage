@@ -34,6 +34,9 @@ interface Open {
   readonly log: EventFrame[];
   /** Ends the turn under way as stopped; none while no turn runs. */
   halt?: (() => void) | undefined;
+  /** The turn under way, and how a steer reaches it; none while no turn runs. */
+  turn?: string | undefined;
+  steer?: ((message: string, words: string) => void) | undefined;
   /** Whether the conversation is open still: work left running wakes no agent once it is not. */
   live: boolean;
   /** The turns it took: one sent again begins nothing. */
@@ -92,9 +95,12 @@ export class ReferenceHost {
       const started = Date.now();
       // The turn's own flag: a step that wakes after its turn ended does nothing, whatever turn runs by then.
       let live = true;
+      // A steer waits for the agent's next step, as a real agent reads one between its steps.
+      let steered: { readonly message: string; readonly words: string } | undefined;
       const end = (outcome: 'done' | 'stopped'): void => {
         live = false;
-        at.halt = undefined;
+        at.halt = at.turn = at.steer = undefined;
+        if (steered) emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: false });
         emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started });
       };
       const say = (words: string): void => {
@@ -102,12 +108,21 @@ export class ReferenceHost {
         emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: words.slice(0, half) });
         if (words.length > half) emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: words.slice(half) });
       };
-      const script = scripted(c.words, this.o.flaw === 'forgets-what-was-said' ? [] : at.kept.said);
+      let script = scripted(c.words, this.o.flaw === 'forgets-what-was-said' ? [] : at.kept.said);
       at.kept.said.push(c.words);
       at.halt = () => end('stopped');
+      at.turn = c.turn;
+      at.steer = (message, words) => (steered = { message, words });
       emit(c.conversation, at, { kind: 'turn.started', turn: c.turn, message: c.message, model: 'scripted' });
       const step = (next: number): void => {
         if (!live) return;
+        if (steered) {
+          // The agent reads the steer as its instruction now, and the turn goes on with it.
+          emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: true });
+          script = scripted(steered.words, at.kept.said);
+          at.kept.said.push(steered.words);
+          steered = undefined;
+        }
         if ('say' in script) {
           say(script.say);
           return end('done');
@@ -155,6 +170,14 @@ export class ReferenceHost {
         at.took.add(c.turn);
         out({ re: c.id, ok: true });
         return run(c, at);
+      }
+      if (c.do === 'steer') {
+        if (cannot('steer')) return no(c.id, 'steer');
+        if (at.took.has(c.message)) return out({ re: c.id, ok: true });
+        if (!at.steer || at.turn !== c.turn) return refuse(c.id, 'no-turn', 'That turn is not running.');
+        at.took.add(c.message);
+        at.steer(c.message, c.words);
+        return out({ re: c.id, ok: true });
       }
       if (c.do === 'interrupt') {
         if (cannot('interrupt')) return no(c.id, 'interrupt');

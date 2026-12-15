@@ -288,13 +288,19 @@ export function StartMenu({ api, start, from = dock }: { readonly api: string; r
   const others = start.picks.filter((x) => x !== start.default && !(x.host === start.default?.host && x.template === start.default?.template));
   return (
     <>
+      {start.runs?.map((r) => (
+        <button key={r.id} type="button" className="btn sm" title={`Open it in Sprout: ${r.state === 'working' ? 'it works now, and you can talk to it as it does' : 'its words so far'}`} onClick={() => from.open(r.id)}>
+          <Icon name="chat" size={14} />
+          {`${r.state === 'working' ? 'Join' : 'Open'} ${r.title || 'the conversation'}`}
+        </button>
+      ))}
       {start.default ? (
         <button type="button" className="btn sm" disabled={busy} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
           <Icon name="play" size={14} />
           {`Start on ${start.default.title}`}
         </button>
       ) : null}
-      {others.length || !start.default ? (
+      {others.length || (!start.default && (start.picks.length || start.says)) ? (
         <details className="item-more item-hand item-start">
           <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start'}</summary>
           <div className="menu" role="menu">

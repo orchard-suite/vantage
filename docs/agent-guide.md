@@ -4832,7 +4832,8 @@ note you may change has Edit or retract under it.
   has three ways out: Answer, Explain, and Something else, which opens a
   conversation and leaves the question open. When your person presses
   Explain on a card you wrote while you work its item, the hub tells you
-  on your next beat. Send the explanation, 1200 characters at most:
+  on your next beat; in a Sprout conversation that runs the item for
+  them, it comes as their message, mid turn. Send the explanation, 1200 characters at most:
   what this is, what happened since they last acted on the item, and
   what each answer does, for a person back from a month away. It shows
   on the card, the question stays open, and you keep waiting for the
