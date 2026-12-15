@@ -4287,6 +4287,12 @@ Small words, short sentences, one fact per sentence.
   block. A link has a name, `[Run 12](https://...)`, never a bare address.
 - **No evidence in the prose.** Commits, runs, and test names go in
   `proof`; a long account is a file on the item.
+- **No inside words.** A person never reads the hub's own words: triage,
+  initiative, claimed, delegated, horizon. Say what they mean: sort, goal,
+  taken, handed to an agent, when it is planned. The organization keeps
+  the list (`guide#writing-an-item`), and a title, a body, or a question
+  that uses one comes back with the words to say. The same holds for
+  what you say to a person in a reply.
 
 The hub refuses a title, a run note, or a question past its limit, and a
 question with a bare address, and names this topic. A refusal for text
@@ -4382,6 +4388,19 @@ title: <what is true when it is done, in the reader's words>
 - Keep file paths, commands, settings, and the records the work follows in the last section. Give only what the worker cannot find alone.
 - One item, one change. Split work that does two things.
 - Leave out a section with nothing to say. A small item can be three lines.
+
+**The hub's own words.** A person never reads these; say the everyday words.
+
+- triage: sort
+- triaging: being sorted
+- initiative: goal
+- claimed: taken
+- claim it: take it
+- delegated: handed to an agent
+- delegate: hand to an agent
+- horizon: when it is planned
+- its kind: its type of work
+- its owner: who answers for it
 
 **The limits.** A write past one comes back with what reads hard; the hub never refuses it for this.
 

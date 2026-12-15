@@ -6,7 +6,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from '../tracking/access.ts';
 import { bodyOf } from '../tracking/read.ts';
-import { lintItem, lintLine } from './lint.ts';
+import { insideLine, insideWords, lintItem, lintLine } from './lint.ts';
 import { writingSetting } from './settings.ts';
 
 export async function readsHard(ctx: AppContext, p: Principal, key: string, input: { readonly title?: string | undefined; readonly body?: string | undefined; readonly edits?: readonly unknown[] | undefined }): Promise<string> {
@@ -15,4 +15,10 @@ export async function readsHard(ctx: AppContext, p: Principal, key: string, inpu
   if (!w.warn) return '';
   const body = input.edits ? await bodyOf(ctx, (await findItem(ctx, p, key)).item) : input.body;
   return lintLine(lintItem(w, { title: input.title, body }));
+}
+
+/** The words an agent's question hears when a person would read the hub's inside words in it. */
+export async function asksHard(ctx: AppContext, p: Principal, parts: readonly (string | undefined)[]): Promise<string> {
+  const w = await writingSetting(ctx.db, p.orgId);
+  return w.warn ? insideLine(insideWords(w, parts.filter(Boolean).join('\n'))) : '';
 }

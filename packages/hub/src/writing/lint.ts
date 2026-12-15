@@ -38,6 +38,14 @@ function bareKeys(text: string): string[] {
   return [...new Set([...plain.matchAll(BARE_KEY)].map((m) => m[1]!).filter((k) => !NOT_KEYS.test(k)))];
 }
 
+/** The hub's inside words a text holds, each with the everyday words for it, in the order the rules list them: code and a link's address do not count. */
+export function insideWords(w: Pick<Writing, 'plain'>, text: string): string[] {
+  const plain = text.replace(/`[^`\n]+`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').toLowerCase();
+  return Object.entries(w.plain)
+    .filter(([word]) => new RegExp(`(^|[^a-z0-9-])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9-])`).test(plain))
+    .map(([word, say]) => `"${word}" is the hub's word; say "${say}"`);
+}
+
 /**
  * The lines that read hard, each one thing to fix, at most `max`. A title
  * is checked when it is sent; a body when it is.
@@ -47,6 +55,7 @@ export function lintItem(w: Writing, item: { readonly title?: string | undefined
   const l = w.limits;
   if (item.title !== undefined && item.title.length > l.title) out.push(`the title is ${item.title.length} characters; keep it to ${l.title}, in the reader's words`);
   const body = item.body?.trim();
+  if (!body && item.title !== undefined) out.push(...insideWords(w, item.title).slice(0, 3));
   if (body) {
     const parts = sections(body);
     const agent = w.sections.agent.toLowerCase();
@@ -70,6 +79,7 @@ export function lintItem(w: Writing, item: { readonly title?: string | undefined
     // The checks nested under a line of Done when are the worker's, and so is the last section.
     const upTo = parts.findIndex((s) => s.name === agent);
     const above = (upTo < 0 ? parts : parts.slice(0, upTo)).flatMap((s) => s.lines.filter((x) => !/^\s{2,}[-*]\s/.test(x)));
+    out.push(...insideWords(w, `${item.title ?? ''}\n${above.join('\n')}`).slice(0, 3));
     const keys = bareKeys(above.join('\n'));
     if (keys.length) out.push(`${keys.slice(0, 3).join(', ')} ${keys.length === 1 ? 'is' : 'are'} named by key alone above ## ${w.sections.agent}; give each its title, as ${keys[0]} (its title), or say what it decided`);
   }
@@ -77,4 +87,7 @@ export function lintItem(w: Writing, item: { readonly title?: string | undefined
 }
 
 /** The words a write's answer adds when something reads hard, or nothing. */
+/** The words an agent's question to a person hears when it holds the hub's inside words, or nothing. */
+export const insideLine = (found: readonly string[]): string => (found.length ? `\nreads hard for a person (guide#writing-for-a-person): ${found.slice(0, 3).join('; ')}. Reword it in place with reword: true` : '');
+
 export const lintLine = (found: readonly string[]): string => (found.length ? `\nreads hard for a person (guide#writing-an-item): ${found.map((f, i) => `${i + 1}) ${f}`).join('; ')}` : '');

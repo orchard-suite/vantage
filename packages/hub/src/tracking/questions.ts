@@ -23,6 +23,7 @@ import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
 import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
+import { asksHard } from '../writing/on-write.ts';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
 
 /** The most answers a question offers, and the longest one. */
@@ -289,7 +290,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   // Whoever may work the item may ask on it; the triage agent asks on what waits on it (VAN-3134).
   if (!f.caller.job) requireWorker(f, members);
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; ask on the work that goes on, or reopen it first`);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const a = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     if (shape?.reword !== undefined) {
       const reword = shape.reword;
@@ -303,6 +304,8 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
     const data = askedEvent(p, named, to, asked);
     return { events: [{ id: s.id, data }], line: `${s.key} asks a person${asked.choices ? `: ${asked.choices.map((c) => c.label).join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  // A person reads the question, so an agent hears the hub's inside words it used (VAN-3187 point 3).
+  return isAgent(p) && a.status === 'done' ? { ...a, line: `${a.line}${await asksHard(ctx, p, [q, shape?.header, shape?.why, ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])])}` } : a;
 }
 
 /** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380). It asks whoever a question on the item asks. Answers the state after, or the state before when it asks nobody. */
