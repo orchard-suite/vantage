@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.101.0](https://github.com/orchard-suite/vantage/compare/v6.100.2...v6.101.0) (2026-12-15)
+
+### Features
+
+* **vantage:** fill made-up data in bulk ([15a8196](https://github.com/orchard-suite/vantage/commit/15a8196a7a6ce278ccf56822a73ca0fe29e96635))
+
 ## [6.100.2](https://github.com/orchard-suite/vantage/compare/v6.100.1...v6.100.2) (2026-12-15)
 
 ### Bug Fixes
