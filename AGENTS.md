@@ -150,9 +150,12 @@ better: every session pays for every test, on every landing.
   hub's own doors, and hands each test a hub that holds exactly those
   rows and files, on a database the pool wiped
   (`packages/hub/src/db/test-pool.ts`). `build` answers plain data
-  (tokens, ids), which each test reads as `made`. Never seed a hub again
-  in every test: that is what made the old suite slow. Logic that needs
-  no hub is tested as a plain function, with no hub.
+  (tokens, ids), which each test reads as `made`. A test passes its own
+  wiring (a fetch, connectors, env) when it asks: `shop({ fetch })`.
+  `bare()` is the hub nothing was written to, for a test that makes the
+  few rows it reads. Never seed a hub again in every test: that is what
+  made the old suite slow. Logic that needs no hub is tested as a plain
+  function, with no hub.
 - A test never changes the schema. The pool throws away a database whose
   schema a test changed, and the next test pays for a new one.
 - A test file has a limit: 10 seconds of processor time on a fast core
