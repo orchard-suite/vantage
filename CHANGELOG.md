@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.108.0](https://github.com/orchard-suite/vantage/compare/v6.107.1...v6.108.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a steward reads the goals under them ([078940a](https://github.com/orchard-suite/vantage/commit/078940a150ba0c588bcb0b92d1447b34752171e4))
+
 ## [6.107.1](https://github.com/orchard-suite/vantage/compare/v6.107.0...v6.107.1) (2026-12-15)
 
 ### Bug Fixes
