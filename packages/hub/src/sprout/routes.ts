@@ -87,7 +87,7 @@ const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.lite
 const NewSchema = z
   .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
-  .refine((n) => !(n.host && (n.today || n.about)), { message: 'a conversation on a machine of your own is a new one: it is not today\'s, and it opens from no card', path: ['host'] });
+  .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
 /** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
 const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
@@ -164,15 +164,18 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       return c.json(summaryOf(row), made ? 201 : 200);
     }
     // On a machine of the person's own (ORC-0077): only one they named, where the estate lets them. Its model is the machine's agent's own.
+    // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
+    const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     if (input.host !== undefined) {
       await heldHost(ctx.db, { ...o, machine: input.host });
       const hosted = await createConversation(ctx.db, o, '', input.host);
-      ctx.log.info('sprout.conversation.new', { conversationId: hosted.id, userId: o.userId, host: input.host });
+      // Sent from an item, it carries the item's key and title as its name on the machine, and the item's facts in its first words.
+      if (about) await append(ctx.db, hosted.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
+      if (input.about && 'item' in input.about && input.about.step === true) await enqueue(ctx.db, hosted.id, STEP_OPENED, { scheduled: true, ...(input.zone ? { zone: input.zone } : {}) });
+      ctx.log.info('sprout.conversation.new', { conversationId: hosted.id, userId: o.userId, host: input.host, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}) });
       ctx.metrics.sproutOpened.add(1, { from: 'host' });
-      return c.json(summaryOf(hosted), 201);
+      return c.json(summaryOf(about ? { ...hosted, title: about.title.slice(0, 200) } : hosted), 201);
     }
-    // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
-    const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
     if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
     // A step's button does the step's work, so Sprout speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
