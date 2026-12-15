@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.121.0](https://github.com/orchard-suite/vantage/compare/v6.120.3...v6.121.0) (2026-12-15)
+
+### Features
+
+* **vantage:** comment on any part and send all ([437ca24](https://github.com/orchard-suite/vantage/commit/437ca24b1a4c15140b0888a02e1cb726dcbbcd2c))
+
+### Bug Fixes
+
+* **vantage:** one list stream for every list on a tab ([e5db26a](https://github.com/orchard-suite/vantage/commit/e5db26a96ad3e6ed8d5f0e5fc4787f0380eadfd3))
+* **vantage:** preview seed rules a settled clash once ([37de020](https://github.com/orchard-suite/vantage/commit/37de0204f19a3db8c3c5feebf8b7f73ac7d49599))
+
 ## [6.120.3](https://github.com/orchard-suite/vantage/compare/v6.120.2...v6.120.3) (2026-12-15)
 
 ### Bug Fixes
