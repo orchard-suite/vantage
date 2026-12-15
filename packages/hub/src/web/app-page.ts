@@ -47,9 +47,6 @@ export interface PageAction {
   readonly act?: string;
 }
 
-/** New project, the one primary act of the Desk and a space the reader writes: the create dialog as a project, in that space. */
-export const newProject = (space?: string): PageAction => ({ label: 'New project', icon: 'plus', primary: true, act: space ? `create:project:${space}` : 'create:project' });
-
 /** What a page answers: where it sits in the frame, and its view. */
 export interface PageModel {
   readonly title: string;

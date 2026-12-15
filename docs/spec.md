@@ -3997,9 +3997,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   none, so a worker of the release before never decides which. A person's
   space code grows from their sign-in name, a team's from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
-  space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,
-  the empty Desk, a space's Overview and pages, and create's
-  Project form) takes a name and a starter, blank (one task list) or a
+  space's panel shows its Roadmap line, since every space has a Map. New project (an empty
+  space's start and create's Project form; the page header's one create
+  act is New, VAN-5067) takes a name and a starter, blank (one task list) or a
   plan (outcomes on `roadmap-item` whose parts are a task list, and an
   unknowns kind when the space keeps none), in a new team space or one
   the person writes: `POST /api/v1/projects`. A new space is offered,

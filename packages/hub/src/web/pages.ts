@@ -59,7 +59,6 @@ import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { spacePage } from './room-page.ts';
-import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskCard, deskModel, inboxAsk } from './desk-routes.ts';
@@ -73,7 +72,7 @@ import { todayModel } from './today.ts';
 import { dashboardModel, openDashboard } from './dashboard.ts';
 import { dashboardHref } from '../dashboards/write.ts';
 import { OVERVIEW } from '../dashboards/model.ts';
-import { newProject, sendPage, type PageAction } from './app-page.ts';
+import { sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -132,7 +131,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
     // A first visit meets Today too: what does not apply to the reader yet is left off, and what is empty says how it fills (VAN-5066).
     const today = await todayModel(ctx, p, { workspaces, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
-    return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
+    return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
   });
 
   // A person's own dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5); a space's opens on the space's page (point 12).
@@ -143,12 +142,12 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (o.ws.kind !== 'personal' || o.row.slug === OVERVIEW) return c.redirect(dashboardHref(o.ws, o.row.slug), 301);
     const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
     const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], o);
-    return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], actions: [newProject()], view: { kind: 'dashboard', ...m } });
+    return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], view: { kind: 'dashboard', ...m } });
   });
 
   /** The Inbox page: what asks the reader for something, with its count in the title and the badge. */
   const sendInbox = (c: Context<HubEnv>, desk: DeskModel): Promise<Response> | Response =>
-    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, deskCount(desk.desk.counts));
+    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], view: { kind: 'desk', ...desk } }, deskCount(desk.desk.counts));
 
   app.get(INBOX, async (c) => {
     const p = c.get('principal');
@@ -174,8 +173,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const crumbs = [...(visiting ? [HUB_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), ...(board ? [{ label: h.name, href: home }, { label: board }] : [{ label: h.name }])];
     const base = { title: board ? `${board}, ${h.name}` : h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
     if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
-    const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
-    return sendPage(ctx, c, { ...base, ...(projects ? { actions: [newProject(workspace.slug)] } : {}), view: { kind: 'room', ...page.view } });
+    return sendPage(ctx, c, { ...base, view: { kind: 'room', ...page.view } });
   };
 
   app.get('/w/:workspace/dashboards/:slug', async (c) => {
@@ -212,7 +210,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
     const spaceCrumbs = [...(visiting ? [HUB_CRUMB] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
     const partCrumbs = (label: string) => [...spaceCrumbs, { label }];
-    const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), ...(startsProjects(workspace, visiting, Boolean(source.mirror)) ? { actions: [newProject(workspace.slug)] } : {}) };
+    const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const) };
     if (tab === 'journal') {
       const journal = journalModel(await journalView(ctx, workspace, c.req.query(), realUserId(p)));
       return sendPage(ctx, c, { ...partBase, node: 'part:journal', crumbs: partCrumbs('Journal'), view: { kind: 'journal', head, ...journal } });
