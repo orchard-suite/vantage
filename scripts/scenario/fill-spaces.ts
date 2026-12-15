@@ -10,6 +10,7 @@ import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../../packages/hub/src/db/db.ts';
 import { randomId } from '../../packages/hub/src/crypto.ts';
 import { DEFAULT_CATEGORIES } from '../../packages/hub/src/decisions/types.ts';
+import { scopeSetting } from '../../packages/hub/src/scopes/setting.ts';
 import { kindOf, type KindDef } from '../../packages/hub/src/tracking/kinds.ts';
 import { queueLists } from '../../packages/hub/src/tracking/projects.ts';
 import { writeDocuments, type NewDocument } from './fill-docs.ts';
@@ -90,7 +91,9 @@ const kindText = (prefix: string, name: string, base: 'agentic-work' | 'roadmap-
 export async function teamSpaces(db: Db, org: string, lead: Person, names: readonly SpaceName[], membersOf: (n: number) => readonly Person[]): Promise<Space[]> {
   const now = new Date().toISOString();
   const made = names.map((s, n) => ({ ...s, id: randomId(), series: randomId(), registryId: randomId(), workId: randomId(), roadId: randomId(), members: [lead, ...membersOf(n).filter((p) => p.id !== lead.id)] }));
-  await insertAll(db, 'scopes', made.map((s) => ({ org_id: org, id: s.program, name: s.program.replace('program-', 'Program '), kind: 'program', steward: lead.email, origin: 'hub' })));
+  // Programs go in the tree the hub reads: a hub whose scopes come from a catalog lists only that origin.
+  const { source } = await scopeSetting(db, org);
+  await insertAll(db, 'scopes', made.map((s) => ({ org_id: org, id: s.program, name: s.program.replace('program-', 'Program '), kind: 'program', steward: lead.email, origin: source })));
   await insertAll(db, 'workspaces', made.map((s) => ({ id: s.id, org_id: org, kind: 'team', name: s.name, slug: s.slug, owner_user_id: lead.id, scope: s.program })));
   await insertAll(db, 'key_series', made.map((s) => ({ id: s.series, org_id: org, workspace_id: s.id, next_number: s.items + 1 })));
   await db.query('update workspaces w set series_id = s.series from unnest($1::text[], $2::text[]) as s(id, series) where w.id = s.id', [made.map((s) => s.id), made.map((s) => s.series)]);

@@ -161,6 +161,9 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     for (const r of got.rows) if (!roadmaps.has(r.workspace)) roadmaps.set(r.workspace, `${r.workspace}/work/${r.key}`);
   }
   const anyRoadmap = [...roadmaps.values()][0] ?? '';
+  // A program the hub lists: the fill's own, or the hub's first when it reads its programs elsewhere.
+  const listed = (await as<{ scopes: { id: string; kind: string }[] }>(hub.url, lead, 'GET', '/scopes')).scopes.filter((x) => x.kind === 'program').map((x) => x.id);
+  const program = m.programs.find((x) => listed.includes(x)) ?? listed[0] ?? '';
   const spaces = new Map<string, { document: string; record: string; registry: string }>();
   const space = async (ws: string): Promise<{ document: string; record: string; registry: string }> => {
     const kept = spaces.get(ws);
@@ -168,9 +171,25 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const docs = await as<{ documents: { slug: string }[] }>(hub.url, lead, 'GET', `/workspaces/${ws}/documents`);
     const registry = m.registries[m.workspaces.indexOf(ws)] ?? '';
     const refs = (await as<{ decisions: { ref: string }[] }>(hub.url, lead, 'GET', `/registries/${registry}/decisions`).catch(() => ({ decisions: [] }))).decisions;
-    const got = { document: docs.documents.find((d) => d.slug.startsWith('service-'))?.slug ?? docs.documents[0]?.slug ?? '', record: refs[0]?.ref ?? '', registry };
+    const got = { document: docs.documents.find((d) => d.slug.startsWith('service-'))?.slug ?? '', record: refs[0]?.ref ?? '', registry };
     spaces.set(ws, got);
     return got;
+  };
+  // Many spaces hold no records or service documents at production's shape; a person in one reads another space's.
+  const fallback = new Map<'document' | 'record', { workspace: string; ref: string }>();
+  const content = async (part: 'document' | 'record', ws: string): Promise<{ workspace: string; ref: string }> => {
+    const mine = (await space(ws))[part];
+    if (mine) return { workspace: ws, ref: mine };
+    if (!fallback.has(part)) {
+      for (const w of m.workspaces) {
+        const ref = (await space(w))[part];
+        if (ref) {
+          fallback.set(part, { workspace: w, ref });
+          break;
+        }
+      }
+    }
+    return fallback.get(part) ?? { workspace: ws, ref: '' };
   };
   const out: { subject: Subject; token: string }[] = [];
   for (const email of people) {
@@ -178,9 +197,11 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const held = own.rows.length ? own : await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', `/items?kind=${m.kinds.find((k) => !k.roadmap)!.prefix}&limit=5&fields=key,workspace,title`);
     const it = held.rows[0]!;
     const s = await space(it.workspace);
+    const doc = await content('document', it.workspace);
+    const rec = await content('record', it.workspace);
     const word = it.title.split(/\W+/).find((w) => w.length >= 5) ?? 'service';
     const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
-    out.push({ subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: s.document, record: s.record, registry: s.registry, program: m.programs[0] ?? '', word, day }, token });
+    out.push({ subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day }, token });
   }
   return out;
 }

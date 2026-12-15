@@ -40,12 +40,16 @@ export interface Subject {
   readonly item: string;
   /** A roadmap item with parts under it, as `<workspace>/work/<key>`. */
   readonly roadmap: string;
-  /** A document in the workspace, by its slug. */
+  /** A service document, by its slug: the workspace's own, or another space's when it holds none. */
   readonly document: string;
-  /** A decision record the workspace's registry holds. */
+  /** The workspace that holds `document`. */
+  readonly documentSpace: string;
+  /** A decision record: the workspace's own, or another space's when its registry holds none. */
   readonly record: string;
+  /** The workspace whose registry holds `record`. */
+  readonly recordSpace: string;
   readonly registry: string;
-  /** The program scope most items serve. */
+  /** A program the hub lists: the one most made-up items serve, where the hub lists it. */
   readonly program: string;
   /** A word from the person's own item, for search. */
   readonly word: string;
@@ -92,9 +96,9 @@ export const SURFACES: readonly Surface[] = [
   { id: 'library', name: 'Library', who: 'person', routes: ['GET /library'], steps: () => [[page('/library')]] },
   { id: 'search', name: 'Search', who: 'person', routes: ['GET /search', 'GET /api/v1/search'], steps: (s) => [[page(`/search?q=${enc(s.word)}`)]] },
   { id: 'records', name: "A space's records", who: 'person', routes: ['GET /w/:workspace/records'], steps: (s) => [[page(`/w/${s.workspace}/records`)]] },
-  { id: 'record', name: 'A decision record', who: 'person', routes: ['GET /w/:workspace/decisions/:ref'], steps: (s) => [[page(`/w/${s.workspace}/decisions/${s.record}`)]] },
+  { id: 'record', name: 'A decision record', who: 'person', routes: ['GET /w/:workspace/decisions/:ref'], steps: (s) => [[page(`/w/${s.recordSpace}/decisions/${s.record}`)]] },
   // A document: the page, then the viewer's bundle.
-  { id: 'document', name: 'A document', who: 'person', routes: ['GET /w/:workspace/:doc'], steps: (s) => [[page(`/w/${s.workspace}/${s.document}`)], [get(`/w/${s.workspace}/${s.document}/api/bundle`)]] },
+  { id: 'document', name: 'A document', who: 'person', routes: ['GET /w/:workspace/:doc'], steps: (s) => [[page(`/w/${s.documentSpace}/${s.document}`)], [get(`/w/${s.documentSpace}/${s.document}/api/bundle`)]] },
   { id: 'space-map', name: "A space's map", who: 'person', routes: ['GET /api/v1/workspaces/:workspace/map'], steps: (s) => [[get(`/api/v1/workspaces/${s.workspace}/map`)]] },
   { id: 'space-settings', name: "A space's settings", who: 'person', routes: ['GET /settings/spaces/:workspace'], steps: (s) => [[page(`/settings/spaces/${s.workspace}`)]] },
   // The Control room; the admin console's overview sends here (VAN-5048), so its old route counts too.
@@ -110,13 +114,13 @@ export const SURFACES: readonly Surface[] = [
   { id: 'mcp-queue', name: 'MCP: the queue', who: 'agent', routes: ['tool vantage_queue'], steps: () => [[tool('vantage_tool', { tool: 'vantage_queue', arguments: { limit: 5 } })]] },
   { id: 'mcp-item', name: 'MCP: note on an item', who: 'agent', routes: ['tool vantage_item'], writes: true, steps: (s) => [[tool('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: s.item, note: 'A note from the bench agent.' }] } })]] },
   { id: 'mcp-record', name: 'MCP: read a record', who: 'agent', routes: [], steps: (s) => [[tool('vantage_read', { addresses: [s.record] })]] },
-  { id: 'mcp-patch', name: 'MCP: patch a document', who: 'agent', routes: ['tool vantage_patch', 'tool vantage_write'], writes: true, steps: (s) => [[tool('vantage_patch', { edits: [{ address: `${s.workspace}/${s.document}`, op: 'set', path: 'nodes.api.name', value: `API ${Date.now() % 1000}` }] })]] },
+  { id: 'mcp-patch', name: 'MCP: patch a document', who: 'agent', routes: ['tool vantage_patch', 'tool vantage_write'], writes: true, steps: (s) => [[tool('vantage_patch', { edits: [{ address: `${s.documentSpace}/${s.document}`, op: 'set', path: 'nodes.api.name', value: `API ${Date.now() % 1000}` }] })]] },
   { id: 'api-mine', name: "API: a person's work", who: 'agent', routes: ['GET /api/v1/items'], steps: () => [[get('/api/v1/items?list=mine')]] },
   { id: 'api-item', name: 'API: an item', who: 'agent', routes: ['GET /api/v1/items/:item'], steps: (s) => [[get(`/api/v1/items/${s.item}`)]] },
   { id: 'api-text-read', name: 'API: read text', who: 'agent', routes: ['GET /api/v1/text/read'], steps: (s) => [[get(`/api/v1/text/read?address=${s.item}`)]] },
   { id: 'api-text-list', name: 'API: outline a space', who: 'agent', routes: ['GET /api/v1/text/list'], steps: (s) => [[get(`/api/v1/text/list?address=${s.workspace}`)]] },
   // A bulk redraw: a new space icon re-renders every document in the space, so it is timed at its own rate (`--redraws`).
-  { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark.svg`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
+  { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
   // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix.
   { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: () => [[get('/api/v1/changes?limit=50')]] },
 ];
