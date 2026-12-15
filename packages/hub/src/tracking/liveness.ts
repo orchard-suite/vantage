@@ -195,6 +195,16 @@ export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: 
   return { turn: row?.turn ?? null };
 }
 
+/**
+ * Whether a stop sends the session back to its pieces (VAN-3131). It does
+ * once for each place the pieces stand: a session sent back that acted on
+ * none of them has nothing it can do from where it runs, so its next stop
+ * ends the turn, and it names them to its person.
+ */
+export async function sendsBack(ctx: AppContext, p: Principal, run: string, mark: string): Promise<boolean> {
+  return !!(await maybe(ctx.db, 'update runs set sent_back = $4 where org_id = $1 and id = $2 and user_id = $3 and sent_back is distinct from $4 returning id', [p.orgId, run, p.userId, mark]));
+}
+
 /** The longest title a run keeps. */
 export const TITLE_MAX = 120;
 /** A line a harness wrote about the message, never the person's words: one wholly inside square brackets. */

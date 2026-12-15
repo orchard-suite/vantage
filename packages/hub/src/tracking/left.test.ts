@@ -120,7 +120,7 @@ describe("what is left of a run's order", () => {
     expect(keys(left.person)).toContain('ADA-2');
     expect(left.person.find((x) => x.key === 'ADA-2')!.why).toBe('another run holds it');
     expect(keys((await leftOf(t.ctx, me.principal, 'run-bbbb2222')).next)).toEqual(['ADA-2']);
-    expect(await leftOf(t.ctx, me.principal, 'run-none')).toEqual({ next: [], after: [], person: [], more: 0 });
+    expect(await leftOf(t.ctx, me.principal, 'run-none')).toEqual({ next: [], after: [], person: [], more: 0, mark: '' });
     expect((await leftOf(t.ctx, bob.principal, 'run-aaaa1111')).next).toEqual([]);
   });
 

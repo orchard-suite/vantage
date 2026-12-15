@@ -214,8 +214,9 @@ export function refuseRunQuestion(q: string): void {
   if (CATALOG_RUN.test(q)) throw badRequest('a question may not ask a person to decide a run in the catalog: link the item waits-on run:<catalog>#<id> and let it go; the person decides the run in their Inbox, and the item goes on when it ends (guide#waiting-on-a-run)');
 }
 
-/** Whom a question on the item asks: a request's asker (VAN-3029); else its owner; else whoever asked for it; else the person the asker acts for, when one does. */
-export function askedOf(def: KindDef, s: Pick<ItemState, 'askerId' | 'owner'>, asker?: string): Owner[] {
+/** Whom a question on the item asks: its owner for a ruling, who holds the records it weighs, never the person who only asked for the work; a request's asker (VAN-3029); else its owner; else whoever asked for it; else the person the asker acts for, when one does. */
+export function askedOf(def: KindDef, s: Pick<ItemState, 'askerId' | 'owner'>, asker?: string, asks?: Asks): Owner[] {
+  if (asks === 'ruling' && s.owner) return [s.owner];
   if (rootOf(def) === 'request' && s.askerId) return [{ kind: 'user', id: s.askerId }];
   if (s.owner) return [s.owner];
   if (s.askerId) return [{ kind: 'user', id: s.askerId }];
@@ -300,7 +301,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
       const data: EventData = { type: 'reworded', asked: old.id, text: named, ...asked };
       return { events: [{ id: s.id, data }], line: `${s.key} reworded its question; it still asks the same people and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
     }
-    const to = askedOf(def, s, p.userId);
+    const to = askedOf(def, s, p.userId, asked.asks);
     const data = askedEvent(p, named, to, asked);
     return { events: [{ id: s.id, data }], line: `${s.key} asks a person${asked.choices ? `: ${asked.choices.map((c) => c.label).join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });

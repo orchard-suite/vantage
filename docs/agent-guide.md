@@ -4828,7 +4828,8 @@ note you may change has Edit or retract under it.
   you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` asks a person on the item, in any
   state, and moves nothing (VAN-3137): it asks a request's asker, else
-  the owner, else whoever asked for it. The item stays where it is, reads
+  the owner, else whoever asked for it. A ruling asks the owner, never
+  the person who only asked for the work. The item stays where it is, reads
   `SW#waiting`, and leaves the queue until the person answers; the
   answer clears the question and nothing else.
   An agent asks one of three things and names which with `asks`
@@ -5057,7 +5058,12 @@ runs.
   changes what the run takes next), `after` (waits on other pieces of the order), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
-  holds anything. A session reads the same answer as text at
+  holds anything, once for each place those pieces stand: sent back, a
+  session that acts on none of them is let go at its next stop. A piece
+  you cannot build from where you run, because its fix belongs to
+  another team or another system, is never a question to a person: link
+  it waits-on that team's ticket when its space reads their tracker,
+  else note why on the piece and name it in your reply. A session reads the same answer as text at
   `runs/this#left` (`this` is its own run, whatever it is called), and
   reads it before its closing reply: the hook runs after the reply is on
   screen, so what it sends back lands under it. A line of Done when that

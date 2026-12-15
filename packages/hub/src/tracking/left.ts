@@ -50,9 +50,11 @@ export interface Left {
   readonly person: readonly LeftItem[];
   /** Pieces past LEFT_MAX, not read. */
   readonly more: number;
+  /** Where the run's own pieces stand: each one's key and how many events it holds. It changes when the run acts on one. */
+  readonly mark: string;
 }
 
-const NONE: Left = { next: [], after: [], person: [], more: 0 };
+const NONE: Left = { next: [], after: [], person: [], more: 0, mark: '' };
 
 interface Piece {
   readonly item: ItemState;
@@ -124,6 +126,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
   }
   const open = new Set(pieces.map((x) => x.item.key));
   const next: LeftItem[] = [];
+  const marks: string[] = [];
   const after: LeftItem[] = [];
   const person: LeftItem[] = [];
   for (const x of pieces) {
@@ -136,10 +139,13 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     // A check by a second agent is never the run's that built it (VAN-3152).
     else if (x.turn.whose === 'person' || x.turn.whose === 'proof' || x.turn.checker) person.push(one(x.turn.text));
     else if (x.turn.whose === 'waits') (x.turn.waits?.every((k) => open.has(k)) ? after : person).push(one(x.turn.text));
-    else next.push(one(x.turn.text));
+    else {
+      next.push(one(x.turn.text));
+      marks.push(`${x.item.key}:${x.item.events}`);
+    }
   }
   // The run takes its pieces in their program's one order, so a reorder on the Schedule changes what it takes next (VAN-5055).
   const ids = new Map(pieces.map((x) => [x.item.key, x.item.id]));
   const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)) : new Map<string, Place>();
-  return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more };
+  return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more, mark: marks.sort().join(' ') };
 }

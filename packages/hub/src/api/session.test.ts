@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
-import { put } from '../tracking/write.ts';
+import { note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -79,6 +79,11 @@ describe('a session reports its own run', () => {
     const stop = await hook('stop', 'session-1', KEY);
     expect(stop.body['decision']).toBe('block');
     expect(String(stop.body['reason'])).toContain('ADA-2');
+    // Sent back once: a session that acted on no piece is not sent back in a loop.
+    expect((await hook('stop', 'session-1', KEY)).body).toEqual({});
+    // Once it acts on a piece, the pieces stand somewhere new, and a stop sends it back again.
+    await note(t.ctx, run('session-1'), 'ADA-1', 'Started on the shelves.', 'n1');
+    expect((await hook('stop', 'session-1', KEY)).body['decision']).toBe('block');
   });
 
   test('a wrong key, a key for another run, and no key are refused, and a key opens no other route', async () => {
