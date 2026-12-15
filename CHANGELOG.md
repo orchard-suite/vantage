@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.93.1](https://github.com/orchard-suite/vantage/compare/v6.93.0...v6.93.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** show a grouped widget's totals ([97e7408](https://github.com/orchard-suite/vantage/commit/97e7408f170c71b61e91d4bad15c6f65c1b59cb8))
+
 ## [6.93.0](https://github.com/orchard-suite/vantage/compare/v6.92.0...v6.93.0) (2026-12-15)
 
 ### Features
