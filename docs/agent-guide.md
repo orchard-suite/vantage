@@ -1001,7 +1001,7 @@ refuses a style that does not exist or was never published
 
 A steward publishes the style's head as its next edition with
 `vantage_styles` (`address`, `publish: "<note>"`); without `publish` it
-lists the editions. People do the same in the hub's style builder at
+lists the editions, and with no `address` it lists every published style. People do the same in the hub's style builder at
 `/styles/<workspace>/<document>` (a style document opens there): it draws
 the draft on every layout and on each deck that follows the style, says
 how each color reads and which slides would not fit, and saves the same
@@ -2112,7 +2112,10 @@ old text must be there exactly once, and that is the guard. A whole
 rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
-in a line. New documents written in one `vantage_write` may link each
+in a line. When some saved and some did not, its first line says which,
+and only those are sent again. A page's Markdown goes to its page address
+(`workspace/document/pages/x.md`), never to the document's, which takes
+YAML. New documents written in one `vantage_write` may link each
 other: each is checked against the others as they will stand, so a set of
 pages that name each other saves in one call. A new document with no
 `title:` of its own takes its first page's `# ` heading.

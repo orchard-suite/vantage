@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.97.0](https://github.com/orchard-suite/vantage/compare/v6.96.0...v6.97.0) (2026-12-15)
+
+### Features
+
+* **vantage:** judge that an agent goes on unasked ([d1ce9c7](https://github.com/orchard-suite/vantage/commit/d1ce9c77a32d173142d86c1aab7f2e5b29475032))
+
+### Bug Fixes
+
+* **vantage:** name the kind of ask in seeds and tests ([cbc63c1](https://github.com/orchard-suite/vantage/commit/cbc63c1995126b995f0846d551383a9ed188a21e))
+* **vantage:** make five refusals say the fix ([4364e93](https://github.com/orchard-suite/vantage/commit/4364e934b25b575cc1f7e3a69ee8492a7db0f834))
+
 ## [6.96.0](https://github.com/orchard-suite/vantage/compare/v6.95.0...v6.96.0) (2026-12-15)
 
 ### Features

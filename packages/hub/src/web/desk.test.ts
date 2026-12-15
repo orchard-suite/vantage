@@ -32,7 +32,7 @@ const shop = world(async (t) => {
   await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' });
   await call(grace.headers, 'POST', '/items/ADA-1/hold', { person: 'me' });
   await call(grace.headers, 'POST', '/items/ADA-1/move', { to: 'doing' });
-  await call(grace.headers, 'POST', '/items/ADA-1/move', { ask: 'Should the cache live a week?', header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+  await call(grace.headers, 'POST', '/items/ADA-1/move', { ask: 'Should the cache live a week?', header: 'A question', why: 'The work waits on it.', words: true });
   await call(grace.headers, 'PUT', '/items', { kind: 'PROP', title: 'Split the cache work', owner: 'ada@example.com', body: PROPOSAL });
   await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });
   await call(grace.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.', position: { line: 'Prices are cached for a day', binding: 'must', binds: ['systems'] } });
@@ -93,7 +93,7 @@ describe('the Inbox', () => {
   test('an agent that asked and let go reads as stopped, ahead of a lighter question, with what answering frees and what its run spent', async () => {
     const s = await seeded();
     // The agent asks on ADA-3, then lets go (its claim opened the walk-in order ADA-4); ADA-5 waits on ADA-3.
-    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+    await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', asks: 'yours', header: 'A question', why: 'The work waits on it.', words: true });
     await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
     await s.call(s.run, 'POST', '/items/ADA-3/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
