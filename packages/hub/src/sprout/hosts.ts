@@ -1,0 +1,72 @@
+/**
+ * The machines a person named as hosts (ORC-0077): a conversation its
+ * person starts on one runs there, in the agent app that machine has, with
+ * the person's own sign-ins. A machine hosts only its own person's
+ * conversations, and only where the estate lets people name one
+ * (`hosts.own_machines` in Sprout's settings). The setting is the admin's
+ * switch: off, no machine is named, no conversation is sent to one, and a
+ * machine's line to the hub is refused.
+ */
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { HttpError } from '../http.ts';
+import type { SproutHost } from './contract.ts';
+import { sproutSettings } from './settings.ts';
+import type { Owner } from './store.ts';
+
+/** One person's machine. */
+export interface HostKey extends Owner {
+  readonly machine: string;
+}
+
+/** How long a machine's line may be quiet before a conversation says it waits on the machine. */
+export const HOST_AWAY_MS = 45_000;
+
+/** The longest name a machine may take. */
+export const MACHINE_MAX = 200;
+
+const OFF = "this hub's admins have not let people name their own machine as a host";
+
+/** Whether the estate lets people name their own machine as a host. */
+export async function ownMachines(db: Db, orgId: string): Promise<boolean> {
+  return (await sproutSettings(db, orgId)).ownMachines;
+}
+
+/** Names a machine as a host of its person's conversations. Naming one again changes nothing. */
+export async function nameHost(db: Db, key: HostKey): Promise<void> {
+  if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
+  await db.query('insert into sprout_hosts (org_id, user_id, machine) values ($1, $2, $3) on conflict do nothing', [key.orgId, key.userId, key.machine]);
+}
+
+/** Takes a machine away as a host, with every command on its way there. Its conversations keep their words, and run nowhere until it is named again. */
+export async function unnameHost(db: Db, key: HostKey): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.query('delete from sprout_host_commands where user_id = $1 and machine = $2', [key.userId, key.machine]);
+    return (await tx.query('delete from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3 returning machine', [key.orgId, key.userId, key.machine])).length > 0;
+  });
+}
+
+/** The machines a person named, and whether the hub reaches each now. None where the estate turned hosts off. */
+export async function hostsOf(db: Db, owner: Owner): Promise<SproutHost[]> {
+  if (!(await ownMachines(db, owner.orgId))) return [];
+  const rows = await db.query<{ machine: string; agent: string | null; here: boolean }>(
+    `select machine, agent, coalesce(seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here
+       from sprout_hosts where org_id = $1 and user_id = $2 order by machine`,
+    [owner.orgId, owner.userId, HOST_AWAY_MS],
+  );
+  return rows.map((r) => ({ machine: r.machine, ...(r.agent ? { agent: r.agent } : {}), here: r.here }));
+}
+
+/** Holds a machine to being one its person named, where the estate still lets them. */
+export async function heldHost(db: Db, key: HostKey): Promise<void> {
+  if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
+  if (!(await maybe(db, 'select 1 as named from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]))) {
+    throw new HttpError(404, `${key.machine} is not a machine you named as a host; run vantage host on there first`);
+  }
+}
+
+/** The address a host runs for: its person's sign-in. */
+export async function personOf(db: Db, userId: string): Promise<string> {
+  const row = await maybe<{ person: string }>(db, 'select coalesce(email, subject) as person from users where id = $1', [userId]);
+  return row?.person ?? '';
+}

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@vantage/connectors": "workspace:*",
+    "@vantage/host": "workspace:*",
     "@vantage/layout": "workspace:*",
     "@vantage/mcp": "workspace:*",
     "@vantage/model": "workspace:*",

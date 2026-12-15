@@ -1,7 +1,8 @@
 /**
  * The estate's settings for Sprout (VAN-5042 points 16, 17, and 19), text at
  * the address `sprout`: where its skills come from, which workspaces write
- * their own, which skill fills the chief of staff slot, the web, what the
+ * their own, which skill fills the chief of staff slot, the web, whether a
+ * person's own machine may host a conversation (ORC-0077), what the
  * model may spend, what one turn may spend (VAN-2034 point 7), and how long
  * conversations are kept. Everyone reads it; a Platform admin writes it. Each change is in the audit log with what it was
  * before. What the last read of the marketplace found is shown above the
@@ -99,6 +100,13 @@ export const SproutSettingsSchema = z
       .strict()
       .default({ on: false, usd_max: DESK_READ_USD })
       .describe("The Inbox's morning read (VAN-5042 point 13); it presses nothing, and each read counts in its person's use"),
+    hosts: z
+      .object({
+        own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
+      })
+      .strict()
+      .default({ own_machines: false })
+      .describe('Where a conversation may run besides the hub (ORC-0077)'),
     records: RecordsSchema.optional().describe('How conversations are kept: private, or as records with a floor, holds, and compliance readers (VAN-5029)'),
     keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
     persona: z.string().regex(PERSONA_NAME, 'a persona by its name, such as default').default(DEFAULT_PERSONA).describe("The persona a conversation follows when its person picked none and keeps no default of their own (VAN-5046); each persona is at instructions/persona/<name>"),
@@ -129,6 +137,7 @@ interface Stored {
   readonly seat?: SeatSettings;
   readonly records?: Records;
   readonly desk_read?: DeskReadSettings;
+  readonly hosts?: { readonly own_machines: boolean };
   readonly persona?: string;
 }
 
@@ -142,12 +151,14 @@ export interface SproutConfig {
   readonly deskRead: DeskReadSettings;
   /** The organization's default persona. */
   readonly persona: string;
+  /** People may name their own machine as a host. */
+  readonly ownMachines: boolean;
 }
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
-  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA };
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, ownMachines: s.hosts?.own_machines ?? false };
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
@@ -203,7 +214,7 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
   const [s, teams, sync, limits, keep, stored, policy] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>, hubPolicy(ctx, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
   const room = can(p, 'sprout', 'read');
   const text = `${header(room ? sync : undefined, room ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
@@ -236,7 +247,7 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (!(await personaRow(ctx.db, p.orgId, parsed.data.persona))) throw badRequest(`persona: ${parsed.data.persona} is not a persona; write instructions/persona/${parsed.data.persona} first`);
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
   const records = parsed.data.records ? await recordsFromText(ctx.db, p.orgId, parsed.data.records) : before.records;
-  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) }, ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}) };
+  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) }, ...(parsed.data.hosts.own_machines || before.hosts ? { hosts: parsed.data.hosts } : {}), ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}) };
   // The database keeps an object's keys in its own order, so the two are compared as values.
   const same = isDeepStrictEqual(before, next);
   const moved = await writeSpendAndKeep(ctx, p, parsed.data);

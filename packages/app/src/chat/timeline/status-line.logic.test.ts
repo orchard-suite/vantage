@@ -28,6 +28,15 @@ describe('what the conversation is doing now', () => {
     expect(deriveThreadNow(next).limit).toBeNull();
   });
 
+  test('a conversation on a machine the hub cannot reach says it waits on the machine, until the machine is back', () => {
+    const queued = conversationOf([{ kind: 'queued', id: 'm1', text: 'Draw the shop' }]);
+    expect(deriveThreadNow(queued).line).toBeNull();
+    const asleep = conversationOf([{ kind: 'host', machine: 'studio-mac', waits: true }], queued);
+    expect(deriveThreadNow(asleep).line).toEqual({ id: 'line:host', title: 'Waiting on studio-mac', description: 'This conversation runs there. It goes on when the machine is awake and online.' });
+    const back = conversationOf([{ kind: 'host', machine: 'studio-mac', waits: false }], asleep);
+    expect(deriveThreadNow(back).line).toBeNull();
+  });
+
   test('a question Sprout waits on needs the person, until it is answered', () => {
     const waiting = conversationOf([...started, asks, { kind: 'state', state: 'waiting' }]);
     expect(deriveThreadNow(waiting).attention).toEqual({ id: 'attention:ask', title: 'Sprout is waiting for your answer' });

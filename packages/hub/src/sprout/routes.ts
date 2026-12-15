@@ -17,7 +17,7 @@ import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
 import { usd } from '../revise/prices.ts';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_HOSTS_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type SproutHosts, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
@@ -37,6 +37,8 @@ import { aheadQueued, append, createConversation, deleteConversations, drawnPage
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
+import { endHosted } from './hosted.ts';
+import { heldHost, hostsOf, MACHINE_MAX } from './hosts.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -83,8 +85,11 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
 const NewSchema = z
-  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional() })
-  .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] });
+  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional() })
+  .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
+  .refine((n) => !(n.host && (n.today || n.about)), { message: 'a conversation on a machine of your own is a new one: it is not today\'s, and it opens from no card', path: ['host'] });
+/** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
+const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -129,6 +134,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
   });
 
+  // The machines the person named as hosts: a new conversation may run on one.
+  app.get(SPROUT_HOSTS_API, async (c) => c.json({ hosts: await hostsOf(ctx.db, owner(c)) } satisfies SproutHosts));
+
   app.get(SPROUT_PERSONAS_API, async (c) => {
     owner(c);
     const { names, follows } = await openPersonas(ctx, c.get('principal')!);
@@ -155,6 +163,14 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       }
       return c.json(summaryOf(row), made ? 201 : 200);
     }
+    // On a machine of the person's own (ORC-0077): only one they named, where the estate lets them. Its model is the machine's agent's own.
+    if (input.host !== undefined) {
+      await heldHost(ctx.db, { ...o, machine: input.host });
+      const hosted = await createConversation(ctx.db, o, '', input.host);
+      ctx.log.info('sprout.conversation.new', { conversationId: hosted.id, userId: o.userId, host: input.host });
+      ctx.metrics.sproutOpened.add(1, { from: 'host' });
+      return c.json(summaryOf(hosted), 201);
+    }
     // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
     const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
@@ -170,6 +186,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.delete(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, DeleteSchema);
+    await endHosted(ctx.db, o, input.ids);
     const { removed, hidden } = await deleteConversations(ctx.db, o, input.ids);
     await forgetAttachments(ctx.blob, removed);
     ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: removed.length + hidden.length, kept: hidden.length, all: input.ids === undefined });
@@ -191,6 +208,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     await engine.control(row.id, { kind: 'stop' });
+    await endHosted(ctx.db, o, [row.id]);
     const { removed } = await deleteConversations(ctx.db, o, [row.id]);
     await forgetAttachments(ctx.blob, removed);
     ctx.log.info('sprout.conversation.deleted', { userId: o.userId, count: 1, kept: removed.length ? 0 : 1, all: false });
@@ -202,6 +220,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const source = await ownConversation(ctx.db, o, c.req.param('id'));
     const input = await body(c, ForkSchema);
+    if (source.host !== null) throw new HttpError(409, `this conversation runs on ${source.host}, and its session is the machine's: it cannot be forked here`);
     const fork = await forkConversation(ctx, o, source, input.turn, input.side === true);
     ctx.log.info('sprout.conversation.forked', { conversationId: fork.id, from: source.id, userId: o.userId, side: input.side === true });
     return c.json(summaryOf(await ownConversation(ctx.db, o, fork.id)), 201);
@@ -292,9 +311,14 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     if (!sends.allow(o.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     const s = await body(c, SendSchema);
+    if (row.host !== null) {
+      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words and a stop`);
+      // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
+      if (s.type === 'send') await heldHost(ctx.db, { ...o, machine: row.host });
+    }
     switch (s.type) {
       case 'send': {
-        if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
+        if (row.host === null && !sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
         const caps = await hubPolicy(ctx, o.orgId);
         if (s.background && (s.background.usd > caps.SPROUT_BACKGROUND_USD || s.background.steps > caps.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(caps.SPROUT_BACKGROUND_USD)} and take up to ${caps.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
@@ -363,7 +387,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.get(`${SPROUT_API}/:id/events`, async (c) => {
     const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
     let held = placeOf(c.req.header('last-event-id') ?? c.req.query('after'));
-    return stream(c, ctx, async (write, end) => {
+    return eventStream(c, ctx, async (write, end) => {
       // One reader at a time: a notice that lands while a read runs reads again after it.
       let reading = false;
       let again = false;
@@ -397,7 +421,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   // A person's list: says `conversations` when one of theirs starts, changes state or title, or is deleted.
   app.get('/api/sprout/events', async (c) => {
     const o = owner(c);
-    return stream(c, ctx, async (write, end) => lists.subscribe(o.userId, () => write('event: conversations\ndata: {}\n\n'), end));
+    return eventStream(c, ctx, async (write, end) => lists.subscribe(o.userId, () => write('event: conversations\ndata: {}\n\n'), end));
   });
 
   app.get('/api/sprout/retention', async (c) => {
@@ -430,7 +454,7 @@ function placeOf(v: string | undefined): number {
 }
 
 /** An event stream that pings, and ends its subscription when the reader leaves or the copy drains. */
-function stream(c: Context<HubEnv>, ctx: AppContext, open: (write: (text: string) => void, end: () => void) => Promise<() => Promise<void>>): Response {
+export function eventStream(c: Context<HubEnv>, ctx: AppContext, open: (write: (text: string) => void, end: () => void) => Promise<() => Promise<void>>): Response {
   const enc = new TextEncoder();
   let unsubscribe: (() => Promise<void>) | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
