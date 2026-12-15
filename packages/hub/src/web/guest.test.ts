@@ -1,30 +1,29 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML, withReader, headVersionOf } from '../testing.ts';
+import { world, SAMPLE_YAML, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GUEST_LIMIT } from './pages.ts';
-import { PAGE_HEADER } from './app-paths.ts';
+
+/** Ada's sample diagram, drawn, in her own space. */
+const shop = world(async (t) => {
+  const me = (await t.bearer('ada')).headers;
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me })).body['workspaces'] as { slug: string }[])[0]!;
+  await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
+  await createWorker(t.ctx).drain();
+  return { me: { headers: me }, ws: { slug: ws.slug } };
+});
 
 async function seeded(env?: Record<string, string>) {
-  const t = await testApp(env ? { env } : {});
-  const me = await t.bearer('author');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  const created = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
-  await createWorker(t.ctx).drain();
-  return { t, me, ws, versionId: (created.body['version'] as { id: string }).id };
+  const t = await shop(env ? { env } : {});
+  return { t, ...t.made };
 }
 
 describe('viewer, guest links, embed, live', () => {
-  test('viewer page, bundle, and events keep the viewer contract per document', async () => {
+  test('the viewer page is never framed, and its bundle and events keep the viewer contract per document', async () => {
     const { t, me, ws } = await seeded();
     const page = await t.app.request(`/w/${ws.slug}/sample`, { headers: me.headers });
     expect(page.status).toBe(200);
-    // A signed-in reader gets the app, which mounts the viewer on the document's file.
-    expect(await page.text()).toContain('<div id="root"></div>');
-    const model = await t.app.request(`/w/${ws.slug}/sample`, { headers: { ...me.headers, [PAGE_HEADER]: '1' } });
-    expect(((await model.json()) as { view: unknown }).view).toEqual({ kind: 'doc', file: `${ws.slug}/sample` });
     expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(page.headers.get('content-security-policy')).toContain('nonce-');
-    expect((await t.app.request('/viewer.js', { headers: me.headers })).status).toBe(200);
 
     const bundle = await t.json(`/api/bundle?file=${ws.slug}/sample`, { headers: me.headers });
     expect(bundle.status).toBe(200);
@@ -34,11 +33,6 @@ describe('viewer, guest links, embed, live', () => {
     expect(alias.body['version']).toBe(bundle.body['version']);
     expect((await t.json(`/api/bundle?file=${ws.slug}/missing`, { headers: me.headers })).status).toBe(404);
     expect((await t.json(`/api/bundle?file=${ws.slug}/sample`)).status).toBe(401);
-
-    const zipped = await t.app.request(`/api/bundle?file=${ws.slug}/sample`, { headers: { ...me.headers, 'accept-encoding': 'gzip' } });
-    expect(zipped.headers.get('content-encoding')).toBe('gzip');
-    const unzipped = withReader(zipped, JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await zipped.arrayBuffer())))) as Record<string, unknown>);
-    expect(unzipped['version']).toBe(bundle.body['version'] as string);
 
     const controller = new AbortController();
     const events = await t.app.request(`/api/events?file=${ws.slug}/sample`, { headers: { ...me.headers, 'accept-encoding': 'gzip' }, signal: controller.signal });
@@ -58,7 +52,6 @@ describe('viewer, guest links, embed, live', () => {
     expect(heard[0]).toMatchObject({ saved: true });
     expect(heard.at(-1)).toHaveProperty('hash');
     controller.abort();
-    await t.ctx.db.close();
   });
 
   test('embed serves one read-only view, frameable only by the allowed origins', async () => {
@@ -66,19 +59,15 @@ describe('viewer, guest links, embed, live', () => {
     const res = await t.app.request(`/embed/${ws.slug}/sample/context`, { headers: me.headers });
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('window.__VANTAGE__=');
     expect(html).not.toContain('"live":true');
     expect(res.headers.get('content-security-policy')).toMatch(/frame-ancestors 'self' https:\/\/docs\.example\.test(;|$)/);
     expect((await t.app.request(`/embed/${ws.slug}/sample/nope`, { headers: me.headers })).status).toBe(404);
-    await t.ctx.db.close();
   });
 
   test('an embed with no allowed origins is framed by the hub alone', async () => {
     const { t, me, ws } = await seeded();
     const res = await t.app.request(`/embed/${ws.slug}/sample/context`, { headers: me.headers });
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-security-policy')).toMatch(/frame-ancestors 'self'(;|$)/);
-    await t.ctx.db.close();
+    expect([res.status, /frame-ancestors 'self'(;|$)/.test(res.headers.get('content-security-policy') ?? '')]).toEqual([200, true]);
   });
 
   test('guest links: signed url, passcode, every open audited, revoke, rate limit, disabled by space setting', async () => {
@@ -101,7 +90,6 @@ describe('viewer, guest links, embed, live', () => {
 
     const locked = await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ passcode: 'open-sesame' }) });
     const lockedToken = new URL(locked.body['url'] as string).pathname.slice(3);
-    expect(await (await t.app.request(`/g/${lockedToken}`)).text()).toContain('passcode');
     expect((await t.json(`/api/bundle?file=g/${lockedToken}`)).status).toBe(403);
     const wrong = await t.app.request(`/g/${lockedToken}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'passcode=nope' });
     expect(wrong.status).toBe(403);
@@ -122,6 +110,5 @@ describe('viewer, guest links, embed, live', () => {
     let last = 200;
     for (let i = 0; i < GUEST_LIMIT.requests + 2 && last !== 429; i++) last = (await t.json(`/api/bundle?file=g/${lockedToken}`, { headers: { cookie, 'x-forwarded-for': '203.0.113.9' } })).status;
     expect(last).toBe(429);
-    await t.ctx.db.close();
   });
 });

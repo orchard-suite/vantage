@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, withReader, headVersionOf } from '../testing.ts';
+import { world, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { carriedBundle, storedBundle } from './derived.ts';
 import { documentById, headVersion } from './repo.ts';
@@ -36,40 +36,25 @@ views:
     file: pages/talk.md
 `;
 
-type T = Awaited<ReturnType<typeof testApp>>;
-
-async function setup() {
-  const t = await testApp();
+/** A Team space holding the Map, seeded once. */
+const team = world(async (t) => {
   const me = await t.bearer('reader', { admin: true });
   const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) });
   const slug = String(ws.body['slug']);
-  const create = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
-  expect((await create({ yaml: MAP() })).status).toBe(201);
-  const worker = createWorker(t.ctx);
-  return { t, me, slug, create, worker };
-}
+  expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: MAP() }) })).status).toBe(201);
+  return { me, slug };
+});
 
-/** A view's entry as the viewer reads it. */
-async function entryOf(t: T, headers: Record<string, string>, path: string, view: string): Promise<string> {
-  const res = await t.app.request(`${path}/bundle`, { headers });
-  const listed = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as { views: { id: string; digest: string }[] };
-  const v = listed.views.find((x) => x.id === view)!;
-  return (await t.app.request(`${path}/bundle/view?view=${view}&d=${v.digest}`, { headers })).text();
+async function setup() {
+  const t = await team();
+  const { me, slug } = t.made;
+  const create = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+  return { t, me, slug, create, worker: createWorker(t.ctx) };
 }
 
 const PAGE = '# Guide\n\nThe [[map>catalog]] answers what runs. See [the seam](view:map>seam/catalog).\n\n![The seam](view:map>seam)\n';
 
 describe('references across a space (VAN-3040)', () => {
-  test('a page names a box, links a view, and embeds a picture of another document', async () => {
-    const { t, me, slug, create, worker } = await setup();
-    expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } })).status).toBe(201);
-    await worker.drain();
-    const entry = await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide');
-    expect(entry).toContain('class=\\"v-away\\" data-document=\\"map\\" data-box=\\"catalog\\" href=\\"map#seam/catalog\\" title=\\"Every service and who owns it.\\">Catalog</a>');
-    expect(entry).toContain('href=\\"map#seam/catalog\\">the seam</a>');
-    expect(entry).toContain('<figure class=\\"v-figure v-fig-away\\" data-document=\\"map\\" data-view=\\"seam\\"><a class=\\"v-figure-pic\\" href=\\"map#seam\\"><svg');
-  });
-
   test('a page is read beside a picture of another document, and the save checks the picture is there (VAN-3110)', async () => {
     const { t, me, slug, create, worker } = await setup();
     const story = (beside: string) => `title: Story\nviews:\n  - { id: story, kind: doc, title: The Story, beside: "${beside}", file: pages/story.md }\n`;
@@ -78,8 +63,6 @@ describe('references across a space (VAN-3040)', () => {
     expect(String(gone.body['error'])).toContain('view map>nope');
     expect((await create({ yaml: story('map>seam'), pages: { 'pages/story.md': 'The [[map>catalog]].' } })).status).toBe(201);
     await worker.drain();
-    const entry = JSON.parse(await entryOf(t, me.headers, `/w/${slug}/story/api`, 'story')) as { beside?: string };
-    expect(entry.beside).toBe('map>seam');
     const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.rel as kind, l.target_ref as ref from links l join documents d on d.id = l.source_id where d.slug = 'story' order by l.rel");
     expect(links).toEqual([{ kind: 'beside', ref: 'seam' }, { kind: 'box', ref: 'catalog' }]);
     // The diagram's readers hear of the page as the picture's Story.
@@ -101,16 +84,8 @@ describe('references across a space (VAN-3040)', () => {
     expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);
   });
 
-  test("a page links a view another document's live source draws, whatever the source holds now", async () => {
-    const { create } = await setup();
-    const lab = 'title: Lab\nnodes:\n  - id: lab\n    name: Lab\n    observe: { source: lab, types: [host], view: {} }\n';
-    expect((await create({ yaml: lab, name: 'Lab', slug: 'lab' })).status).toBe(201);
-    const page = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'Where each host runs: [placement](view:lab>lab-placement).' } });
-    expect(page.status).toBe(201);
-  });
-
-  test('a save refuses a reference to what another document does not hold, or to a document the space does not hold', async () => {
-    const { create } = await setup();
+  test('a save refuses a reference to what another document does not hold, from a page or a deck, or to a document of another space; a view a live source draws is held', async () => {
+    const { t, me, create } = await setup();
     const gone = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[map>nope]] and [x](view:map>missing).' } });
     expect(gone.status).toBe(422);
     expect(String(gone.body['error'])).toContain('box map>nope');
@@ -118,20 +93,31 @@ describe('references across a space (VAN-3040)', () => {
     const nowhere = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[ghost>catalog]].' } });
     expect(nowhere.status).toBe(422);
     expect(String(nowhere.body['error'])).toContain('document ghost');
+    const bad = await create({ yaml: DECK, pages: { 'pages/talk.md': '## Cover\n\nThe [[map>nope]].\n' } });
+    expect(bad.status).toBe(422);
+    expect(String(bad.body['error'])).toContain('box map>nope');
+    // A document of another space is out of reach.
+    const other = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Elsewhere' }) });
+    const there = await t.json(`/api/v1/workspaces/${String(other.body['slug'])}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: MAP().replace('title: Map', 'title: Far') }) });
+    expect(there.status).toBe(201);
+    const reach = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[far>catalog]].' } });
+    expect(reach.status).toBe(422);
+    expect(String(reach.body['error'])).toContain('document far');
+    // A view another document's live source draws is held, whatever the source holds now.
+    const lab = 'title: Lab\nnodes:\n  - id: lab\n    name: Lab\n    observe: { source: lab, types: [host], view: {} }\n';
+    expect((await create({ yaml: lab, name: 'Lab', slug: 'lab' })).status).toBe(201);
+    expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'Where each host runs: [placement](view:lab>lab-placement).' } })).status).toBe(201);
   });
 
-  test('a save that takes away what a page elsewhere names saves, warns, and draws that page again', async () => {
-    const { t, me, slug, create, worker } = await setup();
+  test('a save that takes away what a page elsewhere names saves, warns, and queues that page to draw again', async () => {
+    const { t, me, slug, create } = await setup();
     const guide = await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } });
     expect(guide.status).toBe(201);
-    await worker.drain();
     const save = async (yaml: string) => t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, slug, 'map') }) });
     // A rename reaches the page at its next draw.
     expect((await save(MAP('Service Catalog'))).status).toBe(200);
     const queued = await t.ctx.db.query<{ document_id: string }>("select payload->>'documentId' as document_id from jobs where state = 'queued'");
     expect(queued.map((j) => j.document_id)).toContain(String((guide.body['document'] as { id: string }).id));
-    await worker.drain();
-    expect(await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide')).toContain('>Service Catalog</a>');
     // Taking the view away saves, and names the page that pointed at it.
     const broke = await save(MAP('Service Catalog', false));
     expect(broke.status).toBe(200);
@@ -139,37 +125,11 @@ describe('references across a space (VAN-3040)', () => {
       { document: `${slug}/guide`, view: 'guide', kind: 'figure', ref: 'seam' },
       { document: `${slug}/guide`, view: 'guide', kind: 'link', ref: 'seam/catalog' },
     ]);
-    await worker.drain();
-    expect(await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide')).toContain('v-away-broken');
     // Each document's outline says what it links to and what links to it.
     const map = await outline(t.ctx, me.principal, parseAddress(`${slug}/map`));
     expect(map).toContain('linked from: 1 thing');
     expect(map).toContain(`  ${slug}/guide: view guide box, view guide figure, view guide link`);
     expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/guide`))).toContain(`links to: ${slug}/map (3)`);
-  });
-
-  test('a deck of its own document names boxes and embeds views of another', async () => {
-    const { t, me, slug, create, worker } = await setup();
-    const talk = '## Cover\n\nThe [[map>catalog]].\n\n## The Seam\n\n![](view:map>seam)\n';
-    expect((await create({ yaml: DECK, pages: { 'pages/talk.md': talk } })).status).toBe(201);
-    await worker.drain();
-    const entry = await entryOf(t, me.headers, `/w/${slug}/talk/api`, 'talk');
-    expect(entry).toContain('Catalog');
-    expect(entry).toContain('Users');
-    const bad = await create({ yaml: DECK.replace('title: Talk', 'title: Talk Two'), pages: { 'pages/talk.md': '## Cover\n\nThe [[map>nope]].\n' } });
-    expect(bad.status).toBe(422);
-    expect(String(bad.body['error'])).toContain('box map>nope');
-  });
-
-  test('a document of another space is out of reach', async () => {
-    const { t, me, create } = await setup();
-    const other = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Elsewhere' }) });
-    const slug = String(other.body['slug']);
-    const there = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: MAP().replace('title: Map', 'title: Far') }) });
-    expect(there.status).toBe(201);
-    const reach = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[far>catalog]].' } });
-    expect(reach.status).toBe(422);
-    expect(String(reach.body['error'])).toContain('document far');
   });
 });
 

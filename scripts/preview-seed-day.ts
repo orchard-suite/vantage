@@ -43,7 +43,19 @@ const at = (min: number): string => new Date(T0 + min * 60_000).toISOString();
 const cal = (min: number): { dateTime: string; timeZone: string } => ({ dateTime: at(min).slice(0, 19), timeZone: 'UTC' });
 /** Where each sender writes from: most are colleagues, a few are customers outside the organization. */
 const OUTSIDE: Readonly<Record<string, string>> = { Hal: 'globex.example', Bob: 'acme.example' };
-const who = (name: string) => ({ emailAddress: { name, address: `${name.split(' ')[0]!.toLowerCase()}@${OUTSIDE[name.split(' ')[0]!] ?? 'example.com'}` } });
+const addressOf = (name: string): string => `${name.split(' ')[0]!.toLowerCase()}@${OUTSIDE[name.split(' ')[0]!] ?? 'example.com'}`;
+const who = (name: string) => ({ emailAddress: { name, address: addressOf(name) } });
+/** Inside mailboxes that are no person: a shared alerts mailbox in the directory, and a group it does not list as a user. */
+const ALERTS = ['Platform Alerts', 'Build Notices'] as const;
+/** A colleague's directory id, made from their name, as Graph writes one. */
+const idOf = (name: string): string => {
+  const hex = [...name].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').padEnd(32, '0').slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+};
+/** The colleagues with a photo in the directory; the rest draw their initials. */
+const PHOTOS: Readonly<Record<string, readonly [string, string]>> = { 'Sam Sample': ['#c7d2fe', '#4f46e5'], Eve: ['#fde68a', '#b45309'], Cy: ['#bbf7d0', '#047857'], Fay: ['#fecdd3', '#be123c'] };
+const photoOf = ([bg, fg]: readonly [string, string]): string =>
+  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/><circle cx="24" cy="19" r="9" fill="${fg}"/><path d="M6 48c2-11 9-16 18-16s16 5 18 16z" fill="${fg}"/></svg>`).toString('base64');
 
 interface Meeting {
   readonly id: string;
@@ -102,6 +114,9 @@ const MAIL_IN: readonly Came[] = [
   ...[-245, -228, -200, -170, -150].map((min, i) => ({ min, from: ['Eve', 'Hal', 'Sam Sample', 'Gus', 'Cy'][i]!, subject: ['Standup notes', 'Globex contract, redlined', 'Can you look at this today?', 'Delta Portal sketches', 'Lunch?'][i]!, high: i === 1 })),
   ...SENDERS.map((from, i) => ({ min: -128 + i * 2.6, from, subject: SUBJECTS[i % SUBJECTS.length]!, ...(i % 5 === 3 ? { folder: 'f-orders' as const } : {}), ...(i % 7 === 6 ? { other: true } : {}) })),
   { min: -8, from: 'Eve', subject: 'Ember launch: the checklist' },
+  { min: -342, from: ALERTS[0], subject: 'Disk at 85% on the Beacon build host' },
+  { min: -140, from: ALERTS[1], subject: 'Nightly build passed' },
+  { min: -66, from: ALERTS[0], subject: 'Comet API error rate back under 1%' },
   ...(EXTREME ? Array.from({ length: 300 - 31 }, (_, i) => ({ min: i < 40 ? -95 + i * 1.4 : -720 + (i - 40) * 3, from: SENDERS[i % SENDERS.length]!, subject: `${SUBJECTS[i % SUBJECTS.length]!} (${i + 1})` })) : []),
 ];
 const MAIL_OUT = [
@@ -145,6 +160,11 @@ function graph(path: string, query: Readonly<Record<string, string>>): [number, 
   }
   if (path === '/v1.0/organization') return [200, { value: [{ verifiedDomains: [{ name: 'example.com' }] }] }];
   if (path === '/v1.0/me/manager') return [200, { mail: 'sam@example.com', userPrincipalName: 'sam@example.com' }];
+  if (path === '/v1.0/users') {
+    const asked = [...(query['$filter'] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    const names = [...new Set([...MAIL_IN.map((m) => m.from), ...MEETINGS.flatMap((m) => m.people)])].filter((n) => n !== ALERTS[1]);
+    return [200, { value: names.filter((n) => asked.includes(addressOf(n))).map((n) => (n === ALERTS[0] ? { id: idOf(n), givenName: null, surname: null, mail: addressOf(n) } : { id: idOf(n), givenName: n.split(' ')[0], surname: n.split(' ')[1] ?? null, mail: addressOf(n) })) }];
+  }
   if (path === '/v1.0/me/messages' || path === '/v1.0/me/mailFolders/inbox/messages')
     return [
       200,
@@ -189,7 +209,12 @@ export function dayEndpoint(next: typeof fetch): typeof fetch {
       const tool = new RegExp(`^${GATE}/tools/([^/]+)/call$`).exec(url);
       if (tool) {
         if (TOOLS.find((x) => x.id === decodeURIComponent(tool[1]!))?.changes) return Response.json({ state: 'refused', text: 'the preview changes nothing' });
-        const { path, query } = (JSON.parse(String(init?.body ?? '{}')) as { inputs: { path: string; query?: Record<string, string> } }).inputs;
+        const { path, query, save } = (JSON.parse(String(init?.body ?? '{}')) as { inputs: { path: string; query?: Record<string, string>; save?: boolean } }).inputs;
+        const face = /^\/v1\.0\/users\/([^/]+)\/photos\/48x48\/\$value$/.exec(path);
+        if (face && save) {
+          const name = Object.keys(PHOTOS).find((n) => idOf(n) === face[1]);
+          return Response.json(name ? { state: 'succeeded', text: '200 OK\nphoto', file: { type: 'image/svg+xml', data: photoOf(PHOTOS[name]!) } } : { state: 'failed', text: '404 Not Found\n{}' });
+        }
         const [status, body] = graph(path, query ?? {});
         return Response.json({ state: 'succeeded', text: `${status} ${status < 300 ? 'OK' : 'Not Found'}\n${typeof body === 'string' ? body : JSON.stringify(body)}` });
       }

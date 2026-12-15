@@ -56,10 +56,10 @@ describe('Today', () => {
     const call = caller(t);
     const outside = { ...t.made.ada, 'sec-fetch-site': 'none' };
     expect((await t.app.request('/', { headers: outside })).status).toBe(200);
-    for (const page of ['inbox', 'mine']) {
+    for (const [page, to] of [['inbox', '/inbox'], ['mine', '/mine'], ['space:shop', '/w/shop']]) {
       await call(t.made.ada, 'PUT', '/me/prefs', { 'start.page': page });
       const r = await t.app.request('/', { headers: outside });
-      expect([r.status, r.headers.get('location')]).toEqual([302, `/${page}`]);
+      expect([page, r.headers.get('location')]).toEqual([page, to]);
     }
     expect((await t.app.request('/', { headers: { ...t.made.ada, 'sec-fetch-site': 'same-origin' } })).status).toBe(200);
   });

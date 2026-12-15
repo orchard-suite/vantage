@@ -1,5 +1,5 @@
 /** The NetSuite time source (VAN-3097), against answers shaped like SuiteQL's: read only, a month a push, labor cost as a project's total. */
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createHash, createPublicKey, generateKeyPairSync, verify, constants } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { FetchLike } from '../../connector.ts';
@@ -42,8 +42,9 @@ const tba = { kind: 'tba', consumerKey: 'ck', consumerSecret: 'cs', tokenId: 'ti
 const secrets = { ck: 'test-consumer', cs: 'test-consumer-secret', ti: 'test-token', ts: 'test-token-secret' };
 const config = (over: Record<string, unknown> = {}): NetsuiteConfig => NetsuiteConfigSchema.parse({ account: '1234567_SB1', auth: tba, months: 1, ...over });
 
-describe('the netsuite time source', () => {
-  test('reads a month as one push: hours and planned hours by person, line, and day, the lines they charge, people, calendars, and labor cost', async () => {
+test('NetSuite reads each month asked for as one push of hours, lines, people, calendars, and labor cost, a replaced query in its place', async () => {
+  // reads a month as one push: hours and planned hours by person, line, and day, the lines they charge, people, calendars, and labor cost
+  {
     const f = suiteqlFetch();
     const batches = await drain(netsuiteConnector.discover(fixtureContext(config(), f.fetch, secrets)));
     expect(batches).toHaveLength(1);
@@ -73,15 +74,15 @@ describe('the netsuite time source', () => {
     expect(JSON.stringify(t)).not.toContain('laborcost');
     // The period is in every dated query.
     expect(f.calls.filter((c) => c.body.includes("TO_DATE('2026-10-01', 'YYYY-MM-DD')") && c.body.includes("TO_DATE('2026-11-01', 'YYYY-MM-DD')")).length).toBe(5);
-  });
-
-  test('reads the months a config asks for, oldest first, one push each', async () => {
+  }
+  // reads the months a config asks for, oldest first, one push each
+  {
     const batches = await drain(netsuiteConnector.discover(fixtureContext(config({ months: 3 }), suiteqlFetch().fetch, secrets)));
     expect(batches.map((b) => b.time!.periods[0]!.from)).toEqual(['2026-08-01', '2026-09-01', '2026-10-01']);
     expect(monthsBack(new Date('2026-01-15T00:00:00Z'), 2)).toEqual([{ from: '2025-12-01', to: '2026-01-01' }, { from: '2026-01-01', to: '2026-02-01' }]);
-  });
-
-  test("a query the config replaces runs in its place; a calendar's days off NetSuite will not read become a warning, never a failure", async () => {
+  }
+  // a query the config replaces runs in its place; a calendar's days off NetSuite will not read become a warning, never a failure
+  {
     const f = suiteqlFetch({ nonWorking: 400 });
     const batches = await drain(netsuiteConnector.discover(fixtureContext(config({ taskCode: 'custevent_task_code', queries: { people: 'SELECT e.id, e.email FROM employee e WHERE e.isinactive = \'F\'' } }), f.fetch, secrets)));
     expect(batches[0]!.warnings?.[0]).toContain('days off the calendars name');
@@ -90,9 +91,12 @@ describe('the netsuite time source', () => {
     expect(qs).toContain("SELECT e.id, e.email FROM employee e WHERE e.isinactive = 'F'");
     expect(qs.find((q) => q.includes('FROM projecttask'))).toBe("SELECT pt.id, pt.title, pt.custevent_task_code AS taskcode FROM projecttask pt WHERE pt.id IN ('7001', '7002')");
     expect(batches[0]!.time!.lines.find((l) => l.task === '7002')?.taskCode).toBe('QA');
-  });
+  }
+});
 
-  test('token-based authentication signs every request with HMAC-SHA256, its realm the account', async () => {
+test('NetSuite signs every request: token auth with HMAC-SHA256, or client credentials with a PS256 assertion', async () => {
+  // token-based authentication signs every request with HMAC-SHA256, its realm the account
+  {
     // The signature base string of RFC 5849, section 3.4.1.1.
     expect(baseString('POST', 'http://example.com/request?b5=%3D%253D&a3=a&c%40=&a2=r%20b', [['c2', ''], ['a3', '2 q'], ['oauth_consumer_key', '9djdj82h48djs9d2'], ['oauth_token', 'kkk9d7dh3k39sjv7'], ['oauth_signature_method', 'HMAC-SHA1'], ['oauth_timestamp', '137131201'], ['oauth_nonce', '7d8f3e4a']])).toBe(
       'POST&http%3A%2F%2Fexample.com%2Frequest&a2%3Dr%2520b%26a3%3D2%2520q%26a3%3Da%26b5%3D%253D%25253D%26c%2540%3D%26c2%3D%26oauth_consumer_key%3D9djdj82h48djs9d2%26oauth_nonce%3D7d8f3e4a%26oauth_signature_method%3DHMAC-SHA1%26oauth_timestamp%3D137131201%26oauth_token%3Dkkk9d7dh3k39sjv7',
@@ -105,9 +109,9 @@ describe('the netsuite time source', () => {
     expect(f.calls[0]!.headers['authorization']).toMatch(/^OAuth realm="1234567_SB1", oauth_consumer_key="test-consumer", oauth_token="test-token", oauth_signature_method="HMAC-SHA256"/);
     expect(hostOf('1234567_SB1')).toBe('https://1234567-sb1.suitetalk.api.netsuite.com');
     expect(createHash('sha256').update(h).digest('hex')).toHaveLength(64);
-  });
-
-  test('client credentials sign a PS256 assertion with the certificate key and send the token it buys', async () => {
+  }
+  // client credentials sign a PS256 assertion with the certificate key and send the token it buys
+  {
     const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
     const jwt = clientAssertion({ clientId: 'client-1', certificateId: 'cert-1', privateKey: pem, audience: 'https://1234567.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token', now: new Date('2026-10-28T10:00:00Z') });
@@ -120,5 +124,6 @@ describe('the netsuite time source', () => {
     expect(f.calls[0]!.url).toBe('https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token');
     expect(f.calls[0]!.body).toContain('grant_type=client_credentials');
     expect(f.calls[1]!.headers['authorization']).toBe('Bearer m2m-access');
-  });
+  }
 });
+

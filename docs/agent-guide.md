@@ -5215,10 +5215,15 @@ day is `day/<YYYY-MM-DD>`.
   calendar, not meetings` with how each shows the person's time (`out of
   office`, `free`, `working elsewhere`).
 - A mail says its marks after its subject: `from your manager`, `from
-  outside` (a domain the organization does not own), `important`,
+  outside` (a domain the organization does not own), `an alert` (an
+  inside mailbox that is no person in the directory, such as a shared
+  alerts mailbox or a group), `important`,
   `sorted into Other`, `replied` or `forwarded`, and `deleted since`,
   `archived since`, or `filed to <folder>` when it left the inbox after
-  it came. A mail the person sent says the mail it answers (`replying to
+  it came. A mark the hub cannot back is left off: when the person's
+  tools cannot read the organization's domains, no mail says `from
+  outside`, and when they cannot read the directory, none says `an
+  alert`. A mail the person sent says the mail it answers (`replying to
   "<subject>"`).
 - Under `Asks you settled`, each ask the person answered, approved, or
   declined that day: when it came, how it was settled, and how long it
@@ -5239,7 +5244,7 @@ day is `day/<YYYY-MM-DD>`.
   what came since the person last looked; past hours that held nothing
   fold to a sliver and the hours outside work to a cap a press opens; a
   calendar lane of each meeting and entry, a mail lane with each mail's
-  marks, a Work lane where each ask spans from when it came to when it
+  marks (a colleague's mail as their photo, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled, a Made for you lane, and the agents' runs. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
   away. On a phone the day is a small card: its numbers, the working

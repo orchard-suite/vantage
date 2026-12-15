@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importFromTracker, type ImportHub } from '../../../mcp/src/tracker-import.ts';
 import type { FetchLike } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
 
 const recorded = JSON.parse(readFileSync(join(import.meta.dir, '../../../connectors/src/trackers/fixtures/youtrack.json'), 'utf8')) as Record<string, unknown>;
@@ -31,13 +31,19 @@ kind: { prefix: PLAN, name: Beacon roadmap, base: roadmap-item, parts: [SW] }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+/** Ada's Shop work and Beacon roadmap kinds, and the YouTrack source the import reads into. */
+const beacon = world(async (t) => {
   const me = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client')", [w.org_id, w.id]);
+  return {};
+});
+
+async function seeded() {
+  const t = await beacon();
+  const me = await t.bearer('ada');
   const calls: string[] = [];
   const hub: ImportHub = {
     importBatch: async (body) => {

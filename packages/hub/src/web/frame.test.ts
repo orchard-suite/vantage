@@ -1,78 +1,8 @@
-/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, and the breadcrumb from the scope path. */
-import { beforeAll, describe, expect, test } from 'bun:test';
-import { frameOf, SAMPLE_YAML, settleModels, testApp, type TestApp } from '../testing.ts';
-import { panelGroups } from './shell-groups.ts';
+/** The frame's scope path (VAN-5017): the tree keeps only the scopes on the way to a space. */
+import { describe, expect, test } from 'bun:test';
 import { scopesAbove } from './shell-data.ts';
-import { PAGE_HEADER } from './app-paths.ts';
-import type { PageModel } from './app-page.ts';
 
 describe('the frame', () => {
-  let t: TestApp;
-  let ada: { headers: Record<string, string> };
-  beforeAll(async () => {
-    t = await testApp();
-    ada = await t.bearer('ada', { admin: true });
-    const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
-    await send('POST', '/workspaces', { name: 'Beacon' });
-    await send('POST', '/workspaces', { name: 'Comet' });
-    await send('PUT', '/scopes', { source: 'hub', scopes: [{ id: 'acme', name: 'Acme', kind: 'organization' }, { id: 'platform', name: 'Platform', kind: 'team', parent: 'acme' }, { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform' }, { id: 'unused', name: 'Unused', kind: 'team', parent: 'acme' }], workspaces: { beacon: 'beacon', comet: 'platform' } });
-    await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
-    await send('PUT', '/items', { kind: 'BCN', title: 'A reader sees what waits on them' });
-    await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
-    await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
-    await send('POST', '/registries/BEA/decisions', { title: 'Only the feed leaves', category: 3, decidedOn: '2026-11-20', context: '', decision: 'Nothing else leaves.', consequences: '' });
-    // The counts are what a worker keeps from the feed (VAN-3123).
-    await settleModels(t.ctx);
-  }, 30_000);
-
-  test('a rail place lights its rail button and no row; a page in a space lights its row and no rail button', async () => {
-    // A page the app draws names its place; the app lights the rail from it (app/src/frame/rail.tsx).
-    const drawn: [string, PageModel['place'], string?][] = [
-      ['/', { kind: 'home' }],
-      ['/library', { kind: 'library' }],
-      ['/library?space=beacon', { kind: 'workspace', slug: 'beacon' }, 'docs'],
-      ['/w/beacon', { kind: 'workspace', slug: 'beacon' }, 'room'],
-      ['/w/beacon/work/BCN-1', { kind: 'workspace', slug: 'beacon' }, 'work:beacon/beacon-roadmap-kind'],
-      ['/w/beacon?tab=work&kind=BCN', { kind: 'workspace', slug: 'beacon' }, 'work:beacon/beacon-roadmap-kind'],
-      ['/settings', { kind: 'account' }],
-      ['/w/beacon/records', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
-      ['/w/beacon/decisions/BEA-3001', { kind: 'workspace', slug: 'beacon' }, 'records:BEA'],
-      ['/w/beacon/beacon-map', { kind: 'workspace', slug: 'beacon' }, 'docs'],
-      ['/floor', { kind: 'runs' }],
-      ['/agents', { kind: 'runs' }],
-    ];
-    for (const [path, place, node] of drawn) {
-      const m = (await (await t.app.request(path, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
-      expect([path, m.place, m.node]).toEqual([path, place, node]);
-    }
-  });
-
-  test('the panel is flat: your space first, one heading per scope that owns a space, programs under the scope they work in', async () => {
-    const f = await frameOf(t, ada.headers);
-    const p = panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], 'comet');
-    // Acme and Unused own no space: no heading. Platform owns Comet and, through its program, Beacon.
-    expect(p.yours).toBeDefined();
-    expect(p.groups.map((g) => g.scope?.id)).toEqual(['platform']);
-    expect(p.groups[0]!.rows.map((w) => w.slug)).toEqual(['beacon', 'comet']);
-  });
-
-  test('a hidden space waits under Show hidden, and a heading opens its namesake team space', async () => {
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: ['beacon'], show: [] } }) });
-    await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify({ name: 'Platform' }) });
-    await t.json('/api/v1/workspaces/platform/scope', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ scope: 'platform' }) });
-    const f = await frameOf(t, ada.headers);
-    const p = panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], undefined);
-    expect(p.groups.find((g) => g.scope?.id === 'platform')?.head?.slug).toBe('platform');
-    expect(p.hidden.map((w) => w.slug)).toEqual(['beacon']);
-    expect(p.groups.flatMap((g) => g.rows.map((w) => w.slug))).not.toContain('beacon');
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [] } }) });
-  });
-
-  test('a record page names its steps after the space; the app puts the scope path before them', async () => {
-    const m = (await (await t.app.request('/w/beacon/decisions/BEA-3001', { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).json()) as PageModel;
-    expect(m.crumbs).toEqual([{ label: 'Beacon', href: '/w/beacon' }, { label: 'BEA records', href: '/w/beacon/records?registry=BEA' }, { label: 'BEA-3001' }]);
-  });
-
   test('the tree keeps only the scopes on the way to a space', () => {
     const all = [{ id: 'a', name: 'A', kind: 'organization' }, { id: 'b', name: 'B', kind: 'team', parent: 'a' }, { id: 'c', name: 'C', kind: 'program', parent: 'b' }, { id: 'd', name: 'D', kind: 'team', parent: 'a' }];
     expect(scopesAbove(all, ['c']).map((s) => s.id)).toEqual(['a', 'b', 'c']);

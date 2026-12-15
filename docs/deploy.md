@@ -1214,6 +1214,35 @@ nightly checks.
   It writes into a running hub that signs people in from the proxy's
   headers (`--hub`), or starts one on a database of its own (`--server`,
   `--database`). `scripts/bench/perf.ts build` pads a bench hub with it.
+- A load test runs against a twin, never against a hub people use: item
+  events and old months are kept forever (VAN-3006, VAN-3122), so a test
+  cannot write into a live hub. A twin is a dev environment of the hub
+  (DEV-3003): the same chart and images, on the same kind of servers,
+  with a database server of its own restored from production's backups
+  when it is made, under one approval, and a file store of its own. Its
+  hub signs people in from the proxy's headers (`AUTH_MODE=proxy`) and is
+  reached only through a port forward from the machine that runs the
+  bench, so the bench can be its made-up people. Then:
+
+  ```sh
+  bun scripts/bench/perf.ts pad --hub http://localhost:8080 \
+    --database-url postgres://...twin... [--times 10]
+  bun scripts/bench/perf.ts run --hub http://localhost:8080 \
+    [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json run.json] \
+    [--database-url ... --statements]
+  ```
+
+  `pad` makes the bench's lead, `person-1@example.com`, the twin's admin
+  in the twin's database, reads the twin's census (counts only), and
+  builds `--times` minus one more of the same shape through the twin's
+  API with the scenario script, all made up. `run` drives page loads,
+  reads, writes, patches, and agents' tools at each level of people, with
+  `--redraws` bulk redraws a minute beside them (a new space icon
+  re-renders every document in the space), and prints p50, p95, and p99
+  for each surface, then the hub's own timings of the same routes from
+  its ledger: on a twin nobody else uses, the two measure the same loads,
+  from outside and from inside. Remove the twin with dev when the run is
+  recorded; its database goes with it. `perf.ts drop` refuses a twin.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an

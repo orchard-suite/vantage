@@ -1118,8 +1118,13 @@ export interface IndexTarget {
   office hatched, busy solid, tentative an outline), over a block for
   each meeting or Teams call at its length, naming the app it is joined
   on with Join while it is on or about to start. A Mail lane: each mail
-  that came as a dot above a line and each one sent below it, a ring when
-  it came from outside the organization, a small dot when sorted into
+  that came as a mark above a line and each one sent below it: a
+  colleague's photo (their initials when they have none) when the
+  directory names the sender a person, a bell when it names an inside
+  mailbox that is no person, a ring when it came from a domain the
+  organization does not own, and a dot when the directory cannot say; a
+  mark the organization's domains and directory cannot back is left off,
+  never guessed. A small dot when sorted into
   Other, an amber halo from the person's manager, a red corner when
   marked important, struck through when deleted or archived since, and
   an arc from a reply to the mail it answers. A Work lane: each ask as a
