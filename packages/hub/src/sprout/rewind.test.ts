@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLive } from '../live.ts';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { forkPath, SPROUT_API, type ConversationSummary, type EventBody } from './contract.ts';
 import type { SproutEngine } from './engine.ts';
@@ -54,7 +54,7 @@ describe('where a conversation can go back to', () => {
 const idle: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 
 async function hub() {
-  const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
   const app = createHubApp(t.ctx, { sprout: { engine: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {

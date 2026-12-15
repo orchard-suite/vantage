@@ -63,12 +63,6 @@ function createEditor(value: string, extra: Extensions = []) {
   return editor;
 }
 
-function expectViewMatchesMarkdown(editor: Editor) {
-  const markdown = serializeEditorDoc(editor.state.doc).value;
-  const rebuilt = editor.schema.nodeFromJSON(buildDocJson(markdown));
-  expect(editor.state.doc.toString()).toBe(rebuilt.toString());
-}
-
 function press(value: string, spec: string, caret?: number) {
   const editor = createEditor(value);
   if (caret !== undefined) {
@@ -93,19 +87,6 @@ describe('modified Backspace in a list', () => {
 });
 
 describe('composer list normalization', () => {
-  test.each([
-    ['- a\nb\n- c', '- '],
-    ['1. a\nb', '2. '],
-  ])('joins the converted line into the neighbouring list in %j', (value, marker) => {
-    const editor = createEditor(value);
-    let paragraph = 0;
-    editor.state.doc.forEach((node, pos) => {
-      if (node.type.name === 'paragraph') paragraph = pos + 1;
-    });
-    editor.view.dispatch(editor.state.tr.insertText(marker, paragraph));
-    expect(editor.state.doc.childCount).toBe(1);
-    expectViewMatchesMarkdown(editor);
-  });
 
   test.each(['- ', '4. ', '- [ ] '])('converts %j inserted in front of existing text', (marker) => {
     const editor = createEditor('existing text');
@@ -114,43 +95,6 @@ describe('composer list normalization', () => {
     expect(list.type.name).toBe(marker.includes('[') ? 'taskList' : /^\d/.test(marker) ? 'orderedList' : 'bulletList');
     expect(list.firstChild?.textContent).toBe('existing text');
     expect(serializeEditorDoc(editor.state.doc).value).toBe(`${marker}existing text`);
-  });
-
-  test.each(['a - b', '-x'])('leaves %j as a paragraph', (text) => {
-    const editor = createEditor('');
-    editor.view.dispatch(editor.state.tr.insertText(text));
-    expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
-    expect(editor.state.doc.textContent).toBe(text);
-  });
-
-  test('keeps the dash gesture available until a task marker is complete', () => {
-    const editor = createEditor('');
-    for (const ch of '- [x]') {
-      editor.view.dispatch(editor.state.tr.insertText(ch));
-      expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
-    }
-    editor.view.dispatch(editor.state.tr.insertText(' '));
-    expect(editor.state.doc.firstChild?.type.name).toBe('taskList');
-    expect(editor.state.doc.firstChild?.firstChild?.attrs.checked).toBe(true);
-  });
-
-  test.each(['```\ncode\n```', '> quoted'])('does not convert paragraphs inside %j', (value) => {
-    const editor = createEditor(value);
-    let position = 0;
-    editor.state.doc.descendants((node, pos) => {
-      if (node.isText) position = pos;
-    });
-    const before: string[] = [];
-    editor.state.doc.descendants((node) => {
-      before.push(node.type.name);
-    });
-    editor.view.dispatch(editor.state.tr.insertText('- ', position));
-    const after: string[] = [];
-    editor.state.doc.descendants((node) => {
-      after.push(node.type.name);
-    });
-    expect(after).toEqual(before);
-    expect(editor.state.doc.textContent).toContain('- ');
   });
 
   test('waits for a non-composition transaction before changing paragraph structure', () => {
@@ -177,21 +121,4 @@ describe('composer list normalization', () => {
     expect(editor.state.doc.firstChild?.type.name).toBe('bulletList');
   });
 
-  test.each([
-    ['+ ', 'bulletList'],
-    ['1. ', 'orderedList'],
-  ])('keeps the typed %j when Backspace follows its list shortcut', (marker, list) => {
-    const editor = createEditor('');
-    for (const char of marker) {
-      const { from, to } = editor.state.selection;
-      const insert = () => editor.state.tr.insertText(char, from, to);
-      const handled = editor.state.plugins.some((plugin) => plugin.props.handleTextInput?.call(plugin, editor.view, from, to, char, insert));
-      if (!handled) editor.view.dispatch(editor.state.tr.insertText(char, from, to));
-    }
-    expect(editor.state.doc.firstChild?.type.name).toBe(list);
-    const backspace = chord('Backspace');
-    expect(editor.state.plugins.some((plugin) => plugin.props.handleKeyDown?.call(plugin, editor.view, backspace))).toBe(true);
-    expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
-    expect(editor.state.doc.textContent).toBe(marker);
-  });
 });

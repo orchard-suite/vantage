@@ -1,4 +1,3 @@
 packages/hub/src/db/db.test.ts
 packages/hub/src/program/program.test.ts
-packages/hub/src/web/desk.test.ts
 scripts/eval-hub.test.ts

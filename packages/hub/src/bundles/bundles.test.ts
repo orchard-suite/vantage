@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { listDocuments } from '../documents/repo.ts';
 import { bundleReader, documentHidden, readerNarrowing } from '../access/narrowing.ts';
 import { presentIn } from '../indexing/feed.ts';
@@ -33,8 +33,7 @@ const OTHER = 'title: Ledger\nnodes:\n  - name: Books\n    type: database\nviews
 const KIND = 'title: SW work\nkind: { prefix: SW, name: SW work, base: work-item }\nviews: []\n';
 
 /** Ada authors the shop; Bo views it; Cy and Dee are outside it. */
-async function shop() {
-  const t = await testApp();
+const shopWorld = world(async (t) => {
   const ada = await t.bearer('ada');
   const bo = await t.bearer('bo');
   const cy = await t.bearer('cy');
@@ -45,13 +44,22 @@ async function shop() {
   const other = await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: OTHER }) });
   const doc = `shop/${(made.body['document'] as { slug: string }).slug}`;
   const ledger = `shop/${(other.body['document'] as { slug: string }).slug}`;
-  return { t, ada, bo, cy, dee, a: await agent(t, ada.headers), b: await agent(t, bo.headers), c: await agent(t, cy.headers), d: await agent(t, dee.headers), doc, ledger };
+  return { ada, bo, cy, dee, doc, ledger };
+});
+
+async function shop() {
+  const t = await shopWorld();
+  const { ada, bo, cy, dee } = t.made;
+  return { t, ...t.made, a: await agent(t, ada.headers), b: await agent(t, bo.headers), c: await agent(t, cy.headers), d: await agent(t, dee.headers) };
 }
 
 describe('a bundle shares chosen things', () => {
-  test('its reader reads a member live and nothing else in the space, and loses it at once', async () => {
-    const { a, c, doc, ledger } = await shop();
+  test('its reader reads a member live and nothing else in the space, and loses it at once; the space keeps every document in the index', async () => {
+    const { t, a, c, doc, ledger } = await shop();
     expect(await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', summary: 'How the shop sells', audience: ['cy@example.com'], members: [{ address: doc }] })).toContain('made');
+    const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+    const all = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [ws])).map((r) => r.id);
+    expect((await presentIn(t.ctx, ws)).filter((x) => x.thing === 'document').map((x) => x.id).sort()).toEqual(all.sort());
 
     expect(await c.call('vantage_read', { addresses: [doc] })).toContain('Guide Book');
     expect(await c.call('vantage_read', { addresses: [`${doc}/pages/guide.md`] })).toContain('forty percent');
@@ -80,15 +88,6 @@ describe('a bundle shares chosen things', () => {
     const wsId = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
     expect((await listDocuments(t.ctx.db, wsId, { userId: cyId, teamIds: [] })).map((d) => d.slug)).toEqual(['guide-book']);
     expect((await c.attempt('vantage_read', { addresses: [ledger] })).text).toMatch(/no document|not found|may not/i);
-  });
-
-  test('a space in a bundle keeps every document in the index', async () => {
-    const { t, a, doc } = await shop();
-    await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', audience: ['cy@example.com'], members: [{ address: doc }] });
-    const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
-    const all = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [ws])).map((r) => r.id);
-    const indexed = (await presentIn(t.ctx, ws)).filter((x) => x.thing === 'document').map((x) => x.id);
-    expect(indexed.sort()).toEqual(all.sort());
   });
 
   test('only an author of a member space adds it, and only a steward changes a bundle', async () => {

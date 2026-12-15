@@ -1,6 +1,6 @@
 /** A cap that names what ends it lifts itself (VAN-3173): on an item done, on a record retired, and never on a name the hub does not hold. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { HttpError } from '../http.ts';
 import { move, put } from '../tracking/write.ts';
@@ -25,7 +25,7 @@ views:
 `;
 
 async function seeded() {
-  const t = await testApp();
+  const t = await bare();
   const head = await t.bearer('head');
   const ws = ((await t.json('/api/v1/workspaces', { headers: head.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: head.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);

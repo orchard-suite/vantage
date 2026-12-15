@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { fakeFetch, testApp } from '../testing.ts';
+import { fakeFetch, bare } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { notify, notifyPerson } from './notify.ts';
 
 async function seeded() {
   const dispatch = fakeFetch([{ match: 'dispatch.example.test/v1/events', status: 202, json: { queued: 0, messages: 1, pages: 0, repeat: false } }]);
-  const t = await testApp({ fetch: dispatch.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test/', DISPATCH_TOKEN: 'vantage-token' } });
+  const t = await bare({ fetch: dispatch.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test/', DISPATCH_TOKEN: 'vantage-token' } });
   const admin = await t.bearer('admin', { admin: true });
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');

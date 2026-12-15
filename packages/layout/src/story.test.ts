@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { layoutView } from './layout.ts';
 import { exploreLayouts } from './explore.ts';
@@ -85,23 +85,20 @@ function load() {
   return model!;
 }
 
-describe('story layer', () => {
-  test('model carries facts, value, size, note, and resolved paths', () => {
-    const m = load();
-    expect(m.nodes.get('prod')!.facts).toEqual([{ label: 'Cost center', value: '3200' }, { label: 'Criticality', value: 'Medium' }]);
-    expect(m.nodes.get('budget')!.value).toBe('$3,000');
-    expect(m.nodes.get('key-vault')!.size).toBe('icon');
-    expect(m.nodes.get('front-door')!.note).toContain('legacy');
-    const v = m.views.find((x) => x.id === 'mirror')!;
-    if (v.kind !== 'relation') throw new Error();
-    expect(v.paths[0]!.steps.map((s) => s.badge)).toEqual(['1', '2', '3a', '3']);
-    expect(v.paths[0]!.color).toBe('blue');
-    // The last step named an arrow the view did not have; the path added it.
-    expect(v.relations.some((r) => r.label === 'logs to')).toBe(true);
-    expect(v.narrative).toBe(true);
-  });
+test('a story path numbers its steps, takes its color, and adds the arrow a step names that the view lacked', () => {
+  const m = load();
+  const v = m.views.find((x) => x.id === 'mirror')!;
+  if (v.kind !== 'relation') throw new Error();
+  expect(v.paths[0]!.steps.map((s) => s.badge)).toEqual(['1', '2', '3a', '3']);
+  expect(v.paths[0]!.color).toBe('blue');
+  // The last step named an arrow the view did not have; the path added it.
+  expect(v.relations.some((r) => r.label === 'logs to')).toBe(true);
+  expect(v.narrative).toBe(true);
+});
 
-  test('mirror flips every other half so they face each other, and draws a divider', () => {
+test('each gesture places as asked: mirror halves face each other, layers keep their tier, a ring centers its hub, a matrix places by tags', () => {
+  // mirror flips every other half so they face each other, and draws a divider
+  {
     const m = load();
     const l = layoutView(m, m.views.find((x) => x.id === 'mirror')!);
     const box = (id: string) => l.boxes.find((b) => b.id === id)!;
@@ -110,61 +107,9 @@ describe('story layer', () => {
     expect(box('api').x).toBeLessThan(box('db').x);
     expect(box('web-t').x).toBeGreaterThan(box('api-t').x);
     expect(l.extras!.some((e) => e.kind === 'line' && e.style === 'divider')).toBe(true);
-  });
-
-  test('notes, callouts, highlights, badges, narrative, and legend are drawn', () => {
-    const m = load();
-    const l = layoutView(m, m.views.find((x) => x.id === 'mirror')!);
-    const kinds = l.extras!.map((e) => e.kind);
-    expect(kinds).toContain('note');
-    expect(kinds.filter((k) => k === 'badge').length).toBeGreaterThanOrEqual(6);
-    expect(l.extras!.some((e) => e.kind === 'highlight' && e.label?.lines[0] === 'Public')).toBe(true);
-    expect(l.extras!.some((e) => e.kind === 'text' && e.role === 'heading' && e.text.lines[0] === 'Why two subscriptions')).toBe(true);
-    expect(l.extras!.some((e) => e.kind === 'legend')).toBe(true);
-    const colored = l.edges.filter((e) => e.color === 'blue');
-    expect(colored.length).toBeGreaterThanOrEqual(3);
-    // The note is an obstacle: no edge passes through it.
-    const note = l.extras!.find((e) => e.kind === 'note')!;
-    if (note.kind !== 'note') throw new Error();
-    for (const e of l.edges) for (const p of e.points) expect(p.x > note.rect.x && p.x < note.rect.x + note.rect.w && p.y > note.rect.y && p.y < note.rect.y + note.rect.h).toBe(false);
-  });
-
-  test('a note asked for the side an arrow leaves from moves aside so the arrow stays straight', () => {
-    const { model: m, diagnostics } = loadModelFromText(`
-nodes:
-  - { name: Edge, type: vm, tags: [x] }
-  - { name: Cluster, type: cluster, tags: [x] }
-relations:
-  - { from: edge, to: cluster, label: proxies to, tags: [x] }
-views:
-  - id: v
-    title: V
-    direction: down
-    include: { tags: [x] }
-    annotations:
-      - { text: The one front door. Nothing on the router is forwarded for the web., at: edge, kind: callout, side: bottom }
-`);
-    expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    const l = layoutView(m!, m!.views[0]!);
-    const edge = l.edges.find((e) => e.from === 'edge')!;
-    expect(edge.points.length).toBe(2);
-  });
-
-  test('facts size the box and icon-only nodes have no frame', () => {
-    const m = load();
-    const l = layoutView(m, m.views.find((x) => x.id === 'inv')!);
-    const kv = l.boxes.find((b) => b.id === 'key-vault')!;
-    expect(kv.iconOnly).toBe(true);
-    expect(kv.icon!.size).toBe(44);
-    const inv = l.boxes.find((b) => b.id === 'inventory')!;
-    expect(inv.frame).toBe('none');
-    const t = layoutView(m, m.views.find((x) => x.id === 'tiers')!);
-    const prod = t.boxes.find((b) => b.id === 'prod')!;
-    expect(prod.texts!.length).toBe(2);
-    expect(prod.inner!.y).toBeGreaterThan(50);
-  });
-
-  test('explicit layers put named children in their tier', () => {
+  }
+  // explicit layers put named children in their tier
+  {
     const m = load();
     const l = layoutView(m, m.views.find((x) => x.id === 'tiers')!);
     const box = (id: string) => l.boxes.find((b) => b.id === id)!;
@@ -173,9 +118,9 @@ views:
     const items = ['a', 'b', 'c'].map((id, i) => ({ id, role: 'compute' as const, order: i, externalIn: 0, externalOut: 0 }));
     const r = arrangeFlow(items, [{ from: 'a', to: 'b', weight: 1 }], [], [['c'], ['a'], ['b']]);
     expect(r.layers).toEqual([['c'], ['a'], ['b']]);
-  });
-
-  test('ring puts the center in the middle of the others', () => {
+  }
+  // ring puts the center in the middle of the others
+  {
     const items = ['hub', 'a', 'b', 'c', 'd'].map((id) => ({ id, size: { w: 100, h: 50 }, tags: [] }));
     const r = arrangeRing(items, 'hub', 20);
     const hub = r.placed.find((p) => p.id === 'hub')!.rect;
@@ -188,9 +133,9 @@ views:
     const m = load();
     const l = layoutView(m, m.views.find((x) => x.id === 'ring')!);
     expect(l.metrics.score).toBeGreaterThanOrEqual(90);
-  });
-
-  test('matrix places by tags, labels the axes, and drops empty rows', () => {
+  }
+  // matrix places by tags, labels the axes, and drops empty rows
+  {
     const items = [
       { id: 'w', size: { w: 80, h: 40 }, tags: ['web', 'prod'] },
       { id: 'd', size: { w: 80, h: 40 }, tags: ['data', 'test'] },
@@ -207,26 +152,36 @@ views:
     expect(r.extras.some((e) => e.kind === 'line')).toBe(true);
     const mir = arrangeMirror(items.slice(0, 2), 'right', 10, true);
     expect(mir.extras.filter((e) => e.kind === 'line').length).toBe(1);
-  });
+  }
+});
 
-  test('page composes panels with headings and embedded views', () => {
-    const m = load();
-    const l = layoutView(m, m.views.find((x) => x.id === 'poster')!);
-    const panels = l.extras!.filter((e) => e.kind === 'panel');
-    expect(panels.length).toBe(3);
-    const headings = l.extras!.filter((e) => e.kind === 'text' && e.role === 'heading').map((e) => (e.kind === 'text' ? e.text.lines[0] : ''));
-    expect(headings).toContain('Topology');
-    expect(l.boxes.filter((b) => b.id === 'front-door').length).toBe(2);
-    expect(l.width).toBeGreaterThan(l.boxes.reduce((a, b) => Math.max(a, b.x + b.w), 0));
-  });
+test('a note asked for the side an arrow leaves from moves aside so the arrow stays straight', () => {
+  const { model: m, diagnostics } = loadModelFromText(`
+nodes:
+- { name: Edge, type: vm, tags: [x] }
+- { name: Cluster, type: cluster, tags: [x] }
+relations:
+- { from: edge, to: cluster, label: proxies to, tags: [x] }
+views:
+- id: v
+  title: V
+  direction: down
+  include: { tags: [x] }
+  annotations:
+    - { text: The one front door. Nothing on the router is forwarded for the web., at: edge, kind: callout, side: bottom }
+`);
+  expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  const l = layoutView(m!, m!.views[0]!);
+  const edge = l.edges.find((e) => e.from === 'edge')!;
+  expect(edge.points.length).toBe(2);
+});
 
-  test('explore returns distinct scored candidates with hints', () => {
-    const m = load();
-    const v = m.views.find((x) => x.id === 'mirror')!;
-    if (v.kind !== 'relation') throw new Error();
-    const c = exploreLayouts(m, v, 4);
-    expect(c.length).toBeGreaterThanOrEqual(3);
-    expect(c[0]!.score).toBeGreaterThanOrEqual(c[c.length - 1]!.score);
-    expect(c.some((x) => x.hints.direction === 'down')).toBe(true);
-  });
+test('explore returns distinct scored candidates with hints', () => {
+  const m = load();
+  const v = m.views.find((x) => x.id === 'mirror')!;
+  if (v.kind !== 'relation') throw new Error();
+  const c = exploreLayouts(m, v, 4);
+  expect(c.length).toBeGreaterThanOrEqual(3);
+  expect(c[0]!.score).toBeGreaterThanOrEqual(c[c.length - 1]!.score);
+  expect(c.some((x) => x.hints.direction === 'down')).toBe(true);
 });

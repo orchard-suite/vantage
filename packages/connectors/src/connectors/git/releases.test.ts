@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { RELEASE_TAGS } from './git.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
 
@@ -17,8 +17,9 @@ function straight(releases: readonly Release[], order: readonly string[]) {
   return { asked, reader: { carries: async (tag: string, sha: string) => (asked.push(tag), at(sha) <= at(releases.find((r) => r.tag === tag)!.sha)) } };
 }
 
-describe('releases', () => {
-  test('the releases are the tags that match the pattern and sit on the branch read, oldest first, each with when its commit landed', () => {
+test('the releases are the version tags on the branch read, oldest first, each with when its commit landed', () => {
+  // the releases are the tags that match the pattern and sit on the branch read, oldest first, each with when its commit landed
+  {
     const tags = [
       { name: 'v1.1.0', sha: 'r2' },
       { name: 'v1.0.0', sha: 'r1' },
@@ -29,9 +30,9 @@ describe('releases', () => {
       { tag: 'v1.0.0', sha: 'r1', at: '2026-11-01T11:00:00.000Z' },
       { tag: 'v1.1.0', sha: 'r2', at: '2026-11-02T11:00:00.000Z' },
     ]);
-  });
-
-  test('by default a release is a plain version tag or a component\'s, and no other tag', () => {
+  }
+  // by default a release is a plain version tag or a component\'s, and no other tag
+  {
     const tags = [
       { name: 'v3.148.0', sha: 'r1' },
       { name: 'api-v3.16.0', sha: 'r2' },
@@ -42,9 +43,12 @@ describe('releases', () => {
       { name: 'foo-vendor', sha: 'c3' },
     ];
     expect(releasesOn(tags, RELEASE_TAGS, history).map((r) => r.tag)).toEqual(['v3.148.0', 'api-v3.16.0', 'worker-v0.1.31', 'terraform-v1.77.0']);
-  });
+  }
+});
 
-  test('on a straight history a released commit is found in three asks, and an unreleased one in one', async () => {
+test('a commit ships in the release the forge says carries it, found in few asks, and none ship with no releases', async () => {
+  // on a straight history a released commit is found in three asks, and an unreleased one in one
+  {
     const releases = releasesOn([{ name: 'v1.0.0', sha: 'r1' }, { name: 'v1.1.0', sha: 'r2' }], 'v*', history);
     const order = history.map((c) => c.sha);
     const one = straight(releases, order);
@@ -56,9 +60,9 @@ describe('releases', () => {
     const three = straight(releases, order);
     expect(await firstRelease(three.reader, releases, 'c3', 2)).toBeUndefined();
     expect(three.asked).toEqual(['v1.1.0']);
-  });
-
-  test('a commit merged after a release it predates ships in the later release the forge says carries it, never the earlier one', async () => {
+  }
+  // a commit merged after a release it predates ships in the later release the forge says carries it, never the earlier one
+  {
     const releases: Release[] = [
       { tag: 'v1', sha: 'r1', at: '2026-11-01T00:00:00.000Z' },
       { tag: 'v2', sha: 'r2', at: '2026-11-02T00:00:00.000Z' },
@@ -69,9 +73,10 @@ describe('releases', () => {
     expect(await firstRelease({ carries: async (tag) => carries.get(tag)! }, releases, 'late', 0)).toEqual({ tag: 'v2', at: '2026-11-02T00:00:00.000Z' });
     // The guess was too late: an earlier release already carries it.
     expect(await firstRelease({ carries: async (tag) => tag !== 'v1' }, releases, 'early', 2)).toEqual({ tag: 'v2', at: '2026-11-02T00:00:00.000Z' });
-  });
-
-  test('no releases ship nothing', async () => {
+  }
+  // no releases ship nothing
+  {
     expect(await firstRelease({ carries: async () => true }, [], 'a1')).toBeUndefined();
-  });
+  }
 });
+

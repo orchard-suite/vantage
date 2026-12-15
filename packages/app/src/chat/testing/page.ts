@@ -27,3 +27,10 @@ export async function renderLoading(ui: ReactElement): Promise<RenderResult> {
  * that change drawn only when the wait runs inside `act`.
  */
 export const settle = (ms = 0): Promise<void> => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+
+/** Lets the next screen frame run, and draws what changed in it: a store tells its readers once a frame. */
+export const nextFrame = (): Promise<void> =>
+  act(async () => {
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    await new Promise((done) => setTimeout(done, 0));
+  });
