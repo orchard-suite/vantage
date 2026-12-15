@@ -30,6 +30,10 @@
  *          `--database-auth azure` for the pod's workload identity), so
  *          the next step picks up from it. Everything it makes is made up;
  *          it reads production's counts, never its records.
+ *          `--outside <url>` names the twin's stand-in for the runtime and
+ *          its gate (scripts/bench/outside.ts): a measure then reads each
+ *          person's made-up mail and calendar there, with production's
+ *          waits, and keeps what it served.
  *   drop   refuses: the twin is removed with dev, with its database.
  *
  *   bun scripts/scenario/counts.ts --hub https://hub.example.com --out shape.json
@@ -81,6 +85,7 @@ if (TWIN && verb === 'step') {
     stages: opt('stages', '1x,10m,10x').split(','),
     run: { levels: opt('levels', '1,10,200').split(',').map(Number), seconds: Number(opt('seconds', '60')), statements: args.includes('--statements'), redrawsPerMinute: Number(opt('redraws', '1')) },
     log,
+    ...(args.includes('--outside') ? { outside: opt('outside') } : {}),
   });
   log(`step: ${result.act} ${result.stage}, ${result.multiple} times production's events, in ${result.seconds} s`);
   if (args.includes('--json')) writeFileSync(opt('json'), JSON.stringify(result, null, 1));

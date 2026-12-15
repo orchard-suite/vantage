@@ -54,10 +54,11 @@ profiles:
         - { name: vantage, size: Standard_D4ds_v5 }
     services:
       hub:
-        # A profile's cluster block takes the service's place whole.
+        # A profile's cluster block takes the service's place whole. The
+        # twin's hub reaches the bench's stand-in for mail and calendar.
         cluster:
           build: *hub-build
-          manifests: *hub-manifests
+          manifests: [deploy/dev/twin]
           needs:
             - { kind: postgres-copy, name: vantage, database: vantage }
             - { kind: object-store, name: files }

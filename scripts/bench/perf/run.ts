@@ -93,6 +93,8 @@ export interface RunResult {
   readonly hub: readonly HubTiming[];
   /** Each surface and level past the bar or its budget, a line each. */
   readonly over: readonly string[];
+  /** What the busiest person's loads acted on, so a browser can open the same pages (scripts/bench/browser.ts). */
+  readonly subject: Subject;
 }
 
 const pct = (xs: readonly number[], p: number): number => {
@@ -293,7 +295,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   ]);
   printTable(timings, o.levels);
   printHub(hubTimings);
-  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over };
+  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject };
 }
 
 /** `level` people at once with their agents, the organization's pollers, and a prober over every surface. */

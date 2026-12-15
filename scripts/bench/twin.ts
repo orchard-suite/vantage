@@ -6,7 +6,8 @@
  * and reads what it did from its log. After a fill the twin is saved at
  * that stage, before anything measures it, so a later test resets to the
  * stage (`dev env reset <stage>`) and measures it without filling again.
- * Each measured stage's run is written to `--out`.
+ * Each measured stage's run is written to `--out`, and beside it each
+ * page's whole time in a browser (`<stage>-browser.json`).
  *
  *   bun scripts/bench/twin.ts --env <twin> [--until 1x] [--out out/bench] [--attach]
  *
@@ -47,15 +48,39 @@ for (;;) {
   if (result.act === 'done') break;
   if (result.act === 'measure') {
     mkdirSync(OUT, { recursive: true });
-    const file = join(OUT, `${began.toISOString().slice(0, 10)}-${result.stage}.json`);
+    const file = join(OUT, `${new Date().toISOString().slice(0, 10)}-${result.stage}.json`);
     writeFileSync(file, JSON.stringify(result, null, 1));
     log(`measured ${result.stage}: ${file}`);
+    await pages(file, file.replace(/\.json$/, '-browser.json'));
     if (result.stage === UNTIL) break;
     continue;
   }
   if (result.stage) {
     log(`saving the twin at ${result.stage}`);
     await dev(['env', 'save', result.stage, '--env', ENV]);
+  }
+}
+
+/**
+ * Times each page whole in a browser, as one person on the idle twin
+ * (scripts/bench/browser.ts), through a forward to the twin's hub: the
+ * API bench times each answer, and this times what a person waits on
+ * until every panel holds its data.
+ */
+async function pages(run: string, out: string): Promise<void> {
+  const port = 48480;
+  const forward = Bun.spawn(['dev', 'forward', 'hub', `${port}:4848`, '--env', ENV], { stdout: 'ignore', stderr: 'inherit' });
+  try {
+    for (let i = 0; !(await fetch(`http://127.0.0.1:${port}/readyz`).then((r) => r.ok, () => false)); i++) {
+      if (i === 60) throw new Error("the forward to the twin's hub did not answer in a minute");
+      await Bun.sleep(1000);
+    }
+    log('timing each page whole in a browser');
+    const p = Bun.spawn(['bun', join(import.meta.dir, 'browser.ts'), '--hub', `http://127.0.0.1:${port}`, '--run', run, '--json', out], { stdout: 'inherit', stderr: 'inherit' });
+    if ((await p.exited) !== 0) throw new Error('the browser timing failed');
+    log(`pages timed: ${out}`);
+  } finally {
+    forward.kill();
   }
 }
 

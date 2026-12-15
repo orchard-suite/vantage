@@ -5,7 +5,12 @@
  * people and agents use and how often; a hub with one heavy user sets how
  * hard that one person works. The model keeps no caller, name, or title.
  *
- *   bun scripts/bench/perf/model.ts --ledger work.json [--ledger home.json] [--out scripts/bench/perf/model.json]
+ *   bun scripts/bench/perf/model.ts --ledger work.json [--ledger home.json] [--gate <host>] [--out scripts/bench/perf/model.json]
+ *
+ * `--gate` names the runtime's gate as the first ledger's calls out name it:
+ * its timings become the model's `outside`, the wait a twin's stand-in
+ * (scripts/bench/outside.ts) gives each read of a person's mail and
+ * calendar, since a twin has no live accounts.
  *
  * Each ledger is the answer of `GET /api/v1/admin/load?hours=720`. Writes
  * the model and prints what changed from the one it replaces.
@@ -21,6 +26,7 @@ interface Ledger {
     readonly routes: readonly { readonly name: string; readonly calls: number }[];
     readonly tools: readonly { readonly name: string; readonly calls: number }[];
     readonly callers: readonly { readonly id: string; readonly routes: readonly { readonly route: string; readonly calls: number }[] }[];
+    readonly outbound?: readonly { readonly name: string; readonly calls: number; readonly p50: number; readonly p95: number; readonly p99: number; readonly max: number }[];
   };
 }
 
@@ -34,12 +40,14 @@ export interface Model {
   readonly agent: { readonly perHour: number; readonly peakPerHour: number; readonly burst: number };
   /** Each surface's share of a person's or an agent's loads, by surface id. */
   readonly mix: Readonly<Record<string, number>>;
+  /** Production's gate, where a person's mail and calendar are read live: each call's wait, and calls per Timeline read. */
+  readonly outside?: { readonly gate: { readonly p50: number; readonly p95: number; readonly p99: number; readonly max: number }; readonly perDayRead: number };
 }
 
 /** A served hour: more than a second of a person's (or an agent's) work in it. */
 const SERVED_MS = 1000;
 
-export function modelOf(ledgers: readonly Ledger[]): Model {
+export function modelOf(ledgers: readonly Ledger[], gateHost?: string): Model {
   const calls = new Map<string, number>();
   const sources = ledgers.map((l) => {
     for (const r of l.view.routes) calls.set(r.name, (calls.get(r.name) ?? 0) + r.calls);
@@ -72,7 +80,16 @@ export function modelOf(ledgers: readonly Ledger[]): Model {
     person: { perHour: Math.round(personLoads / personHours), peakPerHour: Math.round((personLoads / personHours) * personBurst), burst: personBurst },
     agent: { perHour: Math.round(agentLoads / agentHours), peakPerHour: Math.round((agentLoads / agentHours) * agentBurst), burst: agentBurst },
     mix: Object.fromEntries([...share(people, personLoads), ...share(agents, agentLoads)]),
+    ...(gateHost ? { outside: outsideOf(ledgers[0]!, gateHost) } : {}),
   };
+}
+
+/** The gate's timings in the busiest hub's ledger, and how many gate calls one Timeline read made there. */
+function outsideOf(l: Ledger, host: string): NonNullable<Model['outside']> {
+  const g = l.view.outbound?.find((o) => o.name === host || o.name.startsWith(`${host}.`));
+  if (!g) throw new Error(`the ledger's calls out name no ${host}; they name ${(l.view.outbound ?? []).map((o) => o.name.split('.')[0]).join(', ')}`);
+  const reads = l.view.routes.find((r) => r.name === 'GET /api/v1/day')?.calls ?? 0;
+  return { gate: { p50: g.p50, p95: g.p95, p99: g.p99, max: g.max }, perDayRead: reads ? Math.round((g.calls / reads) * 10) / 10 : 0 };
 }
 
 /** What moved between two models, a line each, for the run's page. */
@@ -82,6 +99,7 @@ export function changes(before: Model | undefined, after: Model): string[] {
   const moved = (what: string, a: number, b: number): void => void (Math.abs(b - a) > Math.max(1, a * 0.1) && out.push(`${what}: ${a} to ${b}`));
   moved('A heavy person, loads in a busy hour', before.person.peakPerHour, after.person.peakPerHour);
   moved("A person's agents, calls in a busy hour", before.agent.peakPerHour, after.agent.peakPerHour);
+  if (after.outside) moved('The gate, p95 of one call in ms', before.outside?.gate.p95 ?? 0, after.outside.gate.p95);
   for (const [id, share] of Object.entries(after.mix)) {
     const was = before.mix[id];
     if (was === undefined) out.push(`${id}: new, ${(share * 100).toFixed(1)}% of loads`);
@@ -98,7 +116,7 @@ if (import.meta.main) {
   if (!ledgers.length) throw new Error('give --ledger <file> at least once');
   const out = args.includes('--out') ? args[args.indexOf('--out') + 1]! : MODEL_FILE;
   const before = existsSync(out) ? (JSON.parse(readFileSync(out, 'utf8')) as Model) : undefined;
-  const model = modelOf(ledgers);
+  const model = modelOf(ledgers, args.includes('--gate') ? args[args.indexOf('--gate') + 1] : undefined);
   writeFileSync(out, `${JSON.stringify(model, null, 1)}\n`);
   for (const line of changes(before, model)) console.log(line);
 }
