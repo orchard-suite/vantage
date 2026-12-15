@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { drain, fixtureFetch, fixtureContext } from '../testing.ts';
 import { adfText, jiraReader, JiraSourceSchema } from './jira.ts';
 import { extraValue, resolveFields } from './jira-fields.ts';
@@ -34,8 +34,9 @@ function site() {
 
 const source = JiraSourceSchema.parse({ url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com', token: '/home/ada/jira.token' });
 
-describe("a mapping's own Jira fields", () => {
-  test('a name resolves by its display name, any case, or by its id; one the site lacks, or several fields share, is said back', () => {
+test('a Jira field resolves by name, any case, or id, and one the site lacks or several share is said back', () => {
+  // a name resolves by its display name, any case, or by its id; one the site lacks, or several fields share, is said back
+  {
     const got = resolveFields(SITE_FIELDS, ['Project Number', 'client program', 'customfield_10016', 'Resolution', 'Project Numbr', 'Team']);
     expect(got.read).toEqual([
       { id: 'customfield_10042', name: 'Project Number', as: 'Project Number', type: 'string' },
@@ -44,15 +45,18 @@ describe("a mapping's own Jira fields", () => {
       { id: 'resolution', name: 'Resolution', as: 'Resolution', type: 'resolution' },
     ]);
     expect(got.missing).toEqual(['Project Numbr: the site has no such field', 'Team: 2 fields share this name (customfield_10080, customfield_10081); name one by its id']);
-  });
-
-  test('custom reads every custom field, under its name, or its id where several share one', () => {
+  }
+  // custom reads every custom field, under its name, or its id where several share one
+  {
     const got = resolveFields(SITE_FIELDS, 'custom');
     expect(got.read.map((x) => x.as)).toEqual(['Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Signed Off', 'Reviewer', 'customfield_10080', 'customfield_10081', 'Empty']);
     expect(got.missing).toEqual([]);
-  });
+  }
+});
 
-  test('each value takes the ticket shape by what it holds', () => {
+test('Jira fields are asked for exactly, read once, and each value takes the ticket shape its mapping places', async () => {
+  // each value takes the ticket shape by what it holds
+  {
     const v = (raw: unknown, type?: string) => extraValue(raw, type, adfText);
     expect(v('4417, 4418', 'string')).toEqual({ type: 'text', value: '4417, 4418' });
     expect(v(['4417', '4418'], 'array')).toEqual({ type: 'choice', values: ['4417', '4418'] });
@@ -69,9 +73,9 @@ describe("a mapping's own Jira fields", () => {
     expect(v(null, 'string')).toBeUndefined();
     expect(v([], 'array')).toBeUndefined();
     expect(v('   ', 'string')).toBeUndefined();
-  });
-
-  test('the reader reads the field list once and asks its search for exactly the named fields, carrying each value under its name', async () => {
+  }
+  // the reader reads the field list once and asks its search for exactly the named fields, carrying each value under its name
+  {
     const f = site();
     const named = jiraReader.withFields!(source, ['Status', 'Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Signed Off', 'Reviewer', 'Empty']);
     const [epic, story] = await drain(jiraReader.read(fixtureContext(named, f.fetch, { '/home/ada/jira.token': 't' })));
@@ -89,15 +93,16 @@ describe("a mapping's own Jira fields", () => {
     });
     expect(epic!.fields).not.toHaveProperty('Empty');
     expect(Object.keys(story!.fields).filter((k) => k === 'Project Number')).toEqual([]);
-  });
-
-  test('a source that names no field beyond the usual ones reads no field list', async () => {
+  }
+  // a source that names no field beyond the usual ones reads no field list
+  {
     const f = site();
     await drain(jiraReader.read(fixtureContext(jiraReader.withFields!(source, ['Status', 'Labels']), f.fetch, { '/home/ada/jira.token': 't' })));
     expect(f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
-  });
-
-  test('a mapping places its type, state, owner, holder, and every label and scope field it does not leave out', () => {
+  }
+  // a mapping places its type, state, owner, holder, and every label and scope field it does not leave out
+  {
     expect(mappedFields({ type: 'Issue Type', state: 'Status', owner: 'Assignee', holder: 'Reviewer', labels: { 'Project Number': { label: 'project_number' }, 'Client Program': null, Region: { scope: {} }, Status: null } })).toEqual(['Issue Type', 'Status', 'Assignee', 'Reviewer', 'Project Number', 'Region']);
-  });
+  }
 });
+
