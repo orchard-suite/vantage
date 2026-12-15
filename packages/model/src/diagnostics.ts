@@ -116,6 +116,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'unknown-state': 'lifecycle-how-a-kind-of-item-moves',
   'duplicate-move': 'lifecycle-how-a-kind-of-item-moves',
   'rest-state': 'lifecycle-how-a-kind-of-item-moves',
+  'aside-state': 'lifecycle-how-a-kind-of-item-moves',
   'kind-lifecycle': 'lifecycle-how-a-kind-of-item-moves',
   'bad-decision-ref': 'decision-records-in-a-hub',
   'unknown-decision': 'decision-records-in-a-hub',
