@@ -3,7 +3,9 @@
  * ahead run the full width; under them the tabs and the list sit beside the
  * open card, each scrolling on its own. Focus puts the card first with the
  * list under it, and List shows the list alone. With too little room every
- * view shows as Focus, so a phone opens on the card.
+ * view shows as Focus, so a phone opens on the card. A link on the card
+ * opens beside the queue: a third column where there is room, else over
+ * the card.
  */
 export const INBOX_CSS = `
 .main:has(>.wrap>.inbox){height:100vh;height:100dvh}
@@ -39,6 +41,14 @@ export const INBOX_CSS = `
 .ib-adm .ib-batch.bad{box-shadow:inset 3px 0 0 var(--bad-ink)}
 .ib-adm .ib-batch>.btn{grid-row:1/span 3}
 .ib-res{color:var(--ink2)}
+.ib-peek{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(560px,100%);overflow:auto;border-left:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow3);display:flex;flex-direction:column}
+.ib-peek .peek-b{flex:1 1 auto;min-height:0}
+.ib-peek .peek-b>.vt-doc{flex:1 1 auto;min-height:70vh}
+.ib-peek-t{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+@container main (min-width:1440px){
+.inbox:not([data-view=focus]) .ib-split.peek-on{grid-template-columns:minmax(300px,360px) minmax(460px,1fr) minmax(400px,38%);grid-template-areas:"tabs pane peek" "list pane peek"}
+.inbox:not([data-view=focus]) .ib-peek{position:static;grid-area:peek;width:auto;min-width:0;box-shadow:none}
+}
 .inbox[data-view=focus] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"tabs" "pane" "list";overflow:auto}
 .inbox[data-view=list] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "list"}
 .inbox[data-view=list] .ib-pane{display:none}
