@@ -59,7 +59,7 @@ const CHANGES_SHOWN = 8;
 
 const one = async (q: Promise<readonly { readonly n: number }[]>): Promise<number> => (await q)[0]?.n ?? 0;
 
-export async function hubFacts(ctx: AppContext, orgId: string, reader: string, now = new Date()): Promise<HubFacts> {
+export async function hubFacts(ctx: AppContext, orgId: string, reader: string, seesAreas: boolean, now = new Date()): Promise<HubFacts> {
   const db = ctx.dbRead;
   const week = new Date(now.getTime() - WEEK);
   const [h, load, actsDays, conns, pubs, g] = await Promise.all([health(db), loadView(ctx, orgId, 24), actsByDay(db, orgId, now), orgConnectors(db, orgId), orgPublications(db, orgId), governance(db, orgId, now.getTime())]);
@@ -81,7 +81,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, n
     one(db.query('select count(*)::int as n from decision_registries where org_id = $1', [orgId])),
     one(db.query(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2`, [orgId, monthStart(now)])),
     db.query<{ n: number }>('select (select count(*) from budgets where org_id = $1)::int + (select count(*) from outcome_budgets where org_id = $1)::int + (select count(*) from job_installs where org_id = $1 and budget is not null)::int as n', [orgId]),
-    peopleActs(db, orgId, { reader, since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }),
+    peopleActs(db, orgId, { reader, seesAreas, since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }),
     one(db.query(`select count(*)::int as n from audit a where a.org_id = $1 and a.at >= $2 and ${MACHINE}`, [orgId, week])),
   ]);
   const byKind: Record<string, number> = {};

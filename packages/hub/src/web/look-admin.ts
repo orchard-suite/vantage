@@ -70,6 +70,8 @@ a.a-row:hover{background:var(--hover)}
 .p-cols{grid-template-columns:minmax(0,2.6fr) minmax(150px,1.3fr) repeat(4,minmax(64px,.45fr))}
 .d-cols{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(130px,1.1fr) repeat(4,minmax(58px,.4fr)) minmax(130px,.9fr) minmax(84px,.5fr) 84px;column-gap:18px}
 .m-cols{grid-template-columns:minmax(0,2.4fr) auto minmax(0,1.4fr) minmax(80px,.5fr)}
+.ar-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(140px,1.2fr) minmax(56px,.4fr) minmax(110px,.8fr) minmax(84px,.5fr) 72px;column-gap:16px}
+.ar-cols>.a-num .l-sub{display:block}
 .a-row>.a-num,.drow>.a-num,.a-row>.l-when,.drow>.l-when,.drow>[data-k=reaches]{text-align:right}
 .drow>[data-k=reaches]{font-size:var(--fs-s);color:var(--ink2)}
 .drow>.a-num{white-space:nowrap}

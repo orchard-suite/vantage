@@ -9926,7 +9926,10 @@ team's own scope (VAN-3075).
   with `why` (the move's `message`, or the verb's `why`); `"area":
   false` brings an item back to its space. A run that reads an area is
   marked as above, and the steward clears it. Outside the area, a part
-  in it shows on its parent by its state alone.
+  in it shows on its parent by its state alone. Only a Platform admin
+  sees areas they are not cleared for: the Control room's Spaces room
+  lists them, and Open there lets the admin read one in the browser.
+  A System reader or System admin sees no sign of one.
   Nothing narrows a single thing to named readers: a document, a page,
   or a section few may read goes into an area (a page or a section as a
   document of its own, linked from where it stood). `vantage_access`

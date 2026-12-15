@@ -8,6 +8,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import { navigate } from '../lib/router.ts';
 import { useCall } from '../kit/settings.tsx';
+import { AreasSection } from './admin-areas.tsx';
 import { AdmSec, DiskWhole, Flows, Named, PeopleList, Pill, Treemap, WsList } from '../kit/admin.tsx';
 
 /** The box that finds a workspace, a person, or a diagram; it opens Workspaces with what was asked. */
@@ -124,6 +125,7 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
       <AdmSec id="s-ws" title="In service" count={m.live.length} note="Biggest first. People counts everyone who can open it. Your Spaces panel holds only what you own or were shared; every space in service is here.">
         <WsList rows={m.live} />
       </AdmSec>
+      <AreasSection rows={m.areas} />
       {m.off.length ? (
         <AdmSec id="s-off" title="Archived and deleted" count={m.off.length} note="Out of service: nobody sees these anywhere else, and nothing in them runs. Open one to restore it as it was.">
           <WsList rows={m.off} />

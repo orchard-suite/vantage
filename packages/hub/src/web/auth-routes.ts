@@ -10,6 +10,7 @@ import { savePhoto } from '../auth/photos.ts';
 import { DEFAULT_ORG, refusedSignIn } from '../auth/authenticate.ts';
 import { cookieHeader, FLOW_COOKIE, sealSession, readCookie, SESSION_COOKIE } from '../auth/session.ts';
 import { clearViewAs } from '../auth/view-as.ts';
+import { clearOpened } from '../areas/open.ts';
 import { approveDevice, pollDevice, startDevice } from '../auth/device.ts';
 import { audit } from '../audit.ts';
 import { badRequest, HttpError, unauthorized } from '../http.ts';
@@ -86,6 +87,8 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
     headers.append('set-cookie', cookieHeader(SESSION_COOKIE, '', { maxAge: 0, secure }));
     // Signing out ends a view as someone else too (VAN-2019).
     headers.append('set-cookie', clearViewAs(secure));
+    // And closes every area a Platform admin opened (VAN-2039).
+    headers.append('set-cookie', clearOpened(secure));
     return new Response(null, { status: 302, headers });
   });
 

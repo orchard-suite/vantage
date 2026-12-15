@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { hubFacts } from '../web/hub-map-data.ts';
 import { hubMapModel } from '../web/hub-map.ts';
 import type { Need, Room } from '../web/hub-map-shape.ts';
-import { can, holds, opensHub } from '../roles.ts';
+import { can, holds, opensHub, overrides } from '../roles.ts';
 
 /** An ask in the Admin lane: a Need with the act that clears it. */
 export type AdminAsk = Need & { readonly act: Room };
@@ -21,6 +21,6 @@ export type AdminAsk = Need & { readonly act: Room };
 /** The asks that wait on the reader, each in a room they act in; none for someone with no system role. */
 export async function adminAsks(ctx: AppContext, p: Principal): Promise<readonly AdminAsk[] | undefined> {
   if (!opensHub(p)) return undefined;
-  const m = hubMapModel(await hubFacts(ctx, p.orgId, p.userId), true);
+  const m = hubMapModel(await hubFacts(ctx, p.orgId, p.userId, overrides(p)), true);
   return m.needs.filter((n): n is AdminAsk => !!n.act && !n.gated && can(p, n.act.page, 'act') && (!n.act.role || holds(p.system, n.act.role)));
 }

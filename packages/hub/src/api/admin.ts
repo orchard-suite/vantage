@@ -58,7 +58,8 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/admin/users', async (c) => {
     const p = principal(c);
     const rows = await ctx.db.query('select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.listener_off, u.disabled_at, u.pending_since, u.created_at, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id), array[]::text[]) as addresses from users u where u.org_id = $1 order by u.created_at', [p.orgId]);
-    return c.json({ users: rows });
+    // Whether a person has a restricted area shows to a Platform admin alone (VAN-2039).
+    return c.json({ users: overrides(p) ? rows : rows.map(({ area: _, ...r }) => r) });
   });
 
   reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set their system role (VAN-2034: System reader, System admin, or Platform admin; a System admin grants only System reader and never changes a System admin or a Platform admin), set org reader as a Platform admin (every space opens to them as a viewer, VAN-3081), let them make team spaces, turn their restricted area on or off (VAN-2023: a hidden space only they open, which estate reach never shows), turn the listener on their machines off or on again (ORC-0076: only an admin turns it off), or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links; a Platform admin who disables also takes their personal space, and a System admin leaves it for one', tag: 'admin', params: ['user'], body: { disabled: 'true|false', system: 'reader|admin|platform|null', reader: 'true|false', workspaceCreator: 'true|false', area: 'true|false', listener: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
@@ -93,7 +94,9 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       }
       await audit(tx, ctx.log, { orgId: p.orgId, who: who(p), what: 'user.update', surface: p.surface, target: `user:${id}`, details: { ...input } });
     });
-    return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.listener_off, u.disabled_at, u.pending_since, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area from users u where u.id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
+    const row = await maybe<Record<string, unknown>>(ctx.db, 'select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.listener_off, u.disabled_at, u.pending_since, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area from users u where u.id = $1', [id]);
+    const { area, ...rest } = row ?? {};
+    return c.json({ ...rest, ...(overrides(p) ? { area } : {}), addresses: await addressesOf(ctx.db, id) });
   });
 
   reg.add({ method: 'get', path: '/admin/notices', summary: "Who the organization's notices reach (VAN-6004): only the people named, by address, or everyone when only is null", tag: 'admin', auth: 'admin' });

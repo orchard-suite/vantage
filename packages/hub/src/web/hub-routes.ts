@@ -6,7 +6,7 @@
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { can, opensHub } from '../roles.ts';
+import { can, opensHub, overrides } from '../roles.ts';
 import { forbidden, unauthorized } from '../http.ts';
 import { sendPage } from './app-page.ts';
 import { hubFacts } from './hub-map-data.ts';
@@ -20,7 +20,7 @@ export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
-    const model = hubMapModel(await hubFacts(ctx, p.orgId, p.userId), can(p, 'changes', 'act'));
+    const model = hubMapModel(await hubFacts(ctx, p.orgId, p.userId, overrides(p)), can(p, 'changes', 'act'));
     ctx.log.debug('hub.render', { userId: p.userId, boxes: model.boxes.length, needs: model.needs.length });
     return sendPage(ctx, c, { title: 'Control room', place: { kind: 'hub' }, crumbs: [{ label: 'Hub' }, { label: 'Control room' }], view: { kind: 'hub', ...model } });
   });

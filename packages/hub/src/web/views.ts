@@ -45,6 +45,7 @@ import type { KeysModel } from './keys-room.ts';
 import type { LifecycleModel } from './lifecycle-room.ts';
 import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
+import type { AdminAreaModel, AreaLine } from './admin-areas.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
 import type { MoneyModel } from './money.ts';
@@ -109,7 +110,7 @@ export type View =
   | ({ readonly kind: 'tokens' } & TokensModel)
   | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
   | ({ readonly kind: 'hub' } & HubMapModel)
-  | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
+  | ({ readonly kind: 'admin-workspaces'; readonly areas?: readonly AreaLine[] } & AdminWorkspacesModel)
   | ({ readonly kind: 'admin-people' } & PeopleModel)
   | ({ readonly kind: 'admin-keys' } & KeysModel)
   | ({ readonly kind: 'admin-connectors' } & ConnectorsModel)
@@ -117,7 +118,8 @@ export type View =
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
-  | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
+  | ({ readonly kind: 'admin-workspace'; readonly areas?: readonly AreaLine[] } & AdminWorkspaceModel)
+  | ({ readonly kind: 'admin-area' } & AdminAreaModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-organization' } & OrgModel)
   | ({ readonly kind: 'admin-records' } & RecordsRoomModel)

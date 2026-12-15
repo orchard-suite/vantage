@@ -6,7 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { can, opensHub } from '../roles.ts';
+import { can, opensHub, overrides } from '../roles.ts';
 import { forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import { hubFacts } from './hub-map-data.ts';
@@ -19,7 +19,7 @@ const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').
 
 async function model(ctx: AppContext, p: Principal): Promise<HubMapModel> {
   if (!opensHub(p)) throw forbidden('hub is for System readers, System admins, and Platform admins, as the Control room is');
-  return hubMapModel(await hubFacts(ctx, p.orgId, p.userId), can(p, 'changes', 'act'));
+  return hubMapModel(await hubFacts(ctx, p.orgId, p.userId, overrides(p)), can(p, 'changes', 'act'));
 }
 
 export function hubText(m: HubMapModel): string {

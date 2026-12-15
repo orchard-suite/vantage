@@ -42,12 +42,13 @@ const byDay = <T extends { readonly at: string }>(rows: readonly T[], today: str
   return days;
 };
 
-export async function changesModel(ctx: AppContext, orgId: string, reader: string, filter: ChangesFilter, now = new Date()): Promise<ChangesModel> {
+export async function changesModel(ctx: AppContext, orgId: string, reader: string, seesAreas: boolean, filter: ChangesFilter, now = new Date()): Promise<ChangesModel> {
   const db = ctx.dbRead;
   const bounds = filter.day ? dayBounds(filter.day) : undefined;
   const window = bounds ?? { since: new Date(now.getTime() - WEEK) };
   const options = await changeOptions(db, orgId, {
     reader,
+    seesAreas,
     ...window,
     limit: CHANGES_LISTED,
   });
@@ -55,6 +56,7 @@ export async function changesModel(ctx: AppContext, orgId: string, reader: strin
   const kinds = filter.kind ? options.kinds.filter((k) => kindWord(k) === filter.kind) : undefined;
   const ask: ChangesAsk = {
     reader,
+    seesAreas,
     ...filter,
     ...window,
     ...(kinds ? { kinds: kinds.length ? kinds : ['-'] } : {}),

@@ -862,7 +862,15 @@ export interface IndexTarget {
   and so does a job's agent. An admin reads one only on purpose: the
   `x-vantage-restricted: read` header, or `?restricted=read` on a page,
   from the admin themself and never through an agent. Each such read
-  leaves a `restricted.read` audit row, and the owner is not told. An
+  leaves a `restricted.read` audit row, and the owner is not told. A
+  Platform admin also opens an area from the Control room (VAN-2039): the
+  Spaces room lists every restricted area for them alone, with its space
+  or person, steward, who it clears, and what it holds, and a space's page
+  lists its own; Open (`/admin/a/:area/open`) holds that area open to their
+  browser session, read only, until they sign out, and logs one
+  `restricted.read` row a session. No page shows a `restricted.read` row,
+  and below a Platform admin no page, list, or count shows an area or an
+  act on one. An
   admin turns on a person's restricted area (`PATCH
   /api/v1/admin/users/:user` with `area`, or the person's admin page): a
   restricted workspace the person owns, a part of their personal space
@@ -1748,7 +1756,9 @@ export interface IndexTarget {
     person (a view, a read in it, a restricted read) names that person in
     `details.about`, and no audit read shows it to them: a space's
     activity, the audit list, Changes, and the hub map leave it out, a
-    System Reader included.
+    System Reader included. A restricted read shows on no page at all,
+    and an act on a restricted area or a thing in one shows only to a
+    Platform admin (VAN-2039).
   - Records and standards (`/admin/records`, VAN-5048 point 7, VAN-2017),
     by tab. Rulers and proposals: governance findings by severity, who
     rules each workspace's records now with its policy, the tree of

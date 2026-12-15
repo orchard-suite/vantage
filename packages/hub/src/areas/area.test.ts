@@ -12,6 +12,7 @@ import { openCopy } from './open-copy.ts';
 import { unmark } from './mark.ts';
 import { movePassage } from '../journal/passage.ts';
 import { writeDay } from '../journal/store.ts';
+import { changesModel } from '../web/changes.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -147,5 +148,41 @@ describe('restricted areas', () => {
     // The restricted document stays whole, and the copy is in the audit log.
     expect(await readPage(t.ctx, (await headVersion(t.ctx.db, doc))!, 'pages/report.md')).toBe(page);
     expect((await t.ctx.db.query("select 1 as x from audit where what = 'document.open-copy'")).length).toBe(1);
+  });
+  test('a Platform admin opens an area from the Control room in one click, read only, logged once a session and shown nowhere; below Platform admin no log, list, or person row tells of it (VAN-2039)', async () => {
+    const { t, ada, slug, area, docId } = await areaWorld();
+    const admin = { 'x-forwarded-user': 'admin@example.com' };
+    await t.bearer('admin@example.com', { system: 'platform' });
+    const sam = await t.bearer('sam', { system: 'reader' });
+
+    expect((await t.app.request(`/api/v1/workspaces/${slug}/documents`, { headers: admin })).status).toBe(404);
+    const opened = await t.app.request(`/admin/a/${slug}/open`, { headers: admin });
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get('location')).toBe(`/w/${slug}`);
+    const cookie = opened.headers.getSetCookie().find((c) => c.startsWith('vantage_areas='))!.split(';')[0]!;
+    const inside = { ...admin, cookie };
+    expect((await t.app.request(`/api/v1/workspaces/${slug}/documents`, { headers: inside })).status).toBe(200);
+    expect((await t.app.request(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: { ...inside, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nope', yaml: SAMPLE_YAML }) })).status).toBe(403);
+    // A cookie names an area for a Platform admin's session only; a System reader's opens nothing.
+    expect((await t.app.request(`/api/v1/workspaces/${slug}/documents`, { headers: { ...sam.headers, cookie } })).status).toBe(404);
+    expect((await t.app.request(`/admin/a/${slug}/open`, { headers: { ...admin, cookie } })).status).toBe(302);
+    const reads = await t.ctx.db.query("select 1 as x from audit where what = 'restricted.read' and target = $1", [`workspace:${area.id}`]);
+    expect(reads.length).toBe(1);
+
+    // The log keeps the read for an export; no page shows it, a Platform admin's included.
+    const inArea = (rows: { what: string; target: string }[]) => rows.filter((r) => r.what === 'restricted.read' || r.target === `workspace:${area.id}` || r.target === `document:${docId}` || (r.what === 'user.update' && JSON.stringify(r).includes('area')));
+    const auditOf = async (h: Record<string, string>) => (await t.json('/api/v1/audit?limit=500', { headers: h })).body['audit'] as { what: string; target: string }[];
+    expect(inArea(await auditOf(sam.headers))).toEqual([]);
+    const platform = inArea(await auditOf(ada.headers));
+    expect(platform.some((r) => r.what === 'restricted.read')).toBe(false);
+    expect(platform.length).toBeGreaterThan(0);
+    const changes = JSON.stringify(await changesModel(t.ctx, sam.principal.orgId, sam.principal.userId, false, {}));
+    expect(changes).not.toContain(slug);
+    expect(changes).not.toContain('Private plan');
+
+    const users = async (h: Record<string, string>) => (await t.json('/api/v1/admin/users', { headers: h })).body['users'] as Record<string, unknown>[];
+    expect((await users(sam.headers)).some((u) => 'area' in u)).toBe(false);
+    expect((await users(ada.headers)).some((u) => u['area'] === slug)).toBe(true);
+    expect((await t.app.request(`/admin/a/${slug}/open`, { headers: sam.headers })).status).toBe(403);
   });
 });
