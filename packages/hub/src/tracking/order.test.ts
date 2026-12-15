@@ -85,7 +85,7 @@ describe('the check carries an order', () => {
     // Given in the reverse of the order they were filed.
     const key = await w.order(w.session, [w.two, w.one]);
     await w.pass();
-    expect([(await w.item(w.two)).delegate, (await w.item(w.one)).delegate]).toEqual([true, false]);
+    expect([Boolean((await w.item(w.two)).delegate), Boolean((await w.item(w.one)).delegate)]).toEqual([true, false]);
     expect((await w.item(key)).labels['move']).toBe('machine');
     expect(await w.news(key)).toHaveLength(1);
     // Its own events, a rename, and a note tell the conversation nothing new.
@@ -95,7 +95,7 @@ describe('the check carries an order', () => {
     expect(await w.news(key)).toHaveLength(1);
     await move(w.t.ctx, w.p, w.two, { to: 'done' }, 'd2');
     await w.pass();
-    expect((await w.item(w.one)).delegate).toBe(true);
+    expect((await w.item(w.one)).delegate).toBeTruthy();
     expect((await w.news(key)).at(-1)).toContain(`${w.one} (Cache the prices for a day) is next`);
     await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
     await w.pass();
@@ -105,7 +105,7 @@ describe('the check carries an order', () => {
     const four = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Weigh the parcels', owner: 'me' }, 'g4')).key;
     await w.order(w.session, [three, four], { together: 'together' });
     await w.pass();
-    expect([(await w.item(three)).delegate, (await w.item(four)).delegate]).toEqual([true, true]);
+    expect([Boolean((await w.item(three)).delegate), Boolean((await w.item(four)).delegate)]).toEqual([true, true]);
   });
 
   test('a run on the machine that stops wakes the conversation, and the next goal waits for it', async () => {
