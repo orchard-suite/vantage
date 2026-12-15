@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.96.0](https://github.com/orchard-suite/vantage/compare/v6.95.0...v6.96.0) (2026-12-15)
+
+### Features
+
+* **vantage:** refuse an agent's bookkeeping ask ([16e8de6](https://github.com/orchard-suite/vantage/commit/16e8de64a1ff102ad0d84e46fe71cb64a8001e37))
+* **vantage:** show how fast a roadmap fills ([5787553](https://github.com/orchard-suite/vantage/commit/5787553950a5c601583408d0690856c9c52a6653))
+
+### Bug Fixes
+
+* **vantage:** let the hub pick an owner, not ask ([6f9bb6f](https://github.com/orchard-suite/vantage/commit/6f9bb6f36b3bd4295be91c492a622c52f3394f99))
+
 ## [6.95.0](https://github.com/orchard-suite/vantage/compare/v6.94.2...v6.95.0) (2026-12-15)
 
 ### Features
