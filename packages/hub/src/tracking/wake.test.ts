@@ -172,7 +172,7 @@ describe('a listener on a person machine', () => {
   });
 
   test('its machine key opens the beat alone, a shell reads the wake in plain lines, and only an admin quiets it', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.approved();
     const p = w.ada.principal;
     const key = 'k'.repeat(64);
