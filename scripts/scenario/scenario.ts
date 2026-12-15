@@ -1,18 +1,19 @@
 #!/usr/bin/env bun
 /**
- * The hub's scenario script (DEV-3004): builds made-up data through the
- * hub's own API at the size a shape gives, times a scale. The shape comes
- * from the counts reader (counts.ts), or is a small one that gives every
- * page something to show.
+ * The hub's scenario script (DEV-3004): fills a hub's database with made-up
+ * data at the size a shape gives, times a scale, in bulk, straight into
+ * Postgres. The shape comes from the counts reader (counts.ts), or is a
+ * small one that gives every page something to show.
  *
- * Into a hub that runs, signing people in from the proxy's headers
- * (AUTH_MODE=proxy), empty or with person-1 as its admin:
+ * Into the database of a hub that runs, empty or with person-1 as its
+ * admin; the hub draws the documents as they land:
  *
- *   bun scripts/scenario/scenario.ts --hub http://localhost:8080 [--shape shape.json] [--scale 10] [--out built.json]
+ *   bun scripts/scenario/scenario.ts --database-url postgres://... [--shape shape.json] [--scale 10] [--out built.json]
  *
- * Into a database, starting a hub on it the way it is deployed (migrate,
- * then the web and the worker) and stopping it after; the database is
- * made when it is missing and kept:
+ * Into a database of its own on a server, starting a hub on it the way it
+ * is deployed (migrate, then the web and the worker) and stopping it once
+ * every document is drawn; the database is made when it is missing and
+ * kept:
  *
  *   bun scripts/scenario/scenario.ts --server postgres://... --database vantage_template [--shape ...] [--scale ...]
  *
@@ -20,8 +21,10 @@
  * count of the source beyond the shape) to --out.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
+import { silentLogger } from '../../packages/hub/src/log.ts';
 import { startHub } from '../bench/hub-process.ts';
-import { makeScenario } from './make.ts';
+import { FILL_POOL, fillScenario, settled } from './fill.ts';
 import { SMALL, totals, type Shape } from './shape.ts';
 
 const args = process.argv.slice(2);
@@ -34,21 +37,23 @@ const shapeFile = opt('shape');
 const shape = shapeFile ? (JSON.parse(readFileSync(shapeFile, 'utf8')) as Shape) : SMALL;
 const scale = Number(opt('scale') ?? '1');
 const t = totals(shape, scale);
-log(`scenario: building ${t.people} people, ${t.workspaces} workspaces, ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.comments} comments`);
+log(`scenario: filling ${t.people} people, ${t.workspaces} workspaces, ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.comments} comments`);
 
-const hubUrl = opt('hub');
+const databaseUrl = opt('database-url');
 const server = opt('server');
-if (!hubUrl && !server) {
-  console.error('scenario.ts --hub <url> | --server <postgres url> --database <name>; see the top of the file');
+if (!databaseUrl && !server) {
+  console.error('scenario.ts --database-url <postgres url> | --server <postgres url> --database <name>; see the top of the file');
   process.exit(2);
 }
-const hub = hubUrl ? null : await startHub(server!, { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn' }, undefined, { webs: 4, database: opt('database') ?? 'vantage_template' });
+const hub = databaseUrl ? null : await startHub(server!, { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn' }, undefined, { database: opt('database') ?? 'vantage_template' });
+const db = connectPostgres(databaseUrl ?? hub!.databaseUrl, silentLogger, { max: FILL_POOL });
 try {
-  const built = await makeScenario(hub ? hub.urls : hubUrl!, shape, scale, { log });
-  log(`scenario: made ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents, ${built.counts.records} records, ${built.counts.comments} comments in ${Math.round(built.seconds)} s; ${built.refused.length} writes refused`);
-  for (const r of built.refused.slice(0, 10)) log(`  refused: ${r}`);
+  const built = await fillScenario(db, shape, scale, { log });
+  log(`scenario: filled ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents, ${built.counts.records} records, ${built.counts.comments} comments in ${Math.round(built.seconds)} s`);
+  if (hub) await settled(db, log);
   const out = opt('out');
   if (out) writeFileSync(out, JSON.stringify(built, null, 1));
 } finally {
+  await db.close();
   await hub?.stop();
 }

@@ -38,8 +38,8 @@ export function body(i: number, bytes: number): string {
   return `${prose(i, Math.max(80, bytes - 120))}\n\n## Done when\n\n- ${sentence(i + 1)}\n- ${sentence(i + 2)}\n`;
 }
 
-/** A document of a few boxes, the size most saved documents are, and a page that explains it when `page` is set. */
-export function documentText(i: number, page: boolean): string {
+/** A document of a few boxes, the size most saved documents are, with a page of about `pageBytes` that explains it when that is more than none. The page is written in the document, so the document is whole in one version. */
+export function documentText(i: number, pageBytes: number): string {
   return `title: Service ${i}
 nodes:
   - id: client
@@ -62,47 +62,34 @@ views:
   - id: main
     title: Service ${i}
     include: { nodes: [client, api, db, queue] }
-${page ? '  - id: overview\n    kind: doc\n    title: How It Works\n    file: pages/overview.md\n' : ''}`;
+${pageBytes > 0 ? `  - id: overview\n    kind: doc\n    title: How It Works\n    text: |\n${pageText(i, pageBytes).replace(/^/gm, '      ').replace(/^ +$/gm, '')}` : ''}`;
 }
 
 /** The page a document carries: it names its boxes, so it covers the model. */
-export function pageText(i: number, bytes: number): string {
+function pageText(i: number, bytes: number): string {
   return `# How Service ${i} Works\n\nThe [[client]] calls [[api]], which reads [[db]] and sends work to [[queue]].\n\n${prose(i, bytes)}\n`;
 }
 
-/** A decision record in the text form the hub takes. */
-export function recordText(i: number, decider: string): string {
-  return `---
-title: Service ${i} Keeps Its Orders in One Store
-status: accepted
-category: ${i % 7}
-decided: 2026-11-${String(1 + (i % 28)).padStart(2, '0')}
-deciders:
-  - ${decider}
----
+/** A decision record's words. */
+export interface RecordWords {
+  readonly title: string;
+  readonly category: number;
+  readonly decidedOn: string;
+  readonly context: string;
+  readonly decision: string;
+  readonly consequences: string;
+  readonly alternatives: readonly { readonly option: string; readonly rejected: string }[];
+}
 
-## Context
-
-${prose(i, 300)}
-
-## Decision
-
-Service ${i} keeps every order in one store, and the other list reads from it.
-
-## Consequences
-
-### Benefits
-
-- One list to count.
-
-### Costs
-
-- A move of the old list, once.
-
-## Alternatives considered
-
-### Keep both lists
-
-Rejected: they drift apart again.
-`;
+/** A decision record, in one of `categories` categories. */
+export function recordWords(i: number, categories: number): RecordWords {
+  return {
+    title: `Service ${i} Keeps Its Orders in One Store`,
+    category: i % categories,
+    decidedOn: `2026-11-${String(1 + (i % 28)).padStart(2, '0')}`,
+    context: prose(i, 300),
+    decision: `Service ${i} keeps every order in one store, and the other list reads from it.`,
+    consequences: '### Benefits\n\n- One list to count.\n\n### Costs\n\n- A move of the old list, once.',
+    alternatives: [{ option: 'Keep both lists', rejected: 'Rejected: they drift apart again.' }],
+  };
 }

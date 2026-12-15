@@ -286,6 +286,11 @@ export async function setRevision(db: Db, id: string, revision: PendingRevisionR
 
 /** Weighs the citation, the numbers it held before it moved, and the title over the body, so SHOP-2001 or a title word finds its record first. */
 export async function reindex(db: Db, id: string): Promise<void> {
+  await reindexAll(db, [id]);
+}
+
+/** The same search words for many records in one statement. */
+export async function reindexAll(db: Db, ids: readonly string[]): Promise<void> {
   await db.query(
     `update decisions d set search =
         setweight(to_tsvector('simple', r.prefix || '-' || lpad(d.number::text, 4, '0') || ' adr-' || lpad(d.number::text, 4, '0')), 'A')
@@ -293,8 +298,8 @@ export async function reindex(db: Db, id: string): Promise<void> {
      || setweight(to_tsvector('english', d.title), 'A')
      || setweight(to_tsvector('english', d.context || ' ' || d.decision || ' ' || d.design || ' ' || d.consequences || ' ' || coalesce((select string_agg(a->>'option' || ' ' || (a->>'rejected'), ' ') from jsonb_array_elements(d.alternatives) a), '')), 'B')
      || setweight(to_tsvector('simple', coalesce((select string_agg(x, ' ') from jsonb_array_elements_text(d.deciders || d.authors) x), '') || ' ' || coalesce(d.owner, '')), 'C')
-       from decision_registries r where r.id = d.registry_id and d.id = $1`,
-    [id],
+       from decision_registries r where r.id = d.registry_id and d.id = any($1::text[])`,
+    [[...ids]],
   );
 }
 

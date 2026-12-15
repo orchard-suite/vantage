@@ -5,11 +5,12 @@
  * (VAN-0001), in the deployed shape: two web processes and a worker on
  * one Postgres.
  *
- *   build  starts a hub on a database of its own and builds into it, with
- *          the hub's scenario script (scripts/scenario, DEV-3004), the
- *          shape the counts reader took from the busiest hub's census,
- *          `--scale` times. Every name and word is made up; only counts
- *          come from the source. The database is kept for `run`, with a
+ *   build  starts a hub on a database of its own and fills it in bulk,
+ *          straight into Postgres, with the hub's scenario (scripts/scenario,
+ *          DEV-3004): the shape the counts reader took from the busiest
+ *          hub's census, `--scale` times. Every name and word is made up;
+ *          only counts come from the source. It ends once the hub has
+ *          drawn every document. The database is kept for `run`, with a
  *          manifest of the made-up names it holds.
  *   run    starts a hub on that database and runs every surface at each
  *          level of people (`--levels 1,10,200`), with the load model's
@@ -45,7 +46,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
-import { makeScenario } from '../scenario/make.ts';
+import { FILL_POOL, fillScenario, settled } from '../scenario/fill.ts';
 import { step } from './perf/step.ts';
 import { totals, type Shape } from '../scenario/shape.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
@@ -69,8 +70,6 @@ const DIR = join(homedir(), '.cache', 'vantage', 'perf');
 const MANIFEST = join(DIR, TWIN ? `twin-${new URL(TWIN).host.replace(/[^a-z0-9.-]/gi, '_')}.json` : `${DATABASE}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes, each with the deployed pool. */
 const SHAPE = { webs: 2, database: DATABASE } as const;
-/** A build only writes, so it takes more web processes than the run's deployed shape. */
-const BUILD_SHAPE = { webs: 6, database: DATABASE } as const;
 const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_POOL: '10' };
 
 if (TWIN && verb === 'step') {
@@ -94,15 +93,18 @@ if (TWIN && verb === 'step') {
   const t = totals(shape, scale);
   log(`build: shape of ${shape.counted} times ${scale}: ${t.people} people, ${t.workspaces} workspaces, ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records`);
   await drop();
-  const hub = await startHub(SERVER, ENV, undefined, BUILD_SHAPE);
+  const hub = await startHub(SERVER, ENV, undefined, SHAPE);
+  const db = connectPostgres(hub.databaseUrl, silentLogger, { max: FILL_POOL });
   try {
-    const built = await makeScenario(hub.urls, shape, scale, { log });
-    log(`build: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents in ${Math.round(built.seconds)} s; ${built.refused.length} writes refused`);
-    for (const r of built.refused.slice(0, 10)) log(`  refused: ${r}`);
+    const built = await fillScenario(db, shape, scale, { log });
+    log(`build: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents filled in ${Math.round(built.seconds)} s`);
+    await settled(db, log);
+    log('build: every document drawn');
     mkdirSync(DIR, { recursive: true });
     writeFileSync(MANIFEST, JSON.stringify(manifestOf(built, shape, scale), null, 1));
     log(`build: kept database ${DATABASE}; manifest ${MANIFEST}`);
   } finally {
+    await db.close();
     await hub.stop();
   }
 } else if (verb === 'run') {

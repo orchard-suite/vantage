@@ -9,7 +9,7 @@ import { databasePassword } from '../../../packages/hub/src/db/auth.ts';
 import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
 import type { Db } from '../../../packages/hub/src/db/db.ts';
 import { silentLogger } from '../../../packages/hub/src/log.ts';
-import { makeScenario } from '../../scenario/make.ts';
+import { FILL_POOL, fillScenario, settled } from '../../scenario/fill.ts';
 import { shapeOf, totals, type Census, type Shape } from '../../scenario/shape.ts';
 import { remoteHub } from '../hub-process.ts';
 import { runBench, type RunOptions, type RunResult } from './run.ts';
@@ -33,7 +33,6 @@ export interface StepResult {
   readonly multiple: number;
   readonly events: number;
   readonly seconds: number;
-  readonly refused: number;
   readonly run?: RunResult;
 }
 
@@ -41,7 +40,7 @@ const LEAD = 'person-1@example.com';
 
 export async function step(o: StepOptions): Promise<StepResult> {
   const started = performance.now();
-  const db = connectPostgres(o.databaseUrl, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: o.databaseAuth }) });
+  const db = connectPostgres(o.databaseUrl, silentLogger, { max: FILL_POOL, password: await databasePassword({ DATABASE_AUTH: o.databaseAuth }) });
   try {
     await promote(o.hub, db, o.log);
     let state = await read(db);
@@ -56,13 +55,13 @@ export async function step(o: StepOptions): Promise<StepResult> {
     const stages = stagesOf(state.shape, o.stages);
     o.log(`step: stages ${stages.map((s) => `${s.name} (+${s.replicas})`).join(', ')}; the twin holds ${state.stage || 'production alone'}`);
     const next = nextStep(state, stages);
-    const done = (act: StepResult['act'], s: BenchState, refused = 0, run?: RunResult): StepResult => ({ act, stage: s.stage, multiple: multipleOf(s), events: totals(s.shape).events + (s.manifest?.counts.events ?? 0), seconds: Math.round((performance.now() - started) / 1000), refused, ...(run ? { run } : {}) });
+    const done = (act: StepResult['act'], s: BenchState, run?: RunResult): StepResult => ({ act, stage: s.stage, multiple: multipleOf(s), events: totals(s.shape).events + (s.manifest?.counts.events ?? 0), seconds: Math.round((performance.now() - started) / 1000), ...(run ? { run } : {}) });
     if (next.act === 'done') return done('done', state);
     if (next.act === 'measure') {
       const run = await runBench(remoteHub(o.hub, o.databaseUrl), o.databaseUrl, state.manifest!, { ...o.run, log: o.log });
       state = { ...state, measured: [...state.measured, next.stage] };
       await write(db, state);
-      return done('measure', state, 0, run);
+      return done('measure', state, run);
     }
     const crew = next.act === 'crew';
     const shape: Shape = crew ? crewOf(state.shape) : state.shape;
@@ -72,11 +71,12 @@ export async function step(o: StepOptions): Promise<StepResult> {
     // The twin holds real data, so every key a fill makes carries a mark no real key has.
     const mark = `Z${String.fromCharCode(65 + Math.floor(Math.random() * 26), 65 + Math.floor(Math.random() * 26))}`;
     o.log(`step: ${crew ? 'making the crew' : `filling to ${to}`}: ${totals(shape, add).items} items, ${totals(shape, add).events} events, ${totals(shape, add).people} people`);
-    const built = await makeScenario([o.hub], shape, add, { log: o.log, origin: o.hub, mark, first: state.manifest?.people.length ?? 0 });
-    for (const r of built.refused.slice(0, 10)) o.log(`  refused: ${r}`);
+    const built = await fillScenario(db, shape, add, { log: o.log, mark, first: state.manifest?.people.length ?? 0 });
+    // The stage is measured once the twin has drawn and indexed what the fill made.
+    await settled(db, o.log);
     state = { shape: state.shape, stage: to, replicas: crew ? 0 : next.to.replicas, measured: [], manifest: merged(state.manifest, built, state.shape, crew ? 0 : next.to.replicas) };
     await write(db, state);
-    return done(crew ? 'crew' : 'fill', state, built.refused.length);
+    return done(crew ? 'crew' : 'fill', state);
   } finally {
     await db.close();
   }

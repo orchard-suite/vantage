@@ -9,7 +9,7 @@
  * people the bench acts as, with the share of the census they own. Each
  * later fill adds whole replicas of the census.
  */
-import type { Built } from '../../scenario/make.ts';
+import type { Built } from '../../scenario/fill.ts';
 import { totals, type Shape } from '../../scenario/shape.ts';
 import type { Manifest } from './manifest.ts';
 
@@ -72,7 +72,7 @@ export function multipleOf(state: BenchState): number {
 
 /** One fill folded into what the bench made before. */
 export function merged(before: Manifest | undefined, built: Built, shape: Shape, replicas: number): Manifest {
-  const { refused: _refused, seconds: _seconds, ...kept } = built;
+  const { seconds: _seconds, ...kept } = built;
   if (!before) return { ...kept, scale: replicas, built: new Date().toISOString(), counted: shape.counted };
   const sum = (k: keyof Built['counts']): number => before.counts[k] + built.counts[k];
   return {
