@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.73.0](https://github.com/orchard-suite/vantage/compare/v6.72.0...v6.73.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the hub works an owner out itself ([33ce65f](https://github.com/orchard-suite/vantage/commit/33ce65f83ec98a1527532425c4732431a9b3017b))
+* **vantage:** a card says what led to it ([745b9fe](https://github.com/orchard-suite/vantage/commit/745b9fe3862ae5e040db9999c4cfc8ba9bb1f322))
+* **vantage:** an approval is a card with choices ([fbd63fe](https://github.com/orchard-suite/vantage/commit/fbd63fe2096b54009fb1c030f629baa183c011c3))
+* **vantage:** explain, misses, and a cold reader ([fa14a4b](https://github.com/orchard-suite/vantage/commit/fa14a4bdd2767fa865757f9a93a28271c27ba26f))
+
+### Bug Fixes
+
+* **vantage:** leave a mirrored item's owner to it ([069490b](https://github.com/orchard-suite/vantage/commit/069490b4fb3fbc3110a9a12626d76d5bbcbfe145))
+* **vantage:** fit the chief's brief and cover hosts ([be6cbdd](https://github.com/orchard-suite/vantage/commit/be6cbddff32905f3725423a426491359d580846d))
+* **vantage:** keep the item state file in size ([675ea8b](https://github.com/orchard-suite/vantage/commit/675ea8b4b5df0bf86be7b76e5ae4759588963374))
+* **vantage:** move sprout's pin onto main's brief ([88f97bf](https://github.com/orchard-suite/vantage/commit/88f97bf79021a1ef978ba71966b26da82ae1c936))
+
+## [6.72.0](https://github.com/orchard-suite/vantage/compare/v6.71.0...v6.72.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the listener comes with the plugin ([ca64e5f](https://github.com/orchard-suite/vantage/commit/ca64e5fd23179e9becaa3a187e09f238e24e4bea))
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin to main's tools ([9d20f0c](https://github.com/orchard-suite/vantage/commit/9d20f0c97874d2f76ee277a809e6cea832de4873))
+* **vantage:** move sprout's pin for supersede ([ac8fff3](https://github.com/orchard-suite/vantage/commit/ac8fff3e0033a5ec889553c44f056e0b844764a9))
+* **vantage:** keep listener keys out of the catalog ([3ff47c2](https://github.com/orchard-suite/vantage/commit/3ff47c29acc60d27806cd8983b032336e9aa0443))
+
 ## [6.71.0](https://github.com/orchard-suite/vantage/compare/v6.70.1...v6.71.0) (2026-12-15)
 
 ### Features

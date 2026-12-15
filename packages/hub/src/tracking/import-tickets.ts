@@ -269,13 +269,15 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
       write: async () => {
         const members = await membersOf(ctx.db, p.orgId, def);
         const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, scope);
+        // A ticket that names no owner takes its scope's steward, then whoever asked for it (VAN-0014).
+        const askerId = asker?.kind === 'user' ? asker.id : at.person?.id ?? p.userId;
         const id = randomId();
         const answer = await commit({ ctx, p, key: undefined, quiet: true }, undefined, async (tx) => {
           const { series, number, key: itemKey } = await mint(tx, kind);
           const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
-            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : at.person?.id ?? p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
+            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : (at.steward ?? { kind: 'user', id: askerId }), scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at } } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),

@@ -15,11 +15,13 @@ import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
+import type { HubQuestion } from './question-shape.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
 
@@ -64,6 +66,25 @@ export interface AskShape {
   readonly words?: boolean | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
+  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. */
+  readonly explain?: boolean | undefined;
+}
+
+/** The longest explanation a card keeps: it is read on a phone. */
+export const EXPLAIN_MAX = 1_200;
+
+/** The asking side explains its own open question, after its person pressed Explain. Nothing moves, and the question still waits on its answer. */
+async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined): Promise<WriteAnswer> {
+  if (text.length > EXPLAIN_MAX) throw badRequest(`an explanation is at most ${EXPLAIN_MAX} characters: say what this is, what happened since the person last acted, and what each answer does`);
+  const f = await findItem(ctx, p, ref);
+  const def = f.kind.definition;
+  const members = await membersOf(ctx.db, p.orgId, def);
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+    const s = before!;
+    const old = [...s.questions].reverse().find((x) => askingSide(x, s, p));
+    if (!old) throw new HttpError(409, `${s.key} has no open question your side asked`);
+    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+  });
 }
 
 /** A question as every surface draws it with the chat's question card: an old question's bare labels are choices with no line. */
@@ -74,16 +95,43 @@ export interface QuestionCard {
   readonly text: string;
   readonly choices: readonly Choice[];
   readonly multi: boolean;
+  /** What happened on the item that led here, in the hub's words (VAN-0014 point 2). */
+  readonly before?: string | undefined;
+  /** What an answer in the reader's own words starts. */
+  readonly then?: string | undefined;
+  /** What stays stuck with no answer. */
+  readonly silent?: string | undefined;
+  /** What its Explain shows (VAN-0014 point 7): the words, or that its agent is writing them. */
+  readonly explained?: Explained | undefined;
+  /** The card's other two ways out beside an answer: where Explain is pressed, where leaving for a conversation is counted, and the item Something else takes there. */
+  readonly ways?: { readonly explain: string; readonly back: string; readonly item: string } | undefined;
+}
+
+/** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
+export interface Explained {
+  readonly text?: string;
+  readonly by?: 'sprout' | 'agent';
+  readonly writing?: 'sprout' | 'agent';
+  readonly failed?: true;
 }
 
 /** A question card a page draws: where its answer goes, and what answering causes, when the hub can say. */
+/** A choice as a card offers it: one may take the reader's words with it as its note, and one may be made on another system's page. */
+export interface CardChoice extends Choice {
+  readonly note?: 'needed' | 'optional';
+  readonly href?: string;
+}
+
 export interface AskCard extends QuestionCard {
   readonly api: string;
   readonly outcome?: { readonly before: string; readonly after: string; readonly href?: string } | undefined;
+  /** An approval (VAN-0014 point 11): a choice is the answer, and words alone decide nothing. */
+  readonly kind?: 'approval';
+  readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}) };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -168,12 +216,6 @@ export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly use
   return open.find((q) => asks(q, who)) ?? open[0];
 }
 
-/** The question an item waits on, as the chat's question card draws it. */
-export function questionOf(s: Pick<ItemState, 'questions'>): QuestionCard | undefined {
-  const q = s.questions.at(-1);
-  return q ? cardOf(q) : undefined;
-}
-
 const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
 
 /** The `asked` event a question makes, from the principal that asks: a question of the chat's shape, or the hub's own with bare labels. */
@@ -211,10 +253,19 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (again) return again;
   const q = question.trim();
   if (!q) throw badRequest('a question has words');
-  plainQuestion(q);
-  refuseRunQuestion(q);
+  if (shape?.explain) return explainOwn(ctx, p, ref, q, key);
   const f = await findItem(ctx, p, ref);
-  const { text: named, shape: asked } = await titled(ctx, p, q, shapeOf(q, shape));
+  let checked: Awaited<ReturnType<typeof titled>>;
+  try {
+    plainQuestion(q);
+    refuseRunQuestion(q);
+    checked = await titled(ctx, p, q, shapeOf(q, shape));
+  } catch (err) {
+    // An ask the hub refuses as written is a miss against its writer (VAN-0014 point 9), and the refusal goes back as it was.
+    if (err instanceof HttpError && err.status === 400) await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'refused-ask', writer: await writerOf(ctx.db, p.orgId, { agent: p.agent?.id ?? null, by: p.userId, run: p.run ?? null }), itemId: f.item.id });
+    throw err;
+  }
+  const { text: named, shape: asked } = checked;
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -237,15 +288,20 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   });
 }
 
-/** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380; a waiting state retired, VAN-3137). Answers the state after, or the state before when it asks nobody. */
-export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[] | QuestionShape, asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
-  return hubAsksOf(tx, orgId, before, askedOf(def, before, asker?.userId), text, named, options, asker);
+/** The hub asks on an item in its own write, as no person (a catalog run that failed, VANR-380). It asks whoever a question on the item asks. Answers the state after, or the state before when it asks nobody. */
+export async function hubAsks(tx: Db, orgId: string, before: ItemState, def: KindDef, q: HubQuestion, named: (s: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  return hubAsksOf(tx, orgId, before, askedOf(def, before), q, named);
 }
 
-/** The hub asks the people named on the item, in its own write; the state before when it names nobody. */
-export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, options?: readonly string[] | QuestionShape, asker?: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
+/** The hub asks the people named on the item, in its own write and its own shape (VAN-0014 point 4); the state before when it names nobody. */
+export async function hubAsksOf(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], q: HubQuestion, named: (s: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  return asksAs(tx, orgId, before, to, q.text, named, q.shape, null);
+}
+
+/** One `asked` event the hub writes, as the asker named or as no person. */
+async function asksAs(tx: Db, orgId: string, before: ItemState, to: readonly Owner[], text: string, named: (s: ItemState) => ReturnType<typeof namedBy>, shape: readonly string[] | QuestionShape | undefined, asker: Pick<Principal, 'userId' | 'agent' | 'run'> | null): Promise<ItemState> {
   if (!to.length) return before;
-  return append(tx, { orgId, itemId: before.id, before, data: askedEvent(asker ?? null, text.slice(0, QUESTION_MAX), to, options), actor: HUB, key: undefined, answer: `${before.key}: asked its person`, named });
+  return append(tx, { orgId, itemId: before.id, before, data: askedEvent(asker, text.slice(0, QUESTION_MAX), to, shape), actor: HUB, key: undefined, answer: `${before.key}: asked its person`, named });
 }
 
 /**
@@ -277,7 +333,10 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     if (picked.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
     const chosen = picked.length ? (q.multi ? { picks: picked } : { answer: picked[0]! }) : {};
     const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}) };
-    return { events: [{ id: s.id, data }], line: `${s.key} answered${picked.length ? `: ${picked.join(', ')}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
+    const owner = !s.owner && q.by === null && picked.length === 1 ? q.choices?.find((c) => c.label === picked[0])?.owner : undefined;
+    const events: EventData[] = owner ? [data, { type: 'assigned', owner }] : [data];
+    return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${picked.length ? `: ${picked.join(', ')}` : ''}${owner ? ', who owns it now' : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
@@ -326,5 +385,5 @@ export async function parkedIn(tx: Db, itemId: string, state: string): Promise<P
 
 /** Asks a parked question again on the item in its new state, as the person and agent who asked it. Answers the state after. */
 export function carryQuestion(tx: Db, orgId: string, after: ItemState, parked: Parked, def: KindDef, named: (s: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
-  return hubAsks(tx, orgId, after, def, parked.note, named, parked.options, parked.by);
+  return asksAs(tx, orgId, after, askedOf(def, after, parked.by?.userId), parked.note, named, parked.options, parked.by);
 }

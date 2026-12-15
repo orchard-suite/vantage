@@ -1,6 +1,6 @@
 /** Limits on work in flight (VAN-3043): a board marks a state past its limit, a person's move still lands, and the agent queue gives out no item whose work would start in a full state. */
 import { describe, expect, test } from 'bun:test';
-import { testApp, workPage } from '../testing.ts';
+import { workPage, world } from '../testing.ts';
 import { queue, queueText } from './queue.ts';
 import { move, put } from './write.ts';
 
@@ -22,8 +22,7 @@ views:
       - { from: doing, to: done, label: finish }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const other = await t.bearer('other-agent');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -33,6 +32,12 @@ async function seeded() {
     await put(t.ctx, me.principal, { kind: 'FLW', title, owner: 'other-agent@example.com' }, `p${i}`);
     await put(t.ctx, other.principal, { item: `AUTH-${i + 1}`, delegate: true }, `d${i}`);
   }
+  return { me, other, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, other, ws } = t.made;
   const board = async () => (await workPage(t, `/w/${ws.slug}?tab=work&kind=FLW&view=board`, me.headers)).list?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'doing')?.limit;
   return { t, me, other, board };
 }

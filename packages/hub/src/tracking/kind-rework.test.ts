@@ -1,14 +1,9 @@
 /** A kind whose lifecycle changes works its open items out again under the moves it draws now (VAN-3136). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, headVersionOf, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { bare, headVersionOf } from '../testing.ts';
 import { findItem } from './access.ts';
 import { reworkKind } from './worked.ts';
 import { move, put } from './write.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 /** A team's work, drawn in its own lifecycle, with no move back when nobody is on it. */
 const DRAWN = `title: House work
@@ -33,8 +28,7 @@ const STOPS = DRAWN.replace('      - { from: open, to: dropped', '      - { from
 
 describe('a lifecycle that changes', () => {
   test('queues its open items once the save commits, and the pass puts one nobody is on back where its work starts', async () => {
-    const t = await testApp();
-    opened.push(t);
+    const t = await bare();
     const owner = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: DRAWN }) })).status).toBe(201);

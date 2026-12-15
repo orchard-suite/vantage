@@ -5,7 +5,7 @@
  * leaves the notes, the item page, and every count.
  */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { timelineOf } from '../web/item-timeline.ts';
@@ -22,8 +22,7 @@ views: []
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 /** Ada owns the workspace, Bob owns ADA-1, Cy wrote its notes, and Dee only writes the workspace. */
-async function world() {
-  const t = await testApp();
+const base = world(async (t) => {
   const [ada, bob, cy, dee] = [await t.bearer('ada'), await t.bearer('bob'), await t.bearer('cy'), await t.bearer('dee')];
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
@@ -35,19 +34,24 @@ async function world() {
   await note(t.ctx, cy.principal, 'ADA-1', 'Correction: I was wrong above.', 'n2');
   const ids = async () => (await t.ctx.db.query<{ position: string }>("select e.position from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'noted' order by e.position")).map((r) => Number(r.position));
   const [wrong, correction] = await ids();
-  return { t, ada: ada.principal, bob: bob.principal, cy: cy.principal, dee: dee.principal, wrong: wrong!, correction: correction! };
+  return { ada: ada.principal, bob: bob.principal, cy: cy.principal, dee: dee.principal, wrong: wrong!, correction: correction! };
+});
+
+async function seeded() {
+  const t = await base();
+  return { t, ...t.made };
 }
 
 describe('edit and retract a note (VAN-3006)', () => {
   test('every note in #notes shows its id', async () => {
-    const { t, ada, wrong, correction } = await world();
+    const { t, ada, wrong, correction } = await seeded();
     const n = await notes(t.ctx, await findItem(t.ctx, ada, 'ADA-1'));
     expect(n.lines[0]).toContain(`(note ${correction})`);
     expect(n.lines[1]).toContain(`(note ${wrong})`);
   });
 
   test("the author edits a note; #notes shows the new words, and the history keeps the old and who changed them", async () => {
-    const { t, cy, ada, wrong } = await world();
+    const { t, cy, ada, wrong } = await seeded();
     const r = await editNote(t.ctx, cy, 'ADA-1', { id: wrong, text: 'The cache is behind the API.' }, 'e1');
     expect(r.line).toBe(`edited note ${wrong} on ADA-1; its history keeps what it said before`);
     const f = await findItem(t.ctx, ada, 'ADA-1');
@@ -62,7 +66,7 @@ describe('edit and retract a note (VAN-3006)', () => {
   });
 
   test("the item's owner retracts a note: it leaves #notes, the page, and the count, and its history line stays", async () => {
-    const { t, bob, ada, correction, wrong } = await world();
+    const { t, bob, ada, correction, wrong } = await seeded();
     expect((await findItem(t.ctx, ada, 'ADA-1')).item.notes).toBe(2);
     await retractNote(t.ctx, bob, 'ADA-1', { id: correction, reason: 'It talks about the conversation.' }, 'r1');
     const f = await findItem(t.ctx, ada, 'ADA-1');
@@ -82,7 +86,7 @@ describe('edit and retract a note (VAN-3006)', () => {
   });
 
   test("a note a move carried is retracted out of #notes and the count, and the move stays", async () => {
-    const { t, ada, bob } = await world();
+    const { t, ada, bob } = await seeded();
     await move(t.ctx, bob, 'ADA-1', { to: 'doing', note: 'Waits on the API team.' }, 'm1');
     const moved = (await t.ctx.db.query<{ position: string }>("select e.position from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' and e.type = 'moved' order by e.position desc limit 1"))[0]!;
     expect((await findItem(t.ctx, ada, 'ADA-1')).item.notes).toBe(3);
@@ -94,7 +98,7 @@ describe('edit and retract a note (VAN-3006)', () => {
   });
 
   test("the space's owner may change any note, and a stranger is refused", async () => {
-    const { t, ada, dee, wrong } = await world();
+    const { t, ada, dee, wrong } = await seeded();
     const no = await refusal(editNote(t.ctx, dee, 'ADA-1', { id: wrong, text: 'Mine now.' }, 'e1'));
     expect(no.status).toBe(403);
     expect(no.message).toContain("only the note's author, ADA-1's owner, the owner of its kind's space, or a Platform admin may edit");
@@ -107,14 +111,14 @@ describe('edit and retract a note (VAN-3006)', () => {
   });
 
   test('a note that is not on the item is refused with where to find the ids', async () => {
-    const { t, cy } = await world();
+    const { t, cy } = await seeded();
     const no = await refusal(editNote(t.ctx, cy, 'ADA-1', { id: 999999, text: 'x' }, 'e1'));
     expect(no.status).toBe(404);
     expect(no.message).toContain('vantage_read ADA-1#notes');
   });
 
   test('vantage_item takes note_edit and note_retract, and the HTTP routes sit beside the notes', async () => {
-    const { t, cy, wrong, correction } = await world();
+    const { t, cy, wrong, correction } = await seeded();
     expect((await runAction(t.ctx, cy, { item: 'ADA-1', note_edit: { id: wrong, text: 'The cache is live.' } })).line).toContain(`edited note ${wrong}`);
     expect((await runAction(t.ctx, cy, { item: 'ADA-1', note_retract: { id: correction, reason: 'Not about the work.' } })).line).toContain(`retracted note ${correction}`);
     expect((await refusal(runAction(t.ctx, cy, { item: 'ADA-1', note: 'x', note_edit: { id: wrong, text: 'y' } }))).status).toBe(400);

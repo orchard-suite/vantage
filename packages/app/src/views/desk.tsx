@@ -343,7 +343,7 @@ function Ahead({ m }: { readonly m: DeskModel }) {
   if (!m.ahead.length) return null;
   return (
     <nav className="ib-ahead" aria-label="Ahead of you">
-      <span className="ib-al">Ahead</span>
+      <span className="ib-al">Also yours</span>
       {m.ahead.map((f) => (
         <a key={f.text} href={f.href} className={f.over ? 'over' : undefined}>
           <b>{f.n}</b>

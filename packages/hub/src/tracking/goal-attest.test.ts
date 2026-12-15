@@ -1,6 +1,6 @@
 /** Two-part goal progress through the hub (VAN-3105): only the owner attests, by hand; a measure never stops the rollup; both parts roll up and show in the card and #measure. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { read as readText } from '../text/read.ts';
 import { get } from './read.ts';
@@ -13,11 +13,16 @@ import { NOTE_MAX } from './state.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal }\nviews: []\n' }) })).status).toBe(201);
+  return { ada, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, ws } = t.made;
   return { t, ada, ws };
 }
 

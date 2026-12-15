@@ -1,6 +1,6 @@
 /** A move the hub makes on an item's proof tells the people the item names, like any move (VAN-6001, VAN-3009). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hold, move, put, release, watch } from './write.ts';
 import { linkCommits } from './commits.ts';
@@ -15,8 +15,7 @@ kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const carol = await t.bearer('carol');
@@ -24,6 +23,12 @@ async function seeded() {
   for (const yaml of [WORK, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   for (const [i, who] of [bob, carol].entries()) await t.ctx.db.query(`insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g${i}', $1, $2, 'user', $3, 'author')`, [ada.principal.orgId, wsId, who.principal.userId]);
+  return { ada, bob, carol };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, carol } = t.made;
   const told = async (who: { principal: Principal }) => t.ctx.db.query<{ kind: string; title: string; body: string }>("select kind, title, body from notifications where user_id = $1 and kind = 'proof' order by created_at, id", [who.principal.userId]);
   return { t, ada, bob, carol, told };
 }

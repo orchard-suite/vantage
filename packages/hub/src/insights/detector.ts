@@ -9,6 +9,7 @@
  */
 import { sha256 } from '../crypto.ts';
 import type { Health } from './health.ts';
+import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
@@ -216,6 +217,8 @@ export interface Facts {
   readonly unused: readonly UnusedSpace[];
   readonly sizes: readonly SizeFit[];
   readonly estimates: readonly EstimateFit[];
+  /** Each writer of a card that missed in the last week, the most misses first (VAN-0014 point 9). */
+  readonly cardMisses: readonly WriterMisses[];
   /** The roadmaps' health (VAN-3067). */
   readonly health: Health;
 }

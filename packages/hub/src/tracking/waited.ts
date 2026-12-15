@@ -14,6 +14,7 @@ import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NEXT_ROUND, NOTE_MAX, QUESTION_MAX, type EventData } from './state.ts';
+import type { HubChoice, HubQuestion } from './question-shape.ts';
 import { hubAsks } from './questions.ts';
 import { clip } from './notices.ts';
 import { endedWords } from './waited-words.ts';
@@ -22,7 +23,11 @@ import { endedWords } from './waited-words.ts';
 export interface WaitAsk {
   readonly header: string;
   readonly why: string;
-  readonly choices: readonly { readonly label: string; readonly line: string }[];
+  /** What led here, in the hub's words: what the item waited on and how that ended. */
+  readonly before: string;
+  /** What stays stuck with no answer. */
+  readonly silent: string;
+  readonly choices: readonly HubChoice[];
   /** The closing sentence of the question: what is the owner's to say. */
   readonly follows: string;
   /** What the link in the question opens, such as "Its run". */
@@ -38,7 +43,15 @@ export interface WaitAsk {
 }
 
 /** The line that says no agent looked, on the owner's question. */
-export const NOBODY_LOOKED = 'No agent works this item, so nobody has looked into why.';
+export const NOBODY_LOOKED = 'No agent is working on this item, so nobody has looked into why.';
+
+/** The question an owner gets when a wait did not end well and no agent works the item: `head` says what ended and how, `link` opens it. */
+export function waitQuestion(ask: WaitAsk, head: string, reason: string | undefined, link: string): HubQuestion {
+  const follows = `\n\n${NOBODY_LOOKED} ${ask.follows}`;
+  const words = clip(reason ?? ask.noReason, QUESTION_MAX - head.length - ask.said.length - link.length - follows.length - 8);
+  const { header, why, before, silent, choices } = ask;
+  return { text: `${head} ${reason ? `${ask.said}: ${words}` : words}${link}${follows}`, shape: { header, why, before, silent, choices } };
+}
 
 /** Tells one item that waited how its wait ended; one that did not end well goes to its agents first, else asks its owner what follows (VAN-3137, VAN-3162). `what` says in plain words what it waited for. */
 export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk, what?: string): Promise<void> {
@@ -61,10 +74,9 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
       await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${before.key}: told its next run`, named });
       return;
     }
-    const follows = `\n\n${NOBODY_LOOKED} ${ask.follows}`;
-    const reason = clip(data.reason ?? ask.noReason, QUESTION_MAX - head.length - ask.said.length - link.length - follows.length - 8);
-    const { header, why, choices } = ask;
-    const asked = await hubAsks(tx, orgId, s, kind.definition, `${head} ${said(reason)}${link}${follows}`, named, { header, why, choices });
+    // A person reads what it waited for in plain words; the id is for the agents and the history.
+    const plain = what ? `**${what} ${ran}.**` : head;
+    const asked = await hubAsks(tx, orgId, s, kind.definition, waitQuestion(ask, plain, data.reason, link), named);
     if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `${head} ${said(data.reason ?? ask.noReason)}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
 }

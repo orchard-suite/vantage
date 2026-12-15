@@ -1,6 +1,6 @@
 /** Modules through a port (VAN-2005, VAN-5001, VAN-3006): an app scoped to its kinds, a person acting through it, a kinds file from a pipeline, and a hard delete. */
 import { describe, expect, test } from 'bun:test';
-import { testApp, TEST_MODULE_ROLE } from '../testing.ts';
+import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { history } from './read.ts';
 import { rebuild } from './store.ts';
@@ -27,11 +27,16 @@ views:
       - { from: submitted, to: approved, label: approve, who: [author], approval: true }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const admin = await t.bearer('admin', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
+  return { admin, forms, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { admin, forms, ws } = t.made;
   return { t, admin, ws, forms };
 }
 

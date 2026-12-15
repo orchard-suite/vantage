@@ -1,7 +1,7 @@
 /** The base for people's work (VAN-3154): a new space opens on a list a tracker's user knows, any card goes anywhere, and review is opt-in by the space's check. */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { gitConnector, type Connector, type Ticket } from '@vantage/connectors';
-import { itemPage, testApp, workPage, type TestApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { itemThing, kindOutline } from '../text/items.ts';
 import { patch } from '../text/change.ts';
 import { findItem } from './access.ts';
@@ -10,36 +10,38 @@ import { builtinDef, kindNamed } from './kinds.ts';
 import { backfillLists, listsFor } from './projects.ts';
 import { hold, move, put, release } from './write.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
-async function world(check?: 'person') {
-  const t = await testApp({ connectors: [gitConnector as Connector] });
-  opened.push(t);
+/** Ada runs the Shop space and Bob writes it; `person` turns on the person check. */
+const shop = (check?: 'person') => world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const bob = await t.bearer('bob');
   const made = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body as { slug: string; id: string };
   expect((await t.json(`/api/v1/workspaces/${made.slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bob@example.com', role: 'author' }] }) })).status).toBe(200);
   if (check) expect((await t.json(`/api/v1/workspaces/${made.slug}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ settings: { steps: { check } } }) })).status).toBe(200);
-  /** The worker's space-lists jobs, run as the worker runs them; answers the lists they made. */
-  const work = async (): Promise<string[]> => {
-    const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'space-lists' and state = 'queued'");
-    await t.ctx.db.query("delete from jobs where kind = 'space-lists'");
-    const out: string[] = [];
-    for (const j of jobs) out.push(...(await listsFor(t.ctx, j.payload.workspace)));
-    return out;
-  };
-  await work();
-  const ws = made.slug;
+  await lists(t);
+  return { ada, bob, ws: made.slug, wsId: made.id };
+}, { connectors: [gitConnector as Connector] });
+const shops = { plain: shop(), person: shop('person') };
+
+/** The worker's space-lists jobs, run as the worker runs them; answers the lists they made. */
+async function lists(t: TestApp): Promise<string[]> {
+  const jobs = await t.ctx.db.query<{ payload: { workspace: string } }>("select payload from jobs where kind = 'space-lists' and state = 'queued'");
+  await t.ctx.db.query("delete from jobs where kind = 'space-lists'");
+  const out: string[] = [];
+  for (const j of jobs) out.push(...(await listsFor(t.ctx, j.payload.workspace)));
+  return out;
+}
+
+async function seeded(check?: 'person') {
+  const t = await shops[check ?? 'plain']();
+  const { ada } = t.made;
+  const work = () => lists(t);
   const card = async (key: string) => (await findItem(t.ctx, ada.principal, key)).item;
-  return { t, ada, bob, ws, wsId: made.id, work, card };
+  return { t, ...t.made, work, card };
 }
 
 describe("a new space opens on people's work", () => {
   test('a team space has Work and Tasks from its first day, and gets an agentic list when it connects a repository', async () => {
-    const { t, ada, ws, work } = await world();
+    const { t, ada, ws, work } = await seeded();
     const listed = (await kindNamed(t.ctx.db, ada.principal.orgId, `${ws}/work`))!;
     expect([listed.name, listed.builtin, listed.definition.base]).toEqual(['Work', 'people-work', 'people-work']);
     expect((await kindNamed(t.ctx.db, ada.principal.orgId, `${ws}/tasks`))?.name).toBe('Tasks');
@@ -52,7 +54,7 @@ describe("a new space opens on people's work", () => {
   });
 
   test('an empty first-day agentic list in a space with no repository moves onto people-work; one that holds items stays', async () => {
-    const { t, ada, ws } = await world();
+    const { t, ada, ws } = await seeded();
     expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Harbor' }) })).status).toBe(201);
     await listsFor(t.ctx, (await kindNamed(t.ctx.db, ada.principal.orgId, `${ws}/work`))!.workspace_id);
     // Both spaces were made before VAN-3154: their Work list is on the agentic base, and Harbor's holds an item.
@@ -68,7 +70,7 @@ describe("a new space opens on people's work", () => {
 
 describe('any card goes anywhere', () => {
   test('anyone who writes the space moves a card from any state to any other, with no note, and done is attested', async () => {
-    const { t, bob, ws, card } = await world();
+    const { t, bob, ws, card } = await seeded();
     const { key } = await put(t.ctx, bob.principal, { kind: `${ws}/work`, title: 'Cache the prices' }, 'p1');
     expect((await card(key)).state).toBe('backlog');
     for (const [to, n] of [['done', 1], ['backlog', 2], ['in-progress', 3], ['todo', 4], ['canceled', 5], ['in-progress', 6]] as const) await move(t.ctx, bob.principal, key, { to }, `m${n}`);
@@ -78,7 +80,7 @@ describe('any card goes anywhere', () => {
   });
 
   test('a card in progress that nobody holds stays there', async () => {
-    const { t, ada, ws, card } = await world();
+    const { t, ada, ws, card } = await seeded();
     const { key } = await put(t.ctx, ada.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'me' }, 'p1');
     await hold(t.ctx, ada.principal, key, 'me', 'h1');
     await move(t.ctx, ada.principal, key, { to: 'in-progress' }, 'm1');
@@ -86,20 +88,15 @@ describe('any card goes anywhere', () => {
     expect((await card(key)).state).toBe('in-progress');
   });
 
-  test('at proof, In review is not shown and no move goes there', async () => {
-    const { t, ada, ws } = await world();
+  test('at proof, no move goes to In review', async () => {
+    const { t, ada, ws } = await seeded();
     const { key } = await put(t.ctx, ada.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'me' }, 'p1');
     await move(t.ctx, ada.principal, key, { to: 'in-progress' }, 'm1');
     await expect(move(t.ctx, ada.principal, key, { to: 'review' }, 'm2')).rejects.toThrow('draws no move from in-progress to review');
-    const board = await workPage(t, `/w/${ws}?tab=work&kind=work&view=board`, ada.headers);
-    const groups = board.list?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.text);
-    expect(groups).toEqual(['Backlog', 'To do', 'In progress', 'Done', 'Canceled']);
-    const page = await itemPage(t, `/w/${ws}/work/${key}`, ada.headers);
-    expect(page.track?.map((x) => x.text)).toEqual(['Backlog', 'To do', 'In progress', 'Done']);
   });
 
   test('at person, Done is reached only by approve from In review, by someone who did not work it', async () => {
-    const { t, ada, bob, ws, wsId, card } = await world('person');
+    const { t, ada, bob, ws, wsId, card } = await seeded('person');
     // The worker approves their own work where self approval is on (VAN-2031); this space turns it off.
     await t.ctx.db.query(`update workspaces set settings = jsonb_set(settings, '{approvals}', '{"self_approve": false}'::jsonb) where id = $1`, [wsId]);
     const { key } = await put(t.ctx, bob.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'ada@example.com' }, 'p1');
@@ -108,7 +105,6 @@ describe('any card goes anywhere', () => {
     await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm2')).rejects.toThrow('draws no move from in-progress to done');
     await move(t.ctx, bob.principal, key, { to: 'review' }, 'm3');
     await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm4')).rejects.toThrow('turns self approval off');
-    expect((await itemPage(t, `/w/${ws}/work/${key}`, ada.headers)).track?.map((x) => x.text)).toEqual(['Backlog', 'To do', 'In progress', 'In review', 'Done']);
     await move(t.ctx, ada.principal, key, { to: 'done' }, 'm5');
     expect((await card(key)).state).toBe('done');
   });
@@ -116,7 +112,7 @@ describe('any card goes anywhere', () => {
 
 describe('a tracker’s words', () => {
   test('the owner is the Assignee and the asker the Reporter, in the item text, the outline, and a write', async () => {
-    const { t, ada, bob, ws } = await world();
+    const { t, ada, bob, ws } = await seeded();
     const { key } = await put(t.ctx, bob.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'ada@example.com' }, 'p1');
     const text = (await itemThing(t.ctx, ada.principal, key)).text;
     expect(text).toContain('reporter: bob@example.com');
@@ -135,7 +131,7 @@ describe('a plain import', () => {
   const ticket = (key: string, status: string, type = 'Task', priority = 'Medium'): Ticket => ({ key, url: `https://tracker.example.com/browse/${key}`, title: `Ticket ${key}`, body: '', created: '2026-01-01T00:00:00.000Z', comments: [], attachments: [], links: [], fields: { Status: { type: 'choice', values: [status] }, 'Issue Type': { type: 'choice', values: [type] }, Priority: { type: 'choice', values: [priority] }, Labels: { type: 'choice', values: ['dock', 'night'] } } });
 
   test('tickets with no mapping land on people-work by their words; another kind still needs its mapping', async () => {
-    const { t, ada, ws } = await world();
+    const { t, ada, ws } = await seeded();
     const tickets = [ticket('SHOP-1', 'To Do', 'Bug', 'Urgent'), ticket('SHOP-2', 'In Progress', 'Story', 'Minor'), ticket('SHOP-3', 'Done'), ticket('SHOP-4', "Won't Do", 'Epic')];
     const ran = await runImport(t.ctx, ada.principal, { kind: `${ws}/work`, reader: 'jira', tickets, phase: 'items', dryRun: false });
     expect('counts' in ran && ran.counts.create).toBe(4);

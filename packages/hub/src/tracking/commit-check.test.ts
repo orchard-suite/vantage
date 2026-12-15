@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { gitConnector, GitConfigSchema, memoryLogger, type Batch, type Connector, type FetchLike } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { notes } from './read.ts';
@@ -37,8 +37,7 @@ const forge: FetchLike = async (input) => {
   return json({ message: '404 Commit Not Found' }, 404);
 };
 
-async function seeded() {
-  const t = await testApp({ connectors: [gitConnector as Connector] });
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
@@ -46,6 +45,12 @@ async function seeded() {
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config, clientId: 'c-git' }) });
   expect(created.status).toBe(201);
   const sourceId = created.body['id'] as string;
+  return { config, me, sourceId };
+}, { connectors: [gitConnector as Connector] });
+
+async function seeded() {
+  const t = await base();
+  const { config, me, sourceId } = t.made;
   // The runner's side: read the settings the hub serves, run the git connector against the forge, and push what it read.
   const run = async (): Promise<Batch> => {
     const settings = await t.json(`/api/v1/connector/${sourceId}`, { headers: await t.connector('c-git') });
@@ -98,7 +103,6 @@ describe('3037: a person names a commit as proof, and the git connector checks i
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
     expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
     expect((await run()).changes![0]!.checked).toBeUndefined();
-    await t.ctx.db.close();
   });
 
   test('a repository no git connector reads is refused, and a commit with a time typed by hand is never taken', async () => {
@@ -108,6 +112,5 @@ describe('3037: a person names a commit as proof, and the git connector checks i
     expect(await refused('commit:github.com/acme/other@abcdef1')).toContain('no git connector reads github.com/acme/other');
     expect(await refused('commit:github.com/acme/other@abcdef1')).toContain('connect it first');
     expect(await refused(`commit:${REPO}@${OLD}@2025-01-01T00:00:00Z`)).toContain('with no time');
-    await t.ctx.db.close();
   });
 });

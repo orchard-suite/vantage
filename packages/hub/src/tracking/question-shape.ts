@@ -1,7 +1,9 @@
 /**
  * What a question on an item carries beside its words (VAN-3142, VAN-3147):
  * a header, why it is asked now, and choices with a pick and its reason, or
- * `words` when the answer is a fact only the person holds.
+ * `words` when the answer is a fact only the person holds. A question the
+ * hub writes itself also says what led to it, what each answer starts, and
+ * what stays stuck with no answer (VAN-0014): the hub holds those facts.
  */
 /** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
 export interface Choice {
@@ -10,6 +12,10 @@ export interface Choice {
   readonly pick?: true;
   /** Why the asker picks it, on a pick (VAN-3147). */
   readonly because?: string;
+  /** What picking it starts, on a question the hub wrote (VAN-0014 point 2). */
+  readonly then?: string;
+  /** The owner picking it gives the item, on the hub's own question of who owns it (VAN-0014 point 4). */
+  readonly owner?: { readonly kind: 'user' | 'team'; readonly id: string };
 }
 
 /** A question's shape beside its words (VAN-3142, VAN-3147): its header, why it is asked now, and its choices, or `words` for a fact only the person holds. */
@@ -19,10 +25,33 @@ export interface QuestionShape {
   readonly choices?: readonly Choice[];
   readonly multi?: true;
   readonly words?: true;
+  /** What happened on the item that led here, on a question the hub wrote. */
+  readonly before?: string;
+  /** What stays stuck with no answer, on a question the hub wrote. */
+  readonly silent?: string;
+}
+
+/** A choice of a question the hub writes: it always says what picking it starts. */
+export type HubChoice = Choice & { readonly then: string };
+
+/** The shape of a question the hub writes itself (VAN-0014 point 4): every field a cold reader needs is required, so a new hub line cannot leave one out. */
+export interface HubShape {
+  readonly header: string;
+  readonly why: string;
+  readonly before: string;
+  readonly silent: string;
+  readonly choices?: readonly HubChoice[];
+  readonly words?: true;
+}
+
+/** A question the hub writes: its words and its shape. */
+export interface HubQuestion {
+  readonly text: string;
+  readonly shape: HubShape;
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {

@@ -4,9 +4,9 @@
  * as releases by default, as it reads a plain `v<version>`, so agentic work
  * that ships from such a repository moves from shipping to done.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { gitConnector, GitConfigSchema, memoryLogger, type Batch, type Connector, type FetchLike } from '@vantage/connectors';
-import { testApp, type TestApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { proofLine } from './read.ts';
@@ -50,14 +50,21 @@ function forge(tags: { name: string; sha: string }[]): FetchLike {
   };
 }
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
+/** The runner's side: read the settings the hub serves, run the git connector against the forge, and push what it read. */
+function runner(t: TestApp, sourceId: string) {
+  return async (tags: { name: string; sha: string }[]): Promise<void> => {
+    const settings = await t.json(`/api/v1/connector/${sourceId}`, { headers: await t.connector('c-git') });
+    const served = GitConfigSchema.parse(settings.body['config']);
+    const batches: Batch[] = [];
+    for await (const b of gitConnector.discover({ config: served, secrets: async () => '', log: memoryLogger(), now: () => new Date('2026-11-28T12:00:00Z'), signal: new AbortController().signal, fetch: forge(tags) })) batches.push(b);
+    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: batches.flatMap((b) => b.changes ?? []) }) });
+    expect(res.status).toBe(202);
+    await createWorker(t.ctx).drain();
+  };
+}
 
-async function seeded() {
-  const t = await testApp({ connectors: [gitConnector as Connector] });
-  opened.push(t);
+/** Two items of agentic work, every commit landed and no tag cut yet, each waiting in shipping on its release. */
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const checker = await t.bearer('checker');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -67,34 +74,29 @@ async function seeded() {
   const created = await t.json(`/api/v1/workspaces/${ws}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config: { repositories: ['acme/shop'] }, clientId: 'c-git' }) });
   expect(created.status).toBe(201);
   const sourceId = created.body['id'] as string;
-  // The runner's side: read the settings the hub serves, run the git connector against the forge, and push what it read.
-  const run = async (tags: { name: string; sha: string }[]): Promise<void> => {
-    const settings = await t.json(`/api/v1/connector/${sourceId}`, { headers: await t.connector('c-git') });
-    const served = GitConfigSchema.parse(settings.body['config']);
-    const batches: Batch[] = [];
-    for await (const b of gitConnector.discover({ config: served, secrets: async () => '', log: memoryLogger(), now: () => new Date('2026-11-28T12:00:00Z'), signal: new AbortController().signal, fetch: forge(tags) })) batches.push(b);
-    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: batches.flatMap((b) => b.changes ?? []) }) });
-    expect(res.status).toBe(202);
-    await createWorker(t.ctx).drain();
-  };
-  // Two items of agentic work, each built and waiting on its commits.
   for (const [title, ref] of [['Cache the prices', 'p1'], ['Retry a price', 'p2']] as const) await put(t.ctx, me.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- A price shows in a second.\n' }, ref);
   for (const key of ['AUTH-1', 'AUTH-2']) {
     await move(t.ctx, me.principal, key, { to: 'shaping' }, `${key}-s`);
     await move(t.ctx, me.principal, key, { to: 'ready' }, `${key}-r`);
     await move(t.ctx, checker.principal, key, { to: 'building' }, `${key}-b`);
   }
-  const state = async (key: string): Promise<string> => (await findItem(t.ctx, me.principal, key)).item.state;
-  const proof = async (key: string): Promise<string> => proofLine(t.ctx.db, (await findItem(t.ctx, me.principal, key)).item);
-  // Every commit lands before any tag is cut. The builder ticks its line and reports each item done; in a repository
-  // the hub has seen no release of, landing passes the check, and the item waits in shipping on its release.
-  await run([]);
+  // The builder ticks its line and reports each item done; in a repository the hub has seen no release of,
+  // landing passes the check, and the item waits in shipping on its release.
+  await runner(t, sourceId)([]);
   for (const key of ['AUTH-1', 'AUTH-2']) {
     await tick(t.ctx, checker.principal, key, { criterion: 1, check: 'bun test prices.test.ts: 4 pass' }, `${key}-t`);
     await move(t.ctx, checker.principal, key, { to: 'verifying', note: 'Built.' }, `${key}-v`);
   }
+  return { me: me.principal, sourceId };
+}, { connectors: [gitConnector as Connector] });
+
+async function seeded() {
+  const t = await base();
+  const { me, sourceId } = t.made;
+  const state = async (key: string): Promise<string> => (await findItem(t.ctx, me, key)).item.state;
+  const proof = async (key: string): Promise<string> => proofLine(t.ctx.db, (await findItem(t.ctx, me, key)).item);
   expect([await state('AUTH-1'), await state('AUTH-2')]).toEqual(['shipping', 'shipping']);
-  return { run, state, proof };
+  return { run: runner(t, sourceId), state, proof };
 }
 
 describe('3057: a component\'s release tag ships agentic work', () => {

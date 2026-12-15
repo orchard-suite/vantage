@@ -251,8 +251,8 @@ export function build(tree: string): void {
 /** A suite of cases: where they live and what the harness needs to run them. */
 export interface Suite {
   readonly dir: string;
-  /** What runs the suite: Claude Code's plugin eval harness, or Sprout's own runner (scripts/sprout-eval.ts). */
-  readonly runner: 'harness' | 'sprout';
+  /** What runs the suite: Claude Code's plugin eval harness, Sprout's own runner (scripts/sprout-eval.ts), or the cold reader's (scripts/cold-eval.ts). */
+  readonly runner: 'harness' | 'sprout' | 'cold';
   readonly flags: readonly string[];
   /** Started before the suite runs and stopped after. */
   readonly beside?: readonly string[];
@@ -277,6 +277,7 @@ const WITHHELD = ['Agent'] as const;
 const SUITES: readonly Suite[] = [
   { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', ...GRANTED, '--disallow-tools', ...WITHHELD], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/', lost: LOST_PATH },
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
+  { dir: 'scripts/cold/cases', runner: 'cold', flags: [] },
 ];
 
 /** The suite whose cases live in a folder. */
@@ -318,14 +319,17 @@ export function sproutRuns(result: { readonly cases: readonly { readonly name: s
   return { runs: result.cases.map((c) => ({ name: c.name, scores: c.runs.flatMap((r) => (r.score === undefined ? [] : [r.score])) })), faults, usd };
 }
 
-/** Runs Sprout's own cases, or one of them, in the tree. */
-function evaluateSprout(cwd: string, out: string, only?: string): Outcome {
-  const run = Bun.spawnSync(['bun', 'scripts/sprout-eval.ts', '--json', out, ...(only ? ['--case', only] : [])], { cwd, stdout: 'inherit', stderr: 'inherit' });
+/** The script that runs a suite the hub's own code runs: one case a file, a hub in memory a run. */
+const OWN_RUNNER = { sprout: 'scripts/sprout-eval.ts', cold: 'scripts/cold-eval.ts' } as const;
+
+/** Runs Sprout's own cases or the cold reader's, or one of them, in the tree. */
+function evaluateOwn(runner: keyof typeof OWN_RUNNER, cwd: string, out: string, only?: string): Outcome {
+  const run = Bun.spawnSync(['bun', OWN_RUNNER[runner], '--json', out, ...(only ? ['--case', only] : [])], { cwd, stdout: 'inherit', stderr: 'inherit' });
   let text: string;
   try {
     text = readFileSync(out, 'utf8');
   } catch {
-    throw new Fault([`the Sprout run wrote no result (exit ${run.exitCode})`]);
+    throw new Fault([`the ${runner} run wrote no result (exit ${run.exitCode})`]);
   }
   return sproutRuns(JSON.parse(text) as Parameters<typeof sproutRuns>[0]);
 }
@@ -333,7 +337,7 @@ function evaluateSprout(cwd: string, out: string, only?: string): Outcome {
 /** Runs a suite in the tree, or one case of it, and answers each case's finished runs and the runs the machinery broke; a suite cut short throws. */
 function evaluate(tree: string, suite: Suite, only?: string): Outcome {
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
-  if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
+  if (suite.runner !== 'harness') return evaluateOwn(suite.runner, tree, out, only);
   const filter = only ? ['--case', only] : [];
   // What runs beside listens on a port free now, named to it and to each case's scaffold.
   const env = { ...process.env, ENABLE_TOOL_SEARCH: 'false', ...(suite.beside ? { [EVAL_HUB_PORT_ENV]: String(freePort()), [EVAL_REPLY_ENV]: REPLY_FILE } : {}) };
@@ -401,7 +405,7 @@ export function judged(tree: string, takes: readonly Take[], baseline: Baseline)
   const again = (name: string): Outcome => run(suiteOf(tree, name), name);
   const outcomes = takes.flatMap((take) => {
     if (!take.cases) return [run(take.suite)];
-    if (take.suite.runner === 'sprout') return take.cases.map((name) => run(take.suite, name));
+    if (take.suite.runner !== 'harness') return take.cases.map((name) => run(take.suite, name));
     keepOnly(tree, take.suite, take.cases);
     return [run(take.suite)];
   });

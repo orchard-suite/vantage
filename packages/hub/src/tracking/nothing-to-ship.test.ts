@@ -1,6 +1,6 @@
 /** An item with nothing to ship is done when it passes its check (VAN-3153): no commit, no open part or proof, nobody on it. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { kindNamed } from './kinds.ts';
 import { tick } from './tick.ts';
@@ -9,18 +9,18 @@ import { move, put, release } from './write.ts';
 import { SHAPED, TEAM } from './footing-kit.ts';
 import type { ItemState } from './state.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
-async function seeded() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const owner = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
   const p = owner.principal;
+  return { owner, p };
+});
+
+async function seeded() {
+  const t = await base();
+  const { owner, p } = t.made;
   /** An item built and checked, still held by its builder. */
   const checked = async (n: number, parts = false) => {
     const { key } = await put(t.ctx, p, { kind: 'TW', title: `Record the ruling ${n}`, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${n}`);

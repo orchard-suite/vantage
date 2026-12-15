@@ -248,9 +248,9 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       const state = w.state ?? startState(def).id;
       // The item takes the ticket's own number when its key carries the series' code and the number is free (VAN-3052).
       const { series, number, key } = await mint(tx, w.kind, t.key);
-      const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null);
+      const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null, w.asker);
       const bodyId = def.owner ? null : await saveBody(tx, id, body);
-      const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
+      const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.owner, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
       out.created++;
       return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
     }

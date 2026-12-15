@@ -1,7 +1,7 @@
 /** What a job drafts a round from (VAN-3161): a round that opens reads source measures again, the pack names each field that waits for a draft and each draft the record moved past, a goal's round holds its record since the last checkpoint, and a goal carried into a new year follows the one it came from. */
 import { describe, expect, test } from 'bun:test';
 import { gitConnector, type Connector } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { read as readText } from '../text/read.ts';
@@ -18,18 +18,28 @@ const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { 
 
 const CHECKPOINTS = `[ { id: mid-year, name: Mid-year review, due: { month: 6 }, system: the review system, goal: [ { id: status, name: Status, reads: percent }, { id: comment, name: Comment, drafted: true, max: 600 } ], person: [ { id: story, name: Narrative, drafted: true } ] }, { id: year-end, name: Year-end review, due: { month: 12 }, goal: [ { id: comment, name: Comment, drafted: true } ], person: [] } ]`;
 
-/** Ada owns two department goals for a year, in a space with a code reader the hub runs. */
-async function world(year: number) {
-  const t = await testApp({ connectors: [gitConnector as Connector] });
-  const ada = await t.bearer('ada', { admin: true });
-  const mine = (await workspaceAt(t.ctx, ada.principal, '~', 'author')).slug;
-  const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
-  expect((await t.json(`/api/v1/workspaces/${team}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: `title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal, goals: { checkpoints: ${CHECKPOINTS} } }\nviews: []\n` }) })).status).toBe(201);
-  // The worker gives a person's own space its task list; the ask goes there.
-  for (const w of await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [mine])) await listsFor(t.ctx, w.id);
+const years = new Map<number, ReturnType<typeof yearOf>>();
+
+/** Ada owns a department goal for a year, in a space with a code reader the hub runs. */
+function yearOf(year: number) {
+  return world(async (t) => {
+    const ada = await t.bearer('ada', { admin: true });
+    const mine = (await workspaceAt(t.ctx, ada.principal, '~', 'author')).slug;
+    const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
+    expect((await t.json(`/api/v1/workspaces/${team}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: `title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal, goals: { checkpoints: ${CHECKPOINTS} } }\nviews: []\n` }) })).status).toBe(201);
+    // The worker gives a person's own space its task list; the ask goes there.
+    for (const w of await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [mine])) await listsFor(t.ctx, w.id);
+    const ship = (await put(t.ctx, ada.principal, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year, weight: 60, baseline: 0, target: 100 } }, 'g1')).key;
+    return { ada, mine, team, ship };
+  }, { connectors: [gitConnector as Connector] });
+}
+
+async function seeded(year: number) {
+  if (!years.has(year)) years.set(year, yearOf(year));
+  const t = await years.get(year)!();
+  const { ada, mine, team, ship } = t.made;
   const a = ada.principal;
   const goal = async (title: string, labels: Record<string, string | number>, idem: string): Promise<string> => (await put(t.ctx, a, { kind: 'DEPT', title, owner: 'me', labels: { year, ...labels } }, idem)).key;
-  const ship = await goal('Ship faster', { weight: 60, baseline: 0, target: 100 }, 'g1');
   const text = async (address: string): Promise<string> => (await readText(t.ctx, a, [address])).text;
   // A job's words are a draft: it acts for Ada in a background run.
   const job: Principal = { ...a, background: { kind: 'routine', ref: 'goals' } };
@@ -39,7 +49,7 @@ async function world(year: number) {
 
 describe('what a job drafts a round from (VAN-3161)', () => {
   test("a round that opens reads its person's source measures again, once", async () => {
-    const { t, ada, org, team, goal } = await world(2027);
+    const { t, ada, org, team, goal } = await seeded(2027);
     const git = await t.json(`/api/v1/workspaces/${team}/connectors`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config: { forge: 'github', token: 'secret:gh', repositories: ['acme/shop'] }, clientId: 'c-git' }) });
     expect(git.status).toBe(201);
     // The hub's pool runs it, so the hub can queue its run.
@@ -59,7 +69,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
   test('the pack names each field that waits for a draft, and a draft the record moved past; the person\'s words and a sent round are left', async () => {
     // The record is written today, so the round is this year's: its last checkpoint was last year's close.
     const year = new Date().getUTCFullYear();
-    const { t, a, job, org, mine, ship, goal, text, ask } = await world(year);
+    const { t, a, job, org, mine, ship, goal, text, ask } = await seeded(year);
     const label = await goal('Label every shelf', { weight: 40, baseline: 0, target: 10 }, 'g2');
     await measure(t.ctx, a, ship, { value: 60, note: 'Three teams ship daily.' }, 'm1');
     await fileAsks(t.ctx, org, `${year}-06-16`);
@@ -108,7 +118,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
   test("a goal's round holds its record since the last checkpoint: what a drafted field is written from", async () => {
     // The record is written today, so the round is this year's: its last checkpoint was last year's close.
     const year = new Date().getUTCFullYear();
-    const { t, a, ship, goal, text } = await world(year);
+    const { t, a, ship, goal, text } = await seeded(year);
     await measure(t.ctx, a, ship, { value: 40, note: 'Two teams ship daily.' }, 'm1');
     await note(t.ctx, a, ship, 'The release train moved to twice a day.', 'n1');
     await note(t.ctx, a, ship, 'For the next run only.', 'n2', undefined, 'next');
@@ -124,7 +134,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
   });
 
   test('a goal carried into a new year follows the one it came from, and each names the other', async () => {
-    const { t, a, team, ship, goal, text } = await world(2027);
+    const { t, a, team, ship, goal, text } = await seeded(2027);
     const next = (await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster, every team', owner: 'me', labels: { year: 2028, baseline: 60, target: 100 } }, 'g8')).key;
     await link(t.ctx, a, next, { rel: 'follows', target: ship }, 'l1');
     expect(await text(`${next}#links`)).toContain(`Carries on:\n  ${ship} Ship faster`);

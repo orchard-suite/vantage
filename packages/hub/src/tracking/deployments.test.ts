@@ -1,7 +1,7 @@
 /** Deployments a catalog recorded are kept per source, and a code reader is served the evidence the kinds name (VAN-3059). */
 import { describe, expect, test } from 'bun:test';
 import { gitConnector, type Connector } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
@@ -15,7 +15,7 @@ const sha = (c: string): string => c.repeat(40);
 // A failed deployment is kept and never served as evidence.
 describe('deployments as delivery evidence', () => {
   test('a catalog run\'s deployments are kept, queue the code reader, and reach it as the environments and branches the kinds name', async () => {
-    const t = await testApp({ connectors: [gitConnector as Connector] });
+    const t = await bare({ connectors: [gitConnector as Connector] });
     const me = await t.bearer('author', { admin: true });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SHOP }) })).status).toBe(201);
@@ -49,6 +49,5 @@ describe('deployments as delivery evidence', () => {
       // Every code a key may carry: the space's own, and the name an older kind file gave its kind (VAN-3144).
       kinds: ['AUTH', 'SHOP'],
     });
-    await t.ctx.db.close();
   });
 });

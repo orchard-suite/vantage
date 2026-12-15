@@ -8,15 +8,16 @@ import { findItem } from './access.ts';
 import { cardOf } from './read.ts';
 import { itemTurn } from './item-turn.ts';
 import { SHAPED } from './footing-kit.ts';
-import { ask } from './questions.ts';
+import { answerQuestion, ask } from './questions.ts';
 import { claim } from './work.ts';
 import { link, move, put } from './write.ts';
 import { faultsBySpace, moversOf } from './movers.ts';
-import { mendMovers } from './mover-mend.ts';
+import { mendMovers, retireOwnerQuestions } from './mover-mend.ts';
+import { itemTransaction } from './feed.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { append, HUB, stateById } from './store.ts';
 import { orderPass } from './order-check.ts';
 import { hubAsksOf } from './questions.ts';
-import { itemTransaction } from './feed.ts';
-import { stateById } from './store.ts';
 import { seeded as mirrorSeeded, ticket } from '../sources/mirror-kit.ts';
 
 const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
@@ -78,7 +79,7 @@ describe('who moves next', () => {
 
   test("an open item's catalog row carries its mover, and its space counts the ones nobody moves", async () => {
     const { t, p, keys } = await seeded();
-    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache' }, 'u1')).key;
+    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache', owner: null }, 'u1')).key;
     const movers = await moversOf(t.ctx, p.orgId);
     expect(movers.find((m) => m.item.key === unowned)?.mover).toMatchObject({ kind: 'nobody', fault: 'unowned' });
     const rows = await inventoryOf(t.ctx.db, p.orgId, 'https://hub.example', { members: false, movers });
@@ -92,16 +93,13 @@ describe('who moves next', () => {
     expect(faultsBySpace(movers).get(movers.find((m) => m.item.key === unowned)!.item.workspaceId)).toEqual({ orphan: 0, unowned: 1 });
   });
 
-  test('the check that carries orders raises an item nobody moves to its space owner, in the same pass, once', async () => {
+  test('the check gives an item with no owner to the person who asked for it, and asks nobody', async () => {
     const { t, p } = await seeded();
-    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache' }, 'u1')).key;
+    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache', owner: null }, 'u1')).key;
     await orderPass(t.ctx, p.orgId);
     const item = (await findItem(t.ctx, p, unowned)).item;
-    expect(item.questions).toHaveLength(1);
-    expect(item.questions[0]!.to).toEqual([{ kind: 'user', id: p.userId }]);
-    expect(item.questions[0]!.text).toContain(`Who answers for ${unowned}?`);
-    // The question makes its person the mover, so the next pass raises nothing more.
-    expect((await moversOf(t.ctx, p.orgId, [item.id]))[0]!.mover).toMatchObject({ kind: 'person', who: p.userId });
+    expect(item.owner).toEqual({ kind: 'user', id: p.userId });
+    expect(item.questions).toHaveLength(0);
     expect((await mendMovers(t.ctx, p.orgId, [item.id])).size).toBe(0);
   });
 
@@ -117,10 +115,72 @@ describe('who moves next', () => {
     // A question raised before the rule: the next pass withdraws it, though nothing touched the item.
     await itemTransaction(s.t.ctx.db, async (tx) => {
       const before = (await stateById(tx, item.id, true))!;
-      await hubAsksOf(tx, p.orgId, before, [{ kind: 'user', id: p.userId }], 'Who answers for SHOP-1?', () => [], { header: 'Who owns it?', why: 'Nobody moves it until it has an owner.', words: true });
+      await hubAsksOf(tx, p.orgId, before, [{ kind: 'user', id: p.userId }], { text: 'Who answers for SHOP-1?', shape: { header: 'Who owns it?', why: 'Nobody moves it until it has an owner.', words: true, before: 'It has no owner.', silent: 'It stays with nobody.' } }, () => []);
     });
     expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toHaveLength(1);
     expect((await mendMovers(s.t.ctx, p.orgId, [])).get('SHOP-1')).toBe('withdrawn');
     expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toEqual([]);
+  });
+
+  /** An item with no owner that no rule covers: nobody asked for it, and its space has no owner. `people` are granted the space by name. */
+  async function ruleless(people: readonly string[]) {
+    const s = await seeded();
+    const { t, p } = s;
+    const key = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache', owner: null }, 'u1')).key;
+    const item = (await findItem(t.ctx, p, key)).item;
+    await t.ctx.db.query('update item_rows set asker_id = null where id = $1', [item.id]);
+    await t.ctx.db.query('update workspaces set owner_user_id = null where id = $1', [item.workspaceId]);
+    await t.ctx.db.query('delete from grants where workspace_id = $1', [item.workspaceId]);
+    const ids: string[] = [];
+    for (const name of people) {
+      const who = name === 'ada' ? p : (await t.bearer(name)).principal;
+      ids.push(who.userId);
+      await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ($1, $2, $3, 'user', $4, 'author')", [`g-${name}`, p.orgId, item.workspaceId, who.userId]);
+    }
+    return { ...s, key, id: item.id, ids };
+  }
+
+  test("when no rule names an owner, the space's people are the choices, and the one picked owns it", async () => {
+    const { t, p, key, id, ids } = await ruleless(['ada', 'bob']);
+    expect((await mendMovers(t.ctx, p.orgId, [id])).get(key)).toBe('raised');
+    const q = (await findItem(t.ctx, p, key)).item.questions[0]!;
+    expect(q.to.map((o) => o.id).sort()).toEqual([...ids].sort());
+    expect(q.header).toBe('Who owns it?');
+    expect(q.words).toBeUndefined();
+    // Ada made the item, so she is the hub's pick, with its reason.
+    expect(q.choices!.map((c) => c.owner?.id)).toEqual(ids);
+    expect(q.choices![0]).toMatchObject({ pick: true, because: 'They were the last person to change it.' });
+    expect(q.choices!.every((c) => c.then)).toBe(true);
+    expect(q.before && q.silent).toBeTruthy();
+    // The question makes its people the mover, so the next pass raises nothing more.
+    expect((await mendMovers(t.ctx, p.orgId, [id])).size).toBe(0);
+    const said = await answerQuestion(t.ctx, p, key, { option: q.choices![1]!.label }, 'a1');
+    expect(said.line).toContain('who owns it now');
+    const after = (await findItem(t.ctx, p, key)).item;
+    expect(after.owner).toEqual({ kind: 'user', id: ids[1]! });
+    expect(after.questions).toHaveLength(0);
+  });
+
+  test('a space with one person gives them the item, and a space with none is logged', async () => {
+    const one = await ruleless(['ada']);
+    expect((await mendMovers(one.t.ctx, one.p.orgId, [one.id])).get(one.key)).toBe('owned');
+    expect((await findItem(one.t.ctx, one.p, one.key)).item.owner).toEqual({ kind: 'user', id: one.p.userId });
+  });
+
+  test('an open question of the old kind is taken back, and its item gets the owner the rule names', async () => {
+    const { t, p } = await seeded();
+    const key = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache', owner: null }, 'u1')).key;
+    const { item, kind } = await findItem(t.ctx, p, key);
+    await itemTransaction(t.ctx.db, async (tx) => {
+      const s = (await stateById(tx, item.id, true))!;
+      const members = await membersOf(tx, p.orgId, kind.definition);
+      await append(tx, { orgId: p.orgId, itemId: s.id, before: s, data: { type: 'asked', id: 'q-old', text: `**Who answers for ${key}?** Name its owner.`, header: 'Who owns it?', why: 'Nobody moves it until it has an owner.', words: true, to: [{ kind: 'user', id: p.userId }], by: null }, actor: HUB, key: undefined, answer: `${key}: asked its person`, named: (x) => namedBy(kind.definition, x, members) });
+    });
+    expect((await findItem(t.ctx, p, key)).item.questions).toHaveLength(1);
+    expect(await retireOwnerQuestions(t.ctx.db)).toBe(1);
+    const after = (await findItem(t.ctx, p, key)).item;
+    expect(after.questions).toHaveLength(0);
+    expect(after.owner).toEqual({ kind: 'user', id: p.userId });
+    expect(await retireOwnerQuestions(t.ctx.db)).toBe(0);
   });
 });

@@ -3,10 +3,13 @@
  * carries orders reads who moves next on each open item its pass touched,
  * and mends or raises each fault in the same pass:
  *
- * - unowned: the steward of the scope it serves becomes its owner, as a
- *   new item takes one; with no steward, its space's owner is asked who
- *   answers for it. An item a tracker mirrors is never mended here: its
- *   owner is set in the tracker, and Vantage cannot change it (VAN-3076).
+ * - unowned: the hub works its owner out before it asks anyone (VAN-0014
+ *   point 4): the steward of the scope it serves, then the person who
+ *   asked for it, then its space's owner, then the one person its space
+ *   has. Only when its space has several people and no rule picks one are
+ *   they asked, with each of them as a choice, and the one picked owns it.
+ *   An item a tracker mirrors is never mended here: its owner is set in
+ *   the tracker, and Vantage cannot change it (VAN-3076).
  * - orphan: its owner is asked whether its shipped work is done or what is
  *   left, so the answer closes it or writes its next line (VAN-3129).
  *
@@ -19,15 +22,17 @@
  * before a rule changed closes too.
  */
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { liveMirrors } from './mirrored.ts';
-import type { Nobody } from './mover.ts';
+import type { Fault } from './mover.ts';
 import { moversOf } from './movers.ts';
-import { stewardOf } from './owner.ts';
+import { defaultsFor, RULE_WORDS } from './owner.ts';
 import { hubAsksOf } from './questions.ts';
+import { CANDIDATES_MAX, orphanQuestion, ownerQuestion, type Candidate } from './hub-questions.ts';
 import type { ItemState, Owner, Question } from './state.ts';
 import { append, HUB, stateById, statesByIds } from './store.ts';
 
@@ -70,28 +75,62 @@ async function settleOwnerAsks(ctx: AppContext, orgId: string, ids: readonly str
   return out;
 }
 
-/** The owner a rule gives an item with none: its scope's steward. */
-async function ruledOwner(ctx: AppContext, item: ItemState): Promise<Owner | null> {
-  const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.dbRead, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope;
-  return scope ? stewardOf(ctx.dbRead, item.orgId, scope) : null;
-}
-
-/** Who is told of a fault no rule mends: the item's owner, else its space's owner. */
-async function toldOf(ctx: AppContext, item: ItemState): Promise<Owner | null> {
+/** Who is told of an orphan: the item's owner, else its space's owner. */
+async function toldOf(db: Db, item: ItemState): Promise<Owner | null> {
   if (item.owner) return item.owner;
-  const w = await maybe<{ owner: string | null }>(ctx.dbRead, 'select owner_user_id as owner from workspaces where id = $1', [item.workspaceId]);
+  const w = await maybe<{ owner: string | null }>(db, 'select owner_user_id as owner from workspaces where id = $1', [item.workspaceId]);
   return w?.owner ? { kind: 'user', id: w.owner } : null;
 }
 
-/** The question that raises a fault to a person, in the chat's shape (VAN-3147). */
-function raise(item: ItemState, fault: Nobody['fault']): { readonly text: string; readonly shape: { header: string; why: string; choices?: { label: string; line: string; pick?: true; because?: string }[]; words?: true } } {
-  if (fault === 'orphan') {
-    return {
-      text: `**Is ${item.key} done?** A release carries every commit that names it, and nothing says what is left, so nobody will move it. Close it, or say what is left as lines of its Done when.`,
-      shape: { header: 'Done, or what is left?', why: 'Nobody moves it until you say.', choices: [{ label: 'It is done', line: 'Close it as shipped.', pick: true, because: 'Its commits all shipped.' }, { label: 'Work is left', line: 'Say what, and it becomes lines of its Done when.' }] },
-    };
+/**
+ * The people who could own an item of a space: everyone the space grants
+ * by name. The one who last changed the item comes first, as the hub's
+ * pick; else the one who has been in the space longest.
+ */
+async function candidates(db: Db, item: ItemState): Promise<{ readonly people: Candidate[]; readonly because: string }> {
+  const rows = await db.query<{ id: string; name: string; acted: Date | null }>(
+    `select u.id, coalesce(nullif(u.display_name, ''), u.email, u.subject) as name,
+            (select max(e.at) from item_events e where e.item_id = $3 and e.actor_id = u.id) as acted
+       from users u join grants g on g.subject_kind = 'user' and g.subject_id = u.id and g.workspace_id = $2
+      where u.org_id = $1 and u.disabled_at is null
+      group by u.id
+      order by acted desc nulls last, min(g.created_at), u.id
+      limit ${CANDIDATES_MAX}`,
+    [item.orgId, item.workspaceId, item.id],
+  );
+  const people = rows.map((r): Candidate => ({ owner: { kind: 'user', id: r.id }, name: r.name }));
+  return { people, because: rows[0]?.acted ? 'They were the last person to change it.' : 'They have been in this space the longest.' };
+}
+
+/** Gives an item with no owner the one a rule names, or asks its space's people who should own it. */
+async function mendUnowned(tx: Db, orgId: string, s: ItemState, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<Mend> {
+  const ruled = await defaultsFor(tx, orgId, s.workspaceId, s.scope, s.askerId);
+  const own = (owner: Owner, why: string) => append(tx, { orgId, itemId: s.id, before: s, data: { type: 'assigned', owner }, actor: HUB, key: undefined, answer: `${s.key}: ${why} owns it, since nobody did`, named });
+  if (ruled.owner && ruled.rule) {
+    await own(ruled.owner, RULE_WORDS[ruled.rule]);
+    return 'owned';
   }
-  return { text: `**Who answers for ${item.key}?** It waits on its owner, and it has none, and no steward of its scope is named. Name its owner.`, shape: { header: 'Who owns it?', why: 'Nobody moves it until it has an owner.', words: true } };
+  const { people, because } = await candidates(tx, s);
+  if (!people.length) return 'untold';
+  if (people.length === 1) {
+    await own(people[0]!.owner, "the one person in its space");
+    return 'owned';
+  }
+  await hubAsksOf(tx, orgId, s, people.map((c) => c.owner), ownerQuestion(s.key, people, because), named);
+  return 'raised';
+}
+
+/** Mends or raises one fault on an item the caller holds locked. */
+async function mend(tx: Db, orgId: string, s: ItemState, fault: Fault): Promise<Mend | undefined> {
+  const kind = await kindById(tx, s.kindId);
+  if (!kind) return undefined;
+  const members = await membersOf(tx, orgId, kind.definition);
+  const named = (x: ItemState) => namedBy(kind.definition, x, members);
+  if (fault === 'unowned' && !s.owner) return mendUnowned(tx, orgId, s, named);
+  const told = await toldOf(tx, s);
+  if (!told) return 'untold';
+  await hubAsksOf(tx, orgId, s, [told], orphanQuestion(s.key), named);
+  return 'raised';
 }
 
 /** Mends or raises each fault among the open items named; answers what it did, by item key. */
@@ -103,30 +142,46 @@ export async function mendMovers(ctx: AppContext, orgId: string, ids: readonly s
   }
   const faulty = (await moversOf(ctx, orgId, ids)).filter((m) => m.mover.kind === 'nobody');
   const mirrors = await liveMirrors(ctx.dbRead, faulty.map((m) => m.item.workspaceId));
-  for (const { item, kind, mover } of faulty) {
+  for (const { item, mover } of faulty) {
     if (mover.kind !== 'nobody' || mirrors.has(item.workspaceId)) continue;
-    const owner = mover.fault === 'unowned' ? await ruledOwner(ctx, item) : null;
-    const told = owner ? null : await toldOf(ctx, item);
-    if (!owner && !told) {
-      done.set(item.key, 'untold');
-      ctx.log.warn('mover.fault.untold', { item: item.key, fault: mover.fault, workspace: item.workspaceId });
-      continue;
-    }
-    await itemTransaction(ctx.db, async (tx) => {
+    const did = await itemTransaction(ctx.db, async (tx) => {
       const s = await stateById(tx, item.id, true);
-      if (!s || s.class === 'done' || s.class === 'parked' || s.questions.length) return;
-      const members = await membersOf(tx, orgId, kind.definition);
-      const named = (x: ItemState) => namedBy(kind.definition, x, members);
-      if (owner && !s.owner) {
-        await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'assigned', owner }, actor: HUB, key: undefined, answer: `${s.key}: its scope's steward owns it, since nobody moved it`, named });
-        done.set(s.key, 'owned');
-        return;
-      }
-      const { text, shape } = raise(s, mover.fault);
-      await hubAsksOf(tx, orgId, s, [told!], text, named, shape);
-      done.set(s.key, 'raised');
+      if (!s || s.class === 'done' || s.class === 'parked' || s.questions.length) return undefined;
+      return mend(tx, orgId, s, mover.fault);
     });
-    ctx.log.info('mover.fault.mended', { item: item.key, fault: mover.fault, mend: done.get(item.key) ?? 'moved' });
+    if (did) done.set(item.key, did);
+    if (did === 'untold') ctx.log.warn('mover.fault.untold', { item: item.key, fault: mover.fault, workspace: item.workspaceId });
+    else ctx.log.info('mover.fault.mended', { item: item.key, fault: mover.fault, mend: did ?? 'moved' });
   }
   return done;
+}
+
+/** The header of the question the hub asked before it worked an owner out itself: words only, to one person, with no choices. */
+const OLD_OWNER_HEADER = 'Who owns it?';
+
+/**
+ * Takes back every open "Who owns it?" question of the old kind, the one
+ * with an empty box (VAN-0014 point 4), and gives its item the owner the
+ * rule names; an item no rule covers is asked again with its space's
+ * people as choices. The hub runs it with its migrations; a second run
+ * finds none.
+ */
+export async function retireOwnerQuestions(db: Db): Promise<number> {
+  const rows = await db.query<{ id: string; org_id: string }>(`select id, org_id from items where class not in ('done', 'parked') and questions @> $1::jsonb order by org_id, number`, [JSON.stringify([{ header: OLD_OWNER_HEADER, words: true, by: null }])]);
+  let retired = 0;
+  for (const r of rows) {
+    retired += await itemTransaction(db, async (tx) => {
+      let s = await stateById(tx, r.id, true);
+      const kind = s ? await kindById(tx, s.kindId) : undefined;
+      if (!s || !kind) return 0;
+      const members = await membersOf(tx, r.org_id, kind.definition);
+      const named = (x: ItemState) => namedBy(kind.definition, x, members);
+      const old = s.questions.filter((q) => q.header === OLD_OWNER_HEADER && q.words && q.by === null && !q.agent);
+      for (const q of old) s = await append(tx, { orgId: r.org_id, itemId: s.id, before: s, data: { type: 'withdrawn', asked: q.id, note: 'The hub works the owner out itself now, and asks only when it cannot.' }, actor: HUB, key: undefined, answer: `${s.key}: took back its question of who owns it`, named });
+      // A mirrored item's owner is set in its tracker.
+      if (old.length && !s.owner && !s.questions.length && !(await liveMirrors(tx, [s.workspaceId])).size) await mendUnowned(tx, r.org_id, s, named);
+      return old.length;
+    });
+  }
+  return retired;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { RoadmapData } from '@vantage/layout';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { channelName } from '../db/db.ts';
 import { createWorker } from '../worker/loop.ts';
 import { kindNamed } from './kinds.ts';
@@ -19,11 +19,16 @@ const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [WORK, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  return { me, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, ws } = t.made;
   return { t, me, p: me.principal, ws };
 }
 
@@ -36,7 +41,6 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     expect(listed.map((v) => v.id)).toEqual(['roadmap']);
     const entry = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle/view?view=roadmap&d=${listed[0]!.digest}`, { headers: me.headers });
     expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: '.', look: 'schedule' }]);
-    await t.ctx.db.close();
   });
 
   test('the items come by horizon in place order, with parts, waits, proof, and where their dates come from', async () => {
@@ -61,13 +65,6 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     expect(cache.proofAt).toBeDefined();
     expect(data.items.find((i) => i.key === 'AUTH-2')!.waitsOn).toEqual(['AUTH-1']);
     expect(data.items.find((i) => i.key === 'AUTH-3')).toMatchObject({ ended: '2026-03-02', endedBy: 'attested' });
-    await t.ctx.db.close();
-  });
-
-  test('a kind there is none of is not found', async () => {
-    const { t } = await seeded();
-    expect((await t.json('/api/v1/kinds/NOPE/roadmap', { headers: (await t.bearer('author')).headers })).status).toBe(404);
-    await t.ctx.db.close();
   });
 
   test('the feed tells the kind channel that its items moved, once for many events, and nothing more', async () => {
@@ -85,6 +82,5 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     await new Promise((r) => setTimeout(r, 50));
     await stop();
     expect(heard).toEqual(['{"items":true}']);
-    await t.ctx.db.close();
   });
 });

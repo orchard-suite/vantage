@@ -322,12 +322,21 @@ you; these are the ones that differ:
   (what the answer unblocks), and `"choices": [{"label": "East", "line":
   "Closer to the shop."}, {"label": "West", "line": "Cheaper.", "pick":
   true, "because": "The shop reads prices once a day."}]`: every choice
-  needs a line, and one is your pick with its reason. When the answer is
-  a fact only they hold, send `"words": true` in place of choices. The
+  needs a line, and one is your pick with its reason. Choices are the
+  norm: send them whenever the answers can be listed (people, items,
+  dates, yes or no). Only when the answer is a fact nobody but they
+  hold, send `"words": true` in place of choices. The reader is a
+  person back from a month away (VAN-0014): the hub adds what led
+  here, what each answer starts, and what stays stuck with no answer,
+  so never write those, and never let `why` say the question again. The
   hub refuses any other shape. A question that reads badly is reworded
   in place with `"reword": true`, never withdrawn and asked
-  again. It moves nothing: the item stays in its state, reads as
-  waiting on that person, and leaves the queue until they answer. Stop; do not guess. The hub
+  again. When the hub tells you your person pressed Explain on a card
+  you wrote, send the explanation with `"explain": true` (what this
+  is, what happened since they last acted, what each answer does) and
+  keep waiting: the question stays open. A question moves nothing: the
+  item stays in its state, reads as waiting on that person, and leaves
+  the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
 - A question you asked is no longer needed: the fact that settles it

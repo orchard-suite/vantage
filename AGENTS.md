@@ -199,9 +199,9 @@ skill (a case names its skill in a `tool_used` grader on the `Skill`
 tool), the cases whose seed imports a changed world, or every case when
 what they share changed (the wiring of the hooks, the plugin's manifest
 or server config, the eval hub). The scripts the hooks run are plain code:
-each has a test that every landing runs, and they are no input. The hub's
-own code and the guide are no input: they change
-many times a day, and a case would run on each. A hub change is judged
+each has a test that every landing runs, and they are no input. The guide
+is no input. The hub's own code and the app's are an input of the cold
+reader's cases alone (below): for every other case a hub change is judged
 with the next input that changes, or by hand. No case picked is a pass
 with no model call. Agents load the branch `evaluated`: after a pass
 it moves, forward only, to the newest release whose eval inputs passed. A
@@ -255,3 +255,21 @@ Sprout's kernel and every tool it holds; a change to either fails
 `packages/hub/src/sprout/surface.test.ts` until you move the pin on purpose
 (`VANTAGE_SPROUT_PIN=1 bun run test surface`), which makes the next eval
 run judge Sprout's cases. Each case names a call budget.
+The cold reader's cases live in `scripts/cold/cases/`, one file each,
+listed in its `index.ts` (VAN-0014 points 5 and 10). Each reads a card or
+a page of the hub as text on the shop world: the item page with an open
+question, the Inbox, Today, and each question the hub writes itself
+(`packages/hub/src/tracking/hub-question-lines.ts`; a new hub question
+adds its case). A page is drawn by the app's own views from the model the
+hub serves (`packages/app/src/testing/page-text.tsx`); a run has no
+browser. One call judges it, by the one file that holds the cold reader's
+instructions, `packages/hub/src/desk/cold-reader.md`, which Explain writes
+by too. An eval run calls them through `scripts/cold-eval.ts`, judged like
+any case, and picks them when the hub's code, the app's, or a case
+changed, so a day main moved is a day they run. `old-who-owns-card` is the
+card that must fail: it fails its case when the judge passes it.
+`bun scripts/cold-eval.ts --text <case>` shows what the judge would read,
+with no model call. After it judged main, the daily run reads the day's
+cards from agents (`scripts/cold-cards.ts`) on the hub the runner is
+signed in to: each open card an agent wrote is judged once, and one that
+fails is a miss against its writer. A fault there is never the run's.

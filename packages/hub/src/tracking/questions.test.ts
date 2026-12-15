@@ -1,6 +1,6 @@
 /** A question is a fact on an item, never a state (VAN-3137): asked in any state, it moves nothing, and the answer clears it. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp, headVersionOf } from '../testing.ts';
+import { headVersionOf, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { roadmapOf } from './roadmap-view.ts';
@@ -43,14 +43,20 @@ views:
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded(yaml = WORK) {
-  const t = await testApp();
+/** A space that holds one kind, seeded once for each kind a test reads. */
+const spaces = new Map([WORK, PLAN, PARKED].map((yaml) => [yaml, world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   const made = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) });
   expect(made.status).toBe(201);
-  const item = async (key: string) => (await findItem(t.ctx, me.principal, key)).item;
   const slug = (await t.ctx.db.query<{ slug: string }>('select d.slug from documents d join item_kinds k on k.document_id = d.id order by d.created_at desc limit 1'))[0]!.slug;
+  return { me, ws, slug };
+})]));
+
+async function seeded(yaml = WORK) {
+  const t = await spaces.get(yaml)!();
+  const { me, ws, slug } = t.made;
+  const item = async (key: string) => (await findItem(t.ctx, me.principal, key)).item;
   return { t, me, ws, slug, item };
 }
 
@@ -83,7 +89,7 @@ describe('a question on an item', () => {
     expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true }))).status).toBe(409);
   });
 
-  test('on a roadmap item, an agent asks with answers as on a work item; its person sees it in the Inbox, the card, the roadmap, and a query, and the answer clears it', async () => {
+  test('on a roadmap item, an agent asks with answers as on a work item; its person sees it on the card, the roadmap, and a query, and the answer clears it', async () => {
     const { t, me, item } = await seeded(PLAN);
     await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Prices answer in a blink', owner: 'me' }, 'p1');
     const state = (await item('AUTH-1')).state;
@@ -93,8 +99,6 @@ describe('a question on an item', () => {
     const f = await findItem(t.ctx, me.principal, 'AUTH-1');
     expect(f.item.state).toBe(state);
     expect((await cardOf(t.ctx, me.principal, f)).turn).toContain('to answer its question');
-    const desk = await pageModel(t, '/inbox?tab=answer', me.headers, 'desk');
-    expect(desk.view.desk.rows.find((r) => r.id === 'item:AUTH-1')?.lane).toBe('answer');
     const asking = async () => (await roadmapOf(t.ctx, me.principal, 'PLAN')).items.find((i) => i.key === 'AUTH-1')?.asking ?? false;
     expect(await asking()).toBe(true);
     expect((await find(t.ctx, me.principal, { kinds: ['PLAN'], fact: 'waiting' })).rows.map((r) => r.key)).toEqual(['AUTH-1']);

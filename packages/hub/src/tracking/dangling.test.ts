@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
@@ -14,8 +14,7 @@ views:
 `;
 
 /** AUTH-1 retires the cache, changes the api, and names the queue's box, in a shop that holds all three. */
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const hub = await agent(t, me.headers);
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -23,6 +22,15 @@ async function seeded() {
   await hub.call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Retire the cache\n---\n\nBody.\n' }] });
   const links = [['retires', 'cache'], ['changes', 'api'], ['box', 'queue']] as const;
   expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: links.map(([rel, id]) => ({ item: 'AUTH-1', link: { rel, target: `${ws}/shop#${id}` } })) } })).not.toContain('400');
+  return { me, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, ws } = t.made;
+  const hub = await agent(t, me.headers);
+  // A rewrite names the version it read, so this client reads the shop first.
+  await hub.call('vantage_read', { addresses: [`${ws}/shop`] });
   return { t, hub, ws };
 }
 

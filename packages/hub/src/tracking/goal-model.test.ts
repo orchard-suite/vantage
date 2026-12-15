@@ -69,14 +69,15 @@ describe('share alone rolls a goal up (VAN-3108)', () => {
     const a = ada.principal;
     const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
     await kind(t, ada.headers, team, 'title: Goals\nkind: { prefix: GOAL, name: Goals, base: goal }\nviews: []\n');
+    // Nobody owns a parent here, so each is its children alone.
     // GOAL-1 rolled up its children by weight; GOAL-4 by equal parts; GOAL-7 by one share and one weight.
-    await put(t.ctx, a, { kind: 'GOAL', title: 'Ship faster', labels: { year: 2027 } }, 'g1');
+    await put(t.ctx, a, { kind: 'GOAL', title: 'Ship faster', owner: null, labels: { year: 2027 } }, 'g1');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Deploy daily', parent: 'GOAL-1', labels: { year: 2027, weight: 60, baseline: 0, target: 10 } }, 'g2');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Halve lead time', parent: 'GOAL-1', labels: { year: 2027, weight: 30, baseline: 0, target: 4 } }, 'g3');
-    await put(t.ctx, a, { kind: 'GOAL', title: 'Spend less', labels: { year: 2027 } }, 'g4');
+    await put(t.ctx, a, { kind: 'GOAL', title: 'Spend less', owner: null, labels: { year: 2027 } }, 'g4');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Idle disks', parent: 'GOAL-4', labels: { year: 2027, baseline: 0, target: 10 } }, 'g5');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Reserved', parent: 'GOAL-4', labels: { year: 2027, baseline: 0, target: 10 } }, 'g6');
-    await put(t.ctx, a, { kind: 'GOAL', title: 'Grow people', labels: { year: 2027 } }, 'g7');
+    await put(t.ctx, a, { kind: 'GOAL', title: 'Grow people', owner: null, labels: { year: 2027 } }, 'g7');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Mentor two', parent: 'GOAL-7', labels: { year: 2027, weight: 40, baseline: 0, target: 2 } }, 'g8');
     await put(t.ctx, a, { kind: 'GOAL', title: 'Hire two', labels: { year: 2027, weight: 70, baseline: 0, target: 2 } }, 'g9');
     await link(t.ctx, a, 'GOAL-9', { rel: 'part-of', target: 'GOAL-7', share: 20 }, 'l1');

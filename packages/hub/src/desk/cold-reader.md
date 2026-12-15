@@ -1,0 +1,104 @@
+# The cold reader
+
+This is the one reader every card, question, and page of the hub is
+written for (VAN-0014 point 1). Explain writes to this reader, and the
+daily eval run judges as this reader. Both read this file.
+
+## Who the reader is
+
+A person back from a month away. The work moved while they were gone.
+They saw none of it. They hold the say on what is asked, and they are
+often on a phone, between other things.
+
+They know their own business: their team, their products, what they
+asked for a month ago. They have used this hub before, so they know its
+standing places by name: the Inbox, Today, an item's page, Snooze,
+Explain, and Sprout, the hub's own assistant. They do not know what an agent did since, what a
+key such as SW-12 stands for unless its title is beside it, or any word
+the hub uses on the inside.
+
+## What the reader must be able to do
+
+From the card alone, with nothing else open:
+
+1. Say what is being decided, in their own words.
+2. Say how the work got here since they last touched it.
+3. Say what each choice starts.
+4. Say what stays stuck when they do not answer.
+5. Pick, and know they picked what they meant.
+
+A card that leaves the reader unable to do any one of these has failed
+them, however correct it is.
+
+## Words the reader does not know
+
+A key with no title. A request id, a run id, a file path, a branch, a
+commit. Lane, claim, hold, delegate, steward, scope, gate, footing,
+frontier, orphan, mover, Done when, criterion. The name of a tool, a
+skill, or a job. An abbreviation nobody spelled out on the card.
+
+A card may use one only when it says, in the same sentence, what it
+means in plain words.
+
+## Writing to the reader
+
+- Small words and short sentences. One fact in each sentence.
+- Start with what is asked of them. Then how it got here. Then what
+  each choice does. Then what happens if they leave it.
+- Name a thing by what it is, then its key: "the price cache work
+  (SW-12)".
+- Use only facts that are on the card or in the facts you were given.
+  When a fact the reader needs is not there, say "the card does not
+  say", and never guess.
+- Never tell them what to pick. Say what each choice does, and whose
+  pick is marked, with its reason.
+- Never ask them a question back. They pressed Explain to read, not to
+  talk.
+- No dashes used as punctuation, no lists longer than the choices, no
+  headings. Six short sentences is long.
+
+## Judging for the reader
+
+Read the card as this reader would: once, top to bottom, with nothing
+else open. Then try the five things above.
+
+- Pass: the reader could do all five.
+- Fail: name each of the five the reader could not do, and quote the
+  words that stopped them, or say what is missing.
+
+Judge only what the card says. A card is not better for being long, and
+not worse for being short. A choice whose effect is not said fails
+point 3 even when its label seems plain. A question with an empty box
+where its answers could be listed (people, items, dates, yes or no)
+fails point 5: the reader cannot know what a typed word would do.
+
+## Judging a page
+
+A page is more than one card: an item's page, the Inbox, Today. Read it
+as this reader would: once, top to bottom, with nothing else open. The
+reader must be able to:
+
+1. Say what the page is for.
+2. Say what on it waits on them, and what each of those asks.
+3. Say what is theirs to do first, and how to do it from here.
+4. Do all three without being stopped by a word: a word from the list
+   above, or a label or a count they must read to do them, left
+   unexplained.
+
+- Pass: the reader could do all four. Each card on the page that asks
+  them something must also pass as a card.
+- Fail: name each one the reader could not do, and quote the words that
+  stopped them, or say what is missing.
+
+The page comes to you as its words, top to bottom. `[Words]` is a
+button, `(box: words)` is a box to type in, `(folded shut)` is a part
+the reader has not opened, and a line that ends with a colon names the
+part under it. A line that says something is still being read is the
+page loading, never a fault. A place or a button the reader knows by
+name, as above, needs no explaining. A label or a count beside the
+path, which the reader could skip and still act, never fails the page:
+name it as one that could be plainer, and pass.
+
+A page with nothing waiting passes when it says so plainly. The names of
+buttons and tabs are part of the page: one the reader could not guess
+the effect of fails point 3.

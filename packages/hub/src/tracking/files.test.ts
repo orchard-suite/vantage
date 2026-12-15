@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { capped, TooLarge } from '../blob/blob.ts';
 
 const KIND = `title: Shop work
@@ -14,7 +14,7 @@ views: []
 
 describe('files on items', () => {
   test('a file past the old 25 MB cap initiatives in and comes back whole, and its bytes live in the store, not the database', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const hub = await agent(t, me.headers);
     await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] });
