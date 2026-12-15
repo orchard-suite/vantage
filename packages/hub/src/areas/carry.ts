@@ -31,7 +31,7 @@ export interface Carrier {
 export async function carryDocument(ctx: AppContext, by: Carrier, documentId: string, area: WorkspaceRow): Promise<void> {
   const doc = (await documentById(ctx.db, documentId))!;
   const path = doc.folder_id ? (folderPaths(await foldersOf(ctx.db, doc.workspace_id)).get(doc.folder_id) ?? []) : [];
-  await moveDocument(ctx, { ...by, inSession: true }, doc, { workspace: area });
+  await moveDocument(ctx, { ...by, inSession: true, carried: true }, doc, { workspace: area });
   if (!path.length) return;
   await ctx.db.transaction(async (tx) => {
     let at: string | null = null;

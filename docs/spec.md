@@ -908,9 +908,17 @@ export interface IndexTarget {
   `replace`, and `steward`), and names the people, teams, and sign-in
   groups cleared for it; `GET .../areas` lists them, and `DELETE
   .../areas/:name` takes away an empty one. The name comes from the
-  estate's list: Legal and Security to start, and an org admin sets its
-  own (`vantage_workspaces` action `areaNames`, or `PUT
-  /api/v1/area-names`). An area is a workspace of kind `area` with no
+  estate's definitions (VAN-2040): Legal and Security to start, and an
+  org admin sets its own (`vantage_workspaces` action `areaNames` with
+  `definitions`, or `PUT /api/v1/area-names`). A definition says what an
+  area of that name is for, the kinds it holds (each a short word and
+  what it means), and what it does not hold. The area list, `GET
+  .../areas`, and an area's outline show it. A thing stays in its space
+  unless it surely must be hidden: every move into an area of a space
+  names one of the area's kinds (`as`), or is refused with the
+  definition, and the audit keeps `area.in` with the kind. Only the
+  hub's own one-time acts (a fold, a narrowing retired, an undo) carry a
+  thing in with no kind. An area is a workspace of kind `area` with no
   owner, tied to its space (`area_of`), at level `restricted`, named
   `area_name`; its clearance is its grants, and being a member of its
   space clears nobody. An admin's and an org reader's reach leave it out,
@@ -926,7 +934,7 @@ export interface IndexTarget {
   it, until its owner names another cleared person) is the only one who
   moves a thing out, in their own session, saying why (`why` on
   `vantage_move` and on the verb); the audit keeps `area.out` with who
-  and why, and `area.in` for each move in. The steward clears a run's
+  and why, and `area.in` with its kind for each move in. The steward clears a run's
   mark. A part in an area shows on its parent outside by its state
   alone, never its key or title; a goal counts such a child and never
   names it (VAN-2035). A space keeps no restricted twin beside it: a

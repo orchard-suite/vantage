@@ -123,7 +123,8 @@ const action = {
     .strict()
     .optional()
     .describe("In place of item, on your person's word only: this conversation stands for a program (ORC-1025). An order they start for it in a browser wakes this conversation, which opens the worker. One for each person and program; naming another replaces it. Only a conversation on their own machine"),
-  area: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Move it into an area of its space by the area's name (Legal, Security), or false back out to the space (VAN-2033). It keeps its key; the area's people read it from then on. Only the area's steward moves one out, with why"),
+  area: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Move it into an area of its space by the area's name (Legal, Security), or false back out to the space (VAN-2033). It keeps its key; the area's people read it from then on. Only the area's steward moves one out, with why. A thing stays in its space unless it surely must be hidden (VAN-2040): read the area's definition first (vantage_workspaces action area, slug its space), and name what the item is with as"),
+  as: z.string().min(1).max(30).optional().describe("With area: what the item is, one of the kinds the area's definition holds (VAN-2040); a move into an area without one is refused with the definition"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
   snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Inbox and lists until a choice of its space (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
   discard: z

@@ -84,6 +84,7 @@ interface Action {
   readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly area?: string | false | undefined;
+  readonly as?: string | undefined;
   readonly watch?: boolean | undefined;
   readonly snooze?: string | false | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
@@ -189,7 +190,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'delegate':
       return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
     case 'area':
-      return relocate(ctx, p, a.item, a.area!, a.why ?? a.note, key);
+      return relocate(ctx, p, a.item, a.area!, { why: a.why ?? a.note, as: a.as }, key);
     case 'watch':
       return watch(ctx, p, a.item, a.watch!, key);
     case 'snooze':

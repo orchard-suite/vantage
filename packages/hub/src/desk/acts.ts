@@ -278,7 +278,7 @@ export async function undoAct(ctx: AppContext, p: Principal, id: string, who: st
   if (!doc) throw notFound('the thing it moved');
   await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
   const back = await requireWorkspaceById(ctx.db, p, a.undo.workspace, 'author');
-  const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: true }, doc, { workspace: back, slug: a.undo.slug });
+  const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: true, carried: true }, doc, { workspace: back, slug: a.undo.slug });
   await undone(ctx, p, a);
   return { href: `/w/${encodeURIComponent(back.slug)}/${encodeURIComponent(moved.slug)}` };
 }

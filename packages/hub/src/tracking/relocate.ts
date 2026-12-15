@@ -10,13 +10,14 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, notFound } from '../http.ts';
 import { requireWorkspaceById, type WorkspaceRow } from '../authz.ts';
-import { auditExit, inSession, mayGo } from '../areas/area.ts';
+import { auditCrossing, inSession, mayGo } from '../areas/area.ts';
 import { findItem, requireAuthor } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
-/** Moves an item into the area of its space named `area`, or with false back out to its space. `why` is kept with the move. */
-export async function relocate(ctx: AppContext, p: Principal, ref: string, area: string | false, why: string | undefined, key: string | undefined): Promise<WriteAnswer> {
+/** Moves an item into the area of its space named `area`, naming what it is (`as`, VAN-2040), or with false back out to its space. `why` is kept with the move. */
+export async function relocate(ctx: AppContext, p: Principal, ref: string, area: string | false, said: { readonly why?: string | undefined; readonly as?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+  const why = said.why;
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   const space = (await maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [f.kind.workspace_id]))!;
@@ -26,8 +27,8 @@ export async function relocate(ctx: AppContext, p: Principal, ref: string, area:
   if (named.id === here.id) return { status: 'unchanged', line: `${f.item.key} already sits in ${named.slug}`, key: f.item.key };
   // The mover writes where it goes: this checks they are cleared there, and fences a marked run.
   const to = await requireWorkspaceById(ctx.db, p, named.id, 'author');
-  const mover = { userId: p.userId, inSession: inSession(p), why };
-  const exit = mayGo(mover, f.item.key, here, to);
+  const mover = { userId: p.userId, inSession: inSession(p), why, as: said.as };
+  const exit = await mayGo(ctx.db, p.orgId, mover, f.item.key, here, to);
   if (to.kind === 'area' && to.owner_user_id !== null) throw badRequest(`${to.slug} is a person's own area; an item of ${space.slug} goes only into an area of its space`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const answer = await commit({ ctx, p, key }, f.item.id, async () => ({
@@ -37,6 +38,6 @@ export async function relocate(ctx: AppContext, p: Principal, ref: string, area:
     named: (x) => namedBy(f.kind.definition, x, members),
   }));
   const actor = { orgId: p.orgId, who: p.userId, surface: p.surface };
-  await auditExit(ctx.db, ctx.log, actor, exit, to.slug);
+  await auditCrossing(ctx.db, ctx.log, actor, exit, to.slug);
   return answer;
 }

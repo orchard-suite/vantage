@@ -87,14 +87,18 @@ describe("a space's areas", () => {
     expect((await t.app.request('/api/v1/workspaces/shop-legal/export', { headers: bo.headers })).status).toBe(403);
   });
 
-  test('an item moves into the area and keeps its key; a person named on it outside the area no longer reads it; only the steward moves it out, saying why', async () => {
+  test('an item moves into the area only as a kind the area holds, and keeps its key; a person named on it outside the area no longer reads it; only the steward moves it out, saying why', async () => {
     const { t, bo, cy, dee, area } = await hub();
     await area(bo.headers, 'Legal', { members: [{ who: 'cy@example.com', role: 'author' }] });
     await put(t.ctx, dee.principal, { kind: 'TSK', title: 'Renew the supplier contract' }, 'k1');
     await put(t.ctx, dee.principal, { item: 'TSK-1', owner: 'dee@example.com' }, 'k2');
     // Dee is not cleared, so Dee cannot put it there; Cy can.
     expect((await refusal(runAction(t.ctx, dee.principal, { item: 'TSK-1', area: 'Legal' }))).status).toBe(404);
-    expect((await runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Legal' })).line).toContain('TSK-1 sits in shop-legal now');
+    // A move in that names no kind, or one Legal does not hold, is refused with Legal's definition (VAN-2040).
+    expect((await refusal(runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Legal' }))).message).toContain('It holds contract');
+    expect((await refusal(runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Legal', as: 'plan' }))).message).toContain('plan is not what shop-legal holds');
+    expect((await runAction(t.ctx, cy.principal, { item: 'TSK-1', area: 'Legal', as: 'contract' })).line).toContain('TSK-1 sits in shop-legal now');
+    expect((await t.ctx.db.query<{ details: { as: string } }>("select details from audit where what = 'area.in'")).map((r) => r.details.as)).toEqual(['contract']);
     expect((await findItem(t.ctx, cy.principal, 'TSK-1')).item.key).toBe('TSK-1');
     expect((await refusal(findItem(t.ctx, dee.principal, 'TSK-1'))).status).toBe(404);
     // Only the steward takes it out, and says why.
@@ -111,7 +115,7 @@ describe("a space's areas", () => {
     await area(bo.headers, 'Legal', { members: [{ who: 'cy@example.com', role: 'author' }] });
     await put(t.ctx, dee.principal, { kind: 'TSK', title: 'Open the new shop' }, 'k1');
     await put(t.ctx, dee.principal, { kind: 'TSK', title: 'Sign the lease', parent: 'TSK-1' }, 'k2');
-    await runAction(t.ctx, cy.principal, { item: 'TSK-2', area: 'Legal' });
+    await runAction(t.ctx, cy.principal, { item: 'TSK-2', area: 'Legal', as: 'contract' });
     const outside = await relatedOf(t.ctx, dee.principal, await findItem(t.ctx, dee.principal, 'TSK-1'), 20);
     expect(outside.parts).toEqual([]);
     expect(outside.partsHidden).toBe(0);
@@ -148,7 +152,7 @@ describe("a space's areas", () => {
     expect((await t.ctx.db.query<{ details: { why: string } }>("select details from audit where what = 'area.out'")).map((r) => r.details.why)).toEqual(['the template is public']);
     // A kind's items go where it goes, so one kept in an area holds the kind in its space.
     await put(t.ctx, dee.principal, { kind: 'TSK', title: 'Renew the supplier contract' }, 'k1');
-    await runAction(t.ctx, bo.principal, { item: 'TSK-1', area: 'Legal' });
+    await runAction(t.ctx, bo.principal, { item: 'TSK-1', area: 'Legal', as: 'contract' });
     expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Depot' }) })).status).toBe(201);
     const kind = (await documentById(t.ctx.db, (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'shop-tasks'"))[0]!.id))!;
     const depot = await requireWorkspace(t.ctx.db, bo.principal, 'depot', 'author');
