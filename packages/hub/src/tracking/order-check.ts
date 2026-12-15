@@ -117,7 +117,8 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   const touched = news.length
     ? await ctx.db.query<{ id: string }>(
         `select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER}
-           and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[])))
+           and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[]))
+                or exists (select 1 from item_links l join item_links pl on pl.target = l.target and pl.rel = 'part-of' where l.item_id = o.id and l.rel = 'waits-on' and pl.item_id = any($2::text[])))
          order by o.key`,
         [orgId, news],
       )
@@ -140,6 +141,14 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   return { read: events.length, orders: touched.length };
 }
 
+/** A part of a goal, with its kind's states of class done. */
+interface Part {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly doneStates: readonly string[];
+}
+
 /** A goal as the check reads it. */
 interface Goal {
   readonly id: string;
@@ -154,8 +163,10 @@ interface Goal {
   readonly run: string | null;
   /** It rests: started once, and nobody is on it (VAN-3164). */
   readonly resting: boolean;
-  /** The order started it after it last moved, so a goal at rest is under way for the order. */
+  /** The order started it after a person or an agent last moved it, so a goal at rest is under way for the order; its proof moving it says nothing of that. */
   readonly ordered: boolean;
+  /** Its parts, so a part that ships is the order's news. */
+  readonly parts: readonly Part[];
   /** Its kind's states of class done: a move between two of them is no news. */
   readonly doneStates: readonly string[];
   /** Why it may not start now: its stream holds as many started items as it may (VAN-3165). */
@@ -185,7 +196,10 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
   const rows = await db.query<GoalRow>(
     `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id,
             coalesce((select max(t.position) from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id)
-              > (select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved'), false) as ordered,
+              > coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), false) as ordered,
+            (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'key', p.key, 'title', p.title,
+                       'doneStates', (select coalesce(jsonb_agg(st ->> 'id'), '[]'::jsonb) from item_kinds pk, jsonb_array_elements(pk.definition -> 'states') st where pk.id = p.kind_id and st ->> 'class' = 'done'))), '[]'::jsonb)
+               from item_links pl join items p on p.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id) as parts,
             (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
             (i.delegated_by is not null) as delegated,
             jsonb_array_length(i.questions) > 0 as asked,
@@ -205,7 +219,7 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
     const def = defs.get(r.kind_id);
     const resting = def !== undefined && r.state === restOf(def);
     const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, delegated: r.delegated, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, resting, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, delegated: r.delegated, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, parts: r.parts, resting, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -238,6 +252,7 @@ interface Carried {
  */
 export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set()): Carried {
   const byId = new Map(goals.map((g) => [g.id, g]));
+  const partOf = new Map(goals.flatMap((g) => g.parts.map((x) => [x.id, { part: x, goal: g }] as const)));
   const news: string[] = [];
   const parts = { shipped: [] as string[], next: [] as string[], waits: [] as string[] };
   // Each line goes to the log in the order it happened, and to the part of the wake it belongs in; a line about a goal says where that goal stands.
@@ -255,9 +270,15 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   const down = (g: Goal): boolean => !closed(g) && !g.held;
   let tries = Number(order.labels['tries'] ?? 0) || 0;
   for (const e of events) {
+    const d = e.data;
+    // A part that ships is the goal moving, and news the conversation hears, said once as a goal is.
+    const pt = partOf.get(e.item_id);
+    if (pt && d.type === 'moved' && d.class === 'done' && !pt.part.doneStates.includes(d.from)) {
+      say('shipped', `${named(pt.part)}, a part of ${pt.goal.key}, is done.`);
+      heard = true;
+    }
     const g = byId.get(e.item_id);
     if (!g) continue;
-    const d = e.data;
     // A goal says it is done once: a move from one done state to another, reported to shipped, is no news.
     if (d.type === 'moved' && d.class === 'done' && !g.doneStates.includes(d.from)) {
       say('shipped', `${named(g)} is done.`);
@@ -373,7 +394,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   // A walk-in's goals are its session's to work, never the check's to start; it finishes like any order once they close.
   const open = goals.filter((g) => !closed(g));
   if (isWalkIn(order.labels) && open.length) return carryWalkIn(ctx, orgId, orderId, open.some((g) => g.held));
-  const ids = new Set([orderId, ...goals.map((g) => g.id)]);
+  const ids = new Set([orderId, ...goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)])]);
   const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut);
   if (c.none) return;
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;

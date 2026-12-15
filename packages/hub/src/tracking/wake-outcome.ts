@@ -5,9 +5,8 @@
  * listener says whether it landed, or why not; a turn of that thread or
  * session marks that a turn ran. A wake for a machine with no listener says
  * so when it is made, and one no listener picked up before its hold ended
- * is missed. A wake for an item whose last wake to the same session waits
- * still unpicked is folded into it: the listener reads the newest news when
- * it picks that one up.
+ * is missed. A wake for an item whose last wake to the same session still
+ * holds, with no turn run since, is folded into it.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -47,9 +46,20 @@ export interface Wake {
   readonly until: string;
 }
 
-/** Whether a wake on this item to the same session waits unpicked and still holds, so a new one folds into it. */
+/**
+ * Whether the last wake on this item to the same session still holds and
+ * no turn ran since it, so a new one folds into it: unpicked, the listener
+ * reads the newest news when it picks it up; landed, the turn it starts
+ * reads the item on the hub, newest news and all. One that failed folds
+ * nothing, so the next news wakes the session again.
+ */
 export async function folds(db: Db, w: Pick<Wake, 'orgId' | 'itemId' | 'run'>): Promise<boolean> {
-  const row = await maybe<{ until: Date }>(db, 'select until from wake_outcomes where org_id = $1 and item_id = $2 and run = $3 and picked_at is null order by woke_at desc limit 1', [w.orgId, w.itemId, w.run]);
+  const row = await maybe<{ until: Date }>(
+    db,
+    `select until from wake_outcomes where org_id = $1 and item_id = $2 and run = $3 and turn_at is null and (outcome is null or outcome = 'landed')
+      and woke_at = (select max(woke_at) from wake_outcomes where org_id = $1 and item_id = $2 and run = $3)`,
+    [w.orgId, w.itemId, w.run],
+  );
   return !!row && (await wakeHolds(db, w.orgId, w.run, row.until.toISOString()));
 }
 

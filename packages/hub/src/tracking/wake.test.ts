@@ -19,6 +19,7 @@ import { hubPolicy, saveHubSettings, settingsOf } from '../hub-settings.ts';
 import { LISTENER_KEY_BEARER } from '@vantage/mcp';
 import { stateById } from './store.ts';
 import { fold, type ItemEvent } from './state.ts';
+import { folds } from './wake-outcome.ts';
 
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -200,7 +201,7 @@ describe('a listener on a person machine', () => {
     expect((await beatAs(w.ada.headers)).body).toMatchObject({ raw: 'off 300\n' });
   });
 
-  test('the hub keeps how each wake ended: no listener when made, picked by a beat, landed by the listener, and a turn on its thread, which a late report never undoes', async () => {
+  test('the hub keeps how each wake ended: no listener when made, picked by a beat, landed by the listener, and a turn on its thread, which a late report never undoes; news before that turn folds into the wake', async () => {
     const w = await seeded();
     const p = w.ada.principal;
     await w.approved();
@@ -215,12 +216,16 @@ describe('a listener on a person machine', () => {
     expect(await outcome()).toMatchObject({ outcome: null });
     const report = (o: string) => w.t.json('/api/v1/listeners/wakes', { method: 'POST', headers: as, body: JSON.stringify({ id, outcome: o }) });
     expect((await report('landed')).body).toEqual({ kept: true });
+    // News that comes before the landed wake's turn folds into it; once a turn ran, the next news wakes the session again.
+    const same = { orgId: p.orgId, itemId: (await w.t.ctx.db.query<{ item_id: string }>('select item_id from wake_outcomes'))[0]!.item_id, run: 'run-a' };
+    expect(await folds(w.t.ctx.db, same)).toBe(true);
     // The conversation resumed in a new process on the same thread starts its turn.
     const again = w.run(w.one, 'run-a2');
     await beat(w.t.ctx, again, undefined, { ...SEAT, session: 'session-1b' });
     await setTurn(w.t.ctx, again, 'run-a2', 'agent');
     await report('failed');
     expect(await outcome()).toMatchObject({ outcome: 'turn' });
+    expect(await folds(w.t.ctx.db, same)).toBe(false);
     const read = (await wakesThing(w.t.ctx, p)).text;
     expect(read).toContain('1 of 1 started a turn (100%)');
     expect(read).toContain('## Failed or never landed\n\nNone.');
