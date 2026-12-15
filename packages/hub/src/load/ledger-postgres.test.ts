@@ -19,7 +19,7 @@ describe.if(Boolean(url))('the load ledger on postgres', () => {
     const ledger = new Ledger(db, silentLogger);
     try {
       ledger.note('route', name, { calls: 1, ms: 3, time: 3, peak: 3 });
-      ledger.slow({ at: new Date(), kind: 'route', name, caller: 'person:u', ms: SLOW_MS + 1, status: 200, parts: { db: 5 } });
+      ledger.slow({ at: new Date(), kind: 'route', name, caller: 'person:u', ms: SLOW_MS + 1, status: 200, parts: { db: 5 }, statements: [{ sql: 'select 1 where $1', calls: 2, ms: 5 }] });
       ledger.slow({ at: new Date(), kind: 'job', name, caller: 'jobs', ms: SLOW_MS + 2, parts: {} });
       await ledger.flush();
       ledger.note('route', name, { calls: 1, ms: 700, time: 700, peak: 700, errors: 1 });
@@ -33,9 +33,10 @@ describe.if(Boolean(url))('the load ledger on postgres', () => {
       const b = rows[0]!.buckets.map(Number);
       expect(b[bucketOf(3)]).toBe(1);
       expect(b[bucketOf(700)]).toBe(1);
-      const slow = await db.query<{ status: number | null; parts: Record<string, number> }>('select status, parts from load_slow where name = $1 order by ms', [name]);
+      const slow = await db.query<{ status: number | null; parts: Record<string, number>; statements: unknown[] }>('select status, parts, statements from load_slow where name = $1 order by ms', [name]);
       expect(slow.map((s) => s.status)).toEqual([200, null]);
       expect(slow[0]!.parts).toEqual({ db: 5 });
+      expect(slow.map((s) => s.statements)).toEqual([[{ sql: 'select 1 where $1', calls: 2, ms: 5 }], []]);
     } finally {
       await db.query('delete from load_hours where name = $1', [name]);
       await db.query('delete from load_slow where name = $1', [name]);

@@ -66,6 +66,14 @@ export interface SlowCall {
   readonly ms: number;
   readonly status?: number;
   readonly parts: Readonly<Record<string, number>>;
+  /** Its busiest statements by time, as the code sends them: their values are parameters, never written in. */
+  readonly statements?: readonly SlowStatement[];
+}
+
+export interface SlowStatement {
+  readonly sql: string;
+  readonly calls: number;
+  readonly ms: number;
 }
 
 /** How long a process notes before what it noted is stored. */
@@ -208,8 +216,8 @@ export class Ledger {
         );
       if (slow.length)
         await this.db.query(
-          `insert into load_slow (at, kind, name, caller, ms, status, parts) select * from unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::int[], $7::jsonb[])`,
-          [slow.map((s) => s.at), slow.map((s) => s.kind), slow.map((s) => s.name.slice(0, NAME_MAX)), slow.map((s) => s.caller), slow.map((s) => s.ms), slow.map((s) => s.status ?? null), slow.map((s) => JSON.stringify(s.parts))],
+          `insert into load_slow (at, kind, name, caller, ms, status, parts, statements) select * from unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::int[], $7::jsonb[], $8::jsonb[])`,
+          [slow.map((s) => s.at), slow.map((s) => s.kind), slow.map((s) => s.name.slice(0, NAME_MAX)), slow.map((s) => s.caller), slow.map((s) => s.ms), slow.map((s) => s.status ?? null), slow.map((s) => JSON.stringify(s.parts)), slow.map((s) => JSON.stringify(s.statements ?? []))],
         );
       this.flushes++;
     } catch (error) {

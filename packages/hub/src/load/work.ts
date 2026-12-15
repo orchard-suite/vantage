@@ -23,6 +23,15 @@ export interface PartSum {
   rows: number;
 }
 
+/** One statement's text as the code sends it (its values are parameters), and its time within one piece of work. */
+export interface StatementSum {
+  calls: number;
+  ms: number;
+}
+
+/** The most distinct statements one piece of work keeps; a job that sends more keeps the first ones. */
+const STATEMENTS_HELD = 64;
+
 export interface Work {
   /** What the work is, as its parts are counted under it: a route (`GET /x`), `tool:<name>`, or `job:<kind>`. */
   name: string;
@@ -34,6 +43,8 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
+  /** Each statement the work sent, by its text, so a slow piece of work names the statements that made it slow. */
+  statements?: Map<string, StatementSum>;
   /** The request's loader (loader.ts): each read it asks for once. A job has none, so a long job reads afresh. */
   loader?: Loader;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
@@ -66,9 +77,10 @@ export function currentWork(): Work | undefined {
 /**
  * Times `fn` as part `p` of the work running now, and answers its result.
  * Inside another part it only runs: the outer part already counts it.
- * `rows` reads how many rows a result holds, for the database.
+ * `rows` reads how many rows a result holds, for the database, and
+ * `statement` names the statement it sent.
  */
-export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: number) => void, rows?: (out: T) => number): Promise<T> {
+export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: number) => void, rows?: (out: T) => number, statement?: string): Promise<T> {
   const frame = store.getStore();
   if (frame?.inside) return fn();
   const started = performance.now();
@@ -79,6 +91,15 @@ export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: num
     sum.calls++;
     sum.ms += ms;
     if (out !== undefined && rows) sum.rows += rows(out);
+    if (statement) {
+      const held = (frame.work.statements ??= new Map());
+      const s = held.get(statement) ?? (held.size < STATEMENTS_HELD ? { calls: 0, ms: 0 } : undefined);
+      if (s) {
+        s.calls++;
+        s.ms += ms;
+        held.set(statement, s);
+      }
+    }
   };
   try {
     const out = await (frame ? store.run({ work: frame.work, inside: p }, fn) : fn());

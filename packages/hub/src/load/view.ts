@@ -6,7 +6,7 @@
  * may still be on its way.
  */
 import type { AppContext } from '../context.ts';
-import { quantile, type LoadKind } from './ledger.ts';
+import { quantile, type LoadKind, type SlowStatement } from './ledger.ts';
 import { AREAS, type Part } from './work.ts';
 import type { BudgetSet } from './budgets.ts';
 import { censusView, type CensusView } from './view-census.ts';
@@ -73,6 +73,8 @@ export interface SlowLine {
   readonly ms: number;
   readonly status: number | null;
   readonly parts: Readonly<Record<string, number>>;
+  /** Its busiest statements by time, as the code sends them. */
+  readonly statements: readonly SlowStatement[];
 }
 
 export interface JobLine extends Timed {
@@ -191,7 +193,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
       [since],
     ),
     db.query<{ hour: Date; name: string; ms: number }>("select hour, name, ms::float8 as ms from load_hours where hour >= $1 and kind = 'area'", [since]),
-    db.query<{ at: Date; kind: string; name: string; caller: string; ms: number; status: number | null; parts: Record<string, number> }>('select at, kind, name, caller, ms, status, parts from load_slow where at >= $1 order by ms desc limit $2', [since, SLOW_SHOWN]),
+    db.query<{ at: Date; kind: string; name: string; caller: string; ms: number; status: number | null; parts: Record<string, number>; statements: SlowStatement[] }>('select at, kind, name, caller, ms, status, parts, statements from load_slow where at >= $1 order by ms desc limit $2', [since, SLOW_SHOWN]),
     db.query<{ kind: string; due: number; oldest: number | null }>("select kind, count(*)::int as due, extract(epoch from now() - min(run_at))::float8 as oldest from jobs where state = 'queued' and run_at <= now() group by kind"),
     db.query<{ id: string; kind: string; seconds: number; by: string | null }>("select id, kind, extract(epoch from now() - coalesce(locked_at, updated_at))::float8 as seconds, locked_by as by from jobs where state = 'running' order by 3 desc limit 20"),
     db.query<{ day: string; name: string; peak: number }>("select to_char(hour, 'YYYY-MM-DD') as day, name, max(peak)::float8 as peak from load_hours where kind = 'process' and hour >= $1 and name not like '%\tlimit' group by 1, 2 order by 1", [new Date(Date.now() - Math.max(hours * HOUR_MS, 14 * DAY_MS))]),
@@ -301,7 +303,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     refusals: refusalsOf(of('tool'), of('refusal')),
     callers,
     split,
-    slow: slow.map((s) => ({ at: new Date(s.at).toISOString(), kind: s.kind, name: s.name, caller: names.of(s.caller), ms: Math.round(Number(s.ms)), status: s.status, parts: s.parts })),
+    slow: slow.map((s) => ({ at: new Date(s.at).toISOString(), kind: s.kind, name: s.name, caller: names.of(s.caller), ms: Math.round(Number(s.ms)), status: s.status, parts: s.parts, statements: s.statements })),
     jobs,
     running: running.map((r) => ({ id: r.id, kind: r.kind, seconds: Math.round(Number(r.seconds)), by: r.by ?? '' })),
     outbound: timed('outbound'),
