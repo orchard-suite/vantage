@@ -15,6 +15,7 @@ import { movedAct, passageAct } from '../desk/acts.ts';
 import { movePassage } from '../journal/passage.ts';
 import { inSession } from '../areas/area.ts';
 import { workspaceAct } from '../workspace-mirror.ts';
+import { LEADS_MAX } from '../leads.ts';
 import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
 import { moveDocument } from '../documents/move.ts';
 import { reorganize, reorganizeText, undoReorganization } from '../identity/reorganize.ts';
@@ -69,12 +70,12 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     if (!d) throw new HttpError(404, `document ${workspace}/${document} not found`);
     return { ws, d };
   };
-  const ref = { workspace: z.string().describe('Workspace slug'), document: z.string().describe('Document slug') };
+  const ref = { workspace: z.string().describe('Space slug'), document: z.string().describe('Document slug') };
   server.registerTool(
     'vantage_delete',
     {
       description:
-        "Delete a document for good: its versions, comments, guest links, and publications go with it, and nothing brings it back. Only when the person asks to delete that diagram by name; never to clean up or to start over. The workspace's rule decides who may: by default the person who made it, the workspace owner, and Platform admins.",
+        "Delete a document for good: its versions, comments, guest links, and publications go with it, and nothing brings it back. Only when the person asks to delete that diagram by name; never to clean up or to start over. The space's rule decides who may: by default the person who made it, the space owner, and Platform admins.",
       inputSchema: ref,
     },
     guarded<Ref>('vantage_delete', async ({ workspace, document }) => {
@@ -89,10 +90,10 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_move',
     {
       description:
-        "Move a document to another workspace, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another workspace. A program keeps its diagrams, decisions, roadmap, and work in a workspace of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the workspace already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the workspace's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the workspace to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug, folder); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. A plan also files documents into folders and makes, moves, renames, and drops folders: a document's folder is its path from the top split by / (Plans / 2027), made when missing, empty for the top; a folder step names the workspace as thing, the folder as from (its path, or x/<id>), and its new path as folder, or drop: true for an empty one; thing and folder alone make one. Folders move first, then documents, then drops. Draft it with dryRun: true. A plan that changes an address waits for a person to apply it; one that only files documents and moves folders changes no address, and you apply it. Undo with the act's id applies its inverse.",
+        "Move a document to another space, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another space. A program keeps its diagrams, decisions, roadmap, and work in a space of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the space already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the space's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the space to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug, folder); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. A plan also files documents into folders and makes, moves, renames, and drops folders: a document's folder is its path from the top split by / (Plans / 2027), made when missing, empty for the top; a folder step names the space as thing, the folder as from (its path, or x/<id>), and its new path as folder, or drop: true for an empty one; thing and folder alone make one. Folders move first, then documents, then drops. Draft it with dryRun: true. A plan that changes an address waits for a person to apply it; one that only files documents and moves folders changes no address, and you apply it. Undo with the act's id applies its inverse.",
       inputSchema: {
         address: z.string().min(1).optional().describe('workspace/document, or a registry prefix (KD); absent with plan or undo'),
-        to: z.string().min(1).optional().describe('Slug of the workspace it goes to; default the one it is in. Required for a registry'),
+        to: z.string().min(1).optional().describe('Slug of the space it goes to; default the one it is in. Required for a registry'),
         slug: z.string().min(1).optional().describe('For a document: the slug it takes; default the one it has'),
         views: z.array(z.string().min(1)).min(1).max(200).optional().describe('A split, with into and in place of to and slug: the view ids that now live in into'),
         into: z.string().min(3).optional().describe('With views: workspace/document that already holds each view'),
@@ -101,8 +102,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
           .array(
             z
               .object({
-                thing: z.string().min(1).describe('SHOP-2001, workspace/document, or x/<id>; a workspace for a folder step'),
-                to: z.string().min(1).optional().describe('A document: the workspace it goes to'),
+                thing: z.string().min(1).describe('SHOP-2001, workspace/document, or x/<id>; a space for a folder step'),
+                to: z.string().min(1).optional().describe('A document: the space it goes to'),
                 slug: z.string().min(1).optional().describe('A document: the slug it takes'),
                 folder: z.string().optional().describe('A document: the folder it goes in, Plans / 2027, made when missing; empty for the top. A folder step: where the folder goes, its own name last'),
                 from: z.string().min(1).optional().describe('A folder step: the folder that moves or drops, by its path or x/<id>'),
@@ -130,7 +131,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       }
       if (passage !== undefined) {
         const a = parseAddress(address ?? '');
-        if (a.kind !== 'journal-day' || !to || slug || views || into) return text('a passage moves from a journal day (address: <workspace>/journal/YYYY-MM-DD) to a workspace (to), and takes nothing else', true);
+        if (a.kind !== 'journal-day' || !to || slug || views || into) return text('a passage moves from a journal day (address: <space>/journal/YYYY-MM-DD) to a space (to), and takes nothing else', true);
         const r = await movePassage(ctx, p, a.workspace, a.day, passage, to);
         await passageAct(ctx, p, r.area, r.back);
         return text(`moved the passage (${passage.length} characters) from ${address} into ${r.area.slug}'s day ${a.day}`);
@@ -156,7 +157,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         const r = await moveRegistry(ctx, p, who, address.trim().toUpperCase(), to);
         return text(r.from === r.to ? `registry ${r.prefix} is already in ${r.to}` : `moved registry ${r.prefix} (${r.records} records) from ${r.from} to ${r.to}; its citations are unchanged`);
       }
-      if (!to && !slug) return text('name the workspace it goes to (to), a new slug (slug), or both', true);
+      if (!to && !slug) return text('name the space it goes to (to), a new slug (slug), or both', true);
       // A move to another workspace is a write there, checked below; only a rename writes here.
       const { ws, d } = await doc(address.slice(0, slash), address.slice(slash + 1), 'author', { leaving: Boolean(to) });
       requireDelete(p, ws, d.created_by);
@@ -180,42 +181,44 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. archive takes a team workspace out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team workspace to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. Only the workspace's owner or a Platform admin sets owner, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
+        "The spaces you may open, or make a team space you author. A program gets a space of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a space's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a space a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the space takes writes, sister names the native space it sits under, readOnly locks any space that is not a live mirror. archive takes a team space out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team space to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. leads names a space's leads by email (leads; remove true takes them off): only leads change its kinds and their rules and its boards' shared views, and another author's change is kept as a proposal to them (VAN-3179); its owner always leads. Only the space's owner or a Platform admin sets owner, leads, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
       inputSchema: {
-        action: z.enum(['list', 'create', 'members', 'owner', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'owner', 'leads', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
-        slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the workspace'),
+        slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the space'),
         members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
         replace: z.boolean().optional().describe('For members: true removes every other person and team grant and waiting invite'),
         owner: z.string().min(1).max(254).optional().describe('For owner: the new owner, by email'),
-        connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the workspace'),
-        kind: z.string().min(1).optional().describe("For mirror: the prefix of the workspace's kind its tickets become"),
+        leads: z.array(z.string().min(1).max(254)).max(LEADS_MAX).optional().describe('For leads: the people, by email'),
+        remove: z.boolean().optional().describe('For leads: true takes the people named off'),
+        connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the space'),
+        kind: z.string().min(1).optional().describe("For mirror: the prefix of the space's kind its tickets become"),
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
-        sister: z.string().min(1).optional().describe('For mirror and sister: the native workspace it sits under; none for no sister'),
+        sister: z.string().min(1).optional().describe('For mirror and sister: the native space it sits under; none for no sister'),
         on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
         why: z.string().min(1).max(500).optional().describe('For unmark: why; kept in the audit log'),
         once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); once every ticket is pushed and written and no file is owed, the hub cuts it over, and with archive archives it. A push that failed for good makes the next run read every ticket again. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'leads' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; leads?: string[] | undefined; remove?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
-        if (!args.name) return text('name is required to make a workspace', true);
+        if (!args.name) return text('name is required to make a space', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });
-        return text(`made workspace ${made.slug} (${made.name}); you are its author`);
+        return text(`made space ${made.slug} (${made.name}); you are its author`);
       }
       if (args.action === 'unmark') {
         if (!args.slug) return text('slug names your restricted area', true);
         const area = await workspaceBySlug(ctx.db, p.orgId, args.slug);
-        if (!area) return text(`no workspace ${args.slug}`, true);
+        if (!area) return text(`no space ${args.slug}`, true);
         return text(await unmark(ctx.db, ctx.log, p, area, args.why));
       }
       if (args.action && args.action !== 'list') {
-        if (!args.slug) return text(`slug names the workspace to ${args.action}`, true);
+        if (!args.slug) return text(`slug names the space to ${args.action}`, true);
         return text(await workspaceAct(ctx, p, args.slug, { ...args, action: args.action, ...(args.sister !== undefined ? { sister: args.sister === 'none' ? null : args.sister } : {}) }));
       }
       const rows = await memberWorkspaces(ctx.db, p);
       const slugOf = new Map(rows.map((w) => [w.id, w.slug]));
-      return text(rows.map((w) => `${w.slug}  ${w.name}  (${w.kind}, ${w.role}${workspaceLock(w) ? `, ${workspaceLock(w) === 'mirror' ? 'live mirror' : 'read-only'}` : ''}${w.sister_id ? `, under ${slugOf.get(w.sister_id) ?? 'a workspace you cannot open'}` : ''})`).join('\n') || 'no workspaces');
+      return text(rows.map((w) => `${w.slug}  ${w.name}  (${w.kind}, ${w.role}${workspaceLock(w) ? `, ${workspaceLock(w) === 'mirror' ? 'live mirror' : 'read-only'}` : ''}${w.sister_id ? `, under ${slugOf.get(w.sister_id) ?? 'a space you cannot open'}` : ''})`).join('\n') || 'no spaces');
     }),
   );
 
@@ -227,7 +230,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const actor = { orgId: p.orgId, who, surface: 'mcp' as const };
       if (args.action === 'list') {
         const rows = await listWorkspaceIcons(ctx.db, ws.id);
-        return text(rows.length ? rows.map((r) => `${r.id} (${r.content_type}, ${r.size} bytes)`).join('\n') : 'the workspace has no icons of its own');
+        return text(rows.length ? rows.map((r) => `${r.id} (${r.content_type}, ${r.size} bytes)`).join('\n') : 'the space has no icons of its own');
       }
       if (!args.id) return text('id is required', true);
       if (args.action === 'delete') {
@@ -277,7 +280,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_styles',
     {
-      description: 'A style decks are drawn in (guide#styles): its editions, or publish its head as the next edition. Only its stewards, the authors of its workspace, publish; the answer lists the decks that follow it and the slides that no longer fit.',
+      description: 'A style decks are drawn in (guide#styles): its editions, or publish its head as the next edition. Only its stewards, the authors of its space, publish; the answer lists the decks that follow it and the slides that no longer fit.',
       inputSchema: { address: z.string().describe('The style document, workspace/document'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
     },
     guarded<{ address: string; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
@@ -298,7 +301,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_deck_from',
     {
-      description: 'Write a deck from what was published (guide#deck-slides): a status edition, status/<scope> or status/<scope>@<n>; an Orrery report, report:<source>/<key>, read through an Orrery source of the workspace; or the Goals place, goals/<cut> or goals/<cut>#<year>, one slide of its picture as you see it today. A report\'s blocks stay bound to its data sets. Writes the deck view and its page into the document; edit it like any deck.',
+      description: 'Write a deck from what was published (guide#deck-slides): a status edition, status/<scope> or status/<scope>@<n>; an Orrery report, report:<source>/<key>, read through an Orrery source of the space; or the Goals place, goals/<cut> or goals/<cut>#<year>, one slide of its picture as you see it today. A report\'s blocks stay bound to its data sets. Writes the deck view and its page into the document; edit it like any deck.',
       inputSchema: { from: z.string(), to: z.string().describe('The document, workspace/document; made when missing'), view: z.string().optional().describe('The deck view id; default from its title') },
     },
     guarded<{ from: string; to: string; view?: string | undefined }>('vantage_deck_from', async ({ from, to, view }) => {

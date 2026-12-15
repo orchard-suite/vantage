@@ -3,7 +3,9 @@
  * what moved since the last version that passed: a changed case runs
  * alone, a changed skill runs the cases that load it, a changed world
  * runs the cases seeded from it, and a change to what every case shares
- * runs them all. Nothing changed runs nothing.
+ * runs them all. Nothing changed runs nothing. The scripts the hooks run
+ * are plain code, proven by their tests on every landing, and no input
+ * (VAN-5061).
  *
  * A case says which skill it loads in its own graders: a `tool_used` grader
  * on the `Skill` tool, whose `input_match` names it. A case with no such
@@ -27,14 +29,16 @@ export const MANIFEST = '.claude-plugin/plugin.json';
 export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/onboard-check.sh', 'scripts/session.sh', 'scripts/standard-check.sh'] as const;
 /** What a hook script reads beside it: the session script's shared part, its spend reader, and the run meter. */
 export const HOOK_PARTS = ['scripts/session-lib.sh', 'scripts/spend.mjs', 'packages/mcp/src/run-meter.mjs'] as const;
+/** The one hook script that is part of the rig: it keeps a run's replies for the graders, and does nothing outside a run. */
+const RIG_HOOK = 'scripts/eval-reply.sh';
 /**
- * What the evals judge: the plugin an agent loads (its skills, hooks, the
- * scripts its hooks run, its manifest and server config), the cases and
- * their worlds, and the rig that gives a run its hub. A path outside these
- * is no eval input: the hub's own code is held by its tests, and is judged
- * here with the next input that changes.
+ * What the evals judge: the plugin an agent loads (its skills, the wiring
+ * of its hooks, its manifest and server config), the cases and their
+ * worlds, and the rig that gives a run its hub. A path outside these is no
+ * eval input: the hub's own code and the scripts the hooks run are held by
+ * their tests, and are judged here with the next input that changes.
  */
-export const INPUTS = ['skills', 'hooks', ...HOOK_SCRIPTS, ...HOOK_PARTS, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
+export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
 const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/];
 
@@ -122,7 +126,7 @@ export function pick(changed: readonly string[], cases: readonly Case[]): Case[]
     } else if (inSuite) {
       // A folder there that is no case now (a case taken away) runs nothing.
     } else {
-      // What every harness case shares: the rig that gives a run its hub, the plugin's hooks, its manifest and server config.
+      // What every harness case shares: the rig that gives a run its hub, the wiring of the plugin's hooks, its manifest and server config.
       for (const c of harness) picked.add(c);
     }
   }

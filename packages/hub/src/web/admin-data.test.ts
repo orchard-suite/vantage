@@ -4,7 +4,7 @@ import { createWorker } from '../worker/loop.ts';
 import { adminFootprint, adminWorkspaceDetail } from './admin-data.ts';
 
 describe('the admin footprint', () => {
-  test('counts bytes by kind, who reaches each workspace, and where each person is a member', async () => {
+  test('counts bytes by kind, who reaches each space, and where each person is a member', async () => {
     const t = await testApp();
     const admin = await t.bearer('admin', { admin: true });
     const pat = await t.bearer('pat');

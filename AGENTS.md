@@ -21,19 +21,22 @@ same pass.
 
 - Bun monorepo. `bun install`, `bun run build` (viewer bundle), `bun run check`
   (typecheck, tests, file-size gate). Tests sit next to their source.
-- `bun run test` splits the test files across processes (`scripts/test.ts`),
-  balanced by each file's time on the last run. Every run on the machine,
-  from any checkout, shares one pool of test processes
-  (`scripts/test-slots.ts`, in `~/.cache/vantage/test-slots`), so two runs at
-  once take turns instead of doubling the load. `bun run check` runs the
-  typecheck beside it. Files run at the same time, so a test file never
-  shares a fixed port, path, or database with another; the real-Postgres
-  proofs that share `VANTAGE_TEST_DATABASE_URL` stay in one process. `bun
-  run test <files>` runs a few files as one process that takes a slot from
-  the same pool. Run tests only through it: a bare `bun test` takes no
-  slot, and its memory can make another run's database fail to start. A hub test's
-  database is a copy of one migrated template per process
-  (`packages/hub/src/testing.ts`), never a fresh start.
+- `bun run test` runs the test files your change reaches
+  (`scripts/test-reach.ts`): a changed test, the tests beside a changed
+  file, the tests that import it, and the tests that name it. It reads the
+  change against `origin/main` and lists each file it picked and why.
+  `bun run test --all` runs every file; GitHub does on every push. `bun
+  run check` runs the typecheck beside the tests, and takes the same
+  arguments. The files are split across processes (`scripts/test.ts`),
+  balanced by what each cost on the last run, and every run on the
+  machine, from any checkout, shares one pool of test processes
+  (`scripts/test-slots.ts`, in `~/.cache/vantage/test-slots`), so two runs
+  at once take turns instead of doubling the load. Files run at the same
+  time, so a test file never shares a fixed port, path, or database with
+  another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
+  stay in one process. `bun run test <files>` runs a few files as one
+  process that takes a slot from the same pool. Run tests only through it:
+  a bare `bun test` takes no slot.
 - The layout engine is the product. A change to `packages/layout` is verified
   by rendering `examples/*/*.vantage.yaml` to PNG and looking at the pictures,
   not only by the metrics. `bun packages/cli/src/main.ts render <file>
@@ -118,27 +121,75 @@ same pass.
   left. T3 Code's MIT notice ships with the chat.
 - No em dashes or en dashes in text a person reads: docs, guide, viewer strings.
 
+## Tests
+
+A test owns its place, as a feature does (VAN-5065). More tests is not
+better: every session pays for every test, on every landing.
+
+- Proof is not a kept test. While you build, prove the change any way
+  that works: a script, a test you throw away, a picture, a run of the
+  app. Say what you proved on the item. Keep a test only when it passes
+  the bar.
+- The bar. A kept test catches a break that is likely, that the types,
+  the gates, and the tests already here would miss, and that a person or
+  an agent would hit. Or it guards what is costly to get wrong: access
+  and secrets, lost or damaged data, a migration, the event history, a
+  contract another program calls (the nine verbs, the hub's tools, the
+  connector and publish interfaces), a run that would hang. Its title
+  names the break.
+- Not kept: a test that a thing draws or exists, one that repeats what a
+  type promises, one that checks a stand-in was called the way the code
+  calls it, a copy of wording, an edge nobody would hit. Look and feel is
+  proven by a picture on the item, never by a test of markup. The layout
+  goldens stay: the layout engine is the product.
+- Add to what is there. A new case goes into the test that already covers
+  that part, as another line, before a new test, and a new test goes into
+  a file that is there before a new file.
+- A hub test starts from a world. `world(build)` in
+  `packages/hub/src/testing.ts` seeds a hub once in a process, through the
+  hub's own doors, and hands each test a hub that holds exactly those
+  rows and files, on a database the pool wiped
+  (`packages/hub/src/db/test-pool.ts`). `build` answers plain data
+  (tokens, ids), which each test reads as `made`. Never seed a hub again
+  in every test: that is what made the old suite slow. Logic that needs
+  no hub is tested as a plain function, with no hub.
+- A test never changes the schema. The pool throws away a database whose
+  schema a test changed, and the next test pays for a new one.
+- A test file has a limit: 10 seconds of processor time on a fast core
+  (`scripts/test-cost.ts`). The run fails on a file over it. Split
+  nothing to get under it: seed once, test the function, or drop the
+  cases that do not pass the bar. `scripts/test-over-limit.txt` lists the
+  files from before the limit; a file leaves the list when it is rebuilt,
+  and nothing is added to it.
+- No test waits on the clock, holds a thing to a number of milliseconds,
+  or runs again to pass.
+
 ## Delivery
 
 Agents push to main and land with `make land` (`make land BRANCH=<branch>`
 from a worktree): it runs `release-damnit land`, which runs the config's
 check (`make check`) on exactly what lands and signs a landing proof
 that the release verifies. CI verifies that proof and builds at once,
-through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
-`make check` on GitHub's hosted runners (`.github/workflows/test.yml`) on
-every pull request, and on every push to main as a witness in a run of
-its own, so the release run never waits for it; a red witness is fixed
-forward. A landing calls no model (VAN-5047): the evals judge the plugin
-agents load, never a landing. Once a landing is pushed, `make land` starts
-an eval run of main (`scripts/eval-run.ts`) apart from it and returns at
-once. The run judges main in a tree of its own, with main's own code, on
+through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). The
+landing's check runs the tests the change reaches; GitHub runs every test
+(`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at
+once on its hosted runners, on every pull request, and on every push to
+main as a witness in a run of its own, so the release run never waits for
+it; a red witness is fixed forward. A landing calls no model (VAN-5047): the evals judge the plugin
+agents load, never a landing, and they judge main once a day (VAN-5061),
+whoever landed and however. `make land` starts no eval run. The runner's
+machine keeps a schedule (`make eval-schedule`, `scripts/eval-schedule.ts`)
+that starts an eval run of main (`scripts/eval-run.ts --main`) each day,
+so a day's landings cost one run. The run judges main in a tree of its own, with main's own code, on
 the runner's Claude credential, which CI does not hold. It picks only the
 cases the change touches since the last commit that passed
 (`scripts/eval-pick.ts`): a changed case, the cases that load a changed
 skill (a case names its skill in a `tool_used` grader on the `Skill`
 tool), the cases whose seed imports a changed world, or every case when
-what they share changed (a hook, the plugin's manifest or server config,
-the eval hub). The hub's own code and the guide are no input: they change
+what they share changed (the wiring of the hooks, the plugin's manifest
+or server config, the eval hub). The scripts the hooks run are plain code:
+each has a test that every landing runs, and they are no input. The hub's
+own code and the guide are no input: they change
 many times a day, and a case would run on each. A hub change is judged
 with the next input that changes, or by hand. No case picked is a pass
 with no model call. Agents load the branch `evaluated`: after a pass
@@ -157,7 +208,7 @@ hub the eval hub could not seed) is never a score: the run counts as none
 and its case runs again. A fault on that second look, or a suite cut
 short, stops the run before it judges a case; it keeps no score, moves
 nothing, and exits 75, and the next run judges the same change
-(`bun scripts/eval-run.ts --landed` starts one). The judge keeps each
+(`bun scripts/eval-run.ts --main` starts one). The judge keeps each
 case's scores on the runner's machine, in
 `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. Every case in

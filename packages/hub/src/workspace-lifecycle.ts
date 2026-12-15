@@ -29,7 +29,7 @@ const lifecycleOf = (ws: WorkspaceRow, row: Pick<WorkspaceRow, 'disabled_at' | '
 /** Archives a team workspace: its owner or a Platform admin takes it out of service, kept whole with no purge date. */
 export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
-  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins archive a workspace');
+  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins archive a space');
   if (ws.kind === 'personal') throw badRequest('a personal space is never archived; it stays with its person');
   if (ws.kind === 'area') throw badRequest(`${ws.slug} is a restricted area: a Platform admin turns it on and off for its person, in the admin console`);
   if (ws.mirror_live) throw badRequest(`${ws.slug} is a live mirror; cut it over first, then archive it`);
@@ -45,7 +45,7 @@ export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string
 
 /** Restores an archived or deleted workspace for whoever acts in the Workspaces room: back in service as it was, its purge cancelled. */
 export async function restoreWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle> {
-  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin restores a workspace');
+  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin restores a space');
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound('workspace');
   const before = workspaceStatus(ws);
@@ -61,7 +61,7 @@ export async function restoreWorkspace(ctx: AppContext, p: Principal, by: string
 
 /** Deletes a workspace for whoever acts in the Workspaces room: out of service now, purged once the grace period ends unless it is restored. */
 export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle & { purgeAfter: Date }> {
-  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin deletes a workspace');
+  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin deletes a space');
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound('workspace');
   const purgeAfter = new Date(Date.now() + (await hubPolicy(ctx, p.orgId)).PURGE_GRACE_DAYS * 86_400_000);

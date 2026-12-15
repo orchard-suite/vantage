@@ -19,8 +19,8 @@ const GOAL: GoalView = {
   period: { start: '2027-01-01', end: '2027-12-31' },
 };
 
-describe("a workspace's goals for a year", () => {
-  test('nests children under parents and marks a parent in another workspace', () => {
+describe("a space's goals for a year", () => {
+  test('nests children under parents and marks a parent in another space', () => {
     const v: GoalsView = {
       workspace: 'team',
       year: 2027,
@@ -41,7 +41,7 @@ describe("a workspace's goals for a year", () => {
     expect(m.body.rows[0]?.warn).toBe('the shares under TEAM-1 sum to 110, not 100');
   });
 
-  test('a workspace with no goal kind says it has no goals', () => {
+  test('a space with no goal kind says it has no goals', () => {
     expect(goalsModel({ workspace: 'team', year: 2027, kinds: [], goals: [], total: 0, years: [] }, 'Team').body).toEqual({ kind: 'none' });
   });
 });

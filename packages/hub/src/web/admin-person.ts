@@ -52,11 +52,11 @@ function calls(p: AdminPerson, self: boolean, granted: boolean, caller: SystemRo
   if (self) return area;
   return [
     ...area,
-    ...(granted && p.system !== 'platform' ? [{ label: p.workspaceCreator ? 'Stop team workspaces' : 'Let make team workspaces', method: 'PATCH', url, body: { workspaceCreator: !p.workspaceCreator } }] : []),
+    ...(granted && p.system !== 'platform' ? [{ label: p.workspaceCreator ? 'Stop team spaces' : 'Let make team spaces', method: 'PATCH', url, body: { workspaceCreator: !p.workspaceCreator } }] : []),
     ...may.system.map((r): AdminCall => (p.system === r ? { label: `Remove ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: null } } : { label: `Make ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: r }, confirm: `Make ${p.name} a ${ROLE_WORDS[r]}? ${ROLE_DOES[r]}` })),
-    ...(may.reader && p.system !== 'platform' ? [{ label: p.reader ? 'Remove Org reader' : 'Make Org reader', method: 'PATCH', url, body: { reader: !p.reader }, ...(p.reader ? {} : { confirm: `Make ${p.name} an Org reader? They can open every workspace as a viewer and change nothing there.` }) }] : []),
+    ...(may.reader && p.system !== 'platform' ? [{ label: p.reader ? 'Remove Org reader' : 'Make Org reader', method: 'PATCH', url, body: { reader: !p.reader }, ...(p.reader ? {} : { confirm: `Make ${p.name} an Org reader? They can open every space as a viewer and change nothing there.` }) }] : []),
     { label: p.disabled ? 'Enable' : 'Disable', method: 'PATCH', url, body: { disabled: !p.disabled }, tone: p.disabled ? 'primary' : 'ghost', ...(p.disabled ? {} : { confirm: `Disable ${p.name}? Their tokens and guest links stop working, and ${may.reader ? 'their personal space passes to you' : 'their personal space waits for a Platform admin to take it'}.` }) },
-    ...(p.disabled && strands && may.reader ? [{ label: 'Take their personal workspace', method: 'PATCH', url, body: { disabled: true }, confirm: `Take ${p.name}'s personal workspace? It passes to you, with what it holds.` }] : []),
+    ...(p.disabled && strands && may.reader ? [{ label: 'Take their personal space', method: 'PATCH', url, body: { disabled: true }, confirm: `Take ${p.name}'s personal space? It passes to you, with what it holds.` }] : []),
   ];
 }
 
@@ -64,7 +64,7 @@ function calls(p: AdminPerson, self: boolean, granted: boolean, caller: SystemRo
 const ROLE_DOES: Record<SystemRole, string> = {
   reader: 'They can read every room of the Control room and change nothing there.',
   admin: 'They can run every room of the Control room but Sprout and Keys, which they read.',
-  platform: 'They can open and change every workspace and every room of the Control room.',
+  platform: 'They can open and change every space and every room of the Control room.',
 };
 
 export function adminPersonModel(o: { readonly me: string; readonly caller: SystemRole | undefined; readonly granted: boolean; readonly person: AdminPerson; readonly owned: readonly AdminWorkspace[]; readonly memberships: readonly AdminMembership[] }, now = Date.now()): AdminPersonModel {
@@ -80,7 +80,7 @@ export function adminPersonModel(o: { readonly me: string; readonly caller: Syst
     self,
     viewAs: !self && !p.disabled,
     calls: calls(p, self, o.granted, o.caller, o.owned.some((w) => w.kind === 'personal')),
-    sum: `Owns ${plural(p.owns, 'workspace')} holding ${bytes(p.bytes)} and ${plural(p.diagrams, 'diagram')}. Made ${plural(p.made, 'diagram')} anywhere. Can open ${plural(p.memberOf, 'other workspace')}.`,
+    sum: `Owns ${plural(p.owns, 'space')} holding ${bytes(p.bytes)} and ${plural(p.diagrams, 'diagram')}. Made ${plural(p.made, 'diagram')} anywhere. Can open ${plural(p.memberOf, 'other space')}.`,
     ...(p.bytes ? { disk: diskWhole(p.disk, p.bytes) } : {}),
     owned: wsRows(o.owned, now, { owner: false }),
     memberships: o.memberships.map((m) => ({

@@ -85,7 +85,7 @@ describe('a deck made from what was published', () => {
     expect(deck.slides[3]!.notes).toBe('shipped:SW-12: SW-12');
   });
 
-  test('the action reads the report through the workspace\'s Orrery source and writes the deck into a document', async () => {
+  test('the action reads the report through the space\'s Orrery source and writes the deck into a document', async () => {
     const fake = fakeFetch([
       { match: '/v1/reports/weekly/versions/2', json: { layout: LAYOUT } },
       { match: '/v1/reports/weekly/editions/7', json: { content: EDITION, data: {} } },

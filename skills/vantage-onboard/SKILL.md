@@ -1,13 +1,13 @@
 ---
 name: vantage-onboard
-description: "Give a repository living Vantage docs: pick a workspace, import old diagrams or read the code, write the first set with evidence, and write vantage.yaml. Use when a project has none, or to migrate docs."
+description: "Give a repository living Vantage docs: pick a space, import old diagrams or read the code, write the first set with evidence, and write vantage.yaml. Use when a project has none, or to migrate docs."
 ---
 
 # Vantage onboard
 
 After onboarding, any agent working in the repository knows where its
 truth is and keeps it current. One small file in the repository names its
-document; the estate names the hub and workspace; everything else lives in
+document; the estate names the hub and space; everything else lives in
 the document.
 
 ## Where the pointer comes from
@@ -20,7 +20,7 @@ file gave the hub (`from`), and what `vantage.yaml` holds.
 - `vantage.yaml` at the repository root holds what is true in every
   estate: `document`, `decisions`, `roadmap`, `work`, `watch`.
 - The estate's `~/.config/vantage/repos.yaml` (or the file
-  `VANTAGE_REPOS_CONFIG` names) maps repositories to a hub and workspace,
+  `VANTAGE_REPOS_CONFIG` names) maps repositories to a hub and space,
   most specific match first; a `match` ending in `/*` is a prefix:
 
   ```yaml
@@ -51,7 +51,7 @@ that says what you found. Then do what they answer:
 ## Steps
 
 1. Read `guide#docs-that-stay-true`. Check the hub: `vantage_outline`
-   with no address lists the workspaces. With no hub, say so and stop;
+   with no address lists the spaces. With no hub, say so and stop;
    the person signs in with `vantage login <hub url>`.
 2. Name the repository as host/owner/name from `git remote get-url
    origin`, and look for a document that already describes it:
@@ -59,19 +59,19 @@ that says what you found. Then do what they answer:
    confirm it with the person, write the pointer (step 8), and stop. When
    the repository's `vantage.yaml` already names it and only the hub is
    unmapped, step 8's estate line is all that is missing.
-3. Pick the workspace. A program gets a workspace of its own for its
+3. Pick the space. A program gets a space of its own for its
    diagrams, decisions, roadmap, and work; what several programs share (a
    platform, a monorepo's common parts) goes in that platform's
-   workspace, with a document per program inside it. Where the person's
-   own rules name the workspace, use it. Else make the program's own with
+   space, with a document per program inside it. Where the person's
+   own rules name the space, use it. Else make the program's own with
    `vantage_workspaces` (`action: create`, named for the program) and say
-   so. Never put a program in the person's own workspace (`~`), and never
-   in another shared workspace because its name matches or a key can
+   so. Never put a program in the person's own space (`~`), and never
+   in another shared space because its name matches or a key can
    write there.
-   Read the workspace's profile (`vantage_outline <workspace>`) before
+   Read the space's profile (`vantage_outline <workspace>`) before
    the first write: its owner, program, level, and audience say whether
    the repository's docs belong there. Docs that must name credentials or
-   other restricted content go to a restricted workspace, never to one at
+   other restricted content go to a restricted space, never to one at
    a lower level.
 4. Size it. A project one session can read whole (a few hundred source
    files) is onboarded here. A large legacy one needs an analysis run
@@ -95,7 +95,7 @@ that says what you found. Then do what they answer:
    every section the same way (`evidence` in its page's document), then
    add `evidence` to `checks`. Every save checks the whole document and
    refuses errors.
-7. Save it to the workspace, and validate it by address until it is
+7. Save it to the space, and validate it by address until it is
    clean and its notes are worked.
 8. Write the pointer. The `hub` (the address of the link the save gave)
    and `workspace` go in the estate's `repos.yaml`, as an entry whose
@@ -104,10 +104,10 @@ that says what you found. Then do what they answer:
    that is the estate's own takes them in `vantage.yaml` instead.
    `vantage.yaml` at the repository root gets `document` and `watch` (the
    folders the docs describe), plus `decisions` (the registry prefix),
-   `roadmap`, and `work` (kinds, by address: `shop/work`) when the program has them. Move
+   `roadmap`, and `work` (types, by address: `shop/work`) when the program has them. Move
    any decision records in the repository with `decide` (Migrate a
    repository). Run `pointer.sh` again and check it names the hub,
-   workspace, and document. Say `vantage.yaml` is there to be committed,
+   space, and document. Say `vantage.yaml` is there to be committed,
    and that the estate line belongs in the estate's own copy of the
    file.
 9. Offer a `git` connector for the repository with `paths` set to

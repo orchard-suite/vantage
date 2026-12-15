@@ -48,7 +48,7 @@ export function goalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.body(png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer, 200, head('image/png'));
   });
 
-  reg.add({ method: 'post', path: '/goals/deck', summary: "A deck of one slide that shows a cut's picture as the caller sees it now, written into the caller's own workspace as the document goals; made again, it takes the place of the last one for that cut and year. Answers the deck's address", tag: 'goals', body: { cut: 'mine, everyone, or a scope by its id; by default the cut the place opens on for the caller', year: 'by default this year' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/goals/deck', summary: "A deck of one slide that shows a cut's picture as the caller sees it now, written into the caller's own space as the document goals; made again, it takes the place of the last one for that cut and year. Answers the deck's address", tag: 'goals', body: { cut: 'mine, everyone, or a scope by its id; by default the cut the place opens on for the caller', year: 'by default this year' }, auth: 'user' });
   app.post('/goals/deck', async (c) => {
     const p = principal(c);
     const b = await body(c, DeckBody);

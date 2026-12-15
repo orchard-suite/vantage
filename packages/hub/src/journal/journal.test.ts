@@ -137,7 +137,7 @@ describe('the journal through the five verbs', () => {
     await t.ctx.db.close();
   });
 
-  test('a team workspace keeps no journal until its owner turns one on, and nobody writes it until its owner lets them', async () => {
+  test('a team space keeps no journal until its owner turns one on, and nobody writes it until its owner lets them', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });

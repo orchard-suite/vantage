@@ -134,7 +134,7 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     await t.ctx.db.close();
   });
 
-  test('an approver approves their own submission unless the workspace turns self approval off', async () => {
+  test('an approver approves their own submission unless the space turns self approval off', async () => {
     const { t, me, push } = await seeded([gated('author@example.com')]);
     await put(t.ctx, me.principal, { kind: 'CHK', title: 'Checkout takes a gift card' }, 'r1');
     await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'])]);
@@ -142,7 +142,7 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
     const wsId = (await findItem(t.ctx, me.principal, 'AUTH-1')).item.workspaceId;
     await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where id = $1`, [wsId]);
-    await expect(move(t.ctx, me.principal, 'AUTH-1', { to: 'validated' }, 'm2')).rejects.toThrow('the workspace turns self approval off');
+    await expect(move(t.ctx, me.principal, 'AUTH-1', { to: 'validated' }, 'm2')).rejects.toThrow('the space turns self approval off');
     await t.ctx.db.query(`update workspaces set settings = settings - 'approvals' where id = $1`, [wsId]);
     expect((await move(t.ctx, me.principal, 'AUTH-1', { to: 'validated' }, 'm3')).line).toContain('validated');
     await t.ctx.db.close();

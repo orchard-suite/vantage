@@ -28,7 +28,7 @@ async function seeded() {
   return { t, ada };
 }
 
-describe("the Desk and an item's next turn", () => {
+describe("the Inbox and an item's next turn", () => {
   test('an item at Ready that waits on another item, or is handed to agents, is what the reader waits on, each with who holds it', async () => {
     const { t, ada } = await seeded();
     const { desk } = await readDesk(t.ctx, ada.principal, (s) => s);
@@ -55,7 +55,7 @@ describe("the Desk and an item's next turn", () => {
     expect(labels).toEqual(['Start']);
   });
 
-  test("the Desk holds an item on the reader's move exactly when the fold names them, and on what they wait on otherwise", async () => {
+  test("the Inbox holds an item on the reader's move exactly when the fold names them, and on what they wait on otherwise", async () => {
     const { t, ada } = await seeded();
     const { mine } = await readDesk(t.ctx, ada.principal, (s) => s);
     const turns: Record<string, string | undefined> = {};

@@ -14,7 +14,7 @@ export const seamlessRecord: Detector = {
       subject: r.record,
       scope: r.scope,
       title: `${r.record} changes no seam on the spine`,
-      lead: `Only an idea that adds or changes a seam needs a record. Put it on the seam it changes, or file the idea as an item under its outcome.`,
+      lead: `Only an idea that adds or changes a seam needs a record. Put it on the seam it changes, or file the idea as an item under its initiative.`,
       severity: 'low' as const,
       evidence: [
         { line: `${r.record} ${r.title}, ${r.status}, decided ${r.decided}`, address: r.record },

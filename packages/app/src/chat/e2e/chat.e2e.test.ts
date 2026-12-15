@@ -42,7 +42,7 @@ const idle = (page: Page) => page.getByRole('button', { name: 'Stop generation' 
 
 describe("Sprout's chat in a browser", () => {
   test(
-    'a message goes to Sprout, its answer streams in, and the conversation is still there after a reload',
+    'a message goes to Sprout, its answer initiatives in, and the conversation is still there after a reload',
     async () => {
       const page = await newChat();
       await send(page, 'Draw the shop');

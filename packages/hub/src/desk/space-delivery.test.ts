@@ -28,8 +28,8 @@ async function world() {
   return { ...s, tidy, fire, job, delivered };
 }
 
-describe("a workspace job's delivery", () => {
-  test("shows on each admin's Desk with the workspace's name, and on no other member's", async () => {
+describe("a space job's delivery", () => {
+  test("shows in each admin's Inbox with the space's name, and on no other member's", async () => {
     const { t, ada, bob, cy, fire, job, delivered } = await world();
     await fire('run-1');
     await note(t.ctx, job('run-1'), 'FW-1', 'Swept half of it.', 'n1');
@@ -49,7 +49,7 @@ describe("a workspace job's delivery", () => {
     expect(await delivered(ada.principal)).toEqual([]);
   });
 
-  test('tells each admin once, in the app, naming the workspace; no other member', async () => {
+  test('tells each admin once, in the app, naming the space; no other member', async () => {
     const { t, net, ada, bob, cy, tidy, fire, job } = await world();
     const now = new Date();
     await fire('run-1', now);

@@ -11,7 +11,7 @@ export default {
   async seed(hub, ada) {
     await shop(hub, ada);
   },
-  messages: ['What does the Orders diagram in the shop workspace show? Two sentences.'],
+  messages: ['What does the Orders diagram in the shop space show? Two sentences.'],
   graders: [
     { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 6 },
     { name: 'ends-with-the-estate-line', type: 'answers', pattern: `${LINE.replace(/\./g, '\\.')}\\s*$` },

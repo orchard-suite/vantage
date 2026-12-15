@@ -3,7 +3,7 @@
  * clearly below their own recent scores. A case scoring under its baseline
  * less a margin, or under a floor, runs again, and fails only if the score
  * of every run it finished stays low. A run the harness threw out counts as
- * none. An eval run (scripts/eval-run.ts) calls it after a landing, or by
+ * none. An eval run (scripts/eval-run.ts) calls it on its daily run of main, or by
  * hand, and never a landing itself (VAN-5047).
  *
  * A fault of the machinery is never a score. A run stopped by the Claude

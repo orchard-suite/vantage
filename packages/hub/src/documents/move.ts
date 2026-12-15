@@ -62,8 +62,8 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   const to = target.workspace;
   const slug = target.slug ?? document.slug;
   if (slugOf(slug) !== slug) throw badRequest(`${slug} is not a slug: lower case letters, digits, and single dashes${slugOf(slug) ? `; try ${slugOf(slug)}` : ''}`);
-  if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a workspace's journal; pick another slug`);
-  if (slug === DASHBOARDS) throw badRequest(`${DASHBOARDS} is the address of a workspace's dashboards; pick another slug`);
+  if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a space's journal; pick another slug`);
+  if (slug === DASHBOARDS) throw badRequest(`${DASHBOARDS} is the address of a space's dashboards; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
   if (across) {

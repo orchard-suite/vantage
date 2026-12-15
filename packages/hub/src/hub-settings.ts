@@ -43,8 +43,8 @@ export const HubSettingsSchema = z
       .strict(),
     keeping: z
       .object({
-        versions: z.number().int().min(1).max(1000).describe("Versions each document keeps, the newest; a workspace may keep its own count"),
-        purge_grace_days: z.number().int().min(0).max(365).describe('Days a deleted workspace waits before the purge lets it go; it may be restored until then'),
+        versions: z.number().int().min(1).max(1000).describe("Versions each document keeps, the newest; a space may keep its own count"),
+        purge_grace_days: z.number().int().min(0).max(365).describe('Days a deleted space waits before the purge lets it go; it may be restored until then'),
       })
       .strict(),
   })

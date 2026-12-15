@@ -72,14 +72,14 @@ describe('a profile kept in the hub', () => {
     expect(await author.call('vantage_outline', { address: 'scopes/checkout' })).toContain('profile: mission (from acme, 32 chars)');
   });
 
-  test("the workspace's outline and page show its scope's profile", async () => {
+  test("the space's outline and page show its scope's profile", async () => {
     expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: mission (from acme, 32 chars); vantage_read scopes/checkout');
     // Neither the department's description nor the organization's heads a team's workspace.
     const head = (await pageModel(t, '/w/beacon', headers, 'space-empty')).view.head;
     expect(head.scopes).toEqual([{ axis: 'owner', name: 'Checkout', above: ['Payments', 'Acme'], fields: [{ title: 'Mission', value: 'Every tool works the first time.', from: 'Acme' }] }]);
   });
 
-  test("a workspace that serves a program shows the program's profile beside its owner's, each labeled", async () => {
+  test("a space that serves a program shows the program's profile beside its owner's, each labeled", async () => {
     expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: mission (own, 25 chars); vantage_read scopes/program:ledger');
     // The organization's description never stands in for the program's.
     const scopes = (await pageModel(t, '/w/ledger', headers, 'space-empty')).view.head.scopes;

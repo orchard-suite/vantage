@@ -91,7 +91,7 @@ async function valueOf(ctx: AppContext, p: Principal, def: KindDef, workspaceId:
 /** An item's key in the workspace, or a refusal that names it. */
 async function keyIn(db: Db, workspaceId: string, key: string, what: string): Promise<string> {
   const row = await maybe<{ key: string }>(db, 'select i.key from item_keys x join items i on i.id = x.item_id where i.workspace_id = $1 and x.org_id = i.org_id and x.key = $2', [workspaceId, key.trim().toUpperCase()]);
-  if (!row) throw badRequest(`${what}: no item ${key} in this workspace`);
+  if (!row) throw badRequest(`${what}: no item ${key} in this space`);
   return row.key;
 }
 

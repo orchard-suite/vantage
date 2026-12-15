@@ -52,7 +52,7 @@ describe('parseRange', () => {
 });
 
 describe('voice walkthroughs', () => {
-  test('an author saves one; readers list it and stream it whole or by range', async () => {
+  test('an author saves one; readers list it and initiative it whole or by range', async () => {
     const { t, me, ws, doc, version, upload } = await seeded();
     const res = await upload(me, {});
     expect(res.status).toBe(201);

@@ -44,7 +44,7 @@ const finds = (acl: readonly AccessEntry[], groupsOf: Map<string, Set<string>>, 
   acl.some((a) => (a.kind === 'person' ? a.objectId === objectId : a.kind === 'group' ? groups.includes(a.groupId) : (groupsOf.get(a.workspaceId)?.has(objectId) ?? false)));
 
 describe('access lists in the index (VAN-3084)', () => {
-  test('for each workspace kind and audience, the index grants exactly the people Vantage shows it to', async () => {
+  test('for each space kind and audience, the index grants exactly the people Vantage shows it to', async () => {
     const s = await seeded();
     const { ada, ben, cy, dee } = s.people;
     const mine = (await s.t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.principal.userId]))[0]!.slug;
@@ -118,7 +118,7 @@ describe('access lists in the index (VAN-3084)', () => {
     expect(s.index.groups.get(shop.id)!.has('oid-cy')).toBe(false);
   });
 
-  test('when the access list itself changes, every item in the workspace is pushed again with it', async () => {
+  test('when the access list itself changes, every item in the space is pushed again with it', async () => {
     const s = await seeded();
     const eng = await s.team(s.people.ben, 'Platform');
     await s.push();

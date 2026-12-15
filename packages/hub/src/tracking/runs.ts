@@ -106,16 +106,16 @@ export const whereAddress = (w: Where): string => (w.kind === 'workspace' ? w.sl
 
 /** `~`, `estate`, a scope id, or a workspace slug, as the caller may read it. */
 export async function whereOf(ctx: AppContext, p: Principal, text: string): Promise<Where> {
-  if (text === MY_WORKSPACES) return { kind: 'mine', id: MY_WORKSPACES, name: 'your workspaces', workspaceIds: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
+  if (text === MY_WORKSPACES) return { kind: 'mine', id: MY_WORKSPACES, name: 'your spaces', workspaceIds: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
   if (text === ESTATE) {
-    if (!readsEstate(p)) throw forbidden(`runs/${ESTATE} is for Platform admins and org readers; runs/${MY_WORKSPACES} reads every workspace you may open`);
+    if (!readsEstate(p)) throw forbidden(`runs/${ESTATE} is for Platform admins and org readers; runs/${MY_WORKSPACES} reads every space you may open`);
     return { kind: 'estate', id: ESTATE, name: 'the estate' };
   }
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === text);
   if (ws) return { kind: 'workspace', id: ws.id, slug: ws.slug, name: ws.name };
   const s = await maybe<{ id: string; name: string }>(ctx.db, 'select id, name from scopes where org_id = $1 and id = $2', [p.orgId, text]);
   if (s) return { kind: 'scope', id: s.id, name: s.name };
-  throw new HttpError(404, `${text} is neither a scope nor a workspace you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a workspace slug, runs/${MY_WORKSPACES} reads every workspace you may open`);
+  throw new HttpError(404, `${text} is neither a scope nor a space you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a space slug, runs/${MY_WORKSPACES} reads every space you may open`);
 }
 
 /** The condition a where puts on items (aliased `i`), with the parameters it appends from `$n`. */

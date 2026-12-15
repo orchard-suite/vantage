@@ -51,7 +51,7 @@ describe('the choices', () => {
     expect(choicesOf({}).map((c) => c.label)).toEqual(['Later today', 'Tomorrow', 'Next week']);
   });
 
-  test("a workspace's owner replaces its choices, and its snoozes offer them; null brings back the hub's", async () => {
+  test("a space's owner replaces its choices, and its snoozes offer them; null brings back the hub's", async () => {
     const { t, ada, ws } = await seeded();
     const set = (snooze: unknown) => t.json(`/api/v1/workspaces/${ws.slug}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ settings: { snooze } }) });
     expect((await set([{ label: 'After the release', days: 14 }])).status).toBe(200);
@@ -64,7 +64,7 @@ describe('the choices', () => {
 });
 
 describe('a person snoozes an item', () => {
-  test("it leaves that person's Desk and lists, lists as snoozed, and returns on its day; nobody else's view moves and the item has no new event", async () => {
+  test("it leaves that person's Inbox and lists, lists as snoozed, and returns on its day; nobody else's view moves and the item has no new event", async () => {
     const { t, ada, desk, later } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'ST', title: 'Call the bank', owner: 'me' }, 'p1');
     expect(await desk()).toEqual(['ADA-1']);
@@ -76,7 +76,7 @@ describe('a person snoozes an item', () => {
     const m = await openWork(t.ctx, ada.principal);
     expect(m.owned.rows.map((r) => r.key)).toEqual([]);
     expect(m.snoozed?.map((s) => [s.key, s.auto ?? false])).toEqual([['ADA-1', false]]);
-    expect(mineText(m)).toContain('Snoozed, off your Desk and lists');
+    expect(mineText(m)).toContain('Snoozed, out of your Inbox and lists');
     await later();
     expect(await desk()).toEqual(['ADA-1']);
     // It comes back as new: its row reads from when the snooze ended.
@@ -88,7 +88,7 @@ describe('a person snoozes an item', () => {
     const { t, ada, desk } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'ST', title: 'Call the bank', owner: 'me' }, 'p1');
     await snooze(t.ctx, ada.principal, 'ADA-1', 'Next week');
-    expect((await unsnooze(t.ctx, ada.principal, 'ADA-1')).line).toBe('ADA-1 is back on your Desk');
+    expect((await unsnooze(t.ctx, ada.principal, 'ADA-1')).line).toBe('ADA-1 is back in your Inbox');
     expect(await desk()).toEqual(['ADA-1']);
     expect((await unsnooze(t.ctx, ada.principal, 'ADA-1')).status).toBe('unchanged');
     await move(t.ctx, ada.principal, 'ADA-1', { to: 'done' }, 'm1');
@@ -128,7 +128,7 @@ describe('something that needs the person wakes it early', () => {
 });
 
 describe('an item whose open parts all wait on their start day', () => {
-  test("snoozes itself on its owner's Desk until the earliest day, and comes back on that day or when a part starts early; unsnoozing keeps it until that day", async () => {
+  test("snoozes itself in its owner's Inbox until the earliest day, and comes back on that day or when a part starts early; unsnoozing keeps it until that day", async () => {
     const { t, ada, today } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me' }, 'p0');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Paint the walls', parent: 'ADA-1', labels: { start: addDays(today, 3) } }, 'p1');
@@ -152,7 +152,7 @@ describe('an item whose open parts all wait on their start day', () => {
     expect(dayOf()).toBe(today);
   });
 
-  test('nobody else\'s Desk moves: another reader sees it as before', async () => {
+  test('nobody else\'s Inbox moves: another reader sees it as before', async () => {
     const { t, ada } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'ST', title: 'Call the bank', owner: 'me' }, 'p1');
     await snooze(t.ctx, ada.principal, 'ADA-1', 'Tomorrow');

@@ -25,7 +25,7 @@ import { healthOf } from '../program/rollup.ts';
 import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
-import { daysLeftIn, questionsOf, rankAsks, todayGoal, type AskLane, type TodayAgents, type TodayAsk, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
@@ -61,11 +61,11 @@ export function memo(): WidgetEnv['once'] {
   };
 }
 
-/** The asks that free the most, each with its card, read beside one another. */
+/** The asks Today lists, each with its card, read beside one another. */
 async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   const { ctx, p } = env;
   const { desk, mine } = await env.inbox();
-  const top = rankAsks(desk.rows).slice(0, n);
+  const top = todayRows(desk.rows, n);
   const mentions = top.some((r) => r.form === 'mention') ? await unansweredMentions(ctx, p) : [];
   return Promise.all(
     top.map(async (row): Promise<TodayAsk> => {
@@ -173,7 +173,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   asks: async (env, size) => {
     const c = (await env.inbox()).desk.counts;
     const lanes: Record<AskLane, number> = { approve: c.approve, answer: c.answer, decide: c.decide, do: c.do };
-    return { rows: await asksOf(env, 1 + QUEUE[size]), total: c.all, lanes };
+    return { rows: await asksOf(env, QUEUE[size]), shown: QUEUE[size], total: c.all, lanes };
   },
   sprout: async (env) => {
     const [programs, agents, goals, { desk }] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env), env.inbox()]);

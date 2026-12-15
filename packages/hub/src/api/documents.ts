@@ -45,13 +45,13 @@ const EditBody = z.object({
 const MoveBody = z
   .object({ workspace: z.string().min(1).optional(), slug: z.string().min(1).optional(), views: z.array(z.string().min(1)).min(1).max(200).optional(), into: z.string().min(3).optional() })
   .refine((b) => (b.views === undefined) === (b.into === undefined), 'a split names both the views that move (views) and the document they go to (into)')
-  .refine((b) => (b.views ? b.workspace === undefined && b.slug === undefined : b.workspace !== undefined || b.slug !== undefined), 'name the workspace it goes to, a new slug, or both; or split it with views and into alone');
+  .refine((b) => (b.views ? b.workspace === undefined && b.slug === undefined : b.workspace !== undefined || b.slug !== undefined), 'name the space it goes to, a new slug, or both; or split it with views and into alone');
 
 export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const base = '/workspaces/:workspace/documents';
 
-  reg.add({ method: 'get', path: base, summary: 'Documents in a workspace', tag: 'documents', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: base, summary: 'Documents in a space', tag: 'documents', params: ['workspace'], auth: 'viewer' });
   app.get(base, async (c) => {
     const p = c.get('principal')!;
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
@@ -111,7 +111,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     requireDelete(scope.p, scope.workspace, scope.document.created_by);
     await deleteDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface }, scope.document);
   };
-  const deleteRuleText = "the workspace's deleteDiagrams rule decides: authors (any author), makers (the person who made it; the default), or owner. The workspace owner and Platform admins always may";
+  const deleteRuleText = "the space's deleteDiagrams rule decides: authors (any author), makers (the person who made it; the default), or owner. The space owner and Platform admins always may";
 
   reg.add({ method: 'delete', path: `${base}/:doc`, summary: `Delete a document with its versions, comments, guest links, and publications; ${deleteRuleText}`, tag: 'documents', params: ['workspace', 'doc'], auth: 'author', responses: { '204': 'deleted', '403': 'the delete rule does not let the caller' } });
   app.delete(`${base}/:doc`, async (c) => {
@@ -125,7 +125,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another workspace of the organization, give it a new slug, or both, or split some of its views into another document, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes workspace leaves its folder, and the workspace icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; Platform admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the workspace it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one', views: 'a split, in place of workspace and slug: the view ids that now live in into; they are taken out of this document in one version, and an old link that names one by ?view= opens into', into: 'with views: workspace/document that already holds each view' }, auth: 'author', responses: { '200': 'moved; the answer names its new workspace, slug, and link. Split: the views it now sends to into, the ones it took out, and into', '400': 'neither workspace nor slug, or a slug a new document could not take', '403': 'the delete rule or the new workspace does not let the caller', '409': 'the workspace already has a document at that slug' } });
+  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another space of the organization, give it a new slug, or both, or split some of its views into another document, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes space leaves its folder, and the space icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; Platform admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the space it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one', views: 'a split, in place of space and slug: the view ids that now live in into; they are taken out of this document in one version, and an old link that names one by ?view= opens into', into: 'with views: workspace/document that already holds each view' }, auth: 'author', responses: { '200': 'moved; the answer names its new space, slug, and link. Split: the views it now sends to into, the ones it took out, and into', '400': 'neither space nor slug, or a slug a new document could not take', '403': 'the delete rule or the new space does not let the caller', '409': 'the space already has a document at that slug' } });
   app.post('/documents/:id/move', async (c) => {
     const input = await body(c, MoveBody);
     // A move to another workspace is a write there, checked below; a split or a rename writes here.

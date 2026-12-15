@@ -1,4 +1,4 @@
-/** The dashboards table (migration 0208): one row a dashboard, its widgets in order as JSON. */
+/** The dashboards table (migration 0211): one row a dashboard, its widgets in order as JSON. */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -31,6 +31,11 @@ export async function insertDashboard(db: Db, o: { readonly orgId: string; reado
 export async function updateDashboard(db: Db, id: string, d: DashboardText): Promise<DashboardRow> {
   const [row] = await db.query<DashboardRow>(`update dashboards set name = $2, widgets = $3::jsonb, updated_at = clock_timestamp() where id = $1 returning ${COLUMNS}`, [id, d.name, JSON.stringify(d.widgets)]);
   return row!;
+}
+
+/** Notes that someone opened it, at most once a day, so a board nobody opens can show as unused. */
+export async function markOpened(db: Db, id: string): Promise<void> {
+  await db.query(`update dashboards set opened_at = now() where id = $1 and (opened_at is null or opened_at < now() - interval '1 day')`, [id]);
 }
 
 export async function deleteDashboard(db: Db, id: string): Promise<void> {

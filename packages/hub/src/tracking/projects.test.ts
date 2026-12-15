@@ -112,7 +112,7 @@ describe("a team space's task list", () => {
 });
 
 describe('New project', () => {
-  test('from the Desk, a plan in a new space: outcomes with tasks under them, and unknowns, with no file written by hand', async () => {
+  test('from the Inbox, a plan in a new space: initiatives with tasks under them, and unknowns, with no file written by hand', async () => {
     const { t, ada, send, page, work } = await world();
     await work();
     expect(offersProject(await page('/'))).toBe(true);

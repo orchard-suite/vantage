@@ -366,7 +366,7 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
 async function notEligible(ctx: AppContext, i: Install, person: string | null): Promise<string | undefined> {
   if (i.removedAt) return 'the install was removed';
   if (!isOn(i, person ?? undefined)) return person ? 'the job is off for its person' : 'the job is off';
-  if (await heldWorkspace(ctx.db, i.workspaceId)) return "the workspace's jobs are stopped";
+  if (await heldWorkspace(ctx.db, i.workspaceId)) return "the space's jobs are stopped";
   return undefined;
 }
 

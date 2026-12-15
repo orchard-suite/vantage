@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { dayOf } from '../day.ts';
 import { forgetDays } from './read.ts';
-import { seenBy, type DayModel } from './model.ts';
+import { AWAY_MS, dayLook, seenBy, type DayModel } from './model.ts';
 import type { ActivityKind } from './activity.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -12,7 +12,7 @@ const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-
 afterEach(forgetDays);
 
 /** The kinds the hub's own sources fill: they draw a lane whether or not any tool is connected. */
-const HUB: ActivityKind[] = ['closed', 'asked', 'run'];
+const HUB: ActivityKind[] = ['closed', 'asked', 'run', 'made'];
 
 describe('GET /api/v1/day', () => {
   test("answers the hub's own rows at once, then the whole day with the gap it cannot see", async () => {
@@ -36,7 +36,7 @@ describe('GET /api/v1/day', () => {
     // Once a whole read found Microsoft 365 reaches the person, the first read of any day draws its lanes.
     await t.ctx.db.query("update users set day_reached = '{microsoft}' where id = $1", [ada.principal.userId]);
     const reached = (await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel;
-    expect(reached.sees).toEqual([...HUB, 'mail-in', 'mail-out', 'meeting', 'call']);
+    expect(reached.sees).toEqual([...HUB, 'mail-in', 'mail-out', 'meeting', 'call', 'entry']);
     // A whole read that says it does not reach any more takes that back.
     await t.json(`/api/v1/day?day=${own.prev}`, { headers: ada.headers });
     expect(((await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel).sees).toEqual(HUB);
@@ -46,13 +46,27 @@ describe('GET /api/v1/day', () => {
   });
 
   test('sees a live source when it answered, and when it was not asked or only failed, once it reached before', () => {
-    const talkAndMail = ['mail-in', 'mail-out', 'meeting', 'call'] as const;
-    const all = ['items', 'asks', 'runs', 'microsoft'];
+    const talkAndMail = ['mail-in', 'mail-out', 'meeting', 'call', 'entry'] as const;
+    const all = ['items', 'asks', 'settled', 'runs', 'made', 'microsoft'];
+    const hub = ['items', 'asks', 'settled', 'runs', 'made'];
     expect(seenBy([], all, [])).toEqual([...HUB, ...talkAndMail]);
-    expect(seenBy([], ['items', 'asks', 'runs'], [])).toEqual(HUB);
-    expect(seenBy([], ['items', 'asks', 'runs'], ['microsoft'])).toEqual([...HUB, ...talkAndMail]);
+    expect(seenBy([], hub, [])).toEqual(HUB);
+    expect(seenBy([], hub, ['microsoft'])).toEqual([...HUB, ...talkAndMail]);
     expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, [])).toEqual(HUB);
     expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, ['microsoft'])).toEqual([...HUB, ...talkAndMail]);
     for (const gap of ['off', 'unreached', 'sign-in'] as const) expect(seenBy([{ source: 'microsoft', gap }], all, ['microsoft'])).toEqual(HUB);
+  });
+
+  test('Today says when the person was last away: none on a first look, the same through a stretch of looking, and the last look after an absence', async () => {
+    const t = await testApp();
+    const ada = await t.bearer('ada');
+    const t0 = Date.parse('2026-12-14T13:00:00Z');
+    expect(await dayLook(t.ctx, ada.principal, t0)).toEqual({ since: null });
+    expect(await dayLook(t.ctx, ada.principal, t0 + 60_000)).toEqual({ since: null });
+    const back = t0 + 60_000 + AWAY_MS + 1;
+    expect(await dayLook(t.ctx, ada.principal, back)).toEqual({ since: new Date(t0 + 60_000).toISOString() });
+    expect(await dayLook(t.ctx, ada.principal, back + 60_000)).toEqual({ since: new Date(t0 + 60_000).toISOString() });
+    expect((await t.json('/api/v1/day/look', { method: 'POST', headers: ada.headers })).status).toBe(200);
+    await t.ctx.db.close();
   });
 });

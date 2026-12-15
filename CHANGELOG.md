@@ -2,6 +2,67 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.54.0](https://github.com/orchard-suite/vantage/compare/v6.53.0...v6.54.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run only the tests a change reaches ([cc22321](https://github.com/orchard-suite/vantage/commit/cc2232189699a77c39c632329f2616217d54227d))
+
+## [6.53.0](https://github.com/orchard-suite/vantage/compare/v6.52.1...v6.53.0) (2026-12-14)
+
+### Features
+
+* **vantage:** leads change a space's flow ([e71fcf7](https://github.com/orchard-suite/vantage/commit/e71fcf74e709a528a28b825c8e66f672b31c0560))
+
+## [6.52.1](https://github.com/orchard-suite/vantage/compare/v6.52.0...v6.52.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** name the journal page a job filled in ([0350abb](https://github.com/orchard-suite/vantage/commit/0350abb92880b8103492b4c3eaf8d1f7a455218a))
+
+## [6.52.0](https://github.com/orchard-suite/vantage/compare/v6.51.1...v6.52.0) (2026-12-14)
+
+### Features
+
+* **vantage:** one word for each idea (VAN-0013) ([18e7d1f](https://github.com/orchard-suite/vantage/commit/18e7d1f0d8d58492088639b71141cfbd50161cb1))
+
+### Bug Fixes
+
+* **vantage:** catch retired words the check missed ([b0c64f9](https://github.com/orchard-suite/vantage/commit/b0c64f92295e24757be469ae91b090d82bd57a65))
+* **vantage:** main's new next text uses initiative ([d6dbd89](https://github.com/orchard-suite/vantage/commit/d6dbd89eb1045f3e9a2fadfd84c1d38d3822b88e))
+* **vantage:** main's newest text says inbox ([34ce996](https://github.com/orchard-suite/vantage/commit/34ce996a3b39390a1bb41df29f23cb1671eae23b))
+
+## [6.51.1](https://github.com/orchard-suite/vantage/compare/v6.51.0...v6.51.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** today leads with every approval ([9f6986a](https://github.com/orchard-suite/vantage/commit/9f6986a0606144ce8a9e6f0059a6493654155299))
+
+## [6.51.0](https://github.com/orchard-suite/vantage/compare/v6.50.0...v6.51.0) (2026-12-14)
+
+### Features
+
+* **vantage:** redraw your day as an elastic ribbon ([d43f81e](https://github.com/orchard-suite/vantage/commit/d43f81e66fb613b79db275b050eff575398a08da))
+
+## [6.50.0](https://github.com/orchard-suite/vantage/compare/v6.49.1...v6.50.0) (2026-12-14)
+
+### Features
+
+* **vantage:** name work off the roadmap in next ([96342cf](https://github.com/orchard-suite/vantage/commit/96342cf9fe1d3d4081dd3a687ec09985499818ab))
+* **vantage:** chief of staff answers next with a pick ([0e23db2](https://github.com/orchard-suite/vantage/commit/0e23db2abdf2d81ac4545e6cc88d1f78fbdd4e09))
+
+## [6.49.1](https://github.com/orchard-suite/vantage/compare/v6.49.0...v6.49.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** a run a landing starts judges nothing ([7a35061](https://github.com/orchard-suite/vantage/commit/7a35061caefb7191d568d0e85ef4e57a380e22db))
+
+## [6.49.0](https://github.com/orchard-suite/vantage/compare/v6.48.1...v6.49.0) (2026-12-14)
+
+### Features
+
+* **vantage:** judge main once a day, not per landing ([be11179](https://github.com/orchard-suite/vantage/commit/be11179ecc9b69e5fbfb6fa2df83a457e72d7f50))
+
 ## [6.48.1](https://github.com/orchard-suite/vantage/compare/v6.48.0...v6.48.1) (2026-12-14)
 
 ### Bug Fixes

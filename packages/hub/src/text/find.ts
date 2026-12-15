@@ -210,7 +210,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     }
     case 'root': {
       const words = regex ? patternWords(query) : [];
-      if (regex && !words.length) throw badRequest('a pattern with no word of three letters needs a place to look: name a workspace, a document, a registry, or a record in "in"');
+      if (regex && !words.length) throw badRequest('a pattern with no word of three letters needs a place to look: name a space, a document, a registry, or a record in "in"');
       const scope = { personal: 'own' } as const;
       const [records, docs, items] = regex
         ? await Promise.all([

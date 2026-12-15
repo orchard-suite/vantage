@@ -37,7 +37,7 @@ function Section({ s, rows }: { readonly s: FocusSection; readonly rows: Readonl
       )}
       {s.all && s.total > shown.length ? (
         <a className="fc-all" href={s.all}>
-          {s.id === 'yours' ? `All ${s.total} on your Desk` : `All ${s.total}`}
+          {s.id === 'yours' ? `All ${s.total} in your Inbox` : `All ${s.total}`}
         </a>
       ) : null}
     </section>

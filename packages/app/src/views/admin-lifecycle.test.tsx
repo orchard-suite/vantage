@@ -13,8 +13,8 @@ const texts = (root: ParentNode, sel: string): string[] => [...root.querySelecto
 
 const view: ViewOf<'admin-data'> = {
   kind: 'admin-data',
-  sum: '1 archived workspace keeps 2.0 MB; the archived one has no purge date.',
-  keeps: [{ what: 'Deleted workspaces', keep: '7 days, then purged with everything in them.', by: 'The nightly purge' }],
+  sum: '1 archived space keeps 2.0 MB; the archived one has no purge date.',
+  keeps: [{ what: 'Deleted spaces', keep: '7 days, then purged with everything in them.', by: 'The nightly purge' }],
   spaces: {
     total: '2.0 MB',
     rows: [
@@ -37,7 +37,7 @@ const view: ViewOf<'admin-data'> = {
   },
   sweeps: [
     { id: 'cleanup', title: 'Cleanup', when: 'Each night, on its own.', frees: ['3 finished jobs'], label: 'Clean up now', body: { what: 'cleanup' }, confirm: 'Clean up now?' },
-    { id: 'purge', title: 'Purge', when: 'Each night, on its own.', frees: ['No deleted workspace is past its purge date.'], label: 'Purge now', body: { what: 'purge' }, confirm: 'Purge now?' },
+    { id: 'purge', title: 'Purge', when: 'Each night, on its own.', frees: ['No deleted space is past its purge date.'], label: 'Purge now', body: { what: 'purge' }, confirm: 'Purge now?' },
   ],
   url: '/api/v1/admin/retention/run',
   restores: [],
@@ -48,10 +48,10 @@ describe('the Data lifecycle room', () => {
     const sent = wire();
     window.confirm = () => true;
     const c = drawIn(<AdminData view={view} />).container;
-    expect(texts(c, '.lc-keeps dt')).toEqual(['Deleted workspaces']);
+    expect(texts(c, '.lc-keeps dt')).toEqual(['Deleted spaces']);
     expect(texts(c, '.lc-size b')).toEqual(['2.0 MB']);
     expect(texts(c, '.lc-purge span')).toEqual(['None: kept until someone deletes it']);
-    expect(texts(c, '.lc-sweep li')).toEqual(['3 finished jobs', 'No deleted workspace is past its purge date.']);
+    expect(texts(c, '.lc-sweep li')).toEqual(['3 finished jobs', 'No deleted space is past its purge date.']);
     expect(c.querySelector('.lc-restores')).toBeNull();
     fireEvent.click([...c.querySelectorAll('.lc-sweep button')].find((b) => b.textContent === 'Clean up now')!);
     await settle();

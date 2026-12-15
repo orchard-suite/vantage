@@ -194,7 +194,7 @@ function InsightActsView({ a }: { readonly a: InsightActs }) {
       </div>
       {a.kind === 'stale' && a.next ? (
         <p className="ins-place">
-          {`Old link ${a.next.at} of ${a.next.of} in this workspace`}{' '}
+          {`Old link ${a.next.at} of ${a.next.of} in this space`}{' '}
           <a className="link" href={a.next.href}>
             Next
           </a>

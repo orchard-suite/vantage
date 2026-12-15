@@ -65,7 +65,7 @@ function deploymentMap(list: readonly AdminWorkspace[], all: number): { tiles: M
   const empty = list.filter((w) => !w.bytes).length;
   return {
     tiles: shown.map(workspaceTile),
-    rest: rest ? `Only in the list below: ${[rest - empty ? `${plural(rest - empty, 'workspace')} under 1%` : '', empty ? plural(empty, 'empty workspace') : ''].filter(Boolean).join(' and ')}.` : '',
+    rest: rest ? `Only in the list below: ${[rest - empty ? `${plural(rest - empty, 'space')} under 1%` : '', empty ? plural(empty, 'empty space') : ''].filter(Boolean).join(' and ')}.` : '',
   };
 }
 

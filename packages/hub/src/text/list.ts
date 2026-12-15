@@ -104,7 +104,7 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
       return out;
     }
     default:
-      throw badRequest("a working copy holds a document, a registry, a record, a kind, an item, a workspace, or a scope's standard");
+      throw badRequest("a working copy holds a document, a registry, a record, a kind, an item, a space, or a scope's standard");
   }
 }
 

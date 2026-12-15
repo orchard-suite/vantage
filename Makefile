@@ -1,30 +1,33 @@
-.PHONY: check evals land proof
+.PHONY: check evals eval-schedule land proof
 
-# The full check: typecheck, tests, sizes. It runs on the machine that lands
-# and in CI before every release.
+# The check: sizes, the typecheck, and tests. On the machine that lands it
+# runs the tests the change reaches (scripts/test-reach.ts). GitHub runs
+# every test on every push, in parts at once: make check PART=2/6.
 check:
 	bun install --frozen-lockfile
 	bun run build
-	bun run check
+	bun run check $(if $(PART),--all --part $(PART))
 
-# The evals judge the plugin agents load, and never a landing (VAN-5047):
-# they call a model with the runner's own Claude credential, which CI does
-# not hold, and a landing calls no model. `make land` starts an eval run of
-# main once the landing is pushed, and returns at once; `make evals` judges
-# this checkout by hand, and moves nothing. Both go through
-# scripts/eval-run.ts.
+# The evals judge the plugin agents load, and never a landing (VAN-5047,
+# VAN-5061): they call a model with the runner's own Claude credential,
+# which CI does not hold, and a landing calls no model. Once a day the
+# runner's machine judges main as it stands, whoever landed and however
+# (`make eval-schedule` installs that schedule, scripts/eval-schedule.ts);
+# `make evals` judges this checkout by hand, and moves nothing. Both go
+# through scripts/eval-run.ts.
 #
 # A run judges only the cases a change touches (scripts/eval-pick.ts): a
 # changed case, the cases that load a changed skill, the cases whose seed
 # imports a changed world, or every case when what they share changed. The
-# inputs are the skills, the hooks, the evals and the eval hub that seeds
-# each run a real hub, the plugin's manifest and server config, and, for
-# Sprout's own cases (VAN-5042 point 21), the cases, their runner, and the
-# pin of Sprout's surface. The manifest's version is the release's and no
-# input, and neither is the committed seed of each case's scores, the hub's
-# own code, or the guide. By hand the change is read against
-# where this tree left main (the merge base); after a landing, against the
-# last commit that passed on this machine.
+# inputs are the skills, the wiring of the hooks, the evals and the eval hub
+# that seeds each run a real hub, the plugin's manifest and server config,
+# and, for Sprout's own cases (VAN-5042 point 21), the cases, their runner,
+# and the pin of Sprout's surface. The scripts the hooks run are plain code,
+# proven by their tests on every landing, and no input. Neither is the
+# manifest's version, the committed seed of each case's scores, the hub's
+# own code, or the guide. By hand the change is read against where this
+# tree left main (the merge base); the daily run reads it against the last
+# commit that passed on this machine, so a day's landings cost one run.
 #
 # The judge holds each case to its own recent scores and checks a low case
 # again before it fails it (VAN-5014). On a pass it keeps the scores on this
@@ -35,20 +38,24 @@ check:
 # exit 75. One run works on a machine at a time: a second waits for the
 # first to end, so no case is scored under another run's load.
 #
-# After a landing, a pass moves the branch `evaluated`, which agents load,
-# to the newest release whose inputs passed. A case that stays low holds the
-# branch and files one work item. `make evals CASES="<case> ..."` judges the
-# cases named, and `make evals CASES=--all` every case.
+# A pass moves the branch `evaluated`, which agents load, to the newest
+# release whose inputs passed. A case that stays low holds the branch and
+# files one work item. `make evals CASES="<case> ..."` judges the cases
+# named, and `make evals CASES=--all` every case.
 evals:
 	@bun scripts/eval-run.ts $(CASES)
 
+# The daily eval run of main, on the runner's machine (VAN-5061).
+# `make eval-schedule NOW=1` also starts a run now.
+eval-schedule:
+	@bun scripts/eval-schedule.ts $(if $(NOW),--now)
+
 # Lands main: release-damnit land runs the config's check (make check) on
-# exactly what lands and signs its proof, which the release verifies. Then
-# an eval run of main starts apart from the landing, which never waits for
-# it. From a worktree: make land BRANCH=<branch>.
+# exactly what lands and signs its proof, which the release verifies. It
+# starts no eval run: the daily run judges what landed. From a worktree:
+# make land BRANCH=<branch>.
 land:
 	release-damnit land $(BRANCH)
-	@bun scripts/eval-run.ts --landed
 
 # The proofs that need a real Postgres (VAN-3006, VAN-3010, VAN-2009, VAN-0001), on a
 # throwaway container; CI runs them on its own Postgres service. A proof is any

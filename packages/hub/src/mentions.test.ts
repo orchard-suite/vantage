@@ -85,7 +85,7 @@ describe('mentions', () => {
     expect((await t.ctx.db.query("select id from notifications where kind = 'mention'")).length).toBe(2);
   });
 
-  test('sends the mention to Dispatch addressed to the person alone, with the workspace label', async () => {
+  test('sends the mention to Dispatch addressed to the person alone, with the space label', async () => {
     const dispatch = fakeFetch([{ match: 'dispatch.example.test/v1/events', status: 202, json: { event: {}, queued: 0, messages: 1, pages: 0, repeat: false } }]);
     const { t, author, reader, ws, doc } = await seeded({ fetch: dispatch.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test/', DISPATCH_TOKEN: 'vantage-token' } });
     await t.json(`/api/v1/workspaces/${ws.slug}`, { method: 'PATCH', headers: author.headers, body: JSON.stringify({ settings: { notifications: { to: [{ group: 'architects' }] } } }) });

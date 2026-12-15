@@ -19,8 +19,8 @@ async function withDiagram(t: TestApp, subject: string) {
   return { me, ws };
 }
 
-describe('team workspaces', () => {
-  test('with TEAM_WORKSPACES=granted only admins and the people an admin lets make team workspaces', async () => {
+describe('team spaces', () => {
+  test('with TEAM_WORKSPACES=granted only admins and the people an admin lets make team spaces', async () => {
     const t = await testApp({ env: { TEAM_WORKSPACES: 'granted' } });
     const admin = await t.bearer('admin', { admin: true });
     const pat = await t.bearer('pat');
@@ -41,7 +41,7 @@ describe('team workspaces', () => {
     await t.ctx.db.close();
   });
 
-  test('the sidebar offers a new team workspace only to the people who may make one', async () => {
+  test('the sidebar offers a new team space only to the people who may make one', async () => {
     const t = await testApp({ env: { TEAM_WORKSPACES: 'granted' } });
     const admin = await t.bearer('admin', { admin: true });
     const pat = await t.bearer('pat');
@@ -57,7 +57,7 @@ describe('team workspaces', () => {
     await t.ctx.db.close();
   });
 
-  test('by default anyone signed in makes team workspaces', async () => {
+  test('by default anyone signed in makes team spaces', async () => {
     const t = await testApp();
     const pat = await t.bearer('pat');
     expect((await frameOf(t, pat.headers)).user.makesWorkspaces).toBe(true);
@@ -205,7 +205,7 @@ describe('admin page', () => {
     for (const s of ['To the wiki', 'https://wiki.example.test/in', 'Waits for you', '/approve', 'Admins and the people you let', 'Off on this hub', '1 publication waits for approval', 'author@example.com']) expect(html).toContain(s);
     const authorId = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'author'"))[0]!.id;
     const person = await (await t.app.request(`/admin/people/${authorId}`, { headers: admin.headers })).text();
-    expect(person).toContain('Let make team workspaces');
+    expect(person).toContain('Let make team spaces');
     expect(person).toContain('author@example.com');
     expect((await t.app.request(`/admin/people/${authorId}`, { headers: me.headers })).status).toBe(403);
     // Settings is the reader's own; the admin's rooms open from the Control room (VAN-5048).

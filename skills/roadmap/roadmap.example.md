@@ -6,7 +6,7 @@ Where it has a rule, the rule wins over the skill.
 
 ## Levels
 
-| Level | Kind | Workspace | Adds an item when |
+| Level | Type | Space | Adds an item when |
 | --- | --- | --- | --- |
 | Platform | `PLAT` | `platform` | A decision record in `PLATD` says the platform owes it |
 | Program | `<registry>R` | the program's own | The program's owner agrees to it |

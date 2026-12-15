@@ -60,13 +60,17 @@ export interface DayCounts {
   readonly talks: number;
   readonly talkMinutes: number;
   readonly closed: number;
+  /** The asks that still wait, and those the person settled in the day. */
   readonly asked: number;
+  readonly settled: number;
   readonly runs: number;
+  /** What was made for the person: journal stretches, job reports, showcases. */
+  readonly made: number;
 }
 
 export interface DayFold {
   readonly chapters: readonly Chapter[];
-  /** The asks and the agents' runs, in time order: they sit on lanes of their own, never in a chapter. */
+  /** The asks, the agents' runs, the calendar's entries, and what was made, in time order: they sit on lanes of their own, never in a chapter. */
   readonly beside: readonly Activity[];
   readonly counts: DayCounts;
   /** The conversation that ended last before now: the transcript a person most likely came for. */
@@ -145,7 +149,7 @@ export function foldDay(activity: readonly Activity[], now: number): DayFold {
   return {
     chapters,
     beside: sorted.filter((a) => !CHAPTERED.includes(a.kind)),
-    counts: { in: count('mail-in'), out: count('mail-out'), talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: count('asked'), runs: count('run') },
+    counts: { in: count('mail-in'), out: count('mail-out'), talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: activity.filter((a) => a.kind === 'asked' && !a.settled).length, settled: activity.filter((a) => a.kind === 'asked' && a.settled).length, runs: count('run'), made: count('made') },
     ...(ended ? { justEnded: ended.id } : {}),
   };
 }

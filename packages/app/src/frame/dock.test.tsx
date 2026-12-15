@@ -83,7 +83,7 @@ describe("Sprout's dock", () => {
     expect(shared.get()).toMatchObject({ open: true, conversation: 'c7' });
   });
 
-  test('from the new chat, full screen is Sprout’s page, and back from there with no page left lands on the Desk', async () => {
+  test('from the new chat, full screen is Sprout’s page, and back from there with no page left lands in the Inbox', async () => {
     wire(hubAnswers);
     history.replaceState(null, '', '/sprout');
     shared.full(null, '/sprout');

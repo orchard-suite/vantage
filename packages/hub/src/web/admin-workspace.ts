@@ -100,7 +100,7 @@ export function adminWorkspaceModel(
   const slug = encodeURIComponent(w.slug);
   const api = `/api/v1/admin/workspaces/${slug}`;
   const share = o.deploymentBytes ? Math.round((w.bytes / o.deploymentBytes) * 100) : 0;
-  const owner = w.kind === 'area' ? `Restricted area of ${w.owner ?? 'someone no longer here'}` : w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team workspace, owned by ${w.owner}` : 'Team workspace with no owner';
+  const owner = w.kind === 'area' ? `Restricted area of ${w.owner ?? 'someone no longer here'}` : w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team space, owned by ${w.owner}` : 'Team space with no owner';
   const top = Math.max(...dt.diagrams.map((d) => d.bytes), 1);
   const s = w.settings;
   const purge = purgePill(w);
@@ -141,11 +141,11 @@ export function adminWorkspaceModel(
       };
     }),
     targets: o.targets.filter((t) => t.slug !== w.slug),
-    kinds: { note: `${APPROVAL_RULE} ${self ? 'This workspace allows self approval wherever a step does.' : 'This workspace turns self approval off at every step.'}`, lines: kindLines(w.slug, o.kinds, self) },
-    flows: flowsModel(o.connectors, o.publications, o.policy, now, false, { in: 'No connectors bring data into this workspace.', out: 'Nothing in this workspace is published out of the hub.' }),
+    kinds: { note: `${APPROVAL_RULE} ${self ? 'This space allows self approval wherever a step does.' : 'This space turns self approval off at every step.'}`, lines: kindLines(w.slug, o.kinds, self) },
+    flows: flowsModel(o.connectors, o.publications, o.policy, now, false, { in: 'No connectors bring data into this space.', out: 'Nothing in this space is published out of the hub.' }),
     settings: [
       ['Who deletes a diagram', `${{ authors: 'Every author', makers: 'The person who made it', owner: 'Only the owner' }[dt.deleteRule]}, and the owner`],
-      ['Guest links', !o.policy.GUEST_LINKS ? 'Off on this hub' : s['guestLinks'] === false ? 'Off in this workspace' : 'Allowed'],
+      ['Guest links', !o.policy.GUEST_LINKS ? 'Off on this hub' : s['guestLinks'] === false ? 'Off in this space' : 'Allowed'],
       ['History', typeof s['retentionVersions'] === 'number' ? `Keeps the last ${s['retentionVersions']} versions of each diagram` : 'Keeps versions as the hub does by default'],
       ['Self approval', self ? 'A person may approve their own submission wherever a step allows it' : 'Off at every step'],
     ],

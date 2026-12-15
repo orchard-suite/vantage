@@ -25,7 +25,7 @@ export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; r
   };
   return (
     <details className="item-more item-hand snooze" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="btn sm" aria-label="Snooze: take it off your Desk until later">
+      <summary className="btn sm" aria-label="Snooze: take it out of your Inbox until later">
         <Icon name="clock" size={14} />
         <span className="lbl">Snooze</span>
       </summary>

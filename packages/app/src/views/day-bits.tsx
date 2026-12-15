@@ -17,8 +17,10 @@ export type Kind = Activity['kind'];
 
 /** Each kind: its word, the word for many, and its icon. Its color is `dk-<kind>` (look-day.ts). */
 export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many: string; readonly icon: IconName }>> = {
-  meeting: { word: 'Teams meeting', many: 'meetings', icon: 'video' },
+  meeting: { word: 'Meeting', many: 'meetings', icon: 'video' },
   call: { word: 'Teams call', many: 'calls', icon: 'phone' },
+  entry: { word: 'Calendar entry', many: 'entries', icon: 'calendar' },
+  made: { word: 'Made for you', many: 'made', icon: 'bulb' },
   'mail-in': { word: 'Mail in', many: 'came in', icon: 'inbox' },
   'mail-out': { word: 'Sent', many: 'sent', icon: 'send' },
   closed: { word: 'Closed', many: 'closed', icon: 'check' },
@@ -58,6 +60,23 @@ export function peopleOf(a: Activity): string {
   const n = a.people ?? a.who.length;
   return n > 2 ? `${n} people` : a.who[0] ? `with ${a.who[0]}` : '';
 }
+
+/** The app a meeting is joined on, as a person says it. */
+export const APP: Readonly<Record<NonNullable<Activity['joins']>, string>> = { teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet', webex: 'Webex', link: 'Online' };
+/** How a calendar entry shows the person's time, as Outlook says it. */
+export const SHOW: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'Free', tentative: 'Tentative', busy: 'Busy', oof: 'Out of office', elsewhere: 'Working elsewhere' };
+/** What was made for the person: its word and icon. */
+export const MADE: Readonly<Record<NonNullable<Activity['made']>, { readonly word: string; readonly icon: IconName }>> = { journal: { word: 'Journal', icon: 'book' }, report: { word: 'Job report', icon: 'page' }, showcase: { word: 'Showcase', icon: 'star' } };
+
+/** What a calendar mark is: a Teams meeting, a Zoom meeting, an in-person meeting, or a plain entry. */
+export function calWord(a: Activity): string {
+  if (a.kind === 'entry') return a.allDay ? 'All-day entry' : 'Calendar entry';
+  if (a.kind === 'call') return KIND.call.word;
+  return a.joins && a.joins !== 'link' ? `${APP[a.joins]} meeting` : a.joins === 'link' ? 'Online meeting' : 'Meeting';
+}
+
+/** How soon before its start a meeting offers Join, in minutes. */
+export const JOIN_EARLY_MIN = 15;
 
 /** A conversation's name: a meeting's title, or who a call was with. */
 export const talkName = (a: Activity): string => (a.kind === 'call' ? `Call ${a.dir === 'out' ? 'to' : 'from'} ${a.title}` : a.title);
@@ -134,21 +153,26 @@ export function DownloadButton({ a, small = false }: { readonly a: Activity; rea
   );
 }
 
-/** The meeting in Teams. */
-export function TeamsLink({ a, small = false }: { readonly a: Activity; readonly small?: boolean }) {
-  if (!a.href) return null;
+/** Where a meeting lives: Join while it is on or about to start, its meeting app once it ended, and the calendar entry. */
+export function MeetingLinks({ a, now, small = false }: { readonly a: Activity; readonly now: string | undefined; readonly small?: boolean }) {
+  const sm = small ? ' sm' : '';
+  const soon = !!now && Date.parse(a.at) - Date.parse(now) <= JOIN_EARLY_MIN * 60_000 && Date.parse(a.end ?? a.at) > Date.parse(now);
+  const out = { target: '_blank', rel: 'noreferrer' } as const;
+  // A call lives in its chat, which `href` names; a meeting's `href` is its calendar entry.
+  if (a.kind === 'call') return a.href ? <a className={`btn${sm}`} href={a.href} {...out}><Icon name="open" size={13} />Open in Teams</a> : null;
   return (
-    <a className={`btn${small ? ' sm' : ''}`} href={a.href} target="_blank" rel="noreferrer">
-      <Icon name="open" size={13} />
-      Open in Teams
-    </a>
+    <>
+      {a.join && soon ? <a className={`btn primary${sm}`} href={a.join} {...out}><Icon name="video" size={13} />Join {a.joins && a.joins !== 'link' ? APP[a.joins] : 'meeting'}</a> : null}
+      {a.join && !soon && a.joins && a.joins !== 'link' ? <a className={`btn${sm}`} href={a.join} {...out}><Icon name="open" size={13} />Open in {APP[a.joins]}</a> : null}
+      {a.href ? <a className={`btn${sm}`} href={a.href} {...out}><Icon name="calendar" size={13} />Open in Outlook</a> : null}
+    </>
   );
 }
 
-/** A ready transcript's acts, and the meeting in Teams. */
-export function TalkActs({ a, read, small = false }: { readonly a: Activity; readonly read: (a: Activity) => void; readonly small?: boolean }) {
+/** A ready transcript's acts, and where the meeting lives. */
+export function TalkActs({ a, read, now, small = false }: { readonly a: Activity; readonly read: (a: Activity) => void; readonly now: string | undefined; readonly small?: boolean }) {
   const ready = a.transcript === 'ready' && !!a.transcriptRef;
-  if (!ready && !a.href) return null;
+  if (!ready && !a.href && !a.join) return null;
   return (
     <span className="dd-acts">
       {ready ? (
@@ -160,7 +184,7 @@ export function TalkActs({ a, read, small = false }: { readonly a: Activity; rea
           <DownloadButton a={a} small={small} />
         </>
       ) : null}
-      <TeamsLink a={a} small={small} />
+      <MeetingLinks a={a} now={now} small={small} />
     </span>
   );
 }
@@ -230,7 +254,7 @@ export function Reader({ a, close }: { readonly a: Activity | undefined; readonl
             </div>
             <span className="dd-acts">
               <DownloadButton a={a} small />
-              <TeamsLink a={a} small />
+              <MeetingLinks a={a} now={undefined} small />
             </span>
             <button type="button" className="td-x" aria-label="Close" onClick={close}>
               <Icon name="close" size={14} />

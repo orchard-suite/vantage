@@ -21,7 +21,7 @@ const FIELD_WORDS: Readonly<Record<FieldName, string>> = {
 function valueWords(e: Effective, f: FieldName): string {
   switch (f) {
     case 'rulers':
-      return e.rulers ? e.rulers.join(', ') : 'The default: the record’s owner, else its decision makers, else the workspace owner';
+      return e.rulers ? e.rulers.join(', ') : 'The default: the record’s owner, else its decision makers, else the space owner';
     case 'needs':
       return String(e.needs);
     case 'separate':
@@ -68,7 +68,7 @@ export function authorityModel(v: AuthorityView): AuthorityModel {
   return {
     layer: `workspace:${v.slug}`,
     canEdit: v.canEdit,
-    ...(v.lockedBy ? { locked: `${v.layerNames[v.lockedBy] ?? v.lockedBy} locks its policy, so this workspace takes it as it is. Ask its steward or an admin to change it.` } : {}),
+    ...(v.lockedBy ? { locked: `${v.layerNames[v.lockedBy] ?? v.lockedBy} locks its policy, so this space takes it as it is. Ask its steward or an admin to change it.` } : {}),
     rulers: v.rulers,
     ...(v.lineRulers.join() !== v.rulers.join() ? { lineRulers: v.lineRulers } : {}),
     fields: effectiveLines(v.records, v.layerNames),

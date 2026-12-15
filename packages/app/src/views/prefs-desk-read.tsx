@@ -27,8 +27,8 @@ export function PersonaRow({ open, org, mine, onPick }: { readonly open: readonl
 export function DeskReadRow({ allowed, on, onFlip }: { readonly allowed: boolean; readonly on: boolean; readonly onFlip: (on: boolean) => void }) {
   if (!allowed) return null;
   return (
-    <Row label="Read my Desk each morning" small="Sprout reads the cards that wait on you once each morning and writes what it would pick on each, and why. It presses nothing. Each read counts in your model use.">
-      <Switch on={on} label="Read my Desk each morning" onFlip={onFlip} />
+    <Row label="Read my Inbox each morning" small="Sprout reads the cards that wait on you once each morning and writes what it would pick on each, and why. It presses nothing. Each read counts in your model use.">
+      <Switch on={on} label="Read my Inbox each morning" onFlip={onFlip} />
     </Row>
   );
 }

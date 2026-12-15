@@ -61,7 +61,7 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
     <nav className="st-nav" aria-label="Settings">
       <a className="st-back" href="/">
         <Icon name="left" size={14} />
-        Back to the Desk
+        Back to the Inbox
       </a>
       <div className="st-sg">Your account</div>
       {ACCOUNT_LINKS.map(([page, label, icon, href]) => (

@@ -57,9 +57,9 @@ export const BUDGET_ADVICE: Record<BudgetKind, { readonly what: string; readonly
     fixes: ['Send only fields that changed: a mirror that restates every field on every run writes an event each time.', 'Run the source less often, or split a large import across hours.', 'If the changes are real, give the source a budget of its own.'],
   },
   items: {
-    what: 'items a workspace holds',
-    why: 'Every item is listed, searched, counted, and folded from its events. Past its limit the workspace takes no new item until it holds fewer.',
-    fixes: ['Mirror only the projects people work in.', 'Archive or purge a workspace nobody reads.', 'Raise the budget if the workspace should hold this many.'],
+    what: 'items a space holds',
+    why: 'Every item is listed, searched, counted, and folded from its events. Past its limit the space takes no new item until it holds fewer.',
+    fixes: ['Mirror only the projects people work in.', 'Archive or purge a space nobody reads.', 'Raise the budget if the space should hold this many.'],
   },
 };
 
@@ -166,7 +166,7 @@ export class Budgets {
     const limit = budgetFor(set, 'items', space?.slug ?? '')?.limit;
     if (limit === undefined) return;
     const holds = space?.n ?? 0;
-    if (holds >= limit) throw overBudget(`This workspace holds ${count(holds)} items; its budget is ${count(limit)}. It takes no new item until it holds fewer, or an admin raises the budget in the Health room.`, null);
+    if (holds >= limit) throw overBudget(`This space holds ${count(holds)} items; its budget is ${count(limit)}. It takes no new item until it holds fewer, or an admin raises the budget in the Health room.`, null);
   }
 
   private usedThisHour(kind: 'calls' | 'changes', name: string): number {

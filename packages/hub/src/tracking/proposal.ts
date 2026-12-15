@@ -28,6 +28,8 @@ import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type Labe
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
+import { resolveSetup, type SetupResolved } from './setup-change.ts';
+import { ViewIdSchema } from '../prefs/board-views.ts';
 
 export function isProposal(def: KindDef): boolean {
   return rootOf(def) === 'proposal';
@@ -35,6 +37,8 @@ export function isProposal(def: KindDef): boolean {
 
 const Label = z.union([z.string(), z.number()]);
 const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()]);
+/** The longest kind document a proposal carries. */
+const KIND_YAML_MAX = 100_000;
 const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
 const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
@@ -49,6 +53,9 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('demote'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('split'), item: z.string(), into: z.array(PieceSchema).min(2).max(SPLIT_MAX), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('merge'), item: z.string(), into: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
+  // A space's setup, which only its leads change (VAN-3179): a kind's whole document, or one of a board's shared views.
+  z.object({ id: Id, do: z.literal('kind'), space: z.string().min(1), document: z.string().min(1).max(64), base: z.string().min(1).nullable(), yaml: z.string().min(1).max(KIND_YAML_MAX) }).strict(),
+  z.object({ id: Id, do: z.literal('board'), space: z.string().min(1), board: z.string().min(1), view: ViewIdSchema, set: z.record(z.string(), z.unknown()).optional(), remove: z.boolean().optional() }).strict(),
 ]);
 const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
@@ -88,6 +95,8 @@ export interface Resolved {
   readonly ground?: Ground;
   /** A promote, a demote, a split, or a merge, resolved (VAN-0007). */
   readonly reshape?: Plan;
+  /** A change of a space's setup, resolved (VAN-3179). */
+  readonly setup?: SetupResolved;
 }
 
 /** Whether a change closes the item it names: a drop, or a reshape that parks it. */
@@ -144,6 +153,10 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
       out.push({ change: c, kind });
       continue;
     }
+    if (c.do === 'kind' || c.do === 'board') {
+      out.push({ change: c, setup: await resolveSetup(ctx, p, c) });
+      continue;
+    }
     const target = await findItem(ctx, p, c.item).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err)));
     const def = target.kind.definition;
     if (c.do === 'label') checkLabels(def, { [c.label]: c.to });
@@ -197,6 +210,7 @@ const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} i
 /** One change as a line of the diff against the plan now. */
 export function changeLine(r: Resolved): string {
   const c = r.change;
+  if (c.do === 'kind' || c.do === 'board') return r.setup?.line ?? `${c.id}  ${c.space}: a change of its setup`;
   if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}`;
   const s = r.target!.item;
   const same = (a: LabelValue | null | undefined, b: LabelValue | null): string => (value(a) === value(b) ? ' (already so)' : '');

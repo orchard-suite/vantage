@@ -59,7 +59,7 @@ export async function patternNames(db: Db, workspaceId: string): Promise<string[
 
 /** Sets a workspace's patterns, each checked; an empty list turns the guard off. */
 export async function setPatterns(ctx: AppContext, p: Principal, workspace: { id: string; slug: string }, names: readonly string[]): Promise<string[]> {
-  if (names.length > MAX_PATTERNS) throw badRequest(`a workspace names at most ${MAX_PATTERNS} patterns`);
+  if (names.length > MAX_PATTERNS) throw badRequest(`a space names at most ${MAX_PATTERNS} patterns`);
   const kept = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   for (const n of kept) {
     if (n.length > MAX_LENGTH) throw badRequest(`a pattern is at most ${MAX_LENGTH} characters`);

@@ -185,9 +185,9 @@ nodes:
 ```
 
 The id works everywhere an icon does: on a node, on a local type, with
-`size: icon`. A workspace in the hub may also hold an icon pack every
+`size: icon`. A space in the hub may also hold an icon pack every
 document in it can name (the `vantage_workspace_icons` tool, through
-`vantage_tool`); a document's own `icons:` win over the workspace's, and
+`vantage_tool`); a document's own `icons:` win over the space's, and
 both over the shipped packs. On a machine with a disk, put an icon by its
 `file` path; with no disk, send its bytes as `data`.
 
@@ -494,23 +494,23 @@ In the Markdown:
 | `[[decision:SHOP-2001]]` or `[why](decision:SHOP-2001)` | cite a decision record; on a hub it links to the record |
 | `[[term:Cost Plus]]`, `[[term:cost-plus\|our price]]`, or `[our price](term:cost-plus)` | name a glossary term; on a hub it links the nearest definition, shown on hover (see Glossary) |
 | `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
-| `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
+| `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 
 ### Pages and decks across documents
 
-A page or a deck reaches every document of its own workspace, never
-another workspace. Put the other document's slug and `>` in front of any
+A page or a deck reaches every document of its own space, never
+another space. Put the other document's slug and `>` in front of any
 reference: `[[map>catalog]]`, `[the seam](view:map>seam)`,
 `[the box on it](view:map>seam/catalog)`, `[a rule](view:map>rules#R-0019)`,
 and `![The seam](view:map>seam)` to embed its picture. A reference with no
 `>` is the page's own document.
 
 - A link (`[words](view:...)`, never a box, a picture, or `beside`) may
-  name a document of another workspace as `workspace/document`:
+  name a document of another space as `workspace/document`:
   `[the runbook](view:ops/runbook>runbook)`. It opens only for someone
   who may open that document, so the save refuses one that names a
-  document of a restricted workspace, or one a restriction narrows.
+  document of a restricted space, or one a restriction narrows.
 - The save checks each one against the other document's head and refuses
   one that points at nothing, as it does inside a document. It refuses
   only the broken references the save adds: one that was already broken
@@ -546,13 +546,13 @@ VAN-3110). Its form is read from what it holds:
 | pages | one doc view: a page of a guide, a strategy, a runbook, a topic |
 | deck | deck views only: a talk |
 | roadmap | roadmap views: a perspective someone made |
-| kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) |
+| type | a `kind:` block that draws no view of its own: the type's setup (VAN-3068) |
 | style | a `style:` block |
 
 - A diagram's document holds its model and its pictures. It holds no
   page and no deck.
 - A page that explains a diagram is a pages document of its own, in the
-  same workspace. It names the diagram's boxes as `[[map>orders-api]]`
+  same space. It names the diagram's boxes as `[[map>orders-api]]`
   and keeps one of its pictures beside the prose with
   `beside: map>requests`. That page is the picture's Story: the reader
   switches between Picture and Story on the stage.
@@ -561,7 +561,7 @@ VAN-3110). Its form is read from what it holds:
   needs the same way.
 - One page, one document. A guide of ten pages is ten documents in one
   folder. Folders nest, and they are the only way to group pages: a
-  workspace's outline names the folder each document sits in. A page
+  space's outline names the folder each document sits in. A page
   links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
@@ -571,7 +571,7 @@ VAN-3110). Its form is read from what it holds:
 - A copy that stands alone (an HTML export, an embed, a publication)
   carries both sides: a page's copy holds the picture it walks, and a
   diagram's copy holds the pages that walk its pictures.
-- On a disk the folder is the workspace: `map>seam` reads
+- On a disk the folder is the space: `map>seam` reads
   `map.vantage.yaml` in the same folder, or in a folder `map`, as a
   checkout lays them out. A document the folder lacks is left for the
   hub to check.
@@ -581,7 +581,7 @@ VAN-3110). Its form is read from what it holds:
   with `POST /api/v1/admin/one-form`: a dry run by default, which lists
   each page and deck with the document it becomes; `{"dryRun": false}`
   moves them. The pieces sit in the diagram's folder; a diagram at the
-  root of a workspace that holds other documents takes a folder of its
+  root of a space that holds other documents takes a folder of its
   own name first. Each page keeps its view id, its comments, and its links:
   an old link to it opens the document that holds it now.
 - A document from before this rule that holds many pages, and nothing
@@ -591,15 +591,15 @@ VAN-3110). Its form is read from what it holds:
   inside that one. The document itself is gone, and its publications go
   with it; the dry run counts them. Its old address opens the folder,
   and an old link to one of its pages opens that page.
-- A person's own workspace (`~`) holds what is theirs alone: their
+- A person's own space (`~`) holds what is theirs alone: their
   journal, and their operating pages, each a document of its own: in the
   folder `Ops` (the pages with no folder, and `_system/`), in one folder
   per operating area (`projects`, `people`, `briefings`, `status`), and
   in one per private area of their own (`career`, `leadership`). The
   journal plugin's page path names the folder by its first part (see
   Journal).
-- Writing other people read never goes in a personal workspace. It goes to
-  the workspace its readers work in, merged into the document that already
+- Writing other people read never goes in a personal space. It goes to
+  the space its readers work in, merged into the document that already
   covers its subject; a new document only when none does.
 
 A reader never opens a container twice. A document with one view opens
@@ -703,13 +703,13 @@ Known so far: it covers benefits and payroll tax.
   written), and `Status`. `Status: not yet defined` marks a meaning that
   is not settled; the prose is then what is known.
 - **Its scope.** `glossary: true` or `owner` puts the terms at the
-  workspace's owner scope (the whole estate for a workspace with none),
-  `program` at the program the workspace serves, `workspace` at the
-  workspace alone. The organization's words go in a glossary of a
-  workspace the organization owns; a department's in one it owns.
-- **Reading up the tree.** From a workspace, a reader sees its own terms,
+  space's owner scope (the whole estate for a space with none),
+  `program` at the program the space serves, `workspace` at the
+  space alone. The organization's words go in a glossary of a
+  space the organization owns; a department's in one it owns.
+- **Reading up the tree.** From a space, a reader sees its own terms,
   its owner scope's and each scope above, its program's own, and the
-  estate's, each only where they may open the workspace that holds it.
+  estate's, each only where they may open the space that holds it.
   The same word may mean different things at different scopes: the
   nearest comes first, and the others are listed.
 - **The steward changes it.** A term that names a steward changes only by
@@ -720,7 +720,7 @@ Known so far: it covers benefits and payroll tax.
   `[[term:cost-plus|our price]]`, or `[our price](term:cost-plus)`, by its
   name, another name, or its id; case and punctuation do not matter. A
   box names its terms in `terms: [cost-plus]`, and its panel lists them.
-  On a hub each opens the nearest definition from the workspace the text
+  On a hub each opens the nearest definition from the space the text
   sits in, with the definition on hover. A link names a term by its
   words, so a term you rename keeps its old name under `Other names`
   while links still use it.
@@ -736,7 +736,7 @@ In a hub, before you write words the estate defines, look them up:
 
 | Call | Answers |
 |---|---|
-| `vantage_outline glossary/<workspace>` | every term that reaches the workspace, nearest scope first: its other names, scope, steward, and the page section that holds it |
+| `vantage_outline glossary/<workspace>` | every term that reaches the space, nearest scope first: its other names, scope, steward, and the page section that holds it |
 | `vantage_read glossary/<workspace>#<word>` | one word: the nearest definition, then every other scope's |
 | `vantage_find` with `in: glossary/<workspace>` | lines of the terms that reach it |
 | `vantage_outline glossary` | every term you may see, widest scope first |
@@ -879,7 +879,7 @@ rows:                      # rows held here keep the block static
 ````
 
 A deck view names its data sets under `data:`, each read from a source
-of the deck's own workspace (guide#drawn-from-a-source-observe), so
+of the deck's own space (guide#drawn-from-a-source-observe), so
 whoever may read the deck may read its rows:
 
 ```yaml
@@ -901,7 +901,7 @@ rows grow: keep a bound table under its `limit`.
 into a document: from an Orrery report, `report:<source>/<key>`, a cover,
 a slide a heading, and a slide a block, bound to the report's data sets;
 or from a status edition, `status/<scope>` or `status/<scope>@<n>`, its
-words and its facts by kind, each proof in the notes; or from the Goals
+words and its facts by type, each proof in the notes; or from the Goals
 place, `goals/<cut>` or `goals/<cut>#<year>`, one `picture` slide of the
 cut's goal tree as you see it today, the picture a file of the document.
 A deck is read by everyone who may open its document, so the goals
@@ -951,7 +951,7 @@ import; slides written for PowerPoint often hold more than a layout fits.
 
 A style is the look decks are drawn in: colors, a face, a logo, and the
 frame every slide carries. It is a document of its own with a `style:`
-block, and the authors of the workspace that holds it are its stewards.
+block, and the authors of the space that holds it are its stewards.
 An organization's designers keep its styles; nobody writes a look into a
 deck.
 
@@ -994,7 +994,7 @@ style:
 A deck names a style by its document's address, `style: brand/acme`, and
 draws in its newest edition; `brand/acme@3` pins one, so a deck already
 delivered never changes. A deck that names none takes the `style` its
-workspace's scope carries in its profile, the nearest one up the tree
+space's scope carries in its profile, the nearest one up the tree
 (guide#scopes-and-owners); `style: none` keeps the house look. A save
 refuses a style that does not exist or was never published
 (`style-unknown`).
@@ -1030,7 +1030,7 @@ canvas.
 ### Drawn from a source: observe
 
 A node with `observe:` is filled by the hub from a source (a connector of
-the document's own workspace) on every render, so a picture of a fleet
+the document's own space) on every render, so a picture of a fleet
 stays true without anyone writing its boxes. It names roles over the
 source's own types; nothing in it is vendor-specific.
 
@@ -1076,7 +1076,7 @@ view lists the gaps for every direction. It shows intent, not traffic.
 
 `relations` names the observed relations drawn as arrows between the
 boxes. An entry is a relation label or a tag the relation carries, or
-`{ label, color, only }`. A source tags an arrow by the kind of record it
+`{ label, color, only }`. A source tags an arrow by the type of record it
 came from: an Orrery edge blueprint (below) tags its arrows with the
 blueprint id, so `relations: [sw_connection]` draws them all, each labelled
 by what it is (`sql`, `storage`) and carrying the source's description,
@@ -1187,7 +1187,7 @@ In the hub viewer and the interactive HTML the box carries a small count on
 its top right corner, colored by the worst severity (critical, high,
 medium, low, info), and the side panel lists each item with its link,
 status, source, and age. An item whose last report is older than the
-workspace freshness threshold dims, like any observed value. The count
+space freshness threshold dims, like any observed value. The count
 moves nothing: layout is the same with or without it.
 
 Exported pictures (SVG, PNG, PDF, publications) leave the counts out, so a
@@ -1309,7 +1309,7 @@ every month beyond.
 
 ### Roadmap view
 
-A kind's items, live, for people (VAN-3036, VAN-3166). The view holds no
+A type's items, live, for people (VAN-3036, VAN-3166). The view holds no
 item: each time it is read, the hub answers the items the reader may see.
 On screen a roadmap is a page of its own, not a picture on the diagram
 canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
@@ -1317,11 +1317,11 @@ the look switch (Schedule, Ranked, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The same surface is
-three views of a roadmap kind's Work tab, Schedule, Ranked, and Timeline,
+three views of a roadmap type's Work tab, Schedule, Ranked, and Timeline,
 beside Focus, List, and Table, narrowed by the tab's filters; there the
 tab switches the look, and a person picks items for the tab's acts on
-many from any of the three. A work kind's Work tab has Ranked in place
-of a backlog: its own items in the program's one order, dragged to rank.
+many from any of the three. A work type's Work tab has Ranked in place
+of a backlog: its own items in the program's lineup, dragged to rank.
 The surface is also a space's or a person's Map. On Schedule and Ranked, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
@@ -1331,12 +1331,12 @@ rank, time, waits, when it likely ends, its parts, its proof, its
 forecast, and a link to its page. Its looks:
 
 - `schedule` (the default): each program's builder slots as lanes, from
-  its stream limit and the freeze (`cap` and `why` in steering). Free
+  its start limit and the freeze (`cap` and `why` in steering). Free
   slots count room to start work, never builders that finished: the
   limit less the builders at work, one held slot at the limit (it says
   why), or one slot where no limit holds. Each lane reads Order, Walk-in,
   or Free slot (VAN-3172): a builder at work runs an order, planned or a
-  walk-in, and its cards run in the program's one order from
+  walk-in, and its cards run in the program's lineup from
   now, each as wide as its likely time, with the lane's likely and late
   end after them. Left of now a strip shows what the lane shipped today,
   and what builders that finished shipped sits on its program's row. The
@@ -1354,10 +1354,10 @@ forecast, and a link to its page. Its looks:
   `*`, else 45 minutes likely and 90 late. A person who may steer the
   program drags: along a lane it writes the card's place, and its horizon
   when it lands among another horizon's cards; onto any other lane, an
-  order or a walk-in, it moves the goal to that lane's order; a card or a
+  order or a walk-in, it moves the item to that lane's order; a card or a
   line from the tray onto a free slot opens a new order that waits on it
   (a card leaves the order it was on), unless the limit holds the slot. A
-  card at work stays where it is. A hand-out needs no drag: a click on a free slot picks a
+  card at work stays where it is. An order needs no drag: a click on a free slot picks a
   line, and a line's Hand out sends it to the program's next free slot.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
@@ -1367,21 +1367,21 @@ forecast, and a link to its page. Its looks:
   on, how many it frees, and when it likely starts. Rails at the left join
   an item to what it waits on, red where it is ranked ahead of it.
 
-- `timeline`: one calendar of the outcomes. Each top item is a lane, with
+- `timeline`: one calendar of the initiatives. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
-  parts of its own, and a last lane for items under no outcome. A roadmap
-  with no outcome at all gets a lane per horizon instead. A lane's
+  parts of its own, and a last lane for items under no initiative. A roadmap
+  with no initiative at all gets a lane per horizon instead. A lane's
   head shows its name, parts done of total, and the day it lands. A done
   bar runs from when it began to when it finished. An open bar runs from
   when it began, or a little before its 50% forecast, to its 85% forecast,
   hatched where it is only planned; a red dot marks one that waits. The
   dates sit on top at a week, month, or quarter scale, with a line at
   today. Tapping a bar opens its item; tapping a lane opens its path.
-  The whole plan shows (VAN-3053). An outcome's own plan (its `start`
+  The whole plan shows (VAN-3053). An initiative's own plan (its `start`
   and `end`) is shaded behind its parts, and its forecast band hatched,
   so a part outside its window shows. Open work with no forecast stands
   where its plan puts it; work with no day at all waits under Not
-  dated, a menu in the bar below the lanes, and a person who writes the kind drags one onto a lane to
+  dated, a menu in the bar below the lanes, and a person who writes the type drags one onto a lane to
   set its plan, a week from the day it lands on. Every open milestone
   the items work toward draws its line, red when the 85% day of its path
   passes it. Each `waits-on` link between two bars is a line from the
@@ -1390,23 +1390,23 @@ forecast, and a link to its page. Its looks:
   the whole range, shaded by how much work stands in each week: press or
   drag on it to move, and its buttons zoom between the scales. An export
   draws the same, with the undated work named under the lanes.
-- `path`: one outcome as a line of stops, its parts in the order they
+- `path`: one initiative as a line of stops, its parts in the order they
   land: done ones first, then the open ones by their 85% day. The line is
   travelled up to the first stop not done, marked You are here, and ends
-  at the outcome with the day it lands. Parked parts are left out. On a
+  at the initiative with the day it lands. Parked parts are left out. On a
   phone it reads top to bottom.
-- `flow`: what waits on what, with no calendar. Each outcome is a lane,
-  with a last lane for work under no outcome, and each open item stands
+- `flow`: what waits on what, with no calendar. Each initiative is a lane,
+  with a last lane for work under no initiative, and each open item stands
   in a column after every item it waits on, across lanes too, so a chain
   of waits reads left to right. A card leads with the item's title, the
-  work, on up to two lines, with its key under it in the outcome's color,
+  work, on up to two lines, with its key under it in the initiative's color,
   marked `waits` when it waits. A line joins each wait. Finished work is
   counted in its lane's head, not drawn. The open item that waits on
   nothing and frees the most other work is marked Next to move. Undated
   work stands where its waits put it, so it suits a plan with few dates.
   A saved query that names `around:` opens on it.
 
-Every color is the outcome's own, so a part reads as its outcome's in
+Every color is the initiative's own, so a part reads as its initiative's in
 every look. A bar names its item by its `short` label, else its title cut to
 fit: give each roadmap item a short name of two or three words, at most
 about 24 characters ("Cache warmup", not "The shop answers from the
@@ -1418,14 +1418,14 @@ cache"). Fill it when you write the item.
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
     look: schedule    # where it opens: schedule (default), ranked, timeline, path, or flow
-    toward: PLAN-30   # with look: path, the outcome to follow; else the first one with parts
+    toward: PLAN-30   # with look: path, the initiative to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
 
 `look: lanes`, from before, opens on the schedule and warns
-(`roadmap-lanes`). A document that defines a kind and has no views gets
+(`roadmap-lanes`). A document that defines a type and has no views gets
 one roadmap view, `look: schedule`, so it never opens empty. An agent
-never reads the roadmap: read the kind as rows. An export draws a roadmap
+never reads the roadmap: read the type as rows. An export draws a roadmap
 view as an SVG or a PNG of the items its reader may see, and so does
 `vantage_render` of a saved document; a PDF, draw.io,
 or Visio file leaves it out, and so does a scheduled publication, which
@@ -1559,7 +1559,7 @@ What comes out:
   `left to right direction` sets `direction: right`.
 
 What does not come across is in the report, and the import never fails
-on it: other Mermaid and PlantUML kinds (class, state, gantt, pie, and
+on it: other Mermaid and PlantUML types (class, state, gantt, pie, and
 the rest) are skipped by name, styling lines (`classDef`, `style`,
 `skinparam`, `!include`) are counted, and lines the reader cannot parse
 are listed. A box with the same name and parent in two diagrams is one
@@ -1620,7 +1620,7 @@ docs:
 ```
 
 - A diagram holds no page (VAN-3110), so its contract counts the pages
-  of the other documents of its workspace. Every page that names one of
+  of the other documents of its space. Every page that names one of
   its boxes (`[[shop>orders-api]]`) counts toward `name-every-box`. The
   pages that walk its pictures (`beside: shop>requests`), and the ones
   `pages` asks for, are held to the other checks.
@@ -1638,7 +1638,7 @@ docs:
   and every section of prose has a tie, below).
 - `audience` and `rules` are for the writer: read them as the brief. No
   check reads them.
-- Find a document by its repository or its kind from anywhere:
+- Find a document by its repository or its type from anywhere:
   `vantage_find "repository: github.com/acme/shop"`, or
   `vantage_find "kind: standard"` for every standard.
 
@@ -1733,7 +1733,7 @@ watch: [src/, deploy/]    # the code the docs describe; its git connector reads 
 matched from the repository root (`packages/**/*.ts`, `*.md`); the git
 connector's `paths` takes the same list.
 
-The hub and workspace are the estate's: `~/.config/vantage/repos.yaml`
+The hub and space are the estate's: `~/.config/vantage/repos.yaml`
 maps a repository's key (its origin remote without scheme, user, port,
 or `.git`, in lower case) to them. The most specific match wins, and a
 `match` ending in `/*` is a prefix:
@@ -1766,6 +1766,223 @@ why, and when to undo it, citing a decision record where one exists. A
 conversation changes such a document only when it decides something, and
 then changes the smallest part that is now wrong, and adds the entry.
 
+## Vantage's words {#vantages-words}
+
+Vantage names each idea with one word, and each word names one idea
+(VAN-0013). These are the words a person reads on a page and hears from
+an agent, so use them when you write for a person and in your own prose.
+A name a file, a query, or a tool call types stays as it is, in code font:
+`In files` gives it beside its word. `On a page` gives the plain words a
+page uses for a hub term (VAN-0010). `Replaces` lists the words that
+retire; a check fails on one of them outside code font in the app, the
+hub's pages, and this guide.
+
+### Places
+
+#### Hub {#word-hub}
+
+One organization's Vantage: its spaces, people, agents, and settings.
+
+#### Space {#word-space}
+
+Where a team, a program, or a person keeps documents, records, and work.
+
+- **In files:** `workspace`
+- **Replaces:** workspace
+
+#### Today {#word-today}
+
+A person's home page: their day, the next thing to clear, and how their
+work and agents stand.
+
+#### Inbox {#word-inbox}
+
+Everything that waits on a person: a question, a review, an approval, a
+mention. An item "waits on nobody" when it is in no one's Inbox.
+
+- **Replaces:** Desk
+
+#### My work {#word-my-work}
+
+What a person owns, holds, or asked for, and what is coming.
+
+#### Programs {#word-programs}
+
+The page with every program's roadmap on one timeline.
+
+- **In files:** `/map`
+
+#### Agents {#word-agents}
+
+The page with every agent run: what each one did today and what stopped.
+
+- **In files:** `/floor`
+
+#### Library {#word-library}
+
+Every document, page, deck, and record a person may open.
+
+### The organization
+
+#### Organization, department, team {#word-organization}
+
+The levels of the organization's tree. A person and a program are places
+in it too. Agents and settings name any of them a scope; a page says
+which one it is, or an area (VAN-0010).
+
+- **In files:** `scope`
+
+#### Program {#word-program}
+
+A lasting area of work with an owner, a roadmap, and rules of its own. A
+program does not end.
+
+#### Project {#word-project}
+
+Something a person starts that has an end: a task list or a plan, made
+in one act from Create.
+
+### Plans and work
+
+#### Roadmap {#word-roadmap}
+
+A program's plan: its initiatives in the order they come, each in now,
+next, or later.
+
+#### Initiative {#word-initiative}
+
+A large piece of work with parts that ships as one, at the top of a
+roadmap. Each initiative builds one item at a time. Work under no
+initiative shares one line of its own. A drawing gives each initiative a
+row, its lane; a lane is never a thing that holds work.
+
+- **In files:** `roadmap-item`
+- **Replaces:** outcome, stream, workstream
+
+#### Item {#word-item}
+
+Anything tracked, with a key people say (`SW-12`): an initiative, a part,
+a task, a risk, a goal.
+
+#### Part {#word-part}
+
+An item under another item.
+
+#### Result {#word-result}
+
+What an item makes true when it is done. It is the item's opening line.
+
+- **Replaces:** outcome
+
+#### Work type {#word-work-type}
+
+What sort of item it is, with its steps and its fields. Every item has
+one. In prose about any item, say type.
+
+- **In files:** `kind`
+
+#### Task {#word-task}
+
+A thing a person does, with no plan and no proof behind it.
+
+#### Goal {#word-goal}
+
+A target with a measure, set for a period. Only that: the items an
+order starts are its items.
+
+#### Milestone {#word-milestone}
+
+A dated point that work gathers toward.
+
+#### Now, next, later {#word-now-next-later}
+
+When an initiative is planned to happen.
+
+- **In files:** `horizon`
+
+#### Backlog {#word-backlog}
+
+Approved work with no time set yet.
+
+#### Lineup {#word-lineup}
+
+The order of what is next: a program's, horizon first and then place,
+and a department's across its programs. Every reader that names a next
+item follows it.
+
+#### Paused {#word-paused}
+
+Started work nobody is on now. It keeps its progress, and the next person
+or run that takes it picks it up.
+
+- **In files:** `resting`
+- **Replaces:** at rest, resting
+
+#### Set aside {#word-set-aside}
+
+Taken out of its initiative's line by its owner, without finishing.
+
+### Agents
+
+#### Agent {#word-agent}
+
+Software that does work for a person, signed in as their agent.
+
+#### Run {#word-run}
+
+One working session of one agent, from its start to its end.
+
+- **On a page:** the agent's work (VAN-0010)
+
+#### Order {#word-order}
+
+What a person asked agents to do: the items to work, in the order given.
+The hub starts each in turn. A run's order is what it was asked to do.
+
+- **In files:** `handout`
+- **Replaces:** hand-out
+
+#### Job {#word-job}
+
+Work an agent does on its own, on a schedule or an event. An admin
+installs a job from an agent template; a person sets up a delegation job
+for their own agent, on their delegation.
+
+- **In files:** `installs`; a delegation job is `routines`
+- **Replaces:** routine
+
+#### Delegation {#word-delegation}
+
+A person's permission for agents to act in a place alone, with the acts
+they may take there.
+
+- **On a page:** what your agents may do alone (VAN-0010)
+
+#### Agent template {#word-agent-template}
+
+A sort of agent an organization can run, such as a reviewer or a
+builder.
+
+#### Chief of staff {#word-chief-of-staff}
+
+The conversation that keeps a person's roadmaps, hands out work, and
+says what is next.
+
+#### Builder {#word-builder}
+
+The run that builds one item.
+
+### Decisions
+
+#### Decision record {#word-decision-record}
+
+What was decided, why, and what it costs, kept in a registry.
+
+#### Standard {#word-standard}
+
+The rules every decision record of a place sets, read as one page.
+
+
 ## Working in a hub
 
 Everything the hub holds is text at an address. Five tools reach all of it.
@@ -1775,18 +1992,18 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `platform/shop` | a document: its YAML |
 | `platform/shop/pages/overview.md` | one of its pages |
 | `SHOP-2001` | a decision record |
-| `SHOP`, `platform` | a registry, a workspace: they have an outline and no text |
-| `~` | the person's own workspace |
-| `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
+| `SHOP`, `platform` | a registry, a space: they have an outline and no text |
+| `~` | the person's own space |
+| `scopes` | the organization's tree of owners, and each space's scope (guide#scopes-and-owners) |
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
-| `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, read live as them and kept nowhere. `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
-| `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted workspace waits for its purge (guide#hub-settings) |
-| `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
+| `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
+| `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
 
@@ -1796,7 +2013,7 @@ A part comes after `#`: a heading (`SHOP-2001#decision`,
 that opens with front matter (an item, a record) also reads `#card` (the
 front matter; `#header` too) and `#body` (the rest). A part that is not
 there is refused with the parts that are. An address with no text of its
-own (a workspace, a registry, a kind) reads as its outline.
+own (a space, a registry, a type) reads as its outline.
 
 A call with an argument the tool does not take is taken as the one call
 it meant, where only one fits: a word for the argument (`q` for `query`),
@@ -1805,39 +2022,39 @@ its singular or plural, or one entry of a list sent bare
 was taken as; send that shape next time. A call that could mean two is
 refused with the arguments the tool takes.
 
-A workspace's outline lists its documents as far as its size limit lets
+A space's outline lists its documents as far as its size limit lets
 it, then says how many it showed and the call for the next page:
 `vantage_outline platform#documents:61` lists them from the 61st on, in
 the same order. Page on until no `more:` line comes back to see every
-document. `vantage_validate` with a workspace (`platform`) checks every
+document. `vantage_validate` with a space (`platform`) checks every
 document in it at once, as a save would check it, and answers each one
 that fails with its errors: a broken link, a box that names nothing. A
-large workspace answers a part and names the call that checks on from
+large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
 
 Climb, and stop as soon as you can act:
 
 1. `vantage_outline` says what is at an address, as names and sizes. With
-   no address it lists the workspaces and registries.
+   no address it lists the spaces and registries.
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
    link. With no `in` it searches the whole hub: records come first, then
    tracked items, then documents and their pages, then your own personal
-   workspace's; other people's personal workspaces are left out (name one
-   in `in` to look there). Across the hub or a workspace, items are the
+   space's; other people's personal spaces are left out (name one
+   in `in` to look there). Across the hub or a space, items are the
    few the search index finds every word in, and the answer says how many
-   more hold them; a pattern across a workspace reads its first 60 items,
+   more hold them; a pattern across a space reads its first 60 items,
    and names the lists that hold the rest. A pattern across the hub, or a
-   workspace of more than 40 documents, looks in the records and documents
+   space of more than 40 documents, looks in the records and documents
    the index finds any of its words in (runs of three letters or more),
    and says so; a pattern with no such word needs a place in `in`. Words with a bar between them
    (`cart|basket`) that match nothing as words are read as the pattern
    they are, where `in` names a place. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
-   that reads more; it never answers loose lines. In a kind, words look
+   that reads more; it never answers loose lines. In a type, words look
    first among the items the search index finds them in, sixty at a time
    (`SW#page-2`); a pattern, or words the index does not find, look
-   through every item in the kind's order. It says which it looked
+   through every item in the type's order. It says which it looked
    through and the call for the rest, an address that opens as given
    (`shop/work/shop-work#page-2`). Words and patterns match in any case;
    a pattern may start with `(?i)`, and `matchCase: true` matches case.
@@ -1921,7 +2138,7 @@ way, with the topic that explains its rule.
 
 `vantage_write` takes whole texts. A document and its pages in one call
 are one version. Write to `~` for a new diagram in the person's own
-workspace, named after its title; never ask the person for a slug. Answer
+space, named after its title; never ask the person for a slug. Answer
 with the link the write gives, as `[Name](url)`.
 
 ### Many writers at once
@@ -1973,7 +2190,7 @@ links it for each reader.
 
 `vantage_render`, `vantage_export`, `vantage_explore`, and
 `vantage_validate` take `address` for a saved document; the hub reads its
-own copy, with its imports, pictures, and workspace icons, so an explored
+own copy, with its imports, pictures, and space icons, so an explored
 layout is the one a render draws. A saved document draws in every format,
 theme, and title block a file does: png, svg, pdf, drawio, and vsdx for
 one view, html, pdf, drawio, and vsdx for the whole document. Send `text`
@@ -1982,7 +2199,7 @@ only for YAML that is saved nowhere.
 ### On a machine with a disk
 
 Work on files. `vantage_checkout` writes a document, a registry, a record,
-or a workspace into a folder: each document in `workspace/document/` with
+or a space into a folder: each document in `workspace/document/` with
 its YAML, pages, and pictures, and each record in `decisions/REGISTRY/`.
 A scope's standard, `standard/<scope>`, is one read-only file in
 `standard/`, stamped with the version it holds and when it was fetched.
@@ -1995,7 +2212,7 @@ lines, both are written into the file between `<<<<<<<` and `>>>>>>>`: fix
 the file and sync again.
 
 Wherever a tool takes content, give its path: `file` on a write, a path
-for each asset, a workspace icon's `file`, `dir` for a folder of records to
+for each asset, a space icon's `file`, `dir` for a folder of records to
 import. With `out`, a render, an export, or an explore writes its file to
 that path and answers the notes, a saved document's too; open the picture
 when the question is how the diagram looks.
@@ -2006,25 +2223,25 @@ when the question is how the diagram looks.
 says how to call one, and calls it:
 `{ tool: vantage_history, arguments: { address: platform/shop } }`.
 
-To delete a diagram, `vantage_delete` takes the workspace and the
+To delete a diagram, `vantage_delete` takes the space and the
 document. It cannot be undone, so use it only when the person asks to
 delete that diagram by name; to start over, write a new version instead.
-The workspace's rule may refuse: by default only the person who made the
-diagram, the workspace owner, and Platform admins may delete it.
+The space's rule may refuse: by default only the person who made the
+diagram, the space owner, and Platform admins may delete it.
 
-A program keeps its diagrams, decisions, roadmap, and work in a workspace
+A program keeps its diagrams, decisions, roadmap, and work in a space
 of its own; what several programs share goes in their platform's
-workspace. `vantage_workspaces` lists the workspaces you may open and
-makes a team workspace you author. `vantage_move` takes a document or a
-registry prefix and the workspace it goes to (`to`). A document can also
-take a new slug (`slug`), with or without a new workspace; a slug alone
+space. `vantage_workspaces` lists the spaces you may open and
+makes a team space you author. `vantage_move` takes a document or a
+registry prefix and the space it goes to (`to`). A document can also
+take a new slug (`slug`), with or without a new space; a slug alone
 renames it in place. The slug follows the rule a new document's does, and
 a slug another document holds there is refused. A document keeps its id,
-history, and every link to its boxes; when it defines a kind, the kind and
+history, and every link to its boxes; when it defines a type, the type and
 its items go with it; its old address sends people and tools to the new
 one. With `passage`, the exact words of one passage of a journal day
 (`<workspace>/journal/<day>`), it moves that passage into the same day
-of the workspace `to` names; the passage must be on the page once. A
+of the space `to` names; the passage must be on the page once. A
 registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
@@ -2043,18 +2260,18 @@ an outline ends with it and with what links to the thing.
 A plan also files documents into folders and moves folders, which
 changes no address and rewrites no link (VAN-3045). A folder is named by
 its names from the top, split by `/` (`NetSuite / Knowledge`); an empty
-path is the top of the workspace. A folder's name holds no `/`.
+path is the top of the space. A folder's name holds no `/`.
 
 - File a document: its step names the document and `folder`, the folder
   it goes in, made when missing. With `to`, it is a folder of that
-  workspace; a document that changes workspace with no `folder` lands
+  space; a document that changes space with no `folder` lands
   at the top. A diagram, a page, a deck, and a document that defines a
-  kind all file the same way.
-- Rename or move a folder: the step names the workspace as `thing`, the
+  type all file the same way.
+- Rename or move a folder: the step names the space as `thing`, the
   folder as `from` (its path, or `x/<id>`), and its new path as
   `folder`, its own name last. What it holds goes with it. A folder
   cannot go inside itself, and a name taken beside it is refused.
-- Make an empty folder: the workspace as `thing` and its path as
+- Make an empty folder: the space as `thing` and its path as
   `folder`. Drop one: `from` and `drop: true`; it must hold nothing as
   the plan leaves it.
 
@@ -2083,12 +2300,12 @@ by `?view=` opens the other document at that view. Call it the same way
 for a split already done by hand: it only records the links then. A split
 needs author in both documents.
 
-A move or a split leaves a trail. A document moved to another workspace
+A move or a split leaves a trail. A document moved to another space
 takes its links with it: each page that named it as `document>view` now
 names `workspace/document>view`, and its own links to its old neighbours
-name their workspace. The answer lists each document it rewrote, and each
+name their space. The answer lists each document it rewrote, and each
 reference it could not: a box, a picture, or a `beside` cannot cross a
-workspace, so fix those by hand. A deleted document's address answers
+space, so fix those by hand. A deleted document's address answers
 410 with where its views went (`details.went`), when a split recorded
 them.
 
@@ -2137,8 +2354,8 @@ the slug `dashboards`.
 
 ## Journal
 
-A personal workspace keeps a journal: one Markdown page a day, addressed
-by its date. A team workspace keeps one only when its owner turns it on in
+A personal space keeps a journal: one Markdown page a day, addressed
+by its date. A team space keeps one only when its owner turns it on in
 Settings, and nobody writes a team journal yet; it only reads.
 
 - `vantage_outline ~/journal` lists the days written, newest first, with
@@ -2159,9 +2376,9 @@ Settings, and nobody writes a team journal yet; it only reads.
 - `vantage_patch` changes part of a day by old and new, inside a heading or
   a run of lines (`~/journal/2026-12-01#L1500-1520`), so a long day never
   travels whole.
-- Only the workspace's owner writes a personal journal: the person, or
+- Only the space's owner writes a personal journal: the person, or
   an agent acting for them in a session they started. A background run
-  (a standing delegation's or a routine's) says so by setting
+  (a standing delegation's or a delegation job's) says so by setting
   `VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` in the
   bridge's environment, and is refused unless the owner turned on
   background writers in the space's settings. An automation
@@ -2169,26 +2386,26 @@ Settings, and nobody writes a team journal yet; it only reads.
 - Every write is a version of that day alone, with who wrote it and
   through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
   them, and `#version:<id>` reads one. A person compares versions and
-  rolls back to any one on the workspace's Journal tab; a rollback is a new
+  rolls back to any one on the space's Journal tab; a rollback is a new
   version, so nothing is lost.
 - A person's follow-ups are items and their own decisions are records,
   never pages (VAN-3116): file a follow-up to their space's Follow-ups
-  kind (guide#follow-ups), and write a decision about themselves (how
+  type (guide#follow-ups), and write a decision about themselves (how
   their own agents behave, their own projects) as a record in their own
-  workspace's registry. When the person writes records in more than one
+  space's registry. When the person writes records in more than one
   scope and the decision could be theirs or a program's, ask which
   before you write; never write it to a program unless it is plainly
   that program's.
 - The journal's other pages (projects, people, and any area of a
   person's own) are each a document of its own, in a
   folder (VAN-3110). The journal plugin names a page by a path. The
-  path's first folder names a top folder of the workspace, and the rest
+  path's first folder names a top folder of the space, and the rest
   is the page's file in its document: `projects/alpha.md` is the
   document in the folder `projects` whose page is `pages/alpha.md`, and
   `career/goals/2027.md` is the one in `career` whose page is
   `pages/goals/2027.md`. A page with no folder, and `_system/`, live in
   the folder `Ops`. `write_page` makes a new page's document and the
-  folders its path names; the workspace's outline lists each with its
+  folders its path names; the space's outline lists each with its
   address and its folder. A new page's document takes one slug: its
   whole path with `.md` dropped and each `/` a dash (`projects/plan.md`
   is `projects-plan`, `follow-ups.md` is `follow-ups`), then `-2`, `-3`
@@ -2203,7 +2420,7 @@ Settings, and nobody writes a team journal yet; it only reads.
   the hub's move splits it. A path inside `journal/` is refused; a day
   is written at `~/journal/<date>`.
 - The hub's own door also serves the journal plugin's six tools, with
-  its names, arguments, and words, against your personal workspace. A
+  its names, arguments, and words, against your personal space. A
   client connected at `/mcp?tools=journal` sees them listed beside the
   core; any client may call them by name:
   `estate`, `read_journal` (with `from` and `to` for a range of days, a
@@ -2259,8 +2476,8 @@ take it off.
 
 Architecture decision records live in a hub beside the diagrams of the
 systems they decide about. A registry is a numbered set of records held by
-a workspace: an organization keeps one for decisions that apply across
-programs, and each program keeps one in the workspace its diagrams live
+a space: an organization keeps one for decisions that apply across
+programs, and each program keeps one in the space its diagrams live
 in. A registry's prefix (`ORG`, `SHOP`) never changes and is unique in the
 organization.
 
@@ -2367,7 +2584,7 @@ names the link changes it.
   next number and marks the old one Superseded by it. The old record keeps
   its body. A proposed successor marks nothing until it is accepted: the
   old record stands until then, and stays as it was if it is declined.
-- A record belongs to the scope of its registry's workspace, and its
+- A record belongs to the scope of its registry's space, and its
   `owner` is that scope's authority: a new record that names no owner
   takes the scope's steward (or the steward of the scope a steward
   names). `authors` defaults to you. Write `owner:` only when the
@@ -2375,8 +2592,8 @@ names the link changes it.
 - Who rules a record is its ruling policy (see Ruling policies below).
   With none, a proposed record with an owner waits on its owner alone,
   also before they have signed in; the owner may open it even where they
-  cannot open its workspace. One with no owner waits on the people named
-  in `deciders` who are on the hub (else its workspace's owner). It shows
+  cannot open its space. One with no owner waits on the people named
+  in `deciders` who are on the hub (else its space's owner). It shows
   in their `@me` under Waits on you, with its link, and its text carries
   a read-only `waits_on:` naming its rulers, how many must accept, and
   who approved. A ruler accepts it or declines it with a note, on its page
@@ -2519,12 +2736,12 @@ It puts that pick on the record for its rulers (VAN-3158):
   the pick, at most 4000 characters. Over REST: `POST
   /api/v1/decisions/<ref>/suggest` with `ruling` (accept or decline) and
   `note`.
-- Anyone who may author the record's workspace may suggest. It changes
+- Anyone who may author the record's space may suggest. It changes
   nothing on the record, so any ruling policy allows it.
 - It works only while the record waits on a ruling: a proposal, a
   revision, or a move. A new revision drops it, a ruling ends it, and a
   newer suggestion replaces it.
-- The ruler's Desk card leads with the picked act, its note filled in,
+- The ruler's Inbox card leads with the picked act, its note filled in,
   and one press sends it. The record's page and its list row do the
   same. Its text shows it under `waits_on:` as `suggested:`.
 - Tell your person what you suggested, each record as its link. Never
@@ -2537,7 +2754,7 @@ Two records that say things that cannot both hold are a conflict
 no meaning. Agents judge.
 
 **Name what a record changes.** A registry's spine is the document
-`spine` in its workspace. Its pages name the building blocks and seams:
+`spine` in its space. Its pages name the building blocks and seams:
 each bullet that starts with a bold name (`- **Agents first.** ...`) and
 each table row is a seam, and the records it cites sit on it. A new
 record, or a change to what a record decides, touches the seams that cite
@@ -2566,12 +2783,12 @@ one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
 the insight ends by itself once the record no longer says it), or keep
 it as is when the mention is history (move it to `dismissed` with a
 note; it is not raised again until what the record says changes). A
-person has the same two acts on the Desk and on the card's own
-page, where the Desk shows a workspace's cards as one row that opens
+person has the same two acts in the Inbox and on the card's own
+page, where the Inbox shows a space's cards as one row that opens
 them one by one.
 
 **Sweep a registry as a fold.** `vantage_outline <PREFIX>#sweep` says how
-many pages the hand-out holds, the open conflicts, and the pairs ruled not
+many pages the order holds, the open conflicts, and the pairs ruled not
 a conflict, which are never raised again. `vantage_read <PREFIX>#sweep`
 hands every accepted record, oldest first, each with its Decision (up to
 what it means for the code) and the records it amends, is amended by,
@@ -2691,16 +2908,16 @@ deputies:
   - {for: ana@example.com, deputy: ben@example.com, until: 2026-12-31}
 ```
 
-- A record reads its registry's workspace, that workspace's owner scope
-  and each scope above, the layer for the kind of its own scope, then
+- A record reads its registry's space, that space's owner scope
+  and each scope above, the layer for the type of its own scope, then
   `estate`. The nearest layer that sets a field wins, field by field. A
   `locked` layer holds for everything under it, and a write to a layer
   under it is refused. Where no layer names `rulers`, the default chain
   holds: the record's owner, else its decision makers, else the
-  workspace's owner, else the admins.
+  space's owner, else the admins.
 - `rulers`: `person:<address>`, `team:<name>` (its members, read when they
-  rule; a team may be an identity group), `steward` (of the workspace's
-  owner scope), `owner` (the workspace's), `record-owner`, and `deciders`.
+  rule; a team may be an identity group), `steward` (of the space's
+  owner scope), `owner` (the space's), `record-owner`, and `deciders`.
   A name the hub does not know is refused.
 - `needs`: how many different rulers accept the same revision. Each accept
   is an approval until enough have; an edit to the proposal starts the
@@ -2717,31 +2934,31 @@ deputies:
 - `deputies`: a ruler names someone who rules in their place until a day;
   the history says it was for them. Each person names their own, an admin
   anyone's; an agent never does.
-- An admin sets any layer; a scope's steward that scope; a workspace's
-  owner that workspace. An agent in a session writes what its person may;
+- An admin sets any layer; a scope's steward that scope; a space's
+  owner that space. An agent in a session writes what its person may;
   a background run under a standing delegation changes no policy. Every save
   answers who gains and who loses the right to rule, one line per
-  workspace, and `PUT /api/v1/policies` with `dryRun: true` answers that
+  space, and `PUT /api/v1/policies` with `dryRun: true` answers that
   and saves nothing. Each change keeps an audit entry with what it was
   before.
 - `governance` (admins) is the same picture for reading: who rules each
-  workspace's records now, every layer and its lock, proposals waiting
+  space's records now, every layer and its lock, proposals waiting
   oldest first, recent changes, and findings: rulers who resolve to
   nobody, a team with no members, a disabled ruler or deputy, agents that
   rule, one ruler who may accept their own proposals, a proposal waiting
   past its time. Outline it, then read the section you need.
 
-## Kinds and items
+## Types and items {#kinds-and-items}
 
 A hub tracks work as items. An item has a key people say (`SW-12`): its
 space's code and a number (guide#keys-a-spaces-code). It has a
-kind, a state, who asked for it, one owner who answers for it, who holds
+type, a state, who asked for it, one owner who answers for it, who holds
 it, the scope it serves, a few labels, notes, files, links, and a
 history. The system that keeps the work's content keeps the
 content; the hub keeps where the work stands and who has it. An item the
 hub keeps itself also has a Markdown body.
 
-A kind is a document with a `kind` block. Saving it makes the kind:
+A type is a document with a `kind` block. Saving it makes the type:
 
 ```yaml
 title: Shop work
@@ -2760,39 +2977,39 @@ views: []
 - A label is `text`, `number`, `money`, `date`, or `choice`. A number
   may name a `min` and a `max`, and a value outside them is refused. Labels are
   flat values the hub shows, sorts, and filters; a nested value or a
-  document is never a label. A kind's labels and roles add to its base's;
+  document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`agentic-work`, `people-work`, `work-item`,
+- `base` is a type the hub ships (`agentic-work`, `people-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
-  `insight`), or another kind's address (`shop/shop-work`) in any
-  workspace you can read.
-  Build a program's work kind on `agentic-work`, the workflow for
+  `insight`), or another type's address (`shop/shop-work`) in any
+  space you can read.
+  Build a program's work type on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
   `due`, `size`, and `priority`, and adds `horizon`. Build work people do
   by hand on `people-work`, a tracker's workflow (VAN-3154,
-  guide#the-base-for-peoples-work). `work-item` stays for the kinds
+  guide#the-base-for-peoples-work). `work-item` stays for the types
   already on it. Its review (`approve`, In review to Done) is the check
   step, so the space's check level says who passes it, as on
   `agentic-work` (VAN-3152): at `proof` the hub passes it once every line
   is ticked and a release carries every commit that names the item.
-  An estate keeps one kind for many teams this way, and each team adds
+  An estate keeps one type for many teams this way, and each team adds
   what it needs: `base: shop/shop-work` takes its labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
-  ends at a shipped kind; a loop, or a chain that ends at a kind built on
+  ends at a shipped type; a loop, or a chain that ends at a type built on
   nothing, is refused.
-- A change to a base reaches every kind built on it when it is saved. A
-  change that drops a state an item of one of those kinds is in, or a
-  label one of their moves needs, is refused, naming the kinds and the
-  items it would strand. A base keeps its kind block while a kind builds
+- A change to a base reaches every type built on it when it is saved. A
+  change that drops a state an item of one of those types is in, or a
+  label one of their moves needs, is refused, naming the types and the
+  items it would strand. A base keeps its type block while a type builds
   on it.
-- Every kind has two days the hub reads (VAN-3140), whether or not its
+- Every type has two days the hub reads (VAN-3140), whether or not its
   file names them: `start`, the day work on it may begin, and `due`, the
   day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
   `{"item": "SW-12", "labels": {"start": "2026-12-10", "due":
   "2026-12-12"}}`, or `null` to clear one. A due day before the start day
   is refused. Before its start day an open item that nobody started
   waits on the date: it reads `SW#blocked`, no queue offers it, and it
-  is on nobody's Desk; its card's turn says `the day it starts`. At the
+  is in nobody's Inbox; its card's turn says `the day it starts`. At the
   start of that day, in the hub's time zone, the wait closes by itself
   and the item is `SW#freed`. Its owner or holder may start it or finish
   it early; that clears the wait, and the day stays in its history. The
@@ -2818,21 +3035,21 @@ views: []
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
   to `due`, and each is sent once per item and date. A person picks the
-  kinds they hear in their Notifications settings. A notice a job's run
+  types they hear in their Notifications settings. A notice a job's run
   causes reaches the inbox only, unless its person picked email for
   `job` (VAN-6006, `guide#jobs`).
-- A kind with items keeps every state an item is in. It lives in its
-  document's workspace, and moves with it (`vantage_move`); its items
+- A type with items keeps every state an item is in. It lives in its
+  document's space, and moves with it (`vantage_move`); its items
   then take the new space's code and numbers, and their old keys still
   find them.
 - An older file's `prefix:` is left out of a new one. The code it names
-  stays a name for the kind, and a team space with no code yet takes it
+  stays a name for the type, and a team space with no code yet takes it
   as its own.
-- Deleting a kind's document (`vantage_delete`) drops the kind with it.
-  While the kind has items, or another kind builds on it, the delete is
+- Deleting a type's document (`vantage_delete`) drops the type with it.
+  While the type has items, or another type builds on it, the delete is
   refused: items and their history are never deleted (VAN-3006).
-- A kind in use moves onto another lifecycle in one save, with a state
-  map: `kind.restate: { open: triage, doing: building, review:
+- A type in use moves onto another lifecycle in one save, with a state
+  map: `type.restate: { open: triage, doing: building, review:
   verifying, dropped: declined }`. Each item in a
   state the new lifecycle no longer draws takes its mapped state, by one
   `restated` event, so its history keeps everything before. The map
@@ -2840,40 +3057,40 @@ views: []
   an item left with no state in the map refuses the save. An item a
   question parked in a state goes back to the state it was asked in,
   when the lifecycle still draws it (else to the mapped one), with its
-  question open there (VAN-3137). A kind that
+  question open there (VAN-3137). A type that
   follows its base's lifecycle moves with its base's map. Leave the map
   in the file; it is the record of what moved.
-- A save that changes a kind's moves works its open items out again
-  under the moves it draws now, once the save commits: a kind that
+- A save that changes a type's moves works its open items out again
+  under the moves it draws now, once the save commits: a type that
   gains `work stops` sends an item nobody is on to rest at once
   (VAN-3164).
-- A save that takes a label off a kind, by itself or by moving onto
-  another base, names where its items' values go: `kind.relabel: {
-  horizon: drop, promised: due }`. Each label the kind no longer has goes
+- A save that takes a label off a type, by itself or by moving onto
+  another base, names where its items' values go: `type.relabel: {
+  horizon: drop, promised: due }`. Each label the type no longer has goes
   to a label it has, which takes the value when the item has none there,
   or to `drop`, which takes it off. Each item that held one changes by one
   `relabeled` event. A label items hold that the map leaves out, or a
   value its new label refuses, refuses the save and names the items. A
-  kind built on another moves with its base's map unless it names its
-  own. A kind whose items already hold a label it lacks clears them the
+  type built on another moves with its base's map unless it names its
+  own. A type whose items already hold a label it lacks clears them the
   same way, with its next save.
 
 ### Keys: a space's code
 
 A space holds one key code and one counter for all its work (VAN-3144),
 as a Jira project or a Linear team does. Every item filed there takes the
-code and the next number, whatever its kind: a bug, a task, and a roadmap
-item in the space `shop` are `SHOP-1`, `SHOP-2`, `SHOP-3`. A kind has no
+code and the next number, whatever its type: a bug, a task, and a roadmap
+item in the space `shop` are `SHOP-1`, `SHOP-2`, `SHOP-3`. A type has no
 prefix of its own. It is a field of the item, and the item's key never
 says it.
 
-- A kind is named by its address, its space's slug and its document's
+- A type is named by its address, its space's slug and its document's
   (`shop/bugs`). Its list, as an agent reads and writes it, is
   `shop/work/bugs`; `~/work/bugs` is your own space's. A code that was
-  once a kind's prefix (`SW`) still names that kind.
+  once a type's prefix (`SW`) still names that type.
 - The code itself names no place: `vantage_outline SHOP` and a find
-  `in: SHOP` are refused with the space's kinds. Read one kind by its
-  list, or every kind of the space with a query
+  `in: SHOP` are refused with the space's types. Read one type by its
+  list, or every type of the space with a query
   (`vantage_outline "?workspace: shop state: open"`).
 - A new space grows its code from its name: the first letters of one
   word (`Depot` is `DEPO`), or the initials of several (`Systems
@@ -2909,17 +3126,17 @@ says it.
   `key:`, a link in text, a commit, and a search for the key it has now,
   which also finds text that names an older one. Nothing that named it
   breaks, so never rewrite old keys in text.
-- An item becomes another kind of its space with the `kind` action, and
+- An item becomes another type of its space with the `kind` action, and
   keeps its key: `{"item": "SHOP-12", "kind": "shop/work/plans"}`. It
   stands in the state of the same name, or else the first of the same
-  class, and one `rekinded` event says so. Send the kind alone in its
-  change. The hub refuses a kind of another space, a mirrored tracker's
-  kind, an app's kind, and a kind its parent takes no part of or that
-  takes no part of its children's kinds.
+  class, and one `rekinded` event says so. Send the type alone in its
+  change. The hub refuses a type of another space, a mirrored tracker's
+  type, an app's type, and a type its parent takes no part of or that
+  takes no part of its children's types.
 
-### Lifecycle: how a kind of item moves
+### Lifecycle: how a type of item moves {#lifecycle-how-a-kind-of-item-moves}
 
-A lifecycle is a view of kind `lifecycle` in the kind's file, named by
+A lifecycle is a view of type `lifecycle` in the type's file, named by
 `kind.lifecycle`. States are boxes and moves are arrows. The hub refuses
 every move the picture does not draw, so the picture of the process is
 the process.
@@ -2943,34 +3160,34 @@ views:
 ```
 
 - Every state is one of four classes: `not-started`, `in-progress`,
-  `done`, `parked`. A list or a report reads any kind by them.
+  `done`, `parked`. A list or a report reads any type by them.
 - `rest: true` marks the one `in-progress` state where started work
   nobody is on waits (VAN-3164); a proof move into it fires when the
-  item's holder lets go. `start_limit: 1` on a kind caps how many items
-  each stream starts at a time (VAN-3165). `now_limit: 4` caps the top
-  level outcomes a program holds in `now` (VAN-3164); `0` turns it off.
+  item's holder lets go. `start_limit: 1` on a type caps how many items
+  each initiative starts at a time (VAN-3165). `now_limit: 4` caps the top
+  level initiatives a program holds in `now` (VAN-3164); `0` turns it off.
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
   it, every board that shows the state marks it, counting every item of
-  the kind whatever a board narrows to; a person's move still lands. The
+  the type whatever a board narrows to; a person's move still lands. The
   agent queue gives out no not-started item whose every move into work
   leads into a full state, and says how many wait for that.
-- `who` names `author` (anyone who writes the workspace, the default),
+- `who` names `author` (anyone who writes the space, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), `job` (the agent of a job installed in the item's space; a
-  person never holds it), or a role the kind declares.
+  person never holds it), or a role the type declares.
 - `job: triage` on a move or a state ties it to a triage agent
   installed in the space (VAN-3134). Such a move is offered only where
   one is installed and on; elsewhere it is not shown and the hub
   refuses it. An item in a state marked `job: triage` waits on that
   agent and on no person.
 - `step: plan` or `step: check` marks a move as a step whose doer the
-  space sets (VAN-3135), read with triage as one kind of setting (see
+  space sets (VAN-3135), read with triage as one type of setting (see
   guide#who-does-each-step). The move's own `who` names whose work it
   is; the level decides who makes it.
   While nobody holds or claims an item, its owner stands in for the
   holder (VAN-3117): a `holder` move is open to them, and to an agent
   acting for them in their session. A move into done made that way
-  needs a note that says why the work is done, so the Desk's "It
+  needs a note that says why the work is done, so the Inbox's "It
   shipped. Is it done?" card closes it with the owner's reason.
   Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
@@ -2983,7 +3200,7 @@ views:
   that fits stands on it, or it was asked from inside the team and none
   stands against it), or `cited` (the alignment that stands goes
   against a quoted line). The hub adds `aligned` itself to every move
-  that accepts an ask or approves a plan, in any kind (VAN-3148,
+  that accepts an ask or approves a plan, in any type (VAN-3148,
   guide#alignment); a lifecycle need not name it. Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
@@ -2992,7 +3209,7 @@ views:
   on their own submission and their agents' too, and an agent in a
   session its person started makes it for them: what the person told it
   in the conversation is the approval. A move that says
-  `self_approve: false`, or a workspace whose settings say
+  `self_approve: false`, or a space whose settings say
   `approvals.self_approve: false`, turns that off: then nobody approves
   their own submission (the report-done move into the state, or before
   one, the request), the agent that asked never approves, and the person
@@ -3007,20 +3224,20 @@ views:
   items it shipped. An item's own commits never make it stale.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused. `people: { by: [talk, prototype] }` does so only where the
-  item's label `by` holds one of those values; the label is the kind's,
+  item's label `by` holds one of those values; the label is the type's,
   and the values its choices.
 - `independent: true`: a review by someone other than the worker. No
   agent makes it on work that it or its person's agents held or claimed
   before the item reached the state the move leaves. The person makes it
   on their own work and their agents' unless the move says
-  `self_approve: false` or the workspace turns self approval off
+  `self_approve: false` or the space turns self approval off
   (VAN-2031). A checker who holds or claims it there is not refused.
   The shipped work item's `approve` says it, and is the owner's or an
   author's.
 
 - Two moves never join the same two states; a move is named by where it
   goes.
-- `binding: true` on a lifecycle binds the kinds built on it. One that
+- `binding: true` on a lifecycle binds the types built on it. One that
   draws its own lifecycle may leave out a state marked `optional: true`,
   rename a state's text, narrow `who`, and add states and moves. It keeps
   every other state with its class, every move of the base with its
@@ -3028,15 +3245,15 @@ views:
   state the base enters only through a gate carries that gate. A move out
   of a state only proof moves on is a proof move. Leaving out an optional
   state draws a proof move from each state before it to each after it.
-  The save of a kind that drops a gate is refused, naming what it dropped.
+  The save of a type that drops a gate is refused, naming what it dropped.
 - `free: true` on a lifecycle lets any card go anywhere (VAN-3154): every
   state reaches every other, for anyone who writes the space, with no
   note. A move it draws by name keeps its own rule. A state a check move
   (`step: check`) leaves shows only where the space has an agent or a
   person check: at proof no move goes there, and at agent or person only
-  the check reaches the state it leads to. A kind's outline says `any
+  the check reaches the state it leads to. A type's outline says `any
   other state to any other` in place of every free move.
-- A kind's first state is its inbox when it is not started and leads on
+- A type's first state is its inbox when it is not started and leads on
   to another state not started. A move out of it, short of starting the
   work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
   states sit last.
@@ -3045,7 +3262,7 @@ views:
 
 #### The base for agentic work
 
-`agentic-work` (VAN-3071) is the lifecycle a program's work kind builds
+`agentic-work` (VAN-3071) is the lifecycle a program's work type builds
 on:
 
 | State | Class | Who moves it on |
@@ -3089,7 +3306,7 @@ its proof:
   run under a standing delegation that covers it. A job never approves
   it. Where neither can, the item's next turn says so: its owner, or
   their agent in a session they start.
-- A person judges after it ships: the Desk shows what shipped lately,
+- A person judges after it ships: the Inbox shows what shipped lately,
   each line with its evidence.
 - The two moves ask two things (VAN-3151, guide#alignment). Accepting
   out of `triage` says the problem is the program's and worth solving;
@@ -3109,34 +3326,34 @@ its proof:
 - A step whose work is a person's names its Sprout button on its state
   (`sprout`, with its `guide` topic): Talk it over with Sprout in
   `triage`, Shape it with Sprout in `shaping`, Check it with Sprout in
-  `verifying`. The item's page and its Desk card offer that button in
+  `verifying`. The item's page and its Inbox card offer that button in
   place of Ask. It opens Sprout in the dock on the step's facts and
   Sprout speaks first: what the step asks, whether the plan is ready,
   the move that ends it, and whether the step's level lets an agent make
   that move as the person (guide#who-does-each-step) or leaves it to a
   person, which the hub enforces. How the program does the step is the
-  kind's own: `sprout: { shaping: { button: Shape it here,
-  instructions: ... } }` under `kind`, keyed by state, sets a step's
+  type's own: `sprout: { shaping: { button: Shape it here,
+  instructions: ... } }` under `type`, keyed by state, sets a step's
   button (at most 40 characters) and up to 4000 characters Sprout reads
-  in place of this topic. A key that names no state of the kind is
-  refused. Its authors edit it on the kind's Lifecycle tab, under Sprout
-  on each step, which saves a new version of the kind. In `shaping`, a plan that lacks what
+  in place of this topic. A key that names no state of the type is
+  refused. Its authors edit it on the type's Lifecycle tab, under Sprout
+  on each step, which saves a new version of the type. In `shaping`, a plan that lacks what
   it needs shows what is missing with no Approve and Shape it with Sprout
   leading; a ready one shows who wrote it with Approve and Send back, a
   note to its writer that says what to change. A state's `sprout` is its
   button's words, at most 40 characters; `guide` is `guide#<topic>`.
 - Hand to agents shows only where an agent will start: where a standing
-  delegation in force covers the kind, by the kind or by its space's
+  delegation in force covers the type, by the type or by its space's
   scope or one above it. The button names that agent and hands each item
   to it. Where none covers it, there is no hand-over, and the step's
   Sprout button is the way in.
 
-A kind that ships on its deploy and has no rollout leaves out `releasing`
+A type that ships on its deploy and has no rollout leaves out `releasing`
 by drawing its own lifecycle with a proof move from `shipping` to
 `done`. No lifecycle draws a state that waits for a person: a question
 is a fact on the item, asked in any state (guide#agents-on-items).
 
-A space gets a list on this base, a kind named Agentic work at
+A space gets a list on this base, a type named Agentic work at
 `<space>/agentic-work`, when it first connects a repository (a `git`
 connector), beside its Work list on `people-work` (VAN-3154). A space
 made before VAN-3154 whose Work list holds items keeps it on this base.
@@ -3147,7 +3364,7 @@ that changes the base reshapes every list at once.
 
 `people-work` (VAN-3154) is the base for work people do and close by
 hand, as Jira and Linear give a new team. Every personal and team space
-has a list on it from its first day, a kind named Work at
+has a list on it from its first day, a type named Work at
 `<space>/work`, beside its Tasks; a restricted area gets none. A first-day
 Work list on `agentic-work` that holds no item, in a space that connects
 no repository, moved onto this base when it shipped.
@@ -3197,17 +3414,17 @@ the least friction to the most (VAN-3134, VAN-3135):
   settings page or with `PATCH /api/v1/workspaces/<slug>` and
   `{"settings": {"steps": {"check": "agent"}}}`. Triage changes by
   installing the triage job.
-- A kind may set them too, with `steps: { check: person }`. The stricter
-  of the kind's level and the space's holds, so a kind that adds a gate
+- A type may set them too, with `steps: { check: person }`. The stricter
+  of the type's level and the space's holds, so a type that adds a gate
   keeps it.
 - At `agent`, each agent that claims an item is a worker of it by its
   own identity, so the checker is a second agent, never one that held
   the item.
-- The space's outline says who does each step, one line each. A kind
+- The space's outline says who does each step, one line each. A type
   may still draw its own gate, a move only a person makes with no step
   (an approval, a review by someone who did not work it); it keeps it,
-  and no setting reaches it. The space's outline and the kind's outline
-  name each such gate, and saving a kind that draws one in a space that
+  and no setting reaches it. The space's outline and the type's outline
+  name each such gate, and saving a type that draws one in a space that
   checks by proof answers a warning naming the move (VAN-3152).
 - At the check, an item with no Done when passes on the word of
   whoever asked for the check, graded attested.
@@ -3252,14 +3469,14 @@ A line about something a person sees is proved by a picture of it
   `data` query parameters of the upload.
 - Only these two are pictures to a showcase: an image attached with a
   `shot`, and an image a tick names. Any other image may be a mockup or
-  a report of a fault: its line says no `picture:`, it earns an outcome
+  a report of a fault: its line says no `picture:`, it earns an initiative
   with no pieces no page, and no page uses it.
-- The item's page shows the picture beside its line, and the Desk's
+- The item's page shows the picture beside its line, and the Inbox's
   shipped work lists each line with its evidence.
 ### Discarding an item
 
 An item made by mistake (a copy an import made twice, an item filed in
-the wrong kind) is discarded, never deleted (VAN-3109). It is kept whole,
+the wrong type) is discarded, never deleted (VAN-3109). It is kept whole,
 with its history, read only, and it leaves every list, search, query,
 count, queue, rollup, roadmap, goals page, Overview, and notice. A read of
 its key answers one line: that it is discarded, when, by whom, why, and
@@ -3284,7 +3501,7 @@ the item that replaced it.
   PER-2; with no `to`, it opens PER-7's one line. The dry run names
   what cites it. Only the whole key counts: `BR-PER-007` and `PER-70`
   never cite `PER-7`.
-- Its owner, the owner of its kind's workspace, or a Platform admin discards
+- Its owner, the owner of its type's space, or a Platform admin discards
   it. You may for your person in a session; a background run never does.
 - `note` says why; `to` names the item that replaced it.
 - Many at once: a command, at most 50 a call, each its own event:
@@ -3296,19 +3513,19 @@ the item that replaced it.
   batch verb `restore`). Many at once: `is: discarded` finds the
   discarded items, which every other query leaves out:
   `{"command": "is: discarded kind: PER | restore note: they were real"}`.
-- To move an item between kinds, make it in the right kind with its
+- To move an item between types, make it in the right type with its
   history in a note, then discard the old one with `to` naming the new.
 
 ### Working with items
 
-- `vantage_outline SW` lists the kind: its states with a live count, its
-  moves, its labels, and its items in the kind's order (`SW#doing` for one
+- `vantage_outline SW` lists the type: its states with a live count, its
+  moves, its labels, and its items in the type's order (`SW#doing` for one
   state, `SW#done` for one class). Every list, board, and outline of a
-  kind shows the same order: by horizon in its choice order when the kind
+  type shows the same order: by horizon in its choice order when the type
   has one, then by each item's place, then newest first. An item nobody
-  placed comes after the placed ones, so a kind nobody orders reads newest
+  placed comes after the placed ones, so a type nobody orders reads newest
   first.
-- Every kind has two more parts: `SW#overdue` and
+- Every type has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
@@ -3323,7 +3540,7 @@ the item that replaced it.
   a record accepted since on a spine seam of a record it rests on, that
   neither its approval nor its links name; an item sent back to a state
   before its approval is not stale), `SW#quiet` (open with no event for
-  the kind's `stale_days`, for a kind that sets them), and
+  the type's `stale_days`, for a type that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
   parked, a ticket not closed, or a catalog run not ended, or not
   started before the day it starts, VAN-3140), `SW#waiting`
@@ -3344,24 +3561,24 @@ the item that replaced it.
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
-  its owner's Desk, with no email. The outline counts each, with what
+  its owner's Inbox, with no email. The outline counts each, with what
   it means; the facts no item has share one `none` clause. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
   the item and the fact follows.
-- The Work tab narrows a kind with the item query (see Queries below),
+- The Work tab narrows a type with the item query (see Queries below),
   typed in its bar, where each clause stands as a chip a person changes
   or removes (VAN-5044). Its views sit on its left: Moving now, Next,
   Mine, and Everything, then the reader's own saved views and the ones
   shared in the space; the bar saves what is typed as either. Each row
   sits in one group, says how long since it last moved (late past a
   week), and a list groups by any of its fields. A person who
-  writes the workspace selects many cards and assigns, delegates, moves,
+  writes the space selects many cards and assigns, delegates, moves,
   or labels them at once: each card is its own call through the same
   gate, and a refusal stays with its card.
 - `vantage_outline @me` is your person's own work across every
-  workspace: what waits on them (a review, a question, a move a role of
+  space: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
   accept or decline, with what it amends or supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
@@ -3371,10 +3588,10 @@ the item that replaced it.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
   and its link (VAN-5013), as the catalog last said them: the hub reads
-  them again when the catalog says they changed. Only your person decides one, on the Desk
+  them again when the catalog says they changed. Only your person decides one, in the Inbox
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
-  people read the same on their Desk, with the notices the hub sent them.
+  people read the same in their Inbox, with the notices the hub sent them.
   A worker keeps it from the feed, so it can be a moment behind another's
   change, never behind your own: under your run header your read waits
   for what your run wrote.
@@ -3382,7 +3599,7 @@ the item that replaced it.
   the moves open to you now. It lists the item's place among the others
   (VAN-5011): `parents`, the chain from the top down, each with its link;
   `parts`, a page of the items it is the parent of, each with its state,
-  owner, forecast, workspace when it differs, and link, and which one sets
+  owner, forecast, space when it differs, and link, and which one sets
   its date; and `links`, every relation both ways (waits on and blocks,
   relates, duplicates and duplicated by, toward, came from and led to,
   decisions, boxes, views, proof), each with its link. A thing you may not
@@ -3392,22 +3609,22 @@ the item that replaced it.
   (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
-  on (an unknown, most often), split three ways. An outcome still being
+  on (an unknown, most often), split three ways. An initiative still being
   charted has one before it has a part: the unknowns it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
   it is the last open blocker of). Waits: what is blocked, with what it
-  waits on. Not shaped yet: parts short of the approval their kind
+  waits on. Not shaped yet: parts short of the approval their type
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
   the same, under its parts, and its owner answers an open unknown there
-  in one move. An open outcome whose kind takes parts has Plan this on
-  its owner's view of its page: it delegates the outcome to the owner's agents with a
+  in one move. An open initiative whose type takes parts has Plan this on
+  its owner's view of its page: it delegates the initiative to the owner's agents with a
   note to the next round to chart it (guide#unknowns). Until a run ends
   on it or it is taken back, the page says it waits for an agent instead.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
-  since. Its owner, or an agent that writes its workspace, reads what
+  since. Its owner, or an agent that writes its space, reads what
   moved and says it still holds with the `holds` action
   (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
   /items/SW-12/holds`): each thing that moved is judged at the version it
@@ -3432,7 +3649,7 @@ the item that replaced it.
   change moved; `reshape` to send it back to `shaping` with a note that
   names your change, or, where that move is not yours, a note for its
   owner. The answer says what each mark did. Name only the items the
-  write shakes. Work in a workspace you do not write goes stale for its
+  write shakes. Work in a space you do not write goes stale for its
   owner, as does work under a wording fix (`minor`), a ruling on a
   record's page, or a proposed revision; a person sees the list on the
   record's page before they accept it.
@@ -3440,10 +3657,10 @@ the item that replaced it.
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
-- A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`),
+- A new item is a `vantage_write` to the type's list (`shop/work/shop-work`),
   written as `guide#writing-an-item` says: its top for any person, the
-  worker's detail last. The kind's outline ends with a blank one that
-  holds the kind's labels.
+  worker's detail last. The type's outline ends with a blank one that
+  holds the type's labels.
 
   ```markdown
   ---
@@ -3476,9 +3693,9 @@ the item that replaced it.
   its check. Tick each as you meet it. A pass with one still open (a
   check's pass, or a move into done that is not proof's) needs a note
   that says why, and the history keeps which were open. The item's page
-  and the Desk's check show each criterion with what met it, a picture
-  beside its line, and the Desk's shipped work shows each line with its
-  evidence; a person who writes the workspace ticks or opens one on the
+  and the Inbox's check show each criterion with what met it, a picture
+  beside its line, and the Inbox's shipped work shows each line with its
+  evidence; a person who writes the space ticks or opens one on the
   page.
 - A line says how it is met (VAN-3128). A line with no mark is met by a
   commit: the change itself shows it. A line that starts `(live)` is met
@@ -3504,8 +3721,8 @@ the item that replaced it.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,
-    and the line leaves the list. `kind` picks the part's kind when SW-12's
-    kind takes more than one.
+    and the line leaves the list. `kind` picks the part's type when SW-12's
+    type takes more than one.
   - `{"item": "SW-14", "demote": {}}` folds a part with no work of its own
     (not started, never run or held, nothing met, no proof, no parts) into
     its parent: its title becomes the parent's last criterion, and it is
@@ -3513,12 +3730,12 @@ the item that replaced it.
   - `{"item": "SW-12", "split": {"into": [{"title": "Cache the list
     prices", "links": [{"rel": "decision", "target": "SHOP-2001"}]},
     {"title": "Cache the sale prices"}], "note": "why"}}` makes 2 to 10
-    items of its kind under its parent. Each carries a `split` event that
+    items of its type under its parent. Each carries a `split` event that
     names SW-12 and the links of SW-12 it keeps (only links SW-12 holds;
     link others after), and a came-from link to it. SW-12 is dropped.
     Move its open parts first.
   - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
-    SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
+    SW-15's notes and links over to SW-12 of the same type, links SW-15 to
     it as `duplicates`, and closes it in the lifecycle's duplicate state, or
     its drop. Over REST it is `POST /api/v1/items/SW-15/merge` with
     `{"into": "SW-12", "note": "why"}`.
@@ -3526,13 +3743,13 @@ the item that replaced it.
   Each closing move passes the gate. Where the lifecycle draws no parked
   state from an approved one, the item goes back to be shaped first, with
   the same note. Reshaped approved work is approved again: a piece starts
-  where a new item of its kind starts, and a kept item that was approved
+  where a new item of its type starts, and a kept item that was approved
   goes back to be shaped. A proposal carries each as a change.
 
 - A plan that worked is the template (VAN-0007). `{"item": "PLAN-4",
   "stamp": {"start": "2026-03-02", "title": "Open the south store"}}`
   starts a new plan like PLAN-4: PLAN-4 and every part under it, at any
-  depth, as new work in the same kinds, each at its kind's first state.
+  depth, as new work in the same types, each at its type's first state.
   It copies titles, bodies with their Done when, labels, owners, scopes,
   and the waits-on links among those parts. It copies no history, notes,
   ticks, proof, holders, or state, and leaves a wait on anything outside
@@ -3549,7 +3766,7 @@ the item that replaced it.
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
-  the scope tree, `scope: payments`; with none it serves its workspace's.
+  the scope tree, `scope: payments`; with none it serves its space's.
   A new item with no owner takes its scope's steward; in a person's own
   space with no steward, that person; `owner: none` keeps it ownerless. An item a tracker import brings
   into a person's own space names that person as its asker when the
@@ -3587,27 +3804,27 @@ the item that replaced it.
   `incident:<id>` on the event desk), from a goal `follows` (the goal of
   an earlier year it carries on), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
-- `place` puts an item in order among the items of its kind in its
+- `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
-  needs the author role in the item's workspace. A place beside an item
+  needs the author role in the item's space. A place beside an item
   in another horizon is refused; over HTTP, a `put` with `labels.horizon`
   and `place` moves it there in one write. A horizon changed alone puts
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
-- A workspace has one board per kind, and its columns are the kind's
+- A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,
   swimlanes, card fields, order, and density, and may fold states into
   named columns that together hold every state once. Read them with
-  `GET /api/v1/workspaces/<ws>/boards/<KIND>`; an author of the workspace
-  (also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
+  `GET /api/v1/workspaces/<ws>/boards/<KIND>`; a lead of the space
+  (guide#a-space-s-leads; also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
   and `{"name": "Waiting on people", "query": "is: waiting", "columns":
   [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
   yourself, use a query, not a view. A view's column may carry its own
-  `limit` across its states. A person who writes the workspace adds an
+  `limit` across its states. A person who writes the space adds an
   item in place with a column's or a swimlane cell's plus: it is made with
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
@@ -3617,7 +3834,7 @@ the item that replaced it.
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
 - `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
-  person's own Desk and lists until one of its workspace's choices (by
+  person's own Inbox and lists until one of its space's choices (by
   default `Later today`, `Tomorrow`, `Next week`) or a day
   (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
   Snooze only when your person asks. It is theirs alone: the item, its
@@ -3629,8 +3846,8 @@ the item that replaced it.
   it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
   `release` with `{"snooze": true}`.
 - To name a person in a note, write `@ada@example.com` or
-  `<@ada@example.com>`; a person who may read the workspace is told.
-- People see an item when they can open its workspace, or when it names
+  `<@ada@example.com>`; a person who may read the space is told.
+- People see an item when they can open its space, or when it names
   them: who asked, its owner, who holds it, the person whose agent it is
   delegated to, or a role a move out of its state waits for. Being named
   lets a person make the moves the lifecycle gives them. Its owner, the
@@ -3665,8 +3882,8 @@ them makes alternatives, and parentheses group them:
 
 | Field | Value |
 |---|---|
-| `kind`, `key` | kinds by address (`shop/work/bugs`); keys, any an item ever held |
-| `base` | a shipped kind (`goal`, `risk`, `milestone`, `work-item`, ...): every kind built on it, at any depth of its chain of bases |
+| `kind`, `key` | types by address (`shop/work/bugs`); keys, any an item ever held |
+| `base` | a shipped type (`goal`, `risk`, `milestone`, `work-item`, ...): every type built on it, at any depth of its chain of bases |
 | `state` | a state's id, a class (`not-started`, `in-progress`, `done`, `parked`), or `open` (not done and not parked) |
 | `class` | a class |
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
@@ -3678,8 +3895,8 @@ them makes alternatives, and parentheses group them:
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
 | `parent` | an item's key, or `none` |
 | `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
-| `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
-| `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the outcome, its parts, and up to four waits each way from them, as you may read them |
+| `under` | an item's key: the item and every item below it, at any depth, in any space you may read (VAN-5011) |
+| `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the initiative, its parts, and up to four waits each way from them, as you may read them |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
@@ -3687,11 +3904,11 @@ them makes alternatives, and parentheses group them:
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
-| `workspace` | the workspaces that keep the items, by slug |
+| `workspace` | the spaces that keep the items, by slug |
 
-The answer is shaped by four more: `sort:` (`rank`, the kind's order and
-the default for one kind; `updated`, newest first and the default across
-kinds; `created`; `age`, longest in its state first; `key`; `forecast`,
+The answer is shaped by four more: `sort:` (`rank`, the type's order and
+the default for one type; `updated`, newest first and the default across
+types; `created`; `age`, longest in its state first; `key`; `forecast`,
 soonest first; `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
@@ -3744,7 +3961,7 @@ clears it), `owner` (or `none`), `scope` (or `none`), `parent` (or
 `hold`, `release`, `discard` (with `note`), or `restore` (on a query
 with `is: discarded`). Each is its own event through the same gate as a
 single act, so it makes only what you could make by hand. It never
-reports done on a kind its proof moves; that stays one item at a time,
+reports done on a type its proof moves; that stays one item at a time,
 with its note. Items are taken in key order, at most 50 a call; the
 answer says what changed, what was unchanged, and what the gate refused,
 and names the command for the next 50 (`after: SW-50`). Over HTTP it is
@@ -3753,12 +3970,12 @@ a command sent twice makes each change once.
 
 ### Writing for a person
 
-People read items on the Desk, often on a phone, and decide from what they
+People read items in the Inbox, often on a phone, and decide from what they
 read (VAN-0010). Write every title, run summary, handoff, note, and
 question for them: what it is, whether it worked, and what they do next.
 Small words, short sentences, one fact per sentence.
 
-- **A title is one line, at most 80 characters.** Say the outcome a person
+- **A title is one line, at most 80 characters.** Say the result a person
   sees: "Search finds what you may open". The detail goes in the body. An
   item's title and body follow its organization's own rules too, which
   may ask for less: `guide#writing-an-item`.
@@ -3810,7 +4027,7 @@ where a thing stands (the step it is on, who is on it, the one button
 that moves it), and add words only where the shape cannot.
 
 - **One short sentence.** What is true, and what the reader does next.
-- **No hub terms.** Hold, run, routine, delegation, attest, stale,
+- **No hub terms.** Hold, run, delegation job, delegation, attest, stale,
   triage, claim, scope, gate, and horizon are the code's words, and
   agents', never a page's. Say what each means for the reader: "is on
   it", "the agent's work", "hand to agents", "on its owner's word", "out
@@ -3827,7 +4044,7 @@ Good: Your move. Is the plan ready to build? Your note is kept. No agent will re
 
 ### Writing an item
 
-An item is read by people before any agent works it: on the Desk, on a
+An item is read by people before any agent works it: in the Inbox, on a
 phone, by someone outside the team. Write its top for any person, and
 keep what only the worker needs in its last section (VAN-3150). Plain is
 not talking down: keep the work's real words, and never explain a
@@ -3947,21 +4164,21 @@ to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
-**Which items get one.** Only an outcome: a done item of a kind that
+**Which items get one.** Only an initiative: a done item of a kind that
 delivers, with no item of a kind that delivers above it (nothing above
 it, or only a goal or a milestone). An item's pieces are its parts that
 are not steps, and the items it names as proof.
 
-- An outcome with pieces gets one page that tells the whole initiative:
+- An initiative with pieces gets one page that tells the whole initiative:
   its direct pieces, with what their own pieces did folded in. A
-  quarter's phase initiative is an outcome, and its page tells the
+  quarter's phase initiative is an initiative, and its page tells the
   quarter.
-- An item under an outcome, at any depth, is told in the outcome's page
+- An item under an initiative, at any depth, is told in the initiative's page
   and gets none of its own, with a picture or without. Its pictures are
-  the outcome's page's to use.
-- An outcome with no pieces gets a small page only when it holds a
+  the initiative's page's to use.
+- An initiative with no pieces gets a small page only when it holds a
   picture.
-- A page is made once, when the outcome is done and the work under it
+- A page is made once, when the initiative is done and the work under it
   rests. A piece that finishes later, or a release that lands under it,
   makes no new edition. A run started by hand for the item makes one.
 - Done is done: an item reported done on a person's word counts. Its
@@ -3976,8 +4193,8 @@ sentence, and its link), or `none` (with why). `showcase: due`,
 
 **The list.** `showcases` is every showcase you may open, newest first
 by the day its item was done; `showcases/<workspace>` is one
-workspace's. A line is the day, the key, the title, the workspace (in
-the list across workspaces), the newest release that carries its work,
+space's. A line is the day, the key, the title, the space (in
+the list across spaces), the newest release that carries its work,
 the page's first sentence, and the page's link:
 
 ```
@@ -3988,7 +4205,7 @@ showcases in shop: 2, newest first
 
 The page stays on its item; the list is drawn from the items and is
 never a copy. People read the same list at `/showcases` and at a
-workspace's Showcases page, and an item with a page opens it from its
+space's Showcases page, and an item with a page opens it from its
 own page.
 
 **Giving one.** Attach the page, then give the verdict, in one call:
@@ -4053,8 +4270,8 @@ its git branch and commit, its files not committed, and its last
 handoff. Write the handoff well, and keep notes for people.
 
 Each note in `SW-12#notes` names its id: `### 14:05 ada@example.com (note
-4821)`. The note's author, the item's owner, the owner of its kind's
-workspace, or a Platform admin edits its words or retracts it; anyone else
+4821)`. The note's author, the item's owner, the owner of its type's
+space, or a Platform admin edits its words or retracts it; anyone else
 is refused.
 
 ```json
@@ -4139,9 +4356,9 @@ note you may change has Edit or retract under it.
   its scope's steward as owner, and else the hub asks its owner (or its
   space's owner) a question, which makes them its mover. An order's move
   is the same fold. The catalog row of each open item carries `mover`,
-  `mover_id`, and `mover_since_at`, and each team workspace counts its
+  `mover_id`, and `mover_since_at`, and each team space counts its
   faults (`no_mover`, `faults`). You never set a mover: act on the item.
-- A person's Desk is two lists from that fold. **Needs you** holds every
+- A person's Inbox is two lists from that fold. **Needs you** holds every
   open thing whose mover is them, by what they must do: approve, answer,
   do, decide, then **Start** (what came free, then work nobody holds and
   nobody was handed: they start it or hand it to their agents), then
@@ -4182,7 +4399,7 @@ note you may change has Edit or retract under it.
   item once per session, and again only after a new commit for it lands
   (VAN-3136).
 - At every stop the plugin's Stop hook also sends what your session spent
-  so far to its run: tokens by kind for each model, and the most context
+  so far to its run: tokens by type for each model, and the most context
   a turn read. Totals only, never your words. An item's activity shows
   what a run spent on it; send nothing yourself.
 - History says how each claim ended: finished, released, exited, lost
@@ -4222,7 +4439,7 @@ note you may change has Edit or retract under it.
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
 - A standing delegation gives a background run a whole scope, or a
-  kind, with a policy of what it may do there alone (see Delegations and
+  type, with a policy of what it may do there alone (see Delegations and
   proposals). The queue then offers that run every open item it covers, though nobody handed
   you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` asks a person on the item, in any
@@ -4230,7 +4447,7 @@ note you may change has Edit or retract under it.
   the owner, else whoever asked for it. The item stays where it is, reads
   `SW#waiting`, and leaves the queue until the person answers; the
   answer clears the question and nothing else.
-  The person's Desk shows the question under your agent's name, ranked by
+  The person's Inbox shows the question under your agent's name, ranked by
   what the answer frees; once your run lets go of the item it reads
   Stopped, with your newest note beside it, so say in a note what failed
   before you let go. The answer comes back to you (VAN-3146): your run
@@ -4241,7 +4458,7 @@ note you may change has Edit or retract under it.
   the hub asked goes back to the owner's agents the same way. The card
   says where the answer goes before the person answers. The person may
   open Sprout from the card to ask what you meant before they answer:
-  Ask opens it in the dock beside the Desk, and moves nothing. On an item
+  Ask opens it in the dock beside the Inbox, and moves nothing. On an item
   whose step has a Sprout button (guide#the-base-for-agentic-work), the
   card offers that button in place of Ask.
 - A question takes the chat's question shape (VAN-3142, VAN-3147). The
@@ -4270,7 +4487,7 @@ note you may change has Edit or retract under it.
   `A)`) and sends none. The person always may answer in their own words
   instead. The item page leads with the question, above the item: its
   title, why now, the choices, and your pick marked Recommended with its
-  reason. The Desk and Sprout draw it with the same card: digits pick a
+  reason. The Inbox and Sprout draw it with the same card: digits pick a
   choice, and one choice sends at once. The hub's own questions (a run in
   the catalog that did not end well, on an item no agent works) carry a
   title, why, and choice lines, and mark no pick.
@@ -4293,13 +4510,13 @@ note you may change has Edit or retract under it.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the
-  space's task kind (its `Tasks` list; else the person's own), owned by
+  space's task type (its `Tasks` list; else the person's own), owned by
   the person a question would ask (or `to`: an email, or
   `team:<slug>`), part of the item, and the item waits on it. Add `body`
   when the title is not enough, and `start` and `due` (`YYYY-MM-DD`)
-  when the step belongs on a day: before `start` it is on nobody's Desk. The item stays in its state and reads
+  when the step belongs on a day: before `start` it is in nobody's Inbox. The item stays in its state and reads
   `SW#blocked`; the step is never proof of it. The person sees it under
-  Do on their Desk and finishes it with Done, and a note if they like.
+  Do in their Inbox and finishes it with Done, and a note if they like.
   That frees the item, and your run hears it on its next beat
   (`... marked ST-4 done, the step SW-12 waited on`). The same step
   filed again changes nothing. Use a question for a fact or a choice,
@@ -4308,7 +4525,7 @@ note you may change has Edit or retract under it.
   question your side no longer needs (VAN-3137): the fact that settles
   it landed (a record, a run, a release), or it was asked in error. The
   note says which. It answers nothing and picks no option; it clears the
-  question from the person's Desk and the waiting fact, and tells the
+  question from the person's Inbox and the waiting fact, and tells the
   people it asked and the item's holder. You may withdraw a question you
   or another agent of your person asked, or one the hub asked on an item
   your person owns; `question` names one by id, else it takes the newest
@@ -4324,8 +4541,8 @@ note you may change has Edit or retract under it.
   Where your session's estate names a cost meter, a finish with no `cost`
   carries what the meter says the run cost, from the local bridge or the
   plugin's hook alike; send `cost` only when your runtime reported one. The skill `vantage-work` walks through it.
-- `vantage_checkout` of a kind's list writes its items as files under
-  `work/<space>/<kind>/`; a new file there is a new item of that kind on
+- `vantage_checkout` of a type's list writes its items as files under
+  `work/<space>/<kind>/`; a new file there is a new item of that type on
   sync.
 - A module calls the same work over HTTP, as forms of the nine verbs
   under `/api/v1`: `GET /items?list=queue` is the queue; `POST
@@ -4342,7 +4559,7 @@ note you may change has Edit or retract under it.
   `owner=me|<email>|team:<slug>`, `scope=<id>` (the scope and every scope
   under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
   `working=me` (your agents' live runs), and `open=true`. A row and a
-  card carry `due: {date, overdue, soon}` for a kind that reads it.
+  card carry `due: {date, overdue, soon}` for a type that reads it.
 
 ### Runs
 
@@ -4364,20 +4581,20 @@ runs.
   then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
   `query` in place of `items` when a query named the work, `by` (an
   email) when someone other than your person handed it out, and `from`
-  when another agent's run did. The hand-out is a field of the run, not
-  a kind of thing: it keeps the words and who gave them, and each item
+  when another agent's run did. The order is a field of the run, not
+  a type of thing: it keeps the words and who gave them, and each item
   still ships alone. Its items run as an order (VAN-3172): the hub
-  writes one for the run, its goals the items in the order given, or
+  writes one for the run, its items the items in the order given, or
   binds the run to the open order of your person that already holds the
-  first item. The claim's answer names it. A routine's run gets its
-  order as it fires. A later hand-out replaces the hand-out. Send the
+  first item. The claim's answer names it. A delegation job's run gets its
+  order as it fires. A later order replaces the order. Send the
   words you were given; the brief itself stays where it was written.
 - A run works all it was handed (VAN-3131), one piece after another, until nothing
   left is its own. Name a parent and the hub brings its open parts and
   the open work it waits on, unless another owner answers for them.
   `GET /api/v1/runs/<run>/left` answers what is left: `next` (the run's
-  turn, in the program's one order, so a card moved on the Schedule
-  changes what the run takes next), `after` (waits on other pieces of the hand-out), and `person`
+  turn, in the program's lineup, so a card moved on the Schedule
+  changes what the run takes next), `after` (waits on other pieces of the order), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
   holds anything. A session reads the same answer as text at
@@ -4387,10 +4604,10 @@ runs.
   only a later day can meet becomes a part with a `start` day
   (`promote`), so the item closes on what is met and the part waits on
   its day. A piece becomes a person's turn when you ask on it
-  (any kind, any state), or link it waits-on the catalog run they
+  (any type, any state), or link it waits-on the catalog run they
   decide.
 - On a laptop, whoever starts a session can hand it out instead:
-  `VANTAGE_HANDOUT` in the bridge's environment holds the hand-out as
+  `VANTAGE_HANDOUT` in the bridge's environment holds the order as
   JSON, or plain words, and the bridge sends it with the session's first
   claim.
 - `vantage_read runs/<scope>` lists the runs that acted on a scope's
@@ -4400,23 +4617,23 @@ runs.
   it holds, `stopped with work left, and nobody holds` the ones it let
   go, `stopped on work that waits on a person or other work`, and
   `another run now holds` the ones a later run took. `<scope>` is
-  a scope id (`program:payments`) or a workspace slug. Name a window with
+  a scope id (`program:payments`) or a space slug. Name a window with
   `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
   and later windows, and past twenty runs, the read that goes on.
 - Runs read at three zooms (VAN-3081). `runs/<scope>` is one scope or
-  workspace. `runs/~` is every workspace your person may open: all of
-  their agent work in one place. `runs/estate` is every workspace in the
+  space. `runs/~` is every space your person may open: all of
+  their agent work in one place. `runs/estate` is every space in the
   organization, and answers Platform admins and org readers alone. Each lists
   everyone's runs, holding only items your person may open; add `mine` to
   keep their own: `runs/~#mine`, `runs/estate#mine,week:2026-11-23`. The
   answer names the read that switches between them.
-- `vantage_read runs/<run>` reads one run whole: its hand-out, the items
+- `vantage_read runs/<run>` reads one run whole: its order, the items
   it worked with their size, time from its first claim to shipped, the
   release, and the proof its run record names; the items it filed; and
   its events, each claim one line that says whether it was extended. It names the run
   before and after it. A long run's events go on at
   `runs/<run>#events@<position>`, and `runs/<run>#left` says what is
-  left of its hand-out. `runs/this` is the reader's own run.
+  left of its order. `runs/this` is the reader's own run.
   A run the hub named for a connection or an agent, from before a
   session named its own, may have been joined to its session
   (VAN-3167): its address then answers the session, and its events read
@@ -4437,7 +4654,7 @@ while answering a question. Before your closing reply, file it
 (VAN-3169). A conversation that only read, answered, or planned files
 nothing.
 
-1. Write the item for what was done, in the work kind of the workspace
+1. Write the item for what was done, in the work type of the space
    that serves its program (`vantage_read scopes/<program>` names it),
    as guide#writing-an-item says. Its Done when lines say what is true
    now, each one a thing a person can check.
@@ -4463,7 +4680,7 @@ when they take it.
 ### Analytics
 
 The hub keeps one set of counted facts, each on the day it happened in
-the estate's time zone, with the workspace, scope, person, and agent it
+the estate's time zone, with the space, scope, person, and agent it
 counts for: runs and the items they worked, items shipped with the time
 from the first claim of that cycle to shipped, releases that carried an
 item, items that came back after they shipped (a move out of a done
@@ -4477,21 +4694,21 @@ same rows, so a chart and an insight never disagree.
 
 - `vantage_read analytics/<zoom>` answers the week under way: totals
   against the week before, each day, claim to shipped by size (median
-  and 85%) under each kind, its sizes in the order the kind's own size
-  label lists them (a size means what its kind says, so two kinds'
+  and 85%) under each type, its sizes in the order the type's own size
+  label lists them (a size means what its type says, so two types'
   sizes never share a list), and the first rows by agent, person, scope,
-  and workspace. Beside the week, `## Load, open now` lists each person
+  and space. Beside the week, `## Load, open now` lists each person
   who owns open work in the zoom, those over first: open items, how many
   are mirrored from another tracker, finished a week, and weeks of work
   (see Load).
-  `<zoom>` is a workspace slug, a scope id (a program, with every scope
-  under it), `~` for every workspace you belong to, or `estate` for every
-  workspace, which is for Platform admins and org readers.
-- Counts cover only workspaces you may open, at every zoom. A program
-  whose workspaces you cannot all open counts the ones you can.
+  `<zoom>` is a space slug, a scope id (a program, with every scope
+  under it), `~` for every space you belong to, or `estate` for every
+  space, which is for Platform admins and org readers.
+- Counts cover only spaces you may open, at every zoom. A program
+  whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
   connector reads on a repository's default branch counts once, on the
-  day it landed, in the connector's workspace and its scope, named item
+  day it landed, in the connector's space and its scope, named item
   or not. It counts for the person whose address is its author's email:
   their sign-in or work email, one an admin added, or a git identity
   their catalog entry lists (see The scope tree); an author nobody holds
@@ -4501,17 +4718,17 @@ same rows, so a chart and an insight never disagree.
   may read numbers about them (below). Vantage keeps no lines changed, no impact score, and
   no lines per hour.
 - **Numbers about a person need more than a view** (VAN-3094). Flow,
-  throughput, and the rest of a workspace's work numbers open to whoever
+  throughput, and the rest of a space's work numbers open to whoever
   may open it. The rows by person and the Load table open to the person,
   their manager, Platform admins, org readers, and holders of an analytics
-  grant on the workspace or on a scope that owns it; anyone else reads
+  grant on the space or on a scope that owns it; anyone else reads
   only their own and their reports' there, and the answer says so under
   each table by person. A manager is who the catalog relates a person to
   (`people:` in the catalog setting, under Scopes).
 - **The analytics grant** sits beside viewer and author, at
   `analytics-grants`: read it, then write or patch it like any thing.
-  A workspace's grants are its owner's or a Platform admin's to change; a
-  scope's grants cover every workspace the scope owns and are its
+  A space's grants are its owner's or a Platform admin's to change; a
+  scope's grants cover every space the scope owns and are its
   steward's, a steward's above it, or an admin's. A grant names a person
   by email or a team as `team:<slug>`. A scope's `share` says whether
   its numbers by person go into the dataset tables; the nearest scope
@@ -4532,7 +4749,7 @@ same rows, so a chart and an insight never disagree.
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
-  and a person sees it on the Analytics tab of a workspace and at
+  and a person sees it on the Analytics tab of a space and at
   `/analytics/<zoom>`, with one picker for the zoom and one switch for
   mine or everyone.
 - **Reports stay in Orrery** (ORC-0053). Vantage keeps no reports: it
@@ -4552,18 +4769,18 @@ same rows, so a chart and an insight never disagree.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
-  week first. It counts only workspaces the caller may open: a Platform
-  admin's token reads the estate, anyone else's the workspaces they may
-  open, and `zoom` narrows it to a workspace, a scope, or `~`. `weeks` is
+  week first. It counts only spaces the caller may open: a Platform
+  admin's token reads the estate, anyone else's the spaces they may
+  open, and `zoom` narrows it to a space, a scope, or `~`. `weeks` is
   from 1 to 52. The answer stays under 60,000 bytes, what one tool call
   carries: past that it keeps the newest weeks that fit, and
   `X-Vantage-Weeks` says how many it kept of how many were asked.
 - **Wiring a dataset in Orrery.** Make the runner its own automation
   token at org reader reach: a Platform admin or an org reader makes a viewer
-  token over the whole estate (`{"kind": "automation", "workspace":
+  token over the whole estate (`{"type": "automation", "space":
   "estate", "role": "viewer"}`). It writes nothing, and it reads the
   estate only while its maker still does. A token over `*` reads only the
-  workspaces its maker belongs to. Keep it
+  spaces its maker belongs to. Keep it
   in the estate's secret store beside the runner's other secrets, and
   give it to the runner as `VANTAGE_URL` and `VANTAGE_TOKEN`. Orrery's
   telemetry runner reads a table with `/vantage-read <table> --weeks 12`
@@ -4613,7 +4830,7 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   and how Sprout takes feedback, never a tool, a power, or a model.
   Anyone reads it; only an admin writes it, and writing a new name makes
   one. Its text is live as saved, like the estate's. Its header's `on`
-  and `teams` (team workspaces by slug; none is everyone) change no
+  and `teams` (team spaces by slug; none is everyone) change no
   text. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
@@ -4621,7 +4838,7 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   and open to them, else the organization's. It keeps that persona; when
   it is turned off or closed to the person, the next turn falls back and
   the conversation says so.
-- `instructions/<workspace>`: a team workspace's layer, for the people
+- `instructions/<workspace>`: a team space's layer, for the people
   in it. Its owner or an admin writes it, and it is live as it is saved.
 - The person's own: their `sprout.instructions` preference, which only
   they set, signed in, on their settings page.
@@ -4644,7 +4861,7 @@ restore: 3
 
 #### Its skills
 
-A skill is a text that guides how Sprout does one kind of job; a command
+A skill is a text that guides how Sprout does one type of job; a command
 is one Sprout runs when a person names it (VAN-5042 point 16). Sprout
 calls each `<plugin>:<name>`, and the plugin says its one source:
 
@@ -4657,7 +4874,7 @@ calls each `<plugin>:<name>`, and the plugin says its one source:
   and every few minutes after; a skill whose files did not change is not
   read again.
 - `estate`: the estate's own skills, which an admin writes.
-- A team workspace's slug: that workspace's own skills, for its members,
+- A team space's slug: that space's own skills, for its members,
   once an admin turns them on. Its owner or an admin writes them.
 
 The addresses:
@@ -4667,7 +4884,7 @@ The addresses:
   `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
   its cap and says so. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret
-  reference). `skills.workspaces` lists the team workspaces that write
+  reference). `skills.workspaces` lists the team spaces that write
   skills; one may not take the name of a marketplace plugin, `estate`,
   or `vantage`. `skills.chief` names the skill that makes Sprout a
   person's chief of staff in their conversation for the day, the
@@ -4678,7 +4895,7 @@ The addresses:
   its scripts, and why one is not loaded.
 - `skills/<plugin>/<name>`: one skill's `SKILL.md`. A marketplace's are
   read only; to change one for the estate, write it at
-  `skills/estate/<name>`. An admin promotes a workspace's skill the same
+  `skills/estate/<name>`. An admin promotes a space's skill the same
   way.
 
 A skill's header names it and says when to use it (`description`, which
@@ -4767,9 +4984,9 @@ records:
       why: The supplier matter
 ```
 
-`desk_read` turns on the Desk's morning read (VAN-5042 point 13); it is
+`desk_read` turns in the Inbox's morning read (VAN-5042 point 13); it is
 off by default. Each person who also turns it on in their preferences has
-their open Desk cards read by Sprout once each morning, from 6:00 in the
+their open Inbox cards read by Sprout once each morning, from 6:00 in the
 zone they read times in, in one call: it keeps a pick from each card's
 own choices or acts, and a one-line reason, which the card shows as
 Sprout's. It presses nothing, and a card that changed since the read says
@@ -4802,7 +5019,7 @@ seat:
 An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
 on, what it may and may not do, this text and the organization's
 instructions with their history, the skills and their sources, the tools,
-use and spend by day, month, person, workspace, model, and skill, with a
+use and spend by day, month, person, space, model, and skill, with a
 CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
 its health. Every
 number there is a count; none reads a conversation.
@@ -4825,11 +5042,11 @@ its person's week; no agent's own work is ever logged as time.
   the keys the time system names them by: `project`, `task`, `code`,
   `project-id`, `service-item`, and `rate`, what an hour of logged time
   costs (`rate: { hour: 120, currency: USD }`), one blended rate that
-  prices an outcome's hours against its budget. A System admin writes it; a
+  prices an initiative's hours against its budget. A System admin writes it; a
   scope's steward changes only that scope's lines.
 - An item's time goes to the first line, for its day, of the nearest
   scope that names lines, up the tree from the item's own scope, then
-  from its workspace's program, then from its workspace's owner. Where
+  from its space's program, then from its space's owner. Where
   more than one fits, an entry names one as `line: <scope>/<id>`; one that
   names none takes the person's last pick in that scope, and the sheet
   marks a line still to pick.
@@ -4891,7 +5108,7 @@ its person's week; no agent's own work is ever logged as time.
   endpoint that fails changes nothing: submit again when it is back.
 - A person's hours are numbers about them (VAN-3094): they read whole to
   the person, their manager, Platform admins, and org readers, and to an
-  analytics grant holder for the entries in the workspaces and under the
+  analytics grant holder for the entries in the spaces and under the
   scopes the grant covers (see Analytics). An item's history, the change
   feed, a run's events, and a program's changes leave out time the reader
   may not see.
@@ -4955,8 +5172,8 @@ from the time system is the plan the timesheet shows beside it.
   `#week:2026-10-05` names the window, and `people` or `programs` reads
   that breakdown whole. A program's utilization is its hours over the
   capacity of the people who charged it. A zoom reads the hours of the
-  programs under it: a scope and the scopes under it, a workspace's
-  program, `~` your workspaces' programs, and `estate` every hour.
+  programs under it: a scope and the scopes under it, a space's
+  program, `~` your spaces' programs, and `estate` every hour.
   Hours by person open as numbers about people do (above); totals by
   program and scope open to whoever may read the zoom. Over HTTP it is
   `GET /api/v1/utilization/<zoom>?p=month:2026-10`, and the Analytics tab
@@ -4966,7 +5183,7 @@ from the time system is the plan the timesheet shows beside it.
   the sum of the labor cost of each project the program names at `time`
   with no task, code, or service item under it, since a project's cost
   cannot be split by task (ORC-4012).
-  It names no person and no rate; the catalog's access on the kind decides
+  It names no person and no rate; the catalog's access on the type decides
   who reads it.
 
 ### Your day
@@ -4993,19 +5210,43 @@ day is `day/<YYYY-MM-DD>`.
   recorded`. Teams posts a transcript a few minutes after the meeting
   ends; read the day again to see it. A transcript reads as one line per
   turn, with who spoke and when.
+- A meeting names the app it is joined on (Teams, Zoom, Google Meet,
+  Webex, or a meeting link) with its `join:` link, and how it shows the
+  person's time when that is not busy (`tentative`). A calendar entry
+  with no one else in it and nothing to join, an entry for the whole
+  day, and time out of office are no meeting: they sit under `On your
+  calendar, not meetings` with how each shows the person's time (`out of
+  office`, `free`, `working elsewhere`).
+- A mail says its marks after its subject: `from your manager`, `from
+  outside` (a domain the organization does not own), `important`,
+  `sorted into Other`, `replied` or `forwarded`, and `deleted since`,
+  `archived since`, or `filed to <folder>` when it left the inbox after
+  it came. A mail the person sent says the mail it answers (`replying to
+  "<subject>"`).
+- Under `Asks you settled`, each ask the person answered, approved, or
+  declined that day: when it came, how it was settled, and how long it
+  sat. Under `Made for you`, what was written for the person that day:
+  their journal, each report a job of theirs published, and each
+  showcase on an item they own, each with its link.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer.
-- `vantage_outline day` counts each kind and lists the chapters.
+- `vantage_outline day` counts each type and lists the chapters.
 - The asks that came to the person and still wait, and the runs of
   agents that worked for them, are counted on the day's first line and
   drawn on Today, but sit in no chapter: an ask is read in the Inbox, a
   run on Agents.
-- Today draws the same day as a ribbon across the top of the page, with
-  the asks as they came marked on the Work lane, and a lane for the
-  agents' runs at their length (three rows at most, the live ones first), and a full day view a press away (VAN-5056, VAN-5057). On a
-  phone the day is a small card: its numbers, the working hours as one
-  strip, and the meeting just ended. A person downloads a
+- Today draws the same day as a ribbon across the top of the page
+  (VAN-5056, VAN-5057, amended for the ribbon's marks): a Now and Next
+  line over it with Join while a meeting is on or about to start, and
+  what came since the person last looked; past hours that held nothing
+  fold to a sliver and the hours outside work to a cap a press opens; a
+  calendar lane of each meeting and entry, a mail lane with each mail's
+  marks, a Work lane where each ask spans from when it came to when it
+  was settled, a Made for you lane, and the agents' runs. A mark opens a
+  card over the ribbon where it was pressed, and the full day is a press
+  away. On a phone the day is a small card: its numbers, the working
+  hours as one strip, and the meeting just ended. A person downloads a
   transcript there as a text file; you read it with
   `day#transcript:<ref>`.
 - The day is read only. A phone call outside Teams is not in it.
@@ -5027,7 +5268,7 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   by reason, the reason with what it named as `<address>`, `<key>`,
   `<x>`, or `<n>`, and their share of the tool's calls), `#callers` (people, agents, tokens,
   connector clients, the connector pool), `#where-the-time-goes` (each
-  kind of work, its time split between the database, the file store,
+  type of work, its time split between the database, the file store,
   drawing, search, calls out, and its own code), `#slowest-calls`,
   `#jobs` (run and wait times, failures, retries, leases lost, what is
   due now), `#calls-out` (each host, and how often it said 429),
@@ -5036,7 +5277,7 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   p95 is the top of the bucket it falls in, never above the slowest call.
 - What it holds: `#database` (size, each table's rows, size, and dead
   rows, and the size a week before), `#data` (by source, native or each
-  mirror, and by workspace, with item events a day), `#cleanup` (what
+  mirror, and by space, with item events a day), `#cleanup` (what
   could go, what it would free, and what to do). These read the newest
   census; `POST /api/v1/admin/load/census` counts again now.
 - `load/budgets` is YAML an admin writes or patches:
@@ -5052,11 +5293,11 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   ```
 
   A name is a caller or source id as `#callers` and
-  `#item-changes-by-source` show it, a workspace slug, or `*` for every
+  `#item-changes-by-source` show it, a space slug, or `*` for every
   name. `*` never holds `people`, `agents`, or `hub` among sources; they
   are held only by a budget of their own name. Past `warn` a look is
   raised. At `limit` the hub answers 429 with `retry-after`, the seconds
-  until the hour turns; a workspace at its items limit takes no new item.
+  until the hour turns; a space at its items limit takes no new item.
   A person in the browser is never refused.
 
 ### Hub settings
@@ -5081,20 +5322,20 @@ Every value is in place in a write. A value the same as the deployment's
 follows the deployment; the answer names the ones that do. A change is
 audited with what each value was before. Turning approvals on stops
 every connector or publication no admin approved yet; turning them off
-lets those start at their next run. A new grace applies to workspaces
+lets those start at their next run. A new grace applies to spaces
 deleted from then on.
 
 ### Delegations and proposals
 
-A program runs on a standing delegation: a scope's steward, or a kind's
-owner (a person who writes the kind's workspace), gives one agent a
-scope with every scope under it, or a kind, until an end date, with a
+A program runs on a standing delegation: a scope's steward, or a type's
+owner (a person who writes the type's space), gives one agent a
+scope with every scope under it, or a type, until an end date, with a
 policy of the acts it may take there alone.
 
 A delegation binds only a background run: one whose bridge sets
 `VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` (see
 Journal). In a session your person started, you act as them: their
-workspace role and the lifecycle decide, no policy judges you, nothing
+space role and the lifecycle decide, no policy judges you, nothing
 names the delegation, and the queue offers only what was handed to you.
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
@@ -5151,7 +5392,7 @@ never an approval.
 
 A change a background run may not make alone is a proposal, and so is a
 change a person puts before others to accept (their manager, a team),
-which you may draft for them: an item of a kind built on the shipped
+which you may draft for them: an item of a type built on the shipped
 `proposal` (`kind: { name: Proposals, base: proposal }`). Filing and changing one is always open to you, under any
 policy.
 
@@ -5171,17 +5412,18 @@ policy.
   changes:
     - { id: c1, do: horizon, item: PLAN-2, to: now }
     - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
-    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
+    - { id: c3, do: create, type: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
     - { id: c4, do: order, item: PLAN-2, place: first }
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
     - { id: c7, do: report, item: SW-12, note: The cache warms on deploy and its release shipped., proof: [SW-9] }
     - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
+    - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
   ```
   ````
 
-  `do` is `create` (a new item: kind, title, labels, parent, body),
+  `do` is `create` (a new item: type, title, labels, parent, body),
   `label` (a label or a date; `to: null` takes it away), `horizon`,
   `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
   one away), `drop` (to the parked state its lifecycle's drop
@@ -5195,9 +5437,15 @@ policy.
   proof certifies it. `promote` (`criterion`, `kind`), `demote`,
   `split` (`into`, `note`), and `merge` (`into`, `note`) reshape work as
   the `vantage_item` actions of the same names do (guide#working-with-items),
-  each as its events naming the proposal.
+  each as its events naming the proposal. `kind` (`space`, `document`,
+  `base`: the version it was written on or null for a new one, and the
+  whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
+  `remove: true`) change a space's setup, which only its leads do
+  (guide#a-space-s-leads): the hub writes these when an author who does
+  not lead the space saves one, and accepting one saves it as the lead's
+  own change.
   Each change resolves against the plan when it is written,
-  and one that names nothing there, or a value its kind refuses, is
+  and one that names nothing there, or a value its type refuses, is
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
   last event then. It goes stale only when what a change reads moves
@@ -5209,7 +5457,7 @@ policy.
   reads now"), or declines it.
 - When every change it makes is already so (a person made them by hand),
   the hub withdraws it in the same write, with a note that says so, and
-  it leaves the Desk. A create, an order, or a reshape is never already
+  it leaves the Inbox. A create, an order, or a reshape is never already
   so, so such a proposal waits for its owner.
 - `vantage_read PROP-3#diff` is the diff: each change beside the value
   it replaces (`c2  PLAN-1 end: 2026-12-10 → 2026-12-20`), then each
@@ -5228,9 +5476,9 @@ policy.
   The person must write each item a change touches. An agent never
   accepts or declines one.
 
-### Routines
+### Delegation jobs {#routines}
 
-A routine sets a delegation's agent to work on its own: a standing
+A delegation job sets a delegation's agent to work on its own: a standing
 delegation with a trigger. The hub fires it, and the agent's runtime
 runs. The person who granted the delegation, or an admin, makes one with
 a `vantage_write` to `routines`, or `POST /api/v1/routines`; an agent
@@ -5262,21 +5510,21 @@ Pick up whatever starts building.
   agent made, and not again on an item it handed in the last 15
   minutes or that its agent holds now.
 - Each fire puts one `vantage.routine.fired` event on the broker, naming
-  the routine, its items, and `run`: the run id the hub made. The
+  the delegation job, its items, and `run`: the run id the hub made. The
   runtime starts a session that sends that id as its run and
-  `routine:<number>` as its run kind, so every claim, change, and cost
-  of the run reads back to the routine.
-- Recurring work is a routine that stamps a plan (VAN-0007), not a
+  `routine:<number>` as its run type, so every claim, change, and cost
+  of the run reads back to the delegation job.
+- Recurring work is a delegation job that stamps a plan (VAN-0007), not a
   recurring item. `stamp: CLOSE-1` names a plan with parts (a starter,
   usually); `anchor: start` or `end` and `days: 2` say where the copy's
   dates fall: its start, or end, that many days after the day it fires
   (0, the default, is that day). When it fires, the hub makes the copy
-  itself, as the routine's agent under the fire's run, with a note
-  naming the routine, and no agent runs; the delegation's policy must
+  itself, as the delegation job's agent under the fire's run, with a note
+  naming the delegation job, and no agent runs; the delegation's policy must
   let its agent `file`, `split`, `link`, and `status` (the note), or the
   fire holds back and says why. It fires on `schedule` or an `event`
   (one copy for each item the event hands it, such as a deal won), never
-  on `delegated`. A paused routine stamps nothing, and a routine written
+  on `delegated`. A paused delegation job stamps nothing, and a delegation job written
   without its `stamp` line stamps no more.
 - `vantage_read routines/3` shows one; `routines/3#runs` lists each run
   it fired, newest first, with its items, its state, and its cost, or
@@ -5284,31 +5532,31 @@ Pick up whatever starts building.
   paused`, `on`, or `ended` pauses, resumes, or ends it. The agent's
   person may pause or end it too.
 
-A budget caps what an agent or a routine spends: money in a currency,
+A budget caps what an agent or a delegation job spends: money in a currency,
 tokens, runs, or items, a day, a week, or a month. `vantage_read budgets`
 lists the ones you may read with what each used; a write of its lines
 sets them, and a line left out is lifted. An agent's person sets its
-budget; a routine's delegation's grantor sets the routine's. An admin
+budget; a delegation job's delegation's grantor sets the delegation job's. An admin
 also limits all of one person's agents together, and every agent in the
 house; you read your person's line and the house's:
 
 ```markdown
 - agent runner on box-1 (agt_...): 20 USD a month
-- routine 3: 10 runs a day
+- delegation job 3: 10 runs a day
 - person ada@example.com: 50 USD a month
 - house: 300 USD a month
 ```
 
 At a budget, your person's limit, or the house's cap, the queue gives you
-nothing and says which you reached, a claim of a new item is refused, and a routine holds back. Note
+nothing and says which you reached, a claim of a new item is refused, and a delegation job holds back. Note
 on each item you hold what you did so far, and stop; the people who
 answer for you are told once in the window. Spend is read from what you
 report: put your run's cost and tokens in `finish`.
 
-An outcome, an item of a kind built on `roadmap-item`, may carry a budget
-too: money over its whole life, a line under `## Outcomes` in
-`budgets`, `- outcome PLAN-4: 40000 USD`. It stops no work; it says
-whether the outcome costs what was meant. Its spend is read, never typed:
+An initiative, an item of a type built on `roadmap-item`, may carry a budget
+too: money over its whole life, a line under `## Initiatives` in
+`budgets`, `- initiative PLAN-4: 40000 USD`. It stops no work; it says
+whether the initiative costs what was meant. Its spend is read, never typed:
 the hours logged on it and every part under it at the time settings'
 `rate`, and what its runs reported they cost in its currency (a cost in
 another is named and not counted). A parent with no budget of its own
@@ -5316,8 +5564,8 @@ carries its parts' together. Its card's `money` line says the budget,
 what was spent and of what, and, at the last 28 days' pace, what it will
 have spent by its forecast's 85% day, and whether that passes the budget.
 Money shows only to people who may read numbers about people in its
-workspace (VAN-3094): a Platform admin or reader, or a holder of an
-analytics grant there. One of them who writes its workspace sets the
+space (VAN-3094): a Platform admin or reader, or a holder of an
+analytics grant there. One of them who writes its space sets the
 line; everyone else reads no money and sets none.
 
 A person takes back what a run changed in one act: `{"undo": {"run":
@@ -5403,13 +5651,13 @@ it do alone and never.
 
 ### Agent templates
 
-An estate's agent templates are kinds of agent a runtime such as Graft
+An estate's agent templates are types of agent a runtime such as Graft
 runs. Each is an entry of the catalog's `agent_template` blueprint, which
 the runtime writes, and a named agent here that signs in with an
 automation token of its own. With the hub's catalog setting
 (`CATALOG_ASK`), an item offers its reader the templates offered on its
-kind (the entry's `offered` field), whose agent's token reaches its
-workspace, and that the catalog lets the reader see. A template held for
+type (the entry's `offered` field), whose agent's token reaches its
+space, and that the catalog lets the reader see. A template held for
 vetting is seen by its vetting audience alone, so only they are offered
 it.
 
@@ -5424,42 +5672,42 @@ it.
 - `POST /api/v1/items/<key>/hand` with `{"template": "<name>"}` asks the
   catalog again and delegates the item to that template's agent. The
   delegation goes onto the broker as every item event does, and fires
-  each routine `on: delegated` of that agent. The hub starts no sandbox
+  each delegation job `on: delegated` of that agent. The hub starts no sandbox
   and calls no runtime: the runtime hears of the item and starts on it.
 - Handing an item to the template it is delegated to already answers
   `unchanged` while a run holds it, and before any run took it: the
   runtime has heard. Once a run of that agent took the item and stopped
   with work left, the same hand-over is a new one. It goes onto the
-  broker and fires the routine again, and the run it starts picks the
+  broker and fires the delegation job again, and the run it starts picks the
   item up from its resume card.
 
 ### Jobs
 
 A job is an agent template a runtime such as Graft runs on its own, for a
-workspace or for its people (VAN-3106). A System admin installs a template
-whose `agent_template` entry says it runs as a workspace job or a
-personal job into one workspace, on request, or into every workspace of
-a kind; nothing is installed by default. The install is the consent.
+space or for its people (VAN-3106). A System admin installs a template
+whose `agent_template` entry says it runs as a space job or a
+personal job into one space, on request, or into every space of
+a type; nothing is installed by default. The install is the consent.
 Read them as text:
 
 - `vantage_read installs` lists the installs you can see, one line each:
-  its template, workspace, mode, whether it is on, what fires it, and what
+  its template, space, mode, whether it is on, what fires it, and what
   it spent this month. `installs/<id>` reads one with its settings, its
   people, its meter, and its history.
 - Install, change, switch, and remove through `/api/v1/installs` or the
   pages. Every space has a Jobs line under Docs that opens its jobs
-  (`/w/<slug>/jobs`): each workspace job's switch, Run now, settings,
+  (`/w/<slug>/jobs`): each space job's switch, Run now, settings,
   spend, and last run for its owner or an admin, and the personal jobs
   there that serve the reader. Your jobs (`/settings/jobs`) rolls up
   every switch a person holds across spaces, and Admin, Jobs
   (`/admin/jobs`) is the admin's. `POST /api/v1/installs`
-  takes `{workspace, template, people, trigger, acts, model, budget,
+  takes `{space, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
 - A live template is no job (ORC-0067): it names tools Sprout calls for
   a person who is there, at the runtime's gate, as that person. One that
-  names a system a team uses installs like a job with `{workspace,
-  template}` alone, starts off, and its workspace's owner turns it on;
-  it then covers each person who belongs to the workspace. It reads in
+  names a system a team uses installs like a job with `{space,
+  template}` alone, starts off, and its space's owner turns it on;
+  it then covers each person who belongs to the space. It reads in
   `installs` with mode `live`, and shows on the space's Jobs page as
   Sprout's tools. One that names a person's own things (mail, calendar,
   files) is never installed: a System admin turns it on for the whole
@@ -5474,23 +5722,23 @@ Read them as text:
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).
-  Its workspace owner or an admin sets it with `PATCH
+  Its space owner or an admin sets it with `PATCH
   /api/v1/installs/<id>`. The runtime holds the install's runs to it in
   place of the template's window, so raising it lets one install catch
   up on a backlog without a change to the template. The cap on one run
   stays the template's.
 
-Templates by kind of space (VAN-3112):
+Templates by type of space (VAN-3112):
 
-- A template's `fits` names the kinds of space it fits: `personal`,
+- A template's `fits` names the types of space it fits: `personal`,
   `team`, `program`, `program:<key>`, `scope:<key>`, or
   `workspace:<slug>`. An install anywhere else is refused; a template
   with none fits anywhere. A space is a program's when it serves the
   program, or when a program scope owns it or sits above its owner. A
-  key is a scope's whole id, or the part after the kind in an id such as
+  key is a scope's whole id, or the part after the type in an id such as
   `program:shop`.
 - `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
-  every workspace of that kind now and into each one made or changed to
+  every space of that type now and into each one made or changed to
   fit later. It takes an install's `acts`, `model`, `budget`, `guidance`,
   and `trigger` too, and every install it makes holds them. `DELETE
   /api/v1/jobs/rules/<id>` takes the rule away with the installs it made.
@@ -5506,19 +5754,19 @@ Templates by kind of space (VAN-3112):
   "<address>"}`. `{"ask": "<words>"}` tells that one run what to do;
   the job reads it as data in its trigger. A job that finished work
   starts takes `{"item": "<key>"}` too: the one done item in its
-  workspace the run is for, named in its trigger, so the run reads that
+  space the run is for, named in its trigger, so the run reads that
   item's pieces as a run the hub starts does. A budget still holds it
   back, and a background run never asks for one.
 - A template with `fence: own` is fenced: its run writes only in its
-  person's personal workspace and the workspaces that belong to it,
+  person's personal space and the spaces that belong to it,
   whatever its person may write. A write anywhere else is refused.
 - Nobody writes their own job. Ask for a change to a template, or a new
   one, and the platform team builds it.
 
 Who turns it on:
 
-- A workspace job is its workspace owner's switch. A personal job names
-  its people, who must open the workspace, and each turns it on and off
+- A space job is its space owner's switch. A personal job names
+  its people, who must open the space, and each turns it on and off
   for themselves. An admin may switch either, for anyone it names; the
   history says who did it and for whom.
 - A switch asks no one anything and answers the install. A personal job
@@ -5528,7 +5776,7 @@ Who turns it on:
   visit to the hub", and their next page load in a browser passes them
   with no prompt. Never send a person to the runtime; tell them to open
   the hub.
-- An admin stops every job in a workspace with `PUT
+- An admin stops every job in a space with `PUT
   /api/v1/workspaces/<slug>/jobs` and `{"stopped": true}`, and sets which
   models an install may name and the organization's monthly cap at
   `/api/v1/jobs/settings`.
@@ -5547,9 +5795,9 @@ never fires a run (ORC-4007):
   letting it write, takes up the turns already waiting. Its trigger names
   `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
-  workspace job's default: item events in the workspace, 5 minutes after
+  space job's default: item events in the space, 5 minutes after
   the last one, never on the job's own changes.
-- `{"on": "triage", "itself": true}`, for a workspace job: the install
+- `{"on": "triage", "itself": true}`, for a space job: the install
   is the space's triage agent (VAN-3134). It fires 5 minutes after a
   request moves into `triaging`, and its check fires it while any wait
   there; the trigger names `items` and `first`. With `itself: true` the
@@ -5558,7 +5806,7 @@ never fires a run (ORC-4007):
   button. Turning it off, removing it, or changing its trigger moves
   every request still with it back to `new`, with a note.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
-  only when something changed in the workspace since the last run.
+  only when something changed in the space since the last run.
 - `{"on": "nightly", "at": "21:00"}`, for a personal job: each night at
   that clock time in each person's own time zone (the one they picked in
   Settings, else the estate's), only when their journal changed since the
@@ -5568,41 +5816,41 @@ never fires a run (ORC-4007):
 - `{"on": "times"}`, set by a template that offers `times`: at each time
   its person picked. A template whose `work` is `each`, such as a
   briefing, runs at every one; any other only when something changed.
-- `{"on": "stale"}`, for a workspace job: once for each change that left
-  approved work in the workspace stale (VAN-3111), at the version the
+- `{"on": "stale"}`, for a space job: once for each change that left
+  approved work in the space stale (VAN-3111), at the version the
   change has now, 5 minutes after the write that made it, and never again
   for that version. Its trigger names `change`, `version`, `items`, and
   `read`. Turning it on judges what is stale there now
   (guide#the-recheck-job).
-- `{"on": "released"}`, for a workspace job: when work in the workspace
+- `{"on": "released"}`, for a space job: when work in the space
   ships and nobody closed it (`is: released`, VAN-3129), 30 seconds
   after the write that made it, once with every item it has not handed
   the install before. An item comes again only with a new release, or
   when it becomes an orphan; the run's own ticks never fire it. Its
   trigger names `items` (each `key`, `release`, and `orphan`) and `read`
   (guide#the-close-shipped-job).
-- `{"on": "showcase"}`, for a workspace job: once for each done item in
-  the workspace that is owed its showcase (`showcase: due`, VAN-3143),
+- `{"on": "showcase"}`, for a space job: once for each done item in
+  the space that is owed its showcase (`showcase: due`, VAN-3143),
   30 minutes after the last write on the item or a piece of it. One run
   takes one item, and an install has one run out at a time, the item
-  longest at rest first: the next fires when that run gives its verdict
+  longest paused first: the next fires when that run gives its verdict
   or ends, so a backlog goes one page after another. Turning the job on
-  takes up what the workspace already owes. An item comes again only
+  takes up what the space already owes. An item comes again only
   when a piece under it finishes or a new release carries its work; the
   run's own verdict never fires it. A run that ends with no verdict is
   fired once more, at once when it ends or after an hour, and never a
   third time. Its trigger names `item` and `version`
   (guide#the-showcase-job). Its run reads one thing outside its
-  workspace: the direct pieces of that item that live in a workspace at
+  space: the direct pieces of that item that live in a space at
   the item's level or lower. It reads them and never changes them, and
   it reads nothing else there.
 
-What a run reads (VAN-3115): a job that reads its workspace reads it as
+What a run reads (VAN-3115): a job that reads its space reads it as
 a feed, from a cursor of its own, so it never guesses what it has not
 read.
 
 - `GET /api/v1/feed`, called by the run with its run id in
-  `x-vantage-run`, answers up to 50 things in the run's workspace it has
+  `x-vantage-run`, answers up to 50 things in the run's space it has
   not finished: journal days, documents, items, and the records of its
   registries, oldest first, each once at its latest save, with its
   `address`, `kind`, `version`, `size`, and a `token`. `behind` says how
@@ -5614,24 +5862,24 @@ read.
   after it. Commit as you go: a run that stops early reads the rest
   again next time. The cursor never moves back.
 - A job's first runs start at the beginning and read the whole
-  workspace, a page at a time within the run's budget. Read anything
+  space, a page at a time within the run's budget. Read anything
   else you need at any time; the cursor says only what you finished.
 - A job that has committed once is due at its next time while its feed
   has anything left, and not when it has read to the end.
 - Only a run the hub fired reads a feed: a personal job's as its person,
-  a workspace job's with its install token.
+  a space job's with its install token.
 
 Each fire past the install's budget in its window, or the organization's
 monthly cap,
 holds back and says why. Every other fire is posted straight to the
 runtime as one `vantage.job.fired` CloudEvent: subject `installs/<id>`,
 actor `system:hub`, authority `install:<id>`, and data `{install,
-template, workspace, mode, person, run, trigger}`. The run id is the
+template, space, mode, person, run, trigger}`. The run id is the
 runtime's key, so a fire sent twice is one run. Before each run the
 runtime reads the install back with `GET
-/api/v1/installs/<id>?person=<address>`: `{id, template, workspace, mode,
+/api/v1/installs/<id>?person=<address>`: `{id, template, space, mode,
 model, budget, on, by, person, acts, guidance}`, where a stopped
-workspace reads as off and `budget` is the install's `{amount, per}` or
+space reads as off and `budget` is the install's `{amount, per}` or
 null.
 
 The meter beside each switch reads the runtime's `agent_run` entries
@@ -5641,7 +5889,7 @@ sent and held, and proposals accepted and declined. A job on stale work
 also counts its verdicts that work still holds, and how many of those a
 person overturned by sending the item back to be shaped.
 
-A job's agent never makes an approval move, in any kind: it judges and
+A job's agent never makes an approval move, in any type: it judges and
 proposes, and a person approves.
 
 A job's run tells its people in the hub, never by email, unless they ask
@@ -5654,23 +5902,23 @@ for it (VAN-6006):
 - **What a run made is its delivery**, read from the run's own events:
   the notes, measures, files, and items it wrote, the moves it made, the
   pages it made or wrote, and its report. It shows in one place, Delivered, a part
-  of its person's Desk side panel, grouped by the day it ran, new until
+  of its person's Inbox side panel, grouped by the day it ran, new until
   they open it, with Undo for the whole run (it says first what it takes
   back) and each move's own Undo and Dismiss. The Timeline keeps the run
   as one line that opens it. A run that made nothing shows nowhere.
   The page a run gave an item as its showcase is not a delivery: it is
   read in the Showcases list and removed on its item, so a run that made
-  only that shows nowhere on the Desk.
-- **A workspace job delivers to the workspace's admins** (its owner and
+  only that shows nowhere in the Inbox.
+- **A space job delivers to the space's admins** (its owner and
   the Platform admins), not to one person: its delivery shows in Delivered on
-  each admin's Desk, named with the job and the workspace ("triage in
+  each admin's Inbox, named with the job and the space ("triage in
   Shop floor made 2 notes"), and any of them may undo the run, in their
-  own name. Other members never see it on their Desk. A personal job's
+  own name. Other members never see it in their Inbox. A personal job's
   delivery, fenced or not, stays its person's alone.
 - When a run ends, the hub reads its end from the runtime's `agent_run`
   entry in the catalog and stores at most one `job` notice for each
   person it serves: the person a personal job serves, or each admin of
-  the workspace for a workspace job. A run that made something tells them once, opening its delivery,
+  the space for a space job. A run that made something tells them once, opening its delivery,
   live in an open hub; a run that failed says so; a run that finished
   with nothing made, or with only an item's showcase, tells nobody. A run the
   runtime withdrew or replaced tells nobody either. A run the catalog never shows ended
@@ -5682,22 +5930,22 @@ for it (VAN-6006):
   runtime, and its log. Today's agents list and a notice for a run that
   made nothing open it; a notice for a run that made something opens its
   delivery.
-- Every notice a run causes, of any kind (a mention, a question, an item
-  that waits), reaches the inbox and the Desk only. A call is the run's
+- Every notice a run causes, of any type (a mention, a question, an item
+  that waits), reaches the inbox and the Inbox only. A call is the run's
   when it names the run (`x-vantage-run`) and its install
   (`x-vantage-run-kind: routine:<install>`), and the hub fired that run.
-  A workspace's own notice it causes is stored and never sent to
+  A space's own notice it causes is stored and never sent to
   Dispatch.
 - A person opts in to job email by picking email for `job` ("A job of
   yours finished") under News in their Notifications settings. Then the
-  run's notices reach them by email as each kind allows. Nobody else gets
+  run's notices reach them by email as each type allows. Nobody else gets
   email from a job, so turning a job on for many people sends no mail.
 
 A template's agent signs in with an automation token an admin makes with
-`workspace: installs`: it reaches each workspace its template is
+`workspace: installs`: it reaches each space its template is
 installed in, and only there. A run that sends the header
-`x-vantage-install: <id>` with it reaches that install's workspace alone,
-so one fire never touches another workspace the template is installed
+`x-vantage-install: <id>` with it reaches that install's space alone,
+so one fire never touches another space the template is installed
 in; an install of another template, or one removed, signs nothing in.
 
 The in-hub agent loop VAN-3082 describes, where the hub runs a job on
@@ -5705,10 +5953,10 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 ### Risks and requests
 
-A program keeps its risks and its front door beside its work, in kinds
-built on the shipped `risk` and `request`. A space keeps one kind for
+A program keeps its risks and its front door beside its work, in types
+built on the shipped `risk` and `request`. A space keeps one type for
 each of request, risk, insight, proposal, goal, unknown, follow-up, and order: before you add one,
-outline the space, and add your labels to the kind it has. The hub
+outline the space, and add your labels to the type it has. The hub
 refuses a second and names the first.
 
 ```yaml
@@ -5726,8 +5974,8 @@ kind: { name: Payments risks, base: risk }
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members and the
   filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
-  Work tab links it), with a `vantage_write` to the kind's list, or a module's
-  put. Only someone who writes the workspace sets its labels, owner, or
+  Work tab links it), with a `vantage_write` to the type's list, or a module's
+  put. Only someone who writes the space sets its labels, owner, or
   scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with
   `vantage_workspaces {"action": "members", "slug": "shop", "members":
@@ -5736,7 +5984,7 @@ kind: { name: Payments risks, base: risk }
   space and opens nothing else in it: they see only the requests they
   asked. A subject holds one role, so naming a member a filer takes
   their grant away. A space gets the organization as a filer with its
-  first request kind; that row is the open door, and removing it on the
+  first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
 - A request's card says how its asker stands, worked out when it is
@@ -5770,7 +6018,7 @@ kind: { name: Payments risks, base: risk }
   `came-from` it, and then the request is `accepted`.
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
-  act. Either kind may be a base for an estate's own.
+  act. Either type may be a base for an estate's own.
 - The program read (`program/<scope>#risks` and `#requests`) lists a
   scope's open risks (open, mitigating, or accepted), the most exposed
   first, and its requests nobody triaged (new, with or without a question to the asker),
@@ -5782,7 +6030,7 @@ kind: { name: Payments risks, base: risk }
 An unknown is a thing a plan cannot answer yet (VAN-0007): which queue,
 whether finance accepts a batch, what a vendor charges. It is not work,
 and it has no building state, so nobody builds the product on one. A
-space keeps one kind for it, built on the shipped `unknown`:
+space keeps one type for it, built on the shipped `unknown`:
 
 ```yaml
 kind: { name: Shop unknowns, base: unknown }
@@ -5800,14 +6048,14 @@ kind: { name: Shop unknowns, base: unknown }
 - Any item waits on one with a `waits-on` link, and reads blocked
   (`?is: blocked`) until it is answered or dropped. Name the unknown
   before you build on a guess: `{"item": "SW-12", "link": {"rel":
-  "waits-on", "target": "SHOPU-3"}}` after you write it to the kind.
+  "waits-on", "target": "SHOPU-3"}}` after you write it to the type.
 - A person names one from an item's page (Add an unknown it waits on):
   it files the unknown and links the item to it in one go, and answers
-  one there, on the item's frontier. You write one to the kind's
+  one there, on the item's frontier. You write one to the type's
   list, with a title that is the question and `by`.
-- Chart an outcome too big to plan in one session before anyone builds
+- Chart an initiative too big to plan in one session before anyone builds
   it: name where it ends, file each unknown you can state now and link
-  the outcome to it (`waits-on`), link the unknowns that wait on one
+  the initiative to it (`waits-on`), link the unknowns that wait on one
   another, and write what nobody can state yet into its body as not yet
   known. Build nothing. Its `#frontier` then says what to find out
   first. A card whose `for the next run:` says to plan it asks for this.
@@ -5820,7 +6068,7 @@ kind: { name: Shop unknowns, base: unknown }
 
 A follow-up is a promise with a person and a date, kept in a person's
 own space (VAN-3116): something they owe, or something owed to them. It
-is not work. A space keeps one kind for it, built on the shipped
+is not work. A space keeps one type for it, built on the shipped
 `follow-up`, made the first time one is filed there:
 
 ```yaml
@@ -5837,7 +6085,7 @@ kind: { name: Follow-ups, base: follow-up }
   soon` find the late and the near ones, and a late one shows on its
   own. Never keep a table of follow-ups on a page.
 - When a person promises something, or is promised something, file it
-  with a `vantage_write` to the kind's list, and link the journal
+  with a `vantage_write` to the type's list, and link the journal
   day's line to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
 
@@ -5849,68 +6097,68 @@ nothing they asked for is lost (VAN-5049), in a space's Orders list
 carries an order with a plain check: you write it, and you do not watch
 it.
 
-- Write one when a person says to work one goal or several: a
+- Write one when a person says to work one item or several: a
   `vantage_write` of a new item to `<space>/work/orders`, then a `waits-on`
-  link to each goal, in the order the person gave. Name only the goals
+  link to each item, in the order the person gave. Name only the items
   they named, each a roadmap item.
-- `seat` says where a goal runs: an agent template's name, or `machine`
+- `seat` says where an item runs: an agent template's name, or `machine`
   (the default) for a worker on the person's own machine. `together:
-  together` starts every goal that waits on nothing at once; one at a
+  together` starts every item that waits on nothing at once; one at a
   time is the default.
 - The hub stamps `from` (the conversation or run that wrote it) and
   keeps `move` (whose move it is: `run`, `machine`, or `person`) and
   `tries`. Do not set them. Its card's `mover` reads `move`, so the
   order, its next turn, and its catalog row say the same (ORC-4026).
-- When a goal closes, the hub starts the next, in its turn, whether it
-  is not started or at rest. A goal at rest that nobody holds is not
-  under way, until the order starts it (VAN-3164). When the next goal's
-  stream is full, nothing starts: the order says which items fill the
-  stream under `Waits on you:`, and it is the person's move (VAN-3165).
-  A goal that reaches done is said once, even when it moves from
+- When an item closes, the hub starts the next, in its turn, whether it
+  is not started or paused. A paused item that nobody holds is not
+  under way, until the order starts it (VAN-3164). When the next item's
+  initiative is full, nothing starts: the order says which items fill the
+  initiative under `Waits on you:`, and it is the person's move (VAN-3165).
+  An item that reaches done is said once, even when it moves from
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
-  back, or a run stops, the goal starts once more, and a second stop
-  asks the person; a goal's question makes
-  the order the person's move. When the last goal closes, the order is
+  back, or a run stops, the item starts once more, and a second stop
+  asks the person; an item's question makes
+  the order the person's move. When the last item closes, the order is
   done.
 - Each step the hub takes is a line in the order's history (a `told`
   event, marked `quiet` when nobody was told). When it moves on one of
   the four events, the hub tells the conversation that wrote it what
   moved, in three parts: `Shipped:`, `Next:`, and `Waits on you:`, each
-  said even when empty. Every open goal says where it stands: who moves
-  it next, or, for a goal that waits on items, each item at the end of
+  said even when empty. Every open item says where it stands: who moves
+  it next, or, for an item that waits on items, each item at the end of
   its waits, by its link and title, with who moves it, read from the
   same fold as every card (ORC-4026). What is the person's to move goes
   under `Waits on you:`, and makes the order the person's move; the rest
   goes under `Next:`, unless nothing under the order moves, when the
-  order is the person's and its goals are theirs to see. While a goal is
-  open, `Next:` never says nothing starts: it names the goals the order
-  waits on to ship. In that turn, read the order and its goals, act
-  on what is yours (on a machine seat, open the worker for the goal that
+  order is the person's and its items are theirs to see. While an item is
+  open, `Next:` never says nothing starts: it names the items the order
+  waits on to ship. In that turn, read the order and its items, act
+  on what is yours (on a machine, open the worker for the item that
   is next), and tell the person in a few lines, in that order, what
   shipped, what is next, and what waits on them.
 - A person starts an item from its page in a browser (ORC-1025): Start
-  with agents makes it the last goal of their open order for its program at that
-  seat, or opens one, with no `from`. On their machine it wakes the
+  with agents makes it the last item of their open order for its program where it
+  runs, or opens one, with no `from`. On their machine it wakes the
   conversation they named there for the program: when they say a
   conversation stands for a program, it names itself with
   `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
   another replaces it. That conversation's woken turn opens the worker,
   as for an order it wrote. With none named, the button says so and offers
   the agent templates the item may run on.
-- A person changes an order in words: you edit its goals or links. They
+- A person changes an order in words: you edit its items or links. They
   stop it with the `stop` move and a note.
 - Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
 
 ### Tasks
 
 A task is a thing a person does, with no shaping and no proof behind it
-(VAN-0007). Kinds of tasks build on the shipped `task`: `todo`, `doing`,
-and `done`, any move by the kind's authors or the task's owner, with a
+(VAN-0007). Types of tasks build on the shipped `task`: `todo`, `doing`,
+and `done`, any move by the type's authors or the task's owner, with a
 `due` date the hub reads like any due date.
 
 - Every personal and team space has a task list from its first day, a
-  kind named Tasks the hub keeps for it (VAN-3133), at `<space>/work/tasks`
+  type named Tasks the hub keeps for it (VAN-3133), at `<space>/work/tasks`
   (`ada/work/tasks`, `~/work/tasks` for your own). Its tasks take the
   space's code like the rest of its work.
   Spaces made before get one too; a restricted area keeps none of its
@@ -5918,27 +6166,27 @@ and `done`, any move by the kind's authors or the task's owner, with a
   do, file it in that space's list with a `vantage_write` to
   `<space>/work/tasks`, with `due` when they gave a date. Code a person or an agent builds goes in the space's work
   list instead (guide#the-base-for-agentic-work). A project started in a
-  new space brings its own kinds and gets no second list.
+  new space brings its own types and gets no second list.
 - A space may keep several task lists, one for each project; a task
   list is no front door, so a space is not limited to one.
-- A person starts a project in one act, from the Desk, a space, or
+- A person starts a project in one act, from the Inbox, a space, or
   create (C, then Project): a name, and a starter. Blank is one task
-  list named for the project; a plan is outcomes (a kind on
+  list named for the project; a plan is initiatives (a type on
   `roadmap-item`) with a task list as their parts, and the space's
-  unknowns. From the Desk it makes a new space named for the project
-  when the person may make team workspaces; anyone else starts it in a
+  unknowns. From the Inbox it makes a new space named for the project
+  when the person may make team spaces; anyone else starts it in a
   space they write, and a call with no `space` is refused for them.
-  The hub writes the kinds; nobody writes a file. `POST
+  The hub writes the types; nobody writes a file. `POST
   /api/v1/projects` with `{name, starter: tasks|plan, space?}` does the
-  same. You make a kind for a person with a `vantage_write` of its file,
+  same. You make a type for a person with a `vantage_write` of its file,
   as before.
 - From any page, C opens create with the page's space, or the person's
   own, and its task list first: a title and Enter add a task.
 
 ### Goals
 
-A team keeps its goals for a year in a kind built on the shipped `goal`
-(VAN-3085), and so does a person, in their personal workspace:
+A team keeps its goals for a year in a type built on the shipped `goal`
+(VAN-3085), and so does a person, in their personal space:
 
 ```yaml
 kind: { name: Platform goals, base: goal }
@@ -5948,16 +6196,16 @@ views: []
 **Three shapes** (VAN-3108). Where a goal lives decides who reads it and
 what it rolls up into; its owner decides whose review it counts for.
 
-- **Department goal**: in a team workspace's goal kind, owned by the
+- **Department goal**: in a team space's goal type, owned by the
   department head, linked `part-of` a parent goal with a `share`. A
   manager's department goals are also their review goals.
-- **Personal goal**: in a goal kind in the person's own personal
-  workspace. It has no parent and never rolls up. A development goal
-  goes here, never into a department's kind.
+- **Personal goal**: in a goal type in the person's own personal
+  space. It has no parent and never rolls up. A development goal
+  goes here, never into a department's type.
 - **Contributor goal**: a personal goal linked `part-of` a department
   goal, which it rolls up into by its link's share.
 
-**Who reads them.** A personal workspace is its owner's alone, with one
+**Who reads them.** A personal space is its owner's alone, with one
 exception: a person's manager (the catalog's person to manager link)
 reads the goals in it, and nothing else there: not the journal, the
 pages, or any other item. The manager reads only: a note, a measure, a
@@ -6021,7 +6269,7 @@ the goal's own page, under Line of sight.
   with `{"points": 15, "note": "The two vendors closed by phone."}`, or
   the Attest field on the goal's page. Only an attestation sets
   `attested`; a patch of it is refused. **An agent or a job never
-  attests**: a call made by an agent, a routine or delegation run, an
+  attests**: a call made by an agent, a delegation job or delegation run, an
   app, or an automation token is refused, and so is anyone who does not
   own the goal. An agent measures instead, with the evidence in its note.
   A job that measures from evidence (a person's journal, meetings,
@@ -6042,16 +6290,16 @@ the goal's own page, under Line of sight.
   agent or a job never sets confidence**, as it never attests: put what
   you found in a note, and the owner decides.
 - A source measure names a counted fact of a connector in its own
-  workspace: `measure: source` and `reads: catalog:svc-orders#open_incidents`,
+  space: `measure: source` and `reads: catalog:svc-orders#open_incidents`,
   the entity as a bound box names it, then `#` and the fact. A fact that
   is a number, or a list, which counts as its length, is read after each
   run of the connector, and when `reads` is set; a value that changed is
   a measure by the hub that names where it came from. A manual measure
   on such a goal is refused.
-- A goal links up to a goal in any workspace you may read, with
+- A goal links up to a goal in any space you may read, with
   `parent: DEPT-4` in its text or a `part-of` link: a person's goal to a
-  department goal, a lead's to their head's. Any goal kind may be a part
-  of any goal kind; a goal under one of its own children is refused.
+  department goal, a lead's to their head's. Any goal type may be a part
+  of any goal type; a goal under one of its own children is refused.
 - A goal may serve several goals, each with its share of that parent,
   0 to 100 (VAN-3104). Link each parent with a `share`; a new parent is
   added beside the ones the goal has, and linking a parent again with
@@ -6065,7 +6313,7 @@ the goal's own page, under Line of sight.
   The card names each parent with its share. Work keeps one parent, and
   a share anywhere but a goal's link up to a goal is refused.
 - **`weight` is the owner's review weight.** One owner's goals for one
-  year, across every workspace, dropped ones left out, should sum to
+  year, across every space, dropped ones left out, should sum to
   100. The card says when they do not, with the total. To change how
   much a goal counts toward its parent, set its link's `share`, never
   its `weight`.
@@ -6110,31 +6358,31 @@ the goal's own page, under Line of sight.
   history (attributed + attested at each change in the goal's tree, on
   today's tree and shares), then lists each measure and attestation,
   newest first, with who made it and the work it names.
-- `vantage_outline GOAL#2027` lists one kind's goals for a year: those
+- `vantage_outline GOAL#2027` lists one type's goals for a year: those
   whose `year` is 2027 or whose period reaches into it.
   `vantage_outline <workspace>#goals:2027` reads every goal of the
-  workspace for that year, whatever its kind, nested under their
+  space for that year, whatever its type, nested under their
   first parents, each with its state, weight, owner, the goals it is
   part of with their shares, and its progress (`<workspace>#goals` is this year).
-  It names the other years to read: each year the workspace holds goals
+  It names the other years to read: each year the space holds goals
   in, and this year and next.
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
   Goals line in the Spaces panel, and its Overview shows the year's goals,
   each against its own period's pace; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
-- **My goals.** On a personal workspace the same view is its owner's
-  goals for the year, in every workspace (VAN-3108), in two groups:
-  Department (goals in team workspaces) and Personal (goals in their own
-  personal workspace). Each row has its review weight and its progress;
+- **My goals.** On a personal space the same view is its owner's
+  goals for the year, in every space (VAN-3108), in two groups:
+  Department (goals in team spaces) and Personal (goals in their own
+  personal space). Each row has its review weight and its progress;
   the view sums the weights and says when they miss 100, names the
   checkpoints of the review year and when each is due
   (guide#goal-checkpoints), and folds dropped goals away
-  (`?dropped=1` shows them). It is the personal workspace's Goals page,
+  (`?dropped=1` shows them). It is the personal space's Goals page,
   its Spaces panel line, and its Overview; the answer's `person` block over
   HTTP, and `~#goals:2027` in the text space. A manager reads each
-  direct report's at the report's personal workspace
+  direct report's at the report's personal space
   (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
   page lists their reports. A goal the reader may not open is counted.
-- **The Goals place** (VAN-5054) is goals across every workspace you
+- **The Goals place** (VAN-5054) is goals across every space you
   may see, cut by a switch: `goals/mine` is the goals you own; then each
   scope on your own chain in the scope tree, nearest first, by its own
   name and id (`goals/checkout`, with every scope under it); then
@@ -6152,7 +6400,7 @@ the goal's own page, under Line of sight.
 
   The outline's second line lists your cuts. Then each goal is a line
   under the goal it is part of (its first parent), the heaviest first:
-  its key, its word for its shape, state, title, owner, workspace, and
+  its key, its word for its shape, state, title, owner, space, and
   progress. The line above a cut is shown too, to the top, marked
   `(above this cut)`: a goal there shows only what a line of sight
   shows, and one you may not open says so. A goal that is part of
@@ -6161,7 +6409,7 @@ the goal's own page, under Line of sight.
   narrow it with the item query (`?base: goal scope: checkout label:
   year=2027`). No goal has a type: one with child goals reads as an
   objective, one with a measure and no child goals as a key result, and
-  one with neither as a goal, in the kind's own words (`words:` below).
+  one with neither as a goal, in the type's own words (`words:` below).
   People read the same at `/goals`, on the rail after My work. It opens
   on a picture, the goal tree of a goals view (guide#goals-view): cut to
   Mine, every line from your goals to the top, each hop with its share,
@@ -6169,7 +6417,7 @@ the goal's own page, under Line of sight.
   scope, every goal it and the scopes under it own, with the lines above
   them. It is drawn for the page's own width, so on a phone the tree
   hangs down the page at full type. It saves as a PNG, and as a deck of
-  one slide in your own workspace. Its heat map is a row per scope of
+  one slide in your own space. Its heat map is a row per scope of
   the cut's goals, in the scope tree's order, and a column per month:
   each cell is the scope's goals at the month's end (today, for this
   month) against their pace, read from each goal's history, colored
@@ -6179,7 +6427,7 @@ the goal's own page, under Line of sight.
   filter, and a filter saved as a view (a saved query over `base:
   goal`). A goal above the cut that the reader may not open opens
   nothing, in the picture or the table.
-- **A goal kind's `goals:` block** tailors five things, each with a
+- **A goal type's `goals:` block** tailors five things, each with a
   default when absent; the fourth is its checkpoints
   (guide#goal-checkpoints):
 
@@ -6191,26 +6439,26 @@ the goal's own page, under Line of sight.
       categories: [Growth, Delivery, People]   # any category when absent
       contributors: true                       # personal goals may link part-of; true when absent
       reviews: { mid: 6, end: 12 }             # review months; 6 and 12 when absent
-      words: { parent: Outcome, leaf: Measure } # a goal's word by its shape; Objective and Key result when absent
+      words: { parent: Aim, leaf: Measure } # a goal's word by its shape; Objective and Key result when absent
   ```
 
   A goal whose `category` is not in the list is flagged on its card,
   never refused. `contributors: false` refuses a personal goal's
-  `part-of` link to the kind's goals. `reviews` is read only when the
-  kind lists no `checkpoints`. `words` names what the Goals place calls
-  a goal of the kind by its shape: `parent` one with child goals,
-  `leaf` one with a measure and none. Only a kind built on `goal` takes
+  `part-of` link to the type's goals. `reviews` is read only when the
+  type lists no `checkpoints`. `words` names what the Goals place calls
+  a goal of the type by its shape: `parent` one with child goals,
+  `leaf` one with a measure and none. Only a type built on `goal` takes
   the block.
-- **A goal in the wrong kind** (a personal goal kept in a department's
-  kind, or a copy an import made) moves by being made again in the right
-  kind, linked as it was. Then the old one is dropped and discarded with
+- **A goal in the wrong type** (a personal goal kept in a department's
+  type, or a copy an import made) moves by being made again in the right
+  type, linked as it was. Then the old one is dropped and discarded with
   `to` naming the new (guide#discarding-an-item), so the My goals page,
   the rollups, and the counts show it once. A copy that children still
   link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
-  kind: `vantage_outline {"address": "?base: goal owner: me
-  label: year=2026"}` for a person's, `?base: goal workspace: <slug>
-  label: year=2026` for a workspace's (guide#queries). Every view draws a
+  type: `vantage_outline {"address": "?base: goal owner: me
+  label: year=2026"}` for a person's, `?base: goal space: <slug>
+  label: year=2026` for a space's (guide#queries). Every view draws a
   goal as one bar in two shades, attributed then attested: its page and
   the goals view. A goal's page also charts both parts over
   time, lists its owner's attestations with the work each names, offers
@@ -6236,9 +6484,9 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 
 | Job | Call |
 |---|---|
-| Find their goals | `vantage_outline {"address": "~#goals:2026"}`, every goal they own in every workspace; or `?base: goal owner: me label: year=2026` (another person: `owner: ada@example.com`) |
-| The goals above one | `vantage_read {"addresses": ["GOAL-3"]}`: its card's `parents` is the chain to the top, across workspaces, each with its link |
-| A workspace's year | `vantage_outline {"address": "<workspace>#goals:2026"}` |
+| Find their goals | `vantage_outline {"address": "~#goals:2026"}`, every goal they own in every space; or `?base: goal owner: me label: year=2026` (another person: `owner: ada@example.com`) |
+| The goals above one | `vantage_read {"addresses": ["GOAL-3"]}`: its card's `parents` is the chain to the top, across spaces, each with its link |
+| A space's year | `vantage_outline {"address": "<workspace>#goals:2026"}` |
 | Agree a draft | `{"item": "GOAL-3", "move": "active"}` |
 | Measure | `{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}` |
 | Note from a place | `{"item": "GOAL-3", "note": "Agreed at the one to one.", "from": "https://..."}` |
@@ -6246,7 +6494,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 | Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
 | Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
 | Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
-| Start next year | `vantage_write` to the kind's list, a draft under its parent: |
+| Start next year | `vantage_write` to the type's list, a draft under its parent: |
 
 ```markdown
 ---
@@ -6265,8 +6513,8 @@ Why this goal, and how it will be measured.
 ```
 
 A new goal starts in `draft`; `parent:` is the `part-of` link, to a goal
-in any workspace you may read. A department goal goes to its team's
-kind; a personal goal to the kind in the person's own workspace, with
+in any space you may read. A department goal goes to its team's
+type; a personal goal to the type in the person's own space, with
 no `parent:` unless it contributes to a department goal. `weight` is the
 person's review weight; a share of the parent goes on the link.
 
@@ -6275,7 +6523,7 @@ person's review weight; a share of the parent goes on the link.
 A checkpoint is a point in an estate's review year when a person's
 goals are written up for another system: goal setting, a mid-year
 review, a year-end close, a weekly check-in (VAN-3161). The hub names
-no review system and no rating scale. A goal kind's `goals:` block
+no review system and no rating scale. A goal type's `goals:` block
 lists the checkpoints, and each says when it is due, the fields each
 goal needs, the fields the person needs once, and the system the text
 goes to:
@@ -6308,12 +6556,12 @@ goals:
 - **A drafted field** (`drafted: true`) holds words: the goals job drafts
   them from the record, and the person changes them. `ask` says what the
   field asks for, and `max` the most characters the other system takes.
-- **A kind with no list** has a weekly check-in that reads confidence,
+- **A type with no list** has a weekly check-in that reads confidence,
   and a mid-year and a year-end review in the months its `reviews`
   names (6 and 12), each with a drafted comment and the percent.
 - **A round** is one turn of a checkpoint: its year (`2027`), or for a
   weekly one the Monday of its week (`2027-03-01`), due that Friday. The
-  checkpoints of the kind that leads a person's review, a department's
+  checkpoints of the type that leads a person's review, a department's
   before their own, hold for every goal they own that year.
 - **A round asks its person once.** On the day a dated round opens,
   the hub files one task in the person's own task list, due the day the
@@ -6332,7 +6580,7 @@ goals:
   reads again each source their goals are measured from: it queues a
   run of each connector it runs, and measures from what the others last
   sent. Never run a connector for it yourself.
-- **Read a person's pack** at their personal workspace:
+- **Read a person's pack** at their personal space:
   `vantage_read ~#goals.mid-year` is this round, `~#goals.mid-year:2027`
   one it names. It lists each goal they own that year with every field
   ready to copy, when it was sent, and a number that wants a look
@@ -6407,7 +6655,7 @@ run by hand reads the day its ask names, else that `day`):
 2. Find the person's goals for the day's year and their draft goals
    for the year after it, in one read: `?base: goal owner: me (label:
    year=<year> or label: year=<year+1> state: draft)`, their goals in
-   every workspace, Department and Personal. Late in a year a person
+   every space, Department and Personal. Late in a year a person
    drafts the next one, and the day's work may already serve it; a
    year with no drafts reads as before. Each goal counts once. Then
    read each one the day may serve (its card, and `#measure` before
@@ -6593,14 +6841,14 @@ A run's cost is on the job's meter like any job's (guide#jobs).
 
 ### The recheck job
 
-The recheck job is a workspace job (guide#jobs) on stale work, `{"on":
+The recheck job is a space job (guide#jobs) on stale work, `{"on":
 "stale"}`. It is the net under each writer's own marks
 (guide#working-with-items): when a change leaves approved work stale,
 because a person ruled on a record, a box or a standard moved, or the
 writer could not mark it, it judges that work once for the change. An
 estate's runtime runs it from a short template that points here, so this
 topic is the job's whole instruction. It acts as its template's own
-agent, in its install's workspace alone.
+agent, in its install's space alone.
 
 **What fired it.** The trigger names one change: `change`, the thing
 that moved, as an item's `#footing` names it (`SHOP-2001`, `SW-3`,
@@ -6618,7 +6866,7 @@ read that lists them.
    against beside the text now for a record or an item. Leave an item
    whose footing does not name the change.
 3. Judge one question: does the item, as approved, still hold with the
-   change in place? It holds when its outcome, its done-when lines, and
+   change in place? It holds when its initiative, its done-when lines, and
    the way it is shaped to be built are all still true and allowed. It
    does not hold when the change forbids, replaces, or reshapes any of
    them.
@@ -6666,7 +6914,7 @@ An HTTP write sends an `Idempotency-Key` header.
 
 ### The close-shipped job
 
-The close-shipped job is a workspace job (guide#jobs) that closes
+The close-shipped job is a space job (guide#jobs) that closes
 shipped work nobody closed (VAN-3118, VAN-3129). It runs on
 `{"on": "released"}`: when a release carries an item's last commit with
 lines of its Done when still open, and when an item becomes an orphan
@@ -6675,7 +6923,7 @@ holds evidence for, so the hub finishes the item when every line is
 met, and says what would show each line it leaves open. An estate's
 runtime runs it from a short template that points here, so this topic
 is the job's whole instruction. It acts as its template's own agent, in
-its install's workspace alone. Run now runs it at once.
+its install's space alone. Run now runs it at once.
 
 **What it does:**
 
@@ -6696,14 +6944,14 @@ its install's workspace alone. Run now runs it at once.
    `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
    (one of `commit`, `check`, `note`, or `picture`). When every line is met and a
    release carries every commit, the hub finishes it; you never move it.
-   Your ticks on an item are one act on its owner's Desk, which they
+   Your ticks on an item are one act in its owner's Inbox, which they
    undo in one click.
 5. For each line you leave open, write one note on the item: which
    line, and what would show it (the check to run, the page to look at,
    or the person to ask).
 6. An orphan has no open line. If its Done when is all met but the hub
    holds a release it cannot see, or it has no Done when, file one
-   proposal for each owner in the kind whose base is `proposal`
+   proposal for each owner in the type whose base is `proposal`
    (`GET /kinds`), owned by that owner: title `Close <n> shipped items`,
    and a `body` whose text is a short paragraph and then a fenced
    `proposal` block (three backticks and the word `proposal`), whose
@@ -6737,16 +6985,16 @@ the run has:
 | Tick a line | `vantage_item` with `tick` | `POST /items/SW-12/ticks` `{"criterion": 2, "check": "..."}` |
 | Note what is left | `vantage_item` with `note` | `POST /items/SW-12/notes` `{"text": "..."}` |
 | Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
-| The proposal kind | `vantage_outline` the workspace | `GET /kinds` |
-| File a proposal | `vantage_write` to the kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+| The proposal type | `vantage_outline` the space | `GET /kinds` |
+| File a proposal | `vantage_write` to the type, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 
 
 ### The showcase job
 
-The showcase job is a workspace job (guide#jobs) that writes a done
-outcome's showcase from what the hub holds (VAN-3143, VAN-3178,
+The showcase job is a space job (guide#jobs) that writes a done
+initiative's showcase from what the hub holds (VAN-3143, VAN-3178,
 guide#showcases): one page that shows off what a whole initiative made
 possible, never a report on the work. It
 runs on `{"on": "showcase"}`: once for each item owed a page, 30
@@ -6754,7 +7002,7 @@ minutes after the work under it comes to rest. One run makes one page
 for one item. An estate's runtime runs it from a short template that
 points here and says how its sandbox renders a page, so this topic is
 the job's whole instruction. It acts as its template's own agent, in
-its install's workspace alone. Run now runs it at once.
+its install's space alone. Run now runs it at once.
 
 **What it does:**
 
@@ -6826,7 +7074,7 @@ its install's workspace alone. Run now runs it at once.
   summary and write nothing.
 - **One verdict before it ends.** A run that ends with no verdict is
   fired once more; after a second, the item stays `due` and the ended
-  run tells the workspace's admins.
+  run tells the space's admins.
 - **A showcase, not a report.** The page shows no grade, proof list,
   count of criteria, tests, or pieces, pipeline, commit, cost, file
   name, or item key. It links to nothing on the hub (no item, record,
@@ -6837,7 +7085,7 @@ its install's workspace alone. Run now runs it at once.
   confident and warm about the product, never louder than the facts.
   Small words, short sentences, no dashes for pauses, no first person.
   It names no person: the work is told by what it does.
-- **Small.** One outcome, the tree under it, and the pictures it uses.
+- **Small.** One initiative, the tree under it, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.
 
@@ -6899,7 +7147,7 @@ the standard for its scope, and its roadmap. Answer six things:
    so, or the line that says it is not.
 5. **Where does it sit on the roadmap?** Search the program's work for
    the problem, never for the fix the ask names (`vantage_find` in its
-   work and roadmap kinds, each by its list, `shop/work/<kind>`; a find
+   work and roadmap types, each by its list, `shop/work/<kind>`; a find
    in the space itself reads documents and records, never items). Name
    the item that already serves it, or the item it widens. Call it a
    gap only when that search finds none.
@@ -6966,7 +7214,7 @@ alone only when its alignment quotes the line it goes against
 answer back: the move `answer back` takes a note and returns the
 request to `new`. Whoever declined it hears the answer, with the
 asker's words: the person, or the person their agent acts for, and the
-request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a kind's declined items by the line each
+request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a type's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
 change.
 
@@ -6977,7 +7225,7 @@ page.
 
 ### The triage job
 
-The triage job is the space's triage agent (VAN-3134): a workspace job
+The triage job is the space's triage agent (VAN-3134): a space job
 (guide#jobs) a person installs into a space, so nobody triages a request
 by hand. It is never on by default; where it is not installed, nothing
 of triage shows (guide#risks-and-requests). Its trigger is
@@ -6988,7 +7236,7 @@ aligned before anyone accepts it (VAN-3148). Either way the
 request moves to `triaging`, waits on the agent and on no person, and
 fires the job 5 minutes later. An estate's runtime runs it from a short
 template that points here, so this topic is the job's whole instruction.
-It acts as its template's own agent, in its install's workspace alone.
+It acts as its template's own agent, in its install's space alone.
 
 **What it does:**
 
@@ -6996,17 +7244,17 @@ It acts as its template's own agent, in its install's workspace alone.
    topic, and `acts` says who accepts a request into the roadmap: a
    person (`suggest`), or the agent itself (`do`).
 2. List the work: `?state: triaging`, oldest first. Only requests wait
-   there, and your token reaches only your install's workspace, so it
+   there, and your token reaches only your install's space, so it
    lists exactly what waits on you; the trigger's `first` is the oldest.
-   Each row names its kind. Work a page at
+   Each row names its type. Work a page at
    a time and stop at your budget; what you leave waits for the next
    run.
 3. Read each request (`REQ-12`), then what it touches: the code it
    names, the records that govern it (`vantage_find` in the program's
-   registry), and the roadmap (`program/<scope>`, its roadmap kind).
-4. Find repeats: `vantage_find` its key words in the same kind, by the
-   kind's list (`in: shop/work/requests`; the request's card names its
-   kind), open ones first. A key's code names no place to look
+   registry), and the roadmap (`program/<scope>`, its roadmap type).
+4. Find repeats: `vantage_find` its key words in the same type, by the
+   type's list (`in: shop/work/requests`; the request's card names its
+   type), open ones first. A key's code names no place to look
    (guide#keys-a-spaces-code). A true repeat links `duplicates` and
    moves to `duplicate`, with a note that says why.
 5. When its words do not say what it asks for, ask the asker
@@ -7031,7 +7279,7 @@ It acts as its template's own agent, in its install's workspace alone.
    - **size**: small (one sitting), medium (a few), or large (needs
      splitting).
    - **scope**: the scope the work serves (`vantage_outline scopes`);
-     the workspace's own when nothing names another.
+     the space's own when nothing names another.
    - **owner**: the steward of that scope (`scopes/<id>`), unless the
      request names who answers for it.
 8. Fit it into the roadmap: the roadmap item it widens, or the new item
@@ -7041,14 +7289,14 @@ It acts as its template's own agent, in its install's workspace alone.
 9. Then the decision. With `acts: suggest`, suggest it for the person:
    `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
    or `"move": "decline"` the same way. The request's card on its
-   owner's Desk shows your pick with the note filled in, and one press
+   owner's Inbox shows your pick with the note filled in, and one press
    sends it. With `acts: do`, accept it yourself: file or widen the
    work, link it `came-from` the request, and move the request to
    `accepted` with the note.
    A request that repeats an open one: suggest it with `"duplicate":
    "REQ-9"`. Its card names REQ-9, and its owner compares the two side
    by side and keeps one in one press; with no suggestion the card names
-   the open item of the kind whose title is most alike.
+   the open item of the type whose title is most alike.
 10. When you cannot work one out, hand it back: move it to `new` with a
     note of what you tried and what you would need. A person works it
     from there.
@@ -7078,7 +7326,7 @@ the run has:
 |---|---|---|
 | List the work | `vantage_outline ?state: triaging` | `GET /items?query=state%3A%20triaging` |
 | Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
-| Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the kind its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
+| Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
@@ -7091,14 +7339,14 @@ An HTTP write sends an `Idempotency-Key` header.
 
 ### The program job
 
-The program job runs a program for its owner (VAN-3067): a workspace
+The program job runs a program for its owner (VAN-3067): a space
 job (guide#jobs) that sorts each new roadmap item and works each new
 insight, so nobody sorts the roadmap by hand. Its trigger is
-`{"on": "item", "events": ["created"], "kinds": [<the roadmap kind>,
+`{"on": "item", "events": ["created"], "types": [<the roadmap kind>,
 <the insight kind>]}`, so it starts within minutes of a new one. An
 estate's runtime runs it from a short template that points here, so this
 topic is the job's whole instruction. It acts as its template's own
-agent, in its install's workspace alone.
+agent, in its install's space alone.
 
 It works under a standing delegation its owner grants its agent over the
 program (guide#delegations-and-proposals): what the policy lists it does
@@ -7114,17 +7362,17 @@ proposed.
    Find its delegation (`vantage_outline delegations`, then
    `delegations/<n>`): it names the program's scope by its id, such as
    `program:shop`, and its policy. Use that id wherever this topic says
-   `<scope>`; the workspace's slug is no scope.
+   `<scope>`; the space's slug is no scope.
 2. Read what changed: `program/<scope>#since`. It names each new item
    and insight since the job last looked, and moves only its own
    bookmark. A first read looks back 7 days and comes in pages: work
    only items still open that were created in that time. What you leave
    waits for the next run.
 3. **Sort each new roadmap item.** Read it (`PAY-10`), then its
-   program's outcomes: every open item of the roadmap kind with no
+   program's initiatives: every open item of the roadmap type with no
    parent is one, `?kind: <roadmap kind> parent: none state: open`.
-   - Place it under the outcome it serves: a `part-of` link (`split`).
-     An item with no outcome that fits is a question for the owner on
+   - Place it under the initiative it serves: a `part-of` link (`split`).
+     An item with no initiative that fits is a question for the owner on
      the item (`ask`), never a guess.
    - Link what it waits on (`waits-on`) and the record that decided it
      (`decision`; `vantage_find` in the program's registry).
@@ -7133,12 +7381,12 @@ proposed.
      names a cost seen in use, and only its owner moves one into `now`
      (VAN-3164).
 4. **Work each new insight** to an act, as the `vantage-program` skill
-   says for each kind (guide#insights): file what it calls for linked
+   says for each type (guide#insights): file what it calls for linked
    `came-from` it, or link it `became` the record that settles it. Only
    its owner dismisses one.
 5. **Propose the rest.** Gather every change your policy does not list
    (a size, a horizon, a change to a title or body) into one proposal
-   for the owner, in the kind whose base is `proposal`: one per run, its
+   for the owner, in the type whose base is `proposal`: one per run, its
    reason naming the items and the evidence for each value. Never try a
    change first to see; a refusal that says you may propose it means
    propose it, never retry it another way. Its body must hold the
@@ -7168,7 +7416,7 @@ proposed.
 - **One proposal per run.** An open proposal of its own that already
   names a change is left as it stands.
 - **A held item is its holder's.** A write refused because another run
-  holds the item is not the job's undone work: name the outcome it would
+  holds the item is not the job's undone work: name the initiative it would
   link in its summary, for that run, and go on.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
@@ -7178,24 +7426,24 @@ the run has:
 |---|---|---|
 | Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
 | Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| List the outcomes | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
+| List the initiatives | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
 | What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
 | Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
 | Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
 | Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
 | Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |
-| File a proposal | `vantage_write` to the proposal kind, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
+| File a proposal | `vantage_write` to the proposal type, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 
 ### The program week job
 
 The program week job writes a program's week (VAN-3067, VAN-3072): a
-workspace job (guide#jobs) on a schedule, such as `{"on": "schedule",
+space job (guide#jobs) on a schedule, such as `{"on": "schedule",
 "cron": "0 8 * * 1"}` for Monday morning. It drafts the program's status
 edition from proof and sweeps the program's decision records for clashes.
 An estate's runtime runs it from a short template that points here. It
-acts as its template's own agent, in its install's workspace alone,
+acts as its template's own agent, in its install's space alone,
 under a standing delegation over the program whose policy lists
 `status`; with none, it drafts nothing and its summary says so.
 
@@ -7208,7 +7456,7 @@ under a standing delegation over the program whose policy lists
    words under it, citing facts by id, with no `## Facts`. Say only what
    the facts show. Never publish: the owner does.
 3. **Sweep the registry** (guide#conflicts-between-records). Read every
-   page of `<PREFIX>#sweep` for the registry the workspace keeps, fold it
+   page of `<PREFIX>#sweep` for the registry the space keeps, fold it
    one page at a time, oldest first, through each lens, check each clash
    against the code it names where the run can read it (else say so in
    its evidence), and file each one at `conflicts` with your
@@ -7233,12 +7481,12 @@ An HTTP write sends an `Idempotency-Key` header.
 
 ### Roadmaps
 
-A roadmap is items of a kind built on the shipped roadmap item. Its
-items are outcomes: they keep the horizons now, next, and later, and the
-states their proof moves. The work under them is a kind built on
+A roadmap is items of a type built on the shipped roadmap item. Its
+items are initiatives: they keep the horizons now, next, and later, and the
+states their proof moves. The work under them is a type built on
 `agentic-work`, `part-of` the roadmap item it serves. Dated commitments
 are milestones; there are no sprints or cycles on the base. A work item
-that is approved but has no horizon and no milestone is in its kind's
+that is approved but has no horizon and no milestone is in its type's
 backlog (`SW#backlog`), worked out by the hub, never a horizon:
 
 ```yaml
@@ -7246,40 +7494,47 @@ kind: { name: Platform roadmap, base: roadmap-item, parts: [shop/shop-work] }
 views: []
 ```
 
-#### The one order {#the-one-order}
+#### The lineup {#the-one-order}
 
-A program has one order, and every reader that names a next item reads
+A program has one lineup, and every reader that names a next item reads
 it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
-the Desk's free to start, and an order's check (VAN-5055).
+the Inbox's free to start, and an order's check (VAN-5055).
 
-- A stream is a top level outcome and its parts. Work under no outcome
-  is one stream of its own, last.
-- Outcomes go horizon first (now, next, later), then place. Place orders
+- An initiative and its parts are one line of work. Work under no initiative
+  is one line of its own, last.
+- Initiatives go horizon first (now, next, later), then place. Place orders
   the parts inside one, at every depth.
 - An item with open parts is never next; its first open part is.
 - An item held, blocked, waiting on its question's answer, or past its
-  stream's start limit is skipped, and the answer says why. A started
-  item at rest is next in its turn: it resumes.
+  initiative's start limit is skipped, and the answer says why. A started
+  item paused is next in its turn: it resumes.
 - Asked for a program, the answer is the next item of each running
-  stream (one with an item started), in the streams' order. With none
-  running, it is the first stream that has a next item.
-- The program read also names the next goal to hand out: the first
-  stream, in this order, that runs nothing yet and has a next item (its
-  outcome, or the item where it is under no outcome). A
-  running stream's next item is its own run's to take; the next goal is
+  initiative (one with an item started), in the initiatives' order. With none
+  running, it is the first initiative that has a next item.
+- The program read also names the next item to hand out: the first
+  initiative, in this lineup, that runs nothing yet and has a next item (its
+  initiative, or the item where it is under no initiative). A
+  running initiative's next item is its own run's to take; the next item is
   what a chief of staff hands out.
+- The program read names, after the initiatives, each open item in the
+  program that no initiative reaches: under no open roadmap item and in no
+  kind with a start limit, such as a person's task left under an initiative
+  that shipped. No next answer would name it, so it is listed `off the
+  roadmap` with what it sits under. Sort each under an initiative, or close
+  it. An order that closes says the same in its wake: the roadmap's next
+  goal and each item off the roadmap, or that the program holds none.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
-  for one roadmap. The queue gives a program's items in this order and
-  holds back what is skipped. An order starts its goals in this order,
+  for one roadmap. The queue gives a program's items in this lineup and
+  holds back what is skipped. An order starts its items in this lineup,
   so a move on the roadmap changes what it starts next.
 
-Nobody makes or keeps a roadmap document (VAN-3068). A workspace that has
+Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its
-work as a tree, every kind it defines, the items at the top with their parts, the
-levels joined by `part-of`. It is the query `workspace: <slug> parent:
-none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
+work as a tree, every type it defines, the items at the top with their parts, the
+levels joined by `part-of`. It is the query `space: <slug> parent:
+none`, so `GET /roadmap?query=space:shop parent:none` reads it, and
 any other query (`saved: <slug>` too) reads as a roadmap the same way.
-A department's workspace (one whose owner scope has scopes under it,
+A department's space (one whose owner scope has scopes under it,
 and that serves no program) opens on its whole scope instead, `scope: <dept> parent: none`: the
 department's goals with every program's roadmap under them. Its Lineup
 look is `scope: <steering scope> state: open sort: lineup`, where a drag
@@ -7289,14 +7544,14 @@ nearest steering scope above it, so a program's space under a steering
 department shows the department's lineup too. A query that names its own
 `scope:` keeps it. With no steering at or above the space, the look says
 no lineup is set and who may set one. A
-kind's definition is setup: its lifecycle, labels, and delivery
-path are listed under the workspace's Settings and edited in its flow,
+type's definition is setup: its lifecycle, labels, and delivery
+path are listed under the space's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
 perspective: a saved query at `/queries/<slug>`, shown as a board or a
 timeline, or a roadmap view with its own `query` in any page, deck, or
 document.
 
-- An item's outcome is its body. `horizon` is `now`, `next`, or `later`.
+- An item's result is its body. `horizon` is `now`, `next`, or `later`.
   `promised` is a date, set only for a real promise. `start` and `end` are
   the plan: when the work starts and ends, set from a person or from
   capacity the estate's rules state, never invented. An end before its
@@ -7315,24 +7570,31 @@ document.
   building holds it while they work it, or, for an agent, its run claims
   it. Started work nobody is on rests (VAN-3164): when nobody is on it
   any more, or a commit lands for an item nobody started, the hub moves
-  it to `resting` ("Started, at rest", class `in-progress`, its `work
+  it to `resting` ("Started, paused", class `in-progress`, its `work
   stops` or `work landed` move) and tells nobody. It keeps its progress
   and reads as started; the next holder or claim moves it back to
-  building. Only its owner takes it out of a stream without finishing
+  building. Only its owner takes it out of an initiative without finishing
   it: `set aside`, with a note, moves it to `aside` (class
   `not-started`). A part stands started as long as it began, so its
   parent reads it as under way.
-- A stream is a top level outcome and every part under it; work under
-  no outcome is one stream of its own, per kind (VAN-3165). A stream
-  starts at most its kind's `start_limit` items at a time (1 on the
+- When the roadmap's shape is wrong, change the shape: file the new
+  initiatives, move the parts under them (`unlink` then `link part-of`),
+  and discard what was made by mistake. Never file an item about
+  regrouping, sorting, or filing other items; the regroup is the work.
+  Move an initiative's open parts in before its done ones: an initiative whose
+  every part is done the moment it has one ships at once, and proof never
+  takes it back.
+- An initiative and every part under it are one line of work; work under
+  no initiative is one line of its own, per type (VAN-3165). An initiative
+  starts at most its type's `start_limit` items at a time (1 on the
   roadmap item; `start_limit: 0` turns it off). A started item is one
-  building or resting with no open part; an item at rest counts until it
+  building or paused with no open part; an item paused counts until it
   ships, drops, or is set aside. A hold or a claim that would start one
-  more is refused with 409, naming the stream, each started item, and
+  more is refused with 409, naming the initiative, each started item, and
   who holds it or that nobody does: finish one, or have its owner set it
-  aside. A claim on an outcome with open parts, or a commit, is never
-  refused. The kind's outline and its roadmap list what is in flight
-  first, by stream, each item with who holds it or that nobody does. A box is proof
+  aside. A claim on an initiative with open parts, or a commit, is never
+  refused. The type's outline and its roadmap list what is in flight
+  first, by initiative, each item with who holds it or that nobody does. A box is proof
   only when it is bound to something a connector reads. Proof moves an
   item forward, never back (VAN-3130): a commit that names a shipped item
   links as follow-up proof, its release links too, and the item stays
@@ -7380,7 +7642,7 @@ document.
   release was cut, or the last commit landed; an item still building
   stays building however many releases carry its commits. Its card says
   `2 commits landed, all released`.
-- A kind may draw its delivery path (VAN-3059): a lifecycle state names
+- A type may draw its delivery path (VAN-3059): a lifecycle state names
   the `evidence` that puts an item there, a list where any entry is
   enough: `{branch: main}` or `{branch: release/*}` (a branch that carries
   the commit), `{release: v*}` (a release whose tag matches; `**` takes
@@ -7397,11 +7659,12 @@ document.
   shipped templates are `delivery-expedited` (building, in delivery,
   shipped on a production deployment or, with no deploys, the release
   tag) and `delivery-gated` (building, in delivery, in test, validated by
-  an approver, shipped on a `release/*` branch or production). A kind
+  an approver, shipped on a `release/*` branch or production). A type
   with no evidence anywhere ships on a release, as above. Pipelines
-  never call the hub. People draw and change a kind's path at
-  `/w/<workspace>/flow/<space>:<kind>`, which saves the kind's own document
-  (VAN-3062); write the same YAML yourself.
+  never call the hub. People draw and change a type's path at
+  `/w/<workspace>/flow/<space>:<kind>`, which saves the type's own document
+  (VAN-3062); write the same YAML yourself. Only the space's leads change
+  a type (guide#a-space-s-leads).
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
   item on its release day, and flow measures from it.
@@ -7454,7 +7717,7 @@ document.
   it), or `attested` (a person or an agent made it done on their own
   word, or a tracker closed its ticket). A parent made done by its parts
   is only as sure as its least sure part, and rises when they do. Nobody
-  picks a grade: the kind's lifecycle says who may make each move into
+  picks a grade: the type's lifecycle says who may make each move into
   done. The card's `state:` line says it (`reported (Reported done, done,
   attested, awaits proof, since 2026-11-24)`), and so do rows, the
   roadmap, and the history.
@@ -7465,8 +7728,8 @@ document.
   box an item still `adds`, `changes`, or names warns with each such item;
   the item's links mark the box `(box deleted)`. An `unlink` takes it away
   whether or not the box still exists.
-- People see a kind's items on its document as a roadmap (see Roadmap
-  view), and on the workspace's Work tab,
+- People see a type's items on its document as a roadmap (see Roadmap
+  view), and on the space's Work tab,
   `/w/<workspace>?tab=work&kind=PLAN`, as the same Schedule, Ranked, and
   Timeline (`&view=schedule`, `ranked`, `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
@@ -7480,20 +7743,20 @@ document.
     horizon it names, and the answer says so.
   - A move into `now` is its owner's yes. When you set `horizon: now`,
     the hub keeps the item where it is and files a proposal, `Move PLAN-4
-    into now`, for its owner: one card on their Desk, which one press
+    into now`, for its owner: one card in their Inbox, which one press
     accepts. The answer names it. Asked again, it names the one that
     waits. A new item you file into `now` lands in `next` and asks the
     same way. You never make the move, and never accept it.
-  - `now` holds at most the kind's `now_limit` top level outcomes for a
+  - `now` holds at most the type's `now_limit` initiatives for a
     program (4 on the roadmap item). A yes past it is refused with 409,
-    naming each outcome now holds: the owner moves one out first. A part
-    goes into `now` beside its outcome and never counts.
+    naming each initiative now holds: the owner moves one out first. A part
+    goes into `now` beside its initiative and never counts.
   - A move out of `now` asks nobody.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
   each milestone its items link toward as a marker at its date.
 - A roadmap kept in Markdown comes in with `vantage_work_import`, reader
-  `markdown`: a table with an outcome column, or bullets under Now, Next,
+  `markdown`: a table with an initiative column, or bullets under Now, Next,
   and Later. On a machine with a disk give `file`. Running it again makes
   nothing twice. A team's tickets come in the same way; see Moving in from
   another tracker.
@@ -7503,8 +7766,8 @@ document.
   parked.
 - Work that waits on another team that keeps another tracker waits on
   its ticket: `{"rel": "waits-on", "target": "ticket:jira#OPS-12"}`, a
-  connector in the item's workspace (or `ticket:ops/jira#OPS-12` for
-  another workspace's). The `youtrack`, `github`, and `jira` connectors
+  connector in the item's space (or `ticket:ops/jira#OPS-12` for
+  another space's). The `youtrack`, `github`, and `jira` connectors
   read only the tickets items wait on or are proven by. A ticket is
   closed once a read made after the link no longer reports it; until
   then, open or not read yet, the item waits and is not in the queue.
@@ -7516,7 +7779,7 @@ document.
   unlink the ticket once the work is truly done.
 - Work that waits on a run in the catalog, such as an approval or an
   apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
-- A milestone is a dated point items gather to, a kind built on the
+- A milestone is a dated point items gather to, a type built on the
   shipped milestone:
 
   ```yaml
@@ -7525,7 +7788,7 @@ document.
   ```
 
   Its `date` label is when it is due; its body says what must be true by
-  then. An item of any kind, in any workspace, links `toward` it; `toward`
+  then. An item of any type, in any space, links `toward` it; `toward`
   at an item that is not a milestone is refused. It follows the roadmap
   lifecycle and ships when every item toward it has shipped. Its card and
   outline roll up what links toward it: counts by class, the items at
@@ -7534,7 +7797,7 @@ document.
   waits on an item that ends after it. A milestone with no date is at
   risk, and so is one whose forecast's 85th percentile passes its date
   (see Forecasts).
-- A kind's outline says which kinds take it as a part (`part of: PLAN`),
+- A type's outline says which types take it as a part (`part of: PLAN`),
   so a planner in one program climbs to the roadmap above it.
 - A page names an item with `[[item:PLAN-3]]`; readers who may see the item
   see its live state there. A bare `PLAN-3` in a page, an item's body or
@@ -7563,7 +7826,7 @@ decide the run once, where it is (ORC-1019).
   page; the estate's broker carries it to whoever starts work on the
   item, as `vantage.item.waited`.
 - Ended well, the wait is gone: the item is free to start, or its
-  holder goes on. A routine `on: event` with `events: [waited]` starts
+  holder goes on. A delegation job `on: event` with `events: [waited]` starts
   the owner's agent on it then; with none, its next turn reads its
   owner. Failed, declined, cancelled, or sent back, it is work before
   it is a question (VAN-3162). On an item delegated to agents, the hub
@@ -7633,25 +7896,25 @@ and the broker carries it as `vantage.item.woke`.
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). The
 map is one timeline with a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
-workspace's), else the program its workspace serves, else its
-workspace. It has two modes:
+space's), else the program its space serves, else its
+space. It has two modes:
 
 - **Mine**, a person's own map: the work they own, hold, or asked for,
   what their agents work now or hold to resume, and what waits on them
-  to act. It reads only the workspaces they belong to: an admin's reach
+  to act. It reads only the spaces they belong to: an admin's reach
   over every space is never their plan.
 - **Ours**, a team or program space's map: all the work that serves the
   space, at every level: everything under its owner scope (else the
   space alone). Its members' work elsewhere, their own spaces and other
   programs, is theirs, never the space's.
-- **Everything**: the plan. For a person, every workspace they belong
+- **Everything**: the plan. For a person, every space they belong
   to; for a space, everything under its owner scope (else the space
-  alone). Far out it draws only the top outcomes (kinds built on
+  alone). Far out it draws only the initiatives (types built on
   `roadmap-item` or `milestone`, part of nothing); opening a lane draws
-  its outcomes at every level, each with its parts.
+  its initiatives at every level, each with its parts.
 
 Both keep finished work for 90 days behind today. Each lane counts the
-open items of any kind it holds, so a lane with work and no outcome over
+open items of any type it holds, so a lane with work and no initiative over
 it is a gap to raise. Read it as text:
 
 - `<workspace>#map`: Mine, or Ours.
@@ -7664,7 +7927,7 @@ Open work comes first in each lane and finished work after it. Past 400
 items the map draws open work first, so the cap leaves out finished work
 before it leaves out open work, and it says how many it left out.
 
-A personal workspace's map is its person's own; nobody else reads it.
+A personal space's map is its person's own; nobody else reads it.
 `GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
@@ -7673,9 +7936,9 @@ The Map gives the timeline the whole frame: one thin bar above names
 it and switches its mode, and one thin bar below holds the navigator,
 Not dated, Gaps, and Layers. On the hub a person's map is Programs on the rail, at
 `/map`; a space's is its Roadmap line in the Spaces panel, at
-`/w/<space>/map`, and a space's roadmap kinds leave its Boards for that
+`/w/<space>/map`, and a space's roadmap types leave its Boards for that
 line. Far out each lane is a place (`byPlace` in the answer), its top
-items as bars; a lane opens to its outcomes, and an outcome to its path.
+items as bars; a lane opens to its initiatives, and an initiative to its path.
 Link a person to `/map?mode=everything&lane=<lane>` to open one lane.
 
 The timeline draws layers over its bars, each one a reader turns on or
@@ -7686,7 +7949,7 @@ finished bar with a dot for how sure it is: proven, approved, or
 attested), and gaps.
 
 Gaps are the holes in a plan, worked out from what the hub holds. An
-item carries its own in `gaps`: `no-parts` (an open outcome with no
+item carries its own in `gaps`: `no-parts` (an open initiative with no
 parts), `undated` (open work with no plan and no forecast, which sits in
 the tray), and `wait-unheld` (it waits on open work nobody holds, owns,
 or has claimed); the bar gets a ring and its title says which. The
@@ -7710,12 +7973,12 @@ anyone for an estimate.
   in-progress state to the move that leaves it done; throughput counts
   the items done in each week, empty weeks too. Both are measured over
   the last 90 days, or since the organization first tracked work when
-  that is sooner, per kind, per owner, and per agent (an item counts for
+  that is sooner, per type, per owner, and per agent (an item counts for
   every agent that claimed it), with the 50th and 85th percentiles. Read a
-  kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
+  type's flow, by owner and agent: `vantage_outline PLAN#flow`.
 - **Sizes against runs.** A size promises an item fits one sitting
   (VAN-0007), and each run record (`finish`) counts on the item.
-  `vantage_outline SW#sizes` reads, for each size of the kind, how many
+  `vantage_outline SW#sizes` reads, for each size of the type, how many
   items finished in the last 90 days with a run record, how many took
   more than one run and the median, the agent time they took (the
   median and 85th percentile of each item's runs' `seconds` summed,
@@ -7735,7 +7998,7 @@ anyone for an estimate.
   45`). The hub keeps it on the claim and scores it against the
   minutes the agent worked, or the clock where no record gave them: `#sizes` reads,
   per size, how many items were scored and the median of estimate over
-  real time, and the insight `estimate-high` flags a kind whose
+  real time, and the insight `estimate-high` flags a type whose
   estimates ran more than twice the real time over 5 items or more.
 - **A plan of several items.** Add up the agent time of its items'
   sizes, and give the machine waits and the person's steps apart. Never
@@ -7748,7 +8011,7 @@ anyone for an estimate.
 - **An item's forecast.** Every open work item gets a range, `50% by
   2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
   of work like it: its owner's when they have five or more, else its
-  kind's, else all work. It starts once everything it `waits-on` has
+  type's, else all work. It starts once everything it `waits-on` has
   finished and a slot in its owner's lane is free. A lane works as many
   items at once as the estate states, or as its flow measures (finished
   per day times the mean cycle time, at least one). A measured lane
@@ -7764,7 +8027,7 @@ anyone for an estimate.
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
-  size's weight over the weight of the item that took it: a kind's size
+  size's weight over the weight of the item that took it: a type's size
   choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
   (`12 cycle times of size L`, `54 cycle times of all work, scaled to
   size XL`).
@@ -7788,7 +8051,7 @@ anyone for an estimate.
   parts on the median durations: the chain that sets its finish, and
   every other item's slack, the days it may slip before the milestone
   does. Read one milestone with `vantage_read PLANM-2#forecast`, or every
-  milestone a kind's items work toward with `vantage_outline
+  milestone a type's items work toward with `vantage_outline
   PLAN#critical-path`.
 - **A forecast never writes an item's dates.** It is computed for the
   whole organization, cached, and computed again after any event lands,
@@ -7805,7 +8068,7 @@ anyone for an estimate.
 ### Load
 
 A person's load is the open work items they own against the pace they
-finish items at (VAN-3088). It counts every workspace in service,
+finish items at (VAN-3088). It counts every space in service,
 mirrored ones too, so a team moving from Jira sees its whole load in
 Vantage. Pace counts each item on the day it finished, and an imported
 or mirrored ticket on the day its tracker closed it, over ninety days,
@@ -7813,10 +8076,10 @@ or since the organization's oldest item if that is later. A person is
 over with more than eight open items and more than eight weeks of work,
 or more than eight open and none finished.
 
-- The person reads it on the Desk and in `@me`.
+- The person reads it in the Inbox and in `@me`.
 - In analytics, `#load` (see Analytics), it opens to the person, their
   manager, Platform admins, org readers, and holders of an analytics grant,
-  only over the workspaces they may open (VAN-3094). Nothing is raised to
+  only over the spaces they may open (VAN-3094). Nothing is raised to
   anyone.
 - The catalog carries it as `vantage_person`, one per person who owns
   open work, keyed by organization and email. With `"people":
@@ -7828,7 +8091,7 @@ or more than eight open and none finished.
 ### Insights
 
 An insight is a finding from a program's data, with its evidence, that
-ends in an act or a reason. It is an item of a kind built on the shipped
+ends in an act or a reason. It is an item of a type built on the shipped
 `insight`, so it has an owner, a scope, notes, a history, and notices
 like any other:
 
@@ -7847,7 +8110,7 @@ views: []
   - `run-trouble`: an agent's runs on one item came to nothing three
     times since it last moved (a claim that lapsed or was let go with no
     run record, or a run record with no proof);
-  - `size-overrun`: most of a kind's items of one size finished in a
+  - `size-overrun`: most of a type's items of one size finished in a
     scope in the last 90 days (five or more, with a run record) took
     more than one run. A size promises one sitting; its act is to split
     items of that size, or change what the size means there. It ends
@@ -7865,27 +8128,27 @@ views: []
   - `quiet-item`: an item under way has had no event for 14 days;
   - `standard-departure`: a line departs from another with no exception,
     so the machine gate refused the scope's edition.
-  - `steward-unresolved`: a scope that serves a workspace or open work
+  - `steward-unresolved`: a scope that serves a space or open work
     names a steward who is nobody on the hub, so its items get no owner;
     filed in the scope above it. One card per missing steward: a scope
     whose steward is such a scope is named in that scope's card. A top
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
-  - Roadmap health (VAN-3067), on every kind with a horizon:
+  - Roadmap health (VAN-3067), on every type with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
     item links; `shipped-open`, work a release carries whole that nobody
-    reported done for two days; `no-outcome`, an item under no outcome
-    where other items of its kind sit under one; `big-unsplit`, an XL
+    reported done for two days; `no-outcome`, an item under no initiative
+    where other items of its type sit under one; `big-unsplit`, an XL
     with no parts; `wait-order`, an item in now that waits on one in a
     later horizon, or placed before one it waits on; `wait-broken`, waits
     that loop, or a wait on a dropped item; `now-unready`, an item in now
-    with no size or no change for a week; `now-unordered`, a kind with
+    with no size or no change for a week; `now-unordered`, a type with
     two or more items in now and none placed; `seamless-record`, a record
     filed since the spine that sits on none of its seams (only an idea
     that adds or changes a seam needs a record; any other is an item
-    under its outcome). Each ends itself once the roadmap no longer shows
+    under its initiative). Each ends itself once the roadmap no longer shows
     it: fix the roadmap, and the hub dismisses the card with that reason.
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its
@@ -7898,12 +8161,12 @@ views: []
   An open card takes its detector's words as they are now: when a
   detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into
-  the insight kind whose workspace serves the scope or the nearest scope
-  above it, else the first insight kind in the organization.
+  the insight type whose space serves the scope or the nearest scope
+  above it, else the first insight type in the organization.
 - **Its owner hears of it** through a notice (`insight`), sent once, when
-  it is raised. Their `@me` lists open cards as one line per workspace and
+  it is raised. Their `@me` lists open cards as one line per space and
   detector, with its count, its first card, and the outline that lists
-  the rest, and leaves them out of what they own; the Desk shows the
+  the rest, and leaves them out of what they own; the Inbox shows the
   same group as one row.
 - **It ends in an act.** Link the item, risk, or proposal it becomes
   `came-from` it, or link the insight `became` that item or a decision
@@ -7921,7 +8184,7 @@ views: []
   comes back as soon as it holds again.
   A detector steps a fact that drifts (an open count in fives, a rise as
   1.5x, 2x, 3x), so a small change does not bring it back.
-- **An agent files one** like any item, `vantage_write` to the kind's
+- **An agent files one** like any item, `vantage_write` to the type's
   list with a title, `severity`, `subject`, and the evidence by address
   in the body; under a standing delegation that is the `file` act.
 - **The program read** lists a scope's open insights, the most severe
@@ -7959,7 +8222,7 @@ the proof shows.
   next one starts where it ended.
 - **Who hears.** Publishing tells the edition's readers once: the people
   who watch the scope's status, its owner, and the steward (never the
-  person who published), and each workspace serving the scope through
+  person who published), and each space serving the scope through
   its own notification `to`. A person watches by adding their own email
   to the header's `watchers`; only the steward changes anyone else's. The
   publishing package carries a document's drawn views to its targets and
@@ -7978,13 +8241,13 @@ A program is a scope in the tree. Start from one read, at
   record that decided it and each seam with the default that ships
   behind it; a repository's `vantage.yaml` names it (`spine:`). Check a
   new idea against it first. An idea that fits a seam is an item under
-  the outcome it serves, with no record. Only an idea that adds or
+  the initiative it serves, with no record. Only an idea that adds or
   changes a block or a seam gets a record, and that record changes the
   spine in the same pass. An idea that contradicts a line goes to the
   owner as a question.
 
 - **The card.** `vantage_outline program/<scope>` (or `vantage_read`
-  with no part) answers one card inside a fixed size: the outcome and
+  with no part) answers one card inside a fixed size: the initiative and
   owner; the roadmap by horizon with each item's state; milestones on
   track or at risk with their forecasts; the critical path and its
   slack; chains held by an open wait; overdue and aging work (in
@@ -8001,10 +8264,10 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#overruns`, `#budgets` (outcomes spent past their budget
+  `#late`, `#overruns`, `#budgets` (initiatives spent past their budget
   or forecast to pass it, to readers of numbers about people), `#orphan` (shipped work with no
   next turn; `#unreported` reads it too), `#closing` (the closing lag
-  by kind over 90 days: from the release that carried an item's last
+  by type over 90 days: from the release that carried an item's last
   commit to when its done move was made), `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
@@ -8056,11 +8319,11 @@ the part you need. An action on an item, written here as
 
 #### Know the program
 
-1. **Find it.** The person names a program, a scope, a workspace, or a
-   roadmap kind. With none named, read the `vantage.yaml` of the folder
-   you are in: it names the registry (`decisions`), the roadmap kind
-   (`roadmap`), and the work kind (`work`). Else `vantage_outline scopes`
-   lists the programs and the workspace of each. In the hub, a person
+1. **Find it.** The person names a program, a scope, a space, or a
+   roadmap type. With none named, read the `vantage.yaml` of the folder
+   you are in: it names the registry (`decisions`), the roadmap type
+   (`roadmap`), and the work type (`work`). Else `vantage_outline scopes`
+   lists the programs and the space of each. In the hub, a person
    who runs more than one program and names none is asked which.
 2. **Read its card.** `vantage_outline program/<scope>`, where `<scope>`
    is the scope's id exactly as `scopes` lists it (`program:shop` reads at
@@ -8080,9 +8343,9 @@ change the plan in the same turn. Their words are the yes.
 
 - **A decision** goes on record first, with the `decide` skill, before the
   turn ends, and the work it owes goes on the roadmap in the same pass.
-- **New work** is an item in the kind that fits, under the outcome it
+- **New work** is an item in the type that fits, under the initiative it
   serves (`part-of`), linked to the record that decided it. Search the
-  kind first, and widen an item that covers it rather than add a second.
+  type first, and widen an item that covers it rather than add a second.
 - **Order.** Place it where they said (`place`: first, last, or beside
   another item). The `roadmap` skill shapes, sizes, and splits.
 - **Dropped or changed work** is a move or a patch on the item, with a
@@ -8095,15 +8358,15 @@ choices.
 
 #### Hand out
 
-When they say "work the next thing", or name a goal or several:
+When they say "work the next thing", or name an item or several:
 
 1. **Pick from the roadmap, never from memory.** "The next thing" is
-   the next goal to hand out that `program/<scope>#next` names
-   (guide#the-one-order). Each running stream's next item there is its
+   the next item to hand out that `program/<scope>#next` names
+   (guide#the-one-order). Each running initiative's next item there is its
    own run's, which the hub brings it; never hand one out. Where a department steers its programs,
    `vantage_queue` gives the order (guide#steering-a-department).
-2. **Only the goals they named.** Never a list you picked, a bundle, or
-   the goal after it. The hub builds each hand-out: a parent brings its
+2. **Only the items they named.** Never a list you picked, a bundle, or
+   the item after it. The hub builds each order: a parent brings its
    open parts, and an item the open work it waits on (guide#runs).
 3. **Write no brief.** The item is the brief. What a worker must know
    that the item does not say goes on the item first, in its body or as
@@ -8111,14 +8374,14 @@ When they say "work the next thing", or name a goal or several:
 4. **Write the order** (guide#orders): a `vantage_write` of a new item
    to `<space>/work/orders`, the program's space, titled with what they asked
    for, its body their words, with the label `seat`: the agent template
-   its goals run on, or `machine` for a worker on their own machine. Then
-   a `waits-on` link from the order to each goal, in their order:
+   its items run on, or `machine` for a worker on their own machine. Then
+   a `waits-on` link from the order to each item, in their order:
    `{"item": "<ORDER>", "link": {"rel": "waits-on", "target": "<KEY>"}}`.
-   Goals run at once only when they ask for it and share no item: label
+   Items run at once only when they ask for it and share no item: label
    it `together: together`.
-5. **Open a worker on the first goal** (below). The hub starts each one
+5. **Open a worker on the first item** (below). The hub starts each one
    after it.
-6. **Tell them in two lines:** the order and the goal, as links, and
+6. **Tell them in two lines:** the order and the item, as links, and
    where its run can be watched.
 
 When they change or stop what they asked for, change the order's links,
@@ -8131,27 +8394,27 @@ Only this step differs by where you run.
 
 - **A template a runtime runs.** `vantage_read <KEY>#templates` lists the
   agent templates the item offers (guide#agent-templates). Delegate the
-  goal to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
+  item to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
   Its runtime starts a run, starts a stopped one again when the order's
   check asks, and closes its own runs.
 - **The person's own machine** (a desktop client such as Claude Code or
-  T3 Code): delegate the goal to their agents
+  T3 Code): delegate the item to their agents
   (`{"item": "<KEY>", "delegate": true}`), then open one new session with
   the client's own tool, in the program's folder, with this as its whole
   prompt:
 
   ```text
   Work <KEY> (<title>) with the vantage-work skill. It is your whole
-  hand-out: claim it first with a handout that names it, and work all the
+  order: claim it first with a `handout` that names it, and work all the
   hub brings you until nothing left is yours.
   ```
 
   Two sessions in one repository each get their own worktree. A machine
   resumes only its own sessions, and the hub never starts one there
-  (ORC-1021). So when the hub wakes this conversation because a goal on
+  (ORC-1021). So when the hub wakes this conversation because an item on
   this machine is next or its run stopped, write to the session that held
   it with the client's own tool: `Pick <KEY> (<title>) up where you
-  stopped.` Open a new session only for a goal nobody held, or when that
+  stopped.` Open a new session only for an item nobody held, or when that
   session is gone; its claim's resume card says where the run stood.
   Close a finished session with the client's own tool.
 - **A machine that is not this one:** hand the same prompt to that
@@ -8161,11 +8424,32 @@ Only this step differs by where you run.
 A worker reports to the hub, not to you: its claim, its ticks, its
 questions, and its finish land on the item. You never wait on it.
 
+#### Say what is next
+
+Asked what is next, what can run, or what is open, answer with facts
+from `program/<scope>#next` and `program/<scope>#asks`, never from this
+conversation:
+
+- **The initiatives:** each one running, its run, and its next item.
+- **Side by side:** the goals that may start beside them, which share no
+  item with a running initiative.
+- **Off the roadmap:** each item `#next` lists there. Sort or close it in
+  the same turn when the hub shows how: a duplicate of another item, work
+  a later release already covers, or a task that belongs under an open
+  initiative. Bring the rest as a question on its item, with your pick.
+- **Waiting on them:** each step only they can take, as its link.
+- **Your pick:** the one goal to hand out next, and why it comes first.
+  Handing it out still waits on their word.
+
+When the roadmap and the work off it are both empty, say so in one line.
+Never offer ideas or a menu of things they might want built: new work
+comes from what they tell you, and a choice they did not ask for is noise.
+
 #### Watch and steer
 
 **Where things stand.** Answer from the hub, in one table: each order and
-goal, its run, its state, and what it waits on. `runs/<scope>` lists the
-runs that acted today; `runs/<run>` reads one whole, with its hand-out and
+item, its run, its state, and what it waits on. `runs/<scope>` lists the
+runs that acted today; `runs/<run>` reads one whole, with its order and
 what is left. `program/<scope>#agents` is the load, and
 `program/<scope>#asks` what waits on people.
 
@@ -8179,7 +8463,7 @@ what is left. `program/<scope>#agents` is the load, and
 The run hears it on its next beat and takes it as its person's word
 (guide#agents-on-items). Say what changed and what it means for the work.
 
-- News about a later piece of a run's hand-out goes to that run now, on
+- News about a later piece of a run's order goes to that run now, on
   the item it works now.
 - News about work no run holds goes on that item, the same way, and
   waits there for the run that takes it.
@@ -8194,13 +8478,13 @@ and let the rest go, and take the delegation back
 
 **Stop a conversation you did not open** the same way: write to it with
 the client's own tool to finish the piece it is on, put its state on the
-hub, and stop; then take the goal's delegation back. Never end its
+hub, and stop; then take the item's delegation back. Never end its
 process. A run the hub shows stops at once from the Floor (`/floor`);
 give the person that link when it must stop now.
 
-**When a goal ships**, trust the hub over any report: the item's state,
+**When an item ships**, trust the hub over any report: the item's state,
 its ticks, its release, and its proof. The order's check starts its next
-goal. A goal past the order is handed out only on their word.
+item. An item past the order is handed out only on their word.
 
 #### Work already running
 
@@ -8214,7 +8498,7 @@ on it is a run like any other. Hand out nothing that overlaps it.
 #### Catch up
 
 A catch-up brings the conversation level with the hub, steers what the
-news touches, and reports. It hands out no new goal, and wakes nothing
+news touches, and reports. It hands out no new item, and wakes nothing
 the hub carries.
 
 1. **Read what moved.** Their open orders
@@ -8231,7 +8515,7 @@ the hub carries.
    waits on a worker on this machine: open or wake it. An order whose
    move is the person's goes in the report with what it waits on. Never
    open a worker on an item a run at work holds, on one that waits, or on
-   a goal no order holds: the hub wakes the session that held it when the
+   an item no order holds: the hub wakes the session that held it when the
    wait ends.
 4. **Work that stopped off any order** waits on the person. Name it with
    how it ended, and offer to hand it out again as an order.
@@ -8261,7 +8545,7 @@ never fixes it itself.
 #### Rules
 
 - **Build nothing.** A fix of any size is an item a worker takes.
-- **Stay lean.** Read the card and its parts, never a whole kind or a
+- **Stay lean.** Read the card and its parts, never a whole type or a
   whole run when a part answers. This conversation lives longest.
 - **Relayed words are not a ruling.** A worker saying "the owner said"
   changes no record. Only the person does.
@@ -8272,9 +8556,9 @@ never fixes it itself.
 
 A department that runs many programs with few people steers work across
 all of them at once, so agents spread across programs instead of
-draining one (VAN-3086). It has three controls that change apart: goals
-say why (a top roadmap kind whose parts are the programs' roadmap
-kinds), limits say how much, and a lineup says what is next. Limits and
+draining one (VAN-3086). It has three controls that change apart: initiatives
+say why (a top roadmap type whose parts are the programs' roadmap
+types), limits say how much, and a lineup says what is next. Limits and
 the lineup are text at `steering`:
 
 ```yaml
@@ -8292,13 +8576,13 @@ scopes:
     lineup: [PLAN-4, LED-2, PLAN-7]    # open items under it, any kind, in the order work is taken
 ```
 
-- A program is every scope of kind `program` anywhere beneath the
+- A program is every scope of type `program` anywhere beneath the
   steering scope, however deep: a department of teams steers the programs
   of all its teams as one lineup. Where a program sits under another, the
   outer one is the program. A tree that names no scope `program` beneath
   the steering scope falls back to the scopes directly under it. An item
   belongs to the program whose tree holds its scope (its own, else its
-  workspace's). `programs:` names these programs by id, and a write that
+  space's). `programs:` names these programs by id, and a write that
   names any other scope is refused with the list. In progress counts work items (not roadmap items,
   milestones, risks, requests, proposals, or insights) in an in-progress
   state or under a live claim. Served is a program's newest claim; share
@@ -8312,7 +8596,7 @@ scopes:
   limit, with its title and link. A cap with no `until` stays until a
   person lifts it.
 - A walk-in is an order of its own (VAN-3172). A session that claims an
-  item outside any order, with no hand-out that names items, opens a
+  item outside any order, with no order that names items, opens a
   walk-in order: one goal, the item it claimed, owned by the person the
   session acts for, labelled `walk_in: yes`, and the claim's answer names
   it. A claim on an item an open order holds, itself or an item above it,
@@ -8384,11 +8668,11 @@ program's agent on the event that needs it, not on a clock.
 - **Requests come in through the event door.** A module, or the estate's
   forwarder from its broker, files a request by POSTing one CloudEvent to
   `/api/v1/events`, signed in as a module app an admin registered for a
-  request kind. Its `source` is `app:<client id>` of the app that sends
+  request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
   `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
   person of the hub by email, `kind` is needed only when the app works more
-  than one request kind, and `labels` are any of the labels the kind
+  than one request type, and `labels` are any of the labels the type
   declares, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
@@ -8406,7 +8690,7 @@ ticket. When it is being retired, each closed project is copied once by a
 mirror and archived (VAN-3078, below). Reading the old tracker on a
 schedule is only a bridge while a team waits to move.
 
-- `vantage_work_import` with a reader, a kind, the tracker, and a mapping
+- `vantage_work_import` with a reader, a type, the tracker, and a mapping
   file. The readers are `youtrack`, `github` (issues), and `jira`. On a
   laptop the bridge reads the tracker itself with a token from a file, so
   the token never passes through you, and sends the tickets in batches:
@@ -8419,15 +8703,15 @@ schedule is only a bridge while a team waits to move.
   ```
 
 - It is a dry run unless `dryRun` is `false`. A dry run counts the
-  tickets by kind, state, and owner, the tickets left out by state, the
+  tickets by type, state, and owner, the tickets left out by state, the
   links, notes, and files, and lists every value the mapping does not
   place. It writes nothing. The real run answers the same counts.
 - The first dry run, with no mapping file at that path, writes a starter
   there: every field and value it found (for Jira, every custom field
-  that holds a value, each as `~` to fill in), each kind's states beside it,
+  that holds a value, each as `~` to fill in), each type's states beside it,
   `""` where a state is yours to choose, and `~` for a state whose
   tickets the tracker marks resolved. Fill it in and dry-run until
-  nothing must still be mapped. Kinds, states, defaults, and the
+  nothing must still be mapped. Types, states, defaults, and the
   connector must be mapped; a person, a label, or a field left out is
   reported and left off.
 - Bring only open work. A state mapped to `~` leaves its tickets in the
@@ -8461,7 +8745,7 @@ schedule is only a bridge while a team waits to move.
   `team:<slug>`) owns a ticket whose owner field names no one: no
   assignee, or one mapped to `~`. `scope` holds
   a ticket whose scope field is empty, missing, or names no scope.
-  Without them a ticket takes its kind's workspace scope, and its owner
+  Without them a ticket takes its type's space scope, and its owner
   is that scope's steward. A number field matches a `scope` or `values`
   map by its decimal text, so `727` and `"727"` are the same key. A period counts a day as 8 hours and a week as 5 days. `sizes` gives
   each choice the most it holds. People map by login, then by email; an
@@ -8532,8 +8816,8 @@ schedule is only a bridge while a team waits to move.
   without it, and the run's warnings say what was lost. A text longer
   than a label holds (1,000 characters) is cut to fit and ends in `…
   (cut)`; map that field as a section to keep it whole. A value the
-  kind refuses (one outside its choices, a word in a number label) is
-  left out and counted, as any value the mapping does not place. A kind
+  type refuses (one outside its choices, a word in a number label) is
+  left out and counted, as any value the mapping does not place. A type
   takes as many labels as its mapping fills.
 - Each ticket becomes an item in the state the mapping names, made there
   by the import and never moved through the lifecycle to get there. Its
@@ -8552,14 +8836,14 @@ schedule is only a bridge while a team waits to move.
   a ticket that is not coming in links back to it,
   `ticket:<connector>#<key>`, and a parent that stays behind is never a
   parent: the item relates to it.
-- A link to a ticket an earlier import already made an item of, in a kind
+- A link to a ticket an earlier import already made an item of, in a type
   this mapping imports into, is a link to that item. Projects moved one
   call at a time link to each other: the later project's run links to the
   earlier one's items, and the earlier project's own links back to those
   tickets turn into item links when its import runs again. A `relates`
   pair is one link, whichever end made it, and its links back to the
   tickets go. The dry run counts these as `resolved to items`.
-- A kind whose items are done only by proof (a roadmap item) never comes
+- A type whose items are done only by proof (a roadmap item) never comes
   in shipped: map its done to `reported`, and its parts ship it, or to
   `~` to leave it in the old tracker.
 - Running it again makes nothing twice: a ticket an item already came
@@ -8567,33 +8851,33 @@ schedule is only a bridge while a team waits to move.
   ticket left out stays out, and a second dry run answers nothing to
   create.
 
-### Mirroring a Jira project into a workspace
+### Mirroring a Jira project into a space {#mirroring-a-jira-project-into-a-workspace}
 
 While a team still works in Jira, its project can be mirrored into a
-workspace of its own (VAN-3076), so people and agents read the work in
+space of its own (VAN-3076), so people and agents read the work in
 Vantage. A mirror is locked: no person or agent changes its documents,
-pages, records, kinds, or items, and every caller acts there as a viewer.
+pages, records, types, or items, and every caller acts there as a viewer.
 Only its `jira-mirror` connector writes it. Reads, search, and MCP work as
 anywhere. A write aimed at a mirrored item is refused with the item and
 its Jira link (`SHOP-7 is mirrored from Jira, SHOP-7, and is read-only in
 Vantage. Change it in Jira: <url>`); never retry it, and send the person
 to that link.
 
-- **Set one up.** Make a workspace and a kind in it, then a `jira-mirror`
+- **Set one up.** Make a space and a type in it, then a `jira-mirror`
   connector there (its settings are the import reader's Jira source: `url`,
   `project`, `email`, and `token` as a Key Vault secret URL). Write the
   mapping file the import uses (a `vantage_work_import` dry run writes a
   starter) and turn the mirror on:
   `vantage_workspaces {"action": "mirror", "slug": "shop-jira", "connector": "jira", "kind": "SHOP", "mapping": "<the YAML>", "sister": "shop"}`.
-  Only the workspace's owner or a Platform admin may.
+  Only the space's owner or a Platform admin may.
 - **Labels behind the lock.** The lock keeps everyone from adding labels
-  to the mirror's kinds, so turning the mirror on declares them: each
-  label the mapping fills that a kind it places tickets into lacks is
-  added to that kind's document, and the answer lists them (`declared:
+  to the mirror's types, so turning the mirror on declares them: each
+  label the mapping fills that a type it places tickets into lacks is
+  added to that type's document, and the answer lists them (`declared:
   SHOP: tags (text), estimate (number)`). A time field becomes a number,
   values mapped to choices or sizes a choice, a date a date, and anything
-  else text, a field with several values joined in one. A label the kind
-  already has stays as it is, and nothing else of the kind changes. To
+  else text, a field with several values joined in one. A label the type
+  already has stays as it is, and nothing else of the type changes. To
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
@@ -8619,7 +8903,7 @@ to that link.
   warnings (`the mapping names Jira field Project Numbr: the site has
   no such field`) and the rest of the run goes on.
 - **A new mapping.** Put the mirror again with the new mapping (the same
-  `"action": "mirror"`). A live mirror put with another mapping or kind
+  `"action": "mirror"`). A live mirror put with another mapping or type
   owes a full read (`"readAll": true`): its next run reads every ticket
   and gives the items already mirrored what the mapping now says, so a
   label added today reaches every item, not only new tickets. The first
@@ -8629,9 +8913,9 @@ to that link.
   mirror's connector too. Its owner or a Platform admin still switches it on
   or off, sets its schedule, and runs it now:
   `vantage_connector_save {"workspace": "shop-jira", "connector": "jira", "enabled": true, "every": 60}`,
-  then `vantage_connector_run`. A change to its kind, client, settings, or
+  then `vantage_connector_run`. A change to its type, client, settings, or
   name is refused while the mirror is live; cut it over first.
-- **What comes across.** Every issue, as an item of the kind, numbered as
+- **What comes across.** Every issue, as an item of the type, numbered as
   in Jira, since the mirror's space takes the project key as its code: its title, body,
   state, owner, asker (its reporter), labels, parent and links, comments
   as notes by their authors, Jira's history of who changed what and when,
@@ -8649,23 +8933,23 @@ to that link.
   copied. The values still live in the tracker: rotate them there.
 - While the mirror is live each item's
   read carries `source: jira SHOP-7`, `read only in Vantage: true`, and
-  `edit at: <its Jira link>`, and its kind's outline says it is mirrored;
+  `edit at: <its Jira link>`, and its type's outline says it is mirrored;
   after cutover the item keeps `source` and says `came from: <url>`. After the first run,
   each run reads only what Jira changed. A value the mapping does not
-  place is listed on the workspace's Settings and in the run's warnings,
+  place is listed on the space's Settings and in the run's warnings,
   and stays listed until the mapping changes; the mirror's own answer
   (`GET /api/v1/workspaces/<slug>/mirror`) gives the mapping and the list.
 - **Workflow and boards.** Every run also reads the project's statuses
   and boards (VAN-3052, VAN-3101). Each Jira status is one state of the
-  kind, named as Jira names it, in the order Jira's boards show them, then
+  type, named as Jira names it, in the order Jira's boards show them, then
   the rest by category. A state keeps the class the mapping already gave
   its status (Canceled mapped to `dropped` stays parked); a new one takes
   Jira's category (To Do is not-started, In Progress in-progress, Done
-  done). The kind draws them as its own lifecycle, `tracker-workflow`,
+  done). The type draws them as its own lifecycle, `tracker-workflow`,
   with every move between two states, since Jira's transitions are not
   read. The mapping then maps each status to its own state, and the
   mirror owes one full read, so every item lands in its exact status.
-  Each board becomes a shared view of the kind's board (`View: <board>`),
+  Each board becomes a shared view of the type's board (`View: <board>`),
   its columns folding states as Jira folds them, with each column's limit;
   a state no column holds sits in a last column, `Not on the board`. Its
   filter is the view's query when it translates: the project, `assignee`
@@ -8710,13 +8994,13 @@ to that link.
   makes a group's team. Each person, team, or group
   named gets exactly that role, up or down, and the grant is set by hand:
   the scope tree's sync never changes it again. `replace: true` sets
-  the whole roster. Members change on a locked workspace like any other.
-- **Sister.** A mirror sits under one native workspace, where the team
+  the whole roster. Members change on a locked space like any other.
+- **Sister.** A mirror sits under one native space, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
   the sister lists its mirrors.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
-  keeps its Jira key and link, and the workspace takes writes at once.
-  A cut-over workspace is armed again with the same `"action": "mirror"`
+  keeps its Jira key and link, and the space takes writes at once.
+  A cut-over space is armed again with the same `"action": "mirror"`
   only while nothing but its mirror's connector ever wrote an item there
   (VAN-3078): no item made, changed, noted, or given a file by anyone
   else. Armed again, it owes a full read (`"readAll": true`): its next
@@ -8724,8 +9008,8 @@ to that link.
   wrote before by the ticket's key, so nothing is made twice, and sends
   every file still owed. Switch its connector on again, since the cut
   switched it off. Once anyone else wrote there, the answer names that
-  write and the workspace never mirrors again.
-- **Read-only.** Any workspace that is not a live mirror can be made
+  write and the space never mirrors again.
+- **Read-only.** Any space that is not a live mirror can be made
   read-only by its owner or an admin: `"action": "readOnly", "on": true`.
 - **A copy is a mirror run once.** When a tracker is being retired, a
   project that will never change again is copied once (VAN-3078): turn the
@@ -8742,33 +9026,55 @@ to that link.
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done.
 
-### A workspace's owner
+### A space's owner {#a-workspace-s-owner}
 
-A team workspace's owner and Platform admins set its rules: its delete rule,
+A team space's owner and Platform admins set its rules: its delete rule,
 journal, level, scope, mirror, read-only switch, and archive. The owner or
 a Platform admin hands it to someone else:
 `vantage_workspaces {"action": "owner", "slug": "shop", "owner": "ada@example.com"}`.
 The new owner must have signed in here and not be disabled; an address
 nobody holds yet is refused, so invite them as a member first and hand it
-over once they have signed in. The old owner keeps the workspace as an
-author. A personal workspace stays with its person and is never handed
-over. The change shows in the workspace's activity.
+over once they have signed in. The old owner keeps the space as an
+author. A personal space stays with its person and is never handed
+over. The change shows in the space's activity.
 
-### Archived workspaces
+### A space's leads
 
-A team workspace's owner or a Platform admin archives it (VAN-3077):
+Only a space's leads change its setup (VAN-3179): its kinds, the rules a
+kind holds, and its boards' shared views. Its owner always leads it, and
+names or removes the others:
+`vantage_workspaces {"action": "leads", "slug": "shop", "leads": ["ada@example.com"]}`,
+with `"remove": true` to take them off (`PUT
+/api/v1/workspaces/<ws>/leads` with `add` and `remove`). A lead must have
+signed in here. `GET /api/v1/workspaces/<ws>` answers `leads`, its owner
+first. A person's agent leads where its person does; an app loading its
+own kinds, a connector, and a mirror write setup for the hub.
+
+Any other author works the space's items and proposes a change of setup.
+A save of a kind's document, a new kind, or a board view by an author who
+does not lead the space saves nothing: the answer is 403, naming the
+leads, and the hub keeps the change as a proposal in the space's
+Proposals list, owned by its owner, with its key in `details.proposal`.
+Read it like any proposal; a lead accepts it, and it lands as their own
+save, merged with what changed since, or they decline it with a note.
+The flow page shows its editor to leads only. Starting a project in a
+space adds kinds, so it is for the space's leads too.
+
+### Archived spaces {#archived-workspaces}
+
+A team space's owner or a Platform admin archives it (VAN-3077):
 `vantage_workspaces {"action": "archive", "slug": "old-shop"}`. It is
 kept whole and read-only, and it is out of every list, search, query,
 roadmap, queue, notice, and answer, for everyone, admins and its owner
 too: a read of anything in it answers as if it did not exist. Only a
 System admin or a Platform admin restores it, from the Control room,
 exactly as it was. Never look
-for a way around a missing archived workspace; ask a person to have it
+for a way around a missing archived space; ask a person to have it
 restored. A live mirror is cut over before it is archived.
 
 ### System roles
 
-The hub has two planes (VAN-2034). The content plane is what workspaces
+The hub has two planes (VAN-2034). The content plane is what spaces
 hold: an Org reader reads all of it, below. The control plane is the
 Control room at `hub`, where a person holds at most one system role, each
 holding everything the one before it holds:
@@ -8777,32 +9083,32 @@ holding everything the one before it holds:
 |---|---|---|
 | System reader | every room of the Control room | nothing |
 | System admin | every room | every room but Sprout and Keys, which it reads |
-| Platform admin | every room | every room, and every workspace's content |
+| Platform admin | every room | every room, and every space's content |
 
 A room a role only reads opens read-only and says who changes it. Only a
-Platform admin overrides content: author in every workspace, ruling for
+Platform admin overrides content: author in every space, ruling for
 an owner, View as, restricted reads, Sprout's settings, and keys. A role
 on one plane gives nothing on the other: a System admin opens no
-workspace it was not granted. A System admin grants System reader and
+space it was not granted. A System admin grants System reader and
 nothing else, and never changes a System admin or a Platform admin; a
 Platform admin grants every role, and Org reader. Set one with
 `PATCH /api/v1/admin/users/<user>` and `{"system": "reader"}`, `"admin"`,
 `"platform"`, or `null`. A System admin who disables a person leaves
-their personal workspace with them; the Control room asks a Platform
+their personal space with them; the Control room asks a Platform
 admin to take it, from the person's page.
 
 ### Org readers
 
 A Platform admin's and an org reader's wider reach opens a place a read
-names: a space, a scope, a kind, or an item by key (VAN-3132). A read
-that names none (a query across the hub, the Map, the Desk, the Floor)
+names: a space, a scope, a type, or an item by key (VAN-3132). A read
+that names none (a query across the hub, the Map, the Inbox, the Floor)
 holds their own work, as anyone's: their own spaces, their teams', the
 organization's, and the items that name them. To read work in a space
 they do not belong to, name the space.
 
-An org reader (VAN-3081) opens every workspace as a viewer and changes
+An org reader (VAN-3081) opens every space as a viewer and changes
 nothing there. What their own grants give them stays as it was: their
-own workspace is still theirs to write. Everywhere else they read, and
+own space is still theirs to write. Everywhere else they read, and
 every write they try is refused. Their tokens carry the role, and a
 token never reaches past the person who made it, so a reader's token is
 a viewer wherever only the role lets it in. A Platform admin grants the role
@@ -8848,10 +9154,10 @@ workspaces:
 ```
 
 - `vantage_outline scopes` answers the tree indented by depth, with each
-  scope's workspaces. A workspace's outline names its scope, the scopes
+  scope's spaces. A space's outline names its scope, the scopes
   above it, and its profile fields.
 - `vantage_read scopes/<id>` reads one scope: its place in the tree, its
-  steward, facets, and workspaces, then a section per profile field
+  steward, facets, and spaces, then a section per profile field
   (`scopes/<id>#mission`). A field the scope leaves empty shows its
   nearest ancestor's value and says `Inherited from <scope>.`, except
   `description`: it says what this one scope is, so a scope without one
@@ -8860,17 +9166,17 @@ workspaces:
 - A profile field is optional, and only an admin names the fields under
   `profile:`. A tree kept in the hub refuses a field the list does not
   name.
-- A workspace's owner sets its scope with one line under `workspaces`:
+- A space's owner sets its scope with one line under `workspaces`:
   `vantage_patch` with `op: set, path: workspaces.shop, value: payments`.
-  Remove the line and the workspace belongs to the whole estate again.
-- A workspace may also name the program it serves, as `{ owner, program }`.
+  Remove the line and the space belongs to the whole estate again.
+- A space may also name the program it serves, as `{ owner, program }`.
   The program is a second axis, never a second parent: the owner's chain
   gives every line that reaches the owner, and the program adds its own
   lines and the lines that reach it by facet, never its ancestors'. Each
-  part of a program with a different owner is its own workspace, so its
+  part of a program with a different owner is its own space, so its
   infrastructure takes the platform's standard and its software the
   development department's, and both share the program's lines. The
-  workspace's outline shows the program, its profile, and the edition
+  space's outline shows the program, its profile, and the edition
   that binds it: `standard/<owner>+<program>`.
 - A facet is at most 100 characters, on a scope and in a line's
   `reach.facets` alike. A catalog facet past that is kept aside, and the
@@ -8893,16 +9199,16 @@ workspaces:
   The connector's containment relations give each scope its parent, and
   each field `profile:` names is read from the scope's entry; an entry
   without it leaves it empty. The hub has that connector keep these
-  fields and the facets of each scope kind, whatever its own field list
+  fields and the facets of each scope type, whatever its own field list
   says. Each run of it refills the copy, and a
   change to the copy is refused; change the catalog. Changing `profile:`
-  reads the copy again. A scope removed from the tree leaves its workspaces to the
+  reads the copy again. A scope removed from the tree leaves its spaces to the
   whole estate. Setting `source: hub` (and dropping `catalog:`) keeps the
   copy for authors to keep.
 - A steward named by the catalog's own key (`person:pat`) is found by the
   addresses `addresses:` names on that person's entry, so the connector
   reads the people the tree names (its `blueprints` list the person
-  kind, filtered to stewards). A steward with no such entry and no
+  type, filtered to stewards). A steward with no such entry and no
   address resolves to nobody, and the `steward-unresolved` insight says so.
 - A person's entry may list the emails they commit as in the fields
   `gitIdentities:` names (`git` unless it says). Each becomes an address
@@ -8919,8 +9225,8 @@ the topic then reach from the scope that handed it, not only from the
 team's own scope (VAN-3075).
 
 - A scope names the topics it hands out under `topics:`, each to an
-  `owner: <scope>` (held by every workspace that scope or one below it
-  owns) or a `workspace: <slug>` (that workspace alone), with an optional
+  `owner: <scope>` (held by every space that scope or one below it
+  owns) or a `workspace: <slug>` (that space alone), with an optional
   `steward:`, who rules for the topic, `name:`, how a person reads it
   ("AI" for `ai`), and `applies:`, one sentence that says when a reader
   is in the domain ("when you build on or change the cloud platform").
@@ -8940,7 +9246,7 @@ team's own scope (VAN-3075).
 - **rules_from**. A scope takes house lines from its parent, unless it
   names `rules_from: <scope>`. Then its house lines come down from that
   scope, while domain lines and the estate's own lines still come down its
-  parent. Who reads a workspace still follows the parent. A loop of
+  parent. Who reads a space still follows the parent. A loop of
   parents and `rules_from` is refused.
 - An edition groups its domain lines first, one `## Domain <topic>` part
   each, with the scope that handed it out, who holds it, its steward, and
@@ -8961,13 +9267,13 @@ team's own scope (VAN-3075).
   a topic or `rules_from` makes the same change, and its answer names the
   lines that moved.
 - A line names its topic in its position: `topic: platform`. When the
-  tree hands that topic to the line's workspace at a scope, the line
+  tree hands that topic to the line's space at a scope, the line
   belongs to that scope: it is in that scope's edition and every edition
-  below, as if the scope had written it. A workspace that holds the topic
+  below, as if the scope had written it. A space that holds the topic
   at several scopes reaches from each, and stays on its own scope too when
   its own scope sits outside all of them.
 - A line with no topic reaches only its own scope, as before. The hub
-  refuses a record whose position names a topic its workspace holds
+  refuses a record whose position names a topic its space holds
   nowhere, and says where the tree hands the topic out. A line whose topic
   is taken back later stays on its own scope, and its edition says so.
 - Everything that follows a line follows its reach. A topic line's
@@ -8977,23 +9283,23 @@ team's own scope (VAN-3075).
   steward's; between lines of different topics, the delegating scope's
   steward rules.
 - `vantage_outline scopes` names each scope's topics with their owner and
-  steward, `scopes/<id>` lists the topics it hands out, a workspace's
+  steward, `scopes/<id>` lists the topics it hands out, a space's
   outline names the topics it holds and where, and each line of an edition
   says why it is there: `own, by topic platform, handed by acme to
   platform-eng` at the delegating scope, `from payments < acme, by topic
   platform, handed by acme to platform-eng` below it.
 
-### Who reads a workspace, its level, and its work kind
+### Who reads a space, its level, and its work type {#who-reads-a-workspace-its-level-and-its-work-kind}
 
-- **A workspace's profile** is the top of its outline (`vantage_outline
-  <workspace>`): its `level:` and what that level holds, its `work kind:`,
+- **A space's profile** is the top of its outline (`vantage_outline
+  <workspace>`): its `level:` and what that level holds, its `work type:`,
   its `audience:` (each grant, with where it came from), then its owner
-  and program, its documents, registries, and kinds. Place a thing by this
+  and program, its documents, registries, and types. Place a thing by this
   answer: where a decision goes, who will read a document, and whether
   its content may sit there. Keep no copy of it.
-- **A restricted area** is a person's own restricted workspace, a part of
+- **A restricted area** is a person's own restricted space, a part of
   their personal space. Once your run reads it, the hub marks the run: from
-  then on it writes only in restricted workspaces, so nothing learned there
+  then on it writes only in restricted spaces, so nothing learned there
   lands where more people read. A marked run still moves a document or a
   journal passage into the area (`vantage_move`), since a move in lets
   nothing out. So read the area only when the work needs it, and do your
@@ -9005,21 +9311,21 @@ team's own scope (VAN-3075).
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,
-  contracts). A workspace that states none is `internal`. A thing goes
-  only into a workspace at its level or higher. Judge the level of what
-  you write before you write it, and when it is above the workspace's,
-  write it to a workspace at its level instead, or ask. A move to a
-  workspace at a lower level is refused.
-- **A work kind** is the kind in the workspace that holds its work:
-  `work: RISKW` on its line, a kind the workspace defines. `vantage_read
-  scopes/<program>` names each workspace that serves the program and its
-  work kind (`work:`), so an agent finds where a program's work goes in
+  contracts). A space that states none is `internal`. A thing goes
+  only into a space at its level or higher. Judge the level of what
+  you write before you write it, and when it is above the space's,
+  write it to a space at its level instead, or ask. A move to a
+  space at a lower level is refused.
+- **A work type** is the type in the space that holds its work:
+  `work: RISKW` on its line, a type the space defines. `vantage_read
+  scopes/<program>` names each space that serves the program and its
+  work type (`work:`), so an agent finds where a program's work goes in
   one read.
 - **Audience from the tree.** A scope may name the identity groups its
   people sign in with (`groups: [checkout-people]`, as the groups claim
   names them) and the scopes it works for beside its parent (`serves:
   [risk]`). With `access:` in the tree, the hub keeps each team
-  workspace's grants from it:
+  space's grants from it:
 
   ```yaml
   access:
@@ -9028,18 +9334,18 @@ team's own scope (VAN-3075).
   ```
 
   The owner's groups author: the owner's and those below it, down to the
-  next scope of a viewer kind or a program kind. The nearest scope of each
-  viewer kind at or above the owner reads, with everything below it but
-  what sits under a program. A program's people read only the workspaces
+  next scope of a viewer type or a program type. The nearest scope of each
+  viewer type at or above the owner reads, with everything below it but
+  what sits under a program. A program's people read only the spaces
   that serve the program. The program's groups
   read: the program's and those below it, its steward's, and every scope
-  that serves it. A `general` workspace is also open to the whole
+  that serves it. A `general` space is also open to the whole
   organization; a `restricted` one keeps only its owner's authors. The
-  hub syncs these whenever the tree or a workspace's line changes and on
+  hub syncs these whenever the tree or a space's line changes and on
   every catalog fill, and takes back only its own. A grant a person sets
   is hand-set and stays; it wins over the tree's for the same team.
   Without `access:`, every grant is set by hand.
-- From a catalog, `catalog:` names the relation to each kind's group and
+- From a catalog, `catalog:` names the relation to each type's group and
   the relations to what it serves: `groups: { team: group }`,
   `groupClaim: name` (or `id`, the id in the group's catalog key), and
   `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
@@ -9051,12 +9357,12 @@ team's own scope (VAN-3075).
   first sign-in's groups take over, and a fill never changes a person who
   signed in. The connector must read the people too.
 - `people: { kind: person, manager: manager, timeId: netsuite_id }`
-  names the catalog's kind for people, the relation to each one's
+  names the catalog's type for people, the relation to each one's
   manager, and the field that holds their id in the time system. Each fill matches
   both ends to people by the fields `addresses` names, and a manager then
   reads their report's numbers in analytics (VAN-3094). The connector must
   read the people too.
-- Only an admin changes `access:`. A workspace's owner or an admin sets
+- Only an admin changes `access:`. A space's owner or an admin sets
   its `level` and `work`, as for its scope.
 
 ## Standards
@@ -9077,14 +9383,14 @@ position:
   checked_by: [secrets.vault-only]         # optional: the judge's rules, pack.rule
 ```
 
-- The line belongs to the scope of its registry's workspace, or to the
-  whole estate when the workspace names none. A line with a `topic` its
-  workspace holds belongs to the scope that handed the topic (see Topics).
-  Only an accepted record in a team workspace brings its line in.
+- The line belongs to the scope of its registry's space, or to the
+  whole estate when the space names none. A line with a `topic` its
+  space holds belongs to the scope that handed the topic (see Topics).
+  Only an accepted record in a team space brings its line in.
 - It reaches its own scope and, unless `below: false`, every scope below.
   `facets` reach every scope elsewhere in the tree that carries one.
 - `vantage_read standard/<scope>` reads the scope's newest edition: a
-  header (its name, `owner` (the scope above it, or a workspace's owner
+  header (its name, `owner` (the scope above it, or a space's owner
   where a program binds it too), `program` when one does, `steward`,
   edition, hash, what it built on), then `## Profile` with a `###` part
   for each profile field the estate names (an inherited one says where
@@ -9097,7 +9403,7 @@ position:
   edition 3. Hold the version you read and send it as `held`: an edition
   that has not changed answers one line.
 - On a laptop, read it from disk. In a repository its estate maps to a
-  hub and workspace, the session starts with one line: how many lines
+  hub and space, the session starts with one line: how many lines
   bind the work, and the path of the copy in the cache
   (`~/.cache/vantage/standards/<hub>/<workspace>/standard/<scope>.md`).
   Read that file with your own tools. Its header ends with `held` (the
@@ -9160,7 +9466,7 @@ and every line whose facets it carries. No chain outranks another, so a
 local line never overrides a wider one.
 
 - A record says how it stands against each inherited line it touches, with
-  the edition that binds its workspace (its owner's, or
+  the edition that binds its space (its owner's, or
   `<owner>+<program>` when it serves a program; its outline says which):
 
   ```yaml
@@ -9207,7 +9513,7 @@ local line never overrides a wider one.
   ancestor of it comes first in `ranked:`. A line held back reads `held
   back by conflicts/<n>`, and the edition lists its open conflicts under
   `## Conflicts`.
-- The hub files the checking when `checks:` at `standard` names a kind
+- The hub files the checking when `checks:` at `standard` names a type
   (built on `work-item`): an item for each record whose `inherits` marks a
   line its scope's new edition changed or took out, one for each line
   newly accepted, to check against the lines that reach the same scopes
@@ -9219,22 +9525,22 @@ local line never overrides a wider one.
 Every signed-in person reads a scope's domain lines (those that reach by a
 topic) and the estate's own lines. House lines, packs, procedure pages, and
 the reason, safeguard, and things of an exception read only to the scope's
-members (its groups and the groups below, the authors of its workspaces,
+members (its groups and the groups below, the authors of its spaces,
 its steward and the stewards above), org readers, and admins. A reader
 outside the scope gets the rest, with a line that says what is withheld;
 an exception on a line they cannot read answers as no such exception. The
 web, the API, and these tools answer the same.
 
-- **A department's home** (VAN-3093). `homes:` in `scopes` names the kinds
-  of scope that get a home workspace. An admin binds one the scope owns
+- **A department's home** (VAN-3093). `homes:` in `scopes` names the types
+  of scope that get a home space. An admin binds one the scope owns
   with `home: <slug>` under the scope, or the hub makes one for a scope
   that has none (Make its home in the Organization room, or `POST
   /api/v1/governance/domains/homes`). Its people reach it from the tree
-  as any workspace's do. `scopes/<id>` names its `home` and `front`.
+  as any space's do. `scopes/<id>` names its `home` and `front`.
 - **The front page**, `/scopes/<scope>` (`GET /api/v1/scopes/<scope>/front`),
   opens to every signed-in person: the domains the scope holds with their
-  lines, its people, its programs, and the names of its workspaces, and
-  nothing else. Its work, documents, and house lines keep the workspace's
+  lines, its people, its programs, and the names of its spaces, and
+  nothing else. Its work, documents, and house lines keep the space's
   level and grants.
 - **The standards library**, `/standards` (`GET /api/v1/library/standards`
   and `/standards/<scope>`), lists every scope; for one, each line that
@@ -9277,7 +9583,7 @@ own scope, or the topic's steward for a line that reaches by its topic.
   or refuses or withdraws it with `state: revoked`. They renew it by moving
   `ends` later. `vantage_read exceptions/<n>` shows its `steward:` line, who
   asked, who granted it, and its lasting `id` (`exception:<ULID>`).
-- The rules are `exceptions` at `standard`, per kind of the line's scope
+- The rules are `exceptions` at `standard`, per type of the line's scope
   (`rules.<kind>`, or `rules.default`): `longest_days` (365), `renews`
   (true), `separate` (true: the one who grants did not ask), `grantors`
   (people, or `scope:<id>` stewards, who may grant beside the steward).

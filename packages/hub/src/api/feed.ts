@@ -12,7 +12,7 @@ const Commit = z.object({ through: z.string().min(1).max(400) });
 export function feedRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/feed', summary: `A job run's feed: the next ${FEED_PAGE} things in its workspace it has not finished (journal days, documents, items), oldest first, each once at its latest save with a token. With after, the things after that token, to read ahead before committing. Only a run the hub fired reads its own feed (VAN-3115)`, tag: 'jobs', query: ['after'], responses: { '200': 'entries, how many are behind, and the call that reads more', '403': 'not a job run, or not this caller\'s' } });
+  reg.add({ method: 'get', path: '/feed', summary: `A job run's feed: the next ${FEED_PAGE} things in its space it has not finished (journal days, documents, items), oldest first, each once at its latest save with a token. With after, the things after that token, to read ahead before committing. Only a run the hub fired reads its own feed (VAN-3115)`, tag: 'jobs', query: ['after'], responses: { '200': 'entries, how many are behind, and the call that reads more', '403': 'not a job run, or not this caller\'s' } });
   app.get('/feed', async (c) => {
     const r = await feedReader(ctx.db, principal(c));
     const after = c.req.query('after');

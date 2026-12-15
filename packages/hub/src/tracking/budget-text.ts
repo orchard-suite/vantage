@@ -14,7 +14,7 @@ import { agentLabel } from '../auth/agents.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { ROUTINES, routineByNumber } from './routine.ts';
 import { readableRoutine } from './routine-write.ts';
-import { outcomeLines, writeOutcomeLines } from '../money/budget-lines.ts';
+import { INITIATIVE_START, outcomeLines, writeOutcomeLines } from '../money/budget-lines.ts';
 import { amountText, MEASURES, putBudget, reachedText, standings, subjectKey, type Budget, type BudgetSpan, type Measure, type Subject } from './budget.ts';
 import { overrides } from '../roles.ts';
 
@@ -31,7 +31,7 @@ async function subjectsFor(ctx: AppContext, p: Principal): Promise<{ subject: Su
   const people = await ctx.db.query<{ id: string; label: string }>(`select id, coalesce(lower(email), subject) as label from users where org_id = $1${overrides(p) ? '' : ' and id = $2'}`, overrides(p) ? [p.orgId] : [p.orgId, p.userId]);
   return [
     ...agents.map((a) => ({ subject: { agent: a.id } as Subject, label: `agent ${agentLabel(a)} (${a.id})`, sets: overrides(p) || a.user_id === p.userId })),
-    ...routines.map((r) => ({ subject: { routine: r.id } as Subject, label: `routine ${r.number}`, sets: overrides(p) || r.granted_by === p.userId })),
+    ...routines.map((r) => ({ subject: { routine: r.id } as Subject, label: `delegation job ${r.number}`, sets: overrides(p) || r.granted_by === p.userId })),
     ...people.map((u) => ({ subject: { person: u.id } as Subject, label: `person ${u.label}`, sets: overrides(p) })),
     { subject: { house: true } as Subject, label: 'house', sets: overrides(p) },
   ];
@@ -48,19 +48,19 @@ export async function readBudgets(ctx: AppContext, p: Principal): Promise<string
   return [
     '# Budgets',
     '',
-    "An agent or a routine at its budget is given no more work, and the people who answer for it are told (VAN-3054). Each line is one budget: `- agent <name> (<id>): 20 USD a month`, `- routine 3: 10 runs a day`; money in a currency, or tokens, runs, or items, a day, a week, or a month. An admin also limits all of one person's agents together, `- person ada@example.com: 50 USD a month`, and every agent in the house, `- house: 300 USD a month`. Take a line out to lift it.",
+    "An agent or a delegation job at its budget is given no more work, and the people who answer for it are told (VAN-3054). Each line is one budget: `- agent <name> (<id>): 20 USD a month`, `- delegation job 3: 10 runs a day`; money in a currency, or tokens, runs, or items, a day, a week, or a month. An admin also limits all of one person's agents together, `- person ada@example.com: 50 USD a month`, and every agent in the house, `- house: 300 USD a month`. Take a line out to lift it.",
     '',
     ...(lines.length ? lines : ['No budgets yet.']),
     '',
-    "## Outcomes",
+    "## Initiatives",
     '',
-    "An outcome's budget is money over its life, `- outcome PLAN-4: 40000 USD`, set by a person who writes its workspace and reads numbers about people there (VAN-3094). Spend is read from the hours logged on it and its parts at the time settings' rate, and from its runs' costs. It stops no work.",
+    "An initiative's budget is money over its life, `- initiative PLAN-4: 40000 USD`, set by a person who writes its space and reads numbers about people there (VAN-3094). Spend is read from the hours logged on it and its parts at the time settings' rate, and from its runs' costs. It stops no work.",
     '',
-    ...(outcomes.length ? outcomes : ['No outcome budgets you may read.']),
+    ...(outcomes.length ? outcomes : ['No initiative budgets you may read.']),
   ].join('\n');
 }
 
-const LINE = /^- (agent|routine|person|house)(?: (.+?))?: (\d+(?:\.\d+)?) (\S+) a (day|week|month)\s*(?:;.*)?$/;
+const LINE = /^- (agent|delegation job|routine|person|house)(?: (.+?))?: (\d+(?:\.\d+)?) (\S+) a (day|week|month)\s*(?:;.*)?$/;
 
 /** The subject a line names: an agent by the id in its parentheses or by its name among the caller's own, a routine by number, a person by address, or the house. */
 async function subjectOf(ctx: AppContext, p: Principal, what: 'agent' | 'routine' | 'person' | 'house', ref: string): Promise<Subject> {
@@ -95,13 +95,13 @@ export async function writeBudgets(ctx: AppContext, p: Principal, text: string):
   const settable = new Set(subjects.filter((s) => s.sets).map((s) => subjectKey(s.subject)));
   const want: Budget[] = [];
   const all = text.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('- '));
-  for (const raw of all.filter((l) => !l.startsWith('- outcome '))) {
+  for (const raw of all.filter((l) => !INITIATIVE_START.test(l))) {
     const m = LINE.exec(raw);
-    if (!m || (m[1] === 'house') !== (m[2] === undefined)) throw badRequest(`${raw} is not a budget line; write - agent <name> (<id>): 20 USD a month, - routine 3: 10 runs a day, - person <address>: 50 USD a month, or - house: 300 USD a month`);
-    const subject = await subjectOf(ctx, p, m[1] as 'agent' | 'routine' | 'person' | 'house', (m[2] ?? '').trim());
+    if (!m || (m[1] === 'house') !== (m[2] === undefined)) throw badRequest(`${raw} is not a budget line; write - agent <name> (<id>): 20 USD a month, - delegation job 3: 10 runs a day, - person <address>: 50 USD a month, or - house: 300 USD a month`);
+    const subject = await subjectOf(ctx, p, (m[1] === 'delegation job' ? 'routine' : m[1]) as 'agent' | 'routine' | 'person' | 'house', (m[2] ?? '').trim());
     const unit = m[4]!;
     const measure: Measure = (MEASURES as readonly string[]).includes(unit) ? (unit as Measure) : /^[A-Z]{3}$/.test(unit) ? 'money' : (() => { throw badRequest(`${unit} is not a measure; a budget counts money in a currency (USD), tokens, runs, or items`); })();
-    if (want.some((w) => subjectKey(w.subject) === subjectKey(subject) && w.measure === measure)) throw badRequest(`${raw}: one budget a measure for each agent or routine`);
+    if (want.some((w) => subjectKey(w.subject) === subjectKey(subject) && w.measure === measure)) throw badRequest(`${raw}: one budget a measure for each agent or delegation job`);
     want.push({ subject, measure, amount: Number(m[3]), currency: measure === 'money' ? unit : null, span: m[5] as BudgetSpan, setBy: p.userId, setAt: '' });
   }
   const had = (await standings(ctx.db, p.orgId, subjects.map((s) => s.subject))).map((s) => s.budget);
@@ -112,13 +112,13 @@ export async function writeBudgets(ctx: AppContext, p: Principal, text: string):
   });
   const lifts = had.filter((h) => !want.some((w) => subjectKey(w.subject) === subjectKey(h.subject) && w.measure === h.measure));
   const refused = [...sets, ...lifts].find((b) => !settable.has(subjectKey(b.subject)));
-  if (refused) throw forbidden(`${'agent' in refused.subject ? "an agent's budget is set by its person, or an admin" : 'routine' in refused.subject ? "a routine's budget is set by the person who granted its delegation, or an admin" : "a person's limit and the house's cap are set by an admin"}; leave that line as it is`);
+  if (refused) throw forbidden(`${'agent' in refused.subject ? "an agent's budget is set by its person, or an admin" : 'routine' in refused.subject ? "a delegation job's budget is set by the person who granted its delegation, or an admin" : "a person's limit and the house's cap are set by an admin"}; leave that line as it is`);
   if (sets.length || lifts.length)
     await ctx.db.transaction(async (tx) => {
       for (const b of sets) await putBudget(tx, p.orgId, b);
       for (const b of lifts) await putBudget(tx, p.orgId, { subject: b.subject, measure: b.measure, amount: null });
     });
-  const outcomes = await writeOutcomeLines(ctx, p, all.filter((l) => l.startsWith('- outcome ')));
+  const outcomes = await writeOutcomeLines(ctx, p, all.filter((l) => INITIATIVE_START.test(l)));
   const set = sets.length + outcomes.set;
   const lifted = lifts.length + outcomes.lifted;
   if (!set && !lifted) return { status: 'unchanged', message: `unchanged: ${BUDGETS}` };

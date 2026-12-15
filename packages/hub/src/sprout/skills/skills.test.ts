@@ -111,7 +111,7 @@ describe("Sprout's skills", () => {
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'skills/ops/deploy', text: skill('deploy') }] })).text).toContain('is a marketplace plugin');
   });
 
-  test("a workspace writes skills once an admin turns them on, its owner only, and never under a marketplace plugin's name", async () => {
+  test("a space writes skills once an admin turns them on, its owner only, and never under a marketplace plugin's name", async () => {
     const mine = { address: 'skills/shop/greet', text: skill('greet') };
     expect((await bob.attempt('vantage_write', { writes: [mine] })).text).toContain('shop does not write skills');
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'sprout', text: SETTINGS.replace('workspaces: []', 'workspaces: [ops]') }] })).text).toContain('ops cannot write skills: the marketplace plugin ops has skills under that name');
@@ -122,7 +122,7 @@ describe("Sprout's skills", () => {
     expect(await eve.call('vantage_read', { addresses: ['skills'] })).not.toContain('shop:greet');
   });
 
-  test('a conversation keeps the versions it began with, and loads a workspace skill only for its members', async () => {
+  test('a conversation keeps the versions it began with, and loads a space skill only for its members', async () => {
     const conv = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test');
     const first = await conversationSkills(t.ctx, bobP, conv.id);
     expect(first.map((s) => `${s.namespace}:${s.name}`).sort()).toEqual(['estate:tone', 'ops:deploy', 'ops:standup', 'shop:greet']);

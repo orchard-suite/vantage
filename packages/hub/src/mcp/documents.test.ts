@@ -3,7 +3,7 @@ import { testApp, SAMPLE_YAML } from '../testing.ts';
 import { agent } from './testing.ts';
 
 describe('what a person has, and where a new diagram goes', () => {
-  test('the outline with no address lists every workspace the person may see, shared ones too, and each workspace its documents', async () => {
+  test('the outline with no address lists every space the person may see, shared ones too, and each space its documents', async () => {
     const t = await testApp();
     const me = await t.bearer('author', { admin: true });
     const team = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) });
@@ -21,7 +21,7 @@ describe('what a person has, and where a new diagram goes', () => {
     await t.ctx.db.close();
   });
 
-  test('a write to ~ goes in the personal workspace, named after its title, and never over another', async () => {
+  test('a write to ~ goes in the personal space, named after its title, and never over another', async () => {
     const t = await testApp();
     const me = await t.bearer('author', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) });

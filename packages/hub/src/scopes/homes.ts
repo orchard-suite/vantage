@@ -35,11 +35,11 @@ export function subtree(tree: readonly Scope[], id: string): Scope[] {
 
 /** Makes a team workspace for a scope that has no home, owned by that scope, and binds it as the home; an admin's. */
 export async function makeHome(ctx: AppContext, p: Principal, scope: string, surface: Surface): Promise<GovernanceAnswer & { readonly workspace: string }> {
-  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room makes a home workspace');
+  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room makes a home space');
   const setting = await scopeSetting(ctx.db, p.orgId);
   const s = (await listScopes(ctx.db, p.orgId, setting.source)).find((x) => x.id === scope);
   if (!s) throw new HttpError(404, `no scope ${scope}; vantage_outline scopes lists them`);
-  if (s.home !== undefined) throw badRequest(`${scope} has its home in workspace ${s.home} already`);
+  if (s.home !== undefined) throw badRequest(`${scope} has its home in space ${s.home} already`);
   if (!(setting.homes ?? []).includes(s.kind)) throw badRequest(`scope ${scope} is a ${s.kind}, and the tree gives a home to ${setting.homes?.join(', ') || 'no kind'} (homes: in scopes)`);
   let slug = slugOf(s.name);
   for (let i = 2; await workspaceBySlug(ctx.db, p.orgId, slug); i++) slug = `${slugOf(s.name)}-${i}`;

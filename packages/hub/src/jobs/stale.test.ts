@@ -43,9 +43,9 @@ async function world(opts: { on?: boolean } = {}) {
 }
 
 describe('the stale trigger', () => {
-  test('starts only a workspace job', async () => {
+  test('starts only a space job', async () => {
     const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'stale' } }))).message).toContain('only a workspace job');
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'stale' } }))).message).toContain('only a space job');
     expect(s.install.trigger).toEqual({ on: 'stale' });
   });
 

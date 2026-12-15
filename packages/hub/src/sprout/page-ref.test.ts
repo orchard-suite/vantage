@@ -24,7 +24,7 @@ describe('the page a message carries', () => {
     ]);
     expect(withPlace('What is left?', new Date('2026-12-09T15:00:00Z'), 'America/Chicago', ITEM)).toMatch(/\[Selected: "berth four"\]\n\[show_on_page[^\n]*\]\n\nWhat is left\?$/);
     // A bare page reads as it always did.
-    expect(pageLine({ href: '/', title: 'Desk' })).toBe('[On the page "Desk" (/)]');
+    expect(pageLine({ href: '/', title: 'Inbox' })).toBe('[On the page "Inbox" (/)]');
   });
 
   test('a stored page holds no more than its limits, and only the acts there are', () => {

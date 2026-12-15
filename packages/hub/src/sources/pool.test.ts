@@ -43,7 +43,7 @@ describe('connector pool', () => {
     await t.ctx.db.close();
   });
 
-  test('holds at most the connectors a workspace may have', async () => {
+  test('holds at most the connectors a space may have', async () => {
     const { t, make } = await setup({ CONNECTOR_MAX_PER_WORKSPACE: '1' });
     expect((await make({ name: 'One', connector: 'push', clientId: 'a' })).status).toBe(201);
     const second = await make({ name: 'Two', connector: 'push', clientId: 'b' });

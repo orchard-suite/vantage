@@ -68,7 +68,7 @@ describe('the standard on disk', () => {
     expect(text.indexOf('## Profile')).toBeLessThan(text.indexOf('- must (systems): Only the Shop API writes orders.'));
   });
 
-  test('a workspace names the standard that binds it', async () => {
+  test('a space names the standard that binds it', async () => {
     const res = await t.app.request('/api/v1/workspaces/beacon', { headers: { authorization: `Bearer ${token}` } });
     expect(((await res.json()) as { standard: string }).standard).toBe('standard/checkout');
   });
@@ -126,7 +126,7 @@ describe('the standard on disk', () => {
     }
   });
 
-  test('a workspace bound by another scope keeps one copy, of its new standard', async () => {
+  test('a space bound by another scope keeps one copy, of its new standard', async () => {
     await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '  beacon: checkout', new: '  beacon: payments' }] });
     const line = await refreshStandard(hubOf(), 'beacon', { env });
     expect(line).toContain('of standard/payments (edition');

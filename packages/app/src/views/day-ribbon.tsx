@@ -1,182 +1,158 @@
 /**
- * Your day's ribbon (VAN-5056 point 2): the day, midnight to midnight, as
- * one strip that scrolls sideways and opens on now, or on the working hours
- * of a past day; the hours outside them hatched, as on the Agents page.
- * Its lanes, each drawn only while a connected source fills it (the day's
- * `sees`): Talk, a bar for each meeting or call at its true length; Mail, a
- * bin a quarter hour wide for what came in above the line and what was
- * sent below it, its height its count; Work, a pill for each half hour's
- * closes; then Asks and Agents (`day-lanes.tsx`, VAN-5057). A mark says what it is on hover, and a press opens its
- * card under the strip, in the page's flow, so it pushes the asks down
- * instead of covering them. When now scrolls out of view, a button in the
- * strip's corner brings it back.
+ * Your day's ribbon: the day on an elastic axis (`day-axis.ts`), so the
+ * hours that held something or hold now are wide, quiet past hours fold to
+ * a sliver, and the hours before and after work fold into a cap the person
+ * opens with a press. Its lanes (`day-marks.tsx`), each drawn only while a
+ * connected source fills it: Calendar, Mail, Work, Made for you, and
+ * Agents. Over it, on today, what is on now and next and what came since
+ * the person last looked (`day-now.tsx`). A press on a mark opens its card
+ * over the ribbon at the mark (`day-pop.tsx`). The strip opens on now, or
+ * on the working day of a past day; when now scrolls out of view, a button
+ * brings it back.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
-import { Icon } from '../kit/icon.tsx';
-import { DAY_MIN, WORK_FROM, WORK_TO, activityOf, besideOf, hourWord, isTalk, minutesIn, ribbonOf, type Bar, type Bin } from './day-plot.ts';
-import { AskMarks, RUN_ROW, RunBars, type Tipped } from './day-lanes.tsx';
-import { ItemRow, KIND, People, TalkActs, TalkState, clockOf, lengthOf, plural, sayOne, spanOf, talkName } from './day-bits.tsx';
+import { Icon, type IconName } from '../kit/icon.tsx';
+import { axisOf, type Widths } from './day-axis.ts';
+import { activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
+import { agentsLane, calendarLane, madeLane, mailLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
+import { Pop, type Picked } from './day-pop.tsx';
+import { NowNext, Since } from './day-now.tsx';
+import { clockOf, plural } from './day-bits.tsx';
 
-const pct = (m: number): string => `${((m / DAY_MIN) * 100).toFixed(4)}%`;
-/** Half a closed chip's width with its count, in pixels, and a little air before now. */
-const PILL_HALF = 26;
-/** The narrowest a conversation's block is drawn, in pixels, so its title always shows in it. */
-const TITLED = 120;
-/** The widest a short conversation's block grows for its title, in pixels; its title takes two lines in it. */
-const TITLE_MAX = 200;
-/** About how wide one letter of a title is, in pixels, and the room its icon and padding take. */
-const LETTER = 6.6;
-const TITLE_PAD = 36;
-/** How far before the working hours a past day opens, in minutes. */
-const MARGIN = 45;
-/** A card's widest, in pixels. */
-const CARD_W = 520;
-/** The now label's width and half an hour label's, in pixels: an hour label it would cover is left out. */
-const NOW_W = 128;
-const HOUR_HALF = 24;
-/** The mail lane's height, in pixels; each half holds one direction. */
-const MAIL_H = 68;
-/** A conversation's row in the talk lane, in pixels, and its bar's top. */
-const ROW_H = 56;
-const BAR_TOP = 9;
+/** Each stretch's width on a desk and on a phone, in pixels. */
+const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 96 };
+const NARROW: Widths = { full: 120, future: 88, fold: 22, cap: 72 };
+/** Below this box width the ribbon draws its narrow widths and an icon for each lane's name. */
+const NARROW_AT = 700;
+/** The now label's room, in pixels: an hour label it would cover is left out. */
+const NOW_ROOM = 70;
+/** How far into the visible strip now sits when the ribbon opens on it. */
+const NOW_AT = 0.6;
 
-type Picked = { readonly id: string; readonly el: HTMLElement };
-/** The strip's measures, read from the page: an hour's width and the name column's. */
-type Geo = { readonly hour: number; readonly name: number };
+type Tip = { readonly el: HTMLElement; readonly text: string };
 
-/** Where a card or a tip sits in the ribbon's box: left of the mark's middle, clamped to the box. */
-function placeOf(box: HTMLElement, el: HTMLElement): { readonly x: number; readonly top: number; readonly width: number } {
-  const b = box.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2 - b.left, top: r.top - b.top, width: b.width };
-}
-
-function Tip({ box, tip }: { readonly box: HTMLElement | null; readonly tip: { readonly el: HTMLElement; readonly text: string } | null }) {
-  if (!box || !tip) return null;
-  const p = placeOf(box, tip.el);
+function Name({ icon, k, name, sub }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode }) {
   return (
-    <div className="dd-tip" aria-hidden="true" style={{ left: Math.max(8, Math.min(p.width - 8, p.x)), top: p.top - 6 }}>
-      {tip.text}
+    <div className={`rb-name dk-${k}`}>
+      <b>
+        <Icon name={icon} size={13} />
+        <span>{name}</span>
+      </b>
+      <span>{sub}</span>
     </div>
   );
 }
 
-/** The card a pressed mark opens, under the strip in the page's flow, its notch at the mark. */
-function Card({ box, picked, close, children, kind, label }: { readonly box: HTMLElement; readonly picked: Picked; readonly close: () => void; readonly children: ReactNode; readonly kind: string; readonly label: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const p = placeOf(box, picked.el);
-  const w = Math.min(CARD_W, p.width);
-  const left = Math.max(0, Math.min(p.width - w, p.x - 48));
-  useEffect(() => ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), [picked.id]);
-  return (
-    <div ref={ref} className={`dd-card dk-${kind}`} role="dialog" aria-label={label} style={{ marginLeft: left, width: w, '--ax': `${Math.max(16, Math.min(w - 16, p.x - left))}px` } as CSSProperties}>
-      <button type="button" className="td-x dd-cx" aria-label="Close" onClick={close}>
-        <Icon name="close" size={14} />
-      </button>
-      {children}
-    </div>
-  );
-}
-
-function TalkCard({ a, m, now, read, clock }: { readonly a: Activity; readonly m: DayModel; readonly now: string | undefined; readonly read: (a: Activity) => void; readonly clock: (at: string) => string }) {
-  const during = activityOf(m.fold.chapters).filter((o) => !isTalk(o) && Date.parse(o.at) >= Date.parse(a.at) && Date.parse(o.at) < Date.parse(a.end ?? a.at));
-  const n = (k: Activity['kind']) => during.filter((o) => o.kind === k).length;
-  const said = [n('mail-in') ? `${plural(n('mail-in'), 'mail')} came in` : '', n('mail-out') ? `you sent ${n('mail-out')}` : '', n('closed') ? `you closed ${n('closed')}` : ''].filter(Boolean).join(', ');
-  return (
-    <>
-      <p className="dd-ck">
-        <Icon name={KIND[a.kind].icon} size={14} />
-        {KIND[a.kind].word}
-      </p>
-      <h3 className="dd-ct">{talkName(a)}</h3>
-      <p className="dd-cm">
-        <span>{spanOf(m.zone)(a.at, a.end ?? a.at)}</span>
-        <span>{lengthOf(a.at, a.end ?? a.at)}</span>
-        <TalkState a={a} just={a.id === m.fold.justEnded} now={now} />
-      </p>
-      <People a={a} />
-      <TalkActs a={a} read={read} />
-      {said ? <p className="dd-while">While it ran, {said}.</p> : null}
-    </>
-  );
-}
-
-function BinCard({ b, clock, zoneClock }: { readonly b: Bin; readonly clock: (at: string) => string; readonly zoneClock: (m: number) => string }) {
-  return (
-    <>
-      <p className="dd-ck">
-        <Icon name={KIND[b.kind].icon} size={14} />
-        {b.items.length} {b.kind === 'mail-in' ? 'came in' : KIND[b.kind].many}, {zoneClock(b.from)} to {zoneClock(b.to)}
-      </p>
-      <ul className="dd-list">
-        {b.items.map((a) => (
-          <ItemRow key={a.id} a={a} clock={clock} />
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/** A minute of the day as a clock, for a bin's edges: 9:45 AM. */
-const minuteClock = (m: number): string => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m % DAY_MIN < 720 ? 'AM' : 'PM'}`;
-
-export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: string | undefined; readonly read: (a: Activity) => void }) {
+export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const held = useRef<Picked | null>(null);
-  held.current = picked;
-  const [tip, setTip] = useState<{ readonly el: HTMLElement; readonly text: string } | null>(null);
-  const [geo, setGeo] = useState<Geo>({ hour: 160, name: 104 });
-  const [side, setSide] = useState<'before' | 'after' | undefined>();
-  const [, redraw] = useState(0);
-  const clock = clockOf(m.zone);
-  const span = spanOf(m.zone);
+  const [picked, setPicked] = useState<Omit<Picked, 'items'> | null>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [open, setOpen] = useState<{ before?: boolean; after?: boolean }>({});
+  const [narrow, setNarrow] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [away, setAway] = useState<'before' | 'after' | undefined>();
+  const clock = clockOf(m.zone, true);
   const min = minutesIn(m.day, m.zone);
-  const acts = activityOf(m.fold.chapters);
-  const r = ribbonOf(acts, min, (a) => (Math.min(TITLE_MAX, Math.max(TITLED, (talkName(a).length * LETTER) / 2 + TITLE_PAD)) / geo.hour) * 60);
-  const beside = besideOf(m.fold.beside, min);
+  const acts = [...activityOf(m.fold.chapters), ...m.fold.beside];
+  const of = (...kinds: readonly Activity['kind'][]) => acts.filter((a) => kinds.includes(a.kind));
+  const cal = of('meeting', 'call', 'entry');
   const nowAt = now ? min(now) : undefined;
-  const nowPx = nowAt === undefined ? undefined : (nowAt / 60) * geo.hour;
-  const toNow = (s: HTMLElement, g: Geo): number => (nowPx === undefined ? ((WORK_FROM - MARGIN) / 60) * g.hour : (nowAt! / 60) * g.hour - (s.clientWidth - g.name) * 0.62);
+  const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
+  const axis = axisOf({
+    // What came before the day began, such as an ask still waiting from yesterday, opens no hour of it.
+    points: acts.filter((a) => a.kind !== 'entry' && a.kind !== 'run').map((a) => min(a.at)).filter((t) => t >= 0),
+    spans: acts.filter((a) => isTalk(a) || (a.kind === 'asked' && a.settled)).map((a) => [min(a.at), min(a.end ?? a.at)] as const),
+    own,
+    ...(nowAt !== undefined ? { now: nowAt } : {}),
+    widths: narrow ? NARROW : WIDE,
+    open,
+  });
+  const opens = new Map<string, readonly Activity[]>();
+  const owner = new Map<string, string>();
+  const mark: MarkOf = (id, items, label) => {
+    opens.set(id, items);
+    for (const a of items) if (!owner.has(a.id)) owner.set(a.id, id);
+    return {
+      'data-mark': id,
+      'aria-label': label,
+      'aria-expanded': picked?.id === id,
+      onPointerEnter: (e: { currentTarget: HTMLElement }) => setTip({ el: e.currentTarget, text: label }),
+      onPointerLeave: () => setTip(null),
+      onFocus: (e: { currentTarget: HTMLElement }) => setTip({ el: e.currentTarget, text: label }),
+      onBlur: () => setTip(null),
+      onClick: (e: { currentTarget: HTMLElement }) => {
+        // The element is read now: the event lets go of it before the state's update runs.
+        const el = e.currentTarget;
+        setTip(null);
+        setPicked((p) => (p?.id === id ? null : { id, el }));
+      },
+    };
+  };
+  const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock };
+  const runs = runsOf(of('run'), l);
+  const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
+  const nowPx = nowAt !== undefined ? axis.x(nowAt) : undefined;
 
-  // The strip's measures follow the page: an hour is wider on a desk than on a phone.
+  // The ribbon's widths follow its box: a phone draws narrower hours.
   useLayoutEffect(() => {
-    const s = scroller.current;
-    const track = s?.querySelector<HTMLElement>('.dd-track');
-    if (!s || !track) return;
-    const read = () => setGeo((g) => (g.hour === track.offsetWidth / 24 && g.name === track.offsetLeft ? g : { hour: track.offsetWidth / 24, name: track.offsetLeft }));
-    read();
+    const b = box.current;
+    if (!b) return;
+    const look = (): void => setNarrow(b.clientWidth < NARROW_AT);
+    look();
     if (typeof ResizeObserver === 'undefined') return;
-    const o = new ResizeObserver(read);
-    o.observe(s);
+    const o = new ResizeObserver(look);
+    o.observe(b);
     return () => o.disconnect();
   }, []);
 
-  // Each day opens where it matters: today on now, a past day on its working hours.
+  const toNow = (s: HTMLElement): number => {
+    const name = s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0;
+    return nowPx !== undefined ? nowPx - (s.clientWidth - name) * NOW_AT : axis.x(axis.from) - 12;
+  };
+  // Each day opens where it matters: today on now, a past day on its working day. It keeps that place as the day's
+  // later reads widen the strip, until the person moves it themselves; the read each minute never scrolls it back.
+  const moved = useRef(false);
+  useLayoutEffect(() => {
+    moved.current = false;
+    setPicked(null);
+  }, [m.day]);
   useLayoutEffect(() => {
     const s = scroller.current;
-    const track = s?.querySelector<HTMLElement>('.dd-track');
-    if (!s || !track) return;
-    s.scrollLeft = toNow(s, { hour: track.offsetWidth / 24, name: track.offsetLeft });
-    setPicked(null);
-    // Keyed on the day alone: the read each minute must not scroll the strip back.
-  }, [m.day]);
+    if (!s || moved.current) return;
+    s.scrollLeft = toNow(s);
+  }, [m.day, narrow, axis.width]);
+  useEffect(() => {
+    const s = scroller.current;
+    if (!s) return;
+    const mine = (): void => {
+      moved.current = true;
+    };
+    s.addEventListener('wheel', mine, { passive: true });
+    s.addEventListener('pointerdown', mine, { passive: true });
+    s.addEventListener('keydown', mine);
+    return () => {
+      s.removeEventListener('wheel', mine);
+      s.removeEventListener('pointerdown', mine);
+      s.removeEventListener('keydown', mine);
+    };
+  }, []);
 
-  // Scrolling moves an open card's notch, and says which side now has gone to.
+  // Scrolling moves an open card with its mark, and says which side now has gone to.
   useEffect(() => {
     const s = scroller.current;
     if (!s) return;
     let frame = 0;
-    const look = () => {
+    const look = (): void => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        const name = s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0;
         const from = s.scrollLeft;
-        const to = from + s.clientWidth - geo.name;
-        setSide(nowPx === undefined ? undefined : nowPx < from + 8 ? 'before' : nowPx > to - 8 ? 'after' : undefined);
-        if (held.current) redraw((n) => n + 1);
+        const to = from + s.clientWidth - name;
+        setAway(nowPx === undefined ? undefined : nowPx < from + 8 ? 'before' : nowPx > to - 8 ? 'after' : undefined);
+        setTick((n) => n + 1);
       });
     };
     look();
@@ -187,14 +163,19 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
       s.removeEventListener('scroll', look);
       window.removeEventListener('resize', look);
     };
-  }, [nowPx, geo.name]);
+  }, [nowPx]);
 
+  // An open card closes on Escape, which hands focus back to its mark, and on a press outside it and every mark.
   useEffect(() => {
     if (!picked) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setPicked(null);
-    const down = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (!t.closest('.dd-card') && !t.closest('[data-mark]')) setPicked(null);
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      picked.el.focus();
+      setPicked(null);
+    };
+    const down = (e: PointerEvent): void => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.('.rb-pop') && !t?.closest?.('[data-mark]')) setPicked(null);
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', down);
@@ -204,194 +185,161 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
     };
   }, [picked]);
 
-  const tipped: Tipped = (text) => ({
-    'aria-label': text,
-    onPointerEnter: (e) => setTip({ el: e.currentTarget, text }),
-    onPointerLeave: () => setTip(null),
-    onFocus: (e) => setTip({ el: e.currentTarget, text }),
-    onBlur: () => setTip(null),
-  });
-
-  const mark = (id: string, text: string) => ({
-    'data-mark': id,
-    'aria-label': text,
-    'aria-expanded': picked?.id === id,
-    onPointerEnter: (e: { currentTarget: HTMLElement }) => setTip({ el: e.currentTarget, text }),
-    onPointerLeave: () => setTip(null),
-    onFocus: (e: { currentTarget: HTMLElement }) => setTip({ el: e.currentTarget, text }),
-    onBlur: () => setTip(null),
-    onClick: (e: { currentTarget: HTMLElement }) => {
-      // The element is read now: the event lets go of it before the state's update runs.
-      const el = e.currentTarget;
-      setTip(null);
-      setPicked((p) => (p?.id === id ? null : { id, el }));
-    },
-  });
-
-  const bar = (b: Bar) => {
-    const to = Math.max(b.end, b.from + 6);
-    // The bar along the block's foot is the conversation's true length; the block itself is as wide as its title needs.
-    const fill = Math.min(1, Math.max(b.to - b.from, 1) / (to - b.from));
-    const later = nowAt !== undefined && b.from > nowAt;
-    const ready = b.a.transcript === 'ready';
-    const id = `t:${b.a.id}`;
-    const words = `${talkName(b.a)}, ${span(b.a.at, b.a.end ?? b.a.at)}${ready ? ', transcript ready' : ''}`;
-    return (
-      <button key={id} type="button" className={`dd-bar dk-${b.a.kind}${later ? ' later' : ''}${b.a.id === m.fold.justEnded ? ' just' : ''}`} style={{ left: pct(b.from), width: pct(to - b.from), top: BAR_TOP + b.row * ROW_H } as CSSProperties} {...mark(id, words)}>
-        <i className="dd-len" style={{ width: `calc(${(fill * 100).toFixed(2)}% - 6px)` }} />
-        <span className="dd-bh">
-          <Icon name={KIND[b.a.kind].icon} size={14} />
-          <span className="dd-bt">{talkName(b.a)}</span>
-        </span>
-        {ready ? (
-          <span className="dd-btx" aria-hidden="true">
-            <Icon name="quote" size={11} />
-          </span>
-        ) : null}
-      </button>
-    );
-  };
-
-  const half = MAIL_H / 2 - 14;
-  const bin = (b: Bin) => {
-    const n = b.items.length;
-    const words = n === 1 ? sayOne(b.items[0]!) : `${n} ${b.kind === 'mail-in' ? 'came in' : KIND[b.kind].many}, ${minuteClock(b.from)} to ${minuteClock(b.to)}`;
-    const id = `b:${b.id}`;
-    if (b.kind === 'closed') {
-      // A bin's chip sits at the mean of its closes, and wholly before now, so closed work never reads as ahead of it.
-      const at = b.items.reduce((sum, a) => sum + min(a.at), 0) / n;
-      const left = nowAt !== undefined ? Math.min(at, nowAt - (PILL_HALF / geo.hour) * 60) : at;
-      return (
-        <button key={id} type="button" className="dd-pill dk-closed" style={{ left: pct(left) }} {...mark(id, words)}>
-          <Icon name="check" size={12} />
-          {n > 1 ? n : null}
-        </button>
-      );
-    }
-    const up = b.kind === 'mail-in';
-    const h = Math.max(4, (n / r.busiest) * half);
-    return (
-      <button key={id} type="button" className={`dd-bin dk-${b.kind}${up ? ' up' : ''}`} style={{ left: pct(b.from), width: pct(b.to - b.from), height: Math.max(24, h + 16) }} {...mark(id, words)}>
-        <i style={{ height: h }} />
-        {n >= Math.max(3, r.busiest / 2) ? <em>{n}</em> : null}
-      </button>
-    );
-  };
-
-  // The now label sits right of now: an hour label under it is left out, and only that one.
-  const covered = (h: number): boolean => nowPx !== undefined && h * geo.hour + HOUR_HALF > nowPx - 6 && h * geo.hour - HOUR_HALF < nowPx + NOW_W;
-  const shown = picked ? (picked.id.startsWith('t:') ? r.bars.find((b) => `t:${b.a.id}` === picked.id) : r.bins.find((b) => `b:${b.id}` === picked.id)) : undefined;
-  const count = (k: Activity['kind']) => acts.filter((a) => a.kind === k).length;
-  const talks = count('meeting') + count('call');
-  // A lane draws only while a connected source fills it.
-  const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
-  const ready = acts.filter((a) => isTalk(a) && a.transcript === 'ready').length;
-  const back = () => {
+  /** Opens the mark that holds a thing, scrolled into view first. */
+  const openThing = (id: string): void => {
     const s = scroller.current;
-    if (s) s.scrollTo({ left: toNow(s, geo), behavior: 'smooth' });
+    const at = owner.get(id);
+    const el = at ? s?.querySelector<HTMLElement>(`[data-mark="${CSS.escape(at)}"]`) : null;
+    if (!s || !at || !el) return;
+    const name = s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0;
+    const r = el.getBoundingClientRect();
+    const b = s.getBoundingClientRect();
+    if (r.left < b.left + name || r.right > b.right) s.scrollLeft += r.left - b.left - name - (s.clientWidth - name) / 3;
+    setPicked({ id: at, el });
   };
+  const back = (): void => {
+    const s = scroller.current;
+    if (s) s.scrollTo({ left: toNow(s), behavior: 'smooth' });
+  };
+
+  // Each lane is drawn here, before the card, so every mark has said what it opens.
+  const lanes = {
+    cal: sees('meeting', 'call', 'entry') ? calendarLane({ cal, l }) : null,
+    mail: sees('mail-in', 'mail-out') ? mailLane({ ins: of('mail-in'), outs: of('mail-out'), l }) : null,
+    work: workLane({ asks: sees('asked') ? of('asked') : [], closes: of('closed'), l }),
+    made: sees('made') ? madeLane({ made: of('made'), l }) : null,
+    runs: sees('run') ? agentsLane({ runs, l }) : null,
+  };
+  const items = picked ? opens.get(picked.id) : undefined;
+  const all = new Map(acts.map((a) => [a.id, a]));
+  const just = m.today && m.fold.justEnded ? all.get(m.fold.justEnded) : undefined;
+  const counted = (k: Activity['kind']) => of(k).length;
+  const waits = of('asked').filter((a) => !a.settled).length;
+  const hourLabel = (x: number): boolean => nowPx === undefined || x > nowPx + NOW_ROOM || x + NOW_ROOM / 2 < nowPx - NOW_ROOM / 2;
   return (
-    <div className="dd-box" ref={box}>
-      <div className="dd-strip">
-        <div className="dd-scroll" ref={scroller}>
-          <div className="dd-grid">
-            <div className="dd-bg" aria-hidden="true">
-              <i className="dd-off" style={{ left: 0, width: pct(WORK_FROM) }} />
-              <i className="dd-off" style={{ left: pct(WORK_TO), right: 0 }} />
-              {Array.from({ length: 24 }, (_, h) => (
-                <i key={h} className={`dd-hr${h * 60 >= WORK_FROM && h * 60 <= WORK_TO ? ' work' : ''}`} style={{ left: pct(h * 60) }} />
-              ))}
-              {nowAt !== undefined ? <i className="dd-now" style={{ left: pct(nowAt) }} /> : null}
-            </div>
-            <div className="dd-name dd-corner">
-              {side ? (
-                <button type="button" className="dd-back" aria-label="Back to now" onClick={back}>
-                  {side === 'before' ? <Icon name="left" size={12} /> : null}
-                  Now
-                  {side === 'after' ? <Icon name="right" size={12} /> : null}
-                </button>
-              ) : null}
-            </div>
-            <div className="dd-track dd-axis">
-              {Array.from({ length: 24 }, (_, h) => h)
-                .filter((h) => !covered(h))
-                .map((h) => (
-                  <span key={h} className={`dd-hl${h * 60 >= WORK_FROM && h * 60 < WORK_TO ? ' work' : ''}${h ? '' : ' dd-h0'}`} style={{ left: pct(h * 60) }}>
-                    {hourWord(h)}
-                  </span>
-                ))}
-              {nowAt !== undefined && now ? (
-                <span className="dd-nowl" style={{ left: pct(nowAt) }}>
-                  Now {clock(now)}
-                </span>
-              ) : null}
-            </div>
-            {sees('meeting', 'call') ? (
-              <>
-                <div className="dd-name">
-                  <b>Talk</b>
-                  <span>{plural(talks, 'talk')}</span>
-                  {ready ? (
-                    <span className="dd-rk" title="Transcripts ready to read">
-                      <i>
-                        <Icon name="quote" size={9} />
-                      </i>
-                      {ready} ready
-                    </span>
-                  ) : null}
-                </div>
-                <div className="dd-track dd-talk" style={{ height: r.rows * ROW_H + BAR_TOP + 2 }}>
-                  {r.bars.map(bar)}
-                </div>
-              </>
-            ) : null}
-            {sees('mail-in', 'mail-out') ? (
-              <>
-                <div className="dd-name">
-                  <b>Mail</b>
-                  <span className="dk-mail-in">{count('mail-in')} in</span>
-                  <span className="dk-mail-out">{count('mail-out')} sent</span>
-                </div>
-                <div className="dd-track dd-mail" style={{ height: MAIL_H }}>
-                  <i className="dd-mid" />
-                  {r.bins.filter((b) => b.kind !== 'closed').map(bin)}
-                </div>
-              </>
-            ) : null}
-            <div className="dd-name">
-              <b>Work</b>
-              <span>{count('closed')} closed</span>
-              {sees('asked') && beside.asks.length ? <span className="dd-askn">{plural(beside.asks.length, 'ask', 'asks')}</span> : null}
-            </div>
-            <div className="dd-track dd-work">
-              {r.bins.filter((b) => b.kind === 'closed').map(bin)}
-              {sees('asked') ? <AskMarks b={beside} tip={tipped} clock={clock} /> : null}
-            </div>
-            {sees('run') ? (
-              <>
-                <div className="dd-name">
-                  <b>Agents</b>
-                  <span>{beside.working} working</span>
-                  {beside.more ? (
-                    <a className="dd-more" href="/floor" title={`${beside.more} not drawn here`}>
-                      {beside.total} today
-                    </a>
-                  ) : null}
-                </div>
-                <div className="dd-track dd-runs" style={{ height: beside.rows * RUN_ROW + 8 }}>
-                  <RunBars b={beside} tip={tipped} span={span} />
-                </div>
-              </>
+    <div className={`rb-box${narrow ? ' narrow' : ''}`} ref={box}>
+      {m.today && now ? (
+        <div className="rb-head">
+          <NowNext cal={cal} just={just} now={now} clock={clock} open={openThing} read={read} />
+          {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
+        </div>
+      ) : null}
+      <div className="rb-scroll" ref={scroller}>
+        <div className="rb-grid" style={{ width: `calc(var(--name) + ${axis.width}px)` }}>
+          <div className="rb-bg" aria-hidden="true" style={{ width: axis.width }}>
+            {axis.segs.map((s) => (
+              <i key={s.from} className={`rb-seg g-${s.kind}`} style={{ left: s.x, width: s.w }} />
+            ))}
+            {since && nowAt !== undefined && min(since) < nowAt ? <i className="rb-wash" style={{ left: axis.x(min(since)), width: axis.x(nowAt) - axis.x(min(since)) }} /> : null}
+            {nowPx !== undefined ? <i className="rb-now" style={{ left: nowPx }} /> : null}
+          </div>
+          <div className="rb-name rb-corner">
+            {away ? (
+              <button type="button" className="rb-back" aria-label="Back to now" onClick={back}>
+                {away === 'before' ? <Icon name="left" size={12} /> : null}
+                Now
+                {away === 'after' ? <Icon name="right" size={12} /> : null}
+              </button>
             ) : null}
           </div>
+          <div className="rb-track rb-axis" style={{ width: axis.width }}>
+            {axis.segs.map((s) => {
+              if (s.kind === 'cap') {
+                const n = acts.filter((a) => min(a.at) >= s.from && min(a.at) < s.to && a.kind !== 'entry').length;
+                return (
+                  <button key={s.from} type="button" className="rb-cap" style={{ left: s.x, width: s.w }} aria-label={`Open ${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}${n ? `, ${plural(n, 'thing')}` : ', quiet'}`} onClick={() => setOpen((o) => ({ ...o, [s.side!]: true }))}>
+                    <span>{narrow ? (s.side === 'before' ? 'Night' : 'Evening') : `${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`}</span>
+                    <em>{n ? plural(n, 'thing') : 'quiet'}</em>
+                  </button>
+                );
+              }
+              return s.kind !== 'fold' && hourLabel(s.x) ? (
+                <span key={s.from} className={`rb-hl${s.kind === 'future' ? ' dim' : ''}`} style={{ left: s.x }}>
+                  {hourWord(s.from / 60)}
+                </span>
+              ) : null;
+            })}
+            {open.before ? (
+              <button type="button" className="rb-fold" style={{ left: 2 }} onClick={() => setOpen((o) => ({ ...o, before: false }))}>
+                <Icon name="shrink" size={11} />
+                Fold
+              </button>
+            ) : null}
+            {open.after ? (
+              <button type="button" className="rb-fold" style={{ left: axis.x(axis.to) + 2 }} onClick={() => setOpen((o) => ({ ...o, after: false }))}>
+                <Icon name="shrink" size={11} />
+                Fold
+              </button>
+            ) : null}
+            {nowPx !== undefined && now ? (
+              <span className="rb-nowl" style={{ left: nowPx }}>
+                Now {clockOf(m.zone)(now)}
+              </span>
+            ) : null}
+          </div>
+          {lanes.cal ? (
+            <>
+              <Name icon="calendar" k="meeting" name="Calendar" sub={plural(counted('meeting') + counted('call'), 'meeting')} />
+              {lanes.cal}
+            </>
+          ) : null}
+          {lanes.mail ? (
+            <>
+              <Name icon="inbox" k="mail-in" name="Mail" sub={`${counted('mail-in')} in · ${counted('mail-out')} sent`} />
+              {lanes.mail}
+            </>
+          ) : null}
+          <Name icon="check" k="closed" name="Work" sub={`${waits ? `${waits} wait · ` : ''}${counted('closed')} closed`} />
+          {lanes.work}
+          {lanes.made ? (
+            <>
+              <Name icon="bulb" k="made" name="Made for you" sub={`${counted('made')} today`} />
+              {lanes.made}
+            </>
+          ) : null}
+          {lanes.runs ? (
+            <>
+              <Name
+                icon="bot"
+                k="run"
+                name="Agents"
+                sub={
+                  runs.more ? (
+                    <a className="rb-more" href="/floor" title={`${runs.more} not drawn here`}>
+                      {plural(counted('run'), 'run')}
+                    </a>
+                  ) : (
+                    plural(counted('run'), 'run')
+                  )
+                }
+              />
+              {lanes.runs}
+            </>
+          ) : null}
         </div>
       </div>
-      <Tip box={box.current} tip={tip} />
-      {picked && shown && box.current ? (
-        <Card box={box.current} picked={picked} close={() => setPicked(null)} kind={'a' in shown ? shown.a.kind : shown.kind} label={'a' in shown ? talkName(shown.a) : `${shown.items.length} ${KIND[shown.kind].many}`}>
-          {'a' in shown ? <TalkCard a={shown.a} m={m} now={now} read={read} clock={clock} /> : <BinCard b={shown} clock={clock} zoneClock={minuteClock} />}
-        </Card>
-      ) : null}
+      <details className="rb-key">
+        <summary>Key</summary>
+        <span><i className="rb-dot dk-mail-in" />Mail from a person</span>
+        <span><i className="rb-dot dk-mail-in m-ext" />From outside your organization</span>
+        <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
+        <span><i className="rb-dot dk-mail-in m-mgr" />From your manager</span>
+        <span><i className="rb-dot dk-mail-in m-imp" />Marked important</span>
+        <span><i className="rb-dot dk-mail-in m-gone" />Deleted or archived since</span>
+        <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>
+      </details>
+      {tip && box.current ? <TipAt box={box.current} tip={tip} /> : null}
+      {picked && items && box.current ? <Pop box={box.current} p={{ ...picked, items }} m={m} now={now} read={read} all={all} close={() => setPicked(null)} tick={tick} /> : null}
+    </div>
+  );
+}
+
+function TipAt({ box, tip }: { readonly box: HTMLElement; readonly tip: Tip }) {
+  const b = box.getBoundingClientRect();
+  const r = tip.el.getBoundingClientRect();
+  return (
+    <div className="rb-tip" aria-hidden="true" style={{ left: Math.max(8, Math.min(b.width - 8, r.left + r.width / 2 - b.left)), top: r.top - b.top - 6 }}>
+      {tip.text}
     </div>
   );
 }

@@ -61,7 +61,7 @@ describe('comments on a record', () => {
     expect((await s.t.ctx.db.query('select id from comments')).length).toBe(0);
   });
 
-  test('only the author edits, anyone who reads it resolves, an author of the workspace deletes', async () => {
+  test('only the author edits, anyone who reads it resolves, an author of the space deletes', async () => {
     const s = await hub();
     const c = (await s.say({ text: 'Typo in Context' }, s.reader.headers)).body as unknown as Said;
     const at = `/api/v1/decisions/${s.record.ref}/comments/${c.id}`;

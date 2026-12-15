@@ -182,7 +182,7 @@ export const pairOf = (rows: readonly { id: string }[]): string => rows.map((r) 
 
 /** Files a new records conflict from its text; refused for a pair that is open already or was ruled not a conflict. */
 export async function fileRecordConflict(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<{ number: number; message: string }> {
-  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('filing a conflict needs the author role in a workspace');
+  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('filing a conflict needs the author role in a space');
   const { header, sections } = readRecordText(text);
   for (const k of KEPT) if (k !== 'records' && k !== 'passages' && header[k] !== undefined) throw badRequest(`${k} is kept by the hub; a new conflict names records, passages, and pick`);
   if (header['ruling'] !== undefined) throw badRequest("a new conflict carries no ruling; the records' rulers rule on it");

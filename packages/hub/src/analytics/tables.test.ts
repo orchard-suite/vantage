@@ -50,7 +50,7 @@ describe('analytics tables', () => {
     for (const def of TABLES) for (const c of def.columns) expect(['string', 'number', 'boolean', 'datetime']).toContain(c.type);
   });
 
-  test("a table is { columns, rows } at the token's reach: a member's never counts a workspace they cannot open, an admin's reads the estate", async () => {
+  test("a table is { columns, rows } at the token's reach: a member's never counts a space they cannot open, an admin's reads the estate", async () => {
     const { t, ada, boss, token } = await seeded();
     const read = async (h: Record<string, string>, id: string, q = '') => t.json(`/api/v1/analytics/tables/${id}${q}`, { headers: h });
     const mine = await read(await token(ada), 'vantage_runs_weekly');

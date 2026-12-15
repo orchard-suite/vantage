@@ -171,7 +171,12 @@ export interface Unread {
 /** What each kind of widget draws (widgets/kinds.ts). The day reads its own, live, so it carries nothing. */
 export interface WidgetData {
   readonly day: null;
-  readonly asks: { readonly rows: readonly TodayAsk[]; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
+  /**
+   * The asks in order: the first `shown` of the whole queue, then the first
+   * `shown` of each lane past those, so a lane's filter lists its own asks
+   * however far down the queue they sit.
+   */
+  readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
   readonly sprout: { readonly questions: readonly string[] };
   readonly agents: TodayAgents;
   readonly goals: TodayGoals;
@@ -208,13 +213,32 @@ export interface TodayModel {
 /** The asks a Today model's asks widget holds; none when it is hidden. */
 export const todayAsks = (m: Pick<TodayModel, 'widgets'>): readonly TodayAsk[] => m.widgets.flatMap((w) => (w.kind === 'asks' ? w.data.rows : []));
 
-/** The asks in the Inbox's own order (VAN-5024): an approval another system waits on first, then work in flight, then the rest, then new work, each by what it frees, then its lane's order. */
+/** The asks in the Inbox's own order (VAN-5024): every approval first, one another system waits on leading them, then work in flight, then the rest, then new work, each by what it frees, then its lane's order. */
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
   return rows
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => isAsk(r.lane))
     .sort((a, b) => byWeight(a.r, b.r) || a.i - b.i)
     .map(({ r }) => r);
+}
+
+/** The lane an ask's row sits in on Today, where start and check read as Do. */
+export const askLane = (r: Pick<DeskRow, 'lane'>): AskLane => (r.lane === 'start' || r.lane === 'check' ? 'do' : r.lane);
+
+/**
+ * The asks Today lists, in order: the next one, the `n` after it, and the
+ * first `n` of each lane past those, so a lane's filter has its own rows.
+ */
+export function todayRows(rows: readonly DeskRow[], n: number): DeskRow[] {
+  const [next, ...rest] = rankAsks(rows);
+  if (!next) return [];
+  const per = new Map<AskLane, number>();
+  return [next, ...rest.filter((r, i) => {
+    const lane = askLane(r);
+    const had = per.get(lane) ?? 0;
+    per.set(lane, had + 1);
+    return i < n || had < n;
+  })];
 }
 
 /** Questions for Sprout from the page's own numbers, the most pressing first; one plain question when nothing stands out. */

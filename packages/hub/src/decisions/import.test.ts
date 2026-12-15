@@ -23,7 +23,7 @@ describe('reading Markdown decision records', () => {
     expect(r.notes).toContain('kept under Decision, as headings of their own: Verification');
   });
 
-  test('a MADR record reads its front matter, bullet options, and consequences under the outcome', () => {
+  test('a MADR record reads its front matter, bullet options, and consequences under the initiative', () => {
     const r = parseRecord(file('2002-agents-use-device-codes.md'));
     expect(r.number).toBe(2002);
     expect(r.title).toBe('Agents use device codes');

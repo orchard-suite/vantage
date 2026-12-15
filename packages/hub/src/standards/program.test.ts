@@ -80,7 +80,7 @@ describe('a program is a second axis', () => {
     await t.ctx.db.close();
   });
 
-  test('the tree names a workspace by its owner and its program, and keeps the plain form for an owner alone', async () => {
+  test('the tree names a space by its owner and its program, and keeps the plain form for an owner alone', async () => {
     const text = await read('scopes');
     expect(text).toContain('  infra:\n    owner: platform\n    program: program:ledger\n');
     expect(text).toContain('  plat: platform\n');
@@ -93,7 +93,7 @@ describe('a program is a second axis', () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  plat: platform\n', new: '  plat: { owner: platform, program: platform }\n' }] })).text).toContain('names platform as its owner and its program');
   });
 
-  test("two workspaces of one program get their own department's lines and the same program lines, never the program's ancestors'", async () => {
+  test("two spaces of one program get their own department's lines and the same program lines, never the program's ancestors'", async () => {
     const infra = await read('standard/platform+program:ledger');
     const app = await read('standard/development+program:ledger');
     for (const s of [infra, app]) {
@@ -110,7 +110,7 @@ describe('a program is a second axis', () => {
     expect(await read('standard/program:ledger')).toContain('PORT-1001');
   });
 
-  test("a record in a workspace that serves a program marks its lines against that workspace's edition", async () => {
+  test("a record in a space that serves a program marks its lines against that space's edition", async () => {
     const at = `platform+program:ledger@${/^edition: (\d+)$/m.exec(await read('standard/platform+program:ledger'))![1]}`;
     expect(await admin.call('vantage_write', { writes: [{ address: 'INFRA', text: record('Region-pinned buckets', { inherits: [{ line: 'LEDG-1001', stance: 'builds', edition: at }, { line: 'PLAT-1001', stance: 'builds', edition: at }] }) }] })).toContain('created INFRA-1001');
     const platOnly = `platform@${/^edition: (\d+)$/m.exec(await read('standard/platform'))![1]}`;

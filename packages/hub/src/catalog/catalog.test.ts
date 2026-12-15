@@ -198,10 +198,10 @@ describe('steward items as approvals', () => {
   });
 });
 
-describe('what the hub holds around its workspaces (ORC-1001)', () => {
+describe('what the hub holds around its spaces (ORC-1001)', () => {
   const MEMBERS = { ...PUSH, people: { blueprint: 'person', members: true } };
 
-  test('a team workspace carries its counts, and its members only once the push says the catalog keeps workspaces to them', async () => {
+  test('a team space carries its counts, and its members only once the push says the catalog keeps spaces to them', async () => {
     const { t, ada, ws, org, entities } = await seeded(MEMBERS);
     const bob = await t.bearer('bob');
     const cy = await t.bearer('cy');
@@ -229,7 +229,7 @@ describe('what the hub holds around its workspaces (ORC-1001)', () => {
     expect(entities().some((e) => e.fields['members'] !== undefined)).toBe(false);
   });
 
-  test('every run has a row: one that worked a team item names its hand-out and the items, one that did not names neither', async () => {
+  test('every run has a row: one that worked a team item names its order and the items, one that did not names neither', async () => {
     const { t, ada, bot, org, entities } = await seeded();
     await claim(t.ctx, { ...bot, run: 'run-aaaa1111' }, 'PLAN-1', undefined, 'c1', { name: 'Warm the price cache', words: 'Warm the price cache.' });
     await t.ctx.db.query(`insert into runs (org_id, id, user_id, started_at, last_at, handout, seat, ended, ended_at) values ($1, 'run-bbbb2222', $2, now(), now(), '{"name": "Plan my week", "words": "Plan my week.", "by": "x", "at": "2026-01-01T00:00:00Z"}', '{"machine": "laptop-1", "app": "claude"}', 'exited', now())`, [ada.principal.orgId, ada.principal.userId]);

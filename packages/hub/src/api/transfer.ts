@@ -13,7 +13,7 @@ import { badRequest } from '../http.ts';
 export function transferRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/export', summary: 'Zip of every document: yaml, imports, pins, and artifacts; for the whole workspace also, under _hub/, every record (text and row), every item of its kinds with its events, bodies, and files, its comments, and the identity manifest of every thing with its id and old addresses. ?document= limits to one document', tag: 'transfer', params: ['workspace'], query: ['document'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/export', summary: 'Zip of every document: yaml, imports, pins, and artifacts; for the whole space also, under _hub/, every record (text and row), every item of its kinds with its events, bodies, and files, its comments, and the identity manifest of every thing with its id and old addresses. ?document= limits to one document', tag: 'transfer', params: ['workspace'], query: ['document'], auth: 'viewer' });
   app.get('/workspaces/:workspace/export', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
@@ -23,7 +23,7 @@ export function transferRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.body(out.zip.buffer.slice(out.zip.byteOffset, out.zip.byteOffset + out.zip.byteLength) as ArrayBuffer, 200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${ws.slug}.zip"` });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/import', summary: 'Import a zip (application/zip body) or one YAML (application/yaml body, ?name=); existing slugs get a new version. A file whose document has errors saves nothing: its result is refused, with each error by code, message, path, and line, and the other files still import. A whole-workspace export keeps every id: documents, their parts, records with their numbers, items with their keys and events, comments, and every old address; things answers each, and one whose id this hub gives to another thing is refused (a document comes in as a copy, with a note)', tag: 'transfer', params: ['workspace'], query: ['name'], auth: 'author', responses: { '200': 'one result per file, and one line per thing', '422': 'every file was refused; the results name their errors' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/import', summary: 'Import a zip (application/zip body) or one YAML (application/yaml body, ?name=); existing slugs get a new version. A file whose document has errors saves nothing: its result is refused, with each error by code, message, path, and line, and the other files still import. A whole-space export keeps every id: documents, their parts, records with their numbers, items with their keys and events, comments, and every old address; things answers each, and one whose id this hub gives to another thing is refused (a document comes in as a copy, with a note)', tag: 'transfer', params: ['workspace'], query: ['name'], auth: 'author', responses: { '200': 'one result per file, and one line per thing', '422': 'every file was refused; the results name their errors' } });
   app.post('/workspaces/:workspace/import', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

@@ -254,7 +254,7 @@ export async function look(db: Db, p: Principal): Promise<void> {
 async function mine(db: Db, p: Principal, id: string): Promise<ActRow> {
   const a = await maybe<ActRow>(db, 'select * from job_acts where id = $1 and org_id = $2', [id, p.orgId]);
   if (!a || p.viewAs || (a.person !== p.userId && !(await seesRun(db, p, a.run)))) throw notFound('act');
-  if (!inSession(p)) throw forbidden('an act is undone or dismissed by its person, or an admin of the workspace its job ran for, in their own session');
+  if (!inSession(p)) throw forbidden('an act is undone or dismissed by its person, or an admin of the space its job ran for, in their own session');
   if (a.undone_at || a.dismissed_at) throw new HttpError(409, `this act was already ${a.undone_at ? 'undone' : 'dismissed'}`);
   return a;
 }

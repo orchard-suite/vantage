@@ -52,8 +52,11 @@ export function prefAttrs(frame: FrameModel): Record<string, string> {
   return out;
 }
 
-/** A page that cannot be shown, in the frame: the hub's words for its status. */
-function Refusal({ status, message }: { readonly status: number; readonly message?: string | undefined }) {
+/**
+ * A page that cannot be shown, in the frame: the hub's words for its status. A page that failed while it drew offers
+ * to draw it again; going to the Desk from the Desk draws it again too, since the address does not change.
+ */
+function Refusal({ status, message, again }: { readonly status: number; readonly message?: string | undefined; readonly again?: () => void }) {
   const w = errorWords(status);
   return (
     <div className="empty-state" role="alert">
@@ -61,14 +64,29 @@ function Refusal({ status, message }: { readonly status: number; readonly messag
         <div className="title">{w.title}</div>
         <p>{message ? `${message.charAt(0).toUpperCase()}${message.slice(1)}.` : w.text}</p>
       </div>
-      <a className="btn" href="/">
-        Go to your Desk
-      </a>
+      <div className="empty-acts">
+        {again ? (
+          <button type="button" className="btn primary" onClick={again}>
+            Try again
+          </button>
+        ) : null}
+        <a
+          className="btn"
+          href="/"
+          onClick={(e) => {
+            if (!again || location.pathname !== '/' || location.search) return;
+            e.preventDefault();
+            again();
+          }}
+        >
+          Go to your Inbox
+        </a>
+      </div>
     </div>
   );
 }
 
-/** Catches a page that throws while it draws, reports it, and keeps the frame. */
+/** Catches a page that throws while it draws, reports it, and keeps the frame; a new address draws afresh by its key. */
 class PageBoundary extends Component<{ readonly kind: string; readonly children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError(): { failed: boolean } {
@@ -78,7 +96,7 @@ class PageBoundary extends Component<{ readonly kind: string; readonly children:
     pageFailed(error, this.props.kind);
   }
   override render(): ReactNode {
-    return this.state.failed ? <Refusal status={500} /> : this.props.children;
+    return this.state.failed ? <Refusal status={500} again={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }
 

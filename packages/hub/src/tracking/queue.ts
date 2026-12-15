@@ -184,7 +184,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more wait their turn in the one order: their stream starts no more now, or their open parts are the work (guide#the-one-order)` : ''].filter(Boolean).join('; ');
+  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more wait their turn in the lineup: their initiative starts no more now, or their open parts are the work (guide#the-one-order)` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
   const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first, and a program\'s items in its one order'}:`];
   if (held) lines.push(held);

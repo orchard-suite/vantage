@@ -89,7 +89,7 @@ export type LockedWorkspace = Pick<WorkspaceRow, 'id' | 'slug' | 'read_only' | '
 /** The words a refusal gives for a locked workspace. */
 export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   const lock = workspaceLock(ws);
-  if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Workspaces room`;
+  if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Spaces room`;
   if (lock === 'mirror') {
     const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
     return `${ws.slug} is a live mirror of ${m ? `${m.tracker === 'jira' ? 'Jira' : m.tracker} project ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
@@ -250,7 +250,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   const row = await workspaceBySlug(db, p.orgId, slug);
   if (!row) throw notFound('workspace');
   const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
-  if (!ws) throw await closedAnswer(db, row.id, `workspace ${row.slug}`);
+  if (!ws) throw await closedAnswer(db, row.id, `space ${row.slug}`);
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
@@ -258,7 +258,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
 export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
-  if (!ws) throw await closedAnswer(db, workspaceId, 'the workspace');
+  if (!ws) throw await closedAnswer(db, workspaceId, 'the space');
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
@@ -301,7 +301,7 @@ export function mayDeleteDocument(p: Pick<Principal, 'userId' | 'system'>, ws: P
 /** Throws 403 unless the principal may delete the diagram. */
 export function requireDelete(p: Principal, ws: AccessibleWorkspace, createdBy: string | null): void {
   if (mayDeleteDocument(p, ws, createdBy)) return;
-  throw forbidden(deleteRule(ws) === 'owner' ? 'only the workspace owner and Platform admins may delete diagrams here' : 'only the person who made this diagram, the workspace owner, and Platform admins may delete it');
+  throw forbidden(deleteRule(ws) === 'owner' ? 'only the space owner and Platform admins may delete diagrams here' : 'only the person who made this diagram, the space owner, and Platform admins may delete it');
 }
 
 /** Whether the principal may make a team workspace: anyone signed in when TEAM_WORKSPACES is everyone; otherwise whoever acts in the Workspaces room and the people they let. */

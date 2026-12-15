@@ -1,6 +1,6 @@
-/** An eval run after a landing decides the plugin agents load (VAN-5047). */
+/** An eval run of main decides the plugin agents load (VAN-5047, VAN-5061). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
@@ -82,7 +82,7 @@ beforeAll(() => {
 
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-describe('an eval run after a landing', () => {
+describe('an eval run of main', () => {
   test('a release moves only the version, and that is no change to an eval input', () => {
     const first = git('rev-parse', 'HEAD');
     const released = release('1.0.1');
@@ -138,7 +138,7 @@ describe('an eval run after a landing', () => {
     // Until the change is judged, the branch stays on the release before it.
     expect(promote(repo, before)).toBeUndefined();
     const run = await runAfter(work, commit, m.deps);
-    expect(run).toMatchObject({ by: 'landing', outcome: 'passed', base: before, changed: ['skills/roadmap/SKILL.md'], picked: ['roadmap-plans'], usd: 1.25 });
+    expect(run).toMatchObject({ by: 'main', outcome: 'passed', base: before, changed: ['skills/roadmap/SKILL.md'], picked: ['roadmap-plans'], usd: 1.25 });
     expect(run?.verdicts).toEqual([{ name: 'roadmap-plans', score: 1, runs: 3, bar: 0.7, ok: true }]);
     expect(run?.seconds).toBeGreaterThan(0);
     expect(m.records().at(-1)).toEqual(run!);
@@ -163,7 +163,7 @@ describe('an eval run after a landing', () => {
     expect(promote(repo, before)).toBeUndefined();
     expect(evaluated()).toBe(held);
     expect(m.filed.length).toBe(1);
-    expect(m.filed[0]).toContain('title: "Eval cases fell after a landing: decide-asks-who"');
+    expect(m.filed[0]).toContain('title: "Eval cases fell on main: decide-asks-who"');
     expect(m.filed[0]).toContain('- `decide-asks-who` scored 0.30 over 3 runs. Its bar is 0.70.');
     expect(m.filed[0]).toContain('- `skills/decide/SKILL.md`');
     // No dash a person would read as a pause: the item is text for people.
@@ -202,12 +202,22 @@ describe('an eval run after a landing', () => {
   test('the item of a held version names many cases shortly', () => {
     const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
     const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
-    expect(text).toContain('title: "Eval cases fell after a landing: a, b, c, and 2 more"');
+    expect(text).toContain('title: "Eval cases fell on main: a, b, c, and 2 more"');
     // A title the hub would refuse names fewer cases.
-    expect(heldTitle(['orchestrate-catches-up', 'orchestrate-catches-up-own-work'])).toBe('Eval cases fell after a landing: orchestrate-catches-up, and 1 more');
-    expect(heldTitle(['an-eval-case-whose-name-alone-runs-past-the-longest-title-the-hub-takes'])).toBe('1 eval case fell after a landing');
+    expect(heldTitle(['orchestrate-catches-up', 'orchestrate-catches-up-own-work', 'program-finds-the-parent'])).toBe('Eval cases fell on main: orchestrate-catches-up, and 2 more');
+    expect(heldTitle(['an-eval-case-whose-name-alone-runs-past-the-longest-title-the-hub-takes'])).toBe('1 eval case fell on main');
     expect(text).toContain('found 5 cases below their own recent scores');
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
+  });
+});
+
+describe('a run an older checkout\'s landing starts', () => {
+  test('judges nothing, and takes its tree away (VAN-5061)', () => {
+    const tree = mkdtempSync(join(tmpdir(), 'eval-run-landing-'));
+    const run = Bun.spawnSync(['bun', join(import.meta.dir, 'eval-run.ts'), '--after', '1234567', tmpdir()], { cwd: tree, stdout: 'pipe', stderr: 'pipe' });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString()).toContain('a landing starts no eval run');
+    expect(existsSync(tree)).toBe(false);
   });
 });

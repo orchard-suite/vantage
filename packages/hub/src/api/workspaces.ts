@@ -17,6 +17,7 @@ import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
 import { transferOwner } from '../workspace-owner.ts';
+import { leadsOf, LEADS_MAX, setLeads } from '../leads.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
 import { turnsSaved } from '../jobs/fire.ts';
@@ -63,14 +64,14 @@ const Settings = z
 export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces', summary: 'Workspaces the caller owns or was shared, with the role held; Platform admins and org readers pass ?all=true for every workspace in the org', tag: 'workspaces', query: ['all'], auth: 'user' });
+  reg.add({ method: 'get', path: '/workspaces', summary: 'Spaces the caller owns or was shared, with the role held; Platform admins and org readers pass ?all=true for every space in the org', tag: 'workspaces', query: ['all'], auth: 'user' });
   app.get('/workspaces', async (c) => {
     const p = principal(c);
     const rows = c.req.query('all') === 'true' && readsEstate(p) ? await accessibleWorkspaces(ctx.db, p) : await memberWorkspaces(ctx.db, p);
     return c.json({ workspaces: rows.map((w) => ({ id: w.id, slug: w.slug, name: w.name, kind: w.kind, role: w.role, settings: w.settings, disabledAt: w.disabled_at, ...(workspaceLock(w) ? { lock: workspaceLock(w) } : {}), ...(w.sister_id ? { sister: rows.find((x) => x.id === w.sister_id)?.slug ?? w.sister_id } : {}) })) });
   });
 
-  reg.add({ method: 'post', path: '/workspaces', summary: 'Create a team workspace; the creator becomes an author. With TEAM_WORKSPACES=granted, admins and people an admin lets only', tag: 'workspaces', body: { name: 'display name', slug: 'optional url slug' }, responses: { '201': 'created', '403': 'not allowed to make team workspaces' } });
+  reg.add({ method: 'post', path: '/workspaces', summary: 'Create a team space; the creator becomes an author. With TEAM_WORKSPACES=granted, admins and people an admin lets only', tag: 'workspaces', body: { name: 'display name', slug: 'optional url slug' }, responses: { '201': 'created', '403': 'not allowed to make team spaces' } });
   app.post('/workspaces', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: Name, slug: Slug.optional() }));
@@ -78,38 +79,38 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'post', path: '/projects', summary: 'Start a project in one act (VAN-0007): its name and a starter (tasks, a task list; plan, outcomes with tasks under them and unknowns), in a space the caller writes or, with no space, in a new team workspace named for it. The hub writes the kinds behind it', tag: 'workspaces', body: { name: 'the project', starter: 'tasks | plan', space: 'optional workspace slug' }, responses: { '201': 'started: the space and the kinds made, the one to open first leading', '403': 'not allowed to write the space or to make a team workspace' } });
+  reg.add({ method: 'post', path: '/projects', summary: 'Start a project in one act (VAN-0007): its name and a starter (tasks, a task list; plan, initiatives with tasks under them and unknowns), in a space the caller writes or, with no space, in a new team space named for it. The hub writes the kinds behind it', tag: 'workspaces', body: { name: 'the project', starter: 'tasks | plan', space: 'optional space slug' }, responses: { '201': 'started: the space and the kinds made, the one to open first leading', '403': 'not allowed to write the space or to make a team space' } });
   app.post('/projects', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: Name, starter: z.enum(PROJECT_STARTERS.map((s) => s.id) as [ProjectStarter, ...ProjectStarter[]]), space: Slug.optional() }));
     return c.json(await startProject(ctx, p, who(p), input), 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace (`~` is the caller's own personal one), with its owner's email, the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One space (`~` is the caller's own personal one), with its owner's email, its leads (VAN-3179: the people who change its kinds and boards, its owner first), the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await workspaceAt(ctx, principal(c), c.req.param('workspace'), 'viewer');
     const grants = ws.granted === 'author' ? await ctx.db.query("select id, role, subject_kind, subject_id, origin, via, created_at from grants where workspace_id = $1 union all select id, 'filer', subject_kind, subject_id, 'hand', null, created_at from filers where workspace_id = $1 order by created_at", [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
     const owner = ws.owner_user_id ? await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [ws.owner_user_id]) : undefined;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, leads: (await leadsOf(ctx.db, ws)).map((l) => l.email).filter((e): e is string => !!e), settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens, who does each step of its work). Only the workspace owner and Platform admins change deleteDiagrams, journal, and steps', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal workspace, its owner only), board: a kind of the space by its slug, or null, snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens, who does each step of its work). Only the space owner and Platform admins change deleteDiagrams, journal, and steps', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), board: a kind of the space by its slug, or null, snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, z.object({ name: Name.optional(), settings: Settings.optional() }));
-    if (input.settings?.deleteDiagrams !== undefined && input.settings.deleteDiagrams !== deleteRule(ws) && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins decide who may delete diagrams');
-    if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins turn its journal on or off');
-    if (input.settings?.steps !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins set who does each step of its work');
-    if (input.settings?.snooze !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins set its snooze choices');
-    if (input.settings?.status !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins say how it is going');
+    if (input.settings?.deleteDiagrams !== undefined && input.settings.deleteDiagrams !== deleteRule(ws) && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins decide who may delete diagrams');
+    if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins turn its journal on or off');
+    if (input.settings?.steps !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set who does each step of its work');
+    if (input.settings?.snooze !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins set its snooze choices');
+    if (input.settings?.status !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins say how it is going');
     if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');
     const teamWriters = input.settings?.journalMemberWriters ?? input.settings?.journalTokenWriters;
     if (teamWriters !== undefined && ws.kind !== 'team') throw badRequest("member and token writers are a team journal's settings; a personal journal is written by its owner");
-    if (teamWriters !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins decide who writes its journal');
-    if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal workspace's setting; a team journal's writers are journalMemberWriters and journalTokenWriters");
-    if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal workspace lets background runs write its journal');
+    if (teamWriters !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins decide who writes its journal');
+    if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal space's setting; a team journal's writers are journalMemberWriters and journalTokenWriters");
+    if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal space lets background runs write its journal');
     const pinned = typeof input.settings?.board === 'string' ? await kindNamed(ctx.db, p.orgId, input.settings.board, ws.slug) : undefined;
     if (typeof input.settings?.board === 'string' && pinned?.workspace_id !== ws.id) throw badRequest(`${input.settings.board} is not a board of ${ws.slug}`);
     const { board, snooze, status, ...rest } = input.settings ?? {};
@@ -134,34 +135,42 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team workspace: kept whole and read-only, out of every list, search, and answer for everyone until a Platform admin restores it (VAN-3077). Its owner and Platform admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or a Platform admin' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team space: kept whole and read-only, out of every list, search, and answer for everyone until a Platform admin restores it (VAN-3077). Its owner and Platform admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or a Platform admin' } });
   app.post('/workspaces/:workspace/archive', async (c) => {
     const p = principal(c);
     return c.json(await archiveWorkspace(ctx, p, who(p), c.req.param('workspace')));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/owner', summary: "Hand a team workspace to a new owner, by email: its owner and Platform admins only. The new owner must have signed in and not be disabled; the old owner keeps it as an author", tag: 'workspaces', params: ['workspace'], body: { owner: 'the new owner\'s email' }, auth: 'user', responses: { '200': '{ slug, owner, from, changed }', '400': 'a personal space, or a person who has not signed in or is disabled', '403': 'not the owner or a Platform admin' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/owner', summary: "Hand a team space to a new owner, by email: its owner and Platform admins only. The new owner must have signed in and not be disabled; the old owner keeps it as an author", tag: 'workspaces', params: ['workspace'], body: { owner: 'the new owner\'s email' }, auth: 'user', responses: { '200': '{ slug, owner, from, changed }', '400': 'a personal space, or a person who has not signed in or is disabled', '403': 'not the owner or a Platform admin' } });
   app.put('/workspaces/:workspace/owner', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ owner: z.string().trim().min(1).max(254) }).strict());
     return c.json(await transferOwner(ctx, p, who(p), c.req.param('workspace'), input.owner));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team workspace's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and Platform admins only. 409 for a code other work or a registry holds. A retired code that never named an item is free; one that did answers 409 with details.ends, the old keys taking it would end, until release is true. A personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter', release: 'true to take a retired code that named items, ending its old keys' }, auth: 'author', responses: { '200': 'slug, code, from, changed, and ended when old keys ended' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/leads', summary: "Name or remove a space's leads, by email (VAN-3179): only leads change its kinds, the rules they hold, and its boards' shared views, and every other author proposes a change to them. Its owner leads while they own it. Its owner and Platform admins only; a lead must have signed in and not be disabled", tag: 'workspaces', params: ['workspace'], body: { add: 'emails to name as leads', remove: 'emails to take off' }, auth: 'user', responses: { '200': '{ slug, leads, added, removed }', '400': 'nobody named, a person who has not signed in, or the owner taken off', '403': 'not the owner or a Platform admin' } });
+  app.put('/workspaces/:workspace/leads', async (c) => {
+    const p = principal(c);
+    const Emails = z.array(z.string().trim().min(1).max(254)).max(LEADS_MAX).optional();
+    const input = await body(c, z.object({ add: Emails, remove: Emails }).strict());
+    return c.json(await setLeads(ctx, p, who(p), c.req.param('workspace'), input));
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team space's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and Platform admins only. 409 for a code other work or a registry holds. A retired code that never named an item is free; one that did answers 409 with details.ends, the old keys taking it would end, until release is true. A personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter', release: 'true to take a retired code that named items, ending its old keys' }, auth: 'author', responses: { '200': 'slug, code, from, changed, and ended when old keys ended' } });
   app.put('/workspaces/:workspace/code', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ code: z.string().trim().min(1).max(40), release: z.boolean().optional() }).strict());
     return c.json(await renameCode(ctx, p, who(p), c.req.param('workspace'), input.code, input.release === true));
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this workspace, newest first, with delivery outcomes', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this space, newest first, with delivery initiatives', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
   app.get('/workspaces/:workspace/notifications', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const rows = await listNotifications(ctx, ws.id, Number(c.req.query('limit') ?? 50));
     return c.json({ notifications: rows.map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, delivered: n.delivered, createdAt: n.created_at })) });
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/reviews', summary: 'Nightly reviews of this workspace, newest first, with per-document scores and drift', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/reviews', summary: 'Nightly reviews of this space, newest first, with per-document scores and drift', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
   app.get('/workspaces/:workspace/reviews', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const rows = await listReviews(ctx, ws.id, Number(c.req.query('limit') ?? 30));

@@ -33,11 +33,11 @@ export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode):
 const ABOUT: Record<'person' | 'space', Record<MapPageMode, string>> = {
   person: {
     mine: 'Who builds what for you now and next, a lane per builder under each program you own, hold, or asked for, and what waits on you. Ranked and Timeline sit beside it.',
-    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Ranked lists its work in order; Timeline puts its outcomes on one calendar.',
+    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Ranked lists its work in order; Timeline puts its initiatives on one calendar.',
   },
   space: {
     mine: "Who builds what for this space's people now and next, a lane per builder under each program. Ranked and Timeline sit beside it.",
-    everything: "Everything in this space's area: who builds what now and next. Ranked lists its work in order; Timeline puts its outcomes on one calendar.",
+    everything: "Everything in this space's area: who builds what now and next. Ranked lists its work in order; Timeline puts its initiatives on one calendar.",
   },
 };
 

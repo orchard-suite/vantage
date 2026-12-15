@@ -8,7 +8,7 @@ import { rebuildInstall } from './install.ts';
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 describe('job installs', () => {
-  test('only an admin installs, a template runs as a job, one install a workspace, and a personal job names people who open it', async () => {
+  test('only an admin installs, a template runs as a job, one install a space, and a personal job names people who open it', async () => {
     const { t, ada, bob } = await seeded();
     expect((await t.json('/api/v1/installs', { method: 'POST', headers: bob.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).status).toBe(403);
     expect((await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'brief-writer' }) })).status).toBe(404);
@@ -27,7 +27,7 @@ describe('job installs', () => {
     expect((listed.body['installs'] as { template: string }[]).map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
   });
 
-  test("a workspace job is its owner's switch; a personal job is its person's, or an admin's for them, and asks no one anything, and the history says who and for whom", async () => {
+  test("a space job is its owner's switch; a personal job is its person's, or an admin's for them, and asks no one anything, and the history says who and for whom", async () => {
     const { t, ada, bob, cy } = await seeded();
     const tidy = (await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).body as { id: string };
     expect((await t.json(`/api/v1/installs/${tidy.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
@@ -51,7 +51,7 @@ describe('job installs', () => {
     ]);
   });
 
-  test("the runtime's own agent reads an install back, as the runtime checks it; a stopped workspace reads as off", async () => {
+  test("the runtime's own agent reads an install back, as the runtime checks it; a stopped space reads as off", async () => {
     const { t, ada, bob, cy } = await seeded();
     const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
@@ -75,7 +75,7 @@ describe('job installs', () => {
     expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).status).toBe(404);
   });
 
-  test("a template agent's installs token reaches each workspace its template is installed in, and only there", async () => {
+  test("a template agent's installs token reaches each space its template is installed in, and only there", async () => {
     const { t, ada, bob } = await seeded();
     expect((await t.json('/api/v1/tokens', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author', agent: 'tidy-up' }) })).status).toBe(403);
     expect((await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author' }) })).status).toBe(403);

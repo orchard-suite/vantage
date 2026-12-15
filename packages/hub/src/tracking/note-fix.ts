@@ -56,7 +56,7 @@ async function requireChange(tx: Db, p: Principal, f: Found, t: Target, verb: 'e
   if (await mayChangeNote(tx, p, f, { actorId: t.actorId, said })) return;
   // An app acts as itself: it changes only the notes it wrote.
   if (t.actorId === actorOf(p).userId) return;
-  throw forbidden(`only the note's author, ${f.item.key}'s owner, the owner of its kind's workspace, or a Platform admin may ${verb} note ${t.position}`);
+  throw forbidden(`only the note's author, ${f.item.key}'s owner, the owner of its kind's space, or a Platform admin may ${verb} note ${t.position}`);
 }
 
 async function found(ctx: AppContext, p: Principal, ref: string): Promise<{ f: Found; named: (s: ItemState) => ReturnType<typeof namedBy> }> {

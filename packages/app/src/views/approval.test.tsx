@@ -44,7 +44,7 @@ describe('an approval on its page', () => {
     expect(c.querySelector('.ap-why .dec-body')?.innerHTML).toBe('<pre><code>+ resource</code></pre>');
   });
 
-  test("runs an act with its inputs, then opens the Desk; a failed run stays, in the system's words", async () => {
+  test("runs an act with its inputs, then opens the Inbox; a failed run stays, in the system's words", async () => {
     const sent = wire(() => ({ state: 'succeeded' }));
     const c = draw();
     fireEvent.change(c.querySelector('textarea[name=why]')!, { target: { value: 'Not this week' } });

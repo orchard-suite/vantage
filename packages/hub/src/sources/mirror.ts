@@ -114,7 +114,7 @@ async function kindFor(r: Run, prefix: string): Promise<KindRow | undefined> {
     const k = await kindNamed(r.ctx.db, r.m.org_id, prefix, r.home.address.split('/')[0]);
     // A mirror writes only its own workspace: a kind elsewhere is a value the mapping must place again.
     r.kinds.set(prefix, k && k.workspace_id === r.m.workspace_id ? k : undefined);
-    if (!r.kinds.get(prefix)) addUnmapped(r.u, 'kinds', `${prefix} (not a kind of this workspace)`);
+    if (!r.kinds.get(prefix)) addUnmapped(r.u, 'kinds', `${prefix} (not a kind of this space)`);
   }
   return r.kinds.get(prefix);
 }

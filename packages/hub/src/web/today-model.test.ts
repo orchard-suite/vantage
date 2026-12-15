@@ -3,7 +3,7 @@ import { NO_WEIGHT } from '../desk/weight.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { todayPicks } from '../prefs/today.ts';
 import { WIDGET_KINDS, WIDGETS } from '../widgets/kinds.ts';
-import { questionsOf, rankAsks, todayGoal } from './today-model.ts';
+import { questionsOf, rankAsks, todayGoal, todayRows } from './today-model.ts';
 
 const row = (id: string, score: number, lane: DeskRow['lane'] = 'answer'): DeskRow => ({ id, lane, form: lane === 'check' ? 'freed' : 'question', key: id, keyHref: '/', title: id, what: 'question', who: { kind: 'hub' }, where: 'Shop', at: '2026-12-01', href: '/', weight: { ...NO_WEIGHT, score } });
 
@@ -31,6 +31,24 @@ describe('Today', () => {
     const review: DeskRow = { ...row('review', 2, 'approve'), form: 'move', class: 'in-progress' };
     const approval: DeskRow = { ...row('orrery', 0, 'approve'), form: 'approval' };
     expect(rankAsks([start, accept, record, stopped, review, approval]).map((r) => r.id)).toEqual(['orrery', 'review', 'asked', 'record', 'start', 'accept']);
+  });
+
+  test('puts every approval above every other ask, one another system waits on leading them', () => {
+    const stopped: DeskRow = { ...row('asked', 1), agent: 'stopped', class: 'in-progress' };
+    const carry: DeskRow = { ...row('carry', 9, 'decide'), form: 'move', class: 'in-progress' };
+    const plan: DeskRow = { ...row('plan', 0, 'approve'), form: 'proposal', class: 'not-started' };
+    const accept: DeskRow = { ...row('accept', 1, 'approve'), form: 'move', class: 'not-started' };
+    const approval: DeskRow = { ...row('orrery', 0, 'approve'), form: 'approval' };
+    expect(rankAsks([carry, stopped, plan, accept, approval]).map((r) => r.id)).toEqual(['orrery', 'plan', 'accept', 'carry', 'asked']);
+  });
+
+  test("lists each lane's own first asks past the queue's first, so a lane's filter is never empty while the lane holds asks", () => {
+    const decide = Array.from({ length: 8 }, (_, i) => ({ ...row(`d${i}`, 9 - i, 'decide'), form: 'record' as const }));
+    const answers = [row('a0', 0), row('a1', 0), row('a2', 0)];
+    const ids = todayRows([...answers, ...decide], 2).map((r) => r.id);
+    // The next and two after it lead, then each lane's first two past the next: Decide's are already there.
+    expect(ids).toEqual(['d0', 'd1', 'd2', 'a0', 'a1']);
+    expect(todayRows([], 2)).toEqual([]);
   });
 
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {

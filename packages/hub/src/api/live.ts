@@ -39,7 +39,7 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ events: await switchEvents(ctx, p.orgId, c.req.param('template')) });
   });
 
-  reg.add({ method: 'get', path: '/live/{id}', summary: "One live session as the runtime reads it back before it answers the session's secret: its person, whether it is open, the templates the hub gives them (each personal one, and each workspace one with the install that covers them), and the hub's own tools with what each sends out (ORC-0068). Only the runtime's own agent or an admin reads one", tag: 'jobs' });
+  reg.add({ method: 'get', path: '/live/{id}', summary: "One live session as the runtime reads it back before it answers the session's secret: its person, whether it is open, the templates the hub gives them (each personal one, and each space one with the install that covers them), and the hub's own tools with what each sends out (ORC-0068). Only the runtime's own agent or an admin reads one", tag: 'jobs' });
   app.get('/live/:id', async (c) => c.json(await liveBack(ctx, principal(c), c.req.param('id'))));
 
   reg.add({ method: 'get', path: '/sprout/seats/{id}', summary: "One Sprout seat as the runtime reads it back before it runs its Claude Code (ORC-0071): its person, whether it still runs, and what it may spend on the model. Only the runtime's own agent or an admin reads one", tag: 'jobs' });

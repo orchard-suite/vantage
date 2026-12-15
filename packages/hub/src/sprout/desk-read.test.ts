@@ -61,7 +61,7 @@ function model(answer: (prompt: string) => string): { ask: ReadAsk; prompts: str
 
 const card = (id: string, options: string[], text = 'x'.repeat(300)): DeskCard => ({ id, print: `p-${id}`, options, text });
 
-describe("the Desk's morning read", () => {
+describe("the Inbox's morning read", () => {
   test('keeps only a pick a card offers, word for word in any case, and one line of reason', () => {
     const cards = [card('a', ['A day', 'A week']), card('b', ['Approve', 'Send back'])];
     const text = `Here: {"cards": [{"card": 1, "pick": "a week", "reason": "Prices\\n change weekly."}, {"card": 2, "pick": "Merge it", "reason": "no such pick"}, {"card": 9, "pick": "A day", "reason": "no such card"}]}`;
@@ -113,7 +113,7 @@ describe("the Desk's morning read", () => {
     expect((await w.stage())?.sprout).toBeUndefined();
   });
 
-  test("reads each Desk once on the person's own morning, and never before it", async () => {
+  test("reads each Inbox once on the person's own morning, and never before it", async () => {
     const w = await world();
     const m = model(() => '{"cards": []}');
     // Ada reads times in UTC, so her morning is the instant's own clock.
@@ -127,7 +127,7 @@ describe("the Desk's morning read", () => {
     expect(row).toEqual([{ outcome: 'read', day: '2026-12-09' }]);
   });
 
-  test('reads no Desk where the admin left the read off', async () => {
+  test('reads no Inbox where the admin left the read off', async () => {
     const w = await world(false);
     const m = model(() => '{"cards": []}');
     expect(await readMornings(w.t.ctx, m.ask, new Date('2026-12-09T09:00:00Z'))).toBe(0);

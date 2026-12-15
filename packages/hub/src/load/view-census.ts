@@ -176,10 +176,10 @@ function cleanupOf(ctx: AppContext, spaces: readonly SpaceLine[], tables: readon
     const due = off.filter((s) => s.purgeAfter && Date.parse(s.purgeAfter) <= Date.now());
     const kept = off.filter((s) => !s.purgeAfter);
     out.push({
-      what: 'Disabled workspaces',
+      what: 'Disabled spaces',
       count: off.length,
       bytes: off.reduce((s, w) => s + w.disk + w.eventBytes, 0),
-      seen: `${n(off.length)} workspaces are disabled and hold ${n(off.reduce((s, w) => s + w.items, 0))} items and ${n(off.reduce((s, w) => s + w.events, 0))} events. ${due.length ? `${n(due.length)} are past their purge date and wait for the nightly purge.` : ''} ${kept.length ? `${n(kept.length)} have no purge date, so they are kept until someone purges them.` : ''}`.trim(),
+      seen: `${n(off.length)} spaces are disabled and hold ${n(off.reduce((s, w) => s + w.items, 0))} items and ${n(off.reduce((s, w) => s + w.events, 0))} events. ${due.length ? `${n(due.length)} are past their purge date and wait for the nightly purge.` : ''} ${kept.length ? `${n(kept.length)} have no purge date, so they are kept until someone purges them.` : ''}`.trim(),
       fix: 'Purge the ones nobody will restore from the admin console; the nightly purge then lets go of their items, events, and files.',
     });
   }
@@ -200,7 +200,7 @@ function cleanupOf(ctx: AppContext, spaces: readonly SpaceLine[], tables: readon
       what: 'Mirror event history',
       count: restatedCount,
       bytes: restated.reduce((s, r) => s + r.bytes, 0),
-      seen: `Mirrored workspaces hold ${n(restatedCount)} ${restated.map((r) => `${r.name} (${n(r.count)})`).join(', ')} events: the tracker's own history, copied and folded into each item.`,
+      seen: `Mirrored spaces hold ${n(restatedCount)} ${restated.map((r) => `${r.name} (${n(r.count)})`).join(', ')} events: the tracker's own history, copied and folded into each item.`,
       fix: 'Mirror only the projects people work in, and cut over or archive the rest; their history stays in the tracker.',
     });
   if (used !== null && used > named)

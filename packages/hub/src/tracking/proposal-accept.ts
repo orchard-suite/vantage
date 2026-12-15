@@ -4,7 +4,8 @@
  * does. Each accepted change lands as the ordinary event a put, a link, or
  * a move would make, naming the proposal, and the proposal moves to its
  * accepted state, in one transaction. A proposal whose items moved since
- * it was made is stale and is refused whole.
+ * it was made is stale and is refused whole. A change of a space's setup
+ * (VAN-3179) lands first, as the accepting lead's own save.
  */
 import { mint } from './codes.ts';
 import type { AppContext } from '../context.ts';
@@ -28,6 +29,7 @@ import { stateById, type Named } from './store.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
+import { applySetup } from './setup-change.ts';
 import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The state a proposal is accepted to: the move out of where it stands to a done state. */
@@ -95,6 +97,8 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     case 'demote':
     case 'split':
     case 'merge':
+    case 'kind':
+    case 'board':
       return [];
   }
 }
@@ -140,7 +144,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   for (const r of resolved) {
     if (r.target) requireAuthor(r.target);
     if (r.reshape) await requireWrites(ctx, p, r.reshape);
-    if (r.kind && !writes.has(r.kind.workspace_id)) throw forbidden(`change ${r.change.id}: a new ${r.kind.address} item needs the author role in the workspace that holds the kind`);
+    if (r.kind && !writes.has(r.kind.workspace_id)) throw forbidden(`change ${r.change.id}: a new ${r.kind.address} item needs the author role in the space that holds the kind`);
   }
   const members = await membersByKind(ctx.db, p.orgId, [def, ...resolved.flatMap((r) => [r.target?.kind.definition, r.kind?.definition].filter((d): d is KindDef => !!d))]);
   const parents = new Map<string, string>();
@@ -153,6 +157,14 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   const defaults = new Map<string, { scope: string | null; steward: ItemState['owner'] }>();
   for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null));
   const ground = await groundOf(ctx, f.item);
+  // A change of setup lands as the accepting lead's own save, once the gate lets them accept; a refused one moves nothing (VAN-3179).
+  const landed: string[] = [];
+  const setups = resolved.filter((r) => r.setup);
+  if (setups.length) {
+    const pre = checkMove(def, f.item, to, f.caller, members.get(def.name)!, { note: input.note, ground });
+    if (!pre.ok) throw new HttpError(409, `${f.item.key} was not accepted: ${pre.why}`, { open: pre.open, say: pre.say });
+    for (const r of setups) if (r.change.do === 'kind' || r.change.do === 'board') landed.push(await applySetup(ctx, p, r.change, r.setup!.space, f.item.key));
+  }
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const gate = checkMove(def, s, to, f.caller, members.get(def.name)!, { note: input.note, ground });
@@ -164,6 +176,8 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const labels = new Map<string, Record<string, LabelValue>>();
     const made: string[] = [];
     for (const r of resolved) {
+      // A change of setup landed before this transaction, as the lead's own save.
+      if (r.setup) continue;
       if (r.reshape) {
         const x = await reshapeEvents(tx, p, r.reshape, (await stateById(tx, r.target!.item.id, true))!, s.id);
         events.push(...x.events);
@@ -184,6 +198,6 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}`;
     // The owner's acceptance is a person's approval (VAN-3079).
     events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });
-    return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.name)!) };
+    return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}${landed.length ? `; ${landed.join('; ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.name)!) };
   });
 }

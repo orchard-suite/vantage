@@ -1104,27 +1104,40 @@ export interface IndexTarget {
   while a widget is hidden.
   The hub places each widget by its kind and size; the page has three
   places. Across the top, the day at its large size (VAN-5052, VAN-5056):
-  a ribbon midnight to midnight, scrolling sideways and opening on now,
-  the hours outside work hatched, with a Talk lane of a block for each
-  meeting or Teams call, as wide as its length or as its title needs,
-  with a bar along its foot at its true length, a Mail lane of what came in
-  and what was sent each quarter hour, a Work lane of the items closed
-  each half hour with each ask that came and still waits on it, a
-  diamond in its lane's color, and an Agents lane of each run that
-  worked for the person, a bar from its start to its end, hatched while
-  it waits, three rows at most with a run that works, waits, or stopped
-  placed before one that finished, and the rest counted with a link to
-  Agents; each kind in its own color, and a lane only while a source
-  fills it (a hub with no Microsoft 365 tools draws Work and Agents
-  alone); a lane of a source read through the person's tools
-  shows only once a read found that source reaches them, which the hub
-  keeps for each person, so the first draw of any day never shows a lane
-  and then takes it away; a mark names itself on hover and opens a card
-  under the strip (a meeting's people, its transcript to read or
-  download as a file, and Teams); the meeting that just ended sits above
-  the strip with its transcript; and the full day opens in a view that
-  fills the window, the day as one line of nodes over its chapters as
-  cards, whose counts open their rows in place. It is read live as the
+  a ribbon of the day on one elastic axis, scrolling sideways and opening
+  on now. Past hours that held nothing fold to a hatched sliver with a
+  press to open them, and the hours before and after work fold to a cap
+  until pressed. Over it, on today, one line says Now (the meeting on,
+  with Join, or how the calendar shows the person, such as out of
+  office), Next with how soon it starts, and the meeting that just ended
+  with its transcript; a second line says what came since the person
+  last looked (the hub keeps when each person last looked at their day,
+  and a look after 30 minutes away starts a new since), each part a
+  link that opens its mark. Under it, a Calendar lane: a strip of each
+  entry that is no meeting, drawn as it shows the person's time (out of
+  office hatched, busy solid, tentative an outline), over a block for
+  each meeting or Teams call at its length, naming the app it is joined
+  on with Join while it is on or about to start. A Mail lane: each mail
+  that came as a dot above a line and each one sent below it, a ring when
+  it came from outside the organization, a small dot when sorted into
+  Other, an amber halo from the person's manager, a red corner when
+  marked important, struck through when deleted or archived since, and
+  an arc from a reply to the mail it answers. A Work lane: each ask as a
+  span from when it came to when the person settled it (approved,
+  declined, or answered), still open to now while it waits, and each
+  item closed as a pin. A Made for you lane: the person's journal, each
+  report a job of theirs published, and each showcase on an item they
+  own. An Agents lane of each run that worked for the person, three rows
+  at most with the live ones first. Each kind keeps its color, and a
+  lane shows only while a source fills it; a lane of a source read
+  through the person's tools shows only once a read found that source
+  reaches them, which the hub keeps for each person. A mark names itself
+  on hover and opens a card over the ribbon at the mark: a meeting's
+  people, app, Join, Outlook, and transcript; a mail's marks, the mail
+  it answers or its reply, and Outlook; an ask's wait; a made thing's
+  link. The full day opens in a view that fills the window, the day as
+  one line of nodes over its chapters as cards, whose counts open their
+  rows in place. It is read live as the
   person through their tools at the gate and kept nowhere (VAN-3157),
   and read again each minute so a transcript shows soon after Teams
   posts it. On a phone, and at its small size, the day is an instrument:
@@ -1229,7 +1242,10 @@ export interface IndexTarget {
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
-  runs that stopped, old links, and what is due). Inside a group, and on
+  runs that stopped, old links, and what is due). On Today every approval
+  comes before every other ask; Today lists the first asks of the queue
+  and the first of each group past them, so a group's filter lists its
+  own asks. Inside a group, and on
   Today, work in flight comes before new work: an approval another system
   waits on, then an ask on work under way (an agent's question, an item in
   progress), then the rest, then a move that starts an item not yet
@@ -3313,6 +3329,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   state can be worked out from its parts. A state can have a page, and
   the view shows a live count per state. The hub ships work item,
   roadmap item, and milestone (VAN-3015).
+- **A space's leads change its setup.** Its owner names and removes its
+  leads, and leads it while they own it. Only a lead saves a kind of the
+  space (with the rules it holds), makes a new one, or sets one of its
+  boards' shared views. Another author's save of one saves nothing: it
+  is refused, naming the leads, and kept as a proposal in the space's
+  Proposals list, which a lead accepts as their own save, merged with
+  what changed since, or declines. The flow editor shows to leads only.
+  An app loading its own kinds, a connector, and a mirror write setup
+  for the hub (VAN-3179).
 - **The base for agentic work.** The hub ships `agentic-work`, built on
   the work item: triage, shaping, ready, building, verifying, shipping,
   releasing (optional), done, declined, duplicate (VAN-3071). It has no

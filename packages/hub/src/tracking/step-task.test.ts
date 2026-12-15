@@ -70,7 +70,7 @@ describe('a step a person must do', () => {
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: '  ' }, 's3'))).status).toBe(400);
   });
 
-  test('the Desk shows it under Do with one Done act that says what it frees; Done with a note closes it, keeps the note, frees the item, and wakes the run that waits', async () => {
+  test('the Inbox shows it under Do with one Done act that says what it frees; Done with a note closes it, keeps the note, frees the item, and wakes the run that waits', async () => {
     const { t, ada, session, runHeaders, item, desk, stage, send } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });

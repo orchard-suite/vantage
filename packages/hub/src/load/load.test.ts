@@ -110,7 +110,7 @@ describe('the load ledger', () => {
     await t.json('/api/v1/admin/load/budgets', { method: 'PUT', headers: admin.headers, body: JSON.stringify({}) });
   });
 
-  test('a source past its changes, and a workspace at its items, are refused', async () => {
+  test('a source past its changes, and a space at its items, are refused', async () => {
     const org = admin.principal.orgId;
     await t.ctx.load.budgets.save(org, { changes: { 'token:feeder': { limit: 1 } }, items: { shop: { limit: 2 } } });
     await t.ctx.load.budgets.settle(org);

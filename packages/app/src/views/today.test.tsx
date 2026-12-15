@@ -23,7 +23,7 @@ const GOALS = { year: 2026, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the
 
 function widgets(asks: readonly TodayAsk[] = [{ row: accept.row, stage: accept }]): WidgetSlot[] {
   return [
-    { kind: 'asks', size: 'm', place: 'main', data: { rows: asks, total: 3, lanes: { approve: 1, answer: 0, decide: 2, do: 0 } } },
+    { kind: 'asks', size: 'm', place: 'main', data: { rows: asks, shown: 5, total: 3, lanes: { approve: 1, answer: 0, decide: 2, do: 0 } } },
     { kind: 'sprout', size: 'm', place: 'main', data: { questions: ['Why is 1 goal behind pace?'] } },
     { kind: 'agents', size: 'm', place: 'side', data: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: AT, text: 'failed', href: '/runs/r1' }], total: 3, working: 0, waiting: 0, stopped: 2, failed: 1 } },
     { kind: 'goals', size: 'm', place: 'side', data: GOALS },

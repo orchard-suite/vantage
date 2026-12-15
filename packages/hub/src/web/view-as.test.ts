@@ -29,7 +29,7 @@ async function start(t: TestApp, origin: string, as: Record<string, string>, per
 const slugs = async (t: TestApp, headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug).sort();
 
 describe('a Platform admin viewing as someone', () => {
-  test('sees the hub as that person: their identity, their workspaces, and a banner on every page', async () => {
+  test('sees the hub as that person: their identity, their spaces, and a banner on every page', async () => {
     const { t, origin, ids } = await hub();
     const started = await start(t, origin, ADMIN, ids.beta);
     expect(started.status).toBe(303);

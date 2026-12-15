@@ -64,14 +64,14 @@ describe('policies as text', () => {
     expect(await policiesDoc(t.ctx.db, ada.principal.orgId)).toEqual(before);
   });
 
-  test('a ruler that names nobody, a scope or workspace the hub does not have, or a stray field is refused', async () => {
+  test('a ruler that names nobody, a scope or space the hub does not have, or a stray field is refused', async () => {
     await expect(changeLayer(t.ctx, ada.principal, { kind: 'workspace', name: 'shop' }, { rulers: ['person:nobody@example.com'] }, 'api')).rejects.toThrow(/is nobody on this hub/);
     await expect(changeLayer(t.ctx, ada.principal, { kind: 'workspace', name: 'shop' }, { rulers: ['team:ghosts'] }, 'api')).rejects.toThrow(/is no team on this hub/);
     await expect(changePolicies(t.ctx, ada.principal, parsePoliciesText('scopes:\n  nowhere: {needs: 2}\n'), 'api')).rejects.toThrow(/no scope nowhere/);
     expect(() => parsePoliciesText('estate: {approvers: [x]}\n')).toThrow(/does not read/);
   });
 
-  test('the steward sets their scope, the workspace owner their workspace, and nobody else either; only an admin sets the estate', async () => {
+  test('the steward sets their scope, the space owner their space, and nobody else either; only an admin sets the estate', async () => {
     expect((await changeLayer(t.ctx, bob.principal, { kind: 'scope', name: 'shop' }, { separate: true }, 'api')).status).toBe('saved');
     await expect(changeLayer(t.ctx, cara.principal, { kind: 'scope', name: 'shop' }, { separate: false }, 'api')).rejects.toThrow(/only the steward of shop or an admin/);
     await expect(changeLayer(t.ctx, bob.principal, { kind: 'workspace', name: 'shop' }, { needs: 2 }, 'api')).rejects.toThrow(/only the owner of shop or an admin/);

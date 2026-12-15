@@ -14,7 +14,7 @@ const body = (chunks: readonly string[]): ReadableStream<Uint8Array> =>
 
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
-describe('a stream read with fetch', () => {
+describe('an initiative read with fetch', () => {
   test('hands each named event its data, across chunks, and sends the last id when it opens again', async () => {
     const asked: Headers[] = [];
     let calls = 0;

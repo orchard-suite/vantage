@@ -45,7 +45,7 @@ export function deckSources(views: readonly { readonly kind: string; readonly da
 
 async function readSet(ctx: AppContext, scope: { orgId: string; workspaceId: string }, spec: Exclude<DeckData, { file: string }>, read: DeckDataRead): Promise<DeckRows> {
   const source = await connectorIn(ctx.db, scope.workspaceId, spec.source);
-  if (!source) return { columns: [], rows: [], error: `this workspace has no source ${spec.source}`, from: spec.source };
+  if (!source) return { columns: [], rows: [], error: `this space has no source ${spec.source}`, from: spec.source };
   if ('type' in spec) return observedRows(ctx, source, spec);
   const what = 'query' in spec ? `query:${spec.query}` : `report:${spec.report}/${spec.set}`;
   const from = 'query' in spec ? `${source.name}, query ${spec.query}` : `${source.name}, report ${spec.report} (${spec.set})`;

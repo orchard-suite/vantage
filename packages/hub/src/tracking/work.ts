@@ -54,7 +54,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   // The run's hand-out rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
   const given = handout ? await handoutOf(ctx, p, handout) : undefined;
   const actor = actorOf(p);
-  if (given && !actor.run) throw badRequest("a hand-out belongs to an agent's run; a person's own claim has none");
+  if (given && !actor.run) throw badRequest("an order belongs to an agent's run; a person's own claim has none");
   const f = await findItem(ctx, p, ref);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   requireWorker(f, members);
@@ -107,7 +107,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
   if (answer.status === 'repeat' || !actor.run) return answer;
   if (walk.kind === 'open') {

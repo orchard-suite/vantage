@@ -67,7 +67,7 @@ export async function setSwitch(ctx: AppContext, p: Principal, template: string,
   let version: number;
   if (input.on) {
     const t = await templateOf(ctx, p, template);
-    if (t.mode !== 'live' || t.covers !== 'personal') throw badRequest(`${t.name} is not a personal live template; ${t.mode === 'live' ? 'a workspace one is installed into a workspace' : 'a job is installed into a workspace'}`);
+    if (t.mode !== 'live' || t.covers !== 'personal') throw badRequest(`${t.name} is not a personal live template; ${t.mode === 'live' ? 'a space one is installed into a space' : 'a job is installed into a space'}`);
     if (t.version === null) throw conflict(`the catalog names no version of ${t.name}, so there is nothing to switch on`);
     if (input.version === undefined) throw badRequest(`name the version of ${t.name} you turn on (version); the catalog offers ${t.version}`);
     if (input.version !== t.version) throw conflict(`the catalog offers version ${t.version} of ${t.name} now, not ${input.version}; read it, then switch that one on`);

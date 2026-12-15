@@ -63,7 +63,7 @@ export function fakeConversations(): { readonly conversations: Conversations; re
     sources,
     last: () => {
       const s = sources[sources.length - 1];
-      if (!s) throw new Error('no stream was opened');
+      if (!s) throw new Error('no initiative was opened');
       return s;
     },
   };

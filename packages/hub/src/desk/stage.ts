@@ -224,6 +224,8 @@ const value = (v: unknown): string => (v === undefined || v === null ? 'none' : 
 /** A resolved change as a card on what it changes. */
 export function changeCard(r: Resolved): ChangeCard {
   const c = r.change;
+  if (c.do === 'kind') return { id: c.id, kind: 'field', title: `${c.space}/${c.document}`, field: 'kind', to: r.setup?.line.replace(/^\S+\s+/, '') ?? (c.base ? 'changed' : 'new') };
+  if (c.do === 'board') return { id: c.id, kind: 'field', title: `${c.space} ${c.board} board`, field: `view ${c.view}`, to: c.remove ? 'removed' : 'set' };
   if (c.do === 'create') return { id: c.id, kind: 'new', title: c.title, ...(c.labels && Object.keys(c.labels).length ? { field: Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ') } : {}), ...(c.parent ? { to: `part of ${c.parent}` } : {}) };
   const s = r.target!.item;
   const base = { id: c.id, key: s.key, title: s.title };

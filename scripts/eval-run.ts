@@ -1,13 +1,15 @@
 /**
- * An eval run (VAN-5047). The evals judge the plugin agents load, after a
- * landing and never as part of one.
+ * An eval run (VAN-5047, VAN-5061). The evals judge the plugin agents load,
+ * once a day on main, and never as part of a landing.
  *
- *   bun scripts/eval-run.ts --landed            after a landing: start a run of main, and return at once
+ *   bun scripts/eval-run.ts --main              start a run of main as it stands, and return at once; the daily schedule runs this
  *   bun scripts/eval-run.ts --after <commit> <git dir>   that run, in a tree of the commit it judges
  *   bun scripts/eval-run.ts [--all] [case ...]  by hand: judge what this tree changed; it moves nothing
  *
- * A run after a landing judges main with main's own code: the landing's
- * checkout only exports the tree and starts the run in it. The run waits
+ * A run judges main with main's own code: the checkout that starts it only
+ * exports the tree and starts the run in it. Whoever landed, and however,
+ * the next run judges all that landed since the last pass, once
+ * (eval-schedule.ts installs the schedule). The run waits
  * for its turn (one judge works on a machine at a time), reads which eval
  * inputs changed since the last commit that passed, and picks the cases
  * that change touches (eval-pick.ts). Nothing picked passes with no model
@@ -33,6 +35,8 @@ import { dirname, join } from 'node:path';
 import { build, Fault, FAULT_EXIT, historyOf, judged, keepReports, oneAtATime, ownScores, recorded, SCORES, suiteIn, table, treeCopy, type Baseline, type Judged, type Take, type Verdict } from './eval-gate.ts';
 import { casesIn, isInput, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
 
+/** What a run of main passes its tree, so a run an older checkout's landing starts is told apart and judges nothing (VAN-5061). */
+export const OF_MAIN = 'of-main';
 /** The branch agents load the plugin from. */
 export const BRANCH = 'evaluated';
 /** How long a run that passed waits for the release that carries it, and how often it looks. */
@@ -96,7 +100,8 @@ export interface State {
 /** One run's bill: what it judged, how each case scored, and what it took. */
 export interface RunRecord {
   readonly at: string;
-  readonly by: 'landing' | 'hand';
+  /** `main`: a run of main, as the daily schedule starts one. */
+  readonly by: 'main' | 'hand';
   readonly commit: string;
   /** The commit the change was read against; none on a machine's first run, which judges every case. */
   readonly base?: string;
@@ -153,12 +158,12 @@ const TITLE_MAX = 80;
 
 /** The held item's title: as many of the cases that fell as fit in a title the hub takes, then how many more. */
 export function heldTitle(names: readonly string[]): string {
-  const head = 'Eval cases fell after a landing: ';
+  const head = 'Eval cases fell on main: ';
   for (let n = Math.min(names.length, 3); n > 0; n--) {
     const title = `${head}${names.slice(0, n).join(', ')}${names.length > n ? `, and ${names.length - n} more` : ''}`;
     if (title.length <= TITLE_MAX) return title;
   }
-  return `${names.length} eval ${names.length === 1 ? 'case' : 'cases'} fell after a landing`;
+  return `${names.length} eval ${names.length === 1 ? 'case' : 'cases'} fell on main`;
 }
 
 /** The work item a held version files: what fell, at which change, and what done looks like. */
@@ -174,7 +179,7 @@ export function heldItem(commit: string, base: string | undefined, changed: read
     `  short: Evals fell at ${short(commit)}`,
     '  horizon: now',
     '---',
-    `An eval run after a landing found ${names.length === 1 ? 'a case' : `${names.length} cases`} below ${names.length === 1 ? 'its' : 'their'} own recent scores. Agents stay on the last plugin version that passed until this is fixed.`,
+    `An eval run of main found ${names.length === 1 ? 'a case' : `${names.length} cases`} below ${names.length === 1 ? 'its' : 'their'} own recent scores. Agents stay on the last plugin version that passed until this is fixed.`,
     '',
     '## Why',
     '',
@@ -196,7 +201,7 @@ export function heldItem(commit: string, base: string | undefined, changed: read
     '',
     '## For the agent',
     '',
-    '- VAN-5047 says how an eval run holds a version; VAN-5014 says how a case is judged.',
+    '- VAN-5047 and VAN-5061 say how an eval run holds a version; VAN-5014 says how a case is judged.',
     '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
     '',
   ].join('\n');
@@ -221,7 +226,7 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
   const changed = state.passed ? changedInputs(repo, state.passed, commit) : [];
   const all = casesIn(tree);
   const record = (rest: Pick<RunRecord, 'picked' | 'verdicts' | 'outcome' | 'usd'> & { readonly faults?: readonly string[] }): RunRecord => {
-    const kept: RunRecord = { at: started.toISOString(), by: 'landing', commit, ...(state.passed ? { base: state.passed } : {}), changed, ...rest, seconds: Math.round((now().getTime() - started.getTime()) / 1000) };
+    const kept: RunRecord = { at: started.toISOString(), by: 'main', commit, ...(state.passed ? { base: state.passed } : {}), changed, ...rest, seconds: Math.round((now().getTime() - started.getTime()) / 1000) };
     keepRecord(home, kept);
     return kept;
   };
@@ -285,7 +290,7 @@ export function start(repo: Repo, commit: string, home: string): string {
   mkdirSync(dirname(log), { recursive: true });
   const out = openSync(log, 'a');
   // The tree is bare: it gets its packages before the run's own code loads.
-  spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1"', commit, repo.dir], { cwd: tree, detached: true, stdio: ['ignore', out, out] }).unref();
+  spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] }).unref();
   return log;
 }
 
@@ -336,7 +341,7 @@ const say = (record: RunRecord): string =>
     fault: `the machinery stopped the run, and nothing was judged: ${(record.faults ?? []).join('; ')}`,
   })[record.outcome];
 
-/** The run a landing started: waits for its turn, judges its commit, then moves the branch agents load. */
+/** A run of main: waits for its turn, judges its commit, then moves the branch agents load. */
 async function after(commit: string, gitDir: string): Promise<number> {
   const repo: Repo = { dir: gitDir, remote: 'origin' };
   const tree = process.cwd();
@@ -378,7 +383,7 @@ async function after(commit: string, gitDir: string): Promise<number> {
     if (tag) console.log(`eval run: the branch ${BRANCH} moved to ${tag}`);
   };
   moved();
-  // The release that carries a landing is cut after it: a commit that just passed waits for its tag.
+  // The release that carries a commit is cut after it lands: a commit that just passed waits for its tag.
   const released = (): boolean => git(repo, 'tag', '--list', 'v*', '--contains', commit) !== '';
   if (record && (record.outcome === 'passed' || record.outcome === 'nothing')) {
     for (const until = Date.now() + RELEASE_WAIT_MS; !released() && Date.now() < until; ) {
@@ -390,12 +395,22 @@ async function after(commit: string, gitDir: string): Promise<number> {
   return record?.outcome === 'fault' ? FAULT_EXIT : record?.outcome === 'held' ? 1 : 0;
 }
 
-/** After a landing: starts a run of main as it stands now, and returns. */
-function landed(root: string): number {
+/** A run an older checkout's landing started: a landing starts no eval run, and the daily run judges what it landed. */
+function fromLanding(gitDir: string): number {
+  // The run's tree is where it started; nothing may run from a folder that is gone.
+  const tree = process.cwd();
+  process.chdir(gitDir);
+  rmSync(tree, { recursive: true, force: true });
+  console.log('eval run: a landing starts no eval run (VAN-5061); the daily run of main judges what it landed');
+  return 0;
+}
+
+/** Starts a run of main as it stands now, and returns: what the daily schedule runs. */
+function ofMain(root: string): number {
   const repo: Repo = { dir: git({ dir: root, remote: 'origin' }, 'rev-parse', '--path-format=absolute', '--git-common-dir'), remote: 'origin' };
   fetch(repo);
   const commit = mainOf(repo);
-  console.log(`evals: a run of ${short(commit)} started, off the landing's path (VAN-5047). Its log is ${start(repo, commit, HOME)}`);
+  console.log(`evals: a run of ${short(commit)} started (VAN-5061). Its log is ${start(repo, commit, HOME)}`);
   return 0;
 }
 
@@ -434,6 +449,6 @@ async function hand(root: string, argv: readonly string[]): Promise<number> {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const root = join(import.meta.dir, '..');
-  const code = argv[0] === '--landed' ? landed(root) : argv[0] === '--after' ? await after(argv[1]!, argv[2]!) : await hand(root, argv);
+  const code = argv[0] === '--main' ? ofMain(root) : argv[0] === '--after' ? (argv[3] === OF_MAIN ? await after(argv[1]!, argv[2]!) : fromLanding(argv[2]!)) : await hand(root, argv);
   process.exit(code);
 }

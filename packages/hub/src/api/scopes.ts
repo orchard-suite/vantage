@@ -25,17 +25,17 @@ const PlaceBody = z.object({ scope: Part, program: Part, level: LevelSchema.null
 export function scopeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/scopes', summary: 'The scope tree: where it comes from, each scope with its parent, kind, steward, and facets, and the workspaces that name one; a workspace not listed belongs to the whole estate', tag: 'scopes', auth: 'user', responses: { '200': '{ source, catalog?, scopes: [{ id, name, kind, parent?, steward?, facets, url? }], workspaces: { slug: scope } }' } });
+  reg.add({ method: 'get', path: '/scopes', summary: 'The scope tree: where it comes from, each scope with its parent, kind, steward, and facets, and the spaces that name one; a space not listed belongs to the whole estate', tag: 'scopes', auth: 'user', responses: { '200': '{ source, catalog?, scopes: [{ id, name, kind, parent?, steward?, facets, url? }], workspaces: { slug: scope } }' } });
   app.get('/scopes', async (c) => c.json(json(await scopesState(ctx, principal(c)))));
 
-  reg.add({ method: 'put', path: '/scopes', summary: "Replace the scope tree, its source, and the workspaces that name a scope. The tree and its source are an admin's; a workspace's scope is its owner's. A tree read from the catalog refuses edits", tag: 'scopes', auth: 'user', body: { source: 'hub or catalog', catalog: '{ connector: workspace/connector, kinds, steward, facets } for catalog', scopes: '[{ id, name, kind, parent?, steward?, facets? }]', workspaces: '{ slug: scope }' }, responses: { '200': '{ status, version, message }' } });
+  reg.add({ method: 'put', path: '/scopes', summary: "Replace the scope tree, its source, and the spaces that name a scope. The tree and its source are an admin's; a space's scope is its owner's. A tree read from the catalog refuses edits", tag: 'scopes', auth: 'user', body: { source: 'hub or catalog', catalog: '{ connector: workspace/connector, kinds, steward, facets } for catalog', scopes: '[{ id, name, kind, parent?, steward?, facets? }]', workspaces: '{ slug: scope }' }, responses: { '200': '{ status, version, message }' } });
   app.put('/scopes', async (c) => {
     const p = principal(c);
     const input = await body(c, TreeBody);
     return c.json(await writeScopes(ctx, p, stringify(input), p.surface));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set where one workspace sits: its owner scope (null for the whole estate), the program it serves, its level (VAN-2015), and its work kind; a part left out stays. The workspace owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null', program: 'a scope id, or null', level: 'general|internal|restricted, or null for internal', workKind: "a kind in the workspace by its address, or null" }, responses: { '200': '{ status, version, message }' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set where one space sits: its owner scope (null for the whole estate), the program it serves, its level (VAN-2015), and its work kind; a part left out stays. The space owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null', program: 'a scope id, or null', level: 'general|internal|restricted, or null for internal', workKind: "a kind in the space by its address, or null" }, responses: { '200': '{ status, version, message }' } });
   app.put('/workspaces/:workspace/scope', async (c) => {
     const p = principal(c);
     const input = await body(c, PlaceBody);

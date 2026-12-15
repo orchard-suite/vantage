@@ -41,19 +41,19 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     if (!d) throw new HttpError(404, `document ${workspace}/${document} not found`);
     return { workspace: ws, document: d };
   };
-  const ref = { workspace: z.string().describe('Workspace slug'), document: z.string().describe('Document slug') };
+  const ref = { workspace: z.string().describe('Space slug'), document: z.string().describe('Document slug') };
   // A comment lives on a document or on a record: name one.
   const on = {
-    workspace: z.string().optional().describe('Workspace slug, with document'),
+    workspace: z.string().optional().describe('Space slug, with document'),
     document: z.string().optional().describe('Document slug'),
-    record: z.string().optional().describe('A decision record by citation (SHOP-2001), in place of workspace and document'),
+    record: z.string().optional().describe('A decision record by citation (SHOP-2001), in place of space and document'),
   };
   const place = async (a: On): Promise<MentionScope> => {
     if (a.record !== undefined) {
-      if (a.workspace !== undefined || a.document !== undefined) throw badRequest('name a document (workspace and document) or a record, not both');
+      if (a.workspace !== undefined || a.document !== undefined) throw badRequest('name a document (space and document) or a record, not both');
       return recordMentionScope(ctx, p, a.record, 'viewer');
     }
-    if (a.workspace === undefined || a.document === undefined) throw badRequest('name a document with workspace and document, or a record with record');
+    if (a.workspace === undefined || a.document === undefined) throw badRequest('name a document with space and document, or a record with record');
     const s = await doc(a.workspace, a.document);
     return { workspace: { id: s.workspace.id, slug: s.workspace.slug }, document: s.document };
   };

@@ -9,7 +9,7 @@ const ICON_FORMATS = ['svg', 'png', 'jpg', 'gif', 'webp'] as const;
 export type IconFormat = (typeof ICON_FORMATS)[number];
 
 const common = {
-  workspace: z.string().describe('Workspace slug'),
+  workspace: z.string().describe('Space slug'),
   action: z.enum(['list', 'put', 'delete']),
   id: z.string().optional().describe('Icon id, pack/name; for put and delete'),
   format: z.enum(ICON_FORMATS).optional().describe("Picture format; for put, default svg, or the file's own"),
@@ -24,7 +24,7 @@ export function iconFormatOf(path: string): IconFormat | undefined {
 
 export const WORKSPACE_ICONS = {
   name: 'vantage_workspace_icons',
-  description: "The workspace's own icon pack: logos and marks every document in the workspace names as pack/name (acme/logo). List them, put one (documents re-render), or delete one. Shipped pack names (generic, azure, aws, k8s, brand) are taken.",
+  description: "The space's own icon pack: logos and marks every document in the space names as pack/name (acme/logo). List them, put one (documents re-render), or delete one. Shipped pack names (generic, azure, aws, k8s, brand) are taken.",
   shape: { ...common, data: z.string().optional().describe('The picture in base64; for put') },
   laptopShape: { ...common, file: z.string().optional().describe('Absolute path of the picture on this machine; for put') },
 };

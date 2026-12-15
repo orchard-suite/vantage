@@ -60,10 +60,10 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     'vantage_registries',
     {
       description:
-        'Decision registries: named, numbered sets of decision records, each held by a workspace. list shows the ones you can open; create makes one in a workspace (its prefix, such as SHOP, is how its records are cited, SHOP-2001, and never changes); update renames it or changes its category scheme. A number starts with its category digit.',
+        'Decision registries: named, numbered sets of decision records, each held by a space. list shows the ones you can open; create makes one in a space (its prefix, such as SHOP, is how its records are cited, SHOP-2001, and never changes); update renames it or changes its category scheme. A number starts with its category digit.',
       inputSchema: {
         action: z.enum(['list', 'create', 'update']).default('list'),
-        workspace: z.string().optional().describe('Workspace slug: filters list; where create puts the registry'),
+        workspace: z.string().optional().describe('Space slug: filters list; where create puts the registry'),
         prefix: z.string().optional().describe('For create and update: 2 to 12 upper-case letters and digits'),
         name: z.string().optional(),
         description: z.string().optional(),
@@ -72,7 +72,7 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     },
     guarded<{ action?: 'list' | 'create' | 'update' | undefined; workspace?: string | undefined; prefix?: string | undefined; name?: string | undefined; description?: string | undefined; categories?: { digit: number; name: string }[] | undefined }>('vantage_registries', async (a) => {
       if (a.action === 'create') {
-        if (!a.workspace || !a.prefix || !a.name) return text('create needs workspace, prefix, and name', true);
+        if (!a.workspace || !a.prefix || !a.name) return text('create needs space, prefix, and name', true);
         const r = await createRegistry(ctx, p, a.workspace, { prefix: a.prefix, name: a.name, ...(a.description !== undefined ? { description: a.description } : {}), ...(a.categories ? { categories: a.categories } : {}) });
         return text(`created ${registryLine(r)}`);
       }

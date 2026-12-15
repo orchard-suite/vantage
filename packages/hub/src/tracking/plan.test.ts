@@ -242,11 +242,11 @@ describe('a milestone gathers items to one date', () => {
     }
     expect(await state()).toBe('shipped');
     expect((await card(s, 'AUTH-1')).milestone?.status).toBe('done');
-    await put(t.ctx, p, { kind: 'RM', title: 'Checkout outcome', labels: { start: '2026-01-10', end: '2026-02-20' } }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Checkout initiative', labels: { start: '2026-01-10', end: '2026-02-20' } }, 'r1');
     await link(t.ctx, p, 'AUTH-4', { rel: 'toward', target: 'AUTH-1' }, 'l3');
     // New work toward it never reopens the milestone (VAN-3130): a person does, with a note, and the roadmap ends at it, at its date.
     expect(await state()).toBe('shipped');
-    await move(t.ctx, p, 'AUTH-1', { to: 'building', note: 'Checkout needs its outcome first' }, 'o1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'building', note: 'Checkout needs its initiative first' }, 'o1');
     expect(await state()).toBe('building');
     expect((await roadmapOf(t.ctx, p, 'RM')).milestone).toMatchObject({ key: 'AUTH-1', title: 'Checkout is live', date: '2026-03-01', toward: ['AUTH-4'] });
   });

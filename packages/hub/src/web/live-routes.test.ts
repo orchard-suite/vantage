@@ -23,7 +23,7 @@ function presenceEvents(res: Response): { next: () => Promise<Record<string, unk
     async next() {
       while (!queue.length) {
         const { value, done } = await reader.read();
-        if (done) throw new Error('stream ended');
+        if (done) throw new Error('initiative ended');
         buf += dec.decode(value);
         const blocks = buf.split('\n\n');
         buf = blocks.pop()!;

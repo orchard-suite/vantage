@@ -36,7 +36,7 @@ describe('auth and grants', () => {
     await ctx.db.close();
   });
 
-  test('bearer tokens: revoked and unknown tokens fail; automation tokens are pinned to a workspace and role', async () => {
+  test('bearer tokens: revoked and unknown tokens fail; automation tokens are pinned to a space and role', async () => {
     const t = await testApp();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -62,7 +62,7 @@ describe('auth and grants', () => {
     await t.ctx.db.close();
   });
 
-  test('an automation token may sign in an agent of its maker: it acts as that agent, pinned to its workspace and role', async () => {
+  test('an automation token may sign in an agent of its maker: it acts as that agent, pinned to its space and role', async () => {
     const t = await testApp();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -82,7 +82,7 @@ describe('auth and grants', () => {
     await t.ctx.db.close();
   });
 
-  test('grants: strangers are told the workspace exists, viewers read but cannot write, team grants work, org grant opens to all', async () => {
+  test('grants: strangers are told the space exists, viewers read but cannot write, team grants work, org grant opens to all', async () => {
     const t = await testApp();
     const owner = await t.bearer('owner');
     const viewer = await t.bearer('viewer');

@@ -3,7 +3,8 @@
  * the expected parent, a three-way merge when the head moved, the check
  * that refuses a version with errors, a draw of the head (one per burst), a
  * search index update, the decision citations the head makes, and an audit
- * line. Each save logs one `save.phases` line with the milliseconds of
+ * line. A kind changes only by its space's leads; another author's kind is
+ * kept as a proposal for them (VAN-3179). Each save logs one `save.phases` line with the milliseconds of
  * every phase, whatever its outcome.
  */
 import { refuseHiddenChange } from '../access/narrowing.ts';
@@ -42,6 +43,10 @@ import { addressHeld, syncParts } from '../identity/things.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
 import { gatesAtProof } from '../tracking/gates.ts';
+import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
+import { proposeSetup } from '../tracking/setup-propose.ts';
+import type { KindChange } from '../tracking/setup-change.ts';
+import type { WorkspaceRow } from '../authz.ts';
 
 
 export interface SaveInput {
@@ -79,6 +84,21 @@ export type SaveResult =
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
+type Space = Pick<WorkspaceRow, 'id' | 'org_id' | 'slug' | 'owner_user_id'>;
+
+/** A head that defined a kind had a top-level kind block; only such a head is looked up, so a plain document's save asks nothing more. */
+const KIND_BLOCK = /^kind:/m;
+
+/** A kind saved by an author who does not lead its space: the save rolls back, and the change it carried is proposed. */
+class KindByOther extends Error {
+  constructor(
+    readonly space: Space,
+    readonly change: KindChange,
+  ) {
+    super(`only the leads of ${space.slug} change its kinds`);
+  }
+}
+
 /** Saves one version, or refuses with 422 and every error when the version it would write has any; nothing is saved then. */
 export async function saveDocument(ctx: AppContext, input: SaveInput): Promise<SaveResult> {
   const { db, log } = ctx;
@@ -86,7 +106,13 @@ export async function saveDocument(ctx: AppContext, input: SaveInput): Promise<S
   const phases = new Phases();
   let status: SaveResult['status'] | 'failed' = 'failed';
   try {
-    const result = await saveInTransaction(ctx, input, phases);
+    const result = await saveInTransaction(ctx, input, phases).catch(async (err: unknown) => {
+      // A kind by an author who does not lead the space is kept as a proposal for its leads once the save rolled back (VAN-3179).
+      if (!(err instanceof KindByOther) || !input.writer) throw err;
+      const key = await proposeSetup(ctx, input.writer, err.space, err.change);
+      log.info('save.refused.lead', { workspaceId: input.workspaceId, documentId: input.documentId ?? null, proposal: key });
+      throw new NotALead(err.space.slug, 'kinds', leadNames(await leadsOf(db, err.space)), key);
+    });
     phases.lap('commit');
     status = result.status;
     log.info('save.end', { status: result.status, documentId: result.document.id });
@@ -179,6 +205,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {
       log.info('save.unchanged', { documentId: doc.id, head: head.id });
       return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [], stranded: [] } satisfies SaveResult;
+    }
+    // Only a space's leads change its kinds (VAN-3179): a kind document saved by another author rolls back, and its text becomes a proposal.
+    if (input.writer && (facts.kindDocument || (head && KIND_BLOCK.test(head.yaml) && (await maybe(tx, 'select 1 as x from item_kinds where document_id = $1', [doc.id]))))) {
+      const space = (await maybe<Space>(tx, 'select id, org_id, slug, owner_user_id from workspaces where id = $1', [input.workspaceId]))!;
+      if (!(await leads(tx, input.writer, space))) throw new KindByOther(space, { id: 'c1', do: 'kind', space: space.slug, document: doc.slug, base: head?.id ?? null, yaml });
     }
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).

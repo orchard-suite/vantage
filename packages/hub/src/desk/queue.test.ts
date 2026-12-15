@@ -31,7 +31,7 @@ function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readon
 
 const mention = (id: string, text: string, at: string): MentionItem => ({ commentId: id, text, author: 'u2', authorLabel: 'Bob', workspace: 'shop', document: 'map', documentName: 'Shop map', record: null, view: null, targets: [], resolved: false, link: `/w/shop/map?c=${id}`, createdAt: new Date(at) });
 
-describe('the Desk queue', () => {
+describe('the Inbox queue', () => {
   test('sorts each thing into the lane of what the reader must do, lanes in order, the longest wait first among equals', () => {
     const m = mine({
       waitRows: [row('SW-1', '2026-11-30T10:00:00Z'), row('SW-2', '2026-11-30T12:00:00Z'), row('PROP-1', '2026-11-30T09:00:00Z', { state: 'proposed', class: 'not-started' }), row('SW-3', '2026-11-30T11:00:00Z')],
@@ -133,17 +133,17 @@ describe('the Desk queue', () => {
     expect(d.rows.map((r) => [r.id, r.lane])).toEqual([['item:SW-4', 'approve'], ['item:REQ-1', 'decide']]);
   });
 
-  test("a detector's cards fold into one row per workspace, so its first run never buries the other waits", () => {
+  test("a detector's cards fold into one row per space, so its first run never buries the other waits", () => {
     const card = (key: string, title: string): Row => row(key, '2026-12-08T10:00:00Z', { title, state: 'open', class: 'not-started' });
     const base = mine({ waitRows: [row('SW-4', '2026-11-30T09:00:00Z')], why: { 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const m: Mine = { ...base, waiting: { ...base.waiting, insights: [
-      { workspace: 'shop', detector: 'no-outcome', total: 122, first: card('SWI-3', 'SW-9 serves no outcome') },
+      { workspace: 'shop', detector: 'no-outcome', total: 122, first: card('SWI-3', 'SW-9 serves no initiative') },
       { workspace: 'shop', detector: 'now-unready', total: 1, first: card('SWI-7', 'SW-2 is planned for now but has no size') },
       { workspace: 'shop', detector: 'stale-reference', total: 2, first: card('SWI-1', 'SHOP-2001 still points to SHOP-2000') },
     ] } };
     const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
     expect(d.rows.filter((r) => r.lane === 'check').map((r) => [r.id, r.form, r.title])).toEqual([
-      ['check:SWI-3', 'insight', 'SW-9 serves no outcome, and 121 more like it'],
+      ['check:SWI-3', 'insight', 'SW-9 serves no initiative, and 121 more like it'],
       ['check:SWI-7', 'insight', 'SW-2 is planned for now but has no size'],
       ['stale:SWI-1', 'stale', '2 records link to things that changed since they were written.'],
     ]);

@@ -32,6 +32,9 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
     case 'demote':
     case 'merge':
       return 'close';
+    case 'kind':
+    case 'board':
+      return undefined;
   }
 }
 

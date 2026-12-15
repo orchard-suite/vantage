@@ -79,7 +79,7 @@ async function treeOf(db: Db, orgId: string): Promise<Map<string, Scope>> {
 
 /** Flags a new conflict from its text; answers the line the write reports. */
 export async function flagConflict(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<{ number: number; message: string }> {
-  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('flagging a conflict needs the author role in a workspace');
+  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('flagging a conflict needs the author role in a space');
   const { header, why } = readText(text);
   // A conflict that names records, not lines, is VAN-3072's.
   if (header['records'] !== undefined) return fileRecordConflict(ctx, p, text, surface);

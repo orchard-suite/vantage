@@ -40,9 +40,9 @@ async function world(opts: { on?: boolean } = {}) {
 }
 
 describe('the released trigger', () => {
-  test('starts only a workspace job', async () => {
+  test('starts only a space job', async () => {
     const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'released' } }))).message).toContain('only a workspace job');
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'released' } }))).message).toContain('only a space job');
     expect(s.install.trigger).toEqual({ on: 'released' });
   });
 
@@ -93,7 +93,7 @@ describe('the released trigger', () => {
 });
 
 describe("a run's ticks", () => {
-  test("are one act on the owner's Desk, and its Undo opens the lines again and takes back the finish they earned", async () => {
+  test("are one act on the owner's Inbox, and its Undo opens the lines again and takes back the finish they earned", async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n- The cache empties on a price change.\n' }, 'r1');
     await s.ship('a', ['PLAN-1'], 'v1.0.0');

@@ -36,10 +36,10 @@ export async function connectorBySlug(db: Db, workspaceId: string, slug: string)
 export async function ticketTarget(ctx: AppContext, p: Principal, itemWorkspaceId: string, rel: LinkRel, target: string): Promise<string> {
   if (!TICKET_RELS.includes(rel)) throw badRequest(`a ${rel} link names an item of the hub; a ticket in another tracker is a target of ${TICKET_RELS.join(', ')}`);
   const m = /^ticket:([^/#]+)\/([^/#]+)#(.+)$/.exec(target) ?? /^ticket:()([^/#]+)#(.+)$/.exec(target);
-  if (!m) throw badRequest('a ticket is ticket:<connector>#<key>, a connector in the item\'s workspace (ticket:jira#OPS-12), or ticket:<workspace>/<connector>#<key>');
+  if (!m) throw badRequest('a ticket is ticket:<connector>#<key>, a connector in the item\'s space (ticket:jira#OPS-12), or ticket:<space>/<connector>#<key>');
   const workspaceId = m[1] ? (await workspaceAt(ctx, p, m[1], 'viewer')).id : itemWorkspaceId;
   const source = await connectorBySlug(ctx.db, workspaceId, m[2]!);
-  if (!source) throw badRequest(`${m[1] || 'the item\'s workspace'} has no connector ${m[2]}; vantage_sources lists them`);
+  if (!source) throw badRequest(`${m[1] || 'the item\'s space'} has no connector ${m[2]}; vantage_sources lists them`);
   return keptTicket(source.id, m[3]!.trim());
 }
 

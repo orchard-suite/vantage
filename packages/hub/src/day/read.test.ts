@@ -29,7 +29,7 @@ async function world(grant = true, tools: readonly object[] = TOOLS) {
     '/v1.0/me/mailFolders/inbox/messages': ['mail.read', { value: [{ id: 'm1', subject: SUBJECT, from: { emailAddress: { name: 'Ada' } }, receivedDateTime: at }] }],
     '/v1.0/me/mailFolders/sentitems/messages': ['mail.read', { value: [] }],
     '/v1.0/me/onlineMeetings/om-a/transcripts/t1/content': ['mail.calendar', 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n<v Sam Sample>Let us start with Beacon.</v>\n\n00:00:05.000 --> 00:00:07.000\n<v Ada>The launch is Friday.</v>\n'],
-    '/v1.0/me/calendarView': ['mail.calendar', { value: [{ id: 'e1', subject: 'Comet standup', start: { dateTime: at.slice(0, 19) }, end: { dateTime: at.slice(0, 19) } }] }],
+    '/v1.0/me/calendarView': ['mail.calendar', { value: [{ id: 'e1', subject: 'Comet standup', start: { dateTime: at.slice(0, 19) }, end: { dateTime: at.slice(0, 19) }, attendees: [{ emailAddress: { name: 'Sam Sample', address: 'sam@example.com' } }] }] }],
   };
   s.net.also = (c) => {
     if (c.url === LIVE && c.method === 'POST') {

@@ -10,7 +10,7 @@ export const owedWork: Detector = {
       subject: r.record,
       scope: r.scope,
       title: `${r.record} owes work that no item tracks`,
-      lead: `It says what it means for the code, but no item links it. File its work under the outcome it serves and link the item to it, or say the work is done.`,
+      lead: `It says what it means for the code, but no item links it. File its work under the initiative it serves and link the item to it, or say the work is done.`,
       severity: 'medium' as const,
       evidence: [{ line: `${r.record} ${r.title}, decided ${r.decided}, says what it means for the code`, address: `${r.record}#decision` }],
       facts: { record: r.record },

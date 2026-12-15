@@ -5,10 +5,10 @@ import { agent } from '../mcp/testing.ts';
 import { pageModel, spaceSettings, testApp, workPage } from '../testing.ts';
 import { documentForm } from '../documents/form.ts';
 
-const OUTCOMES = `title: Outcomes
+const OUTCOMES = `title: Initiatives
 kind:
   prefix: OUT
-  name: Outcomes
+  name: Initiatives
   base: work-item
   parts: [SW]
 views: []

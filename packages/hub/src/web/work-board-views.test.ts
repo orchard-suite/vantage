@@ -24,7 +24,7 @@ async function seeded() {
   return { t, ada, sam, ws, page, view };
 }
 
-describe("a workspace's one board and its shared views (VAN-3101)", () => {
+describe("a space's one board and its shared views (VAN-3101)", () => {
   test("the board's columns are the lifecycle, whatever anyone's display or the space's default says", async () => {
     const { t, ws, page, ada } = await seeded();
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/shop-kind`]: { group: 'owner' } } }) });

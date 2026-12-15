@@ -40,7 +40,7 @@ const card = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Awaited<Retur
 };
 
 describe('owner, delegation, and scope', () => {
-  test("a new item serves its workspace's scope and takes the scope's steward as owner; one it names is checked against the tree", async () => {
+  test("a new item serves its space's scope and takes the scope's steward as owner; one it names is checked against the tree", async () => {
     const { t, ada, bob, wsId } = await seeded();
     await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Settle the payouts' }, 'p1');
@@ -155,7 +155,7 @@ describe('owner, delegation, and scope', () => {
     // The worker passes their own work, as nothing turns self approval off.
     expect((await move(t.ctx, ada.principal, 'ADA-1', { to: 'done' }, 'x2')).line).toBe('ADA-1 moved review → done (approve), done, approved');
     await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where id = (select workspace_id from items where key = 'ADA-2')`);
-    expect((await refusal(move(t.ctx, ada.principal, 'ADA-2', { to: 'done' }, 'x3'))).message).toContain('the workspace turns self approval off');
+    expect((await refusal(move(t.ctx, ada.principal, 'ADA-2', { to: 'done' }, 'x3'))).message).toContain('the space turns self approval off');
     // Bob asked for it; with self approval off, a third author who did not work it approves.
     const cy = await t.bearer('cy');
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g2', org_id, workspace_id, 'user', $1, 'author' from grants where id = 'g1'", [cy.principal.userId]);

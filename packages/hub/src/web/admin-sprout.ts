@@ -153,8 +153,8 @@ function keeping(r: Records): SproutFact {
 }
 
 function deskRead(r: SproutAdminData['deskRead']): SproutFact {
-  if (!r.on) return { label: 'Desk read', value: 'Off', note: 'Turn it on under desk_read in the settings below; each person then turns it on for themselves.' };
-  return { label: 'Desk read', value: 'On', tone: 'info', note: `Each morning, for ${plural(r.people, 'person', 'people')} who turned it on, at most ${usd(r.usdMax)} a read. It presses nothing.` };
+  if (!r.on) return { label: 'Inbox read', value: 'Off', note: 'Turn it on under desk_read in the settings below; each person then turns it on for themselves.' };
+  return { label: 'Inbox read', value: 'On', tone: 'info', note: `Each morning, for ${plural(r.people, 'person', 'people')} who turned it on, at most ${usd(r.usdMax)} a read. It presses nothing.` };
 }
 
 function runsOn(d: SproutAdminData): SproutFact[] {
@@ -187,7 +187,7 @@ function skills(d: SproutAdminData): AdminSproutModel['skills'] {
   const s = d.skills;
   const sync = s.sync ? (s.sync.failed ? `; the last read failed: ${s.sync.failed}` : `; last read ${s.sync.at.slice(0, 10)}, ${plural(s.sync.skills ?? 0, 'skill')} loaded`) : '';
   return {
-    source: `${s.marketplace ? `The marketplace ${s.marketplace}${sync}.` : 'No marketplace.'} ${s.workspaces.length ? `${s.workspaces.join(', ')} write their own.` : 'No workspace writes its own.'}`,
+    source: `${s.marketplace ? `The marketplace ${s.marketplace}${sync}.` : 'No marketplace.'} ${s.workspaces.length ? `${s.workspaces.join(', ')} write their own.` : 'No space writes its own.'}`,
     chief: s.chief ? `${s.chief} fills the chief of staff slot.` : 'The chief of staff that ships with Vantage fills its slot.',
     rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin}, version ${r.version}${r.scripts ? `, ${plural(r.scripts, 'script')} it cannot run` : ''}`, uses: plural(r.uses, 'use'), ...(r.refused ? { refused: r.refused } : {}) })),
     none: 'No skills yet. The estate writes one at skills/<plugin>/<name>, or names a marketplace in the settings.',
@@ -293,7 +293,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       teams: d.personas.teams,
     },
     skills: skills(d),
-    tools: `${d.tools.personalOn} of ${plural(d.tools.personal, 'outside tool')} are on for everyone, and ${plural(d.tools.installs, 'team set')} installed into workspaces.`,
+    tools: `${d.tools.personalOn} of ${plural(d.tools.personal, 'outside tool')} are on for everyone, and ${plural(d.tools.installs, 'team set')} installed into spaces.`,
     use: {
       month: monthName(d.month),
       earlier: link(addMonths(month, -1)),

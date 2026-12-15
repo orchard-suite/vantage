@@ -151,7 +151,7 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json(await saveSproutForm(ctx, p, await body(c, SproutFormSchema)));
   });
 
-  reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, person, workspace, and model, with tokens and US dollars; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, person, space, and model, with tokens and US dollars; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });
   app.get('/admin/sprout-use.csv', async (c) => {
     const p = requireRoom(principal(c), 'sprout', 'read');
     const key = monthKey(askedMonth(c.req.query('month')));

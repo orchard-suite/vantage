@@ -33,7 +33,7 @@ const SectionMap = z.object({ section: z.string().trim().min(1).max(200).regex(/
 
 export const MappingSchema = z
   .object({
-    connector: z.string().min(1).optional().describe('The connector, in the kind\'s workspace, that ticket links back name: ticket:<connector>#<key>'),
+    connector: z.string().min(1).optional().describe('The connector, in the kind\'s space, that ticket links back name: ticket:<connector>#<key>'),
     type: z.string().min(1).optional().describe('The field whose value picks the kind'),
     kinds: z.record(z.string(), z.string()).default({}).describe('That field\'s values to kind prefixes; any other value goes to the import\'s kind'),
     state: z.string().min(1).describe('The field that says where a ticket stands'),
@@ -50,7 +50,7 @@ export const MappingSchema = z
       })
       .strict()
       .default({})
-      .describe('What places a ticket the mapping leaves unplaced; without it, the kind\'s workspace scope and its steward'),
+      .describe('What places a ticket the mapping leaves unplaced; without it, the kind\'s space scope and its steward'),
   })
   .strict();
 

@@ -62,7 +62,7 @@ describe('the rows a deck reads', () => {
     expect(rows['status/week']!.error).toContain('503');
   });
 
-  test('entities a source observed are rows of their name and facts; a data set names only a source of its own workspace', async () => {
+  test('entities a source observed are rows of their name and facts; a data set names only a source of its own space', async () => {
     const { ctx } = await setup([]);
     const s = (await sourceById(ctx.db, 's2'))!;
     const batch = { source: 'fleet', observed: '2026-11-28T10:00:00.000Z', partial: false, entities: [{ id: 'b', type: 'pod', name: 'web-2', facts: { image: 'web:2', zone: 'a' } }, { id: 'a', type: 'pod', name: 'web-1', facts: { image: 'web:1' } }, { id: 'n', type: 'node', name: 'node-1', facts: {} }], relations: [] };
@@ -70,7 +70,7 @@ describe('the rows a deck reads', () => {
     const rows = await deckDataFor(ctx, { orgId: 'default', workspaceId: 'w1' }, DECK, 'kept');
     expect(rows['status/pods']).toMatchObject({ columns: [{ id: 'name', title: 'Name' }, { id: 'image' }], rows: [['web-1', 'web:1'], ['web-2', 'web:2']], from: 'Fleet, pod' });
     const other = await deckDataFor(ctx, { orgId: 'default', workspaceId: 'w2' }, DECK, 'kept');
-    expect(other['status/pods']!.error).toBe('this workspace has no source fleet');
+    expect(other['status/pods']!.error).toBe('this space has no source fleet');
   });
 
   test('a deck binds the sources its data sets read, so a run of one redraws it', () => {

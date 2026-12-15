@@ -86,6 +86,8 @@ export default {
     const leads = [await hub.as('bob'), await hub.as('cy'), await hub.as('dee')];
     for (const slug of ['ops', 'teams']) await lead.call('vantage_workspaces', { action: 'members', slug, members: [ada, ...leads].map((who) => ({ who: who.email, role: 'author' })) });
     await lead.call('vantage_workspaces', { action: 'owner', slug: 'ops', owner: ada.email });
+    // The teams' space keeps its owner and names ada a lead, who sets up its kind (VAN-3179).
+    await lead.call('vantage_workspaces', { action: 'leads', slug: 'teams', leads: [ada.email] });
     await ada.call('vantage_write', { writes: [{ address: 'ops/department-goals', text: KIND('Department goals', 'DEPT') }], message: 'The department keeps its goals here' });
     await ada.call('vantage_write', { writes: [{ address: 'teams/team-goals', text: KIND('Team goals', 'TEAM') }], message: 'The teams keep their goals here' });
 

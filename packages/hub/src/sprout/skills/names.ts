@@ -23,5 +23,5 @@ export async function namespaceTaken(db: Db, orgId: string, name: string, config
   if (reserved) return reserved;
   if (!config.workspaces.size) return undefined;
   const ws = await db.query<{ slug: string }>('select slug from workspaces where org_id = $1 and slug = $2 and id = any($3::text[])', [orgId, name, [...config.workspaces]]);
-  return ws.length ? `the workspace ${name} writes skills under that name` : undefined;
+  return ws.length ? `the space ${name} writes skills under that name` : undefined;
 }

@@ -20,6 +20,7 @@ import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { builtinDef, kindNamed, kindsIn, rootOf, type KindRow } from './kinds.ts';
 import { registerBuiltin } from './register.ts';
+import { requireLead } from '../leads.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
 /** The task list the hub gives a space is called this. */
@@ -116,7 +117,10 @@ export interface StartedProject {
 export async function startProject(ctx: AppContext, p: Principal, who: string, input: { name: string; starter: ProjectStarter; space?: string | undefined }): Promise<StartedProject> {
   const name = input.name.trim();
   if (!name) throw badRequest('a project needs a name');
-  const ws = input.space ? await requireWorkspace(ctx.db, p, input.space, 'author') : await createTeamWorkspace(ctx, p, who, { name }, { lists: false });
+  const held = input.space ? await requireWorkspace(ctx.db, p, input.space, 'author') : undefined;
+  // A project adds kinds, which only the space's leads do (VAN-3179); a new space's maker owns it.
+  if (held) await requireLead(ctx.db, p, held, 'kinds');
+  const ws = held ?? (await createTeamWorkspace(ctx, p, who, { name }, { lists: false }));
   const specs = await kindsFor(ctx.db, ws.id, name, input.starter, await kindsIn(ctx.db, p.orgId, [ws.id]));
   await writeKinds(ctx, { orgId: p.orgId, userId: p.userId, principal: p, who, surface: p.surface }, ws.id, specs, `New project: ${name}`);
   ctx.log.info('project.started', { workspaceId: ws.id, starter: input.starter, kinds: specs.map((k) => k.slug) });

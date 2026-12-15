@@ -55,7 +55,7 @@ export function lineText(l: StandardLine, bent = 0): string {
 
 /** Who holds a domain and when it applies, in a sentence or two. */
 export function domainText(d: DomainPin): string {
-  const to = d.owner !== undefined ? `scope ${d.owner}` : `workspace ${d.workspace}`;
+  const to = d.owner !== undefined ? `scope ${d.owner}` : `space ${d.workspace}`;
   return `Handed out by ${scopeName(d.scope)} to ${to}${d.steward ? `; steward ${d.steward}` : ''}. ${d.applies ? `It applies ${d.applies.replace(/[.\s]+$/, '')}.` : 'It says nothing yet of when it applies.'} Its lines bind everyone in the domain.`;
 }
 

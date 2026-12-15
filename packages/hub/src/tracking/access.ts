@@ -214,8 +214,8 @@ export function requireAuthor(f: Found): void {
   requireNotManaged(f);
   if (f.locked) throw forbidden(f.locked);
   if (f.app) return;
-  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace and change nothing in it; changes are for people who write it`);
-  if (f.caller.role !== 'author') throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you and nothing else; other changes are for people who write its workspace`);
+  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s space and change nothing in it; changes are for people who write it`);
+  if (f.caller.role !== 'author') throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you and nothing else; other changes are for people who write its space`);
 }
 
 /**
@@ -231,14 +231,14 @@ export function requireWorker(f: Found, members: Members): void {
   if (f.locked) throw forbidden(f.locked);
   if (f.app || f.caller.role === 'author') return;
   if (worksBy(f.kind.definition, f.item, f.caller, members)) return;
-  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
-  throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
+  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s space; claiming it and writing its runs are for its space's authors and the roles its next moves name`);
+  throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its space's authors and the roles its next moves name`);
 }
 
 /** Throws 403 when the caller reads the item only as its owner's manager (VAN-3108) or through a bundle (VAN-3049): they change nothing in it, a watch included. */
 export function requireNotManaged(f: Pick<Found, 'item' | 'managed' | 'bundled'>): void {
-  if (f.bundled) throw forbidden(`you read ${f.item.key} through a bundle, which changes nothing in it; only its workspace's writers change it`);
-  if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager, which changes nothing in it; only its owner and their workspace's writers change it`);
+  if (f.bundled) throw forbidden(`you read ${f.item.key} through a bundle, which changes nothing in it; only its space's writers change it`);
+  if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager, which changes nothing in it; only its owner and their space's writers change it`);
 }
 
 /** Whether the caller reads the item as its owner's manager: a goal in a direct report's personal workspace (VAN-3108). */

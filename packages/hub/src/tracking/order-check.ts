@@ -57,6 +57,7 @@ import { standsOf, type Stand } from './order-stands.ts';
 import { standingFor } from './standing-run.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { programAhead, type ProgramFacts } from '../program/facts.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
 /** How many item events one pass reads. */
@@ -348,6 +349,18 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   return { log: news, parts, speaks, start, restart, nudge, askTwice, move, tries, done: false };
 }
 
+/** What a program holds once an order closes: its next goal, and each open item no stream reaches; or that it holds nothing. */
+export function aheadLines(a: Pick<ProgramFacts, 'goal' | 'stray'>): string[] {
+  const out: string[] = [];
+  if (a.goal) out.push(`${named(a.goal)} is the roadmap's next item.`);
+  if (a.stray.total) {
+    const more = a.stray.total - a.stray.rows.length;
+    out.push(`${a.stray.total === 1 ? 'One open item sits' : `${a.stray.total} open items sit`} off the roadmap, where no initiative reaches: ${a.stray.rows.map(named).join(', ')}${more > 0 ? `, and ${more} more` : ''}. Sort each under an initiative, close it, or name it as your person's to do.`);
+  }
+  if (!out.length) out.push('The roadmap holds no open goal, and no open work sits off it.');
+  return out;
+}
+
 /** Works one order out again and acts on it. */
 async function carry(ctx: AppContext, orgId: string, orderId: string, all: readonly PassEvent[], ranOut?: ReadonlySet<string>): Promise<void> {
   const order = await stateById(ctx.db, orderId);
@@ -362,6 +375,8 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut);
   if (c.none) return;
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
+  // An order that closes says what its program holds next, so the turn it wakes answers from the hub, never from its own goals.
+  const parts = c.done && c.speaks && owner && order.scope ? { ...c.parts, next: [...c.parts.next, ...aheadLines(await programAhead(ctx, owner, order.scope))] } : c.parts;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT } : undefined;
   const seat = seatOf(order);
   // A start delegates the goal as the order's person: to the template it runs on, or to their own agents for a worker on their machine.
@@ -386,12 +401,12 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], `${named(c.askTwice)} stopped ${c.tries} times. Try it again, or let it go?`, name);
     // A pass logs what it did: a line for each act, and none when it only found the order as it was.
     const acted = c.speaks || c.start.length + c.restart.length + c.nudge.length > 0 || Object.keys(labels).length > 0;
-    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts: c.parts, ...(c.speaks ? {} : { quiet: true as const }), ...(c.start.length + c.restart.length ? { started: [...c.start, ...c.restart].map((g) => g.id) } : {}) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
+    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts, ...(c.speaks ? {} : { quiet: true as const }), ...(c.start.length + c.restart.length ? { started: [...c.start, ...c.restart].map((g) => g.id) } : {}) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
     if (c.log.length && c.speaks) s = await wakeSession(ctx, tx, s, name);
     if (c.done) await finish(tx, orgId, s, kind.definition, name);
     for (const n of c.nudge) await nudge(tx, orgId, s, n.goal, n.position);
   });
-  if (c.log.length && c.speaks) await wakeSprout(ctx, order, c.parts);
+  if (c.log.length && c.speaks) await wakeSprout(ctx, order, parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks: c.speaks, done: c.done });
 }
 

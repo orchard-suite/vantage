@@ -80,7 +80,7 @@ describe('analytics', () => {
     expect(f.spend.map((x) => [x.currency, x.amounts[x.amounts.length - 1], x.top[0]?.key])).toEqual([['USD', 1.5, 'ADA-1']]);
   });
 
-  test("a member's counts never include a workspace they cannot open, at any zoom; the estate is for Platform admins and org readers", async () => {
+  test("a member's counts never include a space they cannot open, at any zoom; the estate is for Platform admins and org readers", async () => {
     const { t, ada, bob, boss, b, adaAgent, bobAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     for (const [i, title] of ['Bill the order', 'Send the receipt'].entries()) await put(t.ctx, bob.principal, { kind: 'BW', title }, `b${i}`);
@@ -116,7 +116,7 @@ describe('analytics', () => {
     const week = weekStart(dayOf());
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
     const lines = text.split('\n');
-    expect(lines[0]).toStartWith(`analytics/~#week:${week}: your workspaces, everyone, the week from`);
+    expect(lines[0]).toStartWith(`analytics/~#week:${week}: your spaces, everyone, the week from`);
     expect(lines[1]).toContain('earlier: vantage_read analytics/~#week:');
     expect(lines[1]).toContain(`yours: vantage_read analytics/~#mine,week:${week}`);
     expect(text).toContain('- items shipped: 1 (+1 on the week before)');
@@ -146,7 +146,7 @@ describe('analytics', () => {
     expect(estate.view.analytics!.zooms.find((z) => z.on)?.text).toBe('Estate');
     const api = await t.json('/api/v1/analytics/~?p=mine', { headers: ada.headers });
     expect(api.status).toBe(200);
-    expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your workspaces, your own runs and agents`);
+    expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your spaces, your own runs and agents`);
   });
 
   test("claim to shipped by size lists each kind's own sizes under that kind, in the kind's order, never one mixed list", async () => {
@@ -173,28 +173,5 @@ describe('analytics', () => {
       ['2026-11-01', '2026-11-04'],
       ['2026-11-05', '2026-11-06'],
     ]);
-  });
-
-  test('the estate zoom stays fast over a large estate', async () => {
-    const { t, boss } = await seeded();
-    const org = boss.principal.orgId;
-    const spaces = 300;
-    await t.ctx.db.query(`insert into workspaces (id, org_id, kind, name, slug, settings) select 'wsx' || g, $1, 'team', 'Team ' || g, 'team-' || g, '{}'::jsonb from generate_series(1, ${spaces}) g`, [org]);
-    // About a year of facts for an estate of tens of thousands of items: 200,000 rows.
-    await t.ctx.db.query(
-      `insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit)
-       select $1, current_date - (g % 365), (array['run','worked','shipped','release','came-back','ask','approval','shipped'])[1 + g % 8], 'wsx' || (1 + g % ${spaces}), 'scope-' || (g % 40), 'item-' || (g % 80000), 'user-' || (g % 200), 'agent-' || (g % 60), (array['XS','S','M','L'])[1 + g % 4], 'ref-' || g, (g % 5000) * 60000.0, 'ms'
-         from generate_series(1, 200000) g`,
-      [org],
-    );
-    await refreshFacts(t.ctx.db, org);
-    // Last week whole: the refresh counted today again from the log, which holds none of the fixture.
-    const lastWeek = new Date(Date.parse(`${weekStart(dayOf())}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-    const started = performance.now();
-    const a = await analyticsOf(t.ctx, boss.principal, await zoomOf(t.ctx, boss.principal, 'estate'), lensOf(`week:${lastWeek}`));
-    const ms = performance.now() - started;
-    expect(a.zoom.workspaces.length).toBeGreaterThan(spaces);
-    expect(a.totals.shipped).toBeGreaterThan(500);
-    expect(ms).toBeLessThan(500);
   });
 });

@@ -98,7 +98,7 @@ export function mayGo(actor: { readonly userId: string; readonly inSession: bool
   if (holds(into, was)) return;
   if (from.area_of && from.owner_user_id === actor.userId && actor.inSession) return;
   if (from.area_of) throw forbidden(`${what} sits in ${from.slug}, a restricted area: only its person takes things out of it, in their own session, never a background run`);
-  throw badRequest(`${what} sits in ${from.slug}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a workspace at its level or higher (VAN-2015). Move it to a ${was} workspace, or have the owner lower its level first`);
+  throw badRequest(`${what} sits in ${from.slug}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a space at its level or higher (VAN-2015). Move it to a ${was} space, or have the owner lower its level first`);
 }
 
 /** The refusal for sharing an area or handing it over: it opens only to its person. */

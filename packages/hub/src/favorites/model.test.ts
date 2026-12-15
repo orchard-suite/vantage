@@ -18,7 +18,7 @@ describe('the Favorites list', () => {
     expect(slugs(state([{ workspace: 'ops', at: 2 }, { workspace: 'acme', at: 0 }], ['web', 'shop']))).toEqual(['acme', 'web', 'ops', 'shop']);
   });
 
-  test('a workspace both pinned and the person\'s own shows once, where its pin puts it, and cannot be removed', () => {
+  test('a space both pinned and the person\'s own shows once, where its pin puts it, and cannot be removed', () => {
     const list = favoriteList(state([{ workspace: 'acme', at: 0 }], ['web', 'acme']), open);
     expect(list).toEqual([
       { slug: 'acme', pinned: true, removable: false },
@@ -26,7 +26,7 @@ describe('the Favorites list', () => {
     ]);
   });
 
-  test('only workspaces the person may open count, so a pin they cannot open is not there', () => {
+  test('only spaces the person may open count, so a pin they cannot open is not there', () => {
     expect(slugs(state([{ workspace: 'secret', at: 0 }], ['web', 'gone']))).toEqual(['web']);
   });
 
@@ -36,7 +36,7 @@ describe('the Favorites list', () => {
     expect(favoriteList(state([{ workspace: 'acme', at: 0 }], [], true), open)[0]).toEqual({ slug: 'acme', pinned: true, removable: true });
   });
 
-  test('the setting refuses a workspace pinned twice, and hides nothing by default', () => {
+  test('the setting refuses a space pinned twice, and hides nothing by default', () => {
     expect(FavoritesSettingSchema.safeParse({ pinned: [{ workspace: 'acme' }, { workspace: 'acme', at: 2 }] }).success).toBe(false);
     expect(FavoritesSettingSchema.parse({})).toEqual({ pinned: [], hideable: false });
   });

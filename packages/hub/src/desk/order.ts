@@ -25,11 +25,15 @@ export function standOf(r: Pick<DeskRow, 'form' | 'agent' | 'class'>): 0 | 1 | 2
   return 2;
 }
 
+/** 0 for an ask in the Approve lane, which leads every other (VAN-5024): a person keeps approvals at zero. */
+const approveFirst = (r: Pick<DeskRow, 'lane'>): 0 | 1 => (r.lane === 'approve' ? 0 : 1);
+
 /**
- * The order of the asks, on Today and inside each Inbox lane: where each
- * stands in the work, then the row that moves the most work, then the
- * nearest milestone, then the one that has waited longest.
+ * The order of the asks, on Today and inside each Inbox lane: every
+ * approval first, then where each stands in the work, then the row that
+ * moves the most work, then the nearest milestone, then the one that has
+ * waited longest. Inside one lane the first step is the same for every row.
  */
 export function byWeight(a: DeskRow, b: DeskRow): number {
-  return standOf(a) - standOf(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
+  return approveFirst(a) - approveFirst(b) || standOf(a) - standOf(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
 }

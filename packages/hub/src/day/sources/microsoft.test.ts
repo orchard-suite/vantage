@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { DayWindow, ProductAnswer, ProductCall } from '../activity.ts';
-import { calls, durationMs, forgetMeetings, mailIn, mailOut, meetings, transcriptOf } from './microsoft.ts';
+import { calendar, calls, durationMs, forgetMeetings, joinOf, transcriptOf } from './microsoft.ts';
+import { forgetFolders, mailIn, mailOut, outsideOf, pairReplies } from './microsoft-mail.ts';
 
 const W: DayWindow = { day: '2026-12-11', start: new Date('2026-12-11T06:00:00Z'), end: new Date('2026-12-12T06:00:00Z') };
 const NOW = Date.parse('2026-12-11T21:40:00Z');
@@ -18,16 +19,21 @@ function recorded(answers: Record<string, unknown>): { call: ProductCall; asked:
   return { call, asked };
 }
 
-beforeEach(forgetMeetings);
+beforeEach(() => {
+  forgetMeetings();
+  forgetFolders();
+});
+
+const NO_MARKS = { folders: new Map(), domains: new Set<string>() };
 
 describe('the Microsoft 365 source', () => {
-  test('mail in and sent read the day from the inbox and the sent folder, following a next page', async () => {
+  test('with no folders known, mail in reads the inbox and sent reads the sent folder, following a next page', async () => {
     const { call, asked } = recorded({
       '/v1.0/me/mailFolders/inbox/messages': { value: [{ id: 'm1', subject: 'Ember launch notes', from: { emailAddress: { name: 'Ada', address: 'ada@example.com' } }, receivedDateTime: '2026-12-11T14:02:00Z', webLink: 'https://outlook.example.com/m1' }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/page2?$skip=1' },
       '/v1.0/me/mailFolders/inbox/messages/page2': { value: [{ id: 'm2', from: { emailAddress: { address: 'alerts@example.com' } }, receivedDateTime: '2026-12-11T14:05:00Z' }] },
       '/v1.0/me/mailFolders/sentitems/messages': { value: [{ id: 's1', subject: 'Re: Globex terms', toRecipients: [{ emailAddress: { name: 'Bob' } }, { emailAddress: { name: 'Cy' } }], sentDateTime: '2026-12-11T15:00:00Z' }] },
     });
-    const ins = await mailIn(call, W);
+    const ins = await mailIn(call, W, NO_MARKS);
     expect(ins.map((m) => [m.id, m.title, m.who[0], m.href])).toEqual([
       ['mail:m1', 'Ember launch notes', 'Ada', 'https://outlook.example.com/m1'],
       ['mail:m2', '(no subject)', 'alerts@example.com', undefined],
@@ -38,23 +44,81 @@ describe('the Microsoft 365 source', () => {
     expect(out).toEqual([{ id: 'sent:s1', kind: 'mail-out', at: '2026-12-11T15:00:00.000Z', title: 'Re: Globex terms', who: ['Bob', 'Cy'], people: 2 }]);
   });
 
-  test('a meeting says where its transcript is, and a ready one costs no call the next time', async () => {
+  test('mail in reads the whole mailbox and marks where each went, who sent it, and what the person did with it', async () => {
+    const mail = (id: string, from: string, folder: string, extra: object = {}): object => ({ id, subject: id, from: { emailAddress: { name: from.split('@')[0], address: from } }, receivedDateTime: '2026-12-11T14:00:00Z', parentFolderId: folder, ...extra });
+    const { call } = recorded({
+      '/v1.0/me/messages': {
+        value: [
+          mail('boss', 'sam@example.com', 'f-in', { importance: 'high', singleValueExtendedProperties: [{ id: 'Integer 0x1081', value: '102' }] }),
+          mail('vendor', 'hal@globex.example', 'f-bin', { inferenceClassification: 'other' }),
+          mail('kept', 'ada@sub.example.com', 'f-arc', { singleValueExtendedProperties: [{ id: 'Integer 0x1081', value: '104' }] }),
+          mail('ruled', 'alerts@example.com', 'f-own'),
+          mail('draft', 'user@example.com', 'f-drafts'),
+        ],
+      },
+      '/v1.0/me/mailFolders/f-own': { displayName: 'Alerts' },
+    });
+    const folders = new Map([['f-in', 'inbox'], ['f-bin', 'deleteditems'], ['f-arc', 'archive'], ['f-drafts', 'drafts']] as const);
+    const got = await mailIn(call, W, { folders, domains: new Set(['example.com']), manager: 'sam@example.com' });
+    expect(got.map(({ id, outside, manager, important, other, answered, moved, folder }) => ({ id, outside, manager, important, other, answered, moved, folder }))).toEqual([
+      { id: 'mail:boss', outside: undefined, manager: true, important: true, other: undefined, answered: 'replied', moved: undefined, folder: undefined },
+      { id: 'mail:vendor', outside: true, manager: undefined, important: undefined, other: true, answered: undefined, moved: 'deleted', folder: undefined },
+      { id: 'mail:kept', outside: undefined, manager: undefined, important: undefined, other: undefined, answered: 'forwarded', moved: 'archived', folder: undefined },
+      { id: 'mail:ruled', outside: undefined, manager: undefined, important: undefined, other: undefined, answered: undefined, moved: 'filed', folder: 'Alerts' },
+    ]);
+  });
+
+  test("an address with no domain is inside, and the organization's subdomains are its own", () => {
+    const own = new Set(['example.com']);
+    expect([outsideOf('/o=exchangelabs/cn=recipients/cn=ada', own), outsideOf('ada@mail.example.com', own), outsideOf('hal@globex.example', own), outsideOf('hal@globex.example', new Set())]).toEqual([false, false, true, false]);
+  });
+
+  test('a sent mail answers the newest mail of its conversation that came before it, and that mail names its answer', () => {
+    const came = [
+      { id: 'mail:a', kind: 'mail-in' as const, at: '2026-12-11T14:00:00Z', title: 'Terms', who: [], thread: 't1' },
+      { id: 'mail:b', kind: 'mail-in' as const, at: '2026-12-11T14:30:00Z', title: 'Re: Terms', who: [], thread: 't1' },
+      { id: 'mail:c', kind: 'mail-in' as const, at: '2026-12-11T16:00:00Z', title: 'Re: Terms', who: [], thread: 't1' },
+    ];
+    const sent = [{ id: 'sent:s', kind: 'mail-out' as const, at: '2026-12-11T15:00:00Z', title: 'Re: Terms', who: [], thread: 't1' }];
+    const got = pairReplies(came, sent);
+    expect(got.sent).toEqual([{ id: 'sent:s', kind: 'mail-out', at: '2026-12-11T15:00:00Z', title: 'Re: Terms', who: [], replyTo: 'mail:b' }]);
+    expect(got.came.map((c) => [c.id, c.answer, c.answered, 'thread' in c])).toEqual([
+      ['mail:a', undefined, undefined, false],
+      ['mail:b', 'sent:s', 'replied', false],
+      ['mail:c', undefined, undefined, false],
+    ]);
+  });
+
+  test('a meeting says the app it is joined on, from its online meeting or a link in its place or its words', () => {
+    expect(joinOf({ id: 'a', isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: JOIN } })).toEqual({ joins: 'teams', join: JOIN });
+    expect(joinOf({ id: 'b', location: { displayName: 'https://globex.zoom.us/j/812' } })).toEqual({ joins: 'zoom', join: 'https://globex.zoom.us/j/812' });
+    expect(joinOf({ id: 'c', bodyPreview: 'Join at https://meet.google.com/abc-defg-hij today' })).toEqual({ joins: 'meet', join: 'https://meet.google.com/abc-defg-hij' });
+    expect(joinOf({ id: 'd', onlineMeetingUrl: 'https://rooms.example.com/42' })).toEqual({ joins: 'link', join: 'https://rooms.example.com/42' });
+    expect(joinOf({ id: 'e', location: { displayName: 'Room 4' } })).toBeUndefined();
+  });
+
+  test('the calendar tells a meeting from an entry, says how each shows the time, and a ready transcript costs no call the next time', async () => {
     const events = {
       value: [
-        { id: 'e1', subject: 'Ember design review', start: { dateTime: '2026-12-11T19:00:00.0000000' }, end: { dateTime: '2026-12-11T20:00:00.0000000' }, isOnlineMeeting: true, onlineMeeting: { joinUrl: JOIN }, organizer: { emailAddress: { name: 'Dee' } }, attendees: [{ emailAddress: { name: 'Eve' } }, { emailAddress: { name: 'Dee' } }], responseStatus: { response: 'accepted' } },
+        { id: 'e1', subject: 'Ember design review', start: { dateTime: '2026-12-11T19:00:00.0000000' }, end: { dateTime: '2026-12-11T20:00:00.0000000' }, showAs: 'busy', isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: JOIN }, organizer: { emailAddress: { name: 'Dee' } }, attendees: [{ emailAddress: { name: 'Eve' } }, { emailAddress: { name: 'Dee' } }], responseStatus: { response: 'accepted' }, webLink: 'https://outlook.example.com/e1' },
         { id: 'e2', subject: 'Declined sync', start: { dateTime: '2026-12-11T16:00:00' }, end: { dateTime: '2026-12-11T16:30:00' }, responseStatus: { response: 'declined' } },
-        { id: 'e3', subject: 'Focus', start: { dateTime: '2026-12-11T00:00:00' }, end: { dateTime: '2026-12-12T00:00:00' }, isAllDay: true },
-        { id: 'e4', subject: 'Comet standup', start: { dateTime: '2026-12-11T15:30:00' }, end: { dateTime: '2026-12-11T15:45:00' }, webLink: 'https://outlook.example.com/e4' },
+        { id: 'e3', subject: 'Holiday', start: { dateTime: '2026-12-11T00:00:00' }, end: { dateTime: '2026-12-12T00:00:00' }, isAllDay: true, showAs: 'free' },
+        { id: 'e4', subject: 'Sick time', start: { dateTime: '2026-12-11T13:00:00' }, end: { dateTime: '2026-12-11T21:00:00' }, showAs: 'oof', organizer: { emailAddress: { name: 'Payroll', address: 'payroll@example.com' } }, attendees: [{ emailAddress: { name: 'Sam', address: 'user@example.com' } }] },
+        { id: 'e5', subject: 'Vendor review', start: { dateTime: '2026-12-11T17:00:00' }, end: { dateTime: '2026-12-11T18:00:00' }, showAs: 'tentative', location: { displayName: 'https://globex.zoom.us/j/812' }, attendees: [{ emailAddress: { name: 'Hal', address: 'hal@globex.example' } }] },
+        { id: 'e6', subject: 'FYI invite', start: { dateTime: '2026-12-11T18:00:00' }, end: { dateTime: '2026-12-11T18:30:00' }, showAs: 'free', attendees: [{ emailAddress: { name: 'Hal', address: 'hal@globex.example' } }] },
       ],
     };
     const { call, asked } = recorded({ '/v1.0/me/calendarView': events, '/v1.0/me/onlineMeetings': { value: [{ id: 'om1' }] }, '/v1.0/me/onlineMeetings/om1/transcripts': { value: [{ id: 't1', createdDateTime: '2026-12-11T20:03:00Z' }] } });
-    const got = await meetings(call, W, NOW);
-    expect(got.map((m) => [m.title, m.at, m.end, m.transcript, m.transcriptRef, m.who, m.href])).toEqual([
-      ['Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'ready', 'om1/t1', ['Dee', 'Eve'], JOIN],
-      ['Comet standup', '2026-12-11T15:30:00.000Z', '2026-12-11T15:45:00.000Z', undefined, undefined, ['someone'], 'https://outlook.example.com/e4'],
+    const got = await calendar(call, W, NOW, 'user@example.com');
+    expect(got.map((m) => [m.kind, m.title, m.at, m.end, m.show, m.joins, m.transcript, m.who, m.href, m.allDay])).toEqual([
+      ['meeting', 'Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'busy', 'teams', 'ready', ['Dee', 'Eve'], 'https://outlook.example.com/e1', undefined],
+      ['entry', 'Holiday', '2026-12-11T06:00:00.000Z', '2026-12-12T06:00:00.000Z', 'free', undefined, undefined, [], undefined, true],
+      ['entry', 'Sick time', '2026-12-11T13:00:00.000Z', '2026-12-11T21:00:00.000Z', 'oof', undefined, undefined, ['Payroll'], undefined, undefined],
+      ['meeting', 'Vendor review', '2026-12-11T17:00:00.000Z', '2026-12-11T18:00:00.000Z', 'tentative', 'zoom', undefined, ['someone', 'Hal'], undefined, undefined],
     ]);
+    expect(got[0]!.join).toBe(JOIN);
     const before = asked.length;
-    await meetings(call, W, NOW);
+    await calendar(call, W, NOW, 'user@example.com');
     expect(asked.slice(before).map((a) => a.path)).toEqual(['/v1.0/me/calendarView']);
   });
 
