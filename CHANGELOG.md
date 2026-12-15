@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.100.0](https://github.com/orchard-suite/vantage/compare/v6.99.3...v6.100.0) (2026-12-15)
+
+### Features
+
+* **vantage:** an area says what it holds ([2254f36](https://github.com/orchard-suite/vantage/commit/2254f3698c5abc0103d834ec7d1d5dd5dc290b85))
+
 ## [6.99.3](https://github.com/orchard-suite/vantage/compare/v6.99.2...v6.99.3) (2026-12-15)
 
 ### Bug Fixes
