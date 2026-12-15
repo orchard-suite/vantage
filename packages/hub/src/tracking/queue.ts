@@ -6,7 +6,7 @@
  * What to read first climbs (VAN-3026): past the card and the state's
  * page, the roadmap items above it, their decisions, and its standard.
  */
-import { WAKE_HELD } from './wake.ts';
+import { WAKE_HELD } from './wake-hold.ts';
 import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';

@@ -71,25 +71,26 @@ keep_sent() {
   { cat "$home/sent" 2>/dev/null; printf '%s %s\n' "$1" "$s_now"; } | awk -v old="$((s_now - 259200))" '$2 >= old' > "$home/sent.$$" && mv "$home/sent.$$" "$home/sent"
 }
 
-# Resumes a wake's session: 0 when it went, 1 when it failed and the next beat tries again, 2 when this machine cannot.
+# Resumes a wake's session: 0 when it went, 1 when it failed and the next beat tries again, 2 when this machine lacks its app, 3 when it names no session. Why it failed is in $home/why.
 resume() {
   r_app="$1" r_target="$2" r_dir="$3" r_words="$4"
-  [ "$r_target" != - ] || return 2
+  : > "$home/why"
+  [ "$r_target" != - ] || return 3
   case "$r_app" in
     t3)
       r_t3="$(program t3)" || return 2
-      "$r_t3" thread send "$r_target" "$r_words" </dev/null >/dev/null 2>&1 &
+      "$r_t3" thread send "$r_target" "$r_words" </dev/null >/dev/null 2>"$home/why" &
       r_pid=$!
       (sleep 60 && kill "$r_pid" 2>/dev/null) </dev/null >/dev/null 2>&1 &
       r_watch=$!
       wait "$r_pid"
       r_rc=$?
       kill "$r_watch" 2>/dev/null
-      [ "$r_rc" -eq 0 ] || return 1
+      [ "$r_rc" -eq 0 ] || { [ -s "$home/why" ] || echo "t3 thread send exited $r_rc" > "$home/why"; return 1; }
       ;;
     claude)
       r_claude="$(program claude)" || return 2
-      # A resumed turn may run long: it runs on alone.
+      # A resumed turn may run long: it runs on alone, and the hub hears its turn start.
       (
         [ -d "$r_dir" ] && cd "$r_dir"
         nohup "$r_claude" --resume "$r_target" --print "$r_words" </dev/null >/dev/null 2>&1 &
@@ -98,6 +99,13 @@ resume() {
     *) return 2 ;;
   esac
   return 0
+}
+
+# Tells a hub what became of a wake: landed, failed, no-session, or app-gone, and why.
+report() {
+  p_why="$(tail -n 1 "$home/why" 2>/dev/null | cut -c1-300)"
+  printf 'header = "authorization: Bearer %s"\n' "$2" | curl -sS -f -m 10 -K - -X POST -H 'content-type: application/json' \
+    --data "{\"id\":\"$(vantage_json "$3")\",\"outcome\":\"$4\"${p_why:+,\"reason\":\"$(vantage_json "$p_why")\"}}" "$1/api/v1/listeners/wakes" >/dev/null 2>&1 || true
 }
 
 # One beat to every hub; prints the seconds to the next one, and keeps what it resumed in $home/resumed.
@@ -124,9 +132,10 @@ beat() {
       sent "$id" && continue
       resume "$app" "$target" "$dir" "$(printf '%b' "$words")"
       case $? in
-        0) keep_sent "$id" && printf '%s\n' "$item" >> "$home/resumed" && log "resumed the $app session that waited on $item" ;;
-        2) keep_sent "$id" && log "$item woke a $app session this machine cannot resume" ;;
-        *) log "resuming the session that waited on $item failed; trying again on the next beat" ;;
+        0) keep_sent "$id" && printf '%s\n' "$item" >> "$home/resumed" && log "resumed the $app session that waited on $item" && report "$b_url" "$b_bearer" "$id" landed ;;
+        2) keep_sent "$id" && log "$item woke a $app session this machine cannot resume" && report "$b_url" "$b_bearer" "$id" app-gone ;;
+        3) keep_sent "$id" && log "the wake on $item names no session to resume" && report "$b_url" "$b_bearer" "$id" no-session ;;
+        *) log "resuming the session that waited on $item failed; trying again on the next beat" && report "$b_url" "$b_bearer" "$id" failed ;;
       esac
     done
   done < "$home/hubs.list"

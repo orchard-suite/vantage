@@ -51,6 +51,7 @@ import { hubAsksOf } from './questions.ts';
 import { stoppedQuestion } from './hub-questions.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
+import { folds, noteWake } from './wake-outcome.ts';
 import { fromOf, MACHINE, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
@@ -468,7 +469,13 @@ async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (x: Item
   if (!run?.agent_id || !run.user_id) return s;
   const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
   const session = run.seat?.session ?? runId;
+  if (await folds(tx, { orgId: s.orgId, itemId: s.id, run: runId })) {
+    ctx.log.info('order.wake-folded', { order: s.key, run: runId });
+    return s;
+  }
   ctx.log.info('order.woke', { order: s.key, run: runId, standing: !!standing, machine: run.seat?.machine, app: run.seat?.app });
-  return append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: runId, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: standing ? `${s.key}: its news woke the conversation that stands for its program` : `${s.key}: its news woke the session that wrote it`, named: name });
+  const woke = await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: runId, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: standing ? `${s.key}: its news woke the conversation that stands for its program` : `${s.key}: its news woke the session that wrote it`, named: name });
+  await noteWake(tx, { orgId: s.orgId, itemId: s.id, key: s.key, run: runId, userId: run.user_id, seat: run.seat ?? undefined, until });
+  return woke;
 }
 

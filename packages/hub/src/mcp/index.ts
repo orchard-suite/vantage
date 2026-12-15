@@ -141,7 +141,7 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
       const named = p.run ?? p.session ?? `${CONNECTION_RUN}${randomUUID()}`;
       const key = runKeyOf(c.req.raw);
       if (key) await registerRunKey(ctx, { ...p, run: named }, key);
-      // The machine's listener key rides on the same connection (ORC-1027): the hub ties it to this person, and it opens the listener's beat alone.
+      // The machine's listener key rides on the same connection (ORC-1027): the hub ties it to this person, and it opens the listener's routes alone.
       const listener = listenerKeyOf(c.req.raw);
       if (listener && (await registerListenerKey(ctx.db, p, listener))) ctx.log.info('listener.key', { userId: p.userId, agentId: p.agent?.id });
       return sessionNamed(res, named);

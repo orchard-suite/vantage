@@ -24,7 +24,8 @@ import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
-import { sameSession, wakeHolds } from './wake.ts';
+import { sameSession } from './wake.ts';
+import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';

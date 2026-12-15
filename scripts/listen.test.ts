@@ -38,24 +38,31 @@ function machine(version = '6.60.0') {
   return { home, config, calls, plugin, ensure: () => run(join(plugin, 'scripts', 'listen.sh'), 'ensure'), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
 }
 
-/** A hub that answers a beat spoken with KEY by `answer`, and keeps each beat's body. */
+/** A hub that answers a beat spoken with KEY by `answer`, and keeps each beat's body and each wake's reported outcome. */
 function hub(answer: string) {
   const beats: unknown[] = [];
+  const outcomes: unknown[] = [];
   const server = Bun.serve({
     port: 0,
     async fetch(req) {
-      if (new URL(req.url).pathname !== '/api/v1/listeners/beat' || req.headers.get('authorization') !== `Bearer vlk_${KEY}`) return new Response('no', { status: 401 });
+      const path = new URL(req.url).pathname;
+      if (req.headers.get('authorization') !== `Bearer vlk_${KEY}`) return new Response('no', { status: 401 });
+      if (path === '/api/v1/listeners/wakes') {
+        outcomes.push(await req.json());
+        return Response.json({ kept: true });
+      }
+      if (path !== '/api/v1/listeners/beat') return new Response('no', { status: 404 });
       beats.push(await req.json());
       return new Response(answer);
     },
   });
-  return { url: `http://localhost:${server.port}`, beats, stop: () => server.stop(true) };
+  return { url: `http://localhost:${server.port}`, beats, outcomes, stop: () => server.stop(true) };
 }
 
 describe('the listener', () => {
-  test('resumes each wake once in its app, with the words the hub wrote, and passes over what this machine cannot resume', async () => {
+  test('resumes each wake once in its app, with the words the hub wrote, passes over what this machine cannot resume, and tells the hub how each ended', async () => {
     const m = machine();
-    const h = hub(['on 15', 'wake\tSW-1:run-a:t1\tt3\tthread-1\t/work/shop\tSW-1\tFirst line\\nsecond\\tline, a slash \\\\c', 'wake\tSW-2:run-b:t2\tclaude\tsession-2\t-\tSW-2\tGo on.', 'wake\tSW-3:run-c:t3\tcursor\t-\t-\tSW-3\tGo on.', ''].join('\n'));
+    const h = hub(['on 15', 'wake\tSW-1:run-a:t1\tt3\tthread-1\t/work/shop\tSW-1\tFirst line\\nsecond\\tline, a slash \\\\c', 'wake\tSW-2:run-b:t2\tclaude\tsession-2\t-\tSW-2\tGo on.', 'wake\tSW-3:run-c:t3\tcursor\tsession-3\t-\tSW-3\tGo on.', 'wake\tSW-4:run-d:t4\tt3\t-\t-\tSW-4\tGo on.', ''].join('\n'));
     try {
       // The key the headers helper made for this hub.
       const kept = join(m.config, 'vantage', 'listener', 'hubs', 'hub');
@@ -66,6 +73,12 @@ describe('the listener', () => {
       expect(h.beats).toEqual([{ machine: 'laptop-1', apps: ['t3', 'claude'] }]);
       const sent = Bun.spawnSync(['sh', '-c', `cat "${m.calls}"/t3.*`]).stdout.toString();
       expect(sent).toBe('thread\nsend\nthread-1\nFirst line\nsecond\tline, a slash \\c\n');
+      expect(h.outcomes).toEqual([
+        { id: 'SW-1:run-a:t1', outcome: 'landed' },
+        { id: 'SW-2:run-b:t2', outcome: 'landed' },
+        { id: 'SW-3:run-c:t3', outcome: 'app-gone' },
+        { id: 'SW-4:run-d:t4', outcome: 'no-session' },
+      ]);
       // A wake resumed, or one this machine cannot resume, is never tried again.
       expect(await m.once()).toMatchObject({ code: 0, out: 'nothing to resume\n' });
     } finally {

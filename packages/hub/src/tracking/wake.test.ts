@@ -11,7 +11,8 @@ import { history } from './read.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
-import { beat } from './liveness.ts';
+import { beat, setTurn } from './liveness.ts';
+import { wakesThing } from './wakes-text.ts';
 import { listenerBeat, wakePass } from './wake.ts';
 import { registerListenerKey } from './listener.ts';
 import { hubPolicy, saveHubSettings, settingsOf } from '../hub-settings.ts';
@@ -197,6 +198,32 @@ describe('a listener on a person machine', () => {
     expect(String((await beatAs(as)).body['raw'])).toStartWith('on 15\nwake\t');
     await saveHubSettings(w.t.ctx, p.orgId, { ...settingsOf(await hubPolicy(w.t.ctx, p.orgId)), listeners: { on: false } });
     expect((await beatAs(w.ada.headers)).body).toMatchObject({ raw: 'off 300\n' });
+  });
+
+  test('the hub keeps how each wake ended: no listener when made, picked by a beat, landed by the listener, and a turn on its thread, which a late report never undoes', async () => {
+    const w = await seeded();
+    const p = w.ada.principal;
+    await w.approved();
+    const outcome = async () => (await w.t.ctx.db.query<{ id: string; outcome: string | null; reason: string | null }>('select id, outcome, reason from wake_outcomes'))[0]!;
+    expect(await outcome()).toMatchObject({ outcome: 'no-listener', reason: 'laptop-1 has no listener' });
+    expect((await wakesThing(w.t.ctx, p)).text).toContain('- ADA-1 on laptop-1, t3, ');
+    const key = 'k'.repeat(64);
+    await registerListenerKey(w.t.ctx.db, p, key);
+    const as = { authorization: `Bearer ${LISTENER_KEY_BEARER}${key}` };
+    await w.t.json('/api/v1/listeners/beat', { method: 'POST', headers: { ...as, accept: 'text/plain' }, body: JSON.stringify({ machine: 'laptop-1', apps: ['t3'] }) });
+    const { id } = await outcome();
+    expect(await outcome()).toMatchObject({ outcome: null });
+    const report = (o: string) => w.t.json('/api/v1/listeners/wakes', { method: 'POST', headers: as, body: JSON.stringify({ id, outcome: o }) });
+    expect((await report('landed')).body).toEqual({ kept: true });
+    // The conversation resumed in a new process on the same thread starts its turn.
+    const again = w.run(w.one, 'run-a2');
+    await beat(w.t.ctx, again, undefined, { ...SEAT, session: 'session-1b' });
+    await setTurn(w.t.ctx, again, 'run-a2', 'agent');
+    await report('failed');
+    expect(await outcome()).toMatchObject({ outcome: 'turn' });
+    const read = (await wakesThing(w.t.ctx, p)).text;
+    expect(read).toContain('1 of 1 started a turn (100%)');
+    expect(read).toContain('## Failed or never landed\n\nNone.');
   });
 
   test('while its machine sleeps, the item waits for that session; once it wakes, it has a hold to resume it', async () => {
