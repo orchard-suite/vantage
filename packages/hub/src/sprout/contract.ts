@@ -407,16 +407,15 @@ export interface SproutTemplate {
 }
 
 /** Where a new chat runs: a machine of its person's, or the shared host with a template they hold; an empty host runs in the hub. */
-export interface SproutPlace {
-  readonly host: string;
-  readonly template?: string;
-}
+export type SproutPlace = { readonly host: string; readonly template?: string };
 
 /** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs in the hub, as the assistant every person has. */
 export interface SproutHosts {
   readonly hosts: readonly SproutHost[];
   /** The templates the person holds, where the hub runs the shared host. */
   readonly templates?: readonly SproutTemplate[];
+  /** Why no template is listed, when the catalog did not answer. */
+  readonly says?: string;
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */

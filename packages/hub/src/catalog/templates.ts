@@ -36,9 +36,9 @@ const EntitySchema = z
     key: z.string().min(1),
     title: z.string().nullish(),
     fields: z
-      .object({ version: z.number().nullish(), owner: text, discipline: text, model: text, offered: text, tested: text })
+      .object({ version: z.number().nullish(), owner: text, discipline: text, model: text, offered: text, tested: text, runs: text })
       .loose()
-      .default({ version: null, owner: null, discipline: null, model: null, offered: null, tested: null }),
+      .default({ version: null, owner: null, discipline: null, model: null, offered: null, tested: null, runs: null }),
   })
   .loose();
 const ListSchema = z.object({ entities: z.array(EntitySchema).default([]) }).loose();
@@ -70,9 +70,12 @@ export interface Offer {
 
 type Entity = z.infer<typeof EntitySchema>;
 
+/** A template whose tools the hub's own agent calls, with no agent of its own. */
+const LIVE = 'live';
+
 /** Every template the catalog lists. */
 async function listed_(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>): Promise<Entity[]> {
-  return ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
+  return ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested,runs&limit=${ROWS}`)).entities;
 }
 
 /** The templates of these the catalog lets the person see: one held for vetting is seen by its vetting audience alone (ORY-2005). */
@@ -96,15 +99,17 @@ export interface Usables {
 /**
  * Every template the person may start a conversation on (ORC-0077 point
  * 10): any the catalog lets them see, on any item. A conversation runs as
- * its person, so it needs no agent of the template's here. Undefined when
- * the hub reads no catalog.
+ * its person, so it needs no agent of the template's here. A live template
+ * is left out: its tools are called by the hub's own agent, and it has no
+ * agent of its own to run a conversation. Undefined when the hub reads no
+ * catalog.
  */
 export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Usables | undefined> {
   const setting = catalogAsk(ctx.config);
   if (!setting) return undefined;
   const started = Date.now();
   try {
-    const templates = (await seenBy(ctx, p, setting, await listed_(ctx, p, setting))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
+    const templates = (await seenBy(ctx, p, setting, (await listed_(ctx, p, setting)).filter((e) => e.fields.runs !== LIVE))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
     ctx.log.info('catalog.templates.usable', { usable: templates.length, ms: Date.now() - started });
     return { templates };
   } catch (err) {
