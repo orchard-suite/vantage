@@ -168,6 +168,14 @@ for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
 still runs there, and what its person may still spend. Each turn there
 counts against its person's model allowance.
 
+A sandbox is throwaway (ORC-0077 point 9). When a conversation there goes
+quiet, Graft packs its work folder, with the agent's own session in it, and
+keeps it in the hub (`PUT /api/v1/sprout/shared/<conversation>/files`, one
+zstd tar of at most 2 GiB, in place of the last). The next message's
+sandbox unpacks it (`GET` on the same path, 404 when none was kept) before
+the session resumes. The pack goes when the conversation goes. Only the
+runtime's own agent or an admin keeps or reads it.
+
 ## Not in contract 1
 
 These are the hub's today for conversations it runs itself, and no host

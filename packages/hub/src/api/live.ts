@@ -14,9 +14,11 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { checkTool } from '../live/check.ts';
 import { requireRoom } from '../roles.ts';
+import { HttpError } from '../http.ts';
 import { liveBack } from '../live/session.ts';
 import { seatBack } from '../sprout/seats.ts';
 import { sharedBack } from '../sprout/hosts.ts';
+import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
 
 export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -48,6 +50,16 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/sprout/shared/{id}', summary: "One conversation on the shared host as the runtime reads it back before it opens a sandbox for it (ORC-0077): its person, whether it still runs there, and what its person may still spend on the model. Only the runtime's own agent or an admin reads one", tag: 'jobs' });
   app.get('/sprout/shared/:id', async (c) => c.json(await sharedBack(ctx, principal(c), c.req.param('id'))));
+
+  reg.add({ method: 'put', path: '/sprout/shared/{id}/files', summary: "Keep a quiet conversation's files on the shared host (ORC-0077 point 9): its sandbox's work folder as one zstd tar, in place of what was kept before. Only the runtime's own agent or an admin keeps them", tag: 'jobs', responses: { '200': 'kept, with its size', '413': 'too large' } });
+  app.put('/sprout/shared/:id/files', async (c) => c.json({ bytes: await keepFiles(ctx, principal(c), c.req.param('id'), c.req.raw.body, Number(c.req.header('content-length') ?? '0')) }));
+
+  reg.add({ method: 'get', path: '/sprout/shared/{id}/files', summary: "A conversation's kept files, as the runtime unpacks them into its new sandbox; 404 when none were kept", tag: 'jobs', responses: { '200': 'the zstd tar', '404': 'none kept' } });
+  app.get('/sprout/shared/:id/files', async (c) => {
+    const kept = await keptFiles(ctx, principal(c), c.req.param('id'));
+    if (!kept) throw new HttpError(404, 'no files kept');
+    return new Response(kept.body, { headers: { 'content-type': 'application/zstd', 'content-length': String(kept.size) } });
+  });
 
   return app;
 }
