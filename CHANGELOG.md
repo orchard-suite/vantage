@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.58.0](https://github.com/orchard-suite/vantage/compare/v6.57.0...v6.58.0) (2026-12-15)
+
+### Features
+
+* **vantage:** build hub data from counts alone ([98f2ea8](https://github.com/orchard-suite/vantage/commit/98f2ea8303b39898cf45f1815e2de9953d63db65))
+
+### Bug Fixes
+
+* **vantage:** keep one scenario test, on names ([018fe6d](https://github.com/orchard-suite/vantage/commit/018fe6d456577a4e6e6dbf39d287f027dbc742d0))
+
 ## [6.57.0](https://github.com/orchard-suite/vantage/compare/v6.56.1...v6.57.0) (2026-12-15)
 
 ### Features
