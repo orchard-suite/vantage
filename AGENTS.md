@@ -28,15 +28,13 @@ same pass.
   `bun run test --all` runs every file; GitHub does on every push. `bun
   run check` runs the typecheck beside the tests, and takes the same
   arguments. The files are split across processes (`scripts/test.ts`),
-  balanced by what each cost on the last run, and every run on the
-  machine, from any checkout, shares one pool of test processes
-  (`scripts/test-slots.ts`, in `~/.cache/vantage/test-slots`), so two runs
-  at once take turns instead of doubling the load. Files run at the same
+  balanced by what each cost on the last run. Runs from several
+  checkouts at once share the machine as any programs do, with no line
+  between them. Files run at the same
   time, so a test file never shares a fixed port, path, or database with
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
   stay in one process. `bun run test <files>` runs a few files as one
-  process that takes a slot from the same pool. Run tests only through it:
-  a bare `bun test` takes no slot.
+  process.
 - The layout engine is the product. A change to `packages/layout` is verified
   by rendering `examples/*/*.vantage.yaml` to PNG and looking at the pictures,
   not only by the metrics. `bun packages/cli/src/main.ts render <file>
