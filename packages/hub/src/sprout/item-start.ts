@@ -10,7 +10,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { isWorkspaceOwner } from '../authz.ts';
+import { overrides } from '../roles.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { usableTemplates } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
@@ -87,24 +87,22 @@ const hrefOf = async (ctx: AppContext, f: Found): Promise<string> => `/w/${encod
 /** How many of the reader's conversations about an item its page lists. */
 const RUNS_SHOWN = 5;
 
-/** The reader's own conversations about the item, newest first; for an admin of its space, every person's run of it too (ORC-0077 point 12). */
-async function runsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemRun[]> {
-  const space = await maybe<{ owner_user_id: string | null }>(ctx.db, 'select owner_user_id from workspaces where id = $1', [f.item.workspaceId]);
-  const admin = !p.viewAs && space !== undefined && isWorkspaceOwner(p, space);
+/** The reader's own conversations about the item, newest first; for an admin of its space, every person's run of it too (ORC-0077 point 12). One statement: the page reads it beside everything else. */
+async function runsOf(ctx: AppContext, p: Principal, f: Found): Promise<ItemRun[]> {
   return ctx.db.query<ItemRun>(
-    `select c.id, c.title, c.state from sprout_conversations c
-      where c.org_id = $1
-        and (c.user_id = $2 or ($4 and c.host is not null and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.text = $5)))
-        and exists (select 1 from sprout_events a where a.conversation_id = c.id and a.body->>'kind' = 'about' and a.body->'about'->>'href' = $3)
+    `select c.id, c.title, c.state from workspaces w join sprout_conversations c on c.org_id = $1
+      where w.id = $3
+        and (c.user_id = $2 or ($5 and (w.owner_user_id = $2 or $6) and c.host is not null and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.text = $7)))
+        and exists (select 1 from sprout_events a where a.conversation_id = c.id and a.body->>'kind' = 'about' and a.body->'about'->>'href' = '/w/' || w.slug || '/work/' || $4)
       order by c.created_at desc limit ${RUNS_SHOWN}`,
-    [p.orgId, p.userId, href, admin, RUN_STARTED],
+    [p.orgId, p.userId, f.item.workspaceId, encodeURIComponent(f.item.key), !p.viewAs, overrides(p), RUN_STARTED],
   );
 }
 
 /** What Start offers the reader on the item's page, with their conversations about it; none when they may neither start it nor have one. */
 export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer | undefined> {
   if (p.module) return undefined;
-  const runs = await runsOf(ctx, p, f, await hrefOf(ctx, f));
+  const runs = await runsOf(ctx, p, f);
   if (barred(p, f)) return runs.length ? { picks: [], runs } : undefined;
   return { ...(await picksFor(ctx, p, f)), ...(runs.length ? { runs } : {}) };
 }
