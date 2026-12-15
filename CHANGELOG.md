@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.115.0](https://github.com/orchard-suite/vantage/compare/v6.114.1...v6.115.0) (2026-12-15)
+
+### Features
+
+* **vantage:** pick a stopped run back up ([b22c5be](https://github.com/orchard-suite/vantage/commit/b22c5be680dea2076cc7286bc8cb0bc1395c3b69))
+
 ## [6.114.1](https://github.com/orchard-suite/vantage/compare/v6.114.0...v6.114.1) (2026-12-15)
 
 ### Bug Fixes
