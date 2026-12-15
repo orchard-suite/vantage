@@ -222,6 +222,9 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon milestones kind', yaml: 'title: Beacon milestones\nkind: { prefix: BCNM, name: Beacon milestones, base: milestone }\nviews: []\n' });
   const beta = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCNM', title: 'Desk beta', labels: { date: new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10) } })) as { key: string };
   for (const [waiter, on] of [[7, 24], [9, 24], [10, 7], [11, 25]] as const) await call(t, ada.headers, 'POST', `/items/${keys[waiter]}/links`, { rel: 'waits-on', target: keys[on] });
+  // A step of an item that asks Ada a question: the act it needs lives on its parent, and two items wait on it.
+  const step = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title: 'Retry the warm build for the queue read', parent: keys[24], owner: ada.email, body: 'The build now starts from a warm copy of main, so a retry takes minutes. Open the failed run on its parent and press **Retry**; only the person who asked may retry it. Once it runs, the parent can be proven.' })) as { key: string };
+  for (const waiter of [keys[24]!, keys[3]!, keys[4]!]) await call(t, ada.headers, 'POST', `/items/${waiter}/links`, { rel: 'waits-on', target: step.key });
   for (const k of [keys[9], keys[10]]) await call(t, ada.headers, 'POST', `/items/${k}/links`, { rel: 'toward', target: beta.key });
   // An agent asked Ada and let go of the item: the Desk reads it as stopped, with its last note.
   const drafted = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Draft a reply to the newest message in the inbox', owner: ada.email, labels: { size: 'S', horizon: 'next' } })) as { key: string };

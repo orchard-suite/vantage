@@ -21,8 +21,12 @@ import type { Alignment } from '../tracking/align.ts';
 import type { PathView } from './item-path.ts';
 import type { RunSheet } from './item-run.ts';
 
+import type { ParentTurn } from './item-parent.ts';
+
 export interface ItemPageModel {
   readonly card: Card;
+  /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
+  readonly parent?: ParentTurn | undefined;
   /** Every step to its done, across programs, beside its forecast (VAN-3182). */
   readonly path?: PathView | undefined;
   readonly body: string;

@@ -302,7 +302,7 @@ export function StartMenu({ api, start, from = dock }: { readonly api: string; r
       ) : null}
       {others.length || (!start.default && (start.picks.length || start.says)) ? (
         <details className="item-more item-hand item-start">
-          <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start'}</summary>
+          <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start an agent'}</summary>
           <div className="menu" role="menu">
             {start.says ? <p className="item-quiet">{start.says}</p> : null}
             {others.map((x) => (

@@ -30,6 +30,8 @@ export interface PartRow {
   readonly stateText: string;
   readonly class: ItemState['class'];
   readonly owner: string | null;
+  /** The first person working on it, when someone is. */
+  readonly holder?: string;
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The open part with the latest 85% date: the one its parent finishes with. */
   readonly setsDate?: true;
@@ -52,8 +54,8 @@ export interface LinkGroup {
 
 export interface Related {
   readonly workspace: string;
-  /** From the top down to the item's own parent; the reader sees each one. */
-  readonly chain: readonly { readonly key: string; readonly title: string; readonly url: string; readonly workspace: string }[];
+  /** From the top down to the item's own parent, each with the state it stands in; the reader sees each one. */
+  readonly chain: readonly { readonly key: string; readonly title: string; readonly url: string; readonly workspace: string; readonly state: NonNullable<LinkTarget['state']> }[];
   readonly parts: readonly PartRow[];
   /** Every part the reader may see, past the page. */
   readonly partsTotal: number;
@@ -109,9 +111,10 @@ interface ItemRow {
   readonly definition: KindDef;
   readonly owner_kind: 'user' | 'team' | null;
   readonly owner_id: string | null;
+  readonly holders: readonly string[];
 }
 
-const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id`;
+const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders`;
 const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
 
 /** An item's state in its kind's words, with its class. */
@@ -138,7 +141,7 @@ async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<
   for (const u of up) {
     const r = seen.get(u.id);
     if (!r) break;
-    chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace });
+    chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace, state: stateWords(r) });
   }
   return chain.reverse();
 }
@@ -225,9 +228,10 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const partRows = partsRead.filter((r) => r.seen);
   const sealedRows = partsRead.filter((r) => !r.seen);
   const fc = await forecastOf(ctx.db, item.orgId);
-  const owners = await ownerLabels(ctx.dbRead, partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
+  const owners = await ownerLabels(ctx.dbRead, [...partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)), ...partRows.flatMap((r) => r.holders.map((id) => ({ kind: 'user' as const, id })))]);
   const rows: PartRow[] = partRows.map((r) => {
     const x = fc.items[r.id];
+    const holder = r.holders.map((id) => owners.get(`user:${id}`)).find(Boolean);
     return {
       key: r.key,
       title: r.title,
@@ -236,6 +240,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
       stateText: stateOf(r.definition, r.state)?.text ?? r.state,
       class: r.class,
       owner: r.owner_kind && r.owner_id ? (owners.get(ownerKey({ kind: r.owner_kind, id: r.owner_id })) ?? 'a person') : null,
+      ...(holder ? { holder } : {}),
       ...(x ? { forecast: { p50: x.p50, p85: x.p85 } } : {}),
     };
   });

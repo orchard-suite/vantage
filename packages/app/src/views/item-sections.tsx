@@ -18,8 +18,9 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { ActButton } from './item-runs.tsx';
 import { Time } from '../kit/time.tsx';
+import { Nobody, PersonLine, Ring } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
-import { whoName } from '../lib/people.ts';
+import { NoBody } from './item-write-body.tsx';
 
 type Of<K extends keyof ItemModel> = NonNullable<ItemModel[K]>;
 
@@ -207,7 +208,7 @@ function InsightActsView({ a }: { readonly a: InsightActs }) {
 }
 
 /** What the work is, or what an insight found. */
-export function Body({ b }: { readonly b: Of<'body'> }) {
+export function Body({ b, item }: { readonly b: Of<'body'>; readonly item?: string | undefined }) {
   if (b.kind === 'insight')
     return (
       <section className="work-body rec-body ins-card" aria-label="What it found">
@@ -216,10 +217,12 @@ export function Body({ b }: { readonly b: Of<'body'> }) {
         {b.rest ? <Html html={b.rest.html} /> : null}
       </section>
     );
+  // With nothing written, the section is one quiet line, not a heading over empty space.
+  if (!b.prose) return <NoBody item={item} />;
   return (
     <section className="work-body rec-body" aria-label="The work">
       <h2>What the work is</h2>
-      {b.prose ? <Html html={b.prose.html} /> : <p className="none">No description yet.</p>}
+      <Html html={b.prose.html} />
     </section>
   );
 }
@@ -313,7 +316,7 @@ function AddPart({ parent, placeholder }: { readonly parent: string; readonly pl
 }
 
 /** Its parts: a bar of done of total, a row per part, and for a person who writes it, a field to add one. */
-export function Parts({ k, p, author }: { readonly k: string; readonly p: Of<'parts'>; readonly author: boolean }) {
+export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of<'parts'>; readonly author: boolean; readonly me?: string | undefined }) {
   const add = p.add ? <AddPart parent={k} placeholder={p.add} /> : null;
   // With no parts yet, adding one is a quiet line, not a section.
   if (!p.total && !p.hidden && !p.sealed.length)
@@ -341,16 +344,19 @@ export function Parts({ k, p, author }: { readonly k: string; readonly p: Of<'pa
         <ul className="item-parts">
           {p.rows.map((x) => (
             <li key={x.key} className={x.cls}>
-              <span className="dot" aria-hidden="true" />
+              <Ring cls={x.cls} />
               <a className="k" href={x.url}>
                 {x.key}
               </a>
               <span className="t">{x.title}</span>
-              <span className="m">{x.state}</span>
-              <span className="m">{whoName(toWho(x.owner))}</span>
-              <span className={x.setsDate ? 'm sets' : 'm'} {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
-                {x.when}
-                {x.setsDate ? ' · sets the date' : ''}
+              <span className="m st">{x.state}</span>
+              {/* Who is doing it, when someone is; else who answers for it. */}
+              <span className="m who" title={x.holder ? 'Working on it' : 'Owner'}>
+                {x.holder ?? x.owner ? <PersonLine who={toWho((x.holder ?? x.owner)!)} me={me} /> : <Nobody />}
+              </span>
+              <span className={x.setsDate ? 'm when sets' : 'm when'} {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
+                {x.when ?? ''}
+                {x.setsDate && x.when ? ', sets the date' : ''}
               </span>
               {x.away ? <span className="pill">{x.away}</span> : null}
               {author ? <ActButton url={`/api/v1/items/${encodeURIComponent(x.key)}/links`} body={{ rel: 'part-of', target: k, remove: true }} label="Detach" title={`Detach ${x.key} from ${k}`} /> : null}
@@ -375,7 +381,15 @@ export function Parts({ k, p, author }: { readonly k: string; readonly p: Of<'pa
         </ul>
       ) : null}
       {p.hidden ? <p className="none">{p.hidden} more you may not see.</p> : null}
-      {add}
+      {add ? (
+        <details className="item-quiet ic-add">
+          <summary>
+            <Icon name="plus" size={14} />
+            Add a part
+          </summary>
+          {add}
+        </details>
+      ) : null}
     </section>
   );
 }
@@ -396,8 +410,8 @@ export function Stamp({ k, s }: { readonly k: string; readonly s: Of<'stamp'> })
   });
   return (
     <details className="item-quiet" id="stamp">
-      <summary>
-        <Icon name="layers" size={14} />
+      <summary className="btn">
+        <Icon name="copy" size={14} />
         Start one like this
       </summary>
       <form className="work-stamp" onSubmit={submit}>
@@ -555,44 +569,6 @@ export function Steps({ s }: { readonly s: Of<'steps'> }) {
         </div>
       </div>
       {s.hidden ? <p className="none">{s.hidden} more you may not see.</p> : null}
-    </section>
-  );
-}
-
-/** Its links, each relation in both directions. */
-/** Its links by kind, under the fold that names them. */
-export function Links({ l }: { readonly l: Of<'links'> }) {
-  return (
-    <section className="item-sec" aria-label="Links">
-      {l.groups.length ? (
-        <div className="item-links">
-          {l.groups.map((g) => (
-            <div key={g.label}>
-              <h3>{g.label}</h3>
-              <ul>
-                {g.targets.map((t, i) => (
-                  <li key={i}>
-                    {t.url ? (
-                      <a href={t.url} {...(t.title ? { title: t.title } : {})}>
-                        {t.text}
-                      </a>
-                    ) : (
-                      t.text
-                    )}
-                    {t.title ? (
-                      <>
-                        {' '}
-                        <span className="t">{t.title}</span>
-                      </>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {l.hidden ? <p className="none">{l.hidden} more you may not see.</p> : null}
     </section>
   );
 }

@@ -1,37 +1,39 @@
 /**
- * The page of one tracked item (VAN-5017), as item-model.ts lays it out,
- * in one column: what it is part of, its title, the track of its kind's
- * states with the one it stands in, a band with the reader's moves as
- * buttons, its facts on one line, then when it should be done, what it
- * waits on and frees, its Done when, and what the work is. Its activity,
- * with the agent's runs, its other links, and the rest of its record sit
- * in folds at the foot. The page offers only the moves the gate opens to the reader,
- * and every button calls the same verbs the API and the agents call; a
- * peek of the Work tab draws the same view.
+ * The page of one tracked item (VAN-5017), as item-model.ts lays it out.
+ * Its head names what it is part of, the parent first with its state and
+ * what it waits on the reader to do, then its title. The move panel says
+ * where it stands and whose move it is, in a sentence, with every move the
+ * gate opens to the reader as a button and the track of its kind's states;
+ * beside it, what the move needs from elsewhere: a parent whose move is
+ * the reader's, and the open work it waits on. Under them the work sits in
+ * a column (its live run, what the work is, Done when, parts, files, and
+ * its activity, open) beside a rail of its facts, when it should be done,
+ * and its links. Every button calls the same verbs the API and the agents
+ * call; a peek of the Work tab draws the same view.
  */
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { FeedbackOpener } from './feedback-form.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { ItemModel, MoveModel, Prop, TrackStep } from '../../../hub/src/web/item-model.ts';
+import type { ItemModel, MoveModel, TrackStep } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { SproutStart } from '../frame/sprout-start.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
-import { ActButton, Delegation, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
+import { KeyChip } from '../kit/marks.tsx';
 import { RunSheet } from './item-run.tsx';
-import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
-import { GoalSection } from './item-goal.tsx';
-import { HoldersFact, OwnerFact } from './item-assign.tsx';
-import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
-import { Timeline } from './item-timeline.tsx';
-import { CHAIN, Chain, Forecast, PartOf, Path } from './item-lead.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { ActButton, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
+import { Alignment, Body, Criteria, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
+import { GoalSection } from './item-goal.tsx';
+import { SnoozeMenu } from './snooze-menu.tsx';
+import { Timeline } from './item-timeline.tsx';
+import { ParentLine } from './item-lead.tsx';
+import { Rail } from './item-rail.tsx';
 
-/** A move that asks for a note opens its form under the band; Cancel folds it away. */
+/** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -56,38 +58,35 @@ function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveMod
   );
 }
 
-/** The kind's road to done across the head: what it passed, where it stands, what is ahead. */
+/** The kind's road to done: what it passed, where it stands, what is ahead, each step named under its mark. */
 function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
-  const now = steps.findIndex((s) => s.at === 'now');
   return (
-    <div className="it-trackbox">
-      <ol className="it-track" aria-label="Where it stands">
-        {steps.map((s) => (
-          <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
-            <i aria-hidden="true" />
-            <span>{s.text}</span>
-          </li>
-        ))}
-      </ol>
-      {/* A narrow screen has no room for every name: it names the one it stands in, under the dots. */}
-      <p className="it-track-now" aria-hidden="true">
-        <b>{steps[now]?.text}</b> {`${now + 1} of ${steps.length}`}
-      </p>
-    </div>
+    <ol className="ic-track" aria-label="Where it stands">
+      {steps.map((s) => (
+        <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
+          <i aria-hidden="true" />
+          <span>{s.text}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-/** Who is on it, in one short line; nothing when nobody is, since the buttons say what is left. */
-/** Hold it, or watch it to hear about it without holding it. */
-function MoreMenu({ m }: { readonly m: ItemModel }) {
+/** Hold it, watch it to hear about it without holding it, or move it out of its track (drop it, park it). */
+function MoreMenu({ m, aside, press }: { readonly m: ItemModel; readonly aside: readonly MoveModel[]; readonly press: (o: MoveModel) => void }) {
   const w = useWrite();
   const act = (path: 'hold' | 'release', body: unknown) => () => void w.run('POST', `${m.api}/${path}`, body);
   return (
-    <details className="item-more">
-      <summary className="btn sm" aria-label="More acts">
+    <details className="item-more ic-menu">
+      <summary className="btn" aria-label="More acts">
         <Icon name="more" size={15} />
       </summary>
       <div className="menu" role="menu">
+        {aside.map((o) => (
+          <button key={o.to} role="menuitem" type="button" title={o.label} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); press(o); }}>
+            {o.button}
+          </button>
+        ))}
         {m.author ? (
           <button role="menuitem" type="button" onClick={act(m.held ? 'release' : 'hold', { person: 'me' })}>
             {m.held ? 'Stop working on it' : "I'm working on it"}
@@ -102,9 +101,46 @@ function MoreMenu({ m }: { readonly m: ItemModel }) {
   );
 }
 
+/** The parent's ask, when its move is the reader's: what it waits on them to do, its question in its asker's words, and the way there. */
+function ParentAsk({ up }: { readonly up: NonNullable<ItemModel['partOf']>['parent'] }) {
+  return (
+    <div className="ic-ask-up">
+      <blockquote className="ic-q">{up.question ?? `${up.key}, ${up.title}`}</blockquote>
+      <a className="btn primary" href={up.url}>
+        {up.asks === 'answer its question' ? `Answer on ${up.key}` : `Open ${up.key}`}
+        <Icon name="right" size={14} />
+      </a>
+    </div>
+  );
+}
+
+type PartRow = NonNullable<ItemModel['parts']>['rows'][number];
+
+/** The reader's own open part of a parent that is not theirs to move: their move is there, and the way there. */
+function MyPart({ x }: { readonly x: PartRow }) {
+  const when = x.when ? `${x.when.replace(/^By /, 'due ')}` : '';
+  return (
+    <div className="ic-ask-up">
+      <p className="ic-q">
+        Your part{' '}
+        <a className="ic-says-up" href={x.url}>
+          {x.key}
+        </a>{' '}
+        {x.title}
+        {x.setsDate ? ` sets the date${when ? `, ${when}` : ''}.` : when ? `, ${when}.` : '.'}
+      </p>
+      <a className="btn primary" href={x.url}>
+        {`Open ${x.key}`}
+        <Icon name="right" size={14} />
+      </a>
+    </div>
+  );
+}
+
 /**
- * The band under the track: whose move it is, and every move open to the
- * reader as a button. The first move on along the track is the primary one;
+ * The move panel: where it stands and whose move it is, in a sentence,
+ * every move open to the reader as a button, and the track. The first move
+ * on is the primary one, unless the move needs the reader elsewhere first;
  * a move back or aside is quiet. One that needs no note goes at once.
  */
 function Band({ m }: { readonly m: ItemModel }) {
@@ -116,9 +152,11 @@ function Band({ m }: { readonly m: ItemModel }) {
   // A move an approval card offers is made on the card alone (VAN-0014 point 11).
   const carded = m.agents?.runs?.decides ?? [];
   const shown = (asking ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
+  // When its parent waits on the reader, that is the move: the parent's ask leads, and this item's own moves follow, quiet.
+  const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
-  const leadSprout = !asking && !!m.sprout?.lead;
-  const lead = asking || leadSprout ? undefined : shown.find((o) => o.way === 'on');
+  const leadSprout = !asking && !up && !!m.sprout?.lead;
+  const lead = asking || leadSprout || up ? undefined : shown.find((o) => o.way === 'on');
   const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
@@ -126,335 +164,181 @@ function Band({ m }: { readonly m: ItemModel }) {
     setOpen(null);
     void w.run('POST', `${m.api}/move`, { to: o.to });
   };
+  // A parent whose move is someone else's may still hold the reader's own open part: the reader's move is there.
+  const mine = !m.state.yours && !asking && !up ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
+  const yours = m.state.yours || asking || !!up || !!mine;
+  // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
+  const whose = asking ? 'Waits on your answer' : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
+  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
+  const quiet = !yours && !lead && !leadSprout;
+  // When the move is on another item, this item's own state and tools follow it on one line.
+  const away = !!up || !!mine;
+  const tools = (
+    <div className="ic-tools">
+      {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+      <PinMenu what={{ kind: 'item', ref: m.key }} />
+      <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
+    </div>
+  );
   return (
-    <section className={m.state.yours ? 'it-band yours' : 'it-band'} aria-label="Your move">
-      <p className="it-who">
-        <span className="it-state">
-          {m.track ? null : <Ring cls={m.cls} />}
-          {m.state.says}
-        </span>
-        {m.state.yours && !asking ? <b>Your move.</b> : null}
-        {m.state.ask && !asking && !carded.length ? <span>{m.state.ask}</span> : null}
-      </p>
-      <div className="it-moves">
-        {leadSprout ? step : null}
-        {shown.map((o) => (
-          <button key={o.to} type="button" className={o === lead ? 'btn primary' : o.way === 'on' ? 'btn' : 'btn ghost'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
-            {o.button}
-          </button>
-        ))}
-        {m.sendBack && !carded.length ? (
-          <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
-            Send back
-          </button>
+    <section className={quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'} aria-label="Your move">
+      <div className={yours ? 'ic-now yours' : 'ic-now'}>
+        {m.track ? <Track steps={m.track} /> : null}
+        {/* Whose move it is; the card's own tools (put it off for later, and the rest) sit in its corner, or beside this item's line when the move is elsewhere. */}
+        <div className="ic-top">
+          <p className="ic-whose">{whose}</p>
+          {away ? null : tools}
+        </div>
+        {mine ? null : (
+        <p className="ic-says">
+          {up ? (
+            <>
+              Its parent{' '}
+              <a className="ic-says-up" href={up.url}>
+                {up.key}
+              </a>{' '}
+              <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.
+            </>
+          ) : (
+            m.state.says
+          )}
+        </p>
+        )}
+        {up ? <ParentAsk up={up} /> : null}
+        {mine ? <MyPart x={mine} /> : null}
+        {away ? (
+          <div className="ic-also">
+            <p>
+              <b>This item.</b> {m.state.says}
+            </p>
+            {tools}
+          </div>
+        ) : m.state.ask && !asking && !carded.length ? (
+          <p className="ic-ask">{m.state.ask}</p>
         ) : null}
-        {leadSprout ? null : step}
-        {m.stops ? (
-          <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
-            <Icon name="close" size={14} />
-          </ActButton>
-        ) : null}
-        <StartMenu api={m.api} start={m.start} />
-        <HandMenu api={m.api} hand={m.hand} />
-        {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
-        <PinMenu what={{ kind: 'item', ref: m.key }} />
-        <MoreMenu m={m} />
+        <div className="it-moves">
+          {leadSprout ? step : null}
+          {shown.filter((o) => o.way !== 'aside').map((o) => (
+            <button key={o.to} type="button" className={o === lead ? 'btn primary' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+              {o.button}
+            </button>
+          ))}
+          {m.sendBack && !carded.length ? (
+            <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
+              Send back
+            </button>
+          ) : null}
+          {leadSprout ? null : step}
+          {m.stops ? (
+            <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
+              <Icon name="close" size={14} />
+            </ActButton>
+          ) : null}
+          <StartMenu api={m.api} start={m.start} />
+          <HandMenu api={m.api} hand={m.hand} />
+          {m.chart ? (
+            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
+              <Icon name="layers" size={14} />
+            </ActButton>
+          ) : null}
+          {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
+        </div>
+        {m.charting ? <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p> : null}
+        {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
+        {open === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
+        <WriteError text={w.error} />
       </div>
-      {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
-      {open === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
-      <WriteError text={w.error} />
     </section>
   );
 }
 
-/** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
-function Days({ m }: { readonly m: ItemModel }) {
-  const w = useWrite();
-  const [open, setOpen] = useState(false);
-  const d = m.days;
-  const words = [d.start ? `Starts ${d.start}` : '', d.due ? `Due ${d.due}` : ''].filter(Boolean).join(', ');
-  if (!d.edit) return words ? <span>{words}</span> : null;
-  const submit = (e: FormEvent<HTMLFormElement>): void => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const day = (name: string): string | null => String(f.get(name) ?? '') || null;
-    void w.run('PUT', '/api/v1/items', { item: m.key, labels: { start: day('start'), due: day('due') } }).then((ok) => ok && setOpen(false));
-  };
+/** A section of the work column, with its heading and count. */
+function Sec({ id, title, n, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly children: ReactNode }) {
   return (
-    <>
-      <button type="button" className="it-fact-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="clock" size={13} />
-        {words || 'Set dates'}
-      </button>
-      {open ? (
-        <form className="work-move it-note it-days" onSubmit={submit}>
-          <label>
-            Starts <input className="field" type="date" name="start" defaultValue={d.start ?? ''} />
-          </label>
-          <label>
-            Due <input className="field" type="date" name="due" defaultValue={d.due ?? ''} />
-          </label>
-          <button className="btn sm primary" disabled={w.busy}>
-            Save dates
-          </button>
-          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </button>
-          <WriteError text={w.error} />
-        </form>
-      ) : null}
-    </>
-  );
-}
-
-/** Its facts on one quiet line: who owns it, how big, when, and when it is likely done. */
-function Facts({ m }: { readonly m: ItemModel }) {
-  // A forecast is a guess that cannot hold while the item waits on an answer or on work not started (VAN-3147).
-  const held = m.agents?.runs?.question ? 'Waits on your answer' : m.waits ? 'Waits on other work' : null;
-  return (
-    <div className="it-facts" aria-label="Its facts">
-      <OwnerFact m={m} />
-      <HoldersFact m={m} />
-      {m.size ? (
-        <span>
-          Size <b>{m.size}</b>
-        </span>
-      ) : null}
-      {m.horizon ? (
-        <span>
-          When <b>{m.horizon}</b>
-        </span>
-      ) : null}
-      {held ? <span className="it-held">{held}</span> : null}
-      {m.snooze?.until ? (
-        <span>
-          {m.snooze.auto ? `Snoozed until ${m.snooze.until}, the day its first part starts` : `Snoozed until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
-        </span>
-      ) : null}
-      <Days m={m} />
-    </div>
-  );
-}
-
-function PropValue({ p }: { readonly p: Prop }) {
-  const v = p.value;
-  switch (v.kind) {
-    case 'people':
-      return (
-        <>
-          {v.who.map((w) => (
-            <PersonLine key={w} who={toWho(w)} />
-          ))}
-          {v.also?.map((a) => (
-            <span key={a} className="role">
-              {a}
-            </span>
-          ))}
-        </>
-      );
-    case 'nobody':
-      return <Nobody />;
-    case 'agent':
-      return (
-        <span className="who-line">
-          <AgentFace label={v.who} size="sm" />
-          <span>{v.words}</span>
-        </span>
-      );
-    case 'faces':
-      return (
-        <span className="cs-faces">
-          {v.who.map((w) => (
-            <PersonFace key={w} who={toWho(w)} size="sm" />
-          ))}
-        </span>
-      );
-    case 'state':
-      return (
-        <>
-          <Ring cls={v.cls} />
-          <b>{v.text}</b>
-          <span className="since">since {v.since}</span>
-        </>
-      );
-    case 'parent':
-      return (
-        <>
-          <KeyChip k={v.ref.key} href={v.ref.url} />
-          <a href={v.ref.url}>{v.ref.title}</a>
-        </>
-      );
-    case 'text':
-      return (
-        <>
-          {v.text}
-          {v.bad ? (
-            <>
-              {' '}
-              <span className="pill bad">{v.bad}</span>
-            </>
-          ) : null}
-        </>
-      );
-    case 'keyed':
-      return <span dangerouslySetInnerHTML={{ __html: v.html }} />;
-    case 'code':
-      return (
-        <>
-          {v.before ? `${v.before} ` : ''}
-          <code>{v.text}</code>
-        </>
-      );
-    case 'link':
-      return (
-        <a className="link" href={v.href}>
-          {v.text}
-        </a>
-      );
-  }
-}
-
-function Group({ id, title, rows, open }: { readonly id: string; readonly title: string; readonly rows: readonly Prop[]; readonly open: boolean }) {
-  if (!rows.length) return null;
-  return (
-    <details className="cs-group" open={open}>
-      <summary>
-        <Icon name="chevron" size={12} />
-        <b id={id}>{title}</b>
-        <span>{rows.length}</span>
-      </summary>
-      <dl className="rec-props">
-        {rows.map((r, i) => (
-          <Fragment key={i}>
-            <dt>{r.label}</dt>
-            <dd>
-              <PropValue p={r} />
-            </dd>
-          </Fragment>
-        ))}
-      </dl>
-    </details>
-  );
-}
-
-/** A fold at the foot: its title and count, opened to read. */
-function Fold({ id, title, n, open, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly open?: boolean; readonly children: ReactNode }) {
-  return (
-    <details className="it-fold" id={id} data-sprout-panel={title} open={open}>
-      <summary>
-        <Icon name="chevron" size={12} />
-        <b>{title}</b>
+    <section className="ic-sec" id={id} data-sprout-panel={title} aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>
+        {title}
         {n ? <span>{n}</span> : null}
-      </summary>
-      <div className="it-fold-body">{children}</div>
-    </details>
-  );
-}
-
-/** Everything else it has on record, folded: its people, its plan, where it comes from, and who it is delegated to. */
-function Details({ m }: { readonly m: ItemModel }) {
-  const s = m.side;
-  return (
-    <div className="cs-props">
-      <Group id="g-who" title="People" rows={s.who} open />
-      <Group id="g-plan" title="Plan" rows={s.plan} open />
-      <Group id="g-src" title="Where it comes from" rows={s.whence} open />
-      {s.delegation ? <Delegation d={s.delegation} me={m.me} /> : null}
-    </div>
+      </h2>
+      {children}
+    </section>
   );
 }
 
 /** A forecast cannot hold while the item waits on an answer or on work not started (VAN-3147). */
-const held = (m: ItemModel): boolean => !!m.agents?.runs?.question || !!m.waits;
+const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? 'It waits on your answer' : m.waits ? 'It waits on other work' : null);
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
-  // What waits on the reader leads the page, above the item: a run's question (VAN-3147), or a run that ended needing them.
-  // What it waits on and frees lead the page; the fold keeps the rest of its links.
-  const rest = m.links ? m.links.groups.filter((g) => !CHAIN.has(g.label)) : [];
-  const links = rest.reduce((n, g) => n + g.targets.length, 0);
+  const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} /> : null;
+  // A parent with nothing written leads with its parts; the line that asks for words follows them.
+  const bodyLast = !!m.parts && m.body?.kind !== 'insight' && !m.body?.prose;
   return (
     <div className="case item-case">
-      {m.partOf ? <PartOf p={m.partOf} /> : null}
-      <YourMove item={m} />
-      <PageHeader
-        tile={{ form: 'item', ring: m.cls }}
-        title={m.title}
-        large
-        sub={[
-          <KeyChip key="k" k={m.key} {...(m.href ? { href: m.href } : {})} />,
-          m.kind,
-          m.flow ? <a href={m.flow.href}>{m.flow.text}</a> : null,
-          m.plan ? <a href={m.plan}>Open in plan</a> : null,
-          m.source ? (
-            <>
+      <header className="ic-head">
+        {m.partOf ? <ParentLine p={m.partOf} /> : null}
+        <h1 className="ic-title">{m.title}</h1>
+        <p className="ic-meta">
+          <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
+          <span>{m.kind}</span>
+          {m.flow ? (
+            <a className="ic-flow" href={m.flow.href}>
+              {m.flow.text}
+            </a>
+          ) : null}
+          {m.plan ? <a href={m.plan}>Open in plan</a> : null}
+          {m.source ? (
+            <span className="ic-src">
               <span className="src-mark" title={m.source.said} role="img" aria-label={m.source.said}>
                 <Icon name="jira" size={14} />
-              </span>{' '}
+              </span>
               <a className="link" href={m.source.url}>
                 {m.source.ticket}
               </a>
-            </>
-          ) : null,
-        ]}
-      />
+            </span>
+          ) : null}
+        </p>
+      </header>
+      {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
+      <YourMove item={m} />
       {m.run ? <RunSheet r={m.run} /> : null}
-      {m.track ? <Track steps={m.track} /> : null}
       <Band m={m} />
-      <Facts m={m} />
-      <div className="it-main">
-        {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
-        {m.stale ? <Stale s={m.stale} /> : null}
-        {m.waits ? <Waits p={m.waits} /> : null}
-        {m.forecast && !held(m) ? <Forecast f={m.forecast} /> : null}
-        {m.path ? <Path p={m.path} /> : null}
-        {m.links ? <Chain groups={m.links.groups} /> : null}
-        {m.feedback ? (
-          <div className="item-quiet">
-            <FeedbackOpener itemKey={m.key} />
-          </div>
-        ) : null}
-        {m.standing ? <Standing s={m.standing} /> : null}
-        {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
-        {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
-        {m.body ? <Body b={m.body} /> : null}
-        {m.goal ? <GoalSection g={m.goal} /> : null}
-        {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} /> : null}
-        {m.chart ? (
-          <p className="item-quiet">
-            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
-              <Icon name="layers" size={14} />
-            </ActButton>
-          </p>
-        ) : m.charting ? (
-          <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p>
-        ) : null}
-        {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
-        {m.steps ? <Steps s={m.steps} /> : null}
-        {m.frontier ? <Frontier f={m.frontier} /> : null}
-        {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
-        <Files files={m.files} />
-      </div>
-      <div className="it-folds">
+      <div className="ic-body">
+        <div className="ic-work">
+          {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
+          {m.stale ? <Stale s={m.stale} /> : null}
+          {m.waits ? <Waits p={m.waits} /> : null}
+          {m.standing ? <Standing s={m.standing} /> : null}
+          {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
+          {bodyLast ? null : body}
+          {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
+          {m.goal ? <GoalSection g={m.goal} /> : null}
+          {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} me={m.me} /> : null}
+          {bodyLast ? body : null}
+          {m.steps ? <Steps s={m.steps} /> : null}
+          {m.frontier ? <Frontier f={m.frontier} /> : null}
+          {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
+          <Files files={m.files} />
+          {m.feedback ? (
+            <div className="item-quiet">
+              <FeedbackOpener itemKey={m.key} />
+            </div>
+          ) : null}
+          {m.alignment ? (
+            <Sec id="alignment" title={m.alignment.stands ? 'Alignment' : 'Alignment, out of date'}>
+              <Alignment a={m.alignment} />
+            </Sec>
+          ) : null}
+        </div>
+        <Rail m={m} held={heldBy(m)} />
         {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
-        <Fold id="activity" title="Activity" n={m.timeline.total} open={!!runs?.rounds.length}>
-          {runs ? <Runs p={runs} /> : null}
-          <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
-        </Fold>
-        {m.alignment ? (
-          <Fold id="alignment" title={m.alignment.stands ? 'Alignment' : 'Alignment, out of date'}>
-            <Alignment a={m.alignment} />
-          </Fold>
-        ) : null}
-        {m.links && (rest.length || m.links.hidden) ? (
-          <Fold id="links" title="Links" n={links}>
-            <Links l={{ ...m.links, groups: rest }} />
-          </Fold>
-        ) : null}
-        <Fold id="details" title="Details">
-          <Details m={m} />
-        </Fold>
+        <div className="ic-log">
+          <Sec id="activity" title="Activity" n={m.timeline.total}>
+            {runs ? <Runs p={runs} /> : null}
+            <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
+          </Sec>
+        </div>
       </div>
     </div>
   );

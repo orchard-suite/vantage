@@ -70,8 +70,14 @@ const asRead = (v: string, me: string | undefined): string => {
   return mine ? said.split(', ').map((x) => (x === mine ? 'You' : x)).join(', ') : said;
 };
 
-const changeOf = (c: TimelineEntry['changes'][number], keys: KeyLinks, me: string | undefined): TlChange =>
-  c.from === undefined && c.to === undefined ? { field: c.field, changed: true } : { field: c.field, ...(c.from !== undefined ? { from: asRead(c.from, me) } : {}), ...(c.to !== undefined ? { to: { html: keyedHtml(asRead(c.to, me), keys) } } : {}) };
+/** A state's id as its kind names it, so a change of state reads as the track does. */
+export type StateText = (id: string) => string | undefined;
+
+const changeOf = (c: TimelineEntry['changes'][number], keys: KeyLinks, me: string | undefined, states: StateText): TlChange => {
+  if (c.from === undefined && c.to === undefined) return { field: c.field, changed: true };
+  const read = (v: string): string => (c.field === 'State' ? (states(v) ?? v) : asRead(v, me));
+  return { field: c.field, ...(c.from !== undefined ? { from: read(c.from) } : {}), ...(c.to !== undefined ? { to: { html: keyedHtml(read(c.to), keys) } } : {}) };
+};
 
 /** The words a stop line says after "stopped working on it", or that it stopped. */
 const STOPPED = 'stopped working on it';
@@ -98,7 +104,7 @@ function foldSays(steps: readonly TimelineEntry[]): string {
 const quiet = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.proof?.length && !e.note;
 
 /** The timeline, newest first; `me` is the reader's address, so an agent acting for them says no "for". */
-export function timelineModel(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, me?: string): TimelineModel {
+export function timelineModel(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, me?: string, states: StateText = () => undefined): TimelineModel {
   const one = (e: TimelineEntry, i: number): TlRow => ({
     kind: 'one',
     by: e.by,
@@ -106,10 +112,10 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     name: e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who,
     ...(e.by === 'tracker' ? { tracker: `From ${trackerName(e.tracker ?? e.who)}` } : {}),
     ...(e.for && e.for !== me ? { forWhom: nameOf(e.for) } : {}),
-    what: { html: keyedHtml(e.what, keys) },
+    what: { html: keyedHtml(e.what, keys, true) },
     at: e.at,
     edited: !!e.note?.edited,
-    changes: e.changes.map((c) => changeOf(c, keys, me)),
+    changes: e.changes.map((c) => changeOf(c, keys, me, states)),
     ...(e.text ? { text: { html: bodyHtml(`tl-${i}`, e.text, keys) } } : {}),
     proof: e.proof ?? [],
     ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
@@ -124,7 +130,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     if (run.length < 2) rows.push(one(run[0]!.e, run[0]!.i));
     else {
       const oldest = [...run].reverse().map(({ e }) => e);
-      rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys) }, changes: e.changes.map((c) => changeOf(c, keys, me)) })) });
+      rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys, true) }, changes: e.changes.map((c) => changeOf(c, keys, me, states)) })) });
     }
   }
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));

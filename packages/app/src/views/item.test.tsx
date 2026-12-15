@@ -49,7 +49,8 @@ describe('an item', () => {
     expect(sent).toMatchObject([{ url: `${api}/move`, method: 'POST', body: { to: 'review' } }]);
     expect(sent[0]!.key).toBeTruthy();
     expect(refreshed()).toBe(1);
-    press('Drop');
+    // A move aside sits in the card's menu, not among its buttons.
+    fireEvent.click([...container.querySelectorAll('.ic-menu [role=menuitem]')].find((b) => b.textContent === 'Drop')!);
     const form = container.querySelector('form.it-note')!;
     expect((form.querySelector('input[name=note]') as HTMLInputElement).required).toBe(true);
     fireEvent.change(form.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
@@ -105,7 +106,7 @@ describe("an item's sections", () => {
     expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
     // A reader who may not set them sees the days, and no form.
     const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
-    expect([...read.querySelectorAll('.it-facts > span')].map((c) => c.textContent)).toContain('Due 2026-12-18');
+    expect([...read.querySelectorAll('.ic-fact > dd')].map((c) => c.textContent)).toContain('Due 2026-12-18');
     expect(read.querySelector('button.it-fact-btn')).toBeNull();
   });
 
