@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.75.1](https://github.com/orchard-suite/vantage/compare/v6.75.0...v6.75.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** keep the listener's log free of noise ([845347b](https://github.com/orchard-suite/vantage/commit/845347bcd058203004051cee9b7de3ddfa73b0b4))
+
 ## [6.75.0](https://github.com/orchard-suite/vantage/compare/v6.74.0...v6.75.0) (2026-12-15)
 
 ### Features
