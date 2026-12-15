@@ -36,7 +36,7 @@ import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
-import { MadeRow } from './made-row.tsx';
+import { MadeRow, ReadRow } from './made-row.tsx';
 import { useQuoteReveal } from './use-quote-reveal.ts';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
@@ -112,7 +112,7 @@ function spacing(row: TimelineRow): string {
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
   if (row.kind === 'viewed-images') return 'pt-1 pb-4';
-  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made') return 'pb-2';
+  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
@@ -133,6 +133,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <HtmlRenderTimelineRow row={row} conversationId={conversationId} />;
     case 'made':
       return <MadeRow row={row} />;
+    case 'read':
+      return <ReadRow row={row} />;
     case 'work':
       return (
         <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>

@@ -17,7 +17,7 @@ import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
-import { madeRowsOf, type MadeRow } from './made.ts';
+import { madeRowsOf, readRowOf, type MadeRow, type ReadRow } from './made.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -61,6 +61,8 @@ export type TimelineRow =
   | ShownRow
   /** A thing Sprout made or changed, as a card under the steps that made it. */
   | MadeRow
+  /** The things the steps read, linked, under them. */
+  | ReadRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -233,12 +235,14 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         const group = groupFrom(index, entry);
         index += group.length - 1;
         // What the steps made is the turn's result, not a step: its card stays when a settled turn folds its steps away (VAN-5042 point 11).
+        // So is what they read, which the answer rests on (VANW-151).
+        const read = readRowOf(group);
         if (hidden) {
-          if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...madeRowsOf(group));
+          if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...(read ? [read] : []), ...madeRowsOf(group));
           continue;
         }
         const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
-        rows.push(...work.rows, ...madeRowsOf(group));
+        rows.push(...work.rows, ...(read ? [read] : []), ...madeRowsOf(group));
         showsActivity ||= work.showsActivity;
         continue;
       }
