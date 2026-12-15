@@ -111,10 +111,14 @@ async function naming(t: TestApp): Promise<Made> {
   return made;
 }
 const named = world(naming);
-/** The catalog's agent templates: everyone holds `CODER`, and nobody holds `HELD`. */
+/** The catalog's agent templates: everyone holds `CODER` and `LIVE`, and nobody holds `HELD`. `LIVE` has no agent of its own, so no conversation runs on it. */
 export const CODER = 'code-helper';
 export const HELD = 'repo-writer';
-const TEMPLATES = [CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed' } }));
+const LIVE = 'shop-lookup';
+const TEMPLATES = [
+  ...[CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed', runs: 'item' } })),
+  { blueprint: 'agent_template', key: LIVE, title: LIVE, fields: { version: 1, runs: 'live' } },
+];
 const catalog = Object.assign(
   async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = input instanceof Request ? input.url : String(input);

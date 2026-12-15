@@ -543,7 +543,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       onMode={acts.changeMode}
                       modelPicker={{ models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort }}
                       personaPicker={{ list: personaList, persona, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, host, agent: shown === null ? newPlace.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newPlace.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={acts.forceStop}

@@ -149,7 +149,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.get(SPROUT_HOSTS_API, async (c) => {
     const o = owner(c);
     const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}) } satisfies SproutHosts);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
