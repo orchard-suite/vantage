@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { randomId } from '../crypto.ts';
 import { agent } from '../mcp/testing.ts';
-import { createRevision, moveRevision } from '../revise/repo.ts';
 import { world, SAMPLE_YAML, type TestApp } from '../testing.ts';
 
 /** A box whose type is neither built in nor declared. */
@@ -74,10 +73,6 @@ describe('every write refuses a document with errors', () => {
     const edits = await s.call(`/api/v1/workspaces/${s.ws}/documents/${doc.slug}/edits`, { operations: [{ op: 'set', path: 'nodes.shoppers.type', value: 'phone' }] });
     expect(refused(edits, 'unknown-type').find((e) => e.code === 'unknown-type')?.path).toBe('nodes[0].type');
     refused(await s.call(`/api/v1/documents/${doc.id}/steer`, { action: { kind: 'hide', view: 'context', node: 'ghost' }, expectedVersion: doc.v1 }), 'unknown-node');
-    // Accepting a revision with errors.
-    const rev = await createRevision(s.t.ctx.db, { orgId: 'default', documentId: doc.id, baseVersionId: doc.v1, requestedBy: s.userId, commentIds: [], model: 'test' });
-    expect(await moveRevision(s.t.ctx.db, rev.id, ['queued'], 'ready', { yaml: UNKNOWN_TYPE, summary: 'adds a phone' })).toBe(true);
-    refused(await s.call(`/api/v1/documents/${doc.id}/revisions/${rev.id}/accept`, {}), 'unknown-type');
     expect(await s.versions(doc.id)).toBe(1);
 
     // Restoring a version saved before the hub refused errors.

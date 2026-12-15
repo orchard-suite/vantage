@@ -14,6 +14,7 @@ import { LIGHT } from '../../render/src/tokens.ts';
 import type { LayoutKit } from '@vantage/render/engine';
 import { withFiles } from './files.ts';
 import { alive, atEnd, end } from './life.ts';
+import { wireCite, type CiteControl, type CiteHost, type CiteMark } from './cite.ts';
 
 /** Read while this script first runs: the viewer's own address, beside which the engine bundle sits. */
 const viewerSrc = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
@@ -132,12 +133,18 @@ function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined
 export interface ViewerMountOptions {
   readonly file: string;
   readonly theme?: string;
+  /** The app's comments on the picture (VAN-5068): what is selected or picked goes to it, and its marks come back. */
+  readonly cite?: CiteHost;
 }
 
 /** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
 export interface ViewerMount {
   readonly stop: () => void;
   readonly unsaved: () => boolean;
+  /** The reader's comments to draw on the picture. */
+  readonly marks: (list: readonly CiteMark[]) => void;
+  /** Starts or ends a deck's comment mode; false when no deck is shown. */
+  readonly slideMode: (on: boolean) => boolean;
 }
 
 /** The bundle's entry for the app, on `window.vantageViewer`. */
@@ -147,7 +154,7 @@ export interface ViewerBundle {
 }
 
 /** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
-async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void): Promise<void> {
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined): Promise<void> {
   let bundle = window.__VANTAGE__;
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
@@ -185,6 +192,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
   if (bundle.hub?.canEdit) edits((editor = wireEditor(app, bundle.hub, bundle.theme)));
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
+  wired(app);
   if (bundle.live) {
     // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
     const kinds = LiveViewPane.kinds(bundle.views);
@@ -219,8 +227,20 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
   end();
   const life = alive();
   let editor: EditPanel | undefined;
-  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p)).catch((err: unknown) => life.aborted || broke(el, err));
+  let cite: CiteControl | undefined;
+  let marks: readonly CiteMark[] = [];
+  const wired = (app: App): void => {
+    if (!o.cite) return;
+    cite = wireCite(app, o.cite);
+    cite.marks(marks);
+  };
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired).catch((err: unknown) => life.aborted || broke(el, err));
   return {
+    marks: (list) => {
+      marks = list;
+      cite?.marks(list);
+    },
+    slideMode: (on) => cite?.slideMode(on) ?? false,
     stop: () => {
       if (life.aborted) return;
       end();

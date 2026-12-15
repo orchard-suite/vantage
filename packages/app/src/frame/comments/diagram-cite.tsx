@@ -1,0 +1,131 @@
+/**
+ * Comments on a document's picture (VAN-5068 point 2): the viewer tells the
+ * app which box or line is selected, or which part of a slide was picked in comment
+ * mode, and the app shows the same Comment bar and card the page's text
+ * has. The reader's comments go back to the viewer as numbered marks, and
+ * a mark opens its comment here.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
+import type { CiteHost, CiteMark } from '../../../../viewer/src/cite.ts';
+import { Button } from '../../chat/ui/button.tsx';
+import { cn } from '../../chat/ui/cn.ts';
+import { LAYER, SURFACE } from '../../chat/ui/layers.ts';
+import { Icon } from '../../kit/icon.tsx';
+import { pageKey, type Fetched } from '../../lib/api.ts';
+import { here } from '../../lib/router.ts';
+import { CommentCard } from './comment-card.tsx';
+import { SentView, type Placed } from './marks.tsx';
+import { bare, newCommentId, useCommentLayer, useComments } from './model.ts';
+
+type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
+
+/** Where a floating card sits: under the part, kept on the screen. */
+function spot(r: DOMRect, width: number): { left: number; top: number } {
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - width / 2), innerWidth - width - 8);
+  const top = r.bottom + 8 + 260 > innerHeight ? Math.max(8, r.top - 268) : r.bottom + 8;
+  return { left, top };
+}
+
+/** The host the viewer is mounted with, and what to draw over the picture. */
+export function useDiagramCite(file: string): { readonly host: CiteHost; readonly marks: readonly CiteMark[]; readonly overlay: React.ReactNode } {
+  const page = bare(here());
+  const layer = useCommentLayer(page);
+  const comments = useComments();
+  const client = useQueryClient();
+  const [held, setHeld] = useState<Held | null>(null);
+  const setter = useRef(setHeld);
+  setter.current = setHeld;
+
+  const host = useMemo<CiteHost>(
+    () => ({
+      selected: (s) => setter.current((h) => (h?.kind === 'card' || h?.kind === 'mark' ? h : s ? { kind: 'bar', anchor: s.anchor, rect: s.rect } : null)),
+      picked: (anchor, rect) => setter.current({ kind: 'card', anchor, rect }),
+      open: (key, rect) => setter.current({ kind: 'mark', key, rect }),
+    }),
+    [],
+  );
+
+  const placed = useMemo<readonly Placed[]>(
+    () => [
+      ...layer.drafts.map((c, i): Placed => ({ key: c.id, n: i + 1, comment: c, range: null })),
+      ...layer.sent.flatMap((b) => b.comments.map((c): Placed => ({ key: `${b.id}:${c.n}`, n: c.n, comment: c, batch: b, range: null }))),
+    ],
+    [layer],
+  );
+  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
+
+  // C comments on the selected box or line, ahead of the app's own C.
+  useEffect(() => {
+    if (held?.kind !== 'bar') return;
+    const key = (e: KeyboardEvent): void => {
+      const t = e.target;
+      if (e.key !== 'c' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setHeld({ ...held, kind: 'card' });
+    };
+    document.addEventListener('keydown', key, { capture: true });
+    return () => document.removeEventListener('keydown', key, { capture: true });
+  }, [held]);
+
+  const title = (): string => {
+    const f = client.getQueryData<Fetched>(pageKey(here()));
+    return f?.kind === 'page' ? f.model.title : file;
+  };
+  const close = (): void => setHeld(null);
+  let body: React.ReactNode = null;
+  let width = 384;
+  if (held?.kind === 'bar') {
+    width = 120;
+    body = (
+      <Button type="button" size="sm" variant="ghost" aria-label={`Comment on ${held.anchor.kind === 'line' ? 'the selected line' : 'the selected box'}, C`} title="Comment  C" onClick={() => setHeld({ ...held, kind: 'card' })}>
+        <Icon name="pen" size={14} />
+        Comment
+      </Button>
+    );
+  } else if (held?.kind === 'card') {
+    const anchor = held.anchor;
+    body = <CommentCard quote={anchorLabel(anchor)} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
+  } else if (held?.kind === 'mark') {
+    const p = placed.find((x) => x.key === held.key);
+    if (p?.batch) body = <SentView p={p} />;
+    else if (p) {
+      const c = p.comment;
+      body = (
+        <CommentCard
+          quote={anchorLabel(c.anchor)}
+          start={{ body: c.body, pictures: c.pictures }}
+          saveLabel="Save"
+          onCancel={close}
+          onRemove={() => (void comments.remove(c), close())}
+          onSave={(w) => {
+            const { id: _id, createdAt: _c, updatedAt: _u, ...draft } = c;
+            void comments.save(c.id, { ...draft, body: w.body, pictures: w.pictures });
+            close();
+          }}
+        />
+      );
+    }
+  }
+  const at = held ? spot(held.rect, width) : undefined;
+  const overlay =
+    body && at
+      ? createPortal(
+          <div className={cn(LAYER.popup, SURFACE, 'dcite rounded-l p-1', held?.kind === 'bar' ? '' : 'w-96 max-w-[calc(100vw-16px)]')} style={at} onKeyDown={(e) => (e.key === 'Escape' ? close() : undefined)}>
+            {body}
+            {held?.kind === 'mark' ? (
+              <div className="flex justify-end">
+                <Button size="xs" variant="ghost-muted" onClick={close}>
+                  Close
+                </Button>
+              </div>
+            ) : null}
+          </div>,
+          document.body,
+        )
+      : null;
+  return { host, marks, overlay };
+}

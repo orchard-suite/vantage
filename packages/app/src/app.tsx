@@ -27,6 +27,10 @@ import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
+import { bare as commentPageOf, useCommentLayer } from './frame/comments/model.ts';
+import { CommentMarks, usePlaced } from './frame/comments/marks.tsx';
+import { CommentsButton } from './frame/comments/tray.tsx';
+import { LeaveAsk } from './frame/comments/leave.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import type { ItemCall } from './frame/palette-item.ts';
@@ -222,6 +226,10 @@ export function App() {
   // The page as it declares itself to Sprout, beside the dock (VAN-5042 point 10).
   const pageAt = useMemo<PageAt | undefined>(() => (model && drawn ? { href: drawn, title: model.title, decl: declare(model.view, model.title) } : undefined), [model, drawn]);
   usePageQuoteReveal(pageAt, loading, toast.say);
+  // The reader's own comments on the page (VAN-5068): read with it, drawn on it, and counted on its header line.
+  const commentPage = pageAt ? commentPageOf(pageAt.href) : undefined;
+  const commentLayer = useCommentLayer(commentPage);
+  const placed = usePlaced(commentLayer, !loading && pageAt !== undefined);
   const acts = useMemo<Acts>(
     () => ({
       act,
@@ -308,7 +316,7 @@ export function App() {
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
-          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} creates={creates} settings={settings} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
@@ -329,6 +337,8 @@ export function App() {
         </div>
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
         {docks ? <PageCite page={pageAt} /> : null}
+        {docks && commentPage ? <CommentMarks placed={placed} /> : null}
+        {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />

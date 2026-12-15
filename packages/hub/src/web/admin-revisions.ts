@@ -95,7 +95,7 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
 
 /** What the model does on this hub, in a sentence or two. */
 function introOf(r: RevisionsModel | undefined): string {
-  if (!r) return 'Revisions from comments, diagrams drawn from words, and Sprout are off on this hub. The deployment turns them on with a model API and a key, or Sprout alone with a Claude subscription.';
+  if (!r) return 'Diagrams drawn from words and Sprout are off on this hub. The deployment turns them on with a model API and a key, or Sprout alone with a Claude subscription.';
   const uses = [...(r.revisions ? ["Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description."] : []), ...(r.sprout ? ['Anyone may talk to Sprout.'] : [])];
   return `${uses.join(' ')} Everyone shares one key, so the hub counts what each person's use costs, in US dollars, and holds them to the limits below. A day starts at midnight and a month on the first, in ${timeZone()}.`;
 }

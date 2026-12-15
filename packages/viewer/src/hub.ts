@@ -128,21 +128,6 @@ export interface ExportOptions {
   readonly titleBlock: boolean;
 }
 
-export type RevisionState = 'queued' | 'running' | 'ready' | 'failed' | 'accepted' | 'rejected';
-
-export interface HubRevision {
-  readonly id: string;
-  readonly state: RevisionState;
-  readonly model: string;
-  readonly comments: readonly string[];
-  readonly summary: string | null;
-  readonly addressed: readonly string[];
-  readonly error: string | null;
-  readonly tokens: { readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheWrite: number };
-  /** What those tokens cost, in US dollars. */
-  readonly costUsd: number;
-}
-
 /** What the reader has spent against each limit that applies to them, in US dollars; a null limit is none. */
 export interface Allowance {
   readonly blocked: boolean;
@@ -155,11 +140,6 @@ export interface Allowance {
   /** The hub's time zone, in which a day starts at midnight and a month on the first. */
   readonly timeZone: string;
 }
-
-/** Whether this hub revises from comments, and what the reader may do with it. */
-export type ReviseStatus =
-  | { readonly enabled: false }
-  | { readonly enabled: true; readonly canRevise: boolean; readonly models: readonly string[]; readonly defaultModel: string; readonly allowance: Allowance; readonly latest: HubRevision | null };
 
 /** Unsaved YAML drawn for the editor: the view as the stage takes it, its score, and the checker's problems with their lines. */
 export interface DraftPicture {
@@ -306,30 +286,6 @@ export class HubClient {
 
   diffChanges(a: string, b: string, view: string): Promise<{ changes: DiffChange[] }> {
     return this.call(`/diff/${encodeURIComponent(a)}/${encodeURIComponent(b)}/${encodeURIComponent(view)}.json`);
-  }
-
-  reviseStatus(): Promise<ReviseStatus> {
-    return this.call('/revise');
-  }
-
-  requestRevision(comments: readonly string[], model: string): Promise<HubRevision> {
-    return this.call<HubRevision>('/revisions', { comments, model });
-  }
-
-  revision(id: string): Promise<HubRevision> {
-    return this.call(`/revisions/${encodeURIComponent(id)}`);
-  }
-
-  revisionDiffSvgUrl(id: string, view: string, theme: string): string {
-    return `${this.base}/revisions/${encodeURIComponent(id)}/diff/${encodeURIComponent(view)}.svg?theme=${theme}`;
-  }
-
-  acceptRevision(id: string): Promise<SaveResponse> {
-    return this.call<SaveResponse>(`/revisions/${encodeURIComponent(id)}/accept`, {});
-  }
-
-  rejectRevision(id: string): Promise<HubRevision> {
-    return this.call<HubRevision>(`/revisions/${encodeURIComponent(id)}/reject`, {});
   }
 
   source(): Promise<{ version: string; yaml: string }> {

@@ -6,7 +6,7 @@
  * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
  * says so (VAN-2019).
  */
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Crumb, PageAction, PageModel } from '../../../hub/src/web/app-page.ts';
 import type { Viewing } from '../../../hub/src/web/view-as-banner.ts';
 import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
@@ -118,7 +118,7 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
-export function TopBar({ list, close, actions, creates, settings, panelOpen, onPanel, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly creates: boolean; readonly settings: boolean; readonly panelOpen: boolean; readonly onPanel: () => void; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ list, close, actions, comments, creates, settings, panelOpen, onPanel, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly panelOpen: boolean; readonly onPanel: () => void; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
   return (
@@ -143,6 +143,7 @@ export function TopBar({ list, close, actions, creates, settings, panelOpen, onP
         {last ? <Step c={last} last /> : null}
       </div>
       <span className="sp" />
+      {comments}
       {actions.length ? (
         <div className="acts">
           {actions.slice(0, 3).map((a, i) => (

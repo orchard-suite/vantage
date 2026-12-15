@@ -1,7 +1,7 @@
 /**
  * Reactions on boxes for review sessions: a thumbs up, "looks wrong", and a
  * question, one of each per person per box in a view. "Looks wrong" also
- * files a comment on the box, so it enters the comment and revise flow.
+ * files a comment on the box, so it enters the comment flow.
  * Every change goes out on the document's live channel, so open viewers
  * redraw their badges. A box a later save drops keeps its reactions; the
  * list marks them orphaned.

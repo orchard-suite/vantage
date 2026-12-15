@@ -135,6 +135,9 @@ same pass.
 A test owns its place, as a feature does (VAN-5065). More tests is not
 better: every session pays for every test, on every landing.
 
+- A feature's build never measures speed: no bench run, no fill, no
+  bench budget in its Done when. Speed is its own pass
+  (`analyze-performance`), on the twin.
 - Proof is not a kept test. While you build, prove the change any way
   that works: a script, a test you throw away, a picture, a run of the
   app. Say what you proved on the item. Keep a test only when it passes

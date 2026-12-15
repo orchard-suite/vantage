@@ -19,8 +19,8 @@
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
 
-/** The roots of the addresses that shape Sprout: its settings, its instruction layers, and its skills (sprout/text.ts). */
-const SPROUT_ROOTS = ['sprout', 'instructions', 'skills'] as const;
+/** The roots of the addresses Sprout's own text layer answers: its settings, its instruction layers, its skills, and a person's comments on pages (sprout/text.ts). */
+const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'comments'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
 export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);

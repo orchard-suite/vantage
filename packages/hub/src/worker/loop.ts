@@ -36,7 +36,6 @@ import { runOverlay } from './overlay.ts';
 import { runRedraw, runReleaseRedraw, startReleaseRedraw } from './release-redraw.ts';
 import { runPublicationJob } from './publication-run.ts';
 import { runReview } from './review.ts';
-import { runRevise } from '../revise/run.ts';
 import { runGenerate } from '../revise/generate.ts';
 import { createScheduler, queueCensus } from './schedule.ts';
 import { randomId } from '../crypto.ts';
@@ -161,7 +160,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'review') return runReview(ctx, job, jlog);
     if (job.kind === 'kind-rework') return reworkKind(ctx, job.org_id, String(job.payload['kind']));
     if (job.kind === 'drop-files') return dropFiles(ctx, job, jlog);
-    if (job.kind === 'revise') return runRevise(ctx, job, jlog);
+    // Revising from comments is gone (VAN-5068): a revise job still queued ends with nothing done.
+    if (job.kind === 'revise') return Promise.resolve(jlog.add('info', 'revise is retired; dropped'));
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);
     // The day's pass: what came due is told, and each checkpoint round that is open asks its people (VAN-3161).
     if (job.kind === 'due-notices') return dayPass(ctx, job.org_id, String(job.payload['day']));

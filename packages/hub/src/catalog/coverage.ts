@@ -163,6 +163,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   program_bookmarks: none('personal'),
   stars: none('personal'),
   workspace_favorites: none('personal'),
+  page_comments: none('personal'),
+  comment_batches: none('personal'),
   notifications: none('personal'),
   status_watchers: none('personal'),
   delivery_looks: none('personal'),

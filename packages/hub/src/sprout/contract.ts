@@ -1,10 +1,8 @@
 /**
- * The one contract between Sprout's chat and the hub (VANR-316): what a
- * conversation's stream carries, and what the chat sends back. The app and
- * the server both import it, so it imports nothing and checks its own
- * shapes. Every event is stored with its place in the conversation (`seq`);
- * a reader that opens late or comes back reads every event after the last
- * one it holds, then the live ones, so nothing is doubled or lost.
+ * The one contract between Sprout's chat and the hub (VANR-316): what a conversation's stream carries, and what
+ * the chat sends back. The app and the server both import it, so it imports nothing and checks its own shapes.
+ * Every event is stored with its place in the conversation (`seq`); a reader that opens late or comes back reads
+ * every event after the last one it holds, then the live ones, so nothing is doubled or lost.
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
@@ -251,6 +249,8 @@ export type Send =
    * With `background`, its turn runs on the budget the person set on its card, in a seat of its own held to it.
    */
   | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined; readonly background?: Background | undefined }
+  /** Every comment the person holds on a page (VAN-5068), as one message with their pictures; `note` goes before them. */
+  | { readonly type: 'comments'; readonly page: string; readonly note?: string | undefined; readonly zone?: string | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
   | { readonly type: 'stop'; readonly force?: boolean | undefined }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }

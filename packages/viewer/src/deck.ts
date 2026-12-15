@@ -92,6 +92,11 @@ export class SlideShow {
     return this.view !== undefined;
   }
 
+  /** The slide shown, from 0. */
+  get index(): number {
+    return this.at;
+  }
+
   /** Shows a deck, or leaves the slide view for any other view. The picture may arrive after the view: show it again then. */
   show(view: BundleView | undefined): void {
     const deck = view?.deck && view.kind === 'deck' ? view : undefined;

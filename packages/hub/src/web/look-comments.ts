@@ -1,0 +1,45 @@
+/**
+ * A person's comments on a page (VAN-5068): the words they marked, lit
+ * with the browser's highlight API so the page's markup never changes, a
+ * numbered badge at the end of each, and the count on the page's header
+ * line. A comment not sent is lit warm; a sent one takes its result's
+ * color once Sprout sets it. Nothing moves on its own.
+ */
+export const COMMENTS_CSS = `
+::highlight(comment-mark){background:var(--warn-bg);color:var(--ink);text-decoration:underline 2px var(--warn-line);text-underline-offset:3px}
+::highlight(comment-open){background:var(--accent-soft);color:var(--ink)}
+::highlight(comment-changed){background:var(--ok-bg);color:var(--ink)}
+::highlight(comment-answered){text-decoration:underline 2px var(--line2);text-underline-offset:3px}
+::highlight(comment-needs-you){background:var(--bad-bg);color:var(--ink)}
+.cmark{position:fixed;z-index:35;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border:0;border-radius:var(--r-pill);background:var(--warn-ink);color:var(--panel);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer;box-shadow:0 0 0 2px var(--panel);transform:translate(2px,-60%)}
+.cmark[data-result=open]{background:var(--accent)}
+.cmark[data-result=changed]{background:var(--ok-ink)}
+.cmark[data-result=answered]{background:var(--muted)}
+.cmark[data-result=needs-you]{background:var(--bad-ink)}
+.cmark:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sdock-notsent{border-bottom:1px solid var(--line);padding:4px 8px}
+.sdock-notsent-line{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:var(--r-s);background:none;color:var(--warn-ink);font:inherit;font-size:var(--fs-m);cursor:pointer;text-align:left}
+.sdock-notsent-line span{flex:1}
+.sdock-notsent-line:hover{background:var(--hover)}
+.sdock-notsent-line[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.sdock-notsent-list{list-style:none;margin:2px 0 4px;padding:0}
+.sdock-notsent-list a{display:flex;gap:8px;padding:5px 6px 5px 25px;border-radius:var(--r-s);color:var(--ink);text-decoration:none;font-size:var(--fs-m)}
+.sdock-notsent-list a:hover{background:var(--hover)}
+.sdock-notsent-list .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdock-notsent-list .n{color:var(--muted)}
+.ctray-btn{display:inline-flex;align-items:center;gap:6px}
+.ctray-btn .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-pill);background:var(--warn-ink);color:var(--panel);font-size:var(--fs-xs);font-weight:var(--w-medium)}
+.ctray-btn[data-sent] .n{background:var(--accent)}
+.v-cmark{cursor:pointer}
+.v-cmark circle{fill:var(--warn-ink);stroke:var(--panel);stroke-width:2}
+.v-cmark text{fill:var(--panel);font-family:var(--font);font-weight:var(--w-medium);pointer-events:none}
+.v-cmark[data-result=open] circle{fill:var(--accent)}
+.v-cmark[data-result=changed] circle{fill:var(--ok-ink)}
+.v-cmark[data-result=answered] circle{fill:var(--muted)}
+.v-cmark[data-result=needs-you] circle{fill:var(--bad-ink)}
+.v-cregion{fill:none;stroke:var(--warn-ink);stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.v-cite-layer{position:fixed;z-index:60;cursor:crosshair;outline:2px dashed var(--accent);outline-offset:2px;touch-action:none}
+.v-cite-band{position:absolute;display:none;border:2px solid var(--accent);background:var(--accent-soft)}
+.v-cite-btn{margin-left:6px}
+.dcite{position:fixed;z-index:60}
+`;

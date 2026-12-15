@@ -33,7 +33,7 @@ export const STAGE_STYLES = `
 .v-stage svg .dim{opacity:.16}
 [data-theme=dark] .v-stage svg .dim{opacity:.22}
 .v-stage svg .hi .v-shape{stroke:var(--hi);stroke-width:2.2px}
-.v-stage svg .v-edge.hi .v-edge-line{stroke:var(--hi);stroke-width:2.4px;marker-end:url(#arrow-hi)}
+.v-stage svg .v-edge.hi .v-edge-line,.v-stage svg .v-edge.v-picked .v-edge-line{stroke:var(--hi);stroke-width:2.4px;marker-end:url(#arrow-hi)}
 .v-stage svg .v-badge-step.hi circle{stroke:var(--hi);stroke-width:2.5px}
 .v-stage svg .v-box{cursor:pointer}
 .v-stage svg .v-container .v-name{cursor:zoom-in}

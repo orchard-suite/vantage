@@ -42,7 +42,7 @@ export async function seedConflicts(call: Call, ada: { headers: Headers; email: 
   const merged = ((await call(ada.headers, 'POST', `/decisions/${three}/supersede`, { ...BASE, status: 'proposed', deciders: [ada.email], title: 'Retries back off three times', decision: 'Every call backs off and retries three times. The wait doubles each time, from one second.', changes: 'none' })) as { new: { ref: string } }).new.ref;
   await file({ records: [three, backoff], passages: [{ record: three, quote: 'retries three times' }, { record: backoff, quote: 'retries five times' }], pick: { way: 'blend', by: merged, confidence: 'sure' } }, 'One says three tries, the other five.', 'The client retries three times and backs off.', `${merged} says both: back off, three times.`, 'Five tries ride out a longer outage.');
 
-  // 4: a fix Ada declined, waiting for a better one; 5: one she settled.
+  // 4: a fix Ada declined, waiting for a better one; 5: one its agent was sure of, which settles at once (VAN-3190).
   const weekly = await record({ title: 'Logs stay a week', decision: 'Logs are kept seven days.' });
   const monthly = await record({ title: 'Logs stay a month', decision: 'Logs are kept thirty days.' });
   await file({ records: [weekly, monthly], passages: [{ record: weekly, quote: 'Logs are kept seven days.' }, { record: monthly, quote: 'Logs are kept thirty days.' }], pick: { way: 'amend', keep: monthly, amend: weekly, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${monthly}).`, confidence: 'split' } }, 'A week and a month cannot both hold.', 'The store keeps logs fourteen days today.', 'The longer one covers an incident review.', 'A month of logs costs four times a week.');
@@ -50,5 +50,4 @@ export async function seedConflicts(call: Call, ada: { headers: Headers; email: 
   const sized = await record({ title: 'Size is a label', decision: 'An item is sized by its size label.' });
   const field = await record({ title: 'Size is a field', decision: 'An item is sized by its size field.' });
   await file({ records: [sized, field], passages: [{ record: sized, quote: 'An item is sized by its size label.' }, { record: field, quote: 'An item is sized by its size field.' }], pick: { way: 'amend', keep: field, amend: sized, old: 'An item is sized by its size label.', new: `An item is sized by its size field (${field}).`, confidence: 'sure' } }, 'A label and a field cannot both size an item.', 'The forecast reads the field.', 'The field is what the forecast reads.', 'A label is quicker to set by hand.');
-  await call(ada.headers, 'POST', '/conflicts/5/rule', { accept: true });
 }

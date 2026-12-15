@@ -57,9 +57,23 @@ export function addLeaveGuard(guard: Guard): () => void {
   };
 }
 
+/**
+ * A page that asks in its own dialog before the reader moves to another
+ * page: given where they go and how to go there once they answer, it
+ * answers true when it holds the move.
+ */
+type Stop = (to: URL, go: () => void) => boolean;
+const stops = new Set<Stop>();
+
+export function addLeaveStop(stop: Stop): () => void {
+  stops.add(stop);
+  return () => void stops.delete(stop);
+}
+
 /** Goes to an address. `replace` takes the place of the one shown, so Back skips it. A page the app does not draw opens in full. */
-export function navigate(href: string, { replace = false }: { replace?: boolean } = {}): void {
+export function navigate(href: string, { replace = false, asked = false }: { replace?: boolean; asked?: boolean } = {}): void {
   const url = new URL(href, location.href);
+  if (!asked) for (const stop of stops) if (stop(url, () => navigate(href, { replace, asked: true }))) return;
   if (!isPage(url)) {
     location.assign(url.href);
     return;

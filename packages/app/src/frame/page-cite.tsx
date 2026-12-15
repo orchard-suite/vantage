@@ -1,6 +1,9 @@
 /**
- * Ask Sprout on a passage of the page (VANW-357, VAN-5021): what a reader
- * can see, they can hand over. A selection in the page's body (an item's
+ * Ask Sprout or Comment on a passage of the page (VANW-357, VAN-5021,
+ * VAN-5068): what a reader can see, they can hand over, or say what is
+ * wrong with it. Comment (or the C key) opens a card under the words and
+ * keeps the comment in the reader's own layer on the page, to send with the
+ * rest at once (comments/). A selection in the page's body (an item's
  * body, its notes and comments, a record's sections, a document page)
  * shows a bar beside it; Ask Sprout opens a note under the quoted words,
  * and adding it puts the quote, with its note, in the dock's open
@@ -21,6 +24,9 @@ import { cn } from '../chat/ui/cn.ts';
 import { ChatIcon } from '../chat/ui/icons.tsx';
 import { LAYER, SURFACE } from '../chat/ui/layers.ts';
 import { dock, type DockStore } from './dock-store.ts';
+import { CommentCard } from './comments/comment-card.tsx';
+import { newCommentId, useComments } from './comments/model.ts';
+import { Icon } from '../kit/icon.tsx';
 import type { PageAt } from './dock.tsx';
 import { lightRange, pageRoot } from './page-acts.ts';
 
@@ -44,7 +50,11 @@ interface Held {
 
 export function PageCite({ page, from = dock }: { readonly page: PageAt | undefined; readonly from?: DockStore }) {
   const [held, setHeld] = useState<Held | null>(null);
-  const [noting, setNoting] = useState(false);
+  const [noting, setNoting] = useState<'ask' | 'comment' | false>(false);
+  const comments = useComments();
+  // An open comment card stays until it is saved or cancelled: a scroll, the picker taking focus, or a phone's keyboard never throws its words away.
+  const pinned = useRef(false);
+  pinned.current = noting === 'comment';
   const bar = useRef<HTMLDivElement>(null);
   const at = useRef(page);
   at.current = page;
@@ -64,10 +74,12 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     const main = pageRoot();
     if (!main) return;
     const clear = (): void => {
+      if (pinned.current) return;
       setHeld(null);
       setNoting(false);
     };
     const update = (): void => {
+      if (pinned.current) return;
       const p = at.current;
       const captured = p ? captureQuoteSelection(main, window.getSelection(), CITE_SOURCE) : null;
       if (!p || !captured) return clear();
@@ -87,9 +99,25 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     };
   }, [page?.href]);
 
+  // C comments on the words held, ahead of the app's own C.
+  useEffect(() => {
+    if (!held || noting) return;
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'c' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || held.quote.text.length > QUOTE_MAX_TEXT_LENGTH) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setNoting('comment');
+    };
+    document.addEventListener('keydown', key, { capture: true });
+    return () => document.removeEventListener('keydown', key, { capture: true });
+  }, [held, noting]);
+
   if (!held) return null;
   const tooLong = held.quote.text.length > QUOTE_MAX_TEXT_LENGTH;
   const done = (): void => {
+    pinned.current = false;
     window.getSelection()?.removeAllRanges();
     setHeld(null);
     setNoting(false);
@@ -99,12 +127,17 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     done();
     return true;
   };
+  const q = held.quote;
+  const keep = (body: string, pictures: Parameters<typeof comments.save>[1]['pictures']): void => {
+    void comments.save(newCommentId(), { page: q.page, title: q.title, ...(q.address ? { address: q.address } : {}), anchor: { kind: 'passage', text: q.text, start: q.start, end: q.end, prefix: q.prefix, suffix: q.suffix }, body, pictures });
+    done();
+  };
   return createPortal(
     <div
       ref={bar}
       role="toolbar"
       aria-label="Selection actions"
-      className={cn(LAYER.popup, SURFACE, 'fixed rounded-l p-1', noting ? 'w-80' : 'flex gap-0.5')}
+      className={cn(LAYER.popup, SURFACE, 'fixed rounded-l p-1', noting === 'comment' ? 'w-96 max-w-[calc(100vw-16px)]' : noting ? 'w-80' : 'flex gap-0.5')}
       onPointerDown={(event) => {
         if (!(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
       }}
@@ -116,15 +149,25 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
         }
       }}
     >
-      {noting ? (
+      {noting === 'ask' ? (
         <div className="p-1">
           <QuoteCommentEditor quote={held.quote} onSubmit={add} onCancel={done} />
         </div>
+      ) : noting === 'comment' ? (
+        <CommentCard quote={q.text} onSave={(w) => keep(w.body, w.pictures)} onCancel={done} />
       ) : (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} aria-label={tooLong ? 'Selection is too long to ask about' : 'Ask Sprout about the selection'} onClick={() => setNoting(true)}>
-          <ChatIcon />
-          {tooLong ? 'Shorten selection' : 'Ask Sprout'}
-        </Button>
+        <>
+          <Button type="button" size="sm" variant="ghost" disabled={tooLong} aria-label={tooLong ? 'Selection is too long to ask about' : 'Ask Sprout about the selection'} onClick={() => setNoting('ask')}>
+            <ChatIcon />
+            {tooLong ? 'Shorten selection' : 'Ask Sprout'}
+          </Button>
+          {tooLong ? null : (
+            <Button type="button" size="sm" variant="ghost" aria-label="Comment on the selection, C" title="Comment  C" onClick={() => setNoting('comment')}>
+              <Icon name="pen" size={14} />
+              Comment
+            </Button>
+          )}
+        </>
       )}
     </div>,
     document.body,
