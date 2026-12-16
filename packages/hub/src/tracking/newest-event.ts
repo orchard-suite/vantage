@@ -13,6 +13,8 @@ const SORTS = {
   ran: { where: "e.type = 'ran'", cols: "e.data->'run' as run" },
   run: { where: 'e.run is not null', cols: 'e.run' },
   suggested: { where: "e.type = 'suggested'", cols: 'e.data, e.actor_id, e.agent_id, e.at' },
+  // Whether a new title or body came after it, so it no longer stands.
+  aligned: { where: "e.type = 'aligned'", cols: "e.data, e.actor_id, e.agent_id, e.at, not exists (select 1 from item_events c where c.item_id = e.item_id and c.position > e.position and c.type in ('changed', 'mirrored') and (c.data ? 'bodyId' or c.data ? 'title')) as current" },
 } as const;
 
 export type EventSort = keyof typeof SORTS;
