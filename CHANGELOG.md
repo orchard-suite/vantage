@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.6.0](https://github.com/orchard-suite/vantage/compare/v7.5.2...v7.6.0) (2026-12-16)
+
+### Features
+
+* **vantage:** abort runs, send failed work back ([dc6ae53](https://github.com/orchard-suite/vantage/commit/dc6ae53e7e2f5e57eb7217be914084109fa878da))
+
 ## [7.5.2](https://github.com/orchard-suite/vantage/compare/v7.5.1...v7.5.2) (2026-12-16)
 
 ### Bug Fixes
