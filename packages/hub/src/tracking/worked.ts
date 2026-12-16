@@ -42,7 +42,7 @@ import { allMet, criteriaOf } from './criteria.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
-import type { EvidenceContext } from './evidence.ts';
+import type { CheckResult, EvidenceContext } from './evidence.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -96,6 +96,8 @@ export interface Proof {
   readonly deployments: readonly CarriedProof[];
   /** The pipelines that passed release-damnit verify for a commit named as a pipeline (VAN-3070); each is done proof. */
   readonly verified: readonly VerifiedProof[];
+  /** Each named check's newest answer on the item (VAN-3063). */
+  readonly checks: readonly CheckResult[];
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
@@ -136,8 +138,18 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
   const branches = carried('branch');
   const deployments = carried('deployed');
   const verified = named.flatMap((l) => parseVerifiedTarget(l.target) ?? []).map((v) => ({ ...v, at: iso(v.at) })).sort((a, b) => a.at.localeCompare(b.at));
-  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...verified.map((v) => v.at)].sort();
-  return { items, boxes, commits, releases, branches, deployments, verified, at: times[times.length - 1] ?? null };
+  const checks = await checkResults(db, item.id);
+  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...verified.map((v) => v.at), ...checks.map((c) => c.at)].sort();
+  return { items, boxes, commits, releases, branches, deployments, verified, checks, at: times[times.length - 1] ?? null };
+}
+
+/** Each named check's newest answer on an item, from the events that keep them (VAN-3063). */
+export async function checkResults(db: Db, itemId: string): Promise<CheckResult[]> {
+  const rows = await db.query<{ name: string; pass: boolean; at: Date }>(
+    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at from item_events where item_id = $1 and type = 'checked' order by data ->> 'check', position desc",
+    [itemId],
+  );
+  return rows.map((r) => ({ name: r.name, pass: r.pass, at: iso(r.at) }));
 }
 
 /**

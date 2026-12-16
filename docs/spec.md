@@ -3610,6 +3610,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   box, and no live claim, goes to done, attested, with the note "nothing
   to ship: no commit names it"; a commit that lands later links as proof
   and never reopens it (VAN-3153).
+- **The base for hybrid work.** The hub ships `hybrid-work`, built on the
+  work item, for work agents and people share (VAN-3063): triage, ready,
+  building, in review, shipping, in test, accepted, done, declined, and
+  duplicate. Each move names who makes it, people, agents, proof, or a
+  mix, in its `who`; the gate refuses anyone else and says why. A type
+  declares named checks under `kind.checks`, each an `http` connector's
+  call into the estate's own service with the value that passes, and a
+  stage's evidence names one; each run of the connector is handed the
+  calls due, and each answer is a `checked` event on the item with what
+  it read. The flow editor edits who makes each move and which checks a
+  stage reads.
 - **The base for people's work.** The hub ships `people-work`, built on
   the work item, for work people do and close by hand (VAN-3154):
   backlog, to do, in progress, in review, done, canceled, with `type`,
@@ -4327,8 +4338,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub runs itself is named a session for each conversation or order it
   works, so each Sprout conversation is its own run; with neither, the
   agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
-  same person. A move that says `people: true` is refused to an agent
-  (VAN-2009). The audit log does the same for every write: each row
+  same person. A move whose `who` says `people` is refused to an agent
+  (VAN-2009), and one whose `who` says `agents` to a person acting by
+  hand (VAN-3063). The audit log does the same for every write: each row
   names the caller's agent, its run, and a background run's kind, read
   from the caller and never from what one write passes in, and a
   workspace's activity reads "the job for the person" for a job's run.

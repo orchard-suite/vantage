@@ -14,6 +14,15 @@ export interface CarrierProof {
   readonly releases: readonly ReleaseProof[];
   readonly branches: readonly CarriedProof[];
   readonly deployments: readonly CarriedProof[];
+  /** Each check's newest answer on the item (VAN-3063): a check is about the item, so it carries every commit at once. */
+  readonly checks: readonly CheckResult[];
+}
+
+/** A check's answer as an event on the item keeps it: whether it passed, when, and what it read. */
+export interface CheckResult {
+  readonly name: string;
+  readonly pass: boolean;
+  readonly at: string;
 }
 
 /** What the readers know beyond the item: which repositories the catalog shows a deployment for. */
@@ -39,7 +48,14 @@ export const EVIDENCE_READERS: Readonly<Record<EvidenceKind, EvidenceReader>> = 
   branch: { kind: 'branch', carried: (v, c, p) => earliest(p.branches.filter((b) => same(c)(b) && glob(v, b.name)).map((b) => b.at)) },
   release: { kind: 'release', carried: (v, c, p) => earliest(p.releases.filter((r) => same(c)(r) && glob(v, r.tag)).map((r) => r.at)) },
   deployment: { kind: 'deployment', carried: (v, c, p) => earliest(p.deployments.filter((d) => same(c)(d) && d.name === v.toLowerCase()).map((d) => d.at)) },
+  check: { kind: 'check', carried: (v, _c, p) => passedAt(p.checks, v) },
 };
+
+/** When a check's newest answer passed, or nothing while it failed or never answered. */
+export function passedAt(checks: readonly CheckResult[], name: string): string | undefined {
+  const newest = checks.filter((r) => r.name === name).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return newest?.pass ? newest.at : undefined;
+}
 
 /** Whether an entry applies to a commit's repository: an `undeployed` entry only to one the catalog shows no deployment for. */
 export function applies(entry: EvidenceEntry, repository: string, ctx: EvidenceContext): boolean {

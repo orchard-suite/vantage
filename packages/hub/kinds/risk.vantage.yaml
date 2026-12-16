@@ -23,8 +23,8 @@ views:
       - { id: realized, text: Realized, class: parked, description: "It happened, and links to the item or incident it became" }
     moves:
       - { from: open, to: mitigating, label: mitigate, who: [author], needs: [note] }
-      - { from: open, to: accepted, label: accept, who: [owner], people: true, needs: [note] }
-      - { from: mitigating, to: accepted, label: accept, who: [owner], people: true, needs: [note] }
+      - { from: open, to: accepted, label: accept, who: [owner, people], needs: [note] }
+      - { from: mitigating, to: accepted, label: accept, who: [owner, people], needs: [note] }
       - { from: accepted, to: mitigating, label: mitigate, who: [author], needs: [note] }
       - { from: open, to: closed, label: close, who: [author], needs: [note] }
       - { from: mitigating, to: closed, label: close, who: [author], needs: [note] }

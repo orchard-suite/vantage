@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { FlowEditorModel } from '../../../hub/src/web/flow-page.ts';
-import type { LifecycleEdit, MoveEdit, StateEdit } from '../../../hub/src/flow/lifecycle-edit.ts';
+import type { LifecycleEdit, MoveBy, MoveEdit, StateEdit } from '../../../hub/src/flow/lifecycle-edit.ts';
 import { stateId } from '../../../hub/src/flow/lifecycle-edit.ts';
 import type { KindImpact } from '../../../hub/src/setup/impact.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -20,6 +20,7 @@ import { blocks, FlowImpact } from './flow-impact.tsx';
 
 const flowApi = (address: string): string => `/api/v1/kinds/${encodeURIComponent(address.replace('/', ':'))}/flow`;
 const CLASS_TEXT = { 'not-started': 'To do', 'in-progress': 'In progress', done: 'Done', parked: 'Set aside' } as const;
+const BY_TEXT: Readonly<Record<MoveBy, string>> = { both: 'People or agents', people: 'People only', agents: 'Agents only' };
 type Cls = keyof typeof CLASS_TEXT;
 /** A new state's id until it is sent, when it takes one from its name. */
 const FRESH = 'fresh-';
@@ -44,7 +45,7 @@ const list = (v: string): string[] =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-function StateRow({ s, i, count, onSet, onMove, onRemove }: { readonly s: StateEdit; readonly i: number; readonly count: number; readonly onSet: (s: StateEdit) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
+function StateRow({ s, i, count, checks, onSet, onMove, onRemove }: { readonly s: StateEdit; readonly i: number; readonly count: number; readonly checks: readonly string[]; readonly onSet: (s: StateEdit) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
   return (
     <li className="fl-state-row" data-state={s.id}>
       <input className="field" value={s.text} aria-label="State name" onChange={(x) => onSet({ ...s, text: x.target.value })} />
@@ -56,6 +57,16 @@ function StateRow({ s, i, count, onSet, onMove, onRemove }: { readonly s: StateE
         ))}
       </select>
       <input className="field" value={s.description ?? ''} placeholder="What it means to be here" aria-label="What it means" onChange={(x) => onSet({ ...s, description: x.target.value })} />
+      {checks.length ? (
+        <span className="fl-checks" role="group" aria-label="Checks that put an item here">
+          {checks.map((c) => (
+            <label key={c}>
+              <input type="checkbox" checked={s.checks.includes(c)} onChange={(x) => onSet({ ...s, checks: x.target.checked ? [...s.checks, c] : s.checks.filter((y) => y !== c) })} />
+              {c} passes
+            </label>
+          ))}
+        </span>
+      ) : null}
       <div className="fl-row-acts">
         <button className="btn ghost sm" type="button" disabled={i === 0} onClick={() => onMove(-1)}>
           Earlier
@@ -87,7 +98,14 @@ function MoveRow({ m, states, onSet, onRemove }: { readonly m: MoveEdit; readonl
       <Icon name="right" size={12} />
       {pick('To', m.to, (to) => onSet({ ...m, to }))}
       <input className="field" value={m.label} placeholder="start, approve" aria-label="The move as people say it" onChange={(x) => onSet({ ...m, label: x.target.value })} />
-      <input className="field" defaultValue={m.who.join(', ')} list="fl-who" aria-label="Who makes it" onChange={(x) => onSet({ ...m, who: list(x.target.value) })} />
+      <select aria-label="Made by" value={m.by} onChange={(x) => onSet({ ...m, by: x.target.value as MoveBy })}>
+        {(Object.keys(BY_TEXT) as MoveBy[]).map((b) => (
+          <option key={b} value={b}>
+            {BY_TEXT[b]}
+          </option>
+        ))}
+      </select>
+      <input className="field" defaultValue={m.who.join(', ')} list="fl-who" aria-label="Who among them" onChange={(x) => onSet({ ...m, who: list(x.target.value) })} />
       <label>
         <input type="checkbox" checked={m.approval} onChange={(x) => onSet({ ...m, approval: x.target.checked })} />
         Approval
@@ -151,11 +169,11 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
       <h3>States</h3>
       <ol className="fl-stages">
         {states.map((s, i) => (
-          <StateRow key={s.id} s={s} i={i} count={states.length} onSet={(n) => setStates(states.map((x, k) => (k === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => setStates(states.filter((_, k) => k !== i))} />
+          <StateRow key={s.id} s={s} i={i} count={states.length} checks={m.checks} onSet={(n) => setStates(states.map((x, k) => (k === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => setStates(states.filter((_, k) => k !== i))} />
         ))}
       </ol>
       <div className="fl-adds">
-        <button className="btn sm" type="button" onClick={() => setStates([...states, { id: `${FRESH}${++fresh.current}`, text: 'New state', class: 'in-progress' }])}>
+        <button className="btn sm" type="button" onClick={() => setStates([...states, { id: `${FRESH}${++fresh.current}`, text: 'New state', class: 'in-progress', checks: [] }])}>
           <Icon name="plus" size={14} /> Add a state
         </button>
       </div>
@@ -166,7 +184,7 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
         ))}
       </ul>
       <div className="fl-adds">
-        <button className="btn sm" type="button" onClick={() => change({ ...edit, moves: [...edit.moves, { from: first, to: last, label: '', who: ['author'], approval: false, note: false }] })}>
+        <button className="btn sm" type="button" onClick={() => change({ ...edit, moves: [...edit.moves, { from: first, to: last, label: '', who: ['author'], by: 'both', approval: false, note: false }] })}>
           <Icon name="plus" size={14} /> Add a move
         </button>
       </div>

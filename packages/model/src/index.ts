@@ -1,5 +1,6 @@
 export * from './schema.ts';
 export * from './schema-steps.ts';
+export * from './schema-evidence.ts';
 export * from './schema-labels.ts';
 export * from './schema-goals.ts';
 export * from './types.ts';

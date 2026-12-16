@@ -6,6 +6,7 @@
  * read folds that connector's observed entities of those kinds into the
  * hub's copy, which no edit changes.
  */
+import { dueChecks } from '../tracking/checks.ts';
 import type { ObservedModel } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { connectorIn, observedModel, type SourceRow } from '../sources/repo.ts';
@@ -127,7 +128,8 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * organization's kinds name them as evidence (VAN-3059), and to read
  * every ticket again when it writes a copy that owes a full read (VAN-3078),
  * to read every tracker field its mirror's mapping names, and to read the
- * tickets its tracker's events named, alone or with the net (mirror-heard.ts).
+ * tickets its tracker's events named, alone or with the net (mirror-heard.ts),
+ * and to call the named checks due on the items that wait on them (VAN-3063).
  */
 export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<unknown> {
   const connector = ctx.connectors.get(source.connector);
@@ -140,7 +142,8 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const heard = connector?.readKeys ? await heardRead(ctx.db, source.id) : undefined;
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
-  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !named.length && !heard)) return source.config;
+  const calls = connector?.withChecks ? await dueChecks(ctx.db, source) : [];
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !named.length && !heard && !calls.length)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
@@ -148,7 +151,8 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const delivered = delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
   const fielded = named.length && connector.readFields ? connector.readFields(delivered, named) : delivered;
   const keyed = heard && connector.readKeys ? connector.readKeys(fielded, heard.keys, heard.net) : fielded;
-  return all && connector.readAll ? connector.readAll(keyed) : keyed;
+  const called = calls.length && connector.withChecks ? connector.withChecks(keyed, calls) : keyed;
+  return all && connector.readAll ? connector.readAll(called) : called;
 }
 
 /** The connector a catalog setting names, when it is there. */

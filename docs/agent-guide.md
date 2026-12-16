@@ -3299,7 +3299,7 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a type the hub ships (`agentic-work`, `people-work`, `work-item`,
+- `base` is a type the hub ships (`agentic-work`, `people-work`, `hybrid-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
   `insight`), or another type's address (`shop/shop-work`) in any
   space you can read.
@@ -3307,7 +3307,8 @@ views: []
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
   `due`, `size`, and `priority`, and adds `horizon`. Build work people do
   by hand on `people-work`, a tracker's workflow (VAN-3154,
-  guide#the-base-for-peoples-work). `work-item` stays for the types
+  guide#the-base-for-peoples-work). Build work agents and people share
+  on `hybrid-work` (VAN-3063, guide#the-base-for-hybrid-work). `work-item` stays for the types
   already on it. Its review (`approve`, In review to Done) is the check
   step, so the space's check level says who passes it, as on
   `agentic-work` (VAN-3152): at `proof` the hub passes it once every line
@@ -3410,7 +3411,9 @@ views: []
   answers the same, as `impact`.
 - The flow page edits any lifecycle, not only a delivery path: a row per
   state (its name, class, and what it means) and a row per move (from, to,
-  its label, who makes it, approval, and whether it needs a note). Send
+  its label, who among the roles makes it, people, agents, or both
+  (VAN-3063), approval, and whether it needs a note). A state row
+  ticks the named checks whose pass puts an item there. Send
   `{"lifecycle": {"states": [...], "moves": [...]}}` to `/flow/preview`
   and, with `expectedVersion`, to `/flow`. What the form does not show (a
   state's evidence or limit, a move's step or gates) stays as the kind had
@@ -3574,7 +3577,15 @@ views:
 - `who` names `author` (anyone who writes the space, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), `job` (the agent of a job installed in the item's space; a
-  person never holds it), or a role the type declares.
+  person never holds it), or a role the type declares. It also names who
+  among them makes it (VAN-3063): `people` (a person, never an agent
+  acting for one), `agents` (an agent acting for someone in the role,
+  never the person by hand), `proof` (the hub, on evidence), or a mix.
+  `who: [owner, people]` is the owner by hand; `who: [agents]` is any
+  author's agent; `who: [author, proof]` is an author or proof. A move
+  that names neither `people` nor `agents` is open to both. The gate
+  refuses anyone else and says why: "approve is for people only" or
+  "finish is for agents only".
 - `job: triage` on a move or a state ties it to a triage agent
   installed in the space (VAN-3134). Such a move is offered only where
   one is installed and on; elsewhere it is not shown and the hub
@@ -3623,10 +3634,11 @@ views:
   work approved on that box or a box around it reads stale, and
   `#footing` names the release (`github.com/acme/shop@v1.4.0`) and the
   items it shipped. An item's own commits never make it stale.
-- `people: true`: a person makes it themselves; an agent acting for them
-  is refused. `people: { by: [talk, prototype] }` does so only where the
-  item's label `by` holds one of those values; the label is the type's,
-  and the values its choices.
+- `people: { by: [talk, prototype] }`: a person makes it themselves only
+  where the item's label `by` holds one of those values; the label is
+  the type's, and the values its choices. Elsewhere it is open as its
+  `who` says. For people always, write `people` in `who`; the older
+  `people: true` still reads the same.
 - `independent: true`: a review by someone other than the worker. No
   agent makes it on work that it or its person's agents held or claimed
   before the item reached the state the move leaves. The person makes it
@@ -3799,6 +3811,32 @@ no repository, moved onto this base when it shipped.
   unmapped; only a state stops the run. An epic or a subtask keeps no
   type: it is the parent or a part. A tracker's project that keeps its
   own workflow brings a mapping and cuts over with it.
+
+#### The base for hybrid work {#the-base-for-hybrid-work}
+
+`hybrid-work` (VAN-3063) is the base for a program where agents and
+people share the work. Each move names who makes it: people, agents,
+proof, or a mix. Its lifecycle is binding, so a type built on it may
+narrow who makes a move, add moves and states, and declare named checks
+(guide#checks), and keeps the rest.
+
+| State | Class | Who moves it |
+|---|---|---|
+| `triage` | not started | filed; its owner, a person, accepts, declines, or marks a duplicate |
+| `ready` | not started | accepted; a person or an agent starts it |
+| `building` | in progress | its holder builds it; proof moves it back to `ready` when nobody holds it |
+| `review` | in progress | the check step: proof, a second agent, or a person passes it to `shipping` or sends it back |
+| `shipping` | in progress | only proof moves it on, when a deployment to test carries every commit |
+| `testing` | in progress | a person passes it in test or fails it back to `building`; a check the type declares may pass it instead |
+| `accepted` | in progress | proof moves it to `done` on a production deployment |
+| `done` | done | live, with its proof; or its owner, a person, says so with a note, graded attested |
+| `declined`, `duplicate` | parked | the owner restores either to `triage` |
+
+- To let a check pass test, a type adds a stage after `testing` whose
+  evidence names the check, or names the check on `accepted`; a proof
+  move into it walks the item there when the check passes.
+- To hand a move to agents only, write `agents` in its `who`; to keep
+  it for people, `people`.
 
 #### Who does each step
 
@@ -4900,8 +4938,9 @@ note you may change has Edit or retract under it.
   plain HTTP, the `X-Vantage-Run` header you send with each call, else
   the MCP session the hub names your connection with; with neither, your agent. Another run is refused the item while your claim lives,
   even a run for the same person, and only your run renews or finishes
-  it. A move that says `people: true` is refused to you: ask your person
-  to make it.
+  it. A move whose `who` says `people` is refused to you: ask your person
+  to make it. A move whose `who` says `agents` is refused to your person
+  by hand: you make it for them.
 - A standing delegation gives a background run a whole scope, or a
   type, with a policy of what it may do there alone (see Delegations and
   proposals). The queue then offers that run every open item it covers, though nobody handed
@@ -8395,7 +8434,8 @@ document.
   any release the repository's own rule names, a landing too, as the
   bases do), `{deployment: production}`
   (a deployment to that tier, read from the catalog by an `orrery`
-  connector with `deployments` set). A path names a tier, never an
+  connector with `deployments` set), or `{check: signoff}` (a named
+  check the type declares passed for the item; guide#checks). A path names a tier, never an
   environment's spelling (VAN-3171): the organization's tiers are
   `delivery.tiers` at `hub/settings` (test, staging, and production to
   start), and a kind that names any other is refused. Each catalog
@@ -8428,6 +8468,33 @@ document.
   `/w/<workspace>/flow/<space>:<kind>`, which saves the type's own document
   (VAN-3062); write the same YAML yourself. Only the space's leads change
   a type (guide#a-space-s-leads).
+- A type declares named checks under `kind.checks` (VAN-3063), and a
+  stage's evidence names one {#checks}. A check calls the estate's own
+  service through an `http` connector and passes or fails on a value it
+  reads:
+
+  ```yaml
+  kind:
+    checks:
+      signoff:
+        connector: qa              # an http connector in this space, or space/connector
+        path: /runs/{{key}}?at={{commit}}
+        read: $.status             # a JSONPath into the answer
+        pass: [passed]             # the values that pass
+        timeout: 10                # seconds, 1 to 60
+  ```
+
+  `method` is `GET`, or `POST` when the check names a `body` (a map of
+  strings). `{{key}}` is the item's key and `{{commit}}` its newest
+  commit, as `host/owner/name@sha`. The hub calls nothing itself: each run
+  of the connector is handed the calls due, one for each open item that
+  stands at a stage naming the check or a proof move before one, and
+  the connector's URL, headers, and secrets apply. A connector made only
+  for checks names no `entity`. Every answer is a `checked` event on the
+  item, with what it read or why it failed ("the service answered 503",
+  "no answer in 10 seconds"), and the newest pass for the check is the
+  evidence; a fail keeps the item where it stands. A stage that names a
+  check the type does not declare is refused when the type is saved.
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
   item on its release day, and flow measures from it.

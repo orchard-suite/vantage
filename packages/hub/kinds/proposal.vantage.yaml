@@ -17,6 +17,6 @@ views:
       - { id: declined, text: Declined, class: parked }
       - { id: withdrawn, text: Withdrawn, class: parked }
     moves:
-      - { from: open, to: accepted, label: accept, who: [owner], people: true }
-      - { from: open, to: declined, label: decline, who: [owner], people: true, needs: [note] }
+      - { from: open, to: accepted, label: accept, who: [owner, people] }
+      - { from: open, to: declined, label: decline, who: [owner, people], needs: [note] }
       - { from: open, to: withdrawn, label: withdraw, who: [author], needs: [note] }

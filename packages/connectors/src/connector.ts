@@ -6,7 +6,7 @@
  * can run a connector against recorded responses.
  */
 import type { z } from 'zod';
-import type { Batch, Delivery } from './batch.ts';
+import type { Batch, CheckCall, Delivery } from './batch.ts';
 import type { Kept } from './kept.ts';
 
 export type LogFields = Record<string, unknown>;
@@ -121,6 +121,12 @@ export interface Connector<C = unknown> {
    * and the first deployment per environment that carry it.
    */
   withDelivery?(config: C, delivery: Delivery): C;
+  /**
+   * The config with the named checks it is to call (VAN-3063), for a kind
+   * that calls an estate's own service: the run makes each call and
+   * reports its answer in `checks`.
+   */
+  withChecks?(config: C, calls: readonly CheckCall[]): C;
   discover(ctx: ConnectorContext<C>): AsyncIterable<Batch>;
 }
 

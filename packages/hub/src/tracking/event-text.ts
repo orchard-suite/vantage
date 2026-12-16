@@ -154,6 +154,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return 'pressed Explain on its card';
     case 'explained':
       return `explained its card: ${plainText(line(d.text))}`;
+    case 'checked':
+      return `${d.pass ? 'passed' : 'failed'} check ${d.check}${d.error ? `: ${line(d.error)}` : d.read !== undefined ? `, reading ${line(d.read)}` : ''}`;
     case 'waited':
       return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':

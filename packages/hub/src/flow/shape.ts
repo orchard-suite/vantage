@@ -150,7 +150,7 @@ export function lifecycleOf(spec: FlowSpec, opening: readonly LifecycleState[] =
   });
   // Proof never reopens done work (VAN-3130): a person does, with a note.
   const done = spec.stages[spec.stages.length - 1];
-  if (done) moves.push({ from: done.id, to: 'building', label: 'reopen', who: ['author'], people: true, needs: ['note'] });
+  if (done) moves.push({ from: done.id, to: 'building', label: 'reopen', who: ['author', 'people'], needs: ['note'] });
   states.push({ id: 'dropped', text: 'Dropped', class: 'parked' });
   moves.push({ from: 'planned', to: 'dropped', label: 'drop', who: ['author'], needs: ['note'] }, { from: 'building', to: 'dropped', label: 'drop', who: ['author'], needs: ['note'] }, { from: 'dropped', to: 'planned', label: 'restore', who: ['author'], needs: ['note'] });
   return { states, moves, roles };

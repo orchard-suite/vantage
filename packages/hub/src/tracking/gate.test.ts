@@ -47,6 +47,78 @@ describe('the gate judges the person, and a move for people refuses the agent', 
   });
 });
 
+/** A move names who makes it (VAN-3063): people, agents, proof, or a mix, with roles narrowing who among them. */
+const mixed = kindOf(parseDocumentText(`title: Mixed
+kind: { prefix: MIX, name: Mixed, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: Who makes each move
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: tested, text: Tested, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: open, to: doing, label: start, who: [agents] }
+      - { from: open, to: done, label: close, who: [owner, people], needs: [note] }
+      - { from: doing, to: tested, label: pass, who: [people, agents] }
+      - { from: tested, to: done, label: ship, who: [proof, people], needs: [note] }
+`).document!)!;
+
+describe('a move names people, agents, proof, or a mix (VAN-3063)', () => {
+  test('a move for agents only refuses the person and says why, and lets their agent through', () => {
+    const refused = checkMove(mixed, item({ key: 'MIX-1', state: 'open' }), 'doing', person, new Map(), { ground });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.why).toContain('start is for agents only; a person never makes it');
+    expect(refused.say).toBe('Only an agent can do this.');
+    expect(checkMove(mixed, item({ key: 'MIX-1', state: 'open' }), 'doing', agentForAda, new Map(), { ground }).ok).toBe(true);
+    expect(openMoves(mixed, item({ state: 'open' }), agentForAda, new Map()).find((o) => o.to === 'doing')?.agents).toBe(true);
+  });
+
+  test('a role with people narrows the move to that person, never their agent', () => {
+    const owned = item({ key: 'MIX-2', state: 'open', owner: { kind: 'user', id: 'ada' } });
+    expect(checkMove(mixed, owned, 'done', person, new Map(), { ground, note: 'not needed' }).ok).toBe(true);
+    expect(checkMove(mixed, owned, 'done', agentForAda, new Map(), { ground, note: 'not needed' }).ok).toBe(false);
+    const other: Caller = { ...person, userId: 'bo' };
+    const refused = checkMove(mixed, owned, 'done', other, new Map(), { ground, note: 'not needed' });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.why).toContain('close is for owner');
+  });
+
+  test('people and agents together is open to both', () => {
+    expect(checkMove(mixed, item({ state: 'doing', class: 'in-progress' }), 'tested', person, new Map(), { ground }).ok).toBe(true);
+    expect(checkMove(mixed, item({ state: 'doing', class: 'in-progress' }), 'tested', agentForAda, new Map(), { ground }).ok).toBe(true);
+  });
+
+  test('proof with people lets proof move it and a person attest it, never an agent', () => {
+    const ship = mixed.moves.find((m) => m.to === 'done' && m.from === 'tested')!;
+    expect(ship.who).toEqual(['proof', 'author']);
+    expect(ship.people).toBe(true);
+    const at = item({ state: 'tested', class: 'in-progress' });
+    expect(checkMove(mixed, at, 'done', person, new Map(), { ground, note: 'tested by hand' }).ok).toBe(true);
+    expect(checkMove(mixed, at, 'done', agentForAda, new Map(), { ground, note: 'tested by hand' }).ok).toBe(false);
+  });
+
+  test('a move for people only and agents only at once is refused when the kind is read', () => {
+    expect(() =>
+      kindOf(parseDocumentText(`title: Both
+kind: { prefix: BTH, name: Both, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: Both
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: open, to: done, who: [agents], people: true }
+`).document!),
+    ).toThrow('for people only and for agents only');
+  });
+});
+
 /** Who may approve (VAN-2031): a person on their own work and their agents' unless self approval is off, a session agent for its person, never a job or a background run. */
 const review = (selfApprove: boolean | undefined): ReturnType<typeof kindOf> =>
   kindOf(parseDocumentText(`title: Reviews
