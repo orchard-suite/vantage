@@ -47,7 +47,7 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
       : (
           await ctx.dbRead.query<{ id: string }>(
             `select distinct o.id from items o join item_kinds k on k.id = o.kind_id
-              where o.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'
+              where o.org_id = $1 and k.root = 'order'
                 and (o.workspace_id = $2 or exists (select 1 from item_links l join items g on g.id = l.target where l.item_id = o.id and l.rel = 'waits-on' and g.workspace_id = $2))`,
             [p.orgId, of.workspace],
           )

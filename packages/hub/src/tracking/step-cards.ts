@@ -47,7 +47,7 @@ async function retireIn(tx: Db, orgId: string, taskId: string, workId: string): 
 export async function retireStepTasks(db: Db): Promise<number> {
   const rows = await db.query<{ id: string; org_id: string; work: string }>(
     `select t.id, t.org_id, w.id as work from items t join item_kinds k on k.id = t.kind_id join items w on w.id = t.parent_id
-      where coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'task' and t.class not in ('done', 'parked') and t.asker_agent is not null and w.class <> 'done'
+      where k.root = 'task' and t.class not in ('done', 'parked') and t.asker_agent is not null and w.class <> 'done'
         and exists (select 1 from item_links l where l.item_id = w.id and l.rel = 'waits-on' and l.target = t.id)
       order by t.org_id, t.number`,
   );

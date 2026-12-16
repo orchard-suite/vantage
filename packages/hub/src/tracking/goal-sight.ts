@@ -105,7 +105,7 @@ export async function sightOf(ctx: AppContext, p: Principal, item: Pick<ItemStat
       await db.query<Row>(
         `select i.id, i.key, i.title, i.state, i.class, i.labels, i.owner_kind, i.owner_id, w.slug as workspace, w.kind = 'area' as area, ${vis.sql} as seen
            from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-          where i.id = any($1::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'`,
+          where i.id = any($1::text[]) and k.root = 'goal'`,
         [[...new Set([...parentIds, ...kids.map((k) => k.id)])], ...vis.params],
       )
     ).map((r) => [r.id, r]),

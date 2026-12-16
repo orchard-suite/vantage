@@ -62,7 +62,7 @@ async function applyIn(tx: Db, orgId: string, proposalId: string): Promise<boole
 export async function retireSizeApprovals(db: Db): Promise<number> {
   const rows = await db.query<{ id: string; org_id: string }>(
     `select p.id, p.org_id from items p join item_kinds k on k.id = p.kind_id
-      where coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'proposal' and p.class = 'not-started' and p.asker_agent is not null
+      where k.root = 'proposal' and p.class = 'not-started' and p.asker_agent is not null
       order by p.org_id, p.number`,
   );
   let closed = 0;

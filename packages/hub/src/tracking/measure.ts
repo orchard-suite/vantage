@@ -65,7 +65,7 @@ function numberOf(v: unknown): number | undefined {
 export async function measureFromSource(ctx: AppContext, source: Pick<SourceRow, 'id' | 'org_id' | 'workspace_id' | 'slug'>, only?: readonly string[]): Promise<string[]> {
   const goals = await ctx.db.query<{ id: string }>(
     `select i.id from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.workspace_id = $2 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'
+      where i.org_id = $1 and i.workspace_id = $2 and k.root = 'goal'
         and i.labels ->> 'measure' = 'source' and i.labels ->> 'reads' like $3 and i.class not in ('done', 'parked')${only ? ' and i.id = any($4::text[])' : ''}`,
     only ? [source.org_id, source.workspace_id, `${source.slug}:%`, [...only]] : [source.org_id, source.workspace_id, `${source.slug}:%`],
   );

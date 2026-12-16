@@ -49,7 +49,7 @@ export const NET_DAYS = 35;
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
-const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const WORK = `coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 const DAY = '(e.at at time zone $4)::date';
 /** Events of the org in the days [$2, $3), the days read in the zone $4. */

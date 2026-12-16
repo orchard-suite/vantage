@@ -129,7 +129,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   };
   if (q.kinds?.length) add((n) => kindIsNamed('k', n), kindNames(q.kinds));
   // A definition saved before chains carried their root names its shipped base itself.
-  if (q.bases?.length) add((n) => `coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($${n}::text[])`, [...q.bases]);
+  if (q.bases?.length) add((n) => `k.root = any($${n}::text[])`, [...q.bases]);
   if (q.state) add((n) => `i.state = $${n}`, q.state);
   if (q.states?.length) add((n) => `i.state = any($${n}::text[])`, [...q.states]);
   if (q.class) add((n) => `i.class = $${n}`, q.class);

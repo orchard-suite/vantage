@@ -69,7 +69,7 @@ export interface RecordsFacts {
 /** The most insights the room lists. */
 const INSIGHTS = 200;
 const SEVERITY = "case i.labels ->> 'severity' when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end";
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight'";
+const ROOT = "k.root = 'insight'";
 
 async function insightsOf(db: Db, p: Principal, scopes: readonly string[] | null): Promise<{ rows: InsightFact[]; total: number }> {
   const where = `i.org_id = $1 and ${ROOT} and i.class = 'not-started' and ${inService('i.workspace_id')} and ($2::text[] is null or coalesce(i.scope, w.scope) = any($2::text[]) or w.program = any($2::text[]))`;

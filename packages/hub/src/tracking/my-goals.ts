@@ -60,7 +60,7 @@ export interface PersonGoals {
 }
 
 /** A kind built on the goal base, as SQL over `item_kinds k`. */
-export const GOAL_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'";
+export const GOAL_ROOT = "k.root = 'goal'";
 
 const num = (v: LabelValue | undefined): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 

@@ -36,7 +36,7 @@ const ORDERED = `with recursive up(id, parent_id) as (
     select i.id, i.parent_id from items i where i.id = $1
     union all select p.id, p.parent_id from items p join up on p.id = up.parent_id)
   select o.key, o.state, o.class from up join item_links l on l.target = up.id and l.rel = 'waits-on' join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id
-   where coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}'))
+   where k.root = 'order' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}'))
    order by o.class = 'in-progress' desc, o.created_at desc limit 1`;
 
 /** What a claim is, for the walk-in rule: in an order already, a walk-in within its limit, or one that waits. */
@@ -71,7 +71,7 @@ export async function runningWalkIns(db: Db, orgId: string, program: string, tre
   const rows = await db.query<{ key: string; title: string; scope: string | null }>(
     `select o.key, o.title, coalesce(o.scope, (select w.scope from workspaces w where w.id = o.workspace_id)) as scope
        from items o join item_kinds k on k.id = o.kind_id
-      where o.org_id = $1 and o.class = 'in-progress' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' and o.labels ->> '${WALK_IN}' = '${YES}'
+      where o.org_id = $1 and o.class = 'in-progress' and k.root = 'order' and o.labels ->> '${WALK_IN}' = '${YES}'
       order by o.created_at`,
     [orgId],
   );

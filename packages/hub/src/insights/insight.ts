@@ -88,7 +88,7 @@ const SEVERITY = "case i.labels ->> 'severity' when 'high' then 0 when 'medium' 
 /** A scope's open insights (and the scopes under it) that the caller may see, the most severe first, then the oldest. */
 export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20): Promise<{ rows: InsightRow[]; total: number }> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const where = `i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and ${scopeSql(1, 2)} and ${vis.sql}`;
+  const where = `i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and ${scopeSql(1, 2)} and ${vis.sql}`;
   const params = [p.orgId, scope, ...vis.params];
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const rows = await ctx.dbRead.query<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(
@@ -107,7 +107,7 @@ export async function openInsights(ctx: AppContext, p: Principal, scope: string,
 export async function endGone(ctx: AppContext, orgId: string, detector: Pick<Detector, 'id' | 'about' | 'endsWhenGone'>, found: ReadonlySet<string>): Promise<string[]> {
   if (!detector.endsWhenGone) return [];
   const open = await ctx.db.query<{ id: string; subject: string }>(
-    "select i.id, i.labels ->> 'subject' as subject from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
+    "select i.id, i.labels ->> 'subject' as subject from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
     [orgId, detector.id],
   );
   const ended: string[] = [];
@@ -145,7 +145,7 @@ export async function endRetired(ctx: AppContext, orgId: string, retired: Readon
   const ids = Object.keys(retired);
   if (!ids.length) return [];
   const open = await ctx.db.query<{ id: string; detector: string }>(
-    "select i.id, i.labels ->> 'detector' as detector from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = any($2::text[])",
+    "select i.id, i.labels ->> 'detector' as detector from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = any($2::text[])",
     [orgId, ids],
   );
   const ended: string[] = [];

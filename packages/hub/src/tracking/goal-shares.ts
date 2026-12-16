@@ -13,7 +13,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { itemTransaction } from './feed.ts';
 
-const GOAL = (k: string): string => `coalesce(${k}.definition ->> 'root', ${k}.definition ->> 'base') = 'goal'`;
+const GOAL = (k: string): string => `${k}.root = 'goal'`;
 
 /** Copies each goal's weight onto its links up to goals that name no share; answers how many links it set. */
 export async function backfillShares(db: Db): Promise<number> {

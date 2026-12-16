@@ -23,7 +23,7 @@ export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where 
  * as its parts. The parent waits on it, and it is never proof of the parent.
  */
 export const stepPartSql = (parentSql: string): string =>
-  `(exists (select 1 from item_kinds ck where ck.id = c.kind_id and coalesce(ck.definition ->> 'root', ck.definition ->> 'base') = 'task') and not exists (select 1 from item_rows pi join item_kinds pk on pk.id = pi.kind_id join item_kinds ck on ck.id = c.kind_id where pi.id = ${parentSql} and coalesce(pk.definition -> 'partIds', '[]'::jsonb) ? ck.id))`;
+  `(exists (select 1 from item_kinds ck where ck.id = c.kind_id and ck.root = 'task') and not exists (select 1 from item_rows pi join item_kinds pk on pk.id = pi.kind_id join item_kinds ck on ck.id = c.kind_id where pi.id = ${parentSql} and coalesce(pk.definition -> 'partIds', '[]'::jsonb) ? ck.id))`;
 
 /** SQL for whether the catalog run an `item_links` row (aliased `l`) names has not ended, as the hub last read it (ORC-1019). */
 export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 from catalog_runs cr where cr.run_id = split_part(l.target, '#', 2) and cr.ended_at is not null and cr.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;

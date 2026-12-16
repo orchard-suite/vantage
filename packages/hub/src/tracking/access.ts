@@ -66,7 +66,7 @@ export const blended = (r: Reach): Reach => r.own ?? r;
 
 /** The items (aliased `i`) a manager reads as one (VAN-3108): goals in a direct report's personal workspace, while it is in service. `user` is the parameter that holds the caller's id. */
 const managedSql = (user: string): string =>
-  `(exists (select 1 from workspaces mw join person_managers pm on pm.org_id = mw.org_id and pm.user_id = mw.owner_user_id where mw.id = i.workspace_id and mw.kind = 'personal' and pm.manager_id = ${user}) and exists (select 1 from item_kinds mk where mk.id = i.kind_id and coalesce(mk.definition ->> 'root', mk.definition ->> 'base') = 'goal') and ${inService('i.workspace_id')})`;
+  `(exists (select 1 from workspaces mw join person_managers pm on pm.org_id = mw.org_id and pm.user_id = mw.owner_user_id where mw.id = i.workspace_id and mw.kind = 'personal' and pm.manager_id = ${user}) and exists (select 1 from item_kinds mk where mk.id = i.kind_id and mk.root = 'goal') and ${inService('i.workspace_id')})`;
 
 /**
  * The goals (aliased `i`) a steward reads as one (VAN-5066): a goal whose
@@ -75,7 +75,7 @@ const managedSql = (user: string): string =>
  * parameter that holds the stewarded scopes.
  */
 const stewardedSql = (scopes: string): string =>
-  `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and coalesce(sk.definition ->> 'root', sk.definition ->> 'base') = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) in (with recursive under(id) as (select id from scopes where org_id = i.org_id and id = any(${scopes}::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = i.org_id) select id from under)) and ${inService('i.workspace_id')})`;
+  `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and sk.root = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) in (with recursive under(id) as (select id from scopes where org_id = i.org_id and id = any(${scopes}::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = i.org_id) select id from under)) and ${inService('i.workspace_id')})`;
 
 /** The scopes a person stewards; an automation token or an app stewards none. */
 async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {

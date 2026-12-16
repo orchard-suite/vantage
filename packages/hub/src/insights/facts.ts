@@ -27,10 +27,10 @@ import { ITEM_TIME_SQL, SIZE_DAYS } from '../tracking/sizes.ts';
 import { healthFacts } from './health.ts';
 import { writerMisses } from '../tracking/card-misses.ts';
 
-const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const WORK = `coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 /** The item (aliased `i`) is not one of the hub's own insight cards: a card about a scope is never that scope's work. */
-const NOT_INSIGHT = "not exists (select 1 from item_kinds k where k.id = i.kind_id and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight')";
+const NOT_INSIGHT = "not exists (select 1 from item_kinds k where k.id = i.kind_id and k.root = 'insight')";
 
 async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(

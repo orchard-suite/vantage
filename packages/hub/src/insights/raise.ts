@@ -26,7 +26,7 @@ import { TITLE_MAX, type EventData } from '../tracking/state.ts';
 import { fingerprint, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base')";
+const ROOT = "k.root";
 
 /** The insight kind a finding is filed in: the one whose workspace serves the finding's scope or the nearest scope above it, else the first in the organization. */
 export async function insightKindFor(db: Db, orgId: string, scope: string | null): Promise<KindRow | undefined> {
