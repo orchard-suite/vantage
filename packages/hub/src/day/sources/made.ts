@@ -70,13 +70,13 @@ export const madeSource: DaySource = {
           order by f.at limit $5`,
         [p.orgId, p.userId, w.start, w.end, MADE],
       ),
-      // Read by item (VAN-3122): the person's own items touched since the day began (item_rows_owned), then each one's showcase in it.
+      // Read by item (VAN-3122): the person's own items touched since the day began (item_rows_owned) that hold a showcase verdict, then each one's showcase in it.
       ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; at: Date; file: string; sentence: string; by: string }>(
         `select e.id, i.key, i.title, ws.slug, e.at, e.data ->> 'fileId' as file, e.data ->> 'sentence' as sentence, e.data ->> 'by' as by
            from items i
            join workspaces ws on ws.id = i.workspace_id and ws.disabled_at is null
            join lateral (select x.id, x.at, x.data from item_events x where x.item_id = i.id and x.type = 'showcased' and x.data ->> 'verdict' = 'made' and x.at >= $2 and x.at < $3 order by x.position limit 10) e on true
-          where i.org_id = $1 and i.updated_at >= $2 and i.owner_kind = 'user' and i.owner_id = $4
+          where i.org_id = $1 and i.updated_at >= $2 and i.owner_kind = 'user' and i.owner_id = $4 and i.showcase is not null
           order by e.at limit $5`,
         [p.orgId, w.start, w.end, p.userId, MADE],
       ),
