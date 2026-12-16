@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.12.3](https://github.com/orchard-suite/vantage/compare/v7.12.2...v7.12.3) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a typed retired name is found in code ([e15cd13](https://github.com/orchard-suite/vantage/commit/e15cd131457216c7c6ea600bf7b62340165bb728))
+
 ## [7.12.2](https://github.com/orchard-suite/vantage/compare/v7.12.1...v7.12.2) (2026-12-16)
 
 ### Bug Fixes
