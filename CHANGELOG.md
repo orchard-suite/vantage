@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.11.3](https://github.com/orchard-suite/vantage/compare/v7.11.2...v7.11.3) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** reads and writes name retired words ([63c2ed5](https://github.com/orchard-suite/vantage/commit/63c2ed5af40c16a859daa1e6136873cfc068f664))
+
 ## [7.11.2](https://github.com/orchard-suite/vantage/compare/v7.11.1...v7.11.2) (2026-12-16)
 
 ### Bug Fixes
