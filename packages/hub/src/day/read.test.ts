@@ -95,7 +95,7 @@ describe("a person's day", () => {
   });
 
   test('the worker reads again, as the person, a day they look at once its copy is a minute old, and today for whoever opened Today this week', async () => {
-    const { t, ada, bob, called, ended } = await world();
+    const { t, net, ada, bob, called, ended } = await world();
     await readDay(t.ctx, ada.principal);
     expect(await refreshCopies(t.ctx)).toBe(0);
     const calls = called.length;
@@ -107,6 +107,14 @@ describe("a person's day", () => {
     const copies = await t.ctx.db.query<{ user_id: string; fresh: boolean }>("select user_id, read_at > now() - interval '1 minute' as fresh from day_copies order by user_id");
     expect(copies.map((c) => [c.user_id, c.fresh]).sort()).toEqual([[ada.principal.userId, true], [bob.principal.userId, true]].sort());
     expect(await refreshCopies(t.ctx)).toBe(0);
+    // A gate that stops answering never empties a day the copy holds.
+    const answer = net.also;
+    net.also = (c) => (/\/tools\/[^/]+\/call$/.test(c.url) ? new Response('down', { status: 502 }) : answer?.(c));
+    await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
+    expect(await refreshCopies(t.ctx)).toBe(1);
+    const day = await readDay(t.ctx, ada.principal);
+    expect(day.activity.map((a) => a.title)).toContain(SUBJECT);
+    expect(day.gaps).toEqual([]);
   });
 
   test('the day says why it holds nothing from Microsoft 365: no sign-in, the switch off, or no tool there; and the hub calls nothing as them', async () => {

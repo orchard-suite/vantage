@@ -47,9 +47,11 @@ export async function wantCopy(db: Db, p: Principal, day: string): Promise<void>
   await db.query(`update day_copies set wanted_at = now() where user_id = $1 and day = $2 and (wanted_at is null or wanted_at < now() - interval '30 seconds')`, [p.userId, day]);
 }
 
-/** Keeps what the live sources said for the day, as the person; a view keeps nothing. */
-export async function keepCopy(db: Db, p: Principal, day: string, reads: readonly LiveRead[], wanted: boolean): Promise<void> {
+/** Keeps what the live sources said for the day, as the person; a view keeps nothing. A source that failed keeps what it last read, so a product that did not answer never empties a day. */
+export async function keepCopy(db: Db, p: Principal, day: string, read: readonly LiveRead[], wanted: boolean): Promise<void> {
   if (p.viewAs) return;
+  const was = read.some((r) => r.gap === 'failed') ? await copyOf(db, p, day) : undefined;
+  const reads = read.map((r) => (r.gap === 'failed' && was?.reads.find((w) => w.source === r.source && !w.gap)) || r);
   await db.query(
     `insert into day_copies (org_id, user_id, day, reads, read_at, wanted_at) values ($1, $2, $3, $4, now(), case when $5 then now() end)
        on conflict (user_id, day) do update set reads = excluded.reads, read_at = now(), taken_until = null, wanted_at = coalesce(excluded.wanted_at, day_copies.wanted_at)`,
