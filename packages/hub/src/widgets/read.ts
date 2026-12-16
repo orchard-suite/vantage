@@ -13,6 +13,7 @@ import { stageOf } from '../desk/stage.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
 import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately, type Shipped } from '../desk/panel.ts';
+import { deliveredBetween, deliveryMark } from '../desk/delivery.ts';
 import { floorRuns } from '../floor/read.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 import { runHref } from '../floor/words.ts';
@@ -36,6 +37,8 @@ export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 }
 /** The most programs and runs a widget lists. */
 const PROGRAMS = 4;
 const RUNS = 6;
+/** The most deliveries one day reads. */
+const DELIVERED = 200;
 
 /** The reader's Inbox and their own work, read once for a page and only when a widget on it needs them. */
 export interface Inbox {
@@ -195,6 +198,11 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
     return { questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
   },
   agents: (env) => agentsToday(env),
+  delivered: async (env) => {
+    const all = await deliveredBetween(env.ctx, env.p, dayStart(), new Date(Date.now() + 60_000), DELIVERED);
+    const rows = all.map((d) => ({ run: d.run, job: d.space ? `${d.template} for ${d.space}` : d.template, ...deliveryMark(d), at: d.at.toISOString(), fresh: d.fresh }));
+    return { rows: rows.slice(0, RUNS), total: rows.length };
+  },
   goals: (env) => goalsToday(env),
   upkeep: async (env) => ({ batches: upkeepBatches((await env.inbox()).desk.rows) }),
   shipped: async (env) => {

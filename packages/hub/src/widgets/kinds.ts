@@ -23,7 +23,7 @@ export type WidgetSize = (typeof WIDGET_SIZES)[number];
 export const SIZE_WORD: Readonly<Record<WidgetSize, string>> = { s: 'Small', m: 'Medium', l: 'Large' };
 
 /** The kinds Today shows, in the order it reads them within a column. */
-export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'goals', 'upkeep', 'shipped', 'programs'] as const;
+export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'delivered', 'goals', 'upkeep', 'shipped', 'programs'] as const;
 /** The parts of a space's Overview, in the order the hub lays them out. */
 export const SPACE_KINDS = ['space-health', 'space-work', 'space-goals', 'space-decided', 'space-next', 'space-agents', 'space-orders', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
@@ -91,6 +91,7 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   asks: { name: 'Clear these first', need: 'always', icon: 'inbox', sizes: ['m', 'l'], shows: { m: 'The next ask, answered in place, and 5 more', l: 'The next ask, answered in place, and 12 more' }, spans: { m: 2, l: 3 }, today: 'm', shelf: 'today' },
   sprout: { name: 'Ask Sprout', need: 'always', icon: 'chat', sizes: ['m'], shows: { m: 'Questions built from this page' }, spans: { m: 2 }, today: 'm', shelf: 'today' },
   agents: { name: 'Your agents', need: 'agents', icon: 'bot', sizes: ['s', 'm'], shows: { s: 'How many work now, and what stopped', m: 'Each run since yesterday' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
+  delivered: { name: 'Delivered', need: 'agents', icon: 'page', sizes: ['s', 'm'], shows: { s: 'How many today, and the newest', m: 'Each thing your jobs made today' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
   goals: { name: 'Goals', need: 'goals', icon: 'target', sizes: ['s', 'm'], shows: { s: 'How many are behind pace', m: 'Each goal against its own pace' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
   upkeep: { name: 'Tidy up', need: 'work', icon: 'wrench', sizes: ['s', 'm'], shows: { s: 'How much, in how many batches', m: 'Each batch, with its act' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
   shipped: { name: 'Shipped today', need: 'work', icon: 'check', sizes: ['s', 'm'], shows: { s: 'How many, hour by hour', m: 'Each thing that shipped' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },

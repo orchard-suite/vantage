@@ -190,7 +190,7 @@ function Plain({ a, now, clock, span }: { readonly a: Activity; readonly now: st
       </>
     );
   if (a.kind === 'made') {
-    const made = MADE[a.made ?? 'report'];
+    const made = MADE[a.made ?? 'delivery'];
     return (
       <>
         <Head k="made" icon={made.icon} word={made.word} at={clock(a.at)} />

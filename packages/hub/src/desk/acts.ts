@@ -186,15 +186,15 @@ const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, f.se
 
 const firesFor = (p: Principal): [string, string, boolean] => [p.orgId, p.userId, overrides(p)];
 
-/** The runs of these fires as the Desk lists them: how each stands, what it made, and its page once the run reached the hub. */
-async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]): Promise<DeskRun[]> {
+/** The runs of these fires as the Desk lists them: how each stands, what it made, and its page once the run reached the hub. Without the catalog, a run's state is only the hub's own word for it. */
+async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[], readCatalog = true): Promise<DeskRun[]> {
   if (!fires.length) return [];
   const ids = fires.map((f) => f.run);
   // A workspace job's run is its admins' to read whole: every act it left, whoever's Desk it landed on.
   const spaces = fires.filter((f) => f.space !== null).map((f) => f.run);
   const [acts, catalog, seen, talks] = await Promise.all([
     ctx.db.query<ActRow>('select * from job_acts where run = any($2::text[]) and (person = $1 or run = any($3::text[])) order by at', [p.userId, ids, spaces]),
-    jobRuns(ctx, p.orgId),
+    readCatalog ? jobRuns(ctx, p.orgId) : undefined,
     ctx.db.query<{ id: string }>('select id from runs where org_id = $1 and id = any($2::text[])', [p.orgId, ids]),
     // The conversation a sent fire runs as, at work or failed: its host tells the catalog only when a turn ends, and never when its sandbox did not open.
     ctx.db.query<{ job_run: string; state: 'working' | 'failed'; error: string | null }>(
@@ -240,6 +240,16 @@ export async function recentRuns(ctx: AppContext, p: Principal, days: number, li
     [...firesFor(p), days, limit, realUserId(p)],
   );
   return asRuns(ctx, p, fires);
+}
+
+/** The reader's job runs between two instants, oldest first, read from the hub's own rows alone, so a page draws them before the catalog answers. */
+export async function runsBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<DeskRun[]> {
+  if (p.viewAs) return [];
+  const fires = await ctx.db.query<FireRow>(
+    `select x.*, x.at > coalesce((select at from desk_looks where user_id = $7), '-infinity') as fresh from (${FIRES} and f.at >= $4 and f.at < $5 order by f.at limit $6) x`,
+    [...firesFor(p), start, end, limit, realUserId(p)],
+  );
+  return asRuns(ctx, p, fires, false);
 }
 
 /** Whether the reader sees a run: theirs, or a workspace job's they are an admin of. */

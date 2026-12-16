@@ -70,6 +70,16 @@ export interface TodayRun {
   readonly href: string;
 }
 
+/** One run's delivery today (VAN-5071): its job, what it made, where it opens, and whether the reader opened it yet. */
+export interface TodayDelivery {
+  readonly run: string;
+  readonly job: string;
+  readonly title: string;
+  readonly href: string;
+  readonly at: string;
+  readonly fresh: boolean;
+}
+
 export interface TodayShipped {
   readonly key: string;
   readonly title: string;
@@ -192,6 +202,8 @@ export interface WidgetData {
   readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
   readonly sprout: { readonly questions: readonly string[] };
   readonly agents: TodayAgents;
+  /** What the reader's jobs delivered today, newest first, and how many in all. */
+  readonly delivered: { readonly rows: readonly TodayDelivery[]; readonly total: number };
   readonly goals: TodayGoals;
   readonly upkeep: { readonly batches: readonly UpkeepBatch[] };
   /** What shipped today, and how many in each hour of the hub's day. */
