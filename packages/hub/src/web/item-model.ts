@@ -43,6 +43,7 @@ import { named } from './marks.ts';
 import { escapeHtml } from './html.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
+import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { CHART_NOTE, planHref, type UnknownKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
 import type { Alignment } from '../tracking/align.ts';
@@ -300,7 +301,8 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   ];
   // A label the reader sets from the page is said there, with its control.
   const set = new Set((m.choices ?? []).map((l) => l.name));
-  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)) && !set.has(k));
+  // A goal's Goal section says its owner's confidence, with its day.
+  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)) && !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(k)) && !set.has(k));
   const keyed = (text: string): PropValue => ({ kind: 'keyed', html: keyedHtml(text, m.keys) });
   const plan = [
     row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
@@ -457,7 +459,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     holders: c.holders,
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
-    choices: (m.choices ?? []).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(label(l.name) ? { value: label(l.name)! } : {}) })),
+    // A goal's confidence is its owner's word, said in its Goal section; a field cannot set it.
+    choices: (m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(label(l.name) ? { value: label(l.name)! } : {}) })),
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),

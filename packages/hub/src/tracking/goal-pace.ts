@@ -44,3 +44,15 @@ export interface PaceMark {
 
 /** A goal's pace mark; none for a goal with no period. */
 export const paceMark = (g: { readonly pace?: number; readonly behind?: true }): PaceMark | undefined => (g.pace === undefined ? undefined : { at: g.pace, behind: g.behind === true });
+
+/** Where a goal stands, as its bar says it in color: it met its target, it is on track, or it is at risk (behind its own pace). */
+export type GoalStatus = 'met' | 'track' | 'risk';
+
+export const STATUS_WORDS: Readonly<Record<GoalStatus, string>> = { met: 'Met', track: 'On track', risk: 'At risk' };
+
+/** A goal's status from its progress (0 to 1) and its pace; none for an unmet goal with no period, which has no pace to be on. */
+export function goalStatus(progress: number, pace: PaceMark | undefined): GoalStatus | undefined {
+  if (progress >= 1) return 'met';
+  if (!pace) return undefined;
+  return pace.behind ? 'risk' : 'track';
+}

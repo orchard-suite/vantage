@@ -52,7 +52,7 @@ export const LIST_CSS = `
 .ls-gh .n,.bd-h .n{font:var(--w-medium) var(--fs-xs) var(--mono);color:var(--muted)}
 .ls-gh .ring,.bd-h .ring{width:14px;height:14px}
 .muted{color:var(--muted)}
-.ls-rows{display:grid;grid-template-columns:[pick] auto [mark] 16px [key] max-content [title] minmax(0,1fr) [props] auto;column-gap:0}
+.ls-rows{display:grid;grid-template-columns:[pick] auto [mark] minmax(16px,auto) [key] max-content [title] minmax(0,1fr) [props] auto;column-gap:0}
 .ls-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:start;padding:10px 14px;border-top:1px solid var(--line);color:inherit;text-decoration:none;outline-offset:-2px}
 .ls-row:first-child{border-top:0}
 .ls-row:hover{background:var(--hover)}
@@ -97,12 +97,30 @@ export const LIST_CSS = `
 .tb-mark{display:flex;align-items:center;height:20px;flex:none}
 .ls.compact .tb-r>span{padding-top:5px;padding-bottom:5px}
 .ls-tree.fit>.tb{min-width:min-content}
+.ls-tree.fit{container:tree/inline-size}
+@container tree (max-width:760px){
+.ls-tree.fit>.tb{display:block;min-width:0}
+.ls-tree.fit .tb-h{display:none}
+.ls-tree.fit .tb-r.tr-group{display:block}
+.ls-tree.fit .tr-group>span{flex-wrap:wrap}
+.ls-tree.fit .tr-group b{white-space:nowrap}
+.ls-tree.fit .tb-r.tr-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 12px 10px calc(38px + var(--depth) * 16px)}
+.ls-tree.fit .tb-r.tr-r>span{padding:0}
+.ls-tree.fit .tb-r.tr-r>span:empty{display:none}
+.ls-tree.fit .tr-r>.tr-title{flex:1 1 100%;margin-left:-26px;padding-left:0!important}
+.ls-tree.fit .tr-r>span:has(.gl-bar){flex:1 1 220px}
+}
 .tr-tools{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--line)}
 .tr-title{display:flex;gap:6px;align-items:flex-start;padding-left:calc(12px + var(--depth) * 22px)!important}
 .tr-tog{width:20px;height:20px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--muted);border-radius:var(--r-xs);cursor:pointer}
 button.tr-tog:hover{background:var(--hover);color:var(--ink)}
+@media (pointer:coarse){button.tr-tog{position:relative}button.tr-tog::after{content:"";position:absolute;inset:-10px}}
 .tr-tog[aria-expanded=false]>svg{transform:rotate(-90deg)}
 .tr-words{min-width:0;overflow-wrap:anywhere}
+.tr-words .ls-sub{display:block}
+.row-badge{display:inline-grid;place-items:center;height:20px;min-width:26px;padding:0 5px;flex:none;border-radius:var(--r-xs);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-strong) var(--fs-xs) var(--font);letter-spacing:.02em}
+.row-badge.strong{background:var(--press);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.hue-dot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:var(--r-2xs);flex:none}
 .tr-group{background:var(--sunken)}
 .tr-group>span{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-size:var(--fs-s);color:var(--muted)}
 .tr-group b{font-weight:var(--w-medium);color:var(--ink)}
@@ -159,14 +177,14 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .pop .pf{display:flex;gap:8px;padding:8px 14px 6px;justify-content:space-between;flex-wrap:wrap}
 .pop .pnote{margin:0;padding:0 14px 8px;color:var(--muted);font-size:var(--fs-xs);line-height:1.45}
 @container main (max-width:640px){.fc-all,.fc-shelf a{min-height:44px;min-width:44px}}
-@container main (max-width:760px){.ls-key{display:none}.ls-rows{grid-template-columns:[pick] auto [mark] 20px [key] 0 [title] minmax(0,1fr) [props] auto}}
+@container main (max-width:760px){.ls-key{display:none}.ls-rows{grid-template-columns:[pick] auto [mark] minmax(20px,auto) [key] 0 [title] minmax(0,1fr) [props] auto}}
 @media (max-width:640px){
 .work-facts{display:none}
 .bd-card .wb-pick,.ls-row .ls-pick,.tb-key .wb-pick{display:none}
 .tr-tog{width:24px;height:24px}
 .ls a.key{min-width:24px}
 .facts-sum{display:block}
-.ls-rows{grid-template-columns:[pick] auto [mark] 24px [key] 0 [title] minmax(0,1fr) [props] 0}
+.ls-rows{grid-template-columns:[pick] auto [mark] minmax(24px,auto) [key] 0 [title] minmax(0,1fr) [props] 0}
 .ls-row{padding:12px}
 
 .ls-props{grid-column:title;grid-row:2;justify-content:flex-start;padding:6px 0 0;flex-wrap:wrap}

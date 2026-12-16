@@ -315,20 +315,24 @@ form.it-note .field{flex:1 1 220px;height:30px}
 /** A goal on its page and in its workspace's goals view (goal-view.ts, VAN-3085). */
 export const GOAL_CSS = `
 .gl-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
-.gl-bar{display:inline-flex;align-items:center;gap:8px;min-width:140px}
+.gl-bar{--gl-c:var(--accent);--gl-ink:var(--ink2);display:inline-flex;align-items:center;gap:8px;min-width:140px}
+.gl-bar.met,.gl-bar.track,.gl.met,.gl.track{--gl-c:var(--path-emerald);--gl-ink:var(--health-ok)}
+.gl-bar.risk,.gl.risk{--gl-c:var(--path-amber);--gl-ink:var(--health-risk)}
 .gl-track{position:relative;display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
 .gl-pace{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
-.gl-bar.behind b,.gl-pacew.behind{color:var(--warn-ink)}
+.gl-gap{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--gl-c) 70%,transparent) 0 3px,transparent 3px 6px)}
+.gl-past{width:0;height:0;margin-left:-6px;border-left:6px solid var(--gl-c);border-top:5px solid transparent;border-bottom:5px solid transparent;flex:none}
+.gl-st{display:inline-flex;align-items:center;gap:5px;color:var(--gl-ink);font-size:var(--fs-s);white-space:nowrap}
+.gl-st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gl-c)}
+.gl-pacew.behind{color:var(--warn-ink)}
 .gl-pacew{color:var(--muted);font-size:var(--fs-s)}
 .gl-track i{display:block;height:100%}
-.gl-a,.gl-parts .gl-a{background:var(--accent)}
-.gl-t,.gl-parts .gl-t{background:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.gl-a{background:var(--gl-c,var(--accent))}
+.gl-t{background:color-mix(in srgb,var(--gl-c,var(--accent)) 45%,var(--panel))}
 .gl-parts{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;color:var(--muted);font-size:var(--fs-s)}
 .gl-parts i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:var(--r-2xs)}
-.gl-area-a{fill:var(--accent)}
-.gl-area-t{fill:color-mix(in srgb,var(--accent) 45%,var(--panel))}
-.gl-ka{fill:var(--accent)}
-.gl-kt{fill:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.gl-area-a{fill:var(--gl-c,var(--accent))}
+.gl-area-t{fill:color-mix(in srgb,var(--gl-c,var(--accent)) 45%,var(--panel))}
 .gl-att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .gl-att li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:var(--fs-s)}
 .gl-att .m{color:var(--muted);font-family:var(--mono)}
@@ -343,6 +347,8 @@ export const GOAL_CSS = `
 .gl-base,.gl-target{stroke:var(--line2);stroke-dasharray:4 4}
 .gl-target{stroke:var(--ok-line)}
 .gl-tick{fill:var(--muted);font-size:11px}
+@media (max-width:640px){.gl-tick{font-size:15px}}
+@media (max-width:480px){.gl-tick{font-size:20px}}
 .gl-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
 .gl-form .field{height:30px;min-width:min(160px,100%)}
 .gl-form [name=value],.gl-form [name=points]{flex:0 1 200px}
@@ -372,6 +378,8 @@ export const GOAL_CSS = `
 .gl-kids li,.gl-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
 .gl-row{margin-left:calc(var(--depth) * 20px)}
 .gl-kids .k,.gl-row .k{font:510 var(--fs-s) var(--mono)}
+.gl-kids a.k,a.gl-all{display:inline-flex;align-items:center;min-height:24px}
+.gl-key{margin:4px 0 0}
 .gl-kids .t,.gl-row .t{flex:1;min-width:min(200px,100%)}
 .gl-kids .m,.gl-row .m{color:var(--muted);font-size:var(--fs-s)}
 .gl-row .gl-warn{flex-basis:100%;margin:0}

@@ -9,9 +9,8 @@ import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
-import { Ring } from '../../kit/marks.tsx';
 import { rowKeyAct, useList } from './acts.tsx';
-import { CellView, MarkView, PropCells, RowKey, SubLine } from './cells.tsx';
+import { CellView, MarkView, PropCells, RowKey, RowMark, SubLine } from './cells.tsx';
 
 /** What a row carries for the peek: a click or Enter opens it there; a link, a button, or a box inside keeps its own act. */
 export function usePeekRow(r: ListRow) {
@@ -59,7 +58,7 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
         </span>
       ) : null}
       <span className="ls-mark">
-        <Ring cls={r.cls} look={r.look} />
+        <RowMark r={r} />
       </span>
       <span className="ls-key">
         <RowKey r={r} />
@@ -171,7 +170,7 @@ function TableRow({ r, props }: { readonly r: ListRow; readonly props: readonly 
       </span>
       <span role="cell" className="tb-title">
         <span className="tb-mark">
-          <Ring cls={r.cls} look={r.look} />
+          <RowMark r={r} />
         </span>
         <span className="ls-t">{r.title}</span>
       </span>

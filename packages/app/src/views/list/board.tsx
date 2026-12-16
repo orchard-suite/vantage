@@ -13,9 +13,8 @@ import { useState, type CSSProperties } from 'react';
 import type { Drop, Group, Grouping, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
-import { Ring } from '../../kit/marks.tsx';
 import { useList } from './acts.tsx';
-import { CellView, MarkView, PropCells, RowKey, SubLine } from './cells.tsx';
+import { CellView, MarkView, PropCells, RowKey, RowMark, SubLine } from './cells.tsx';
 import { PickBox, usePeekRow } from './rows.tsx';
 
 /** A column's limit on work in flight, marked when it is past it; a person's move still lands. */
@@ -51,7 +50,7 @@ function Card({ r, at }: { readonly r: ListRow; readonly at?: Group }) {
     <article className={`bd-card${r.quiet ? ' quiet' : ''}${className}`} {...usePeekRow(r)} {...drag}>
       <div className="bd-l1">
         {l.src.pick ? <PickBox r={r} /> : null}
-        <Ring cls={r.cls} look={r.look} />
+        <RowMark r={r} />
         <RowKey r={r} />
         <span className="sp" />
         <PropCells r={r} d={l.d} only={FACES} />
@@ -268,8 +267,8 @@ function TreeRow({ r, depth, hidden, parent, open, fold, props }: { readonly r: 
   const l = useList();
   const { className, ...drag } = l.row(r);
   return (
-    <div className={`tb-r tr-r${r.quiet ? ' quiet' : ''}${className}`} role="row" data-depth={depth} hidden={hidden} {...usePeekRow(r)} {...drag}>
-      <span role="cell" className="tr-title" style={{ '--depth': depth } as CSSProperties}>
+    <div className={`tb-r tr-r${r.quiet ? ' quiet' : ''}${className}`} role="row" data-depth={depth} style={{ '--depth': depth } as CSSProperties} hidden={hidden} {...usePeekRow(r)} {...drag}>
+      <span role="cell" className="tr-title">
         {parent ? (
           <button type="button" className="tr-tog" aria-expanded={open} aria-label={`Fold the parts of ${r.key}`} onClick={fold}>
             <Icon name="chevron" size={12} />
@@ -278,10 +277,11 @@ function TreeRow({ r, depth, hidden, parent, open, fold, props }: { readonly r: 
           <span className="tr-tog" aria-hidden="true" />
         )}
         <span className="tb-mark">
-          <Ring cls={r.cls} look={r.look} />
+          <RowMark r={r} />
         </span>
         <span className="tr-words">
           <RowKey r={r} /> <span className="ls-t">{r.title}</span>
+          {r.sub ? <SubLine s={r.sub} /> : null}
         </span>
       </span>
       {props.map((p) => {

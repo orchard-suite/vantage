@@ -5080,7 +5080,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its own, columns a person picks, the item query as its filter, and a
   filter saved as a view. No goal has a type: one with child goals
   reads as an objective and one with a measure and none as a key
-  result, in the kind's own words. An agent reads the same place at the
+  result, in the kind's own words, as a badge at the front of its row
+  (O, KR). It opens on Team (the scope a goal serves, or its space's),
+  Owner, and Progress. Every goal's bar says its status in color, the
+  same on its own page: met at its target, on track, or at risk, which
+  is behind its own pace (more than 12 points under it), with the gap
+  to its pace tick hatched; a goal with no period and short of its
+  target has no status. A goal past its target ends in an arrow. The
+  page counts the rows at each status, at risk first. A key result
+  part of several objectives nests under the first and names the rest.
+  Where the table's box is too narrow for its columns, each row stacks. An agent reads the same place at the
   address `goals`, `goals/<cut>`, and `#<year>`, within the outline's
   size limit, with no tool of its own. The layout engine draws goals as
   a tree (VAN-5054 point 6), a view of kind `goals` that names a cut and

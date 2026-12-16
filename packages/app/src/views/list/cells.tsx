@@ -41,6 +41,7 @@ export function CellView({ c }: { readonly c: Cell }) {
       return (
         <span className={`cell${c.tone ? ` ${c.tone}` : ''}`} {...(c.title ? { title: c.title } : {})}>
           {c.icon ? <Icon name={c.icon} size={12} /> : null}
+          {c.hue ? <i className="hue-dot" style={{ background: `var(--path-${c.hue})` }} aria-hidden="true" /> : null}
           {c.text}
         </span>
       );
@@ -66,7 +67,7 @@ export function CellView({ c }: { readonly c: Cell }) {
     case 'key':
       return <KeyChip k={c.key} />;
     case 'progress':
-      return <ProgressBar p={c.parts} label={c.label} pace={c.pace} />;
+      return <ProgressBar p={c.parts} label={c.label} pace={c.pace} past={c.past} />;
     case 'waits':
       return (
         <span className="cell bad tag">
@@ -115,6 +116,16 @@ export function PropCells({ r, d, only, except }: { readonly r: ListRow; readonl
     </>
   );
 }
+
+/** A row's mark: its badge where it carries one, else its ring. */
+export const RowMark = ({ r }: { readonly r: ListRow }) =>
+  r.badge ? (
+    <span className={`row-badge${r.badge.strong ? ' strong' : ''}`} title={r.badge.title} aria-label={r.badge.title}>
+      {r.badge.text}
+    </span>
+  ) : (
+    <Ring cls={r.cls} look={r.look} />
+  );
 
 /** A row's key chip, with its hover card. */
 export const RowKey = ({ r }: { readonly r: ListRow }) =>
