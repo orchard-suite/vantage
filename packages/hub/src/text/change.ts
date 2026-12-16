@@ -84,8 +84,7 @@ export interface DocumentWork {
   readonly pages: Map<string, string>;
   /** The version the caller's text was read from; the head when absent. */
   base: string | undefined;
-  /** What a new document is, written into an area of a space (VAN-2040). */
-  as?: string | undefined;
+  /** What a new document is, written into an area of a space (VAN-2040). */ as?: string | undefined;
 }
 
 interface RecordWork {
@@ -94,8 +93,7 @@ interface RecordWork {
   readonly create: boolean;
   text: string;
   base: string | undefined;
-  /** What a new record is, written into a registry in an area of a space (VAN-2040). */
-  readonly as?: string | undefined;
+  /** What a new record is, written into a registry in an area of a space (VAN-2040). */ readonly as?: string | undefined;
 }
 
 
@@ -120,8 +118,7 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
     files: incomingFiles(ctx, p.orgId, { ...(assets ?? {}), ...pageFiles(Object.fromEntries(w.pages)) }),
     message: opts.message,
     expectedVersionId: at?.head ? (w.base ?? at.head.id) : undefined,
-    authorUserId: p.userId, writer: p,
-    placed: { as: w.as },
+    authorUserId: p.userId, writer: p, placed: { as: w.as },
     who: whoOf(p),
     surface: opts.surface,
   });
@@ -261,10 +258,11 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const journals: { workspace: string; day: string; text: string; base: string | undefined; address: string }[] = [];
   const boards: { workspace: string; slug: string; text: string; base: string | undefined; address: string }[] = [];
   const work: { a: WorkAddress; text: string; address: string }[] = [];
-  const docWork = (workspace: string, slug: string | undefined): DocumentWork => {
+  const docWork = (workspace: string, slug: string | undefined, as: string | undefined): DocumentWork => {
     const key = `${workspace}/${slug ?? ''}`;
     let w = docs.get(key);
     if (!w) docs.set(key, (w = { key, workspace, slug, yaml: undefined, pages: new Map(), base: undefined }));
+    w.as ??= as;
     return w;
   };
   const placed: Address[] = [];
@@ -276,16 +274,13 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       placed.push(a);
       if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix }, text: x.text, base: undefined, address: x.address });
       else if (a.kind === 'item') items.push({ target: { create: false, key: a.key }, text: x.text, base: x.base, address: x.address });
-      else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined), { yaml: x.text, as: x.as });
-      else if (a.kind === 'document') {
-        const w = Object.assign(docWork(a.workspace, a.document), { yaml: x.text, base: x.base });
-        w.as ??= x.as;
-      } else if (a.kind === 'page') {
+      else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined, x.as), { yaml: x.text });
+      else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document, x.as), { yaml: x.text, base: x.base });
+      else if (a.kind === 'page') {
         if (a.document === OPS) refuseOpsJournal(a.workspace, a.page);
-        const w = docWork(a.workspace, a.document);
+        const w = docWork(a.workspace, a.document, x.as);
         w.pages.set(a.page, x.text);
         w.base ??= x.base;
-        w.as ??= x.as;
       } else if (a.kind === 'record') records.push({ target: a.ref, create: false, text: x.text, base: x.base });
       else if (a.kind === 'registry') records.push({ target: a.prefix, create: true, text: x.text, base: undefined, as: x.as });
       else if (a.kind === 'scopes') scopes = x.text;
