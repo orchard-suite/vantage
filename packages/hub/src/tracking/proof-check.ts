@@ -4,7 +4,8 @@
  * of the item's Done when is ticked with its evidence, every commit that
  * names it has landed, and their pipeline is green where the program has
  * one: a release carries the commit, or a pipeline passed verify for it.
- * A repository the hub has seen no release of ships on landing, so its
+ * A verified landing proves every commit it landed (`verified_landings`),
+ * so a commit a merge brought in is green with the merge. A repository the hub has seen no release of ships on landing, so its
  * landed commit is enough. Nobody presses it. It does so on every kind
  * that draws the check, the root's review too (VAN-3152); an item with no
  * Done when passes on the word of whoever asked for the check.
@@ -28,13 +29,14 @@ export interface CheckProof {
 /** The check move out of where the item stands, when its kind draws one there. */
 export const checkMoveFrom = (def: KindDef, state: string): KindDef['moves'][number] | undefined => def.moves.find((m) => m.from === state && m.step === 'check');
 
-/** The commits whose pipeline is not green yet: no release carries them and no pipeline passed verify for them, in a repository that releases. */
+/** The commits whose pipeline is not green yet: no release carries them and no pipeline passed verify for them or for the landing that brought them, in a repository that releases. */
 export async function notGreen(db: Db, orgId: string, p: CheckProof): Promise<CommitProof[]> {
   const out: CommitProof[] = [];
   const releases = new Map<string, boolean>();
   for (const c of p.commits) {
     const same = (x: { repository: string; sha: string }): boolean => x.repository === c.repository && x.sha === c.sha;
     if (p.releases.some(same) || p.verified.some(same)) continue;
+    if (await maybe(db, 'select 1 as x from verified_landings where org_id = $1 and repository = $2 and sha = $3', [orgId, c.repository, c.sha])) continue;
     if (!releases.has(c.repository)) releases.set(c.repository, !!(await maybe(db, "select 1 as x from item_links l join item_rows i on i.id = l.item_id where i.org_id = $1 and l.rel = 'proof' and l.target like $2 limit 1", [orgId, `release:${c.repository}@%`])));
     if (releases.get(c.repository)) out.push(c);
   }

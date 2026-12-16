@@ -90,6 +90,13 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
           if (!to) return res.text();
           return (await fetchOk(ctx, to)).text();
         },
+        async landed(sha, max) {
+          const d = await get<{ sha: string; parents: { sha: string }[] }>(`/commits/${sha}`);
+          const first = d.parents[0]?.sha;
+          if (!first || d.parents.length < 2) return [d.sha];
+          const range = await listed(max, (n, per) => get<{ commits: { sha: string }[] }>(`/compare/${first}...${d.sha}?per_page=${per}&page=${n}`).then((r) => r.commits));
+          return [...new Set([d.sha, ...range.map((c) => c.sha)])].slice(0, max);
+        },
         async tree(ref) {
           const t = await get<{ tree: { path: string; type: string; sha: string }[]; truncated?: boolean }>(`/git/trees/${encodeURIComponent(ref)}?recursive=1`);
           if (t.truncated) ctx.log.warn('git tree cut short', { repository: repo, ref });

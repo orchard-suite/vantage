@@ -200,6 +200,11 @@ export const VerifySchema = z
     pipeline: z.string().min(1).max(100).optional().describe('The forge\'s id of the pipeline: a GitHub workflow run or a GitLab pipeline'),
     at: z.string().datetime({ offset: true }).optional().describe('When the verified pipeline finished'),
     check: z.string().max(300).optional().describe('The check the landing proof says passed'),
+    landed: z
+      .array(z.string().regex(/^[0-9a-f]{40,64}$/))
+      .max(250)
+      .optional()
+      .describe('The commits the verified landing brought to its branch: the commit, and every commit its history holds that its first parent\'s does not. Each is verified with it'),
     refused: z.string().max(300).optional(),
   })
   .strict();

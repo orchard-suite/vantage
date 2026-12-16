@@ -155,6 +155,17 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
           const [build, logId] = job.split('/');
           return (await fetchOk(ctx, q(`${project}/_apis/build/builds/${build}/logs/${logId}`), { headers: { ...headers, accept: 'text/plain' } })).text();
         },
+        async landed(sha, max) {
+          const d = await get<{ commitId: string; parents?: string[] }>(`${repo}/commits/${sha}`);
+          const parents = d.parents ?? [];
+          if (parents.length < 2) return [d.commitId];
+          // The history of the commit, down to where its first parent's begins.
+          const range = await get<{ value: { commitId: string }[] }>(`${repo}/commits?searchCriteria.itemVersion.version=${d.commitId}&searchCriteria.itemVersion.versionType=commit&searchCriteria.compareVersion.version=${parents[0]}&searchCriteria.compareVersion.versionType=commit&searchCriteria.$top=${max}`);
+          // Only what the first parent's history does not hold landed here.
+          const out = [d.commitId];
+          for (const c of range.value) if (!out.includes(c.commitId) && !(await holds(c.commitId, parents[0]!, 'commit'))) out.push(c.commitId);
+          return out.slice(0, max);
+        },
         async tree(ref) {
           const items = await get<{ value: { path: string; gitObjectType?: string; isFolder?: boolean; objectId: string }[] }>(`${repo}/items?scopePath=/&recursionLevel=Full&versionDescriptor.version=${encodeURIComponent(ref)}`);
           return items.value.filter((x) => !x.isFolder && x.gitObjectType !== 'tree').map((x) => ({ path: x.path.replace(/^\//, ''), sha: x.objectId }));

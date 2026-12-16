@@ -4,7 +4,9 @@
  * commit and how they ended; a green one's succeeded jobs are read, release
  * jobs first, for the line verify prints when a landing proof holds, and
  * the line counts only when it names the commit. The answer is verified,
- * running, or refused with why.
+ * running, or refused with why. A verified landing proves every commit it
+ * landed: the answer names them, the commit and every commit its history
+ * holds that its first parent's does not.
  */
 import type { Verify } from '../../batch.ts';
 import { HttpError } from '../../connector.ts';
@@ -15,6 +17,9 @@ export const PIPELINES_MAX = 10;
 
 /** The most job logs one check reads; a release job is read first. */
 export const LOGS_MAX = 6;
+
+/** The most commits one verified landing names as landed. */
+export const LANDED_MAX = 250;
 
 /** How long after a commit landed a check waits for its first pipeline before it says none ran. */
 const FIRST_PIPELINE_MS = 24 * 60 * 60 * 1000;
@@ -60,7 +65,7 @@ const hidden = (err: unknown): boolean => err instanceof HttpError && [401, 403,
 const HIDDEN = 'the forge would not show its pipelines or logs to the connector: a GitHub App needs actions read, a GitLab token read_api, an Azure DevOps token Build (Read)';
 
 /** Whether the commit's pipeline passed release-damnit verify, from the forge alone. */
-export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log'>, sha: string, landed: string, now: Date): Promise<Verify> {
+export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log' | 'landed'>, sha: string, landed: string, now: Date): Promise<Verify> {
   const short = sha.slice(0, 8);
   try {
     const pipelines = await reader.pipelines(sha, PIPELINES_MAX);
@@ -71,7 +76,7 @@ export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines'
         if (read >= LOGS_MAX) break;
         read++;
         const line = verifiedIn(await reader.log(job.id), sha);
-        if (line) return { state: 'verified', pipeline: p.id, at: new Date(p.at ?? now).toISOString(), check: line.check.slice(0, 300) };
+        if (line) return { state: 'verified', pipeline: p.id, at: new Date(p.at ?? now).toISOString(), check: line.check.slice(0, 300), ...(await landedBy(reader, sha)) };
       }
     }
     const running = pipelines.find((x) => x.state === 'running');
@@ -81,6 +86,17 @@ export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines'
     return { state: 'refused', refused: failed ? `pipeline ${failed.id} for commit ${short} failed` : `no pipeline for commit ${short} finished: each was cancelled, skipped, or left manual` };
   } catch (err) {
     if (hidden(err)) return { state: 'refused', refused: HIDDEN };
+    throw err;
+  }
+}
+
+/** The commits the verified landing brought to its branch, when the forge shows them. */
+async function landedBy(reader: Pick<RepositoryReader, 'landed'>, sha: string): Promise<{ landed?: string[] }> {
+  try {
+    const landed = await reader.landed(sha, LANDED_MAX);
+    return landed.length ? { landed } : {};
+  } catch (err) {
+    if (hidden(err)) return {};
     throw err;
   }
 }
