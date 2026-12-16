@@ -11,6 +11,7 @@ import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import type { ChangeResult } from '../text/change.ts';
 import type { TextThing } from '../text/things.ts';
 import { WIDGETS } from '../widgets/kinds.ts';
+import { panelWords } from '../widgets/panel/words.ts';
 import { DASHBOARDS, OVERVIEW, dashboardText, parseDashboardText } from './model.ts';
 import { dashboardsIn } from './repo.ts';
 import { dashboardAddress, dashboardHref, dashboardVersion, hubOverviewRow, openDashboard, saveDashboard } from './write.ts';
@@ -20,7 +21,7 @@ const link = (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'slug' | 'kind'>, s
 
 export async function dashboardThing(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<TextThing> {
   const { ws, row } = await openDashboard(ctx, p, workspace, slug);
-  return { address: dashboardAddress(ws.slug, row.slug), version: dashboardVersion(row), text: dashboardText(row), kind: 'yaml', link: link(ctx, ws, row.slug) };
+  return { address: dashboardAddress(ws.slug, row.slug), version: dashboardVersion(row), text: dashboardText({ ...row, ...row.filters }), kind: 'yaml', link: link(ctx, ws, row.slug) };
 }
 
 /** A workspace's dashboards, its Overview first, each with its widgets counted, and who changes them. */
@@ -40,7 +41,7 @@ export async function dashboardOutline(ctx: AppContext, p: Principal, workspace:
   const { ws, row, hub } = await openDashboard(ctx, p, workspace, slug);
   const who = mayChangeDashboards(p, ws) ? 'yours to change' : `${ws.name}'s, its owner changes it`;
   const laid = hub ? "  the hub's layout until a write saves it" : '';
-  return [`${dashboardAddress(ws.slug, row.slug)}: ${row.name}  ${who}${laid}  version ${dashboardVersion(row)}  ${link(ctx, ws, row.slug)}`, ...row.widgets.map((w, i) => `${i + 1}. ${w.kind}${w.ref ? ` ${w.ref}` : ''} (${w.size}): ${WIDGETS[w.kind].name}, ${WIDGETS[w.kind].shows[w.size] ?? ''}`)].join('\n');
+  return [`${dashboardAddress(ws.slug, row.slug)}: ${row.name}  ${who}${laid}  version ${dashboardVersion(row)}  ${link(ctx, ws, row.slug)}`, ...row.widgets.map((w, i) => `${i + 1}. ${w.panel ? `panel (${w.width}): ${w.title ? `${w.title}, ` : ''}${panelWords(w.panel)}` : `${w.kind}${w.ref ? ` ${w.ref}` : ''} (${w.size}): ${w.title ?? WIDGETS[w.kind].name}, ${WIDGETS[w.kind].shows[w.size] ?? ''}`}`)].join('\n');
 }
 
 /** A write to a dashboard's address: its whole text, or none to remove it. */

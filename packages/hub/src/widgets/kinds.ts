@@ -27,7 +27,7 @@ export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'delivered', 'goa
 /** The parts of a space's Overview, in the order the hub lays them out. */
 export const SPACE_KINDS = ['space-health', 'space-work', 'space-goals', 'space-decided', 'space-next', 'space-agents', 'space-orders', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
-export const WIDGET_KINDS = [...TODAY_KINDS, 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
+export const WIDGET_KINDS = [...TODAY_KINDS, 'panel', 'section', 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type TodayKind = (typeof TODAY_KINDS)[number];
 export type SpaceKind = (typeof SPACE_KINDS)[number];
@@ -46,6 +46,7 @@ export const REF_WORDS: Readonly<Record<WidgetRef, { readonly ask: string; reado
 
 /** The shelves a dashboard's gallery lists the kinds on, in order. */
 export const SHELVES = [
+  { id: 'build', title: 'Build your own' },
   { id: 'space', title: 'A space' },
   { id: 'one', title: 'One thing' },
   { id: 'orrery', title: 'From Orrery' },
@@ -53,9 +54,9 @@ export const SHELVES = [
 ] as const;
 export type Shelf = (typeof SHELVES)[number]['id'];
 
-/** How many of a dashboard's columns a widget spans at each size; a narrower page caps it at the columns it has. */
-export const COLUMNS = 4;
-export type Span = 1 | 2 | 3 | 4;
+/** How many of a dashboard's columns a widget spans at each size (VAN-5072: twelve, so a panel sits a quarter, a third, a half, two thirds, three quarters, or full); a narrower page caps it at the columns it has. */
+export const COLUMNS = 12;
+export type Span = 3 | 4 | 6 | 8 | 9 | 12;
 
 /**
  * What a person must have for a kind to apply to them (VAN-5066): nothing,
@@ -87,28 +88,30 @@ export interface WidgetInfo {
 }
 
 export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
-  day: { name: 'Your day', need: 'always', icon: 'clock', sizes: ['s', 'l'], shows: { s: 'Its counts and the meeting that just ended', l: 'The whole day to scale: talk, mail, work, asks, and agents' }, spans: { s: 1, l: 4 }, today: 'l', shelf: 'today' },
-  asks: { name: 'Clear these first', need: 'always', icon: 'inbox', sizes: ['m', 'l'], shows: { m: 'The next ask, answered in place, and 5 more', l: 'The next ask, answered in place, and 12 more' }, spans: { m: 2, l: 3 }, today: 'm', shelf: 'today' },
-  sprout: { name: 'Ask Sprout', need: 'always', icon: 'chat', sizes: ['m'], shows: { m: 'Questions built from this page' }, spans: { m: 2 }, today: 'm', shelf: 'today' },
-  agents: { name: 'Your agents', need: 'agents', icon: 'bot', sizes: ['s', 'm'], shows: { s: 'How many work now, and what stopped', m: 'Each run since yesterday' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  delivered: { name: 'Delivered', need: 'agents', icon: 'page', sizes: ['s', 'm'], shows: { s: 'How many today, and the newest', m: 'Each thing your jobs made today' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  goals: { name: 'Goals', need: 'goals', icon: 'target', sizes: ['s', 'm'], shows: { s: 'How many are behind pace', m: 'Each goal against its own pace' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  upkeep: { name: 'Tidy up', need: 'work', icon: 'wrench', sizes: ['s', 'm'], shows: { s: 'How much, in how many batches', m: 'Each batch, with its act' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  shipped: { name: 'Shipped today', need: 'work', icon: 'check', sizes: ['s', 'm'], shows: { s: 'How many, hour by hour', m: 'Each thing that shipped' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  programs: { name: 'Your programs', need: 'programs', icon: 'program', sizes: ['s', 'm'], shows: { s: 'How many, and the one that needs you most', m: 'Each program with its health and its work' }, spans: { s: 1, m: 2 }, today: 'm', shelf: 'today' },
-  item: { name: 'Item', need: 'always', icon: 'flag', sizes: ['s', 'm'], shows: { s: 'Where it stands and whose move it is', m: 'Its Done when, line by line' }, spans: { s: 1, m: 2 }, ref: 'item', shelf: 'one' },
-  program: { name: 'Program', need: 'always', icon: 'program', sizes: ['s', 'm'], shows: { s: 'Its health and why', m: 'Its health and its work' }, spans: { s: 1, m: 2 }, ref: 'program', shelf: 'one' },
-  orrery: { name: 'Orrery query', need: 'always', icon: 'table', sizes: ['m', 'l'], shows: { m: 'Its first 8 rows, as Orrery shows them to you', l: 'Its first 25 rows, as Orrery shows them to you' }, spans: { m: 2, l: 4 }, ref: 'orrery', shelf: 'orrery' },
-  action: { name: 'Orrery action', need: 'always', icon: 'play', sizes: ['s', 'm'], shows: { s: 'Its name, its last run, and Run', m: 'What it does, its last run, and Run' }, spans: { s: 1, m: 2 }, ref: 'action', shelf: 'orrery' },
-  actions: { name: 'Orrery actions', need: 'always', icon: 'grid', sizes: ['m', 'l'], shows: { m: 'The first 6 actions you may run, each with Run', l: 'Every action you may run, by group, each with Run' }, spans: { m: 2, l: 4 }, shelf: 'orrery' },
-  'space-health': { name: 'How it is going', need: 'always', icon: 'chart', sizes: ['m', 'l'], shows: { m: 'Its health word and story', l: 'Its health word and story, who said so, and the owner\'s change' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-work': { name: 'Its work', need: 'always', icon: 'board', sizes: ['s', 'l'], shows: { s: 'How much is in progress, and how much of that sits in review', l: 'Its work by where it is, each with its share' }, spans: { s: 1, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-goals': { name: 'Its goals', need: 'always', icon: 'target', sizes: ['m', 'l'], shows: { m: 'The 4 goals furthest behind their own pace', l: 'Every goal for the year against its own pace' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-decided': { name: 'Decided', need: 'always', icon: 'record', sizes: ['m', 'l'], shows: { m: 'The 4 newest records accepted this week', l: 'Every record accepted this week' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-next': { name: 'Next', need: 'always', icon: 'list', sizes: ['m', 'l'], shows: { m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-agents': { name: 'Agents on it', need: 'always', icon: 'bot', sizes: ['m', 'l'], shows: { m: 'The 4 newest agent runs on its work since last night', l: 'Every agent run on its work since last night' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-orders': { name: 'Orders', need: 'always', icon: 'send', sizes: ['m', 'l'], shows: { m: 'The 3 newest orders on its work, with whose move it is', l: 'Every open order on its work, with whose move it is' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['m', 'l'], shows: { m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  day: { name: 'Your day', need: 'always', icon: 'clock', sizes: ['s', 'l'], shows: { s: 'Its counts and the meeting that just ended', l: 'The whole day to scale: talk, mail, work, asks, and agents' }, spans: { s: 3, l: 12 }, today: 'l', shelf: 'today' },
+  asks: { name: 'Clear these first', need: 'always', icon: 'inbox', sizes: ['m', 'l'], shows: { m: 'The next ask, answered in place, and 5 more', l: 'The next ask, answered in place, and 12 more' }, spans: { m: 6, l: 9 }, today: 'm', shelf: 'today' },
+  sprout: { name: 'Ask Sprout', need: 'always', icon: 'chat', sizes: ['m'], shows: { m: 'Questions built from this page' }, spans: { m: 6 }, today: 'm', shelf: 'today' },
+  agents: { name: 'Your agents', need: 'agents', icon: 'bot', sizes: ['s', 'm'], shows: { s: 'How many work now, and what stopped', m: 'Each run since yesterday' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  delivered: { name: 'Delivered', need: 'agents', icon: 'page', sizes: ['s', 'm'], shows: { s: 'How many today, and the newest', m: 'Each thing your jobs made today' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  goals: { name: 'Goals', need: 'goals', icon: 'target', sizes: ['s', 'm'], shows: { s: 'How many are behind pace', m: 'Each goal against its own pace' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  upkeep: { name: 'Tidy up', need: 'work', icon: 'wrench', sizes: ['s', 'm'], shows: { s: 'How much, in how many batches', m: 'Each batch, with its act' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  shipped: { name: 'Shipped today', need: 'work', icon: 'check', sizes: ['s', 'm'], shows: { s: 'How many, hour by hour', m: 'Each thing that shipped' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  programs: { name: 'Your programs', need: 'programs', icon: 'program', sizes: ['s', 'm'], shows: { s: 'How many, and the one that needs you most', m: 'Each program with its health and its work' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  panel: { name: 'Panel', need: 'always', icon: 'chart', sizes: ['m'], shows: { m: 'Any source, drawn as a chart, a grid, a table, or a number' }, spans: { m: 6 }, shelf: 'build' },
+  section: { name: 'Section', need: 'always', icon: 'list', sizes: ['l'], shows: { l: 'A heading over the widgets under it, which folds them away' }, spans: { l: 12 }, shelf: 'build' },
+  item: { name: 'Item', need: 'always', icon: 'flag', sizes: ['s', 'm'], shows: { s: 'Where it stands and whose move it is', m: 'Its Done when, line by line' }, spans: { s: 3, m: 6 }, ref: 'item', shelf: 'one' },
+  program: { name: 'Program', need: 'always', icon: 'program', sizes: ['s', 'm'], shows: { s: 'Its health and why', m: 'Its health and its work' }, spans: { s: 3, m: 6 }, ref: 'program', shelf: 'one' },
+  orrery: { name: 'Orrery query', need: 'always', icon: 'table', sizes: ['m', 'l'], shows: { m: 'Its first 8 rows, as Orrery shows them to you', l: 'Its first 25 rows, as Orrery shows them to you' }, spans: { m: 6, l: 12 }, ref: 'orrery', shelf: 'orrery' },
+  action: { name: 'Orrery action', need: 'always', icon: 'play', sizes: ['s', 'm'], shows: { s: 'Its name, its last run, and Run', m: 'What it does, its last run, and Run' }, spans: { s: 3, m: 6 }, ref: 'action', shelf: 'orrery' },
+  actions: { name: 'Orrery actions', need: 'always', icon: 'grid', sizes: ['m', 'l'], shows: { m: 'The first 6 actions you may run, each with Run', l: 'Every action you may run, by group, each with Run' }, spans: { m: 6, l: 12 }, shelf: 'orrery' },
+  'space-health': { name: 'How it is going', need: 'always', icon: 'chart', sizes: ['m', 'l'], shows: { m: 'Its health word and story', l: 'Its health word and story, who said so, and the owner\'s change' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-work': { name: 'Its work', need: 'always', icon: 'board', sizes: ['s', 'l'], shows: { s: 'How much is in progress, and how much of that sits in review', l: 'Its work by where it is, each with its share' }, spans: { s: 3, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-goals': { name: 'Its goals', need: 'always', icon: 'target', sizes: ['m', 'l'], shows: { m: 'The 4 goals furthest behind their own pace', l: 'Every goal for the year against its own pace' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-decided': { name: 'Decided', need: 'always', icon: 'record', sizes: ['m', 'l'], shows: { m: 'The 4 newest records accepted this week', l: 'Every record accepted this week' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-next': { name: 'Next', need: 'always', icon: 'list', sizes: ['m', 'l'], shows: { m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-agents': { name: 'Agents on it', need: 'always', icon: 'bot', sizes: ['m', 'l'], shows: { m: 'The 4 newest agent runs on its work since last night', l: 'Every agent run on its work since last night' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-orders': { name: 'Orders', need: 'always', icon: 'send', sizes: ['m', 'l'], shows: { m: 'The 3 newest orders on its work, with whose move it is', l: 'Every open order on its work, with whose move it is' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['m', 'l'], shows: { m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
 };
 
 /** Where a widget sits on Today: the stage across the top, the asks' column, or the column of instruments beside it. */
@@ -124,7 +127,7 @@ export function todayPlace(kind: WidgetKind, size: WidgetSize): TodayPlace {
 export const sizeOf = (kind: WidgetKind, size: WidgetSize | undefined): WidgetSize => (size && WIDGETS[kind].sizes.includes(size) ? size : (WIDGETS[kind].today ?? WIDGETS[kind].sizes[0]!));
 
 /** How many columns a widget spans at a size. */
-export const spanOf = (kind: WidgetKind, size: WidgetSize): Span => WIDGETS[kind].spans[sizeOf(kind, size)] ?? 1;
+export const spanOf = (kind: WidgetKind, size: WidgetSize): Span => WIDGETS[kind].spans[sizeOf(kind, size)] ?? 3;
 
 export const isWidgetKind = (k: string): k is WidgetKind => (WIDGET_KINDS as readonly string[]).includes(k);
 export const isTodayKind = (k: string): k is TodayKind => (TODAY_KINDS as readonly string[]).includes(k);

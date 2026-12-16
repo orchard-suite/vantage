@@ -16,7 +16,7 @@ import { personalWorkspace } from '../text/workspace-at.ts';
 import { kindsIn, type KindRow } from '../tracking/kinds.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { WIDGETS } from '../widgets/kinds.ts';
-import { DASHBOARDS, DASHBOARD_SLUG, OVERVIEW, OVERVIEW_NAME, overviewLayout, sameWidget, slugOf, type DashboardText, type DashboardWidget } from './model.ts';
+import { DASHBOARDS, DASHBOARD_SLUG, filtersOf, OVERVIEW, OVERVIEW_NAME, overviewLayout, sameWidget, slugOf, type DashboardText, type DashboardWidget } from './model.ts';
 import { dashboardAt, deleteDashboard, freeSlug, insertDashboard, updateDashboard, type DashboardRow } from './repo.ts';
 
 /** The version a change sends back: the moment it was last saved. */
@@ -46,7 +46,7 @@ export const spaceHolds = (ws: Pick<AccessibleWorkspace, 'kind'>, kinds: readonl
 };
 
 /** A space's Overview as the hub lays it out, from the kinds it keeps; it is saved, and so its owner's, at their first change. */
-export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[]): DashboardRow => ({ id: '', workspace_id: ws.id, slug: OVERVIEW, name: OVERVIEW_NAME, widgets: overviewLayout(spaceHolds(ws, kinds)), updated_at: new Date(0) });
+export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[]): DashboardRow => ({ id: '', workspace_id: ws.id, slug: OVERVIEW, name: OVERVIEW_NAME, widgets: overviewLayout(spaceHolds(ws, kinds)), filters: {}, updated_at: new Date(0) });
 
 /** One dashboard as a member of its workspace reads it. */
 export async function openDashboard(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<OpenDashboard> {
@@ -89,7 +89,7 @@ export async function saveDashboard(ctx: AppContext, p: Principal, workspace: st
     return { status: 'saved', message: slug === OVERVIEW ? `${address} has the hub's layout again` : `removed ${address}`, address };
   }
   if (existing) {
-    if (existing.name === d.name && JSON.stringify(existing.widgets) === JSON.stringify(d.widgets)) return { status: 'unchanged', message: `unchanged: ${address}`, address, version: dashboardVersion(existing) };
+    if (existing.name === d.name && JSON.stringify(existing.widgets) === JSON.stringify(d.widgets) && JSON.stringify(existing.filters) === JSON.stringify(filtersOf(d))) return { status: 'unchanged', message: `unchanged: ${address}`, address, version: dashboardVersion(existing) };
     const row = await updateDashboard(ctx.db, existing.id, d);
     ctx.log.info('dashboard.saved', { workspace: ws.slug, slug, widgets: d.widgets.length, by: p.userId });
     return { status: 'saved', message: `saved ${address}, ${d.widgets.length} widgets`, address, version: dashboardVersion(row) };
@@ -111,14 +111,14 @@ export async function newDashboard(ctx: AppContext, p: Principal, d: DashboardTe
 export async function pinWidget(ctx: AppContext, p: Principal, workspace: string, slug: string, w: DashboardWidget): Promise<DashboardWrite> {
   const { row } = await openDashboard(ctx, p, workspace, slug);
   if (row.widgets.some((x) => sameWidget(x, w))) return { status: 'unchanged', message: `${row.name} already shows it`, address: dashboardAddress(workspace, slug), version: dashboardVersion(row) };
-  return saveDashboard(ctx, p, workspace, slug, { name: row.name, widgets: [...row.widgets, w] }, dashboardVersion(row));
+  return saveDashboard(ctx, p, workspace, slug, { name: row.name, ...row.filters, widgets: [...row.widgets, w] }, dashboardVersion(row));
 }
 
 /** A copy of a dashboard the reader may open, in their own workspace, theirs to change; a space's widget that showed its own space names it, so the copy shows the same. */
 export async function copyDashboard(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<DashboardWrite & { readonly workspace: string; readonly slug: string; readonly href: string }> {
   const { ws, row } = await openDashboard(ctx, p, workspace, slug);
   const widgets = row.widgets.map((w) => (WIDGETS[w.kind].here && !w.ref ? { ...w, ref: ws.slug } : w));
-  return newDashboard(ctx, p, { name: row.slug === OVERVIEW ? ws.name : row.name, widgets });
+  return newDashboard(ctx, p, { name: row.slug === OVERVIEW ? ws.name : row.name, ...row.filters, widgets });
 }
 
 export type { DashboardRow };

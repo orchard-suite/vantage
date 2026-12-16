@@ -12,6 +12,7 @@
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { SIZE_WORD, WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { WIDTHS, WIDTH_WORD, type Width } from '../../../hub/src/widgets/panel/names.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 
@@ -31,9 +32,21 @@ export interface CellEdit {
   readonly earlier?: (() => void) | undefined;
   readonly later?: (() => void) | undefined;
   readonly remove: () => void;
+  /** A panel's width, in place of sizes (VAN-5072). */
+  readonly width?: { readonly now: Width; readonly set: (w: Width) => void } | undefined;
+  /** Opens the builder on a panel. */
+  readonly edit?: (() => void) | undefined;
 }
 
 export const CellEditContext = createContext<CellEdit | undefined>(undefined);
+
+/** The words a dashboard gave one widget (VAN-5072): its title in place of its kind's name, and a line under it. */
+export interface SlotWords {
+  readonly title?: string | undefined;
+  readonly subtitle?: string | undefined;
+}
+
+export const SlotWordsContext = createContext<SlotWords>({});
 
 /** The page that holds all of a widget's things, as its header links it. */
 export interface More {
@@ -59,8 +72,22 @@ function Controls({ kind, size }: { readonly kind: WidgetKind; readonly size: Wi
           ))}
         </span>
       ) : null}
+      {cell?.width ? (
+        <span className="wg-sz" role="radiogroup" aria-label={`How wide ${name} sits`}>
+          {WIDTHS.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={x === cell.width!.now} title={WIDTH_WORD[x]} onClick={() => x !== cell.width!.now && cell.width!.set(x)}>
+              {x === 'full' ? 'Full' : x}
+            </button>
+          ))}
+        </span>
+      ) : null}
       {cell ? (
         <span className="wg-mv">
+          {cell.edit ? (
+            <button type="button" className="btn sm ghost" aria-label={`Change ${name}`} onClick={cell.edit}>
+              <Icon name="pencil" size={13} />
+            </button>
+          ) : null}
           <button type="button" className="btn sm ghost" disabled={!cell.earlier} aria-label={`Move ${name} earlier`} onClick={cell.earlier}>
             <Icon name="left" size={13} />
           </button>
@@ -102,13 +129,15 @@ export function Head({
   readonly more?: More | undefined;
   readonly children?: ReactNode;
 }) {
+  const words = useContext(SlotWordsContext);
   return (
-    <header className="wg-h">
+    <header className={`wg-h${words.subtitle ? ' sub' : ''}`}>
       <h2 className="wg-name">
         <Icon name={icon} size={14} />
-        {title ?? WIDGETS[kind].name}
+        {words.title ?? title ?? WIDGETS[kind].name}
         {count ? <span className="wg-c">{count}</span> : null}
       </h2>
+      {words.subtitle ? <p className="wg-sub">{words.subtitle}</p> : null}
       {hint ? <span className="wg-hint">{hint}</span> : null}
       <span className="wg-g" />
       {children}

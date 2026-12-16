@@ -1,0 +1,152 @@
+/**
+ * A panel's Orrery sources (VAN-5072, ORY-5021): a blueprint's list, the
+ * trend field of picked resources, a saved query, a query made in place,
+ * and a dataset over the dashboard's range (ORY-3012). Each is read as the
+ * person who opens the dashboard, through the catalog's `for=`, never with
+ * the hub's own reach (ORC-1012), and answers one Frame.
+ */
+import { z } from 'zod';
+import type { AppContext } from '../../context.ts';
+import type { Principal } from '../../auth/principal.ts';
+import { catalogAsk, type CatalogAsk } from '../../catalog/setting.ts';
+import { catalogCall } from '../../catalog/ask.ts';
+import { personOf } from '../../standards/steward.ts';
+import { RANGE_MS, type Range } from '../../dashboards/range.ts';
+import type { Frame, FrameColumn, Money } from './frame.ts';
+
+/** How long a panel waits for Orrery: as long as Orrery's own page would take. */
+export const PANEL_WAIT_MS = 10_000;
+/** The most rows a panel reads; its view shows fewer. */
+export const PANEL_ROWS = 500;
+/** How many resources a trend charts when its choice is left at All. */
+const ALL_PICKS = 8;
+
+const MoneySchema = z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() });
+const AnswerSchema = z
+  .object({
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose()),
+    rows: z.array(z.object({ blueprint: z.string().optional(), key: z.string(), values: z.array(z.unknown()) }).loose()),
+    kept: z.number(),
+    groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number(), totals: z.record(z.string(), z.unknown()).optional() }).loose()).optional(),
+  })
+  .loose();
+type Answer = z.infer<typeof AnswerSchema>;
+const EntitySchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()) }).loose();
+const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional() }).loose();
+const BlueprintSchema = z.object({ id: z.string(), title: z.string(), fields: z.union([z.record(z.string(), FieldSchema), z.array(FieldSchema)]).optional() }).loose();
+
+/** The catalog as one person reads it: each call carries `for=` with their address. */
+export interface Reader {
+  readonly setting: CatalogAsk;
+  readonly call: (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<unknown>;
+  /** Orrery's page at a path, where the hub knows Orrery's address. */
+  readonly page: (path: string) => string | undefined;
+}
+
+export async function readerFor(ctx: AppContext, p: Principal): Promise<Reader | undefined> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return undefined;
+  const as = `for=${encodeURIComponent(await personOf(ctx.db, p))}`;
+  return {
+    setting,
+    call: (method, path, body) => catalogCall(ctx, p.orgId, setting, method, `${path}${path.includes('?') ? '&' : '?'}${as}`, body, PANEL_WAIT_MS),
+    page: (path) => (setting.web ? `${setting.web}${path}` : undefined),
+  };
+}
+
+export const entityPage = (r: Reader, blueprint: string, key: string): string | undefined => r.page(`/entities/${encodeURIComponent(blueprint)}/${encodeURIComponent(key)}`);
+
+/** A shaped answer as a frame; a grouped answer is a row for each group, its count, and its totals, as Orrery's own page shows it. */
+export function answerFrame(r: Reader, a: Answer): Frame {
+  const col = (c: Answer['columns'][number]): FrameColumn => ({ id: c.id, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}) });
+  if (a.groups?.length) {
+    const groups = a.groups;
+    const by = a.columns.find((c) => c.id === groups[0]!.column);
+    const summed = a.columns.filter((c) => groups.some((g) => g.totals && c.id in g.totals));
+    return {
+      columns: [by ? col(by) : { id: groups[0]!.column, title: groups[0]!.column }, { id: 'rows', title: 'Rows', kind: 'number' }, ...summed.map(col)],
+      rows: groups.map((g, i) => ({ key: `${i}`, values: [g.value, g.count, ...summed.map((c) => g.totals?.[c.id] ?? null)] })),
+      kept: groups.length,
+    };
+  }
+  return {
+    columns: a.columns.map(col),
+    rows: a.rows.map((row) => {
+      const href = row.blueprint ? entityPage(r, row.blueprint, row.key) : undefined;
+      return { key: row.key, ...(href ? { href } : {}), values: row.values };
+    }),
+    kept: a.kept,
+  };
+}
+
+/** A query made in place, asked of Orrery as the person, shaped by its own view. */
+export async function askQuery(r: Reader, spec: unknown, limit = PANEL_ROWS): Promise<{ readonly frame: Frame; readonly answer: Answer }> {
+  const answer = AnswerSchema.parse(await r.call('POST', `/v1/query?shaped=true&limit=${limit}`, spec));
+  return { frame: answerFrame(r, answer), answer };
+}
+
+/** A saved query, run as the person, with its title. */
+export async function savedQuery(r: Reader, id: string, limit = PANEL_ROWS): Promise<{ readonly frame: Frame; readonly answer: Answer; readonly title: string; readonly href?: string }> {
+  const [list, raw] = await Promise.all([r.call('GET', '/v1/queries'), r.call('GET', `/v1/queries/${encodeURIComponent(id)}/run?shaped=true&limit=${limit}`)]);
+  const title = z.object({ queries: z.array(z.object({ id: z.string(), title: z.string() }).loose()) }).parse(list).queries.find((q) => q.id === id)?.title ?? 'Orrery query';
+  const answer = AnswerSchema.parse(raw);
+  const href = r.page(`/query/${encodeURIComponent(id)}`);
+  return { frame: answerFrame(r, answer), answer, title, ...(href ? { href } : {}) };
+}
+
+/** A blueprint as the person may see it: its title, and its fields in order, each with its type. */
+export async function blueprintOf(r: Reader, id: string): Promise<{ readonly title: string; readonly fields: readonly { readonly id: string; readonly title: string; readonly type: string }[] }> {
+  const bp = BlueprintSchema.parse(await r.call('GET', `/v1/blueprints/${encodeURIComponent(id)}`));
+  const raw = bp.fields ?? {};
+  const fields = Array.isArray(raw) ? raw.map((f) => ({ id: f.id ?? '', title: f.title ?? f.id ?? '', type: f.type ?? 'string' })) : Object.entries(raw).map(([k, f]) => ({ id: k, title: f.title ?? k, type: f.type ?? 'string' }));
+  return { title: bp.title, fields: fields.filter((f) => f.id) };
+}
+
+/** The columns a list shows when its panel names none: the title, then the blueprint's first plain fields. */
+const LIST_TYPES = new Set(['string', 'number', 'integer', 'enum', 'boolean', 'datetime', 'date', 'currency', 'light', 'person', 'url']);
+const LIST_COLUMNS = 7;
+
+/** One or more blueprints, narrowed and sorted as in Orrery, as one query with a source each. */
+export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined }, limit = PANEL_ROWS) {
+  const first = await blueprintOf(r, list.blueprints[0]!);
+  const columns = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
+  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: list.where ?? [], ...(list.search ? { search: list.search } : {}) })), columns, ...(list.sort?.length ? { view: { sort: list.sort.map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) })) } } : {}) };
+  const got = await askQuery(r, spec, limit);
+  const href = list.blueprints.length === 1 ? r.page(`/entities/${encodeURIComponent(list.blueprints[0]!)}`) : undefined;
+  return { ...got, title: list.blueprints.length === 1 ? first.title : `${first.title} and ${list.blueprints.length - 1} more`, ...(href ? { href } : {}) };
+}
+
+/** How each column of one blueprint's list shares out, for the chips under Orrery's grid. */
+export async function distributionOf(r: Reader, blueprint: string): Promise<unknown> {
+  const got = z.object({ distribution: z.unknown().optional() }).loose().parse(await r.call('GET', `/v1/entities?blueprint=${encodeURIComponent(blueprint)}&distribution=only`));
+  return got.distribution;
+}
+
+/** One trend field of the resources picked, each read as the person: a row for each, its title and its trend. */
+export async function trendRows(r: Reader, t: { readonly blueprint: string; readonly field: string; readonly pick: readonly string[] }): Promise<{ readonly frame: Frame; readonly title: string; readonly href?: string }> {
+  // Nothing picked charts the first of the blueprint, as a choice left at All does.
+  const pick = t.pick.length ? t.pick : z.object({ entities: z.array(z.object({ key: z.string() }).loose()) }).loose().parse(await r.call('GET', `/v1/entities?blueprint=${encodeURIComponent(t.blueprint)}&limit=${ALL_PICKS}&fields=title`)).entities.map((e) => e.key);
+  const [bp, ...got] = await Promise.all([blueprintOf(r, t.blueprint), ...pick.map((key) => r.call('GET', `/v1/entities/${encodeURIComponent(t.blueprint)}/${encodeURIComponent(key)}`).then((e) => EntitySchema.parse(e), () => undefined))]);
+  const field = bp.fields.find((f) => f.id === t.field);
+  const rows = got.flatMap((e) => {
+    if (!e) return [];
+    const href = entityPage(r, t.blueprint, e.key);
+    return [{ key: e.key, ...(href ? { href } : {}), values: [e.title, e.fields[t.field] ?? null] }];
+  });
+  const href = r.page(`/entities/${encodeURIComponent(t.blueprint)}`);
+  return { frame: { columns: [{ id: 'title', title: bp.title }, { id: t.field, title: field?.title ?? t.field, kind: 'trend' }], rows, kept: rows.length }, title: `${field?.title ?? t.field}, ${bp.title}`, ...(href ? { href } : {}) };
+}
+
+/** A dataset, every column, over the dashboard's range where it takes one (ORY-3012). */
+export async function datasetRows(r: Reader, id: string, range: Range, limit = PANEL_ROWS) {
+  const sets = z.object({ datasets: z.array(z.object({ id: z.string(), title: z.string(), columns: z.array(z.object({ id: z.string() }).loose()), range: z.unknown().optional() }).loose()) }).parse(await r.call('GET', '/v1/datasets'));
+  const set = sets.datasets.find((d) => d.id === id);
+  if (!set) throw new DatasetMissing(`Orrery has no dataset ${id} you may read`);
+  // A dataset over time reads the span back from now, and Orrery picks the step (ORY-3012).
+  const over = set.range ? { range: { from: `${Math.round(RANGE_MS[range] / 3_600_000)}h` } } : {};
+  const got = await askQuery(r, { sources: [{ blueprint: `$data:${id}`, clauses: [] }], columns: set.columns.map((c) => c.id), ...over }, limit);
+  return { ...got, title: set.title };
+}
+
+/** A dataset the reader may not read, or that is gone. */
+export class DatasetMissing extends Error {}

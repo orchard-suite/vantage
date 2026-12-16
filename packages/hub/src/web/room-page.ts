@@ -49,7 +49,7 @@ export interface EmptySpaceView {
 
 export type SpacePage = { readonly empty: false; readonly view: RoomView } | { readonly empty: true; readonly view: EmptySpaceView };
 
-export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, workspaces: readonly AccessibleWorkspace[], slug: string = OVERVIEW, hidden: readonly string[] = []): Promise<SpacePage> {
+export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, workspaces: readonly AccessibleWorkspace[], slug: string = OVERVIEW, hidden: readonly string[] = [], query: Readonly<Record<string, string | undefined>> = {}): Promise<SpacePage> {
   const visiting = !workspaces.some((w) => w.id === ws.id);
   const [b, rows] = await Promise.all([spaceBasics(ctx, p, ws), dashboardsIn(ctx.db, [ws.id])]);
   const { source, scope, program } = b;
@@ -63,7 +63,7 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
   if (!row) throw new HttpError(404, `no dashboard ${ws.slug}/${DASHBOARDS}/${slug}; ${ws.slug}/${DASHBOARDS} lists them`);
   const env = widgetEnv(ctx, p, workspaces, ws.slug);
   seedSpace(env, ws, b, workspaces);
-  const board = await readBoard(ctx, p, { ws, row, hub: !row.id }, env);
+  const board = await readBoard(ctx, p, { ws, row, hub: !row.id }, env, query);
   const others = ws.kind === 'personal' ? [] : rows.filter((r) => r.slug !== OVERVIEW);
   const tabs = [{ slug: OVERVIEW, name: OVERVIEW_NAME, href: dashboardHref(ws, OVERVIEW) }, ...others.map((r) => ({ slug: r.slug, name: r.name, href: dashboardHref(ws, r.slug) }))];
   const boards = spaceHolds(ws, b.kinds).work ? `/w/${encodeURIComponent(ws.slug)}?tab=work` : undefined;

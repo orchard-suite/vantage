@@ -1,0 +1,115 @@
+/**
+ * What every panel source answers (VAN-5072): a Frame, columns with what
+ * their cells hold and how their numbers read, and rows. And what a panel
+ * hands the page once its view has shaped the frame: the rows of a table,
+ * the series of a chart, or one number with its light. Pure: the hub
+ * shapes, and the page draws.
+ */
+import type { ChartData, Light } from '@vantage/render/chart';
+import type { Range } from '../../dashboards/range.ts';
+import type { Show } from './names.ts';
+
+/** How a column of money reads: its currency, and whether it keeps the smallest unit. */
+export interface Money {
+  readonly kind: 'currency';
+  readonly currency: string;
+  readonly minor?: boolean | undefined;
+}
+
+export interface FrameColumn {
+  readonly id: string;
+  readonly title: string;
+  /** What its cells hold, as Orrery names it: number, datetime, trend, light, and the rest. */
+  readonly kind?: string | undefined;
+  readonly money?: Money | undefined;
+}
+
+export interface FrameRow {
+  readonly key: string;
+  /** Where the row opens: its entity in Orrery. */
+  readonly href?: string;
+  readonly values: readonly unknown[];
+}
+
+export interface Frame {
+  readonly columns: readonly FrameColumn[];
+  readonly rows: readonly FrameRow[];
+  /** How many rows the source keeps, of which the frame holds the first. */
+  readonly kept: number;
+}
+
+/** One number as a panel shows it: as text, its light where its source gives one, and its recent shape. */
+export interface PanelStat {
+  readonly text: string;
+  readonly value: number | null;
+  readonly light?: Light;
+  readonly spark?: readonly (number | null)[];
+  /** What the number is, under it. */
+  readonly caption?: string;
+  /** A gauge's most. */
+  readonly max?: number;
+}
+
+/** A panel as the page draws it. */
+export interface PanelData {
+  /** What its source is called: the blueprint, the saved query, the metric. */
+  readonly name: string;
+  /** Where all of it opens: its page in Orrery. */
+  readonly href?: string;
+  readonly show: Show;
+  readonly range: Range;
+  readonly frame?: Frame;
+  readonly chart?: ChartData;
+  readonly stat?: PanelStat;
+  /** A note's Markdown. */
+  readonly note?: string;
+  /** Orrery's own answer, for Orrery's grid (ORC-5013): a shaped query answer, and each column's share of values for its chips. */
+  readonly grid?: { readonly answer: unknown; readonly distribution?: unknown };
+  /** Why it shows nothing, in plain words, where its source answered no rows. */
+  readonly empty?: string;
+}
+
+/** A light in words, as a table cell says it. */
+export const LIGHT_WORD: Readonly<Record<Light, string>> = { ok: 'On track', look: 'Worth a look', off: 'Off track' };
+
+/** Orrery's light as a panel paints it. */
+export function lightOf(v: unknown): Light | undefined {
+  return v === 'on_track' ? 'ok' : v === 'look' ? 'look' : v === 'off_track' ? 'off' : undefined;
+}
+
+/** A number as Orrery's page shows it: money in its currency, anything else grouped with at most two decimals. */
+export function numberText(n: number, money?: Money): string {
+  if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency });
+  const digits = f.resolvedOptions().maximumFractionDigits ?? 2;
+  return f.format(money.minor ? n / 10 ** digits : n);
+}
+
+/** A cell as text: a list joined, an empty value blank, a number as Orrery shows it, a trend as its newest point. */
+export function cellText(v: unknown, money?: Money): string {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return numberText(v, money);
+  if (Array.isArray(v)) return v.map((x) => cellText(x, money)).filter(Boolean).join(', ');
+  if (isTrend(v)) {
+    const last = v.points[v.points.length - 1];
+    return last ? numberText(last.value, money) : '';
+  }
+  if (typeof v === 'object') return 'title' in v && typeof v.title === 'string' ? v.title : JSON.stringify(v);
+  return String(v);
+}
+
+/** A trend field's value, as Orrery keeps it. */
+export interface TrendValue {
+  readonly points: readonly { readonly at: string; readonly value: number }[];
+  readonly unit?: string;
+}
+
+export const isTrend = (v: unknown): v is TrendValue => typeof v === 'object' && v !== null && 'points' in v && Array.isArray(v.points);
+
+/** A cell as a number, where it is one. */
+export function numberOf(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  return null;
+}

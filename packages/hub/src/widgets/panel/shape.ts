@@ -1,0 +1,162 @@
+/**
+ * A frame shaped by a panel's view (VAN-5072): the rows a table shows, the
+ * series a chart draws, or the one number a stat or a gauge shows. A chart
+ * takes its x stops from one column, its numbers from the y columns, and
+ * its series from the split column's values, or from each y; values that
+ * share an x stop and a series add up by the view's total. A frame whose
+ * cells are trends draws each row as a series along time. Pure.
+ */
+import { compact, isChartKind, type ChartData, type ChartSeries } from '@vantage/render/chart';
+import { RANGE_MS, type Range } from '../../dashboards/range.ts';
+import { cellText, isTrend, lightOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
+import { type PanelView } from './spec.ts';
+import { ysOf, type Total } from './names.ts';
+
+/** The most series a chart draws; the rest add up as Other. */
+export const MOST_SERIES = 8;
+/** How many x stops a chart of names keeps by default, largest first: slices of a pie, bars, and the rest. */
+const KEEP: Readonly<Record<string, number>> = { pie: 8, donut: 8, hbars: 12 };
+const KEEP_ANY = 40;
+const TABLE_ROWS = 25;
+const ISO = /^\d{4}-\d{2}-\d{2}/;
+/** What a stat's total says under its number. */
+const TOTAL_CAPTION: Readonly<Record<Total, string>> = { sum: 'in all', avg: 'on average', min: 'at the lowest', max: 'at the highest', count: 'counted', last: 'newest' };
+
+export interface ShapeOptions {
+  readonly range: Range;
+  /** The reader's zone, for the labels of times. */
+  readonly zone: string;
+  readonly now: number;
+}
+
+const numeric = (c: FrameColumn | undefined): boolean => c?.kind === 'number' || c?.kind === 'integer' || c?.kind === 'currency' || c?.money !== undefined;
+const index = (f: Frame, id: string | undefined): number => (id === undefined ? -1 : f.columns.findIndex((c) => c.id === id || c.title === id));
+
+/** Values added up as a total asks. */
+function add(values: readonly number[], total: Total): number | null {
+  if (!values.length) return total === 'count' ? 0 : null;
+  if (total === 'count') return values.length;
+  if (total === 'avg') return values.reduce((a, b) => a + b, 0) / values.length;
+  if (total === 'min') return Math.min(...values);
+  if (total === 'max') return Math.max(...values);
+  if (total === 'last') return values[values.length - 1]!;
+  return values.reduce((a, b) => a + b, 0);
+}
+
+/** A time as a chart's label: the hour across a day or two, else the day. */
+function timeLabel(iso: string, span: number, zone: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return span <= 2 * 86_400_000 ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone });
+}
+
+/** Each row a series along time, from its trend cells (`at`), cut to the range. */
+function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefined): ChartData {
+  const from = o.now - RANGE_MS[o.range];
+  const byTime = new Map<string, Map<number, number>>();
+  const name = index(f, 'title');
+  f.rows.slice(0, MOST_SERIES).forEach((r, k) => {
+    const t = r.values[at];
+    if (!isTrend(t)) return;
+    for (const p of t.points) {
+      if (new Date(p.at).getTime() < from) continue;
+      (byTime.get(p.at) ?? byTime.set(p.at, new Map()).get(p.at)!).set(k, p.value);
+    }
+  });
+  const times = [...byTime.keys()].sort();
+  const span = times.length ? new Date(times[times.length - 1]!).getTime() - new Date(times[0]!).getTime() : 0;
+  const unitOf = f.rows.map((r) => r.values[at]).find(isTrend)?.unit;
+  return {
+    labels: times.map((t) => timeLabel(t, span, o.zone)),
+    series: f.rows.slice(0, MOST_SERIES).map((r, k) => ({ name: cellText(r.values[name >= 0 ? name : 0]) || r.key, values: times.map((t) => byTime.get(t)?.get(k) ?? null) })),
+    ...((unit ?? unitOf) !== undefined ? { unit: (unit ?? unitOf)! } : {}),
+  };
+}
+
+/** A chart from rows: x stops from one column, a series for each split value or each y. */
+function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
+  const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
+  const firstNumber = f.columns.findIndex(numeric);
+  const yIdx = ys.length ? ys : firstNumber >= 0 ? [firstNumber] : [];
+  const total: Total = v.total ?? (yIdx.length ? 'sum' : 'count');
+  const xi = v.x !== undefined ? index(f, v.x) : Math.max(0, f.columns.findIndex((c, i) => !numeric(c) && !yIdx.includes(i)));
+  const si = index(f, v.split);
+  const xs = f.rows.map((r) => r.values[xi]);
+  const timeX = xs.length > 0 && xs.every((x) => typeof x === 'string' && ISO.test(x));
+  // Times across a day or two stop at each hour, and longer ones at each day.
+  const times = timeX ? xs.map((x) => new Date(String(x)).getTime()).filter(Number.isFinite) : [];
+  const hourly = times.length > 0 && Math.max(...times) - Math.min(...times) <= 2 * 86_400_000;
+  const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : iso.slice(0, 10));
+  const bucket = new Map<string, Map<string, number[]>>();
+  const seriesTotal = new Map<string, number>();
+  for (const r of f.rows) {
+    const x = timeX ? stopOf(String(r.values[xi])) : cellText(r.values[xi], f.columns[xi]?.money) || 'None';
+    const lanes = si >= 0 ? [[cellText(r.values[si]) || 'None', yIdx[0]] as const] : yIdx.length ? yIdx.map((i) => [f.columns[i]!.title, i] as const) : [[f.columns[xi]?.title ?? 'Rows', -1] as const];
+    for (const [name, yi] of lanes) {
+      const n = yi === undefined || yi < 0 ? 1 : numberOf(r.values[yi]);
+      if (n === null) continue;
+      const at = bucket.get(x) ?? bucket.set(x, new Map()).get(x)!;
+      (at.get(name) ?? at.set(name, []).get(name)!).push(n);
+      seriesTotal.set(name, (seriesTotal.get(name) ?? 0) + n);
+    }
+  }
+  const names = [...seriesTotal.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  const kept = names.slice(0, names.length > MOST_SERIES ? MOST_SERIES - 1 : MOST_SERIES);
+  const other = names.length > kept.length;
+  const sumAt = (x: string): number => [...(bucket.get(x)?.values() ?? [])].flat().reduce((a, b) => a + b, 0);
+  let stops = [...bucket.keys()];
+  if (timeX) stops.sort();
+  else stops.sort((a, b) => sumAt(b) - sumAt(a));
+  const keep = v.rows ?? KEEP[v.show] ?? KEEP_ANY;
+  const round = v.show === 'pie' || v.show === 'donut';
+  const rest = !timeX && stops.length > keep ? stops.slice(keep - (round ? 1 : 0)) : [];
+  if (rest.length) stops = stops.slice(0, keep - (round ? 1 : 0));
+  const valueAt = (x: string | readonly string[], name: string | readonly string[]): number | null => {
+    const xsAt = typeof x === 'string' ? [x] : x;
+    const ns = typeof name === 'string' ? [name] : name;
+    return add(xsAt.flatMap((xx) => ns.flatMap((nn) => bucket.get(xx)?.get(nn) ?? [])), total);
+  };
+  const series: ChartSeries[] = [...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])];
+  if (round && rest.length) {
+    series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
+    stops.push('Other');
+  }
+  const span = timeX && stops.length ? new Date(stops[stops.length - 1]!).getTime() - new Date(stops[0]!).getTime() : 0;
+  return { labels: timeX ? stops.map((s) => timeLabel(s, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)) : stops, series, ...(v.unit ? { unit: v.unit } : {}) };
+}
+
+/** One number: the first row's y, or the rows' y added up as the view's total, with the light Orrery gives beside it and a trend's shape. */
+function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
+  const yi = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => numeric(c) || c.kind === 'trend');
+  const col = f.columns[yi];
+  const first = f.rows[0];
+  const cell = first?.values[yi];
+  const li = f.columns.findIndex((c) => c.kind === 'light');
+  const light = li >= 0 ? lightOf(first?.values[li]) : undefined;
+  const unit = v.unit ?? '';
+  if (isTrend(cell)) {
+    const from = o.now - RANGE_MS[o.range];
+    const pts = cell.points.filter((p) => new Date(p.at).getTime() >= from);
+    const last = pts[pts.length - 1]?.value ?? null;
+    return { value: last, text: last === null ? 'None' : `${numberText(last, col?.money)}${unit || cell.unit || ''}`, spark: pts.map((p) => p.value), ...(light ? { light } : {}), ...(col ? { caption: col.title } : {}), ...(v.max ? { max: v.max } : {}) };
+  }
+  const values = f.rows.map((r) => numberOf(r.values[yi])).filter((n): n is number => n !== null);
+  const value = v.total ? add(v.total === 'count' ? f.rows.map(() => 1) : values, v.total) : yi < 0 ? f.kept : (values[0] ?? null);
+  const text = value === null ? 'None' : col?.money ? numberText(value, col.money) : `${compact(value)}${unit}`;
+  const caption = !col || v.total === 'count' ? `${f.rows.length === 1 ? 'row' : 'rows'}` : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
+  return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
+}
+
+/** What the page draws for a frame, by the panel's view. */
+/** How many rows a view shows of all its source keeps: a table, a list, or the grid shows its rows and needs no more; a number or a chart reads them all. */
+export const shownRows = (v: PanelView): number | undefined => (v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
+
+export function shapeFrame(f: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat'> {
+  if (v.show === 'stat' || v.show === 'gauge') return { stat: statOf(f, v, o) };
+  if (isChartKind(v.show)) {
+    const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
+    const trends = ti >= 0 && f.rows.some((r) => isTrend(r.values[ti]));
+    return { chart: trends ? trendChart(f, ti, o, v.unit) : rowsChart(f, v, o) };
+  }
+  return { frame: { ...f, rows: f.rows.slice(0, shownRows(v) ?? TABLE_ROWS) } };
+}

@@ -6,7 +6,7 @@
  * query's rows as Orrery shows them to the reader, and opens the query in
  * Orrery.
  */
-import type { OrreryRows, PinnedItem, TodayProgram, Unread } from '../../../hub/src/web/today-model.ts';
+import type { PinnedItem, TodayProgram, Unread } from '../../../hub/src/web/today-model.ts';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
 import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
@@ -86,48 +86,3 @@ export function ProgramWidget({ data, size }: { readonly data: TodayProgram | Un
   );
 }
 
-export function OrreryWidget({ data, size }: { readonly data: OrreryRows | Unread; readonly size: WidgetSize }) {
-  if (isUnread(data)) return <Missing kind="orrery" size={size} icon="table" why={data.missing} />;
-  const cut = data.kept - data.rows.length;
-  return (
-    <section className={`wg wg-ins wg-pin wg-orrery wg-${size}`} aria-label={data.title}>
-      <Head kind="orrery" size={size} icon="table" title={data.title} count={data.kept} {...(data.href ? { more: { href: data.href, text: 'Open in Orrery' } } : {})} />
-      {data.rows.length ? (
-        <div className="wg-tbl" tabIndex={0} role="region" aria-label={`${data.title}, ${data.kept} rows`}>
-          <table>
-            <thead>
-              <tr>
-                {data.columns.map((c) => (
-                  <th key={c.id} scope="col">
-                    {c.title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.key}>
-                  {r.values.map((v, i) => (
-                    <td key={i}>{data.columns[i]?.time && v ? <Time at={v}>{whenText(v)}</Time> : v}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="wg-miss">Nothing matches it now.</p>
-      )}
-      {cut > 0 ? (
-        data.href ? (
-          <a className="wg-all" href={data.href}>
-            {`${cut} more in Orrery`}
-            <Icon name="right" size={12} />
-          </a>
-        ) : (
-          <p className="wg-all">{`${cut} more in Orrery`}</p>
-        )
-      ) : null}
-    </section>
-  );
-}

@@ -1,0 +1,76 @@
+/**
+ * A panel's read (VAN-5072): its source read as the person over the
+ * dashboard's range and choices, then shaped by its view. A source the
+ * reader may not open, or that is gone, reads as missing and says so in
+ * place; one that did not answer is a failed read, and the page still
+ * draws.
+ */
+import { HttpError } from '../../http.ts';
+import { timeZone } from '../../day.ts';
+import { NO_FILTERS, type PanelFilters } from './filters.ts';
+import type { Unread } from '../../web/today-model.ts';
+import type { WidgetEnv } from '../read.ts';
+import type { Frame, PanelData } from './frame.ts';
+import { askQuery, datasetRows, DatasetMissing, distributionOf, listQuery, readerFor, savedQuery, trendRows } from './orrery.ts';
+import { shapeFrame, shownRows } from './shape.ts';
+import type { PanelSource, PanelSpec, PanelView } from './spec.ts';
+import { vantageFrame } from './vantage.ts';
+
+/** A source with each `$<choice>` filled from what the reader picked: in a trend's picks, every resource picked; in a list's conditions, the first. */
+export function filled(s: PanelSource, picks: PanelFilters['picks']): PanelSource {
+  const at = (v: unknown): readonly string[] | undefined => (typeof v === 'string' && v.startsWith('$') ? picks[v.slice(1)] : undefined);
+  if ('trend' in s) return { trend: { ...s.trend, pick: s.trend.pick.flatMap((k) => at(k) ?? (k.startsWith('$') ? [] : [k])) } };
+  if ('list' in s && s.list.where) return { list: { ...s.list, where: s.list.where.flatMap((c) => (typeof c.value === 'string' && c.value.startsWith('$') ? (at(c.value)?.length ? [{ ...c, value: at(c.value)![0] }] : []) : [c])) } };
+  return s;
+}
+
+interface Read {
+  readonly frame?: Frame;
+  readonly title: string;
+  readonly href?: string;
+  readonly answer?: unknown;
+  readonly distribution?: unknown;
+}
+
+async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number): Promise<Read | Unread> {
+  const limit = shownRows(view);
+  if ('note' in s) return { title: '' };
+  if ('vantage' in s) return vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now);
+  const r = await readerFor(env.ctx, env.p);
+  if (!r) return { missing: 'this hub reads no Orrery catalog' };
+  if ('trend' in s) return trendRows(r, s.trend);
+  if ('query' in s) return savedQuery(r, s.query, limit);
+  if ('ask' in s) return { ...(await askQuery(r, s.ask, limit)), title: 'Query' };
+  if ('dataset' in s) return datasetRows(r, s.dataset, f.range, limit);
+  const got = await listQuery(r, s.list, limit);
+  const distribution = view.show === 'grid' && s.list.blueprints.length === 1 ? await distributionOf(r, s.list.blueprints[0]!).catch(() => undefined) : undefined;
+  return { ...got, ...(distribution !== undefined ? { distribution } : {}) };
+}
+
+export async function readPanel(env: WidgetEnv, spec: PanelSpec, f: PanelFilters = NO_FILTERS): Promise<PanelData | Unread> {
+  const started = Date.now();
+  const now = Date.now();
+  const source = filled(spec.source, f.picks);
+  try {
+    const got = await readSource(env, source, f, spec.view, now);
+    if ('missing' in got) return got;
+    if ('note' in source) return { name: 'Note', show: spec.view.show, range: f.range, note: source.note };
+    const frame = got.frame ?? { columns: [], rows: [], kept: 0 };
+    env.ctx.log.debug('widget.panel.read', { source: Object.keys(source)[0], show: spec.view.show, rows: frame.rows.length, ms: Date.now() - started });
+    const shaped = shapeFrame(frame, spec.view, { range: f.range, zone: timeZone(), now });
+    return {
+      name: got.title,
+      show: spec.view.show,
+      range: f.range,
+      ...(got.href ? { href: got.href } : {}),
+      ...shaped,
+      ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),
+      ...(frame.rows.length ? {} : { empty: 'Nothing matches yet.' }),
+    };
+  } catch (err) {
+    const error = (err as Error).name === 'TimeoutError' ? 'Orrery did not answer in time' : (err as Error).message;
+    if (err instanceof DatasetMissing || (err instanceof HttpError && err.status < 500)) return { missing: error };
+    env.ctx.log.warn('widget.panel.failed', { source: Object.keys(source)[0], error, ms: Date.now() - started });
+    throw err;
+  }
+}

@@ -1297,9 +1297,26 @@ export interface IndexTarget {
   space's page (`/w/<space>/dashboards/<slug>`); a space's Overview is
   the space's page itself, never a tab here. There is no place for them
   on the rail. A dashboard is a name and widgets in order, each
-  with its size; they sit across four columns, each as wide as its size
+  with its size; they sit across twelve columns, each as wide as its size
   spans and as tall as what it shows, packed in order so no hole sits
-  under a short one, two columns under 1100 pixels and one on a phone. Every kind
+  under a short one, six columns under 1100 pixels and one on a phone.
+  A panel (VAN-5072) shows any source as Orrery's grid, a table, a list,
+  one number, a gauge, or a chart (line, area, stacked area, bars,
+  stacked bars, horizontal bars, pie, donut, heat map), at a width of a
+  quarter, a third, a half, two thirds, three quarters, or the whole
+  row. Its source is one or more Orrery blueprints sorted and narrowed
+  as in Orrery, the trend field of resources picked (each a series), a
+  saved Orrery query, a query made in place, an Orrery dataset over a
+  time range (ORY-3012), the hub's own numbers, or a note; each Orrery
+  source is read as the person (ORY-5021). Every widget takes its own
+  title and subtitle. A section heads the widgets under it and folds
+  away, the fold kept on the reader's device. A dashboard sets the time
+  range its panels read over and offers choices at its top, each the
+  resources of one blueprint, that a trend or a list reads; a reader's
+  range and choices go in the address, so a link opens it as they saw it.
+  Its owner builds a panel in a builder that reads each list as them
+  (blueprints, fields, resources, saved queries, datasets) and draws the
+  panel as it will read at each change, or writes it as YAML. Every kind
   Today draws can be added, each part of a space's Overview, which shows
   the space it names or, named none, the space whose dashboard holds it,
   and five more that only a dashboard holds. Four

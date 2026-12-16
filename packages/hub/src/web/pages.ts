@@ -140,7 +140,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const o = await openDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'));
     if (o.ws.kind !== 'personal' || o.row.slug === OVERVIEW) return c.redirect(dashboardHref(o.ws, o.row.slug), 301);
     const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
-    const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], o);
+    const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], o, c.req.query());
     return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], view: { kind: 'dashboard', ...m } });
   });
 
@@ -165,7 +165,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const visiting = !workspaces.some((w) => w.id === workspace.id);
     // Only a dashboard other than the Overview reaches a member's home, so only it reads what they keep off it.
     const hidden = slug === OVERVIEW ? [] : (await readPrefs(ctx.dbRead, p.userId))['dashboards.hidden'];
-    const page = await spacePage(ctx, p, workspace, workspaces, slug, hidden);
+    const page = await spacePage(ctx, p, workspace, workspaces, slug, hidden, c.req.query());
     const h = page.view.head;
     const home = `/w/${encodeURIComponent(workspace.slug)}`;
     const board = page.empty || slug === OVERVIEW ? undefined : page.view.board.name;

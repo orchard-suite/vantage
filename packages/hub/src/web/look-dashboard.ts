@@ -1,8 +1,9 @@
 /**
  * The look of the tabs beside Today and of a dashboard (VAN-5058): the tab
- * row under the page's top, then the board, a grid of four columns where
- * each widget is as wide as its size spans; two columns under 1100 pixels
- * and one on a phone. While its owner edits it, each widget wears a dashed
+ * row under the page's top, then the board, a grid of twelve columns where
+ * each widget is as wide as its size or its width spans (VAN-5072); six
+ * columns under 1100 pixels and one on a phone. A section starts a board of
+ * its own under its heading, so packing never pulls a widget across it. While its owner edits it, each widget wears a dashed
  * outline and a bar with its grip, its sizes, its arrows, and Remove. The
  * widgets that point at one thing (an item, a program, an Orrery query)
  * look like Today's instruments: a raised card, the thing's name in the
@@ -27,7 +28,7 @@ export const DASHBOARD_CSS = `
 .db-name .field{width:100%;max-width:none;font:400 var(--fs-2xl)/1.2 var(--display)}
 .db-from{order:3;flex-basis:100%;margin:0;font-size:var(--fs-s);color:var(--muted)}
 .db-acts{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
-.db-grid{--db-gap:16px;--db-unit:4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--db-gap);align-items:start}
+.db-grid{--db-gap:16px;--db-unit:4px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--db-gap);align-items:start}
 /* Packed (board-pack.ts): thin rows, each cell as tall as its widget, so nothing is stretched and no hole sits under a short one. */
 .db-grid.packed{grid-auto-rows:var(--db-unit);grid-auto-flow:row dense;row-gap:0}
 .db-cell{min-width:0}
@@ -35,7 +36,7 @@ export const DASHBOARD_CSS = `
 /* A long name wraps under itself; its link stays on the header line. */
 .db-cell .wg-h{flex-wrap:nowrap}
 .db-cell .wg-name{min-width:0;line-height:1.3}
-.db-cell.s2{grid-column:span 2}.db-cell.s3{grid-column:span 3}.db-cell.s4{grid-column:span 4}
+.db-cell.s3{grid-column:span 3}.db-cell.s4{grid-column:span 4}.db-cell.s6{grid-column:span 6}.db-cell.s8{grid-column:span 8}.db-cell.s9{grid-column:span 9}.db-cell.s12{grid-column:span 12}
 /* Customizing it: each widget is outlined and dragged whole; its controls are a row under its title, as on Today, and its corner sizes it. */
 .db-page.editing .db-cell{cursor:grab}
 .db-page.editing .db-in>.wg{outline:1px dashed var(--accent);outline-offset:-1px}
@@ -87,12 +88,6 @@ export const DASHBOARD_CSS = `
 .wg-crit li.met>svg{color:var(--ok-ink)}
 .wg-miss{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0;font-size:var(--fs-s);line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .wg-miss>svg{flex:none;margin-top:2px;color:var(--warn-ink)}
-.wg-tbl{margin-top:8px;overflow-x:auto}
-.wg-tbl table{width:100%;border-collapse:collapse;font-size:var(--fs-s)}
-.wg-tbl th{padding:6px 12px 6px 0;border-bottom:1px solid var(--line2);font:var(--w-medium) var(--fs-xs)/1.2 var(--font);color:var(--muted);text-align:left;white-space:nowrap}
-.wg-tbl td{min-width:6ch;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);color:var(--ink2);vertical-align:top;overflow-wrap:break-word}
-.wg-tbl tr:last-child td{border-bottom:0}
-.wg-tbl td:first-child{font-weight:var(--w-medium);color:var(--ink)}
 .pin-dlg{width:min(420px,calc(100vw - 32px));padding:0;border:0;background:none}
 .pin-dlg::backdrop{background:var(--scrim)}
 .pin-sheet{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:var(--r-xl);background:var(--raise);box-shadow:var(--shadow3)}
@@ -146,12 +141,13 @@ export const DASHBOARD_CSS = `
 .oa-ran a{display:inline-flex;align-items:center;gap:4px;min-height:24px;color:var(--accent-ink)}
 .pin>.menu{width:300px}
 @container main (max-width:1099px){
-.db-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.db-cell.s3,.db-cell.s4{grid-column:span 2}
+.db-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.db-cell.s3,.db-cell.s4{grid-column:span 3}
+.db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:span 6}
 }
 @container main (max-width:639px){
 .db-grid{grid-template-columns:minmax(0,1fr)}
-.db-cell.s2,.db-cell.s3,.db-cell.s4{grid-column:auto}
+.db-cell.s3,.db-cell.s4,.db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:auto}
 .db-title{font-size:var(--fs-2xl)}
 .db-acts{margin-left:0}
 .db-acts .btn{min-height:40px}

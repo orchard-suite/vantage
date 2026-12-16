@@ -1,0 +1,138 @@
+/**
+ * The preview hub's panels (VAN-5072): a stand-in for the Orrery reads a
+ * panel makes as the person (ORY-5021), over the shop's services, and one
+ * dashboard of the Platform space built from panels: numbers across the
+ * top, sections that fold, trends a choice at the top picks, Orrery's
+ * grid, a dataset over the range (ORY-3012), and the hub's own counts.
+ * Every write goes through the hub's API.
+ */
+
+const CATALOG = 'https://catalog.example.com';
+const HOUR = 3_600_000;
+const POINTS = 90 * 4;
+
+/** A repeatable wobble, so the preview draws the same pictures each run. */
+const wave = (seed: number, i: number): number => Math.sin(seed * 1.7 + i / 9) * 0.5 + Math.sin(seed * 0.3 + i / 2.3) * 0.3 + Math.sin(i * seed) * 0.2;
+
+const SERVICES = [
+  { key: 'checkout-api', team: 'Payments', tier: 'Critical', requests: 182_400, errors: 0.42, p95: 210, health: 'on_track' },
+  { key: 'refund-settler', team: 'Payments', tier: 'Critical', requests: 21_900, errors: 2.8, p95: 640, health: 'off_track' },
+  { key: 'receipts-worker', team: 'Payments', tier: 'High', requests: 64_100, errors: 0.9, p95: 330, health: 'look' },
+  { key: 'beacon-hub', team: 'Platform', tier: 'High', requests: 98_700, errors: 0.2, p95: 140, health: 'on_track' },
+  { key: 'store-sync', team: 'Stores', tier: 'High', requests: 47_300, errors: 1.4, p95: 480, health: 'look' },
+  { key: 'label-printer-bridge', team: 'Stores', tier: 'Standard', requests: 12_800, errors: 0.6, p95: 260, health: 'on_track' },
+  { key: 'price-cache', team: 'Platform', tier: 'Standard', requests: 240_100, errors: 0.1, p95: 35, health: 'on_track' },
+  { key: 'inventory-feed', team: 'Stores', tier: 'Standard', requests: 30_600, errors: 0.7, p95: 390, health: 'on_track' },
+].map((s, n) => {
+  const now = Date.now() - (Date.now() % (6 * HOUR));
+  const trend = (base: number, spread: number) => ({ points: Array.from({ length: POINTS }, (_, i) => ({ at: new Date(now - (POINTS - 1 - i) * 6 * HOUR).toISOString(), value: Math.max(0, Math.round((base + wave(n + 1, i) * spread) * 100) / 100) })) });
+  return { ...s, failure_trend: { ...trend(s.errors, s.errors * 0.6), unit: '%' }, latency_trend: { ...trend(s.p95, s.p95 * 0.25), unit: 'ms' } };
+});
+
+const FIELDS = [
+  { id: 'title', title: 'Service', type: 'string' },
+  { id: 'team', title: 'Team', type: 'string' },
+  { id: 'tier', title: 'Tier', type: 'enum' },
+  { id: 'health', title: 'Health', type: 'light' },
+  { id: 'requests', title: 'Requests today', type: 'number' },
+  { id: 'errors', title: 'Error rate', type: 'number' },
+  { id: 'p95', title: 'Slowest 5%, ms', type: 'number' },
+  { id: 'failure_trend', title: 'Failure rate', type: 'trend' },
+  { id: 'latency_trend', title: 'Latency', type: 'trend' },
+];
+const KIND: Readonly<Record<string, string>> = { number: 'number', light: 'light', trend: 'trend' };
+const valueOf = (s: (typeof SERVICES)[number], id: string): unknown => (id === 'title' ? s.key : (s as Record<string, unknown>)[id] ?? null);
+
+const CALLERS = ['Sprout', 'Code review', 'Support desk', 'Reports'];
+/** The AI gateway's requests a day by caller, for as far back as a range asks. */
+function gateway(fromMs: number): unknown[][] {
+  const rows: unknown[][] = [];
+  const day = 86_400_000;
+  const today = Date.now() - (Date.now() % day);
+  for (let t = Math.max(fromMs - (fromMs % day), today - 365 * day); t <= today; t += day)
+    CALLERS.forEach((c, k) => rows.push([new Date(t).toISOString(), c, Math.round((4 - k) * 900 + wave(k + 2, t / day) * 400 + (t - (today - 365 * day)) / day * (4 - k) * 3)]));
+  return rows;
+}
+const GATEWAY_COLUMNS = [
+  { id: 'at', title: 'Day', kind: 'datetime' },
+  { id: 'caller', title: 'Caller' },
+  { id: 'requests', title: 'Requests', kind: 'number' },
+];
+
+/** A span such as `720h` or `30d` back from now. */
+const spanMs = (v: string | undefined): number => {
+  const m = /^(\d+)([hd])$/.exec(v ?? '');
+  return m ? Number(m[1]) * (m[2] === 'h' ? HOUR : 24 * HOUR) : 30 * 24 * HOUR;
+};
+
+interface Asked {
+  readonly sources: readonly { readonly blueprint: string; readonly search?: string }[];
+  readonly columns?: readonly string[];
+  readonly view?: { readonly sort?: readonly { readonly column: string; readonly desc?: boolean }[] };
+  readonly range?: { readonly from?: string };
+}
+
+function query(a: Asked, limit: number): Response {
+  const src = a.sources[0]!;
+  if (src.blueprint === '$data:gateway_requests') {
+    const rows = gateway(Date.now() - spanMs(a.range?.from));
+    return Response.json({ columns: GATEWAY_COLUMNS.map((c) => ({ ...c, from: src.blueprint })), rows: rows.slice(0, limit).map((values, i) => ({ key: `g${i}`, values })), kept: rows.length, shown: Math.min(limit, rows.length), counts: {}, truncated: false });
+  }
+  const ids = a.columns?.length ? a.columns : FIELDS.map((f) => f.id);
+  const cols = ids.map((id) => FIELDS.find((f) => f.id === id) ?? { id, title: id, type: 'string' });
+  let list = SERVICES.filter((s) => !src.search || s.key.includes(src.search));
+  const sort = a.view?.sort?.[0];
+  if (sort) list = [...list].sort((x, y) => (Number(valueOf(x, sort.column)) - Number(valueOf(y, sort.column))) * (sort.desc ? -1 : 1));
+  return Response.json({ columns: cols.map((c) => ({ id: c.id, title: c.title, from: 'service', ...(KIND[c.type] ? { kind: KIND[c.type] } : {}) })), rows: list.slice(0, limit).map((s) => ({ blueprint: 'service', key: s.key, values: ids.map((id) => valueOf(s, id)) })), kept: list.length, shown: Math.min(limit, list.length), counts: { service: list.length }, truncated: false });
+}
+
+/** A stand-in for the reads a panel makes of the catalog as the person; anything else goes to the next stand-in. */
+export function panelsEndpoint(next: typeof fetch): typeof fetch {
+  return Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+      if (url.origin !== CATALOG) return next(input, init);
+      const p = url.pathname;
+      if (p === '/v1/blueprints') return Response.json({ blueprints: [{ id: 'service', title: 'Service' }], counts: { service: SERVICES.length }, held: {}, layout: {}, adminOnly: [] });
+      if (p === '/v1/blueprints/service') return Response.json({ id: 'service', title: 'Service', fields: FIELDS });
+      if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }] });
+      if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
+      if (p === '/v1/entities' && url.searchParams.get('blueprint') === 'service') {
+        if (url.searchParams.get('distribution') === 'only') return Response.json({ distribution: { team: { Payments: 3, Platform: 2, Stores: 3 }, tier: { Critical: 2, High: 3, Standard: 3 } } });
+        const words = url.searchParams.get('q') ?? '';
+        const found = SERVICES.filter((s) => s.key.includes(words)).slice(0, Number(url.searchParams.get('limit') ?? 20));
+        return Response.json({ entities: found.map((s) => ({ blueprint: 'service', key: s.key, title: s.key })), total: found.length });
+      }
+      const one = /^\/v1\/entities\/service\/([^/]+)$/.exec(p);
+      const s = one && SERVICES.find((x) => x.key === decodeURIComponent(one[1]!));
+      if (s) return Response.json({ blueprint: 'service', key: s.key, title: s.key, fields: Object.fromEntries(FIELDS.map((f) => [f.id, valueOf(s, f.id)])) });
+      return next(input, init);
+    },
+    { preconnect: () => undefined },
+  );
+}
+
+export async function seedPanels<H>(call: (headers: H, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>, ada: { readonly headers: H }, platform: string): Promise<void> {
+  const list = (o: Record<string, unknown> = {}) => ({ list: { blueprints: ['service'], ...o } });
+  await call(ada.headers, 'POST', '/dashboards', {
+    name: 'Service health',
+    workspace: platform,
+    range: '30d',
+    vars: [{ id: 'services', title: 'Services', blueprint: 'service' }],
+    widgets: [
+      { kind: 'panel', title: 'Requests today', subtitle: 'Every service, added up', width: '1/4', source: list(), view: { show: 'stat', y: 'requests', total: 'sum' } },
+      { kind: 'panel', title: 'Error rate', subtitle: 'Average across services', width: '1/4', source: list(), view: { show: 'gauge', y: 'errors', total: 'avg', unit: '%', max: 5 } },
+      { kind: 'panel', title: 'Worst error rates', width: '1/4', source: list({ sort: [{ field: 'errors', desc: true }], fields: ['errors'] }), view: { show: 'list', rows: 4 } },
+      { kind: 'panel', title: 'Agent runs', width: '1/4', source: { vantage: 'agent-runs-by-state' }, view: { show: 'donut' } },
+      { kind: 'section', title: 'Reliability', subtitle: 'Failure rate and latency of the services picked above' },
+      { kind: 'panel', title: 'Failure rate', width: '2/3', source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['$services'] } }, view: { show: 'line', unit: '%' } },
+      { kind: 'panel', title: 'Requests by tier', width: '1/3', source: list(), view: { show: 'donut', x: 'tier', y: 'requests' } },
+      { kind: 'panel', title: 'Latency', subtitle: 'The slowest 5% of requests', width: 'full', source: { trend: { blueprint: 'service', field: 'latency_trend', pick: ['$services'] } }, view: { show: 'area', unit: 'ms' } },
+      { kind: 'section', title: 'AI gateway' },
+      { kind: 'panel', title: 'Requests a day, by caller', width: '2/3', source: { dataset: 'gateway_requests' }, view: { show: 'stacked-bars', x: 'at', y: 'requests', split: 'caller' } },
+      { kind: 'panel', title: 'Who calls it most', width: '1/3', source: { dataset: 'gateway_requests' }, view: { show: 'hbars', x: 'caller', y: 'requests' } },
+      { kind: 'section', title: 'Catalog' },
+      { kind: 'panel', title: 'Every service', width: 'full', source: list({ fields: ['team', 'tier', 'health', 'requests', 'errors', 'p95', 'latency_trend'] }), view: { show: 'grid' } },
+    ],
+  });
+}

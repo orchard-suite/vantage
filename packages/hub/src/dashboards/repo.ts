@@ -2,7 +2,8 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import { OVERVIEW, type DashboardText, type DashboardWidget } from './model.ts';
+import { filtersOf, OVERVIEW, type DashboardText, type DashboardWidget } from './model.ts';
+import { type DashboardFilters } from './range.ts';
 
 export interface DashboardRow {
   readonly id: string;
@@ -10,10 +11,12 @@ export interface DashboardRow {
   readonly slug: string;
   readonly name: string;
   readonly widgets: readonly DashboardWidget[];
+  /** Its time range and its choices (VAN-5072). */
+  readonly filters: DashboardFilters;
   readonly updated_at: Date;
 }
 
-const COLUMNS = 'id, workspace_id, slug, name, widgets, updated_at';
+const COLUMNS = 'id, workspace_id, slug, name, widgets, filters, updated_at';
 
 /** The dashboards in these workspaces, oldest first in each. */
 export async function dashboardsIn(db: Db, workspaceIds: readonly string[]): Promise<DashboardRow[]> {
@@ -24,12 +27,12 @@ export async function dashboardsIn(db: Db, workspaceIds: readonly string[]): Pro
 export const dashboardAt = (db: Db, workspaceId: string, slug: string): Promise<DashboardRow | undefined> => maybe<DashboardRow>(db, `select ${COLUMNS} from dashboards where workspace_id = $1 and slug = $2`, [workspaceId, slug]);
 
 export async function insertDashboard(db: Db, o: { readonly orgId: string; readonly workspaceId: string; readonly slug: string; readonly by: string | null }, d: DashboardText): Promise<DashboardRow> {
-  const [row] = await db.query<DashboardRow>(`insert into dashboards (id, org_id, workspace_id, slug, name, widgets, created_by) values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning ${COLUMNS}`, [randomId(), o.orgId, o.workspaceId, o.slug, d.name, JSON.stringify(d.widgets), o.by]);
+  const [row] = await db.query<DashboardRow>(`insert into dashboards (id, org_id, workspace_id, slug, name, widgets, filters, created_by) values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8) returning ${COLUMNS}`, [randomId(), o.orgId, o.workspaceId, o.slug, d.name, JSON.stringify(d.widgets), JSON.stringify(filtersOf(d)), o.by]);
   return row!;
 }
 
 export async function updateDashboard(db: Db, id: string, d: DashboardText): Promise<DashboardRow> {
-  const [row] = await db.query<DashboardRow>(`update dashboards set name = $2, widgets = $3::jsonb, updated_at = clock_timestamp() where id = $1 returning ${COLUMNS}`, [id, d.name, JSON.stringify(d.widgets)]);
+  const [row] = await db.query<DashboardRow>(`update dashboards set name = $2, widgets = $3::jsonb, filters = $4::jsonb, updated_at = clock_timestamp() where id = $1 returning ${COLUMNS}`, [id, d.name, JSON.stringify(d.widgets), JSON.stringify(filtersOf(d))]);
   return row!;
 }
 

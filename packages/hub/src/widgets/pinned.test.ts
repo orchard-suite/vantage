@@ -1,14 +1,16 @@
 /**
  * The widgets that point at one thing (VAN-5058 point 5): an item read as
- * the reader sees it, and an Orrery saved query read through the catalog
- * for the reader by name (VAN-5058 point 8), never with the hub's reach.
+ * the reader sees it, and an Orrery saved query read as a panel through
+ * the catalog for the reader by name (VAN-5058 point 8, VAN-5072), never
+ * with the hub's reach.
  */
 import { describe, expect, test } from 'bun:test';
 import { fakeFetch, testApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { tick } from '../tracking/tick.ts';
 import { put } from '../tracking/write.ts';
-import { pinnedItem, pinnedQuery } from './pinned.ts';
+import { pinnedItem } from './pinned.ts';
+import { READS, memo, type WidgetEnv } from './read.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com/' };
 const KIND = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -25,14 +27,15 @@ async function seeded(answer: { status?: number; json: unknown }) {
   return { t, ada, calls: net.calls };
 }
 
+/** What a dashboard hands each widget's read, for the reader. */
+const envOf = (t: Awaited<ReturnType<typeof testApp>>, who: { readonly principal: WidgetEnv['p'] }): WidgetEnv => ({ ctx: t.ctx, p: who.principal, inbox: () => Promise.reject(new Error('no inbox here')), day: '2026-01-05', once: memo() });
+
 describe('the widgets that point at one thing', () => {
-  test("an Orrery query shows its first rows as the catalog shapes them for the reader, and opens in Orrery", async () => {
+  test('a pinned saved query reads as a panel for the reader by name, with the ask token, never as the hub, and opens in Orrery', async () => {
     const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', kind: 'datetime' }, { id: 'cost', title: 'Cost', format: { kind: 'currency', currency: 'USD', minor: true } }], rows: ROWS, kept: 12 } });
-    const got = await pinnedQuery(t.ctx, ada.principal, 'q1', 'm');
-    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', time: true }, { id: 'cost', title: 'Cost' }] });
-    expect('rows' in got && got.rows.length).toBe(8);
-    expect('rows' in got && got.rows[0]).toEqual({ key: 't0', values: ['Printer jam 0', 'bo, cy', '', '$1,424.69'] });
-    // Asked for the reader by name, with the hub's ask token, never as the hub.
+    const got = await READS.orrery(envOf(t, ada), 'm', 'q1', { kind: 'orrery', size: 'm', ref: 'q1' });
+    expect(got).toMatchObject({ name: 'Open tickets', href: 'https://orrery.example.com/query/q1', show: 'table', frame: { kept: 12, columns: [{ id: 'title' }, { id: 'people' }, { id: 'due', kind: 'datetime' }, { id: 'cost' }] } });
+    expect('frame' in got && got.frame?.rows.length).toBe(8);
     const run = calls.find((c) => c.url.includes('/run'))!;
     expect(run.url).toBe('https://catalog.example.com/v1/queries/q1/run?shaped=true&limit=8&for=ada%40example.com');
     expect(run.headers['authorization']).toBe('Bearer ask-123');
@@ -40,13 +43,12 @@ describe('the widgets that point at one thing', () => {
     await t.ctx.db.close();
   });
 
-  test('a grouped query shows each group, how many it holds, and its totals as money; a query the reader may not open says so in place', async () => {
-    const money = { kind: 'currency', currency: 'USD', minor: true };
-    const grouped = await seeded({ json: { columns: [{ id: 'state', title: 'State' }, { id: 'cost', title: 'Cost', format: money }], rows: [], kept: 7, groups: [{ column: 'state', value: 'open', count: 5, totals: { cost: 142469 } }, { column: 'state', value: 'closed', count: 2, totals: { cost: 300 } }] } });
-    expect(await pinnedQuery(grouped.t.ctx, grouped.ada.principal, 'q1', 'l')).toMatchObject({ columns: [{ title: 'State' }, { title: 'Rows' }, { title: 'Cost' }], rows: [{ values: ['open', '5', '$1,424.69'] }, { values: ['closed', '2', '$3.00'] }], kept: 2 });
+  test('a grouped saved query shows each group and its totals; one the reader may not open says so in place', async () => {
+    const grouped = await seeded({ json: { columns: [{ id: 'state', title: 'State' }, { id: 'cost', title: 'Cost' }], rows: [], kept: 7, groups: [{ column: 'state', value: 'open', count: 5, totals: { cost: 142469 } }, { column: 'state', value: 'closed', count: 2, totals: { cost: 300 } }] } });
+    expect(await READS.orrery(envOf(grouped.t, grouped.ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' })).toMatchObject({ frame: { columns: [{ title: 'State' }, { title: 'Rows' }, { title: 'Cost' }], rows: [{ values: ['open', 5, 142469] }, { values: ['closed', 2, 300] }], kept: 2 } });
     await grouped.t.ctx.db.close();
     const shut = await seeded({ status: 403, json: { error: 'ada@example.com may not open this query' } });
-    expect(await pinnedQuery(shut.t.ctx, shut.ada.principal, 'q1', 'm')).toEqual({ missing: 'ada@example.com may not open this query' });
+    expect(await READS.orrery(envOf(shut.t, shut.ada), 'm', 'q1', { kind: 'orrery', size: 'm', ref: 'q1' })).toEqual({ missing: 'ada@example.com may not open this query' });
     // The picker lists the reader's own queries.
     expect((await shut.t.json('/api/v1/dashboards/choices/orrery', { headers: shut.ada.headers })).body).toEqual({ choices: [{ id: 'q1', title: 'Open tickets' }] });
     await shut.t.ctx.db.close();
