@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.121.4](https://github.com/orchard-suite/vantage/compare/v6.121.3...v6.121.4) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for the export ([9864f4a](https://github.com/orchard-suite/vantage/commit/9864f4a38caee53bdc9a76ca3b564958a1fed210))
+
 ## [6.121.3](https://github.com/orchard-suite/vantage/compare/v6.121.2...v6.121.3) (2026-12-16)
 
 ### Bug Fixes
