@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.0.2](https://github.com/orchard-suite/vantage/compare/v7.0.1...v7.0.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** read the day's own marks by person ([14cf3f9](https://github.com/orchard-suite/vantage/commit/14cf3f97436297d83206bd83368778b64aa2c89d))
+
 ## [7.0.1](https://github.com/orchard-suite/vantage/compare/v7.0.0...v7.0.1) (2026-12-16)
 
 ### Bug Fixes
