@@ -1,11 +1,14 @@
 /**
- * The time budgets of every surface (VAN-0012), beside the character
- * budgets of VAN-0002: the bar is the default, a surface's own budget
- * may only be lower, and raising one is a decision recorded in VAN-0012.
+ * The time budget of every surface: the bar (VAN-0021), p99 under 1 s with
+ * 200 people at once, beside the character budgets of VAN-0002. A
+ * surface's own budget may only be lower, and raising one is a decision
+ * recorded in VAN-0012.
  */
-export const BAR = { p95: 1000, p99: 2500 } as const;
+export type Budget = { readonly p99: number };
+
+export const BAR: Budget = { p99: 1000 };
 
 /** A surface's own budget, lower than the bar, where one is set. */
-const OWN: Readonly<Record<string, { readonly p95: number; readonly p99: number }>> = {};
+const OWN: Readonly<Record<string, Budget>> = {};
 
-export const budgetOf = (surface: string): { readonly p95: number; readonly p99: number } => OWN[surface] ?? BAR;
+export const budgetOf = (surface: string): Budget => OWN[surface] ?? BAR;

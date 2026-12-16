@@ -21,7 +21,7 @@ import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { Manifest } from './manifest.ts';
 import { MODEL_FILE, type Model } from './model.ts';
 import { SURFACES, type Ask, type Subject, type Surface } from './surfaces.ts';
-import { budgetOf, BAR } from './budgets.ts';
+import { budgetOf, BAR, type Budget } from './budgets.ts';
 import { readFileSync } from 'node:fs';
 
 export interface RunOptions {
@@ -47,7 +47,7 @@ export interface Timing {
   readonly max: number;
   readonly errors: number;
   readonly error?: string;
-  readonly budget: { readonly p95: number; readonly p99: number };
+  readonly budget: Budget;
 }
 
 /** Where one route's time went at one level, per request, from the hub's ledger. */
@@ -294,7 +294,6 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
     return { surface: id, level: Number(level), n: x.ms.length, p50: Math.round(pct(x.ms, 50)), p95: Math.round(pct(x.ms, 95)), p99: Math.round(pct(x.ms, 99)), max: Math.round(Math.max(...x.ms)), errors: errs.length, ...(errs[0] ? { error: errs[0] } : {}), budget: budgetOf(id) };
   });
   const over = timings.flatMap((t) => [
-    ...(t.p95 > t.budget.p95 ? [`${t.surface} at ${t.level}: p95 ${t.p95} ms, over ${t.budget.p95} ms`] : []),
     ...(t.p99 > t.budget.p99 ? [`${t.surface} at ${t.level}: p99 ${t.p99} ms, over ${t.budget.p99} ms`] : []),
     ...(t.errors ? [`${t.surface} at ${t.level}: ${t.errors} of ${t.n} failed: ${t.error}`] : []),
   ]);
@@ -371,7 +370,7 @@ async function busiest(pg: ReturnType<typeof connectPostgres>, database: string,
 function printTable(timings: readonly Timing[], levels: readonly number[]): void {
   const ids = [...new Set(timings.map((t) => t.surface))];
   const cell = (t: Timing | undefined): string => (t ? `${t.p50}/${t.p95}/${t.p99}${t.errors ? '!' : ''}` : '-').padStart(20);
-  console.log(`\n${'surface'.padEnd(16)}${levels.map((l) => `${l} people p50/p95/p99`.padStart(20)).join('')}   bar ${BAR.p95}/${BAR.p99}`);
+  console.log(`\n${'surface'.padEnd(16)}${levels.map((l) => `${l} people p50/p95/p99`.padStart(20)).join('')}   bar p99 ${BAR.p99}`);
   for (const id of ids) console.log(`${id.padEnd(16)}${levels.map((l) => cell(timings.find((t) => t.surface === id && t.level === l))).join('')}`);
 }
 
