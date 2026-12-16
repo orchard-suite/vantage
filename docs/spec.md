@@ -1028,8 +1028,8 @@ export interface IndexTarget {
   that row chosen. Then live results, a few each of what the person may
   see, from `/api/v1/palette` (a key matches as it begins, a word
   anywhere in a name or title): Work (items, each with its state mark
-  and its state in its kind's words), Docs (records and documents),
-  Filter (the phrase as a filter on the work list on the page), and Go
+  and its state in its kind's words), Records (decision records), Docs
+  (documents), Filter (the phrase as a filter on the work list on the page), and Go
   to (spaces, people, and the commands that match: go to a place,
   create, switch the look, fold the panel). Tab turns the chosen result
   into a clause on that list's query: an item narrows it to what sits

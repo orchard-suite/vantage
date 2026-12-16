@@ -4,7 +4,7 @@
  * row asks Sprout the phrase, in the dock's open conversation (VAN-5042
  * point 7); a phrase that starts with ? or reads as a sentence has it
  * chosen. Then live results from /api/v1/palette under Work (each item
- * with its state), Docs, Filter (the phrase as a filter on the work list
+ * with its state), Records, Docs, Filter (the phrase as a filter on the work list
  * on the page), and Go to (spaces, people, and the commands that match).
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
@@ -82,9 +82,10 @@ export const asksSprout = (q: string): boolean => q.startsWith('?') || /\S\s+\S/
 /** The phrase without the ? that marks it a question. */
 const phraseOf = (typed: string): string => typed.trim().replace(/^\?\s*/, '');
 type Found = keyof Omit<PaletteAnswer, 'q'>;
-/** Where each kind of result sits: Work, Docs, and Go to; Filter sits between Docs and Go to. */
+/** Where each kind of result sits: Work, Records, Docs, and Go to; Filter sits between Docs and Go to. */
 const WORK: readonly Found[] = ['items'];
-const DOCS: readonly Found[] = ['records', 'docs'];
+const RECORDS: readonly Found[] = ['records'];
+const DOCS: readonly Found[] = ['docs'];
 const GO: readonly Found[] = ['spaces', 'people'];
 
 /** The commands whose words hold what was typed. */
@@ -188,6 +189,7 @@ export function Palette({ open, start, onClose, onAct, onItem }: { readonly open
     for (const h of list) parts.push(hitRow(h));
   };
   group('work', 'Work', hits(WORK));
+  group('records', 'Records', hits(RECORDS));
   group('docs', 'Docs', hits(DOCS));
   if (q && list) {
     head('filter', 'Filter');
