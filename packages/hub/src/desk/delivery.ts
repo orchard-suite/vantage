@@ -19,7 +19,8 @@ import { forbidden } from '../http.ts';
 import { eventOf, keyed, runKeys, runOfEvent } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
 import { planLines, undoPlan, undoRun } from '../tracking/undo.ts';
-import { deskRun, undoAct, type Act, type DeskRun } from './acts.ts';
+import { INBOX } from '../web/desk-model.ts';
+import { deskRun, runsBetween, undoAct, type Act, type DeskRun } from './acts.ts';
 
 export type ThingKind = 'note' | 'measure' | 'move' | 'file' | 'filed' | 'page' | 'report';
 
@@ -52,8 +53,8 @@ export interface Delivery {
 /** The item event types a delivery shows, and the thing each is. */
 const SHOWN: Readonly<Record<string, ThingKind>> = { noted: 'note', measured: 'measure', moved: 'move', attached: 'file', created: 'filed' };
 
-/** Where a run's delivery opens: the Desk, its Delivered part, that run. */
-export const deliveryHref = (run: string): string => `/?part=delivered&run=${encodeURIComponent(run)}`;
+/** Where a run's delivery opens: the Inbox, its Delivered part, that run. */
+export const deliveryHref = (run: string): string => `${INBOX}?part=delivered&run=${encodeURIComponent(run)}`;
 
 const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
 
@@ -125,6 +126,17 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+/** The reader's deliveries of runs between two instants, newest first: what the day's Made for you lane and Today's Delivered read (VAN-5071). */
+export async function deliveredBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<Delivery[]> {
+  return deliveriesOf(ctx, p, await runsBetween(ctx, p, start, end, limit));
+}
+
+/** A delivery as one mark: the one thing it made, which opens that thing, else what it made in words (\"made a page, 3 moves\"), which open the delivery in the Inbox. */
+export function deliveryMark(d: Pick<Delivery, 'run' | 'template' | 'things' | 'words'>): { readonly title: string; readonly href: string } {
+  const [only] = d.things.length === 1 ? d.things : [];
+  return only && only.href ? { title: only.kind === 'report' ? `${d.template} report` : only.title, href: only.href } : { title: `made ${d.words}`, href: deliveryHref(d.run) };
 }
 
 /** What one run delivered, for its notice: the words, or undefined when it made nothing. A person's job counts the acts on their Desk; a workspace job (no person) counts every act it left. */

@@ -1,7 +1,7 @@
 /**
  * What was made for a person in their day: their journal as it was
- * written, each report their jobs handed in, and each showcase made of an
- * item they own. Each is a place to go back to, so Today draws it as a mark
+ * written, each delivery of the jobs that run for them or for a space they
+ * are an admin of (VAN-5071), and each showcase made of an item they own. Each is a place to go back to, so Today draws it as a mark
  * that opens it. A journal written turn after turn reads as one mark per
  * stretch of writing, at its last version. Read from the hub's own rows, so
  * Today draws it before the person's tools answer.
@@ -10,6 +10,7 @@ import type { Activity, DaySource } from '../activity.ts';
 import { journalHref } from '../../web/journal-days.ts';
 import { showcaseHref } from '../../tracking/showcase-rules.ts';
 import { itemHref } from '../../web/item-href.ts';
+import { deliveredBetween, deliveryHref, deliveryMark } from '../../desk/delivery.ts';
 
 /** The most of each kind one day reads. */
 const MADE = 200;
@@ -52,7 +53,7 @@ export const madeSource: DaySource = {
   live: false,
   kinds: ['made'],
   async read(ctx, p, w) {
-    const [journal, reports, showcases] = await Promise.all([
+    const [journal, delivered, showcases] = await Promise.all([
       ctx.dbRead.query<Version>(
         `select v.id, v.created_at as at, v.day, ws.slug, v.agent
            from journal_versions v join workspaces ws on ws.id = v.workspace_id
@@ -60,16 +61,7 @@ export const madeSource: DaySource = {
           order by v.created_at limit $5`,
         [p.orgId, p.userId, w.start, w.end, MADE],
       ),
-      ctx.dbRead.query<{ run: string; template: string; at: Date; report: string; area: string }>(
-        `select f.run, i.template, f.at, f.report, a.slug as area
-           from job_fires f
-           join job_installs i on i.id = f.install_id
-           join workspaces h on h.org_id = f.org_id and h.owner_user_id = f.person and h.kind = 'personal'
-           join workspaces a on a.area_of = h.id and a.disabled_at is null
-          where f.org_id = $1 and f.person = $2 and f.report is not null and f.at >= $3 and f.at < $4
-          order by f.at limit $5`,
-        [p.orgId, p.userId, w.start, w.end, MADE],
-      ),
+      deliveredBetween(ctx, p, w.start, w.end, MADE),
       // Read by item (VAN-3122): the person's own items touched since the day began that hold a showcase (item_rows_owned_showcase), then each one's showcase in it.
       ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; at: Date; file: string; sentence: string; by: string }>(
         `select e.id, i.key, i.title, ws.slug, e.at, e.data ->> 'fileId' as file, e.data ->> 'sentence' as sentence, e.data ->> 'by' as by
@@ -84,7 +76,11 @@ export const madeSource: DaySource = {
     return {
       activity: [
         ...journalMarks(journal, w.day),
-        ...reports.map((r): Activity => ({ id: `report:${r.run}`, kind: 'made', made: 'report', at: r.at.toISOString(), title: `${r.template} report`, who: [], by: r.template, href: `/w/${encodeURIComponent(r.area)}/${encodeURIComponent(r.report)}` })),
+        ...delivered.map((d): Activity => {
+          const m = deliveryMark(d);
+          // A mark that names no one thing says which job made what it lists.
+          return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title: m.href === deliveryHref(d.run) ? `${d.template} ${m.title}` : m.title, href: m.href, who: [], by: d.space ? `${d.template} for ${d.space}` : d.template };
+        }),
         ...showcases.map((r): Activity => ({ id: `showcase:${r.id}`, kind: 'made', made: 'showcase', at: r.at.toISOString(), title: r.sentence || r.title, who: [], key: r.key, by: r.by === 'job' ? 'the showcase job' : 'you', href: r.file ? showcaseHref(r.key, r.file) : itemHref(r.slug, r.key) })),
       ],
     };

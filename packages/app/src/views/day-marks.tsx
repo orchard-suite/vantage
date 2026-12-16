@@ -239,7 +239,7 @@ export function madeLane({ made, l }: { readonly made: readonly Activity[]; read
   return (
     <div className="rb-track rb-made" style={{ width: px(l.width) }}>
       {sorted.map((a, i) => {
-        const m = MADE[a.made ?? 'report'];
+        const m = MADE[a.made ?? 'delivery'];
         return (
           <button key={a.id} type="button" className="rb-pin dk-made" style={{ left: px(xs[i]!), top: 7 }} {...l.mark(a.id, [a], `${m.word}: ${a.title}, ${l.clock(a.at)}`)}>
             <Icon name={m.icon} size={12} />

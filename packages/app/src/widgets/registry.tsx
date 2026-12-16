@@ -11,7 +11,7 @@ import { EmptyState } from '../kit/empty-state.tsx';
 import { Head } from './frame.tsx';
 import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
-import { AgentsWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
+import { AgentsWidget, DeliveredWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
 import { SproutWidget } from './sprout.tsx';
 import { ItemWidget, OrreryWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
@@ -24,6 +24,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   asks: (p) => <AsksWidget {...p} />,
   sprout: (p) => <SproutWidget {...p} />,
   agents: (p) => <AgentsWidget {...p} />,
+  delivered: (p) => <DeliveredWidget {...p} />,
   goals: (p) => <GoalsWidget {...p} />,
   upkeep: (p) => <UpkeepWidget {...p} />,
   shipped: (p) => <ShippedWidget {...p} />,

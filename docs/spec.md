@@ -1227,8 +1227,9 @@ export interface IndexTarget {
   span from when it came to when the person settled it (approved,
   declined, or answered), still open to now while it waits, and each
   item closed as a pin. A Made for you lane: the person's journal, each
-  report a job of theirs published, and each showcase on an item they
-  own. An Agents lane of each run that worked for the person, three rows
+  delivery of a job that ran for them or for a space they are an admin
+  of, one mark per run that opens what it made (VAN-5071), and each
+  showcase on an item they own. An Agents lane of each run that worked for the person, three rows
   at most with the live ones first. Each kind keeps its color, and a
   lane shows only while a source fills it; a lane of a source read
   through the person's tools shows only once a read found that source
@@ -1261,7 +1262,9 @@ export interface IndexTarget {
   something that needs the person:
   the agents' runs since yesterday, a failed or stopped one first and in
   red, and one whose session waits for its person as waiting, as the
-  day draws it; the year's
+  day draws it; what their jobs delivered today, newest first, each
+  opening what it made, one not yet opened marked new, and More opening
+  Delivered in the Inbox (VAN-5071); the year's
   goals, each a bar with a tick at its own period's pace (VAN-3159), one
   more than 12 points under it reading behind, and a goal with no period
   drawn with no tick; upkeep in batches; what shipped today by hour; and

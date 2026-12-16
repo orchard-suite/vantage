@@ -14,7 +14,7 @@ import type { GateSaid } from '../live/gate.ts';
 /**
  * The kinds a day holds: two of mail, two of talk, the work closed, the asks that came to the person, their agents' runs
  * (VAN-5057), the calendar entries that are no meeting (time off, a block of focus), and what was made for them: a journal
- * day, a job's report, a showcase.
+ * day, a job's delivery, a showcase.
  */
 export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made';
 
@@ -30,7 +30,7 @@ export type MovedTo = 'deleted' | 'archived' | 'filed';
 /** How an ask came off the person's plate. */
 export type Settled = 'approved' | 'declined' | 'answered';
 /** What was made for the person. */
-export type MadeKind = 'journal' | 'report' | 'showcase';
+export type MadeKind = 'journal' | 'delivery' | 'showcase';
 
 /** Where a meeting's transcript is: ready to open, not posted yet, or never made. */
 export type TranscriptState = 'ready' | 'waiting' | 'none';

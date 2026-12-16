@@ -5885,8 +5885,9 @@ minute behind. A transcript is read live and kept nowhere. Another day is
 - Under `Asks you settled`, each ask the person answered, approved, or
   declined that day: when it came, how it was settled, and how long it
   sat. Under `Made for you`, what was written for the person that day:
-  their journal, each report a job of theirs published, and each
-  showcase on an item they own, each with its link.
+  their journal, each delivery of a job that ran for them or for a
+  space they are an admin of, and each showcase on an item they own,
+  each with its link.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer.

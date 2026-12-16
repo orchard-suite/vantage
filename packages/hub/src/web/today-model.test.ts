@@ -80,6 +80,7 @@ describe('Today', () => {
       ['asks', 'm', 'main'],
       ['sprout', 'm', 'main'],
       ['agents', 'm', 'side'],
+      ['delivered', 'm', 'side'],
       ['goals', 'm', 'side'],
       ['upkeep', 'm', 'side'],
       ['shipped', 'm', 'side'],
@@ -91,6 +92,7 @@ describe('Today', () => {
       ['day', 's', 'side'],
       ['asks', 'm', 'main'],
       ['agents', 's', 'side'],
+      ['delivered', 'm', 'side'],
       ['goals', 'm', 'side'],
       ['upkeep', 'm', 'side'],
       ['programs', 'm', 'side'],
@@ -98,6 +100,6 @@ describe('Today', () => {
     // A new person meets only what applies to them; Customize offers the rest, and a kind they show stays (VAN-5066).
     const none = { agents: false, work: false, programs: false, goals: false };
     const fresh = { hidden: ['sprout' as const], sizes: {}, shown: ['goals' as const] };
-    expect([todayPicks(fresh, none).map((p) => p.kind), notYet(fresh, none)]).toEqual([['day', 'asks', 'goals'], ['agents', 'upkeep', 'shipped', 'programs']]);
+    expect([todayPicks(fresh, none).map((p) => p.kind), notYet(fresh, none)]).toEqual([['day', 'asks', 'goals'], ['agents', 'delivered', 'upkeep', 'shipped', 'programs']]);
   });
 });

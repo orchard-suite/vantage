@@ -42,8 +42,21 @@ describe('the settled and made sources', () => {
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at, report) values ('f-1', $1, $2, $3, 'job-run-1', '{}', now(), 'day-brief-run-1')", [ada.principal.orgId, install.id, bob.principal.userId]);
     const area = await setArea(t.ctx.db, t.ctx.log, ada.principal.orgId, bob.principal.userId, true);
     const made = (await madeSource.read(t.ctx, bob.principal, windowOf(), none)).activity;
-    expect(made.map((a) => [a.kind, a.made, a.title, a.href])).toEqual([['made', 'report', 'day-brief report', `/w/${area}/day-brief-run-1`]]);
+    expect(made.map((a) => [a.kind, a.made, a.title, a.href])).toEqual([['made', 'delivery', 'day-brief report', `/w/${area}/day-brief-run-1`]]);
     expect((await madeSource.read(t.ctx, ada.principal, windowOf(), none)).activity).toEqual([]);
+  });
+
+  test("a page a space job's run wrote, with no report, is made for the space's admins and for nobody else", async () => {
+    const { t, ada, bob, wsId } = await seeded();
+    const doc = await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Program briefing, Dec 16\nviews: []\n' }) });
+    expect(doc.status).toBe(201);
+    const docId = (await t.ctx.db.query<{ id: string }>("select id from documents where workspace_id = $1 and name = 'Program briefing, Dec 16'", [wsId]))[0]!.id;
+    await t.ctx.db.query(`insert into job_installs (id, org_id, workspace_id, template, mode, trigger, installed_by, installed_at, position) values ('ins_pb', $1, $2, 'program-briefing', 'workspace', '{"on":"hand"}'::jsonb, $3, now(), 1)`, [ada.principal.orgId, wsId, ada.principal.userId]);
+    await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('f-pb', $1, 'ins_pb', null, 'job-pb-1', '{}', now())", [ada.principal.orgId]);
+    await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-pb', $1, 'job-pb-1', 'ins_pb', 'program-briefing', $2, 'made', 'Program briefing, Dec 16', $3, $4)", [ada.principal.orgId, ada.principal.userId, `document:${docId}`, wsId]);
+    const made = (await madeSource.read(t.ctx, ada.principal, windowOf(), none)).activity.filter((a) => a.made === 'delivery');
+    expect(made.map((a) => [a.title, a.href, a.by])).toEqual([['Program briefing, Dec 16', expect.stringMatching(/^\/w\/shop-floor\//), 'program-briefing for Shop floor']]);
+    expect((await madeSource.read(t.ctx, bob.principal, windowOf(), none)).activity.filter((a) => a.made === 'delivery')).toEqual([]);
   });
 
   test('a journal written turn after turn is one mark per stretch of writing, at its last version', () => {

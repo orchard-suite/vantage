@@ -1,13 +1,13 @@
 /**
- * The instruments (VAN-5057 point 4): agents, goals, upkeep, shipped, and
- * programs. Each is a number, one sentence, and a small picture; at its
+ * The instruments (VAN-5057 point 4): agents, what they delivered
+ * (VAN-5071), goals, upkeep, shipped, and programs. Each is a number, one sentence, and a small picture; at its
  * medium size, or opened in place, the list behind the number. Each links
  * the page that holds all of it. One that does not apply to the reader yet,
  * shown anyway, says what would be there and how it fills (VAN-5066).
  */
 import type { TodayGoals, TodayProgram, TodayRun, WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
-import { deskHref } from '../../../hub/src/web/desk-model.ts';
+import { deskHref, INBOX } from '../../../hub/src/web/desk-model.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago } from '../views/desk-marks.tsx';
@@ -98,6 +98,35 @@ export function AgentsWidget({ data, size }: { readonly data: WidgetData['agents
       ) : (
         <p className="wg-none">No agent has worked for you since yesterday.</p>
       )}
+    </Instrument>
+  );
+}
+
+/** What the reader's jobs made today, newest first, each opening what it made; one not yet opened is marked new. */
+export function DeliveredWidget({ data, size }: { readonly data: WidgetData['delivered']; readonly size: WidgetSize }) {
+  const applies = useApplies('delivered');
+  const fresh = data.rows.filter((d) => d.fresh).length;
+  const newest = data.rows[0];
+  const line = !newest ? 'Nothing delivered yet today.' : size === 's' ? `today, newest ${newest.job} ${newest.title}` : fresh ? `today, ${fresh} not opened yet.` : 'today, the newest first.';
+  return (
+    <Instrument kind="delivered" size={size} icon="page" empty={!applies && !data.rows.length} n={data.total} line={line} more={{ href: `${INBOX}?part=delivered`, text: 'Delivered' }}>
+      {data.rows.length ? (
+        <Few items={data.rows} keep={KEEP} word="deliveries" beyond={{ total: data.total, href: `${INBOX}?part=delivered`, where: 'Delivered' }}>
+          {(shown) => (
+            <ul className="wg-runs">
+              {shown.map((d) => (
+                <li key={d.run} className={d.fresh ? 'dv-new' : undefined}>
+                  <span className="wg-rs">{d.fresh ? 'New' : 'Opened'}</span>
+                  <span className="wg-rt">
+                    {d.job} <a href={d.href}>{d.title}</a>
+                  </span>
+                  <Ago at={d.at} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Few>
+      ) : null}
     </Instrument>
   );
 }

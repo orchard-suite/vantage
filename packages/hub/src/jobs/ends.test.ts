@@ -81,7 +81,7 @@ describe("a job's run that ends", () => {
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 1, dropped: 1, open: 1 });
     const jobs = (await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'job');
     expect(jobs.map((n) => n.title)).toEqual(['day-brief finished its run']);
-    expect(jobs[0]!.body).toContain(`${t.ctx.config.PUBLIC_URL}/?part=delivered&run=run-1`);
+    expect(jobs[0]!.body).toContain(`${t.ctx.config.PUBLIC_URL}/inbox?part=delivered&run=run-1`);
     expect(mailed()).toBe(0);
 
     // The next pass tells the second when it ends, and never the first again.

@@ -66,7 +66,7 @@ export const APP: Readonly<Record<NonNullable<Activity['joins']>, string>> = { t
 /** How a calendar entry shows the person's time, as Outlook says it. */
 export const SHOW: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'Free', tentative: 'Tentative', busy: 'Busy', oof: 'Out of office', elsewhere: 'Working elsewhere' };
 /** What was made for the person: its word and icon. */
-export const MADE: Readonly<Record<NonNullable<Activity['made']>, { readonly word: string; readonly icon: IconName }>> = { journal: { word: 'Journal', icon: 'book' }, report: { word: 'Job report', icon: 'page' }, showcase: { word: 'Showcase', icon: 'star' } };
+export const MADE: Readonly<Record<NonNullable<Activity['made']>, { readonly word: string; readonly icon: IconName }>> = { journal: { word: 'Journal', icon: 'book' }, delivery: { word: 'Delivered', icon: 'page' }, showcase: { word: 'Showcase', icon: 'star' } };
 
 /** What a calendar mark is: a Teams meeting, a Zoom meeting, an in-person meeting, or a plain entry. */
 export function calWord(a: Activity): string {
