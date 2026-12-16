@@ -3974,7 +3974,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   order: a Sprout conversation takes it as a message from
   the hub (the person's conversation of the day once that one rolled into
   history), and a session on a machine gets a `woke` event its listener
-  resumes, with the news. While an order's move is the machine's, the
+  resumes, with the news. A session that works an order itself (its
+  hand-out's order, or a walk-in) is never woken with it: the news is its
+  own work, so the pass logs its line and starts no turn. While an order's move is the machine's, the
   Desk lists it under You wait on, held by the person's machine. Every pass that acts appends one `told` event, the order's
   log line: what it did and why. A pass that does not speak marks its
   line `quiet`, and only a spoken line reaches the conversation. The log
