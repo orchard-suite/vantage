@@ -25,7 +25,7 @@ views: []
 const REPO = 'github.com/acme/shop';
 const sha = (c: string): string => c.repeat(40);
 const V1 = { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' };
-const commit = (c: string, work: string[], meets: string[], release?: typeof V1) => ({ sha: sha(c), at: '2026-11-02T10:00:00Z', title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, meets, ...(release ? { release } : {}) });
+const commit = (c: string, work: string[], meets: string[], release?: typeof V1, closes: string[] = []) => ({ sha: sha(c), at: '2026-11-02T10:00:00Z', title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, meets, ...(closes.length ? { closes } : {}), ...(release ? { release } : {}) });
 const BODY = '## Done when\n\n- Prices answer from the cache.\n- The cache empties on a price change.\n- (live) A price shows in under a second on the running shop.\n';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -116,6 +116,13 @@ describe('commits meet lines, and the hub finishes', () => {
     await move(t.ctx, checker, 'AUTH-2', { to: 'building' }, 'm6');
     await push([commit('b', ['AUTH-2'], ['AUTH-2#1'], { tag: 'main', at: '2026-11-02T10:00:00Z' })]);
     expect((await findItem(t.ctx, p, 'AUTH-2')).item.state).toBe('done');
+    // A closing commit is all a builder writes: it starts a Ready item, meets every code line still open, and the release ships it.
+    await put(t.ctx, p, { kind: 'TW', title: 'Warm the cache', owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- The cache warms on deploy.\n- A cold read still answers.\n' }, 'p3');
+    await move(t.ctx, p, 'AUTH-3', { to: 'shaping' }, 'm7');
+    await move(t.ctx, p, 'AUTH-3', { to: 'ready' }, 'm8');
+    await push([commit('c', ['AUTH-3'], [], V1, ['AUTH-3'])]);
+    expect((await lines(t, p, 'AUTH-3')).map((c) => !!c.tick)).toEqual([true, true]);
+    expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('done');
   });
 
   test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line', async () => {

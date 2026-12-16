@@ -19,6 +19,5 @@ export { DOCUMENT_ADDRESS, FIND, OUTLINE, PATCH, READ, WRITE, WRITE_SHAPE, WRITE
 export { ITEM, LEASE, QUEUE, WORK_IMPORT } from './item-tool.ts';
 export { WORKSPACE_ICONS, iconFormatOf, type IconFormat } from './icon-tool.ts';
 export * from './import-answer.ts';
-export { answeredIn, commitsIn, landedCheck, landedIn, landedReason, remember, unasked, writtenIn, type Asked, type Landed, type LandedCommit, type LandedStop } from './landed.ts';
 export { leftReason, type LeftAnswer } from './left.ts';
 export { APPS, machineName, seatOf, type App, type Seat } from './seat.ts';

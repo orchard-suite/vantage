@@ -107,8 +107,8 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           if (!touched.includes(id)) touched.push(id);
           // A commit from a beating run claims the item for that run when nobody holds it (VAN-5035), so its work happens under a claim.
           s = await claimForRun(tx, orgId, s, c, named);
-          // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128).
-          if (c.meets?.length) {
+          // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
+          if (c.meets?.length || c.closes) {
             const ticked = await tickLines(tx, s, c, named, orgId);
             s = ticked.state;
             warnings.push(...ticked.warnings);
@@ -174,9 +174,10 @@ async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, 
 
 /**
  * Ticks the Done when lines a commit says it meets, with the commit as
- * evidence (VAN-3128). A line it cannot meet is a warning for the run: a
- * place the list does not have, or a line marked to be met by a check or
- * by a person.
+ * evidence (VAN-3128). A commit that says the item is done meets every
+ * code line still open, named or not, so nobody ticks a list by hand. A
+ * line it names and cannot meet is a warning for the run: a place the
+ * list does not have, or a line marked to be met by a check or a picture.
  */
 async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>, orgId: string): Promise<{ state: ItemState; warnings: string[] }> {
   const body = s.bodyId ? ((await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
@@ -184,7 +185,8 @@ async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemSt
   const short = `${c.repository}@${c.sha.slice(0, 8)}`;
   const warnings: string[] = [];
   let state = s;
-  for (const n of c.meets ?? []) {
+  const says = new Set(c.meets ?? []);
+  for (const n of new Set([...says, ...(c.closes ? list.map((l) => l.n) : [])])) {
     const line = list[n - 1];
     if (!line) {
       warnings.push(`commit ${short} says it meets ${s.key}#${n}, and ${s.key} has ${list.length} line${list.length === 1 ? '' : 's'} in its Done when`);
@@ -192,7 +194,7 @@ async function tickLines(tx: Db, s: ItemState, c: CommitProof, named: (x: ItemSt
     }
     const how = lineHow(line.text).how;
     if (how !== 'code') {
-      warnings.push(`commit ${short} says it meets ${s.key}#${n}, a ${how} line: ${how === 'live' ? 'a check against a running system meets it' : 'a picture of it attached to the item meets it'}`);
+      if (says.has(n)) warnings.push(`commit ${short} says it meets ${s.key}#${n}, a ${how} line: ${how === 'live' ? 'a check against a running system meets it' : 'a picture of it attached to the item meets it'}`);
       continue;
     }
     if (line.tick && 'commit' in line.tick.evidence) continue;

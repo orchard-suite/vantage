@@ -34,7 +34,7 @@ const COLD_READS = ['packages/hub/src', 'packages/app/src', 'scripts/cold', 'scr
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
-export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/onboard-check.sh', 'scripts/session.sh', 'scripts/standard-check.sh'] as const;
+export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/onboard-check.sh', 'scripts/session.sh', 'scripts/standard-check.sh'] as const;
 /** What a hook script reads beside it: the session script's shared part, its spend reader, and the run meter. */
 export const HOOK_PARTS = ['scripts/session-lib.sh', 'scripts/spend.mjs', 'packages/mcp/src/run-meter.mjs'] as const;
 /** The one hook script that is part of the rig: it keeps a run's replies for the graders, and does nothing outside a run. */

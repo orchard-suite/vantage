@@ -5175,10 +5175,10 @@ makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
 runs.
 
-- A session is an agent run on Agents once it claims an item
-  (VAN-3169). Work that changes something is claimed before it starts.
-  Work already done with no item is filed after
-  (guide#work-filed-after).
+- A session is an agent run on Agents once it holds an item
+  (VAN-3169). In a repository the hub claims the item for the session
+  from its first commit that names it; a run with no repository claims
+  it in one call (guide#the-hub-keeps-the-books).
 - Hand a run its bundle with its first claim: `{"item": "SW-12", "claim":
   true, "handout": {"name": "Checkout bundle", "words": "SW-12 and SW-14,
   then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
@@ -5254,41 +5254,48 @@ runs.
   lane; any day that is over at `/floor?day=2026-11-29`; runs that stopped on an earlier day in a side panel; each run's
   page at `/runs/<run>` and each agent's at `/agents/<agent>`.
 
-### Work filed after
+### The hub keeps the books
 
-Work that changed something is tracked work, even when it began in a
-conversation with no item: an operations job, a quick fix, a change made
-while answering a question. Before your closing reply, file it
-(VAN-3169). A conversation that only read, answered, or planned files
-nothing. One item holds the whole job the person asked for: a small fix
-made along the way, a thing you noticed, or a leftover line gets no item
-of its own. Fix it, name the item you hold in its commit, and leave one
-note on that item (VAN-3186).
+An agent does the work, and the hub keeps the books from what it can
+see: the session, its commits, their pipeline, and their release. An
+agent never spends a call to record what the hub can see.
 
-1. Write the item for what was done, in the work type of the space
-   that serves its program (`vantage_read scopes/<program>` names it),
-   as guide#writing-an-item says. Its Done when lines say what is true
-   now, each one a thing a person can check.
-2. Claim it and say when the work began: `{"item": "SW-12", "claim":
-   true, "began": "turn"}`. `turn` is when your person last wrote: use
-   it for work done in this turn. `session` is when your session opened:
-   use it when the work began with the session. Else give the instant
-   (`2026-11-29T15:04:00Z`), no earlier than your session's start and no
-   later than now; the hub refuses any other, and names your session's
-   start when it does. Your session's start is when it opened, as its
-   own transcript tells the hub: a conversation resumed days later files
-   what it did on the day it did it. The lane on Agents draws the hold
-   from then, and the time the item took counts from then. Leave `began`
-   out for work that starts with the claim.
-3. Tick each line with its evidence: the check you ran and what it said,
-   or the commit. Then finish it as any item, and an item with nothing
-   to ship closes by itself. On a type with a delivery path, work that
-   is already live with every line met goes to done by itself, and the
-   move names the steps it skipped (VAN-3184).
+**In a repository**, the commits are the whole of an agent's
+bookkeeping.
 
-A session's own person may ask for this at any time ("file what you
-did"). Only an agent's run says `began`; a person's own claim starts
-when they take it.
+- A commit names the item it is part of, in any form the hub reads:
+  `Work: SW-12`, `#SW-12`, a bare `SW-12`. The commit that finishes the
+  agent's part says `Fixes SW-12`.
+- A commit a live session made claims the item it names for that
+  session, when nobody holds it (VAN-5035), and is linked as proof.
+- A commit that says the item is done meets every code line of its
+  Done when still open, and moves the item to the state its report done
+  move leads to. A `Meets:` trailer still ticks single lines of a part
+  finished early (`Meets: SW-12#1`); nobody needs one to finish.
+- A line marked `(live)` or `(picture)` takes evidence no commit can be:
+  a check against the running system, or a picture. The agent sends that
+  one tick itself.
+- The pipeline and the release move the item the rest of the way.
+
+So in a repository an agent never claims, starts, notes, ticks, moves,
+or finishes an item by hand, and never records an order.
+
+**Work with no item files none.** A job a person asks for in a
+conversation, with no item, is built and landed, and no item is written
+for it before or after: the journal keeps what happened, and git keeps
+what changed. An item is filed when a person asks for one ("track this",
+"file it for later"), as guide#writing-an-item says.
+
+**With no repository** (a hub-run agent, or work that leaves no commit),
+the run says what it did in two calls: one that claims and starts the
+item, and one that ticks its lines with their evidence and finishes it
+(guide#agents-on-items).
+
+A session's own person may still ask for work already done to be filed
+("file what you did"). Then write the item for what was done, claim it
+with when the work began (`{"item": "SW-12", "claim": true, "began":
+"turn"}`, or `"session"`, or the instant), tick each line with its
+evidence, and finish it. Only an agent's run says `began`.
 
 ### Analytics
 
