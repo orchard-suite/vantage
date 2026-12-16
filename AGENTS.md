@@ -137,8 +137,13 @@ better: every session pays for every test, on every landing.
 
 - A feature's build never measures speed (VAN-0020): no bench task, no
   bench run, no fill, no budget, and no speed line in its Done when. The
-  bar is every surface's budget. Speed is a side lab, its own pass
-  (`analyze-performance`) on the twin, run when a person asks.
+  bar is every surface's budget. Speed is a side lab. A speed fix is
+  climbed on your own machine: `bun scripts/bench/speed.ts [--only
+  <surfaces>]` loads made-up data the size of a busy hub with 200 people
+  and answers with one number, the worst p99, and the `speed` climb
+  (`.climb/speed.json`, `SPEED_ONLY=<surfaces>`) scores every try with
+  it. The twin is the witness, never where a fix is tried: its pass
+  (`analyze-performance`) runs when a person asks.
 - Proof is not a kept test. While you build, prove the change any way
   that works: a script, a test you throw away, a picture, a run of the
   app. Say what you proved on the item. Keep a test only when it passes
@@ -197,7 +202,10 @@ landing's check runs the tests the change reaches; GitHub runs every test
 (`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at
 once on its hosted runners, on every pull request, and on every push to
 main as a witness in a run of its own, so the release run never waits for
-it; a red witness is fixed forward. A landing calls no model (VAN-5047): the evals judge the plugin
+it; a red witness is fixed forward. A green witness moves the branch
+`proven` to the release cut from its commit (`.github/workflows/proven.yml`).
+A hub people work from follows `proven`, never `released`, so it never
+takes a release whose full test run failed. A landing calls no model (VAN-5047): the evals judge the plugin
 agents load, never a landing, and they judge main once a day (VAN-5061),
 whoever landed and however. `make land` starts no eval run. The runner's
 machine keeps a schedule (`make eval-schedule`, `scripts/eval-schedule.ts`)

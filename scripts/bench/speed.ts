@@ -1,0 +1,186 @@
+#!/usr/bin/env bun
+/**
+ * How fast the hub is on this machine, in one command and one number.
+ *
+ *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200]
+ *     [--shape scripts/bench/perf/shape.json] [--json out.json]
+ *
+ * It starts a Postgres of its own in Docker, builds a hub of made-up data the size
+ * of a busy one (perf/shape.json) the first time, and keeps it. Every run
+ * starts from a fresh copy of that hub, so two runs read the same rows.
+ * The hub runs from this checkout's code in the deployed shape (two web
+ * processes and a worker), with the stand-in for mail and calendar beside
+ * it (outside.ts), so a Timeline waits as a person's does. It loads the
+ * surfaces with 200 people and their agents, prints each against the bar,
+ * and prints last the one line a climb scores: the worst p99, in ms.
+ *
+ * A failed load is often a fast one, so a surface with a failed load
+ * counts at its slowest load. Everything a run starts it stops, and one run
+ * works on a machine at a time. A new shape builds a new hub; `--shape` names one
+ * the counts reader wrote (scripts/scenario/counts.ts).
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { Subprocess } from 'bun';
+import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
+import { silentLogger } from '../../packages/hub/src/log.ts';
+import { FILL_POOL, fillScenario, settled } from '../scenario/fill.ts';
+import type { Shape } from '../scenario/shape.ts';
+import { startHub } from './hub-process.ts';
+import { manifestOf, type Manifest } from './perf/manifest.ts';
+import { runBench } from './perf/run.ts';
+import { reachOutside } from './perf/step.ts';
+
+const args = process.argv.slice(2);
+const opt = (name: string, fallback: string): string => (args.includes(`--${name}`) ? (args[args.indexOf(`--${name}`) + 1] ?? fallback) : fallback);
+const log = (line: string): void => console.error(`${new Date().toISOString().slice(11, 19)} ${line}`);
+
+const DIR = join(homedir(), '.cache', 'vantage', 'speed');
+/** The Postgres the hub is tested on (.github/workflows/test.yml), as a container and a volume of this name. */
+const IMAGE = 'postgres:17';
+const CONTAINER = 'vantage-speed-pg';
+const BUILT = join(DIR, 'built.json');
+/** The hub a run loads, and the copy it is made from again each run. */
+const RUN = 'vantage_speed';
+const KEPT = 'vantage_speed_kept';
+const FILES = join(DIR, 'files');
+const FILES_KEPT = join(DIR, 'files-kept');
+/** The deployed shape (deploy/helm/vantage/values.yaml): two web processes, each with the deployed pool. */
+const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_POOL: '10' };
+const OUTSIDE_TOKEN = 'bench-outside-stand-in';
+
+interface Kept {
+  /** What the kept hub was built from: the shape's own text. */
+  readonly key: string;
+  readonly manifest: Manifest;
+}
+
+const freePort = async (): Promise<number> => {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = probe.port;
+  await probe.stop(true);
+  if (port === undefined) throw new Error('no free port');
+  return port;
+};
+
+/** The container this run started, by its id, so it stops that one and no other. */
+let container: string | undefined;
+let standIn: Subprocess | undefined;
+const stopAll = async (): Promise<void> => {
+  standIn?.kill('SIGTERM');
+  await standIn?.exited;
+  if (container) spawnSync('docker', ['stop', container]);
+};
+
+/** Starts this bench's own Postgres on a free port; its rows live in a volume of their own, kept between runs. */
+async function postgres(): Promise<string> {
+  mkdirSync(DIR, { recursive: true });
+  const port = await freePort();
+  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB'], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
+  container = run.stdout.trim();
+  const url = `postgres://postgres@127.0.0.1:${port}/postgres`;
+  for (let i = 0; ; i++) {
+    const db = connectPostgres(url, silentLogger, { max: 1 });
+    const up = await db.query('select 1').then(() => true, () => false);
+    await db.close();
+    if (up) return url;
+    if (i === 150) throw new Error(`Postgres did not answer; see docker logs ${CONTAINER}`);
+    await Bun.sleep(200);
+  }
+}
+
+/** Builds the kept hub from the shape, once: its database and its files. */
+async function build(server: string, shape: Shape, key: string): Promise<Kept> {
+  log('build: this shape has no kept hub yet; building one, once');
+  const admin = connectPostgres(server, silentLogger, { max: 1 });
+  for (const name of [RUN, KEPT]) await admin.exec(`drop database if exists ${name} with (force)`);
+  for (const dir of [FILES, FILES_KEPT]) rmSync(dir, { recursive: true, force: true });
+  const hub = await startHub(server, ENV, undefined, { webs: 2, database: RUN, files: FILES });
+  const db = connectPostgres(hub.databaseUrl, silentLogger, { max: FILL_POOL });
+  let kept: Kept;
+  try {
+    const built = await fillScenario(db, shape, 1, { log });
+    log(`build: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents filled in ${Math.round(built.seconds)} s`);
+    await settled(db, log);
+    kept = { key, manifest: manifestOf(built, shape, 1) };
+  } finally {
+    await db.close();
+    await hub.stop();
+  }
+  await admin.exec(`create database ${KEPT} template ${RUN}`);
+  await admin.close();
+  cpSync(FILES, FILES_KEPT, { recursive: true });
+  writeFileSync(BUILT, JSON.stringify(kept, null, 1));
+  log('build: kept');
+  return kept;
+}
+
+/** Whether this Postgres still holds the kept hub: its volume may have been removed since. */
+async function holds(server: string): Promise<boolean> {
+  const admin = connectPostgres(server, silentLogger, { max: 1 });
+  const rows = await admin.query<{ n: number }>('select count(*)::int as n from pg_database where datname = $1', [KEPT]);
+  await admin.close();
+  return rows[0]!.n > 0;
+}
+
+/** Puts the run's hub back to the kept one, rows and files. */
+async function fresh(server: string): Promise<void> {
+  const admin = connectPostgres(server, silentLogger, { max: 1 });
+  await admin.exec(`drop database if exists ${RUN} with (force)`);
+  await admin.exec(`create database ${RUN} template ${KEPT}`);
+  await admin.close();
+  rmSync(FILES, { recursive: true, force: true });
+  cpSync(FILES_KEPT, FILES, { recursive: true });
+}
+
+async function main(): Promise<number> {
+  const people = Number(opt('people', '200'));
+  const shapeText = readFileSync(opt('shape', join(import.meta.dir, 'perf', 'shape.json')), 'utf8');
+  const key = createHash('sha256').update(shapeText).digest('hex');
+  const server = await postgres();
+  const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
+  const kept = was?.key === key && existsSync(FILES_KEPT) && (await holds(server)) ? was : await build(server, JSON.parse(shapeText) as Shape, key);
+  await fresh(server);
+
+  const outsidePort = await freePort();
+  const outside = `http://127.0.0.1:${outsidePort}`;
+  standIn = Bun.spawn([process.execPath, join(import.meta.dir, 'outside.ts'), '--port', String(outsidePort)], { env: { ...process.env, OUTSIDE_TOKEN }, stdout: 'ignore', stderr: 'ignore' });
+  const hub = await startHub(server, { ...ENV, OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES });
+  try {
+    const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
+    await reachOutside(db, outside, log).finally(() => db.close());
+    const result = await runBench(hub, server, kept.manifest, {
+      levels: [people],
+      seconds: Number(opt('seconds', '40')),
+      only: args.includes('--only') ? opt('only', '').split(',') : undefined,
+      statements: false,
+      redrawsPerMinute: 1,
+      quick: true,
+      log,
+    });
+    if (args.includes('--json')) writeFileSync(opt('json', 'speed.json'), JSON.stringify(result, null, 1));
+    // A failed load is often a fast one, so a surface with a failed load counts at its slowest load.
+    const worst = (t: (typeof result.timings)[number]): number => (t.errors > 0 ? t.max : t.p99);
+    const failed = result.timings.filter((t) => t.errors > 0);
+    if (failed.length) console.error(`failed loads: ${failed.map((t) => `${t.surface} ${t.errors} of ${t.n} (${t.error?.slice(0, 80)})`).join('; ')}`);
+    const metrics = Object.fromEntries(result.timings.flatMap((t) => [[`${t.surface}.p50`, t.p50], [`${t.surface}.p95`, t.p95], [`${t.surface}.p99`, t.p99]]));
+    console.log(JSON.stringify({ value: Math.max(...result.timings.map(worst)), metrics: { ...metrics, failed: failed.reduce((n, t) => n + t.errors, 0) } }));
+    return 0;
+  } finally {
+    await hub.stop();
+  }
+}
+
+let code = 1;
+try {
+  code = await main();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+} finally {
+  await stopAll();
+}
+process.exit(code);

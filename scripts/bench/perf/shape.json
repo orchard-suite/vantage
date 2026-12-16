@@ -1,0 +1,24 @@
+{
+  "counted": "made up",
+  "people": 60,
+  "spaces": [
+    { "items": 40000, "events": 400000, "documents": 500 },
+    { "items": 20000, "events": 200000, "documents": 300 },
+    { "items": 12000, "events": 120000, "documents": 200 },
+    { "items": 8000, "events": 80000, "documents": 150 },
+    { "items": 6000, "events": 60000, "documents": 100 },
+    { "items": 4000, "events": 40000, "documents": 80 },
+    { "items": 3000, "events": 30000, "documents": 60 },
+    { "items": 2500, "events": 25000, "documents": 40 },
+    { "items": 2000, "events": 20000, "documents": 30 },
+    { "items": 1200, "events": 12000, "documents": 20 },
+    { "items": 800, "events": 8000, "documents": 10 },
+    { "items": 400, "events": 4000, "documents": 6 },
+    { "items": 100, "events": 1000, "documents": 4 }
+  ],
+  "records": 300,
+  "comments": 2000,
+  "links": 20000,
+  "textBytes": 400,
+  "noteShare": 0.2
+}

@@ -34,6 +34,8 @@ export interface RunOptions {
   readonly databaseAuth?: 'azure' | 'password';
   /** Bulk redraws a minute beside the people, at each level past 1. */
   readonly redrawsPerMinute: number;
+  /** Leaves out the hub's own split of each surface's time, and the minute's wait its ledger costs each level. */
+  readonly quick?: boolean;
   readonly log: (line: string) => void;
 }
 
@@ -274,6 +276,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
       } else {
         await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, o.redrawsPerMinute, note, o.log);
       }
+      if (o.quick) continue;
       // The ledger stores its counts once a minute.
       await sleep(65_000);
       splits.push(...splitsOf(before, await ledger(hub, m.lead), level));
