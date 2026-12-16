@@ -45,6 +45,7 @@ export async function settleStale(ctx: AppContext, p: Principal, key: string, ac
   if (!record) throw conflict(`${f.item.key} names no record that is still on the hub`);
   // The edit is worked out from what the record says now, never read back from the card.
   const now = (await staleRefs(ctx.db, p.orgId, record.id)).map(staleFinding).find((x) => x.subject === subject);
+  if (now && !now.fix) throw conflict(`${subject} is a word of prose, rewritten by meaning: patch each sentence of ${subject.split(' ')[0]} with vantage_patch and the card ends by itself, or keep it with a reason`);
   if (now?.fix) await patch(ctx, p, [{ address: now.fix.address, old: now.fix.old, new: now.fix.new, ...(now.fix.all ? { all: true } : {}) }], { minor: true, message: `${now.fix.why} From ${f.item.key}.`, surface: p.surface });
   const ended = await endByRecord(ctx, p.orgId, f.item.id, subject);
   const cited = subject.split(' ')[0];
