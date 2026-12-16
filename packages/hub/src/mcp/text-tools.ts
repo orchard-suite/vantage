@@ -12,27 +12,22 @@ import { outline } from '../text/outline.ts';
 import { find } from '../text/find.ts';
 import { read } from '../text/read.ts';
 import { changeText, patch, write, type ChangeResult } from '../text/change.ts';
-import { readThing } from '../text/things.ts';
 import { retiredLine, retiredWords, wordsUsed } from '../text/retired-words.ts';
 import { teach, topicOf } from '../text/teach.ts';
 import { placeAddress } from '../text/items.ts';
 import { guardFor, text, type ToolResult } from './run.ts';
 
-/** What a write left in prose: each retired word it holds, in one line, so the writer learns the new word while it can still fix it. */
-async function retiredAfter(ctx: AppContext, p: Principal, results: readonly ChangeResult[]): Promise<string> {
-  const saved = results.filter((r) => r.status === 'saved' || r.status === 'created');
-  if (!saved.length) return '';
-  const words = await retiredWords(ctx.db, p.orgId);
-  if (!words.length) return '';
-  const lines: string[] = [];
-  for (const r of saved) {
-    const a = await placeAddress(ctx, p, parseAddress(r.address)).catch(() => undefined);
-    if (!a || !['document', 'page', 'record', 'item'].includes(a.kind)) continue;
-    const thing = await readThing(ctx, p, a).catch(() => undefined);
-    const line = thing ? retiredLine(wordsUsed(thing.text, words, a.kind === 'record' ? thing.address : undefined)) : '';
-    if (line) lines.push(`${r.address}: ${line}`);
-  }
-  return lines.length ? `\n${lines.join('\n')}` : '';
+/**
+ * What a writer just wrote in prose: each retired word in the text it sent,
+ * in one line, so it learns the new word while it can still fix it. Only
+ * the words sent count; a read names the old words already there.
+ */
+async function retiredSent(ctx: AppContext, p: Principal, results: readonly ChangeResult[], sent: readonly { address: string; text: string }[]): Promise<string> {
+  if (!results.some((r) => r.status === 'saved' || r.status === 'created')) return '';
+  const used = wordsUsed(sent.map((x) => x.text).join('\n'), await retiredWords(ctx.db, p.orgId));
+  // A record that retires a word names it on purpose.
+  const line = retiredLine(used.filter((w) => !sent.some((x) => x.address.startsWith(w.by))));
+  return line ? `\n${line}` : '';
 }
 
 export function registerTextTools(server: McpServer, ctx: AppContext, p: Principal): void {
@@ -77,7 +72,7 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
       taughtAt(edits[0]?.address, async () => {
         const results = await patch(ctx, p, edits, { message, minor, surface: 'mcp' });
         const r = changeText(results);
-        return text(r.text + (await retiredAfter(ctx, p, results)), r.isError);
+        return text(r.text + (await retiredSent(ctx, p, results, edits.map((e) => ({ address: e.address, text: e.new ?? '' })))), r.isError);
       }),
     ),
   );
@@ -89,7 +84,7 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
       taughtAt(args.writes[0]?.address, async () => {
         const results = await write(ctx, p, args.writes, args.assets, { message: args.message, surface: 'mcp' });
         const r = changeText(results);
-        return text(r.text + (await retiredAfter(ctx, p, results)), r.isError);
+        return text(r.text + (await retiredSent(ctx, p, results, args.writes)), r.isError);
       }),
     ),
   );
