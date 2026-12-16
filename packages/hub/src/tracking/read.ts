@@ -349,8 +349,11 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   // Discarded items are read only when the query names them (VAN-3109); every other read is of the items view.
   const table = q.discarded ? 'item_rows' : 'items';
   const from = `from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}`;
-  const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, params))[0]?.n ?? 0);
+  // The order may add values of its own to params; the count reads only the filter's.
+  const filtered = [...params];
+  const count = async (): Promise<number> => Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, filtered))[0]?.n ?? 0);
   if (q.countBy) {
+    const total = await count();
     const col = { state: 'i.state', class: 'i.class', kind: 'k.address', holder: "coalesce(i.holders ->> 0, 'nobody')" }[q.countBy];
     // A count answers its largest groups, never more than a page of them; the rest are counted as one.
     const grouped = await ctx.dbRead.query<{ v: string; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params);
@@ -361,6 +364,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
     return { rows: [], total, counts, ...(grouped.length > FIND_LIMIT ? { others: total - counted } : {}) };
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
+  const offset = Math.max(0, q.offset ?? 0);
   const order = await orderOf(ctx, p, q, params);
   const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
     `select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
@@ -368,9 +372,11 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span
-       from ${table} i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
+       from ${table} i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${offset}`,
     params,
   );
+  // A page that came back short holds the last of the matches, so it is the count: only a full page, or an empty one past the start, is counted.
+  const total = rows.length < limit && (rows.length > 0 || offset === 0) ? offset + rows.length : await count();
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user)]);
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
   const agents = await agentLabels(ctx.dbRead, rows.flatMap((x) => [x.claim_agent, x.resume_agent]));

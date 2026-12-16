@@ -100,7 +100,10 @@ async function readHeld(ctx: AppContext, p: Principal): Promise<Held | undefined
   if (!ownView(p)) return undefined;
   const wrote = await ownWrite(ctx, p);
   // The fold that marks the reader's row wanted for their write runs before the bookmark passes it.
-  if (!(await reached(ctx.db, DESK_MODEL, wrote))) return undefined;
+  if (!(await reached(ctx.db, DESK_MODEL, wrote))) {
+    ctx.log.info('desk.held.behind', { userId: p.userId, wrote });
+    return undefined;
+  }
   let row: HeldRow | undefined;
   const ready = await waitFor(async () => {
     row = (await ctx.db.query<HeldRow>('select d.desk, d.open_work, d.count, d.floor, d.position, w.user_id as wanted, w.own from (select $1::text as id) me left join desk_rows d on d.user_id = me.id left join desk_wanted w on w.user_id = me.id', [p.userId]))[0];
@@ -108,6 +111,8 @@ async function readHeld(ctx: AppContext, p: Principal): Promise<Held | undefined
     return !row.wanted || (!row.own && Number(row.position) >= wrote);
   });
   if (!row?.desk || !row.open_work) {
+    // Each read that finds no row reads every source: the Desk's slowest way, so it is logged.
+    ctx.log.info('desk.held.none', { userId: p.userId });
     await wantDesks(ctx.db, p.orgId, [p.userId], true);
     return undefined;
   }
