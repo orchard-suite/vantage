@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.18.1](https://github.com/orchard-suite/vantage/compare/v7.18.0...v7.18.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** share and prune kept test templates ([7916c07](https://github.com/orchard-suite/vantage/commit/7916c0768fb3b6313880bc2aa50190a50db34567))
+
 ## [7.18.0](https://github.com/orchard-suite/vantage/compare/v7.17.0...v7.18.0) (2026-12-16)
 
 ### Features
