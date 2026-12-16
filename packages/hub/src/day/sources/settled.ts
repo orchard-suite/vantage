@@ -9,6 +9,7 @@
  */
 import type { Activity, DaySource, Settled } from '../activity.ts';
 import { itemHref } from '../../web/item-href.ts';
+import { actorRows } from '../../models/actor-events.ts';
 
 /** The most settled asks one day reads. */
 const SETTLED = 120;
@@ -28,22 +29,19 @@ export const settledSource: DaySource = {
   live: false,
   kinds: ['asked'],
   async read(ctx, p, w) {
-    // Read by item (VAN-3122): the items touched since the day began, then each one's settling event in it by the person.
+    // The person's own answers and moves of the day come from the kept rows, then the log is read by position alone (VAN-3122).
     // A move counts when it settled what waited on them: an approval, or a proposal declined, after someone else moved it there.
     const items = await ctx.dbRead.query<Row>(
       `select e.id, i.key, i.title, ws.slug, coalesce(q.at, prev.at, i.created_at) as came, e.at,
               case when e.type = 'answered' then 'answered' when e.data ->> 'to' = 'declined' then 'declined' else 'approved' end as how
-         from items i
+         from (select a.position, a.at from ${actorRows('$1', '$4')} a where a.at >= $2 and a.at < $3 and a.type in ('answered', 'moved')) mine
+         join item_events e on e.position = mine.position and e.at = mine.at
+         join items i on i.id = e.item_id
          join workspaces ws on ws.id = i.workspace_id and ws.disabled_at is null
-         join lateral (
-           select x.id, x.at, x.type, x.data, x.position from item_events x
-            where x.item_id = i.id and x.at >= $2 and x.at < $3 and x.actor_id = $4
-              and (x.type = 'answered' or (x.type = 'moved' and (x.data ->> 'grade' = 'approved' or x.data ->> 'to' = 'declined')))
-            order by x.position limit 20
-         ) e on true
          left join lateral (select x.at from item_events x where x.item_id = i.id and x.type = 'asked' and x.data ->> 'id' = e.data ->> 'asked' limit 1) q on e.type = 'answered'
          left join lateral (select x.at, x.actor_id from item_events x where x.item_id = i.id and x.position < e.position and x.type = 'moved' order by x.position desc limit 1) prev on e.type = 'moved'
-        where i.org_id = $1 and i.updated_at >= $2 and (e.type = 'answered' or coalesce(prev.actor_id, '') <> $4)
+        where (e.type = 'answered' or e.data ->> 'grade' = 'approved' or e.data ->> 'to' = 'declined')
+          and (e.type = 'answered' or coalesce(prev.actor_id, '') <> $4)
         order by e.at limit $5`,
       [p.orgId, w.start, w.end, p.userId, SETTLED],
     );
