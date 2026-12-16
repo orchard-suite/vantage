@@ -56,6 +56,18 @@ function byOf(m: LifecycleMove): MoveBy {
   return people ? 'people' : agents ? 'agents' : 'both';
 }
 
+/** Who answers for a state (VAN-3064): the roles on the moves out of it, each once; proof answers for none. No moves out answer an empty list. */
+export function ownersOf(moves: readonly Pick<MoveEdit, 'from' | 'who'>[], state: string): { readonly roles: readonly string[]; readonly proof: boolean } {
+  const out = moves.filter((m) => m.from === state);
+  return { roles: [...new Set(out.flatMap((m) => m.who.filter((w) => w !== 'proof')))], proof: out.some((m) => m.who.includes('proof')) };
+}
+
+/** A state's owners as the editor says them: who answers for it, or that proof alone moves it on. */
+export function ownersText(o: ReturnType<typeof ownersOf>): string | undefined {
+  if (o.roles.length) return `Answered for by ${o.roles.join(', ')}${o.proof ? ', or proof' : ''}`;
+  return o.proof ? 'Proof moves it on' : undefined;
+}
+
 const ID = /^[a-z][a-z0-9-]*$/;
 
 /** What keeps an edit from being saved, in plain words; none means it can be. */

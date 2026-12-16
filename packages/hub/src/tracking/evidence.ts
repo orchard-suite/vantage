@@ -23,6 +23,8 @@ export interface CheckResult {
   readonly name: string;
   readonly pass: boolean;
   readonly at: string;
+  /** Why the call gave no answer, when it failed so. */
+  readonly error?: string;
 }
 
 /** What the readers know beyond the item: which repositories the catalog shows a deployment for. */

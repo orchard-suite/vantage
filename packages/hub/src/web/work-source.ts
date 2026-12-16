@@ -70,6 +70,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'parent', text: 'Parent', track: 'minmax(90px,auto)' },
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
     { id: 'waits', text: 'Blocked', track: 'minmax(110px,auto)' },
+    { id: 'failed', text: 'Failed', track: 'minmax(72px,auto)' },
     { id: 'updated', text: 'Updated', track: 'minmax(80px,auto)' },
     { id: 'age', text: 'Since it moved', track: 'minmax(56px,auto)' },
   ];
@@ -141,6 +142,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(parent ? { parent: { kind: 'key', key: parent } } : {}),
     ...(cols['parts'] && cols['parts'] !== 'none' ? { parts: text(cols['parts']) } : {}),
     ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
+    // Failed delivery marks the card until newer evidence for its stage succeeds (VAN-3064).
+    ...(r.failed ? { failed: { kind: 'pill', tone: 'bad', text: 'Failed', title: `${r.failed.what}, at ${r.failed.stage}` } } : {}),
     kind: text(r.kindName),
   };
   const age = ageCell(cols['moved'], r.class, today);
@@ -189,7 +192,7 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
     columns: def ? 'state' : 'class',
     fallback: {
       view: views.includes('focus') ? 'focus' : (views[0] ?? 'list'),
-      base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'holder', 'age']), density: 'comfortable' },
+      base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable' },
       views: {
         // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
         board: { group: def ? 'state' : 'class', ...(horizon ? { lanes: 'l-horizon' } : {}) },

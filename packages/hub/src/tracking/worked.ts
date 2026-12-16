@@ -43,6 +43,7 @@ import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext } from './evidence.ts';
+import { sendBack } from './failure.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -145,11 +146,11 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
 
 /** Each named check's newest answer on an item, from the events that keep them (VAN-3063). */
 export async function checkResults(db: Db, itemId: string): Promise<CheckResult[]> {
-  const rows = await db.query<{ name: string; pass: boolean; at: Date }>(
-    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at from item_events where item_id = $1 and type = 'checked' order by data ->> 'check', position desc",
+  const rows = await db.query<{ name: string; pass: boolean; at: Date; error: string | null }>(
+    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at, data ->> 'error' as error from item_events where item_id = $1 and type = 'checked' order by data ->> 'check', position desc",
     [itemId],
   );
-  return rows.map((r) => ({ name: r.name, pass: r.pass, at: iso(r.at) }));
+  return rows.map((r) => ({ name: r.name, pass: r.pass, at: iso(r.at), ...(r.error ? { error: r.error } : {}) }));
 }
 
 /**
@@ -286,6 +287,15 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       }
       // Work whose every line is met and waits on its release is still under way, held or not.
       const held = tracked || heldNow(s) || (met && s.class === 'in-progress');
+      // Failed delivery sends work back to where it came from, marked failed (VAN-3064).
+      const failed = worked && !tracked ? await sendBack(tx, orgId, def, s, [...new Set(proof.commits.map((c) => c.repository))], proof.checks) : undefined;
+      if (failed) {
+        const was = s;
+        const data = { type: 'moved', from: s.state, to: failed.to, class: classOf(def, failed.to)!, note: `sent back: ${failed.failed.what}${failed.failed.link ? ` (${failed.failed.link})` : ''}`, proven: failed.at, failed: failed.failed } as const;
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${failed.to}: ${failed.failed.what}`, named: await namer() });
+        told.push({ before: was, after: s, data, actor: HUB });
+        break;
+      }
       const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held, met && !tracked) : stopSteps(def, s, held, proof);
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;

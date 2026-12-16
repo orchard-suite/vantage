@@ -1,4 +1,4 @@
-/** Named checks (VAN-3063): a stage names a check, the http connector it names is handed the calls due, and an answer is an event that walks the item. */
+/** Named checks (VAN-3063, VAN-3064): a stage names a check, the http connector it names is handed the calls due, and an answer is an event that walks the item. */
 import { describe, expect, test } from 'bun:test';
 import { httpConnector } from '@vantage/connectors';
 import { world } from '../testing.ts';
@@ -77,10 +77,17 @@ describe('a stage names a check, and its answer walks the item (VAN-3063)', () =
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'delivery', note: 'built' }, 'r2');
     expect(await served()).toEqual([{ item: 'AUTH-1', check: 'signoff', path: `/runs/AUTH-1?at=${SHOP}@${sha('a')}`, method: 'GET', read: '$.status', pass: ['passed'], timeout: 10 }]);
 
+    // A fail sends it back to where it came from, marked failed (VAN-3064); the old fail never sends it back again.
     await answer(false, 'failed');
+    expect(await state()).toBe('planned');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.failed).toMatchObject({ stage: 'tested', what: 'check signoff failed', check: 'signoff' });
+    expect(await served()).toEqual([]);
+    await move(t.ctx, me.principal, 'AUTH-1', { to: 'delivery', note: 'fixed the gift card' }, 'r3');
     expect(await state()).toBe('delivery');
+    // A newer pass clears the mark and moves it on.
     await answer(true, 'passed');
     expect(await state()).toBe('tested');
+    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.failed).toBeNull();
 
     const events = await t.ctx.db.query<{ data: { check: string; pass: boolean; read: string; connector: string } }>("select data from item_events where type = 'checked' order by position");
     expect(events.map((e) => e.data)).toEqual([

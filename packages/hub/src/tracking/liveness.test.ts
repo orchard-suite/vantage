@@ -7,7 +7,8 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
 import { find } from './read.ts';
 import { queue } from './queue.ts';
-import { note, put, release } from './write.ts';
+import { move, note, put, release } from './write.ts';
+import { abort } from './abort.ts';
 import { claim } from './work.ts';
 import { beat, endRun, runsPass, setTurn } from './liveness.ts';
 import { floorRuns } from '../floor/read.ts';
@@ -146,6 +147,24 @@ describe('a run is live while its bridge beats', () => {
     expect((await refusal(claim(t.ctx, a, 'AUTH-1', undefined, 'c2'))).message).toContain('a person stopped your run on AUTH-1');
     // A stop holds nothing for the stopped agent: another run takes it at once.
     expect((await claim(t.ctx, run(two, 'run-b'), 'AUTH-1', undefined, 'c3')).line).toContain('is claimed by you');
+  });
+
+  test("while an agent's run holds an item, a person moves it only after aborting it, with why; abort ends the claim, stops the run, and stays in its history (VAN-3064)", async () => {
+    const { t, me, one, run } = await seeded();
+    const a = run(one, 'run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    expect((await refusal(move(t.ctx, me.principal, 'AUTH-1', { to: 'done', note: 'shipped' }, 'm1'))).message).toContain('is worked by vantage on laptop-1 for');
+    // A person still says something on it, or renames it; only where it stands waits on the run.
+    await put(t.ctx, me.principal, { item: 'AUTH-1', title: 'Cache the prices by region' }, 'u1');
+    await note(t.ctx, me.principal, 'AUTH-1', 'A person may still say something.', 'n1');
+    expect((await abort(t.ctx, me.principal, 'AUTH-1', 'The prices move to the new store first.', 'x1')).line).toBe('AUTH-1: the run of vantage on laptop-1 for author@example.com is aborted, and the item is free');
+    const stop = (await t.ctx.db.query<{ data: Record<string, unknown> }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'released'"))[0]?.data;
+    expect(stop).toMatchObject({ how: 'stopped', run: 'run-a', note: 'The prices move to the new store first.' });
+    expect((await refusal(put(t.ctx, a, { item: 'AUTH-1', title: 'Still going' }, 'u2'))).message).toContain('a person stopped your run on AUTH-1 at');
+    // With the run stopped, the person moves the item again.
+    expect((await move(t.ctx, me.principal, 'AUTH-1', { to: 'done', note: 'shipped' }, 'm2')).status).toBe('done');
+    expect((await abort(t.ctx, me.principal, 'AUTH-1', 'again', 'x2')).line).toContain('unchanged: no agent');
   });
 
   test('a run with no bridge keeps the timer, and lapses at its end with an event', async () => {

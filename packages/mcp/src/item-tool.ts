@@ -41,6 +41,7 @@ const action = {
     .describe('With a report-done move only: the day the work was done, YYYY-MM-DD, no later than today. It is your attestation, shown as attested, and never proof; for work a commit did, link the commit as proof instead'),
   hold: z.string().optional().describe('me, or a person by email'),
   release: z.string().optional().describe('me, or a person by email'),
+  abort: z.string().min(1).max(4000).optional().describe("Abort the agent run that holds the item, with why (VAN-3064): while a run's claim is live, no other run writes to it and no person moves it until it is aborted. The person the claim is for, or an author of the item"),
   link: link.optional(),
   unlink: link.optional(),
   place: z

@@ -7,6 +7,7 @@
  * who it names, with the event's copy for the estate's broker. Nothing
  * else writes these tables.
  */
+import type { Failed } from './failed-shape.ts';
 import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
@@ -96,6 +97,7 @@ interface ItemRow {
   readonly resume_woke: boolean;
   readonly waiter: Waiter | null;
   readonly answer: AnswerFor | null;
+  readonly failed: Failed | null;
   readonly showcase: ItemState['showcase'];
   readonly live: LiveRun | null;
   readonly owner_kind: 'user' | 'team' | null;
@@ -195,6 +197,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     resume: row.resume_agent && row.resume_run && row.resume_until ? { agentId: row.resume_agent, run: row.resume_run, until: iso(row.resume_until), ...(row.resume_woke ? { woke: true as const } : {}) } : null,
     waiter: row.waiter,
     answer: row.answer ?? null,
+    failed: row.failed ?? null,
     showcase: row.showcase ?? null,
     owner: row.owner_kind && row.owner_id ? { kind: row.owner_kind, id: row.owner_id } : null,
     delegate: row.delegated_by ? { agentId: row.delegated_agent, userId: row.delegated_user, by: row.delegated_by } : null,
@@ -445,11 +448,11 @@ export async function backfillLines(db: Db): Promise<number> {
 }
 
 /** An item row's columns, in the order `rowOf` answers their values; its search words are worked out beside them (`searchSql`). */
-export const ITEM_COLUMNS = ['id', 'org_id', 'kind_id', 'workspace_id', 'number', 'key', 'ref', 'title', 'state', 'class', 'asker_id', 'holders', 'labels', 'revision', 'body_id', 'parent_id', 'position', 'events', 'notes', 'files', 'state_since', 'created_at', 'updated_at', 'claim_user', 'claim_until', 'runs', 'rank', 'claim_agent', 'claim_run', 'owner_kind', 'owner_id', 'delegated_agent', 'delegated_user', 'delegated_by', 'scope', 'worked_by', 'watchers', 'began', 'attested', 'asker_agent', 'submitted', 'entered_from', 'worked_in', 'grade', 'resume_agent', 'resume_run', 'resume_until', 'live', 'discarded', 'footing', 'ticks', 'open_lines', 'open_work', 'held_back', 'questions', 'waiter', 'resume_woke', 'showcase', 'series_id', 'answer'] as const;
+export const ITEM_COLUMNS = ['id', 'org_id', 'kind_id', 'workspace_id', 'number', 'key', 'ref', 'title', 'state', 'class', 'asker_id', 'holders', 'labels', 'revision', 'body_id', 'parent_id', 'position', 'events', 'notes', 'files', 'state_since', 'created_at', 'updated_at', 'claim_user', 'claim_until', 'runs', 'rank', 'claim_agent', 'claim_run', 'owner_kind', 'owner_id', 'delegated_agent', 'delegated_user', 'delegated_by', 'scope', 'worked_by', 'watchers', 'began', 'attested', 'asker_agent', 'submitted', 'entered_from', 'worked_in', 'grade', 'resume_agent', 'resume_run', 'resume_until', 'live', 'discarded', 'footing', 'ticks', 'open_lines', 'open_work', 'held_back', 'questions', 'waiter', 'resume_woke', 'showcase', 'series_id', 'answer', 'failed'] as const;
 
 /** An item's state as its row's values, in the order of ITEM_COLUMNS, each json value as text, the way the driver takes it. */
 export function rowOf(s: ItemState, open: OpenLines): unknown[] {
-  return [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null, s.series, s.answer ? JSON.stringify(s.answer) : null];
+  return [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null, s.series, s.answer ? JSON.stringify(s.answer) : null, s.failed ? JSON.stringify(s.failed) : null];
 }
 
 /**
@@ -466,7 +469,7 @@ async function writeState(tx: Db, s: ItemState, read: number | undefined): Promi
     await tx.query(`insert into item_rows (${ITEM_COLUMNS.join(', ')}, search) values (${ITEM_COLUMNS.map((_, i) => `$${i + 1}`).join(', ')}, ${search})`, values);
   } else {
     const written = await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, answer = $60, search = ${search} where id = $1 and org_id = $2 and events = $61 returning id`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, answer = $60, failed = $61, search = ${search} where id = $1 and org_id = $2 and events = $62 returning id`,
       [...values, read],
     );
     if (!written.length) throw new VersionConflict(s.id);

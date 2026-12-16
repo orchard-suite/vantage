@@ -60,6 +60,22 @@ export function Stale({ s }: { readonly s: Of<'stale'> }) {
   );
 }
 
+/** Failed delivery sent it back (VAN-3064): what failed, where to see it, and when it clears. */
+export function Failed({ f }: { readonly f: Of<'failed'> }) {
+  return (
+    <div className="item-wait" role="note">
+      <b>Failed at {f.stage}</b>: {f.what}
+      {f.link ? (
+        <>
+          {' '}
+          (<a href={f.link}>what failed</a>)
+        </>
+      ) : null}
+      . It went back to where it came from, and stays marked until newer evidence for {f.stage} succeeds.
+    </div>
+  );
+}
+
 export const Waits = ({ p }: { readonly p: Of<'waits'> }) => <Html className="item-wait" html={p.html} />;
 
 /** How it was weighed against its program's lines: the verdict, the line it goes against, and the brief. */

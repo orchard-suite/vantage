@@ -13,7 +13,7 @@ import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { CLAIM_MINUTES, type EventData, type ItemState } from './state.ts';
 import { claimHolds } from './liveness.ts';
-import { claimedBy } from './write.ts';
+import { claimedBy } from './fence.ts';
 import { stopsIn } from './worked.ts';
 
 /** The hold or claim a move from `s` into `to` makes for its mover; none when it takes nothing. */

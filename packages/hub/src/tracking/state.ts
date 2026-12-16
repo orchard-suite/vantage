@@ -11,6 +11,8 @@ import { showcaseAfter, type Shot, type Showcase, type ShowcaseVerdict } from '.
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
+import type { Failed } from './failed-shape.ts';
+import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
@@ -44,6 +46,8 @@ export interface ItemState {
   readonly submitted: Submitted | null;
   /** The state it came from into the one it stands in; null for one never moved. */
   readonly enteredFrom: string | null;
+  /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
+  readonly failed: Failed | null;
   readonly holders: readonly string[];
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly revision: string | null;
@@ -104,41 +108,6 @@ export interface ItemState {
 }
 
 /**
- * A claim belongs to one run (VAN-2009): the person it is for, the agent
- * that made it when an agent did, and the run, which only a call from the
- * same run renews.
- */
-export interface Claim {
-  readonly userId: string;
-  readonly agentId: string | null;
-  readonly run: string;
-  readonly until: string;
-}
-
-/**
- * How a claim ended (VAN-3080): the run finished or let go; its session
- * exited; its beats stopped; it ran past its end with no bridge to beat; a
- * person stopped it.
- */
-export const RELEASE_HOWS = ['finished', 'released', 'exited', 'lost', 'lapsed', 'stopped'] as const;
-export type ReleaseHow = (typeof RELEASE_HOWS)[number];
-
-/** The ends that leave work unfinished, after which the same agent may resume first. */
-export const UNFINISHED: readonly ReleaseHow[] = ['exited', 'lost', 'lapsed'];
-
-/** How long, after a run ends unfinished, its item is held for the same agent to resume. */
-export const RESUME_MINUTES = 2;
-
-/** The agent an item is held for after a run ended unfinished, the run that ended, and until when. */
-export interface Resume {
-  readonly agentId: string;
-  readonly run: string;
-  readonly until: string;
-  /** A wake made the hold (ORC-1021): only the session that waited may claim it, not any run of its agent. */
-  readonly woke?: true;
-}
-
-/**
  * A question open on an item (VAN-3137): its words, the answers it offers,
  * whom it asks, who asked it (a person, and the agent that asked for them
  * when one did, and its run), and when.
@@ -176,6 +145,7 @@ export interface Delegation {
 }
 
 export * from './run-shape.ts';
+export * from './claim-shape.ts';
 export * from './link-shape.ts';
 
 /** Who submitted work for approval: a person, the agent acting for them, or neither when the hub read it from a commit. */
@@ -201,7 +171,7 @@ export type EventData =
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
   /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[] }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'> }
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
   /** A criterion of its Done when met, by its words, with what met it; and one opened again, with why (VAN-0007). */
@@ -232,7 +202,7 @@ export type EventData =
   | { readonly type: 'restored'; readonly by: string; readonly note?: string }
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
-  | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string }
+  | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow; readonly until?: string; /** For a stop: the run it stops, and why (VAN-3064). */ readonly run?: string; readonly note?: string }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
@@ -390,6 +360,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
+      failed: null,
       holders: [],
       claim: null,
       resume: null,
@@ -446,7 +417,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       // A closed item asks nobody anything (VAN-3137): its open questions close with it.
-      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -578,8 +549,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, live: liveAfter(before.live, d, e.at) };
     case 'scoped':
       return { ...s, scope: d.scope };
-    case 'against':
     case 'checked':
+      // A newer pass of the check that failed clears the mark (VAN-3064).
+      return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
+    case 'against':
     case 'tracked':
     case 'timed':
     case 'checkpoint':

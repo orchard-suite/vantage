@@ -130,9 +130,9 @@ describe("what is left of a run's order", () => {
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...me.headers }, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
     await put(t.ctx, me.principal, { kind: 'SP', title: 'Cache the prices', owner: 'me' }, 's1');
     await claim(t.ctx, a, 'ADA-7', undefined, 'c1', { words: 'build ADA-7', items: ['ADA-7'] });
-    await move(t.ctx, me.principal, 'ADA-7', { to: 'building' }, 'm1');
+    await move(t.ctx, a, 'ADA-7', { to: 'building' }, 'm1');
     expect(keys((await leftOf(t.ctx, me.principal, 'run-aaaa1111')).next)).toEqual(['ADA-7']);
-    await move(t.ctx, me.principal, 'ADA-7', { to: 'shipping' }, 'm2');
+    await move(t.ctx, a, 'ADA-7', { to: 'shipping' }, 'm2');
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.next).toEqual([]);
     expect(keys(left.person)).toEqual(['ADA-7']);

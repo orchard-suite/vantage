@@ -250,6 +250,17 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/abort",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "note"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/notes",
     "params": [
       "item"
