@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.1](https://github.com/orchard-suite/vantage/compare/v7.4.0...v7.4.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** cut the reads that load today's db ([f813216](https://github.com/orchard-suite/vantage/commit/f813216eb2fa57600c7ade856a67d47b2fed06ff))
+
 ## [7.4.0](https://github.com/orchard-suite/vantage/compare/v7.3.0...v7.4.0) (2026-12-16)
 
 ### Features
