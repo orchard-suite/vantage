@@ -89,7 +89,7 @@ export async function withStore<T>(ctx: AppContext, p: Principal, use: (call: Ca
         throw forbidden(`sign in for your files once first${link ? `: ${link}` : ''}`);
       }
       return a.said;
-    }, (tool) => live.tools.some((t) => t.id === `${template}.${tool}`));
+    }, (tool) => live.tools.some((t) => t.id === `${template}.${tool}`) || live.hubTools.includes(`${template}.${tool}`));
   } finally {
     await endLive(ctx, p.orgId, live.id);
   }
