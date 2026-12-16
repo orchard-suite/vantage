@@ -27,7 +27,7 @@ import { RunSheet } from './item-run.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { ActButton, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
-import { Alignment, Body, Criteria, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
+import { Alignment, Body, Criteria, Failed, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
@@ -359,6 +359,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         <div className="ic-work">
           {runs && !atWork(m) ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
           {m.stale ? <Stale s={m.stale} /> : null}
+          {m.failed ? <Failed f={m.failed} /> : null}
           {m.waits ? <Waits p={m.waits} /> : null}
           {m.standing ? <Standing s={m.standing} /> : null}
           {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}

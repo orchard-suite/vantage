@@ -7,11 +7,12 @@
  * break setup is refused (VAN-3179). A state keeps its id once it has
  * one, so items in it stay put; a new state takes one from its name.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FlowEditorModel } from '../../../hub/src/web/flow-page.ts';
 import type { LifecycleEdit, MoveBy, MoveEdit, StateEdit } from '../../../hub/src/flow/lifecycle-edit.ts';
-import { stateId } from '../../../hub/src/flow/lifecycle-edit.ts';
+import { ownersOf, ownersText, stateId } from '../../../hub/src/flow/lifecycle-edit.ts';
 import type { KindImpact } from '../../../hub/src/setup/impact.ts';
+import { moveKey, type MoveActions } from '../../../hub/src/flow/move-actions-shape.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
@@ -45,7 +46,7 @@ const list = (v: string): string[] =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-function StateRow({ s, i, count, checks, onSet, onMove, onRemove }: { readonly s: StateEdit; readonly i: number; readonly count: number; readonly checks: readonly string[]; readonly onSet: (s: StateEdit) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
+function StateRow({ s, i, count, checks, owners, onSet, onMove, onRemove }: { readonly s: StateEdit; readonly i: number; readonly count: number; readonly checks: readonly string[]; readonly owners: string | undefined; readonly onSet: (s: StateEdit) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
   return (
     <li className="fl-state-row" data-state={s.id}>
       <input className="field" value={s.text} aria-label="State name" onChange={(x) => onSet({ ...s, text: x.target.value })} />
@@ -67,6 +68,7 @@ function StateRow({ s, i, count, checks, onSet, onMove, onRemove }: { readonly s
           ))}
         </span>
       ) : null}
+      {owners ? <span className="fl-owners">{owners}</span> : null}
       <div className="fl-row-acts">
         <button className="btn ghost sm" type="button" disabled={i === 0} onClick={() => onMove(-1)}>
           Earlier
@@ -82,7 +84,45 @@ function StateRow({ s, i, count, checks, onSet, onMove, onRemove }: { readonly s
   );
 }
 
-function MoveRow({ m, states, onSet, onRemove }: { readonly m: MoveEdit; readonly states: readonly StateEdit[]; readonly onSet: (m: MoveEdit) => void; readonly onRemove: () => void }) {
+/** The Orrery actions a saved move starts, and a pick to attach another; the binding is written into the action in Orrery (VAN-3064). */
+function MoveActionsRow({ address, m, actions }: { readonly address: string; readonly m: MoveEdit; readonly actions: MoveActions }) {
+  const w = useWrite();
+  const [pick, setPick] = useState('');
+  const [said, setSaid] = useState('');
+  const starts = actions.byMove[moveKey(m.from, m.to)] ?? [];
+  const open = actions.offered.filter((a) => !starts.some((s) => s.id === a.id));
+  return (
+    <div className="fl-actions">
+      <span>{starts.length ? 'Starts in Orrery: ' : 'Starts no Orrery action.'}</span>
+      {starts.map((a, i) => (
+        <span key={a.id}>
+          {i ? ', ' : ''}
+          {a.href ? <a href={a.href}>{a.title}</a> : a.title}
+        </span>
+      ))}
+      {open.length ? (
+        <>
+          <select aria-label="An Orrery action this move starts" value={pick} onChange={(x) => setPick(x.target.value)}>
+            <option value="">Start an action…</option>
+            {open.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.title}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost sm" type="button" disabled={!pick || w.busy} onClick={() => void w.run<{ line: string }>('POST', `${flowApi(address)}/actions`, { from: m.from, to: m.to, action: pick }, (j) => setSaid(j.line))}>
+            Attach
+          </button>
+        </>
+      ) : null}
+      {actions.error ? <span className="fl-owners">Orrery: {actions.error}</span> : null}
+      {said ? <span role="status">{said}</span> : null}
+      <WriteError text={w.error} />
+    </div>
+  );
+}
+
+function MoveRow({ m, states, actions, onSet, onRemove }: { readonly m: MoveEdit; readonly states: readonly StateEdit[]; readonly actions: ReactNode; readonly onSet: (m: MoveEdit) => void; readonly onRemove: () => void }) {
   const pick = (label: string, value: string, set: (v: string) => void) => (
     <select aria-label={label} value={value} onChange={(x) => set(x.target.value)}>
       {states.map((s) => (
@@ -117,6 +157,7 @@ function MoveRow({ m, states, onSet, onRemove }: { readonly m: MoveEdit; readonl
       <button className="btn ghost sm" type="button" onClick={onRemove}>
         Remove
       </button>
+      {actions}
     </li>
   );
 }
@@ -162,6 +203,8 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
     [next[i], next[j]] = [next[j]!, next[i]!];
     setStates(next);
   };
+  // Only a saved move takes an action: one drawn here and not saved yet puts no event on the broker.
+  const saved = new Set(m.lifecycle.moves.map((x) => moveKey(x.from, x.to)));
   const first = states[0]?.id ?? '';
   const last = states[states.length - 1]?.id ?? '';
   return (
@@ -169,7 +212,7 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
       <h3>States</h3>
       <ol className="fl-stages">
         {states.map((s, i) => (
-          <StateRow key={s.id} s={s} i={i} count={states.length} checks={m.checks} onSet={(n) => setStates(states.map((x, k) => (k === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => setStates(states.filter((_, k) => k !== i))} />
+          <StateRow key={s.id} s={s} i={i} count={states.length} checks={m.checks} owners={ownersText(ownersOf(edit.moves, s.id))} onSet={(n) => setStates(states.map((x, k) => (k === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => setStates(states.filter((_, k) => k !== i))} />
         ))}
       </ol>
       <div className="fl-adds">
@@ -180,7 +223,7 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
       <h3>Moves</h3>
       <ul className="fl-stages">
         {edit.moves.map((x, i) => (
-          <MoveRow key={i} m={x} states={states} onSet={(n) => change({ ...edit, moves: edit.moves.map((y, k) => (k === i ? n : y)) })} onRemove={() => change({ ...edit, moves: edit.moves.filter((_, k) => k !== i) })} />
+          <MoveRow key={i} m={x} states={states} actions={m.actions && saved.has(moveKey(x.from, x.to)) ? <MoveActionsRow address={m.address} m={x} actions={m.actions} /> : null} onSet={(n) => change({ ...edit, moves: edit.moves.map((y, k) => (k === i ? n : y)) })} onRemove={() => change({ ...edit, moves: edit.moves.filter((_, k) => k !== i) })} />
         ))}
       </ul>
       <div className="fl-adds">

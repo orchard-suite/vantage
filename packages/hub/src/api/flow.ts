@@ -23,6 +23,7 @@ import { lifecycleOf, specProblems, TEMPLATES, type FlowSpec } from '../flow/sha
 import { newKindYaml, withFlow, withLifecycle, withStepSprout } from '../flow/write.ts';
 import { editProblems, lifecycleFrom, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import { railSvg } from '../flow/svg.ts';
+import { attachMoveAction } from '../flow/move-actions.ts';
 
 const StageBody = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/).max(60),
@@ -124,6 +125,14 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     ctx.log.info('flow.step_sprout.saved', { prefix: kind.address, documentId: doc.id, state, status: r.status, button: !!input.button?.trim(), instructions: input.instructions?.trim().length ?? 0, by: p.userId });
     if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
     return c.json({ status: r.status, version: r.version.id });
+  });
+
+  reg.add({ method: 'post', path: '/kinds/:kind/flow/actions', summary: "Make an Orrery action start on one of the kind's moves (VAN-3064): an on entry written into the action in Orrery, for the event vantage.item.moved with the kind, from, and to; the action is handed the item's key and the move's event id, and runs once per event", tag: 'documents', params: ['kind'], body: { from: 'the state the move leaves', to: 'the state it enters', action: "the Orrery action's id" }, auth: 'author', responses: { '200': 'attached, or it already starts there', '409': 'the hub reads no catalog', '422': 'the kind draws no such move' } });
+  app.post('/kinds/:kind/flow/actions', async (c) => {
+    const { p, kind } = await kindOf(c);
+    const input = await body(c, z.object({ from: z.string().min(1).max(60), to: z.string().min(1).max(60), action: z.string().min(1).max(200) }).strict());
+    if (!kind.definition.moves.some((m) => m.from === input.from && m.to === input.to)) throw new HttpError(422, `${kind.name} draws no move from ${input.from} to ${input.to}`);
+    return c.json({ line: await attachMoveAction(ctx, p, kind.address, input, input.action) });
   });
 
   reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work, saved as a document of its own: from a template (expedited or gated), or built on another kind you can read, which it follows until its flow is changed. No call copies a kind (VAN-3179 point 3)', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>', base: 'in place of a template: the address of the kind it builds on (space/kind)' }, auth: 'author', responses: { '201': 'made', '400': 'refused, with the reason' } });

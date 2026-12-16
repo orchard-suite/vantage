@@ -49,7 +49,8 @@ import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { startWait } from './streams.ts';
-import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
+import { holderLabel, releaseHow } from './liveness.ts';
+import { claimedBy, fence } from './fence.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
 import { refusePersonLines } from './criteria.ts';
@@ -78,11 +79,6 @@ export function actorOf(p: Principal): Actor {
   const key = !agent && (p.via === 'token' || (p.via === 'issuer' && !p.client));
   const kind: ActorKind = p.importing ? 'import' : agent ? 'agent' : key ? 'token' : 'person';
   return { userId: p.userId, kind, agentId: p.agent?.id ?? null, ...(run ? { run } : {}), ...(run && p.background ? { background: backgroundOf(p) } : {}), ...(p.token ? { tokenId: p.token.id } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
-}
-
-/** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */
-export function claimedBy(c: Claim, p: Principal): boolean {
-  return c.userId === p.userId && c.run === runOf(p);
 }
 
 /** A write sent again answers what it answered the first time, before any read: the item may have moved out of the caller's sight since. */
@@ -137,32 +133,6 @@ async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefine
   }
   const locked = seen.get(workspaceId);
   if (locked) throw forbidden(prior ? await lockedItemText(tx, locked, prior) : await lockText(tx, locked));
-}
-
-/**
- * A live claim fences its item (VAN-3080): another agent run's change to it
- * is refused and names the holder. A note and a watch still land: the item
- * is where others talk to the run that works it (VAN-3066). A claim takes
- * its own refusal, which also says when it frees. A person is not fenced
- * here; a person may stop the run.
- */
-/** The events that only talk on an item, which a claim never fences. */
-const TALK: readonly EventData['type'][] = ['noted', 'note-edited', 'note-retracted', 'watched', 'unwatched', 'timed', 'checkpoint'];
-
-async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: readonly Pending[]): Promise<void> {
-  if (!s || !isAgent(p) || p.module) return;
-  if (events.every((e) => e.id !== s.id || TALK.includes(e.data.type))) return;
-  if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; only the run that holds it writes to it, and vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
-  // A run a person stopped on this item writes to it no more, until a person resumes it; another run may take it.
-  const stopped = await maybe<{ at: Date }>(
-    tx,
-    `select e.at from item_events e where e.item_id = $1 and e.type = 'released' and e.data ->> 'how' = 'stopped'
-        and (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) = $2
-        and e.at > coalesce((select r.resumed_at from runs r where r.org_id = e.org_id and r.id = $2), '-infinity'::timestamptz)
-      order by e.position desc limit 1`,
-    [s.id, runOf(p)],
-  );
-  if (stopped) throw new HttpError(409, `a person stopped your run on ${s.key} at ${clockOf(stopped.at)}; stop working on it, and say so to your person`);
 }
 
 async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
@@ -534,7 +504,7 @@ export async function release(ctx: AppContext, p: Principal, ref: string, person
     if (!s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} do not hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
     // A person who lets go of an agent's claim stops its run (VAN-3080): its next write to the item is refused.
     const how = releaseHow(s.claim, p, userId);
-    return { events: [{ id: s.id, data: { type: 'released', userId, ...(how ? { how } : {}) } }], line: how === 'stopped' ? `${s.key}: the run of ${await holderLabel(_tx, s.claim!)} is stopped, and the item is free` : `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    return { events: [{ id: s.id, data: { type: 'released', userId, ...(how ? { how } : {}), ...(how === 'stopped' ? { run: s.claim!.run } : {}) } }], line: how === 'stopped' ? `${s.key}: the run of ${await holderLabel(_tx, s.claim!)} is stopped, and the item is free` : `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
   // Letting go of shipped work nobody reported done leaves it short of shipped for good; the one letting go hears it now (VAN-3071).
   return out.status === 'done' ? { ...out, line: `${out.line}${await orphanHint(ctx.db, f.item.id, out.key)}` } : out;

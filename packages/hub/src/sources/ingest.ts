@@ -14,7 +14,7 @@ import { documentsBindingAny, documentsBoundTo } from '../documents/repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { reworkSource } from '../tracking/worked.ts';
 import { measureFromSource } from '../tracking/measure.ts';
-import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts';
+import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/deployments.ts';
 import { orgTiers, unmapped } from '../tracking/tiers.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
@@ -79,12 +79,14 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   }
   if (input.batch.deployments?.length) {
     // Deployments a catalog recorded are delivery evidence (VAN-3059): kept here, read against commits by the code readers.
-    const fresh = await keepDeployments(ctx.db, source, input.batch.deployments);
+    const { fresh, failed } = await keepDeployments(ctx.db, source, input.batch.deployments);
     // A name no binding maps to a tier is listed on the run (VAN-3171): a path never sees its deployments.
     const loose = unmapped(input.batch.deployments, await orgTiers(ctx.db, source.org_id));
     if (loose.length) warnings.push(`the binding's deployments.tiers maps no tier for ${loose.slice(0, 10).join(', ')}${loose.length > 10 ? ` and ${loose.length - 10} more` : ''}, so no delivery path reads those deployments`);
     const queued = await readNewDeployments(ctx, source.org_id, fresh);
-    log.info('ingest.deployments.kept', { deployments: input.batch.deployments.length, repositories: fresh.length, readersQueued: queued });
+    // A failed one is evidence too: work waiting on it goes back now (VAN-3064).
+    const sentBack = await reworkFailed(ctx, source.org_id, failed);
+    log.info('ingest.deployments.kept', { deployments: input.batch.deployments.length, repositories: fresh.length, readersQueued: queued, failed: failed.length, sentBack: sentBack.length });
   }
   if (input.batch.checks?.length) {
     // A named check's answers are evidence on their items (VAN-3063): each kept as an event, and each item worked out again.

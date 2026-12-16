@@ -59,6 +59,9 @@ export function payload(stages: readonly Draft[]): Omit<Draft, 'fresh'>[] {
   });
 }
 
+/** Who answers for a stage (VAN-3064): the role whose approval takes an item on from it, else proof. */
+const stageOwners = (next: Draft | undefined): string => (next?.entry.by === 'approval' ? `Answered for by ${next.entry.role || 'its approver'}` : next ? 'Proof moves it on' : 'The last stage');
+
 const gateEntry = (): Entry => ({ by: 'approval', role: 'approver', approvers: [], selfApprove: true, sendBack: true });
 
 function EvidenceRow({ e, onSet, onRemove }: { readonly e: Evidence; readonly onSet: (e: Evidence) => void; readonly onRemove: () => void }) {
@@ -128,7 +131,7 @@ function GateOptions({ g, onSet }: { readonly g: Extract<Entry, { by: 'approval'
   );
 }
 
-function StageRow({ s, i, count, onSet, onMove, onRemove }: { readonly s: Draft; readonly i: number; readonly count: number; readonly onSet: (s: Draft) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
+function StageRow({ s, i, count, owners, onSet, onMove, onRemove }: { readonly s: Draft; readonly i: number; readonly count: number; readonly owners: string; readonly onSet: (s: Draft) => void; readonly onMove: (d: number) => void; readonly onRemove: () => void }) {
   const entry = s.entry;
   const evidence = (list: readonly Evidence[]): void => onSet({ ...s, entry: { by: 'evidence', evidence: list } });
   return (
@@ -163,6 +166,7 @@ function StageRow({ s, i, count, onSet, onMove, onRemove }: { readonly s: Draft;
           Take out the stage
         </button>
       </div>
+      <span className="fl-owners">{owners}</span>
       <div className="fl-row-extra" data-moves-into={s.id} />
     </li>
   );
@@ -282,7 +286,7 @@ function PathEditor({ m, onPicture, onStates }: { readonly m: FlowEditorModel; r
       </div>
       <ol className="fl-stages">
         {stages.map((s, i) => (
-          <StageRow key={i} s={s} i={i} count={stages.length} onSet={(n) => change(stages.map((x, j) => (j === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => change(stages.filter((_, j) => j !== i))} />
+          <StageRow key={i} s={s} i={i} count={stages.length} owners={stageOwners(stages[i + 1])} onSet={(n) => change(stages.map((x, j) => (j === i ? n : x)))} onMove={(d) => move(i, d)} onRemove={() => change(stages.filter((_, j) => j !== i))} />
         ))}
       </ol>
       <div className="fl-adds">

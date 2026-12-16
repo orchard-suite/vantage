@@ -21,6 +21,7 @@ import { find } from '../tracking/read.ts';
 import { specOf } from '../flow/shape.ts';
 import { selfOf } from '../api/flow.ts';
 import { levelOf, spaceSteps } from '../tracking/steps.ts';
+import { moveActions } from '../flow/move-actions.ts';
 import { flowHref, flowView, type FlowBase, type FlowVersions, type NewKindView } from './flow-page.ts';
 import { sendPage } from './app-page.ts';
 import { leadNames, leads, leadsOf, requireLead } from '../leads.ts';
@@ -99,6 +100,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       plan: levelOf('plan', def.steps, spaceSteps(ws.settings)),
       documentUrl: doc ? `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(doc.slug)}` : undefined,
       versions,
+      actions: lead ? await moveActions(ctx, p, kind.address, def.moves) : undefined,
     });
     return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.address}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { address: kind.address, name: kind.name }, 'Lifecycle')], view: { kind: 'flow', ...view } });
   });

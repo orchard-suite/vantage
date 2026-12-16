@@ -7,6 +7,7 @@
  * Words a helper the browser cannot run would say come laid out here; keys
  * in prose come as links the hub rendered.
  */
+import { stateWords } from '../tracking/event-text.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import { listed } from '../tracking/plan-ready.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -179,6 +180,8 @@ export interface ItemModel {
   readonly reader: string;
   readonly me?: string;
   readonly stale?: StaleCard;
+  /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
+  readonly failed?: { readonly stage: string; readonly what: string; readonly link?: string; readonly at: string };
   /** How it was weighed against its program's lines (VAN-3151): the verdict in a line, the line it goes against, and the brief. */
   readonly alignment?: { readonly words: string; readonly stands: boolean; readonly line?: Prose; readonly brief: Prose };
   readonly waits?: Prose;
@@ -468,6 +471,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),
+    ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),
     ...(waitsProse(c, m.keys) ? { waits: waitsProse(c, m.keys)! } : {}),
     ...(m.evidence?.length || m.barred?.length

@@ -20,7 +20,8 @@ import { CLAIM_MINUTES, RUN_TEXT_MAX, RUN_TEXT_RULE, type EventData, type ItemSt
 import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
-import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
+import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
+import { claimedBy } from './fence.ts';
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';

@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import { layActors } from '../tracking/kinds.ts';
-import { editOf, lifecycleFrom } from './lifecycle-edit.ts';
+import { editOf, lifecycleFrom, ownersOf, ownersText } from './lifecycle-edit.ts';
 
 const states: LifecycleState[] = [
   { id: 'open', text: 'Open', class: 'not-started' },
@@ -39,4 +39,12 @@ test('an edit writes who in the file and the checks as evidence, keeping the evi
   expect(out.moves.some((m) => m.people !== undefined || m.agents !== undefined)).toBe(false);
   // What it writes reads back as it was edited.
   expect(editOf(out.states, out.moves.map(layActors)).moves.map((m) => m.by)).toEqual(['both', 'agents', 'agents', 'people']);
+});
+
+test("a state's owners are the roles on the moves out of it, and proof alone answers for none (VAN-3064)", () => {
+  const e = editOf(states, moves);
+  expect(ownersText(ownersOf(e.moves, 'open'))).toBe('Proof moves it on');
+  expect(ownersText(ownersOf(e.moves, 'tested'))).toBe('Answered for by owner, holder');
+  expect(ownersText(ownersOf(e.moves, 'done'))).toBe('Answered for by author');
+  expect(ownersText(ownersOf([], 'done'))).toBeUndefined();
 });

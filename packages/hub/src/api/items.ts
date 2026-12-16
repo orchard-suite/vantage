@@ -21,6 +21,7 @@ import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, no
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
+import { abort } from '../tracking/abort.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { answerQuestion, ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
 import { actOnRun, reportRun, RunReportSchema } from '../tracking/live-run.ts';
@@ -97,6 +98,7 @@ const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.strin
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
+const AbortBody = z.object({ note: z.string().min(1).max(4000) }).strict();
 const EraseBody = z.object({ reason: z.string().min(1).max(500) }).strict();
 const BatchBody = z.object({
   actions: z
@@ -106,6 +108,7 @@ const BatchBody = z.object({
         MoveBody.extend({ verb: z.literal('move'), item: z.string(), key: z.string().min(1).max(200) }),
         HoldBody.extend({ verb: z.literal('hold'), item: z.string(), key: z.string().min(1).max(200) }),
         ReleaseBody.extend({ verb: z.literal('release'), item: z.string(), key: z.string().min(1).max(200) }),
+        AbortBody.extend({ verb: z.literal('abort'), item: z.string(), key: z.string().min(1).max(200) }),
         NoteBody.extend({ verb: z.literal('note'), item: z.string(), key: z.string().min(1).max(200) }),
         LinkBody.extend({ verb: z.literal('link'), item: z.string(), key: z.string().min(1).max(200) }),
         MeasureBody.extend({ verb: z.literal('measure'), item: z.string(), key: z.string().min(1).max(200) }),
@@ -262,6 +265,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/release', summary: 'release: let go of an item. run: finish a run as you let go, with its record and the move it ends with. watch: stop watching it. snooze: bring it back to your Inbox now', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', run: 'optional: {summary, proof, handoff, seconds, cost}', move: 'optional, with run: the state to end in', watch: 'optional: true', snooze: 'optional: true' }, auth: 'viewer' });
   app.post('/items/:item/release', async (c) => answer(c, await releaseVerb(ctx, principal(c), item(c), await body(c, ReleaseBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/abort', summary: "abort: stop the agent run that holds the item, with why (VAN-3064). While a run's claim is live, no other run writes to it and no person moves it; a note, a watch, and an answer to the run still land. The person the claim is for, or an author of the item, aborts it. It ends the claim, puts a stop for the run on the broker, and stays in the item's history", tag: 'items', params: ['item'], body: { note: 'why' }, auth: 'user' });
+  app.post('/items/:item/abort', async (c) => answer(c, await abort(ctx, principal(c), item(c), (await body(c, AbortBody)).note, idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });
   app.post('/items/:item/notes', async (c) => {
@@ -376,7 +381,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, follows a goal of an earlier year, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, follows, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds | tick | stamp | starter, key, ...that verb\'s body, item}]; stamp: start or end (an anchor date) and title start a plan like the item; starter: on marks it a starter of its space' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | abort | note | link | measure | attest | discard | restore | holds | tick | stamp | starter, key, ...that verb\'s body, item}]; stamp: start or end (an anchor date) and title start a plan like the item; starter: on marks it a starter of its space' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -400,6 +405,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               const { item: ref, ...b } = rest as z.infer<typeof ReleaseBody> & { item: string };
               return releaseVerb(ctx, p, ref, b, key);
             }
+            case 'abort':
+              return abort(ctx, p, a.item, a.note, key);
             case 'note':
               return note(ctx, p, a.item, a.text, key, a.from, a.to);
             case 'measure':

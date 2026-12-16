@@ -68,6 +68,9 @@ function runFields(d: EventData): Record<string, unknown> {
       return { run: d.run, session: d.session ?? d.run, ...(d.seat ? { seat: d.seat } : {}), until: d.until };
     case 'claimed':
       return d.after ? { run: d.run, after: d.after } : {};
+    // A person's stop puts a stop for the run on the broker, so its runtime ends it (VAN-3064).
+    case 'released':
+      return d.how === 'stopped' && d.run ? { run: d.run, stop: true, ...(d.note ? { why: d.note } : {}) } : {};
     default:
       return {};
   }

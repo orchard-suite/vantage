@@ -17,6 +17,7 @@ import { escapeHtml } from './html.ts';
 import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
 import { editOf, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
+import type { MoveActions } from '../flow/move-actions-shape.ts';
 import { who } from './people.ts';
 import { viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Prose } from './desk-stage-model.ts';
@@ -43,6 +44,8 @@ export interface FlowPageModel {
   readonly plan?: StepLevel<'plan'> | undefined;
   /** The kind's document, to read or edit its YAML. */
   readonly documentUrl?: string | undefined;
+  /** The Orrery actions each move starts, and those a lead may attach (VAN-3064); undefined where the hub reads no catalog. */
+  readonly actions?: MoveActions | undefined;
   /** The kind document's saved versions, for an author to put one back. */
   readonly versions?: FlowVersions | undefined;
 }
@@ -176,6 +179,8 @@ export interface FlowEditorModel {
   readonly roles: readonly string[];
   /** The named checks the kind declares, which a stage may read (VAN-3063). */
   readonly checks: readonly string[];
+  /** The Orrery actions each move starts, by `from>to`, and those the lead may attach. */
+  readonly actions?: MoveActions;
 }
 
 export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
@@ -205,6 +210,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
             lifecycle: editOf(def.states, def.moves),
             roles: Object.keys(def.roles),
             checks: Object.keys(def.checks ?? {}),
+            ...(m.actions ? { actions: m.actions } : {}),
             ...(m.documentUrl ? { document: m.documentUrl } : {}),
           },
         }
@@ -240,6 +246,8 @@ export const FLOW_CSS = `
 .fl-move-row{grid-template-columns:minmax(100px,1fr) auto minmax(100px,1fr) minmax(100px,1fr) 150px minmax(100px,1fr) auto auto auto}
 .fl-checks{display:flex;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1}
 .fl-checks label{display:flex;gap:6px;align-items:center;font-size:var(--fs-s)}
+.fl-owners{grid-column:1/-1;color:var(--muted);font-size:var(--fs-s)}
+.fl-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:var(--fs-s);color:var(--muted)}
 .fl-move-row label{display:flex;gap:6px;align-items:center;font-size:var(--fs-s)}
 .fl-problems{margin:0;color:var(--warn-ink)}
 .fl-impact{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:var(--r-m);padding:8px 14px}

@@ -14,6 +14,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { DISK_PATH, pathRefusal, takeUpload, UPLOAD_REF } from '../uploads.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
+import { abort } from '../tracking/abort.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { relocate } from '../tracking/relocate.ts';
@@ -61,6 +62,8 @@ interface Action {
   readonly on?: string | undefined;
   readonly hold?: string | undefined;
   readonly release?: string | undefined;
+  /** Abort the agent run that holds the item, with why (VAN-3064). */
+  readonly abort?: string | undefined;
   readonly link?: { rel: string; target: string } | undefined;
   readonly unlink?: { rel: string; target: string } | undefined;
   readonly place?: Place | undefined;
@@ -165,7 +168,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command, an undo, or a stand');
   const item = a.item;
-  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -184,6 +187,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return hold(ctx, p, a.item, a.hold, key);
     case 'release':
       return release(ctx, p, a.item, a.release, key);
+    case 'abort':
+      return abort(ctx, p, a.item, a.abort!, key);
     case 'kind':
       return put(ctx, p, { item: a.item, kind: a.kind! }, key);
     case 'place':

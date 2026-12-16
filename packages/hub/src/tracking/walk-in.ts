@@ -20,7 +20,8 @@ import { append, HUB, stateById } from './store.ts';
 import { itemTransaction } from './feed.ts';
 import { kindById, rootOf } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { claimedBy, link } from './write.ts';
+import { link } from './write.ts';
+import { claimedBy } from './fence.ts';
 
 /** The label that marks an order a walk-in, and its value. */
 export const WALK_IN = 'walk_in';

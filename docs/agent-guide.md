@@ -3413,7 +3413,16 @@ views: []
   state (its name, class, and what it means) and a row per move (from, to,
   its label, who among the roles makes it, people, agents, or both
   (VAN-3063), approval, and whether it needs a note). A state row
-  ticks the named checks whose pass puts an item there. Send
+  ticks the named checks whose pass puts an item there, and says who
+  answers for the state: the roles on the moves out of it (VAN-3064), or
+  that proof alone moves it on. A saved move row lists the Orrery actions
+  it starts and attaches another. The binding lives in Orrery, never in
+  the kind: an action's `on` names the event `vantage.item.moved` with
+  `where: {kind, from, to}` (the kind's address), and the action is handed
+  the item's key and the move's event id, and runs once for each event, so
+  a retry acts once. Attach with `POST /api/v1/kinds/<kind>/flow/actions`
+  `{"from", "to", "action"}`: the hub asks Orrery to add the entry to the
+  action, run as the person who attached it. Send
   `{"lifecycle": {"states": [...], "moves": [...]}}` to `/flow/preview`
   and, with `expectedVersion`, to `/flow`. What the form does not show (a
   state's evidence or limit, a move's step or gates) stays as the kind had
@@ -4942,7 +4951,13 @@ note you may change has Edit or retract under it.
   even a run for the same person, and only your run renews or finishes
   it. A move whose `who` says `people` is refused to you: ask your person
   to make it. A move whose `who` says `agents` is refused to your person
-  by hand: you make it for them.
+  by hand: you make it for them. While your claim lives, a person moves
+  the item only after aborting your run (VAN-3064): `{"item": "SW-12",
+  "abort": "why"}`, made by the person the claim is for or an author of
+  the item, ends the claim, puts a stop for the run on the broker (the
+  `vantage.item.released` event carries `run`, `stop: true`, and `why`),
+  and stays in the item's history. A note, a watch, and an answer to
+  your question still land while you work.
 - A standing delegation gives a background run a whole scope, or a
   type, with a policy of what it may do there alone (see Delegations and
   proposals). The queue then offers that run every open item it covers, though nobody handed
@@ -8458,7 +8473,14 @@ document.
   meets it so. Work already live is done, whatever steps it skipped
   (VAN-3184): an open item whose every Done when line is met, and whose
   commits a done state's evidence all carry, moves there from wherever it
-  stands, and the move's note names the person's steps nobody took. Send back
+  stands, and the move's note names the person's steps nobody took.
+  Failed delivery is evidence too (VAN-3064): an item waiting at a state a
+  proof move leaves for a stage goes back to the state it came from when,
+  since it came to wait, the newest deployment to the stage's tier in one
+  of its repositories failed, or a check the stage names failed. The move's
+  note says what failed and links the run, and the item reads failed (the
+  board's Failed mark, the item page's line) until newer evidence for that
+  stage succeeds: a pass of the check, or a move into the stage. Send back
   returns it to building; evidence that carries every commit, one of them
   landed after the send back, moves it forward again on its own. The
   shipped templates are `delivery-expedited` (building, in delivery,

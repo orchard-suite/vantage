@@ -6,10 +6,9 @@
  */
 import type { Mover } from './mover.ts';
 import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, readerOf } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
-import { readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -117,6 +116,7 @@ export interface Card {
   readonly plan?: PlanReady;
   /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
   readonly stale?: StaleCard;
+  /** Delivery that failed on a stage's evidence and sent it back (VAN-3064). */ readonly failed?: NonNullable<ItemState['failed']>;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
   /** For an open item: whose move it is now (VAN-3129). */
@@ -260,6 +260,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...criteria,
     ...(plan ? { plan } : {}),
     ...(await staleOf(ctx, p, item)),
+    ...(item.failed ? { failed: item.failed } : {}),
     ...claim,
     ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover), moving: turn.mover } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
@@ -300,7 +301,6 @@ export async function get(ctx: AppContext, p: Principal, refs: readonly string[]
   return out;
 }
 
-
 export interface Row {
   readonly key: string;
   /** Its kind (VAN-3144): the kind's address, and its name as a person reads it. */
@@ -318,6 +318,7 @@ export interface Row {
   readonly run?: string;
   /** After a run ended unfinished: the agent it is held for to resume, and until when. */
   readonly resume?: string;
+  /** Delivery that failed on a stage's evidence (VAN-3064): the board marks it. */ readonly failed?: NonNullable<ItemState['failed']>;
   /** The live run's bridge beats, so it works now and its claim ends with it (VAN-3080). */
   readonly beats?: true;
   /** The agent of the live run, or the one it is held for, by its label; `agentFor` names who the live run's agent works for. */
@@ -366,8 +367,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const offset = Math.max(0, q.offset ?? 0);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
+  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.failed, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
@@ -386,7 +387,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `held for ${agents.get(x.resume_agent) ?? 'its agent'} to resume until ${clockOf(x.resume_until)}` : undefined;
-      return { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
@@ -513,7 +514,6 @@ export async function history(ctx: AppContext, f: Found, opts: { before?: number
   const last = rows[rows.length - 1];
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }
-
 
 /** An item's notes, newest first: the notes, the notes a move, a measure, or an attestation carried, and of the notes from one place only the newest; each with its id and its newest words, and none that was retracted. */
 export async function notes(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {

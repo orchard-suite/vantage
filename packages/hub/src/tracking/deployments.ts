@@ -16,21 +16,41 @@ import type { Db } from '../db/db.ts';
 import { orgSources, type SourceRow } from '../sources/repo.ts';
 import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { KindDef } from './kinds.ts';
+import { itemTransaction } from './feed.ts';
+import type { Appended } from './notify-items.ts';
+import { rework, tellReworked } from './worked.ts';
 
 /** The newest deployments served per repository and tier. */
 const SERVED_PER_TIER = 100;
 
-/** Keeps a run's deployments, failed ones too; answers the repositories with a succeeded one the hub had not kept. */
-export async function keepDeployments(db: Db, source: SourceRow, deployments: readonly Deployment[]): Promise<string[]> {
+/** Keeps a run's deployments, failed ones too; answers the repositories with a succeeded one the hub had not kept, and those with a failed one. */
+export async function keepDeployments(db: Db, source: SourceRow, deployments: readonly Deployment[]): Promise<{ fresh: string[]; failed: string[] }> {
   const fresh = new Set<string>();
+  const failed = new Set<string>();
   for (const d of deployments) {
     const rows = await db.query<{ inserted: boolean }>(
       'insert into deployments (org_id, source_id, id, repository, environment, tier, sha, at, url, status, approvals) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, tier = excluded.tier, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status, approvals = excluded.approvals returning (xmax = 0) as inserted',
       [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.tier ?? null, d.sha, d.at, d.url ?? null, d.status, d.approvals?.length ? JSON.stringify(d.approvals) : null],
     );
     if (rows[0]?.inserted && d.status === 'succeeded') fresh.add(d.repository);
+    if (rows[0]?.inserted && d.status === 'failed') failed.add(d.repository);
   }
-  return [...fresh];
+  return { fresh: [...fresh], failed: [...failed] };
+}
+
+/** The most items one batch of failed deployments works out again. */
+const FAILED_ITEMS_MAX = 500;
+
+/** Works out again the work under way with commits in repositories a deployment just failed in, so a failure on a stage's evidence sends it back now (VAN-3064). */
+export async function reworkFailed(ctx: AppContext, orgId: string, repositories: readonly string[]): Promise<string[]> {
+  if (!repositories.length) return [];
+  const told: Appended[] = [];
+  const moved = await itemTransaction(ctx.db, async (tx) => {
+    const ids = await tx.query<{ id: string }>("select distinct i.id from items i join item_links l on l.item_id = i.id where i.org_id = $1 and i.class = 'in-progress' and l.rel = 'proof' and l.target like any($2::text[]) limit $3", [orgId, repositories.map((r) => `commit:${r.replace(/[\\%_]/g, (c) => `\\${c}`)}@%`), FAILED_ITEMS_MAX]);
+    return ids.length ? rework(tx, orgId, ids.map((r) => r.id), told) : [];
+  });
+  await tellReworked(ctx, told);
+  return moved;
 }
 
 /** The branch globs and tiers the organization's kinds name as evidence. */
