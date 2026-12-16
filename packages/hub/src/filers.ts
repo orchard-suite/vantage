@@ -13,6 +13,7 @@ import { scopeReaches } from './auth/principal.ts';
 import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { forbidden } from './http.ts';
+import { once } from './load/loader.ts';
 
 export type SubjectKind = 'user' | 'team' | 'org';
 
@@ -58,8 +59,11 @@ export async function standingIn(db: Db, space: Space, userId: string, teamIds?:
 
 /** How a request's asker stands in the space that holds it, read now (VAN-2027). */
 export async function askerStanding(db: Db, workspaceId: string, userId: string): Promise<AskerStanding> {
-  const space = await maybe<Space>(db, 'select id, org_id, owner_user_id from workspaces where id = $1', [workspaceId]);
-  return space ? standingIn(db, space, userId) : 'neither';
+  // Asked once a request for each space and asker, so a page of cards with the same asker reads it once.
+  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members'], async () => {
+    const space = await maybe<Space>(db, 'select id, org_id, owner_user_id from workspaces where id = $1', [workspaceId]);
+    return space ? standingIn(db, space, userId) : 'neither';
+  });
 }
 
 /** Where to ask for a way in: the space's owner, or its authors when it has none. */

@@ -5,15 +5,10 @@
  * events and rosters alone, so the ground a move stands on can carry it.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { newestEvent } from './newest-event.ts';
 import { askerStanding } from '../filers.ts';
 import type { Aligned, CitedLine, Verdict } from './align-shape.ts';
 import type { ItemState } from './state.ts';
-
-/** The newest alignment on an item, with who wrote it and whether a new title or body came after it. */
-export const NEWEST = `select e.data, e.actor_id, e.agent_id, e.at,
-    not exists (select 1 from item_events c where c.item_id = e.item_id and c.position > e.position and c.type in ('changed', 'mirrored') and (c.data ? 'bodyId' or c.data ? 'title')) as current
-  from item_events e where e.item_id = $1 and e.type = 'aligned' order by e.position desc limit 1`;
 
 export interface Weighed {
   /** The alignment that stands: its verdict, and whether one against quotes its line. */
@@ -35,12 +30,12 @@ async function askedOutside(db: Db, item: Pick<ItemState, 'askerId' | 'workspace
 /** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work reads as inside and unweighed. */
 export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'class' | 'askerId' | 'workspaceId' | 'links'>): Promise<Weighed> {
   if (item.class !== 'not-started') return { outside: false };
-  const [row, outside] = await Promise.all([maybe<{ data: Aligned; current: boolean }>(db, NEWEST, [item.id]), askedOutside(db, item)]);
+  const [row, outside] = await Promise.all([newestEvent<{ data: Aligned; current: boolean }>(db, 'aligned', item.id), askedOutside(db, item)]);
   return { ...(row?.current ? { alignment: { verdict: row.data.verdict, cited: !!row.data.line } } : {}), outside };
 }
 
 /** The line an item's alignment says it goes against, while that alignment stands. */
 export async function citedOn(db: Db, itemId: string): Promise<CitedLine | undefined> {
-  const row = await maybe<{ data: Aligned; current: boolean }>(db, NEWEST, [itemId]);
+  const row = await newestEvent<{ data: Aligned; current: boolean }>(db, 'aligned', itemId);
   return row?.current && row.data.verdict === 'against' ? row.data.line : undefined;
 }

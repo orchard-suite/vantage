@@ -14,7 +14,6 @@ import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -27,7 +26,7 @@ import type { ItemState } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { alignedText } from './event-text.ts';
 import { VERDICTS, type Aligned, type CitedLine, type Verdict } from './align-shape.ts';
-import { NEWEST } from './align-read.ts';
+import { newestEvent } from './newest-event.ts';
 
 /** A brief a person reads in two minutes. */
 export const BRIEF_MAX = 1600;
@@ -103,7 +102,7 @@ export async function align(ctx: AppContext, p: Principal, ref: string, input: A
 
 /** The newest alignment written on an item, and whether it still stands. */
 export async function alignmentOn(db: Db, item: Pick<ItemState, 'id'>): Promise<Alignment | undefined> {
-  const row = await maybe<{ data: Aligned; actor_id: string | null; agent_id: string | null; at: Date; current: boolean }>(db, NEWEST, [item.id]);
+  const row = await newestEvent<{ data: Aligned; actor_id: string | null; agent_id: string | null; at: Date; current: boolean }>(db, 'aligned', item.id);
   if (!row) return undefined;
   const by = row.agent_id ? ((await agentLabels(db, [row.agent_id])).get(row.agent_id) ?? 'an agent') : row.actor_id ? ((await personLabels(db, [row.actor_id])).get(row.actor_id) ?? 'someone') : 'the hub';
   const d = row.data;

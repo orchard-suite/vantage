@@ -16,7 +16,7 @@ import { deliveryHref, type Delivery } from './delivery.ts';
 import { actorRows } from '../models/actor-events.ts';
 import { parseCarrierTarget } from '../tracking/commit-target.ts';
 import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
-import { stateById } from '../tracking/store.ts';
+import { statesByIds } from '../tracking/store.ts';
 import { runHref } from '../floor/words.ts';
 import { ended, runStand, unrun } from '../jobs/run-state.ts';
 
@@ -114,7 +114,7 @@ export async function shippedLately(ctx: AppContext, p: Principal): Promise<Ship
 
 /** Each item's Done when, each line with the evidence that met it. */
 async function linesOf(ctx: AppContext, rows: readonly { readonly id: string; readonly key: string }[]): Promise<Map<string, ShippedLine[]>> {
-  const states = (await Promise.all(rows.map((r) => stateById(ctx.dbRead, r.id)))).filter((s) => !!s);
+  const states = await statesByIds(ctx.dbRead, rows.map((r) => r.id));
   const bodies = new Map((await ctx.dbRead.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [states.flatMap((s) => (s.bodyId ? [s.bodyId] : []))])).map((b) => [b.id, b.text]));
   return new Map(
     states.map((s) => [
