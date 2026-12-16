@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.0.4](https://github.com/orchard-suite/vantage/compare/v7.0.3...v7.0.4) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** read prior insights once per run ([c8c6d03](https://github.com/orchard-suite/vantage/commit/c8c6d03bfac9902d188f6fa4847612e663ad480f))
+
 ## [7.0.3](https://github.com/orchard-suite/vantage/compare/v7.0.2...v7.0.3) (2026-12-16)
 
 ### Bug Fixes
