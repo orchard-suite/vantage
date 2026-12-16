@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.18.3](https://github.com/orchard-suite/vantage/compare/v7.18.2...v7.18.3) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** orrery adds up a panel's rows ([c12bb97](https://github.com/orchard-suite/vantage/commit/c12bb97a0c910b6bee7e264a57fd003c96aa4872))
+
 ## [7.18.2](https://github.com/orchard-suite/vantage/compare/v7.18.1...v7.18.2) (2026-12-16)
 
 ### Bug Fixes
