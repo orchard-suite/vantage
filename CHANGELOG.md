@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.2](https://github.com/orchard-suite/vantage/compare/v7.4.1...v7.4.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** read today's shipped items from today ([5b7f619](https://github.com/orchard-suite/vantage/commit/5b7f619005de8f1108f75daa996884b7f633821a))
+* **vantage:** read only acts for today's ask cards ([9bb8cf9](https://github.com/orchard-suite/vantage/commit/9bb8cf9223a54f03fbf60e4cf2e665067e4c4945))
+* **vantage:** read shipped items by state entry ([cecd8ea](https://github.com/orchard-suite/vantage/commit/cecd8ea0c555d9b76d72fc8004337c029dce4233))
+
 ## [7.4.1](https://github.com/orchard-suite/vantage/compare/v7.4.0...v7.4.1) (2026-12-16)
 
 ### Bug Fixes
