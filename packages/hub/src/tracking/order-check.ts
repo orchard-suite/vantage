@@ -68,6 +68,7 @@ import { standsOf, type Stand } from './order-stands.ts';
 import { standingFor } from './standing-run.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
@@ -163,7 +164,7 @@ interface Part {
 }
 
 /** A goal as the check reads it. */
-interface Goal {
+export interface Goal {
   readonly id: string;
   readonly key: string;
   readonly title: string;
@@ -181,6 +182,8 @@ interface Goal {
   readonly lapsed: boolean;
   /** The order started it, and a run on it or a part of it let go less than `NUDGE_MINUTES` ago: the next run may be taking it up. */
   readonly settling: boolean;
+  /** The session that waited on it resumes it (ORC-1021): it is still its waiter, or a wake holds it for that session. */
+  readonly resumes: boolean;
   /** Its parts, so a part that ships is the order's news. */
   readonly parts: readonly Part[];
   /** Its kind's states of class done: a move between two of them is no news. */
@@ -198,9 +201,11 @@ const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.clas
  * Under way: someone holds it or a part of it, or the order started it and
  * no run let go since, or one let go a moment ago. Its state says nothing
  * of that: a goal its proof keeps in progress, or one handed to agents,
- * with nobody on it, is not under way, and the order starts it again.
+ * with nobody on it, is not under way, and the order starts it again. A
+ * goal the session that waited on it resumes is under way: the order never
+ * starts a second worker beside it.
  */
-const started = (g: Goal): boolean => g.busy || g.ordered || g.settling;
+const started = (g: Goal): boolean => g.busy || g.ordered || g.settling || g.resumes;
 const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.title})`;
 
 /** A run that ended this way left its work undone. */
@@ -223,6 +228,7 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
                        'doneStates', (select coalesce(jsonb_agg(st ->> 'id'), '[]'::jsonb) from item_kinds pk, jsonb_array_elements(pk.definition -> 'states') st where pk.id = p.kind_id and st ->> 'class' = 'done'))), '[]'::jsonb)
                from item_links pl join items p on p.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id) as parts,
             (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
+            (i.waiter is not null or ${WAKE_HELD}) as resumes,
             jsonb_array_length(i.questions) > 0 as asked,
             ${WAITS} as waits,
             (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run
@@ -246,7 +252,7 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
     const def = defs.get(r.kind_id);
     const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
     const busy = r.held || r.parts.some((x) => x.held);
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -281,7 +287,7 @@ interface Carried {
  * an order on its person's machine; with none, the conversation that wrote
  * it opens the worker.
  */
-export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set(), machine?: string): Carried {
+export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set(), machine?: string, said: ReadonlySet<string> = new Set()): Carried {
   const byId = new Map(goals.map((g) => [g.id, g]));
   const partOf = new Map(goals.flatMap((g) => g.parts.map((x) => [x.id, { part: x, goal: g }] as const)));
   const news: string[] = [];
@@ -373,7 +379,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
       say('next', `The run on ${named(g)} stopped, so it starts again on ${where}.`, g);
     }
   }
-  const working = open.filter((g) => started(g) && !stopped.has(g.id) && !quiet.has(g.id));
+  // A goal that waits moves only as what it waits on moves, read from the one fold (ORC-4026), whoever holds it: the session on it is its waiter.
+  const working = open.filter((g) => !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Goals take their turns in their program's one order, so a move on the roadmap steers the order (VAN-5055).
   const ready = inOneOrder(open.filter((g) => !started(g) && !g.waits && !g.asked), (g) => g.place);
   const idle = !askTwice && !(working.length || restart.length || waking.length || nudge.length);
@@ -413,8 +420,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // While a goal is open, Next says what it waits for, never that nothing starts.
   if (!parts.next.length) parts.next.push(`No new goal starts until ${open.map(named).join(' and ')} ${open.length > 1 ? 'ship' : 'ships'}.`);
   const move: OrderMove = asking || !moving ? 'person' : seat === MACHINE ? 'machine' : 'run';
-  // The order turning its person's, with what waits on them, is news they hear.
-  if (move === 'person' && order.labels['move'] !== 'person' && parts.waits.length) heard = true;
+  // A step that is its person's, which the last wake did not say, is news they hear, as a question is; what others move is never theirs to hear.
+  if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
   return { log: news, parts, speaks, start, restart, nudge, look, askTwice, move, tries, done: false };
@@ -433,6 +440,12 @@ export function aheadLines(a: Pick<ProgramFacts, 'goal' | 'stray'>): string[] {
 }
 
 /** Works one order out again and acts on it. */
+/** What the last wake of the order told its person waits on them. */
+async function saidOf(db: Db, orderId: string): Promise<Set<string>> {
+  const row = await maybe<{ waits: string[] | null }>(db, "select e.data -> 'parts' -> 'waits' as waits from item_events e where e.item_id = $1 and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1", [orderId]);
+  return new Set(row?.waits ?? []);
+}
+
 async function carry(ctx: AppContext, orgId: string, orderId: string, all: readonly PassEvent[], ranOut?: ReadonlySet<string>): Promise<void> {
   const order = await stateById(ctx.db, orderId);
   if (!order || order.class !== 'in-progress') return;
@@ -446,7 +459,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
   const seat = seatOf(order);
   const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
-  const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut, machine);
+  const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
   if (c.none) return;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT, session: hubSession(ORDER_AGENT.id, orderId) } : undefined;
   // A start acts as the order's person: it delegates the goal to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that wrote the order opens the worker.

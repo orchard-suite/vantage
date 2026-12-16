@@ -4824,8 +4824,9 @@ note you may change has Edit or retract under it.
 - Every open item names its `next turn` on its card and outline
   (VAN-3129): the person its question waits on, and the person an
   approval out of its state waits on, even while its worker holds it;
-  its holder; the items it waits on; the catalog runs it waits
-  on, with who decides each;
+  the items it waits on, the catalog runs it waits on, with who decides
+  each, and the records it waits on, even while a session holds it (that
+  session is its waiter, ORC-1021); its holder;
   for work under way with a line a commit or a check meets, the agents
   acting for its owner; at the check, whoever the space's check level
   names (the hub, a second agent, or the people the move names, who did
@@ -4877,7 +4878,8 @@ note you may change has Edit or retract under it.
   yourself. A session that closes ends its claims at once; one that goes
   quiet for 45 seconds (a crash, a closed lid) loses them within a minute.
   When a laptop wakes, or a closed session is resumed, its run takes back
-  each claim nobody took, and the
+  each claim nobody took, except on an item that still waits: the run is
+  its waiter, and the hub wakes it when the wait ends. The
   next answer says so, or says who took one: stop work on that item. With
   no bridge, a claim lasts 20 minutes, and any call you make on the item
   renews it. A claim that ends puts the item back in the queue. A claim's

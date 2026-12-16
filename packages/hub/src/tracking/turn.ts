@@ -194,6 +194,13 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
     const roles = [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder');
     return { whose: 'person', text: `${approverWords(t, roles)}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver', who: approverOf(t, roles) } };
   }
+  // An open wait holds it the same way, even while a session holds it: that session is its waiter, and resumes it when the wait ends (ORC-1021).
+  const waits = await r.waitingOn(item);
+  if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
+  const runs = await r.runsWaitedOn(item);
+  if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
+  const records = await r.recordsWaitedOn(item);
+  if (records.length) return { whose: 'waits', text: `the ${records.length === 1 ? 'record' : 'records'} it waits on: ${records.map(recordText).join('; ')}`, waits: records.map((r) => r.ref) };
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
   // Before the day it starts, it waits on the date; its owner may start it early (VAN-3140).
@@ -204,12 +211,6 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: mine };
   const job = t.def.states.find((st) => st.id === item.state)?.job;
   if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
-  const waits = await r.waitingOn(item);
-  if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
-  const runs = await r.runsWaitedOn(item);
-  if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
-  const records = await r.recordsWaitedOn(item);
-  if (records.length) return { whose: 'waits', text: `the ${records.length === 1 ? 'record' : 'records'} it waits on: ${records.map(recordText).join('; ')}`, waits: records.map((r) => r.ref) };
   const work = (t.criteria ?? []).filter((c) => !c.tick);
   const owner = t.owner ?? 'nobody: it has no owner';
   const plan = await planTurn(r, t, owner);

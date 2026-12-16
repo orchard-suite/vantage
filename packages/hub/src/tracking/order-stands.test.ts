@@ -6,11 +6,12 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
 import { listsFor } from './projects.ts';
 import { cardOf } from './read.ts';
-import { beat } from './liveness.ts';
+import { beat, endRun } from './liveness.ts';
 import { SHAPED } from './footing-kit.ts';
 import { link, move, put } from './write.ts';
+import { claim } from './work.ts';
 import { listenerBeat } from './wake.ts';
-import { orderPass } from './order-check.ts';
+import { orderPass, workOut, type Goal } from './order-check.ts';
 import { wakeWords, type OrderNews } from './order.ts';
 import { readDesk } from '../desk/read.ts';
 
@@ -87,7 +88,7 @@ describe("an order's wake says where each open goal stands", () => {
     expect(wake.waits).toMatch(new RegExp(`^Waits on you: ${cache} \\(Cache the prices\\) waits on \\[${price} \\(Pick the price source\\)\\]\\([^)]*/work/${price}\\), which is yours to move\\.$`));
     expect(wake.next).toMatch(new RegExp(`^Next: ${show} \\(Show the prices\\) waits on \\[${theirs} \\(Open the price feed\\)\\]\\([^)]*/work/${theirs}\\), which \\S*bob\\S* moves next\\.$`, 'i'));
     await w.agree(key);
-    // It is news to the session that wrote the order: the order just became its person's.
+    // It is news to the session that wrote the order: a step of its person's that no wake said yet.
     const [heard] = await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] });
     expect(heard?.message).toContain(`which is yours to move`);
     // The Inbox asks for the step alone: the order has no move of its own to offer beside it.
@@ -141,5 +142,36 @@ describe("an order's wake says where each open goal stands", () => {
     expect(wake.next).toBe(`Next: ${one} (Pick the price source) is next. Open a worker on it on this machine. ${two} (Show the prices) waits its turn.`);
     expect(wake.waits).toBe('Waits on you: nothing.');
     await w.agree(key);
+  });
+  test('a goal that waits, held and let go by the session on it each turn, never wakes that session: it takes nothing back, and the move stays', async () => {
+    const w = await seeded();
+    const { session } = w.t.made;
+    const theirs = await w.build('Open the price feed', 'bob@example.com');
+    const show = await w.build('Show the prices');
+    await w.waitsOn(show, theirs);
+    const key = await w.order([show]);
+    await w.pass();
+    const woke = async () => (await w.t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'woke'", [key])).length;
+    const moveOf = async () => (await findItem(w.t.ctx, w.p, key)).item.labels['move'];
+    const [wokeBefore, moveBefore] = [await woke(), await moveOf()];
+    // The session that waits on the goal holds it, then its turn ends, then a wake resumes it: three times over.
+    await claim(w.t.ctx, session, show, undefined, 'c-show');
+    for (let i = 0; i < 3; i++) {
+      await w.pass();
+      expect(await moveOf()).toBe(moveBefore);
+      await endRun(w.t.ctx, session);
+      await w.pass();
+      expect((await beat(w.t.ctx, session, undefined, SEAT)).back).toEqual([]);
+      await w.pass();
+    }
+    expect(await woke()).toBe(wokeBefore);
+    expect(await moveOf()).toBe(moveBefore);
+  });
+
+  test('a goal its waiting session resumes is never started beside it, and starts once that session is gone', () => {
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', held: false, busy: false, asked: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, resumes: true, parts: [], doneStates: ['done'], full: null, stands: [] };
+    const order = { id: 'o1', labels: {} };
+    expect(workOut(order, [goal], [], new Set(), 'laptop-1').start).toEqual([]);
+    expect(workOut(order, [{ ...goal, resumes: false }], [], new Set(), 'laptop-1').start.map((g) => g.key)).toEqual(['SB-1']);
   });
 });

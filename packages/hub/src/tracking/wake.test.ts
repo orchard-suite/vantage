@@ -11,7 +11,8 @@ import { history } from './read.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
-import { beat, setTurn } from './liveness.ts';
+import { beat, endRun, setTurn } from './liveness.ts';
+import { moversOf } from './movers.ts';
 import { wakesThing } from './wakes-text.ts';
 import { listenerBeat, wakePass } from './wake.ts';
 import { registerListenerKey } from './listener.ts';
@@ -135,6 +136,23 @@ describe('a wake names the session that waited', () => {
     expect(await wakePass(w.t.ctx)).toBe(0);
     await answerQuestion(w.t.ctx, w.ada.principal, key, { option: 'Large' }, 'q1');
     expect(await wakePass(w.t.ctx)).toBe(1);
+    expect((await findItem(w.t.ctx, w.ada.principal, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
+  });
+
+  test('a session that closes while it waits and comes back takes nothing back: its turn names the wait, and the wait ending still wakes it', async () => {
+    const w = await seeded();
+    const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Open the gateway port', owner: 'me', delegate: true }, 'p4')).key;
+    await claim(w.t.ctx, w.a, key, undefined, 'c5');
+    await link(w.t.ctx, w.a, key, { rel: 'waits-on', target: 'run:orrery#r1' }, 'l4');
+    const id = (await w.item()).orgId;
+    const whose = async () => (await moversOf(w.t.ctx, id, [(await findItem(w.t.ctx, w.ada.principal, key)).item.id]))[0]!.turn.whose;
+    expect(await whose()).toBe('waits');
+    await endRun(w.t.ctx, w.a);
+    expect((await beat(w.t.ctx, w.a, undefined, SEAT)).back).toEqual([]);
+    const s = (await findItem(w.t.ctx, w.ada.principal, key)).item;
+    expect(s.claim).toBeNull();
+    expect(s.waiter).toMatchObject({ run: 'run-a' });
+    await w.approved();
     expect((await findItem(w.t.ctx, w.ada.principal, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
   });
 
