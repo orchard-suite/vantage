@@ -18,7 +18,10 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     // The hub's queries read few rows through many composed conditions. The planner prices such a query far above
     // what it does, and past a price Postgres compiles it first, which costs seconds where the query takes
     // milliseconds. So no session of the hub's compiles a query.
-    connection: { jit: 'off' },
+    // Planning such a query costs more than running it, and Postgres plans it again for each call until a
+    // reused plan looks as cheap, which an id list or a reach never does. So a session plans each prepared
+    // statement once and reuses that plan; a shipped word the plan must see is written into the text.
+    connection: { jit: 'off', plan_cache_mode: 'force_generic_plan' },
     onnotice: (n) => log.debug('db.notice', { message: n.message }),
     // The hub passes json columns as already-encoded text; the driver's default would encode the string a second time.
     types: {
