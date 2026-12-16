@@ -1,6 +1,6 @@
 vantage: 1
 title: Follow-up
-description: The kind of follow-up the hub ships (VAN-3116). A follow-up is a promise with a person and a date, kept in a person's own space. Its way says who owes it (owe, the person owes it; waiting, someone owes the person), who names the other side, due is when it is owed, and from says where it came from (a journal day, a thread, a mail, a meeting). It is not work. The hub reads its due date like any other, so a late one shows by itself. A space keeps one Follow-ups kind, built on this one with a kind block of its own (prefix, name, base follow-up).
+description: The kind of follow-up the hub ships (VAN-3116). A follow-up is a promise with a person and a date, kept in a person's own space. Its way says who owes it (owe, the person owes it; waiting, someone owes the person), who names the other side, due is when it is owed, and from says where it came from (a journal day, a thread, a mail, a meeting). It is not work. The hub reads its due date like any other, so a late one shows by itself. A space keeps one such kind, built on this one with a kind block of its own (prefix, name, base follow-up). Its person reads it as their Agent watchlist, apart from their own work, since their agents keep it.
 kind:
   prefix: FOLLOWUP
   name: Follow-up

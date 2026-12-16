@@ -2533,9 +2533,10 @@ Settings, and nobody writes a team journal yet; it only reads.
   rolls back to any one on the space's Journal tab; a rollback is a new
   version, so nothing is lost.
 - A person's follow-ups are items and their own decisions are records,
-  never pages (VAN-3116): file a follow-up to their space's Follow-ups
-  type (guide#follow-ups), and write a decision about themselves (how
-  their own agents behave, their own projects) as a record in their own
+  never pages (VAN-3116): file a follow-up to their space's Agent
+  watchlist, the type built on `follow-up` (guide#follow-ups), and
+  write a decision about themselves (how their own agents behave, their
+  own projects) as a record in their own
   space's registry. When the person writes records in more than one
   scope and the decision could be theirs or a program's, ask which
   before you write; never write it to a program unless it is plainly
@@ -6778,8 +6779,14 @@ is not work. A space keeps one type for it, built on the shipped
 `follow-up`, made the first time one is filed there:
 
 ```yaml
-kind: { name: Follow-ups, base: follow-up }
+kind: { name: Agent watchlist, base: follow-up }
 ```
+
+- A person reads it as their **Agent watchlist**: what their agents
+  keep an eye on for them, never work of their own. The Spaces panel
+  shows it on a line of its own, below the space's boards, and its page
+  is titled Agent watchlist whatever the type is named. Say "your agent
+  watchlist" to a person, never "your follow-ups".
 
 - Its labels: `way` (`owe`: the person owes it; `waiting`: someone owes
   the person), `who` (the other side, in words), `due` (a date), and
