@@ -257,7 +257,7 @@ describe('an order wakes the conversation that wrote it', () => {
     expect(queued[0]!.text).toContain(`\nNext: ${w.one} (Cache the prices) is next.`);
   });
 
-  test("once that conversation rolled into history, the news goes to the person's conversation of the day", async () => {
+  test("once that conversation rolled into history, or when no conversation wrote the order, the news goes to the person's conversation of the day", async () => {
     const w = await seeded({ env: SPROUT });
     const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model');
     await w.t.ctx.db.query("update sprout_conversation_rows set day = '2026-01-02' where id = $1", [chat.id]);
@@ -267,5 +267,10 @@ describe('an order wakes the conversation that wrote it', () => {
     expect(where.length).toBe(1);
     expect(where[0]!.id).not.toBe(chat.id);
     expect(where[0]!.day).not.toBe('2026-01-02');
+    // An order started in a browser has no conversation to wake, and no conversation stands for its program: its news is not lost.
+    const browser = await w.order(w.p, [w.two]);
+    await w.pass();
+    const heard = await w.t.ctx.db.query<{ id: string }>("select q.conversation_id as id from sprout_queue q where q.text like '%your order ' || $1 || ' %'", [browser]);
+    expect(heard.map((q) => q.id)).toEqual([where[0]!.id]);
   });
 });

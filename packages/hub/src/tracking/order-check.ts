@@ -31,13 +31,9 @@
  * where they named none does the conversation that wrote the order open
  * the worker.
  *
- * Each pass that finds news wakes the conversation that wrote the order:
- * a Sprout conversation takes a message from the hub, and a session on a
- * person's machine is named by a `woke` event its listener answers. An
- * order written in a browser for the person's machine wakes the standing
- * conversation they named for its program (ORC-1025). A session that
- * works an order itself, its hand-out or a walk-in, is never woken with
- * it: that news is its own work.
+ * Each pass that finds news wakes the order's chief of staff
+ * (order-wake.ts): the conversation that wrote it, else one that stands
+ * in for it. A session that works an order itself is never woken.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -46,9 +42,6 @@ import { hubSession, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
-import { dayOfPerson, today } from '../sprout/day.ts';
 import { hostsOf } from '../sprout/hosts.ts';
 import { startOnItem } from '../sprout/item-start.ts';
 import { feedBound, itemTransaction } from './feed.ts';
@@ -62,14 +55,13 @@ import { stoppedQuestion } from './hub-questions.ts';
 import { stopsOf } from './stop-words.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
-import { folds, noteWake } from './wake-outcome.ts';
-import { fromOf, MACHINE, seatOf, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
+import { fromOf, MACHINE, seatOf, TOGETHER, type OrderMove, type OrderNews } from './order.ts';
+import { wakeHub, wakeSession } from './order-wake.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
-import { standingFor } from './standing-run.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
-import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import type { Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
@@ -501,7 +493,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     for (const n of c.nudge) await nudge(tx, orgId, s, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'order-pass', payload: { order: s.id, look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `order-look:${l.goal.id}:${l.position}` });
   });
-  if (c.log.length && speaks) await wakeSprout(ctx, order, parts);
+  if (c.log.length && speaks) await wakeHub(ctx, order, parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
 }
 
@@ -547,44 +539,3 @@ async function machineOf(ctx: AppContext, s: ItemState, p: Principal): Promise<s
   const run = from && 'run' in from ? await maybe<{ seat: Seat | null }>(ctx.db, 'select seat from runs where org_id = $1 and id = $2', [s.orgId, from.run]) : undefined;
   return (hosts.find((h) => h.machine === run?.seat?.machine) ?? hosts[0])!.machine;
 }
-
-/** Wakes a Sprout conversation that wrote the order: the news goes to it as a message from the hub, or to the person's conversation of the day once that one rolled into history. */
-async function wakeSprout(ctx: AppContext, s: ItemState, news: OrderNews): Promise<void> {
-  const from = fromOf(s.labels['from']);
-  if (!from || !('conversation' in from) || !sproutConfigured(ctx.config)) return;
-  const row = await conversationById(ctx.db, from.conversation);
-  if (!row) return;
-  const rolled = row.day !== null && row.day !== (await dayOfPerson(ctx, row.user_id, undefined));
-  const to = rolled ? (await today(ctx, { orgId: row.org_id, userId: row.user_id }, row.model, undefined)).row : row;
-  await sendToConversation(ctx.db, to.id, wakeWords(s, news), { scheduled: true });
-  ctx.log.info('order.woke', { order: s.key, conversation: to.id });
-}
-
-/**
- * Wakes a session on a person's machine: the one that wrote the order, or,
- * for an order written in a browser for their machine, the standing
- * conversation they named for its program (ORC-1025). A `woke` event names
- * its run and seat, and that machine's listener resumes it with the news
- * the order was just told. An order its own session works (a walk-in, or
- * the order the hub wrote for that run's hand-out) wakes nobody: the
- * session made the news. Answers the order's state after.
- */
-async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
-  const from = fromOf(s.labels['from']);
-  const standing = !from && seatOf(s) === MACHINE && s.owner?.kind === 'user' ? await standingFor(tx, s.orgId, s.owner.id, s.scope) : undefined;
-  const runId = from && 'run' in from ? from.run : standing?.run;
-  if (!runId || isWalkIn(s.labels)) return s;
-  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null; own: boolean }>(tx, `select agent_id, user_id, seat, coalesce(handout ->> 'order' = $3, false) as own from runs where org_id = $1 and id = $2`, [s.orgId, runId, s.key]);
-  if (!run?.agent_id || !run.user_id || run.own) return s;
-  const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
-  const session = run.seat?.session ?? runId;
-  if (await folds(tx, { orgId: s.orgId, itemId: s.id, run: runId })) {
-    ctx.log.info('order.wake-folded', { order: s.key, run: runId });
-    return s;
-  }
-  ctx.log.info('order.woke', { order: s.key, run: runId, standing: !!standing, machine: run.seat?.machine, app: run.seat?.app });
-  const woke = await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: runId, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: standing ? `${s.key}: its news woke the conversation that stands for its program` : `${s.key}: its news woke the session that wrote it`, named: name });
-  await noteWake(tx, { orgId: s.orgId, itemId: s.id, key: s.key, run: runId, userId: run.user_id, seat: run.seat ?? undefined, until });
-  return woke;
-}
-
