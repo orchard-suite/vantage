@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.5.0](https://github.com/orchard-suite/vantage/compare/v7.4.9...v7.5.0) (2026-12-16)
+
+### Features
+
+* **vantage:** moves name who, kinds declare checks ([9a44587](https://github.com/orchard-suite/vantage/commit/9a445878e98ba3758ab7392176728453e2b39284))
+
 ## [7.4.9](https://github.com/orchard-suite/vantage/compare/v7.4.8...v7.4.9) (2026-12-16)
 
 ### Bug Fixes
