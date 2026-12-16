@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.6.1](https://github.com/orchard-suite/vantage/compare/v7.6.0...v7.6.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** no wake for a session's own order ([eaff13d](https://github.com/orchard-suite/vantage/commit/eaff13d38bd6c18f4f76945264c702800b37933a))
+
 ## [7.6.0](https://github.com/orchard-suite/vantage/compare/v7.5.2...v7.6.0) (2026-12-16)
 
 ### Features
