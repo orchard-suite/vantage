@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.4](https://github.com/orchard-suite/vantage/compare/v7.4.3...v7.4.4) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** filter kinds by a stored root ([5dc2ebf](https://github.com/orchard-suite/vantage/commit/5dc2ebf50bb6cf68499f10a98bb7ae1e8d7c3899))
+* **vantage:** look for a cut's goals without a list ([b44eef3](https://github.com/orchard-suite/vantage/commit/b44eef38be908be4188701a0911e5a30839447ff))
+
 ## [7.4.3](https://github.com/orchard-suite/vantage/compare/v7.4.2...v7.4.3) (2026-12-16)
 
 ### Bug Fixes
