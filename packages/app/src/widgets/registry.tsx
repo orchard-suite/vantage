@@ -8,12 +8,13 @@ import type { ReactNode } from 'react';
 import type { WidgetData, WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
-import { Head } from './frame.tsx';
+import { Head, SlotWordsContext } from './frame.tsx';
+import { PanelWidget } from './panel.tsx';
 import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
 import { AgentsWidget, DeliveredWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
 import { SproutWidget } from './sprout.tsx';
-import { ItemWidget, OrreryWidget, ProgramWidget } from './pinned.tsx';
+import { ItemWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 import { AgentsPart, DecidedWidget, DocsWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
 
@@ -31,7 +32,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   programs: (p) => <ProgramsWidget {...p} />,
   item: (p) => <ItemWidget {...p} />,
   program: (p) => <ProgramWidget {...p} />,
-  orrery: (p) => <OrreryWidget {...p} />,
+  orrery: (p) => <PanelWidget {...p} />,
   action: (p) => <ActionWidget {...p} />,
   actions: (p) => <ActionsWidget {...p} />,
   'space-health': (p) => <HealthWidget {...p} />,
@@ -42,18 +43,24 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   'space-agents': (p) => <AgentsPart {...p} />,
   'space-orders': (p) => <OrdersWidget {...p} />,
   'space-docs': (p) => <DocsWidget {...p} />,
+  panel: (p) => <PanelWidget {...p} />,
+  // A section draws as a heading across the dashboard (`SectionHead`), never as a widget.
+  section: () => null,
 };
 
 /** One widget, drawn by its kind's draw; one whose read did not come back says so in its kind's words. */
 export function Widget({ slot }: { readonly slot: WidgetSlot }) {
+  const words = { title: slot.title, subtitle: slot.subtitle };
   if ('failed' in slot)
     return (
-      <section className={`wg wg-ins wg-${slot.kind} wg-${slot.size} wg-empty`} aria-label={WIDGETS[slot.kind].name}>
-        <Head kind={slot.kind} size={slot.size} icon="warn" />
-        <EmptyState spot={slot.kind} size={slot.size} failed />
-      </section>
+      <SlotWordsContext.Provider value={words}>
+        <section className={`wg wg-ins wg-${slot.kind} wg-${slot.size} wg-empty`} aria-label={slot.title ?? WIDGETS[slot.kind].name}>
+          <Head kind={slot.kind} size={slot.size} icon="warn" />
+          <EmptyState spot={slot.kind} size={slot.size} failed />
+        </section>
+      </SlotWordsContext.Provider>
     );
   // A slot's data is its own kind's, which TypeScript cannot follow through the union of kinds.
   const draw = DRAWS[slot.kind] as Draw<WidgetKind>;
-  return <>{draw({ data: slot.data, size: slot.size })}</>;
+  return <SlotWordsContext.Provider value={words}>{draw({ data: slot.data, size: slot.size })}</SlotWordsContext.Provider>;
 }

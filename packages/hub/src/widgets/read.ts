@@ -28,9 +28,13 @@ import { cutNamed, cutsFor, MINE_CUT, placeGoals } from '../tracking/goals-place
 import { clockIn, dayStart, timeZone } from '../day.ts';
 import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
-import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
+import { ORRERY_ROWS, pinnedItem, pinnedProgram } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
 import { SPACE_READS } from './space.ts';
+import { readPanel } from './panel/read.ts';
+import type { PanelFilters } from './panel/filters.ts';
+import type { PanelSpec } from './panel/spec.ts';
+import type { Width } from './panel/names.ts';
 
 /** How many asks after the next one each size of the asks widget lists. */
 export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 };
@@ -56,6 +60,8 @@ export interface WidgetEnv {
   readonly once: <T>(key: string, read: () => Promise<T>) => Promise<T>;
   /** The space whose dashboard holds the widgets: what a space's widget with no `ref` shows. */
   readonly here?: string;
+  /** The range and the choices a dashboard's panels read over, as the reader set them on the page. */
+  readonly filters?: PanelFilters;
 }
 
 /** A memo for one page's reads. */
@@ -186,7 +192,7 @@ export const agentsToday = (env: WidgetEnv): Promise<TodayAgents> =>
   });
 
 /** Each kind's read: what its size draws, of the thing it points at for a kind that points at one. */
-export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[K]> } = {
+export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize, ref: string, pick: WidgetPick) => Promise<WidgetData[K]> } = {
   day: async () => null,
   asks: async (env, size) => {
     const c = (await env.inbox()).desk.counts;
@@ -224,10 +230,13 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   programs: async (env) => ({ rows: await programsToday(env) }),
   item: (env, size, ref) => pinnedItem(env.ctx, env.p, ref, size),
   program: (env, _size, ref) => pinnedProgram(env.ctx, env.p, ref),
-  orrery: (env, size, ref) => pinnedQuery(env.ctx, env.p, ref, size),
+  // A pinned saved query is a panel of the query, as a table (VAN-5072): one saved query has one way to show.
+  orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters),
   action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
   actions: (env, size) => pinnedActions(env.ctx, env.p, size),
   ...SPACE_READS,
+  panel: async (env, _size, _ref, pick) => (pick.panel ? readPanel(env, pick.panel, env.filters) : { missing: 'this panel has no source' }),
+  section: async () => null,
 };
 
 /** One widget as a page asks for it: its kind, its size, what it points at, and where Today puts it. */
@@ -236,13 +245,17 @@ export interface WidgetPick {
   readonly size: WidgetSize;
   readonly ref?: string;
   readonly place?: TodayPlace;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly width?: Width;
+  readonly panel?: PanelSpec;
 }
 
 /** One widget with its data, read for the size it was picked at. A widget whose read fails says why in place, and the page still draws. */
 export async function readSlot(env: WidgetEnv, pick: WidgetPick): Promise<WidgetSlot> {
   try {
     // Each kind's read answers its own kind's data, which TypeScript cannot follow through the union of kinds.
-    const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[WidgetKind]>)(env, pick.size, pick.ref ?? '');
+    const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize, ref: string, pick: WidgetPick) => Promise<WidgetData[WidgetKind]>)(env, pick.size, pick.ref ?? '', pick);
     return { ...pick, data } as WidgetSlot;
   } catch (err) {
     // A read that did not come back says so in its kind's own words, and the rest of the page draws (VAN-5066 point 1).

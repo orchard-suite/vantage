@@ -12,19 +12,25 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { memberWorkspaces } from '../authz.ts';
-import { checkWidget, MOST_WIDGETS } from '../dashboards/model.ts';
+import { stringify } from 'yaml';
+import { checkWidget, FiltersSchema, filtersOf, MOST_WIDGETS, widgetOfText, widgetText, WidgetInSchema } from '../dashboards/model.ts';
+import { DEFAULT_RANGE, RANGES } from '../dashboards/range.ts';
 import { dashboardsIn } from '../dashboards/repo.ts';
 import { ownWorkspace } from '../dashboards/tabs.ts';
 import { copyDashboard, dashboardHref, mayChangeDashboards, newDashboard, pinWidget, saveDashboard } from '../dashboards/write.ts';
-import { WIDGET_SIZES } from '../widgets/kinds.ts';
 import { orreryQueries } from '../widgets/pinned.ts';
 import { orreryActions } from '../widgets/orrery-actions.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { badRequest } from '../http.ts';
 import { spaceName } from '../web/library.ts';
+import { widgetEnv } from '../web/dashboard.ts';
+import { readPanel } from '../widgets/panel/read.ts';
+import { MOST_PICKS } from '../widgets/panel/filters.ts';
+import { CHOICE_LISTS, panelChoices } from '../widgets/panel/choices.ts';
 
-const WidgetBody = z.object({ kind: z.string(), size: z.enum(WIDGET_SIZES).optional(), ref: z.string().max(200).optional() }).strict();
+const WidgetBody = WidgetInSchema;
+const Preview = z.object({ widget: WidgetInSchema.optional(), text: z.string().max(20_000).optional(), workspace: z.string().optional(), range: z.enum(RANGES).optional(), picks: z.record(z.string(), z.array(z.string().max(200)).max(MOST_PICKS)).optional() }).strict();
 const Name = z.string().trim().min(1).max(120);
 
 export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -45,18 +51,18 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ dashboards: [...out.filter((d) => d.own), ...out.filter((d) => !d.own)] });
   });
 
-  reg.add({ method: 'post', path: '/dashboards', summary: "Make a dashboard, in the caller's own space as a tab beside Today, or in a space they own as a tab on its page that every member gets beside Today; its slug comes from its name", tag: 'dashboards', auth: 'user', body: { name: 'Launch', workspace: 'optional: a space the caller owns', widgets: 'optional: [{ kind, size, ref }]' }, responses: { '200': '{ status, message, workspace, slug, href, version }', '403': 'a space the caller does not own' } });
+  reg.add({ method: 'post', path: '/dashboards', summary: "Make a dashboard, in the caller's own space as a tab beside Today, or in a space they own as a tab on its page that every member gets beside Today; its slug comes from its name", tag: 'dashboards', auth: 'user', body: { name: 'Launch', workspace: 'optional: a space the caller owns', widgets: 'optional: [{ kind, size, ref, title, subtitle, width, source, view }]', range: 'optional: 24h, 7d, 30d, 90d, or 1y', vars: 'optional: [{ id, title, blueprint }]' }, responses: { '200': '{ status, message, workspace, slug, href, version }', '403': 'a space the caller does not own' } });
   app.post('/dashboards', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ name: Name, workspace: z.string().optional(), widgets: z.array(WidgetBody).max(MOST_WIDGETS).optional() }).strict());
-    return c.json(await newDashboard(ctx, p, { name: input.name, widgets: widgets(input.widgets ?? []) }, input.workspace));
+    const input = await body(c, z.object({ name: Name, workspace: z.string().optional(), widgets: z.array(WidgetBody).max(MOST_WIDGETS).optional() }).merge(FiltersSchema).strict());
+    return c.json(await newDashboard(ctx, p, { name: input.name, ...filtersOf(input), widgets: widgets(input.widgets ?? []) }, input.workspace));
   });
 
-  reg.add({ method: 'put', path: '/dashboards/{workspace}/{slug}', summary: 'Save a dashboard whole: its name and its widgets in order, each with its size and what it points at. Only its space\'s owner; a version that is not the one saved now is refused', tag: 'dashboards', auth: 'user', body: { name: 'Launch', widgets: '[{ kind, size, ref }]', version: 'the version read' }, responses: { '200': '{ status, message, version }', '403': "not the space's owner", '409': 'it changed since that version' } });
+  reg.add({ method: 'put', path: '/dashboards/{workspace}/{slug}', summary: 'Save a dashboard whole: its name, its range and its choices, and its widgets in order, each with its size and what it points at, or the width, source, and view of a panel. Only its space\'s owner; a version that is not the one saved now is refused', tag: 'dashboards', auth: 'user', body: { name: 'Launch', widgets: '[{ kind, size, ref, title, subtitle, width, source, view }]', range: 'optional', vars: 'optional', version: 'the version read' }, responses: { '200': '{ status, message, version }', '403': "not the space's owner", '409': 'it changed since that version' } });
   app.put('/dashboards/:ws/:slug', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ name: Name, widgets: z.array(WidgetBody).max(MOST_WIDGETS), version: z.string() }).strict());
-    return c.json(await saveDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'), { name: input.name, widgets: widgets(input.widgets) }, input.version));
+    const input = await body(c, z.object({ name: Name, widgets: z.array(WidgetBody).max(MOST_WIDGETS), version: z.string() }).merge(FiltersSchema).strict());
+    return c.json(await saveDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'), { name: input.name, ...filtersOf(input), widgets: widgets(input.widgets) }, input.version));
   });
 
   reg.add({ method: 'delete', path: '/dashboards/{workspace}/{slug}', summary: "Remove a dashboard; only its space's owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message }', '403': "not the space's owner" } });
@@ -84,6 +90,24 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (ref !== 'program') throw badRequest('a choice list is for program, orrery, action, or space; an item is named by its key');
     const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
     return c.json({ choices: scopes.filter((s) => s.kind === 'program').map((s) => ({ id: s.id, title: s.name })) });
+  });
+
+  reg.add({ method: 'post', path: '/dashboards/panel/preview', summary: 'Check a panel or a section before it is saved, given as fields or as its text, and read a panel as the caller over a range and the picks of its choices: what the builder shows as it changes (VAN-5072)', tag: 'dashboards', auth: 'user', body: { widget: '{ kind: panel, title, width, source, view }', text: 'or: the widget as YAML', workspace: 'optional: the space whose dashboard it is for', range: 'optional', picks: 'optional: { <choice>: [keys] }' }, responses: { '200': '{ widget, text, panel }: the widget as its text keeps it, as YAML, and a panel as the page draws it, or { missing }', '400': 'a widget its rules refuse' } });
+  app.post('/dashboards/panel/preview', async (c) => {
+    const p = principal(c);
+    const input = await body(c, Preview);
+    const w = checkWidget(input.text !== undefined ? widgetOfText(input.text) : (input.widget ?? { kind: 'panel' }));
+    const text = stringify(widgetText(w));
+    if (!w.panel) return c.json({ widget: widgetText(w), text });
+    const env = widgetEnv(ctx, p, await memberWorkspaces(ctx.db, p), input.workspace);
+    return c.json({ widget: widgetText(w), text, panel: await readPanel(env, w.panel, { range: input.range ?? DEFAULT_RANGE, picks: input.picks ?? {} }) });
+  });
+
+  reg.add({ method: 'get', path: '/dashboards/panel/choices/{list}', summary: "What a panel's builder offers, as the caller may read it: blueprints, a blueprint's fields (`?blueprint=`, `&type=trend` for its trends), resources (`?blueprint=&q=`), datasets, saved queries, or the hub's own metrics", tag: 'dashboards', auth: 'user', responses: { '200': '{ choices: [{ id, title, hint }] }', '400': 'a list it does not offer' } });
+  app.get('/dashboards/panel/choices/:list', async (c) => {
+    const list = c.req.param('list');
+    if (!(CHOICE_LISTS as readonly string[]).includes(list)) throw badRequest(`a panel's builder offers ${CHOICE_LISTS.join(', ')}`);
+    return c.json({ choices: await panelChoices(ctx, principal(c), list as (typeof CHOICE_LISTS)[number], c.req.query()) });
   });
 
   return app;

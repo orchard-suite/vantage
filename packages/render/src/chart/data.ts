@@ -1,0 +1,25 @@
+/** What a chart draws (VAN-5072): labels along x, a series of values for each, and how a number reads. */
+
+/** The kinds of chart a panel picks from. */
+export const CHART_KINDS = ['line', 'area', 'stacked-area', 'bars', 'stacked-bars', 'hbars', 'pie', 'donut', 'heatmap'] as const;
+export type ChartKind = (typeof CHART_KINDS)[number];
+
+/** Each kind as a person picks it. */
+export const CHART_WORD: Readonly<Record<ChartKind, string>> = { line: 'Line', area: 'Area', 'stacked-area': 'Stacked area', bars: 'Bars', 'stacked-bars': 'Stacked bars', hbars: 'Bars, sideways', pie: 'Pie', donut: 'Donut', heatmap: 'Heat map' };
+
+export interface ChartSeries {
+  readonly name: string;
+  /** One value for each label; null where it has none. */
+  readonly values: readonly (number | null)[];
+}
+
+export interface ChartData {
+  /** The stops along x: days, months, or names. */
+  readonly labels: readonly string[];
+  readonly series: readonly ChartSeries[];
+  /** Said after each number, such as `%` or ` ms`. */
+  readonly unit?: string;
+  readonly decimals?: number;
+}
+
+export const isChartKind = (k: string): k is ChartKind => (CHART_KINDS as readonly string[]).includes(k);

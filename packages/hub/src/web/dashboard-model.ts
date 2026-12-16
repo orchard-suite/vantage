@@ -6,6 +6,7 @@
  * owner changes it. Types only: the hub builds them and the app draws them.
  */
 import type { WidgetSlot } from './today-model.ts';
+import type { BoardFilters } from '../widgets/panel/filters.ts';
 
 export interface DashboardTab {
   /** `<workspace>/<slug>`: what the hidden list and the pin menu name it by. */
@@ -40,6 +41,8 @@ export interface DashboardBoard {
   /** The version a change sends back. */
   readonly version: string;
   readonly widgets: readonly WidgetSlot[];
+  /** The range and the choices its panels read over, when it sets any or holds a panel (VAN-5072). */
+  readonly filters?: BoardFilters;
 }
 
 export interface DashboardModel {

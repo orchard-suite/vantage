@@ -2,7 +2,8 @@
  * Dashboards (VAN-5058, VAN-5059 points 5, 11, and 12): a person's own,
  * kept in order and size; a space's, on its page beside its Overview,
  * shared with its members and changed only by its owner; pins; copies;
- * hidden tabs; and the same dashboard as text at `<space>/dashboards/<slug>`.
+ * hidden tabs; panels, sections, and a dashboard's range and choices
+ * (VAN-5072); and the same dashboard as text at `<space>/dashboards/<slug>`.
  */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
@@ -60,6 +61,24 @@ describe('dashboards', () => {
     const today = await pageModel(t, '/', pat, 'today');
     expect(today.view.tabs.own.map((x) => [x.name, x.href])).toEqual([['Launch week', `/dashboard/${patHome}/launch-week`]]);
     expect(today.view.widgets.map((w) => w.kind)).not.toContain('orrery');
+  });
+
+  test("a dashboard keeps its range, its choices, and its panels and sections; a reader's range is theirs; a panel the rules refuse is refused, never dropped", async () => {
+    const { t, pat, patHome } = await seeded();
+    const widgets = [
+      { kind: 'section', title: 'Reliability', subtitle: 'The core services' },
+      { kind: 'panel', title: 'Failure rate', width: '2/3', source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['$services'] } }, view: { show: 'line', unit: '%' } },
+      { kind: 'panel', width: '1/4', source: { note: 'Read me first.' }, view: { show: 'table' } },
+    ];
+    const made = await send(t, 'POST', '/api/v1/dashboards', pat, { name: 'Health', range: '7d', vars: [{ id: 'services', title: 'Services', blueprint: 'service' }], widgets });
+    expect(made.body['status']).toBe('created');
+    const page = await pageModel(t, `/dashboard/${patHome}/health?range=90d`, pat, 'dashboard');
+    expect(page.view.board.filters).toMatchObject({ range: '90d', saved: { range: '7d', vars: [{ id: 'services', blueprint: 'service' }] }, vars: [{ id: 'services', picked: [] }] });
+    expect(page.view.board.widgets.map((w) => [w.kind, w.title ?? '', w.width ?? ''])).toEqual([['section', 'Reliability', ''], ['panel', 'Failure rate', '2/3'], ['panel', '', '1/4']]);
+    expect(page.view.board.widgets[2]).toMatchObject({ data: { note: 'Read me first.' } });
+    expect(await (await agent(t, pat)).call('vantage_read', { address: `${patHome}/dashboards/health` })).toContain('range: 7d');
+    const bad = await send(t, 'PUT', `/api/v1/dashboards/${patHome}/health`, pat, { name: 'Health', widgets: [{ kind: 'panel', source: { trend: { blueprint: 'service' } }, view: { show: 'line' } }], version: made.body['version'] });
+    expect(bad.status).toBe(400);
   });
 
   test("a space's dashboard is a shared tab for each member, after their own; only its owner changes it; a member hides or copies it", async () => {

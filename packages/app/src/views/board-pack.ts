@@ -10,29 +10,34 @@ import { useLayoutEffect, type RefObject } from 'react';
 
 const px = (el: Element, name: string): number => Number.parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
 
-/** Packs the cells of `grid` (`.db-cell`, each holding one `.db-in`), again whenever one changes height or `key` changes. */
-export function usePacking(grid: RefObject<HTMLElement | null>, key: string): void {
+/** Packs the cells of every board under `root` (`.db-grid`, each cell a `.db-cell` holding one `.db-in`), again whenever one changes height or `key` changes. A section starts a board of its own, so packing never pulls a widget across it. */
+export function usePacking(root: RefObject<HTMLElement | null>, key: string): void {
   useLayoutEffect(() => {
-    const g = grid.current;
-    if (!g || typeof ResizeObserver === 'undefined') return;
-    const unit = px(g, '--db-unit');
-    const gap = px(g, '--db-gap');
+    const r = root.current;
+    if (!r || typeof ResizeObserver === 'undefined') return;
+    const grids = [...r.querySelectorAll<HTMLElement>('.db-grid')];
+    const first = grids[0];
+    if (!first) return;
+    const unit = px(first, '--db-unit');
+    const gap = px(first, '--db-gap');
     if (!unit) return;
     const fit = (): void => {
-      for (const cell of g.querySelectorAll<HTMLElement>(':scope > .db-cell')) {
-        const inner = cell.querySelector<HTMLElement>(':scope > .db-in');
-        if (inner) cell.style.gridRowEnd = `span ${Math.max(1, Math.ceil((inner.getBoundingClientRect().height + gap) / unit))}`;
+      for (const g of grids) {
+        for (const cell of g.querySelectorAll<HTMLElement>(':scope > .db-cell')) {
+          const inner = cell.querySelector<HTMLElement>(':scope > .db-in');
+          if (inner) cell.style.gridRowEnd = `span ${Math.max(1, Math.ceil((inner.getBoundingClientRect().height + gap) / unit))}`;
+        }
+        g.classList.add('packed');
       }
-      g.classList.add('packed');
     };
     const seen = new ResizeObserver(fit);
-    for (const inner of g.querySelectorAll(':scope > .db-cell > .db-in')) seen.observe(inner);
+    for (const g of grids) for (const inner of g.querySelectorAll(':scope > .db-cell > .db-in')) seen.observe(inner);
     fit();
     return () => {
       seen.disconnect();
-      g.classList.remove('packed');
+      for (const g of grids) g.classList.remove('packed');
     };
-  }, [grid, key]);
+  }, [root, key]);
 }
 
 /** How many columns the board has now, for a resize that snaps to them. */

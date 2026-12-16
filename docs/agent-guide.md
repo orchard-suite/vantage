@@ -2500,6 +2500,75 @@ the slug `dashboards`. A space's shared dashboard is part of its setup:
 one nobody opened in the window shows at `<space>#unused`, for its
 leads to clean up (guide#unused-setup).
 
+### Panels
+
+A `panel` shows any source as a table, Orrery's grid, a list, one
+number, a gauge, or a chart, with its own title and subtitle (VAN-5072).
+It sits at a `width` of the twelve columns (`1/4`, `1/3`, `1/2`, `2/3`,
+`3/4`, `full`; `1/2` when it names none) in place of a size. A `section`
+is a heading across the page, with a `title` and a `subtitle`; the
+widgets after it, to the next section, sit under it, and a reader folds
+it away. Any widget takes `title` and `subtitle` in place of its kind's
+name. A dashboard may set the `range` its panels read over (`24h`, `7d`,
+`30d`, `90d`, `1y`) and up to six `vars`, each a choice at the top of
+the page of the resources of one blueprint:
+
+```yaml
+name: Service health
+range: 30d
+vars:
+  - { id: services, title: Services, blueprint: service }
+widgets:
+  - kind: panel
+    title: Requests today
+    width: 1/4
+    source: { list: { blueprints: [service] } }
+    view: { show: stat, y: requests, total: sum }
+  - kind: section
+    title: Reliability
+  - kind: panel
+    title: Failure rate
+    width: 2/3
+    source: { trend: { blueprint: service, field: failure_trend, pick: [$services] } }
+    view: { show: line, unit: '%' }
+  - kind: panel
+    title: Requests a day, by caller
+    width: full
+    source: { dataset: gateway_requests }
+    view: { show: stacked-bars, x: at, y: requests, split: caller }
+```
+
+A `source` names exactly one of:
+
+- `list`: one to eight Orrery `blueprints`, with `where` (conditions as
+  Orrery's grid keeps them), `sort` (`field`, `desc`), `fields` (the
+  columns after its title), and `search`.
+- `trend`: one trend field of a blueprint, each resource in `pick` a
+  series; an empty `pick` charts its first eight. `$<var>` in `pick`, or
+  in a `where` value, is what the reader picked in that choice.
+- `query`: a saved Orrery query's id, as its owner shaped it.
+- `ask`: a query made in place, the JSON Orrery's query takes.
+- `dataset`: an Orrery dataset's id, read over the dashboard's range.
+- `vantage`: the hub's own numbers, `agent-runs`, `agent-runs-by-job`,
+  `agent-runs-by-state`, or `shipped`, over the range.
+- `note`: Markdown.
+
+Every Orrery source is read as the person who opens the dashboard
+(ORC-1012), so two people may see different rows. The `view` says how it
+draws: `show` is `grid`, `table`, `list`, `stat`, `gauge`, `line`,
+`area`, `stacked-area`, `bars`, `stacked-bars`, `hbars`, `pie`, `donut`,
+or `heatmap`. `x` is the column along the bottom or that names each
+slice, `y` the number column or columns drawn, `split` the column whose
+values make the series, `total` how values that share a stop add up
+(`sum`, `avg`, `min`, `max`, `count`, `last`), `unit` what follows each
+number, `max` a gauge's most, and `rows` how many rows show or how many
+bars, slices, or series a chart keeps. With none named, a panel picks
+from its columns. Only `list`, `query`, and `ask` draw the grid. A panel
+the hub cannot read says why in its place; one it refuses names the
+field. `POST /dashboards/panel/preview` with `widget` (or its YAML as
+`text`), `workspace`, `range`, and `picks` answers the panel as it would
+read, without saving it.
+
 ## Journal
 
 A personal space keeps a journal: one Markdown page a day, addressed

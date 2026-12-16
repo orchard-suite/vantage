@@ -13,14 +13,22 @@
  *       size: s
  *       ref: SHOP-12
  *
+ * A panel (VAN-5072) names its source and view in place of a size, and
+ * any widget may carry a title and a subtitle; a dashboard may name the
+ * time range its numbers are read over, and choices at its top
+ * (`range`, `vars`).
+ *
  * The order of the list is the order on the page. A space's page opens on
  * its Overview, the dashboard at `overview` (VAN-5059 point 12): the hub
  * lays it out from what the space holds until its owner changes it. Pure.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
+import { RANGES, type DashboardFilters } from './range.ts';
 import { badRequest } from '../http.ts';
 import { isWidgetKind, sizeOf, WIDGET_SIZES, WIDGETS, type SpaceKind, type WidgetKind, type WidgetSize } from '../widgets/kinds.ts';
+import { SourceSchema, ViewSchema, type PanelSpec } from '../widgets/panel/spec.ts';
+import { viewFor, WIDTHS, type Width } from '../widgets/panel/names.ts';
 
 export const DASHBOARDS = 'dashboards';
 export const DASHBOARD_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -32,6 +40,13 @@ export interface DashboardWidget {
   readonly size: WidgetSize;
   /** What a kind that points at one thing shows: an item's key, a program's scope id, or an Orrery saved query's id. */
   readonly ref?: string;
+  /** The words over it in place of its kind's name, and the line under them (VAN-5072); both optional. A section's title is its heading. */
+  readonly title?: string;
+  readonly subtitle?: string;
+  /** How wide a panel sits on the twelve columns. */
+  readonly width?: Width;
+  /** A panel's source and view. */
+  readonly panel?: PanelSpec;
 }
 
 /** The slug of a space's Overview, the dashboard its page opens on; no other dashboard takes it. */
@@ -46,14 +61,27 @@ export function overviewLayout(holds: { readonly goals: boolean; readonly work: 
 
 const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", action: "an Orrery action's id", space: "a space's slug" } as const;
 
-export interface DashboardText {
+export interface DashboardText extends DashboardFilters {
   readonly name: string;
   readonly widgets: readonly DashboardWidget[];
 }
 
-const WidgetInSchema = z.object({ kind: z.string(), size: z.enum(WIDGET_SIZES).optional(), ref: z.union([z.string(), z.number()]).optional() }).strict();
+export const WidgetInSchema = z
+  .object({
+    kind: z.string(),
+    size: z.enum(WIDGET_SIZES).optional(),
+    ref: z.union([z.string(), z.number()]).optional(),
+    title: z.string().trim().max(120).optional(),
+    subtitle: z.string().trim().max(200).optional(),
+    width: z.enum(WIDTHS).optional(),
+    source: SourceSchema.optional(),
+    view: ViewSchema.optional(),
+  })
+  .strict();
 export type WidgetIn = z.infer<typeof WidgetInSchema>;
-const TextSchema = z.object({ name: z.string().trim().min(1).max(120), widgets: z.array(WidgetInSchema).max(MOST_WIDGETS).nullish() }).strict();
+export const VarSchema = z.object({ id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/, 'a choice\'s id is lower case letters, digits, and _, starting with a letter'), title: z.string().trim().min(1).max(60), blueprint: z.string().trim().min(1).max(120) }).strict();
+export const FiltersSchema = z.object({ range: z.enum(RANGES).optional(), vars: z.array(VarSchema).max(6).optional() }).strict();
+const TextSchema = z.object({ name: z.string().trim().min(1).max(120), widgets: z.array(WidgetInSchema).max(MOST_WIDGETS).nullish() }).merge(FiltersSchema).strict();
 
 /** One widget as a dashboard keeps it: a kind the catalog has, at a size it offers, pointing at one thing exactly when its kind takes one. */
 export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
@@ -65,7 +93,13 @@ export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
   if (info.ref && !info.here && !ref) throw badRequest(`${at}: ${info.name} names what it shows in ref: ${REF_ASK[info.ref]}`);
   if (!info.ref && ref) throw badRequest(`${at}: ${info.name} shows the reader's own, so it takes no ref`);
   if (ref.length > 200) throw badRequest(`${at}: its ref is longer than 200 characters`);
-  return { kind: w.kind, size, ...(ref ? { ref: info.ref === 'item' ? ref.toUpperCase() : ref } : {}) };
+  const panel = w.kind === 'panel';
+  if (panel && !w.source) throw badRequest(`${at}: a panel names its source: list, trend, query, ask, dataset, vantage, or note`);
+  if (!panel && (w.source || w.view || w.width)) throw badRequest(`${at}: only a panel takes a source, a view, or a width; ${info.name} shows what its kind shows, at its size`);
+  if (w.kind === 'section' && !w.title) throw badRequest(`${at}: a section is its title`);
+  const words = { ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}) };
+  if (panel) return { kind: w.kind, size, ...words, width: w.width ?? '1/2', panel: { source: w.source!, view: w.view ?? viewFor(w.source!) } };
+  return { kind: w.kind, size, ...(ref ? { ref: info.ref === 'item' ? ref.toUpperCase() : ref } : {}), ...words };
 }
 
 /** A dashboard's text, checked; widgets that break a rule are refused, never dropped. */
@@ -78,11 +112,33 @@ export function parseDashboardText(text: string): DashboardText {
   }
   const got = TextSchema.safeParse(raw);
   if (!got.success) throw badRequest(`a dashboard has a name and its widgets, each with a kind, a size, and a ref for a kind that points at one thing: ${got.error.issues.map((i) => `${i.path.join('.') || 'the text'} ${i.message}`).join('; ')}`);
-  return { name: got.data.name, widgets: (got.data.widgets ?? []).map((w, i) => checkWidget(w, `widget ${i + 1}`)) };
+  return { name: got.data.name, ...filtersOf(got.data), widgets: (got.data.widgets ?? []).map((w, i) => checkWidget(w, `widget ${i + 1}`)) };
+}
+
+/** One widget given as its text, checked as a dashboard's text checks it. */
+export function widgetOfText(text: string): WidgetIn {
+  let raw: unknown;
+  try {
+    raw = parse(text);
+  } catch (err) {
+    throw badRequest(`a widget is YAML: ${(err as Error).message.split('\n')[0]}`);
+  }
+  const got = WidgetInSchema.safeParse(raw);
+  if (!got.success) throw badRequest(`that widget: ${got.error.issues.map((i) => `${i.path.join('.') || 'the text'} ${i.message}`).join('; ')}`);
+  return got.data;
+}
+
+/** A dashboard's filters, only those it sets. */
+export const filtersOf = (f: { readonly range?: DashboardFilters['range'] | undefined; readonly vars?: DashboardFilters['vars'] | undefined }): DashboardFilters => ({ ...(f.range ? { range: f.range } : {}), ...(f.vars?.length ? { vars: f.vars } : {}) });
+
+/** One widget as its text says it: what it sets, in the order a person reads it. */
+export function widgetText(w: DashboardWidget): WidgetIn {
+  if (w.panel) return { kind: w.kind, ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}), ...(w.width ? { width: w.width } : {}), source: w.panel.source, view: w.panel.view };
+  return { kind: w.kind, size: w.size, ...(w.ref ? { ref: w.ref } : {}), ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}) };
 }
 
 export function dashboardText(d: DashboardText): string {
-  return stringify({ name: d.name, widgets: d.widgets.map((w) => ({ kind: w.kind, size: w.size, ...(w.ref ? { ref: w.ref } : {}) })) });
+  return stringify({ name: d.name, ...filtersOf(d), widgets: d.widgets.map(widgetText) });
 }
 
 /** A slug from a name: lower case letters, digits, and dashes. */
@@ -98,4 +154,4 @@ export function slugOf(name: string): string {
 }
 
 /** Whether two widgets are the same widget: one kind, pointing at one thing. A dashboard holds each once. */
-export const sameWidget = (a: Pick<DashboardWidget, 'kind' | 'ref'>, b: Pick<DashboardWidget, 'kind' | 'ref'>): boolean => a.kind === b.kind && (a.ref ?? '') === (b.ref ?? '');
+export const sameWidget = (a: DashboardWidget, b: DashboardWidget): boolean => (a.panel || b.panel || a.kind === 'section' ? JSON.stringify(widgetText(a)) === JSON.stringify(widgetText(b)) : a.kind === b.kind && (a.ref ?? '') === (b.ref ?? ''));

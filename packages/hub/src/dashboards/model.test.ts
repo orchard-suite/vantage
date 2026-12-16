@@ -22,7 +22,7 @@ describe('a dashboard as text', () => {
   test('a slug from a name, and the same widget by kind and what it points at', () => {
     expect(slugOf('Launch week: Q1!')).toBe('launch-week-q1');
     expect(slugOf('!!!')).toBe('dashboard');
-    expect(sameWidget({ kind: 'item', ref: 'SW-1' }, { kind: 'item', ref: 'SW-1' })).toBe(true);
-    expect(sameWidget({ kind: 'item', ref: 'SW-1' }, { kind: 'item', ref: 'SW-2' })).toBe(false);
+    expect(sameWidget({ kind: 'item', size: 'm', ref: 'SW-1' }, { kind: 'item', size: 'm', ref: 'SW-1' })).toBe(true);
+    expect(sameWidget({ kind: 'item', size: 'm', ref: 'SW-1' }, { kind: 'item', size: 'm', ref: 'SW-2' })).toBe(false);
   });
 });

@@ -1,0 +1,63 @@
+/**
+ * A panel (VAN-5072): where its rows come from (`source`), how it draws
+ * them (`view`), and how wide it sits. Its text form is the dashboard's
+ * YAML, so an agent writes one with the five verbs:
+ *
+ *   - kind: panel
+ *     title: Failed requests, core APIs
+ *     width: 1/2
+ *     source:
+ *       trend: { blueprint: azure_app_service, field: failure_rate_trend, pick: [orders-api, billing-api] }
+ *     view:
+ *       show: line
+ *
+ * A source names exactly one of: `list` (one or more Orrery blueprints,
+ * sorted and narrowed as in Orrery), `trend` (one trend field of the
+ * resources picked), `query` (a saved Orrery query's id), `ask` (a query
+ * made in place, sent to Orrery as it stands), `dataset` (an Orrery
+ * dataset's id), `vantage` (one of the hub's own numbers), or `note`
+ * (Markdown). Every Orrery source is read as the person (ORC-1012). Pure.
+ */
+import { z } from 'zod';
+import { SHOWS, TOTALS, VANTAGE_METRICS } from './names.ts';
+
+const Id = z.string().trim().min(1).max(120);
+/** A condition as Orrery's grid keeps it; Orrery checks it, and its answer says what is wrong. */
+const Clause = z.record(z.string(), z.unknown());
+const Sort = z.object({ field: Id, desc: z.boolean().optional() }).strict();
+
+export const SourceSchema = z.union([
+  z.object({ list: z.object({ blueprints: z.array(Id).min(1).max(8), where: z.array(Clause).max(20).optional(), sort: z.array(Sort).max(3).optional(), fields: z.array(Id).max(30).optional(), search: z.string().max(200).optional() }).strict() }).strict(),
+  z.object({ trend: z.object({ blueprint: Id, field: Id, pick: z.array(z.string().trim().min(1).max(200)).max(24) }).strict() }).strict(),
+  z.object({ query: Id }).strict(),
+  z.object({ ask: z.record(z.string(), z.unknown()) }).strict(),
+  z.object({ dataset: Id }).strict(),
+  z.object({ vantage: z.enum(VANTAGE_METRICS) }).strict(),
+  z.object({ note: z.string().max(4000) }).strict(),
+]);
+export type PanelSource = z.infer<typeof SourceSchema>;
+
+export const ViewSchema = z
+  .object({
+    show: z.enum(SHOWS),
+    /** The column along x, or that names each slice. */
+    x: Id.optional(),
+    /** The column, or columns, of numbers drawn. */
+    y: z.union([Id, z.array(Id).min(1).max(8)]).optional(),
+    /** The column whose values split the numbers into series. */
+    split: Id.optional(),
+    total: z.enum(TOTALS).optional(),
+    /** Said after each number. */
+    unit: z.string().max(12).optional(),
+    /** A gauge's most. */
+    max: z.number().positive().optional(),
+    /** How many rows a table, a list, or a grid shows, and how many slices or bars a chart keeps. */
+    rows: z.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+export type PanelView = z.infer<typeof ViewSchema>;
+
+export interface PanelSpec {
+  readonly source: PanelSource;
+  readonly view: PanelView;
+}

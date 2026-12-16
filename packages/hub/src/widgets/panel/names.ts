@@ -1,0 +1,52 @@
+/**
+ * A panel's names (VAN-5072): how wide it sits, what it draws, how its
+ * numbers add up, the hub's own numbers, and which source it reads. Pure:
+ * the hub checks a panel by them (`spec.ts`), and the page draws by them.
+ */
+import { CHART_KINDS } from '@vantage/render/chart';
+import type { Span } from '../kinds.ts';
+import type { PanelSource, PanelView } from './spec.ts';
+
+/** How wide a panel sits on a dashboard's twelve columns. */
+export const WIDTHS = ['1/4', '1/3', '1/2', '2/3', '3/4', 'full'] as const;
+export type Width = (typeof WIDTHS)[number];
+export const WIDTH_SPAN: Readonly<Record<Width, Span>> = { '1/4': 3, '1/3': 4, '1/2': 6, '2/3': 8, '3/4': 9, full: 12 };
+export const WIDTH_WORD: Readonly<Record<Width, string>> = { '1/4': 'Quarter', '1/3': 'Third', '1/2': 'Half', '2/3': 'Two thirds', '3/4': 'Three quarters', full: 'Full' };
+
+/** The hub's own numbers a panel may show, each read as the person over the dashboard's time range. */
+export const VANTAGE_METRICS = ['agent-runs', 'agent-runs-by-job', 'agent-runs-by-state', 'shipped'] as const;
+export type VantageMetric = (typeof VANTAGE_METRICS)[number];
+export const METRIC_WORD: Readonly<Record<VantageMetric, string>> = { 'agent-runs': 'Agent runs a day', 'agent-runs-by-job': 'Agent runs by job', 'agent-runs-by-state': 'Agent runs by how they ended', shipped: 'Items shipped a day' };
+
+/** What a panel draws: a chart, Orrery's grid, a table, a list, one number, or a gauge. */
+export const SHOWS = ['grid', 'table', 'list', 'stat', 'gauge', ...CHART_KINDS] as const;
+export type Show = (typeof SHOWS)[number];
+
+/** How the values that share one x stop and one series add up. */
+export const TOTALS = ['sum', 'avg', 'min', 'max', 'count', 'last'] as const;
+export type Total = (typeof TOTALS)[number];
+
+/** Which source a panel reads, by its one key. */
+export type SourceKind = 'list' | 'trend' | 'query' | 'ask' | 'dataset' | 'vantage' | 'note';
+export const sourceKind = (s: PanelSource): SourceKind => Object.keys(s)[0] as SourceKind;
+
+/** What a source still lacks before it can be read, in words; nothing when it names what it reads. */
+export function unpicked(s: PanelSource): string | undefined {
+  if ('list' in s) return s.list.blueprints.length ? undefined : 'Pick a blueprint to see it.';
+  if ('trend' in s) return !s.trend.blueprint ? 'Pick a blueprint to see it.' : !s.trend.field ? 'Pick a trend field to see it.' : undefined;
+  if ('query' in s) return s.query ? undefined : 'Pick a saved query to see it.';
+  if ('dataset' in s) return s.dataset ? undefined : 'Pick a dataset to see it.';
+  return undefined;
+}
+
+/** The y columns a view names, as a list. */
+export const ysOf = (v: PanelView): readonly string[] => (v.y === undefined ? [] : typeof v.y === 'string' ? [v.y] : v.y);
+
+/** The view a source draws best when its panel names none: a trend's lines, a list's grid, a note as itself. */
+export function viewFor(s: PanelSource): PanelView {
+  const k = sourceKind(s);
+  if (k === 'trend') return { show: 'line' };
+  if ('vantage' in s) return { show: s.vantage === 'agent-runs-by-job' ? 'hbars' : s.vantage === 'agent-runs-by-state' ? 'donut' : 'bars' };
+  if (k === 'list') return { show: 'grid' };
+  return { show: 'table' };
+}

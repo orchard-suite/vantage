@@ -16,6 +16,9 @@ import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/k
 import type { HomeTabs } from './dashboard-model.ts';
 import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
+import type { PanelData } from '../widgets/panel/frame.ts';
+import type { PanelSpec } from '../widgets/panel/spec.ts';
+import type { Width } from '../widgets/panel/names.ts';
 
 /** The days left from a day (`YYYY-MM-DD`) to the end of a year, that day not counted; the day's own year by default. */
 export const daysLeftIn = (day: string, year = Number(day.slice(0, 4))): number => Math.max(0, Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1);
@@ -126,26 +129,6 @@ export interface PinnedItem {
   readonly criteria?: readonly { readonly text: string; readonly met: boolean }[];
 }
 
-/** One column of an Orrery query as it shows it. */
-export interface OrreryColumn {
-  readonly id: string;
-  readonly title: string;
-  /** Its cells are instants, each shown in the reader's zone and date form. */
-  readonly time?: true;
-}
-
-/** An Orrery saved query, read as the person (VAN-5058 point 8): its first rows as Orrery shapes them, and how many it keeps. */
-export interface OrreryRows {
-  readonly title: string;
-  /** Where the query opens in Orrery. */
-  readonly href?: string;
-  readonly columns: readonly OrreryColumn[];
-  /** Each row's values as text, in its columns' order; a row that is a group names it and counts it. */
-  readonly rows: readonly { readonly key: string; readonly values: readonly string[] }[];
-  /** How many rows the query keeps, of which the widget shows the first. */
-  readonly kept: number;
-}
-
 /** An Orrery self-service action a person may run (VAN-5058 point 8), as Orrery lists it for them. */
 export interface OrreryAction {
   readonly id: string;
@@ -212,7 +195,7 @@ export interface WidgetData {
   readonly programs: { readonly rows: readonly TodayProgram[] };
   readonly item: PinnedItem | Unread;
   readonly program: TodayProgram | Unread;
-  readonly orrery: OrreryRows | Unread;
+  readonly orrery: PanelData | Unread;
   readonly action: OrreryAction | Unread;
   readonly actions: OrreryActions | Unread;
   readonly 'space-health': SpacePart<'health'> | Unread;
@@ -223,12 +206,27 @@ export interface WidgetData {
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'orders'> | Unread;
   readonly 'space-docs': SpacePart<'docs' | 'docsTotal'> | Unread;
+  /** A panel's source read as the person and shaped by its view (VAN-5072). */
+  readonly panel: PanelData | Unread;
+  /** A section is only its heading, which its slot carries. */
+  readonly section: null;
 }
 
 /** One widget on a page: its kind, its size, what it points at, where Today puts it, and its kind's data. */
 export type WidgetSlot =
-  | { readonly [K in WidgetKind]: { readonly kind: K; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly data: WidgetData[K] } }[WidgetKind]
-  | { readonly kind: WidgetKind; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly failed: true };
+  | { readonly [K in WidgetKind]: SlotHead & { readonly kind: K; readonly data: WidgetData[K] } }[WidgetKind]
+  | (SlotHead & { readonly kind: WidgetKind; readonly failed: true });
+
+/** What every slot carries beside its data: its size, what it points at, where Today puts it, and the words and width a dashboard gave it (VAN-5072). */
+export interface SlotHead {
+  readonly size: WidgetSize;
+  readonly ref?: string;
+  readonly place?: TodayPlace;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly width?: Width;
+  readonly panel?: PanelSpec;
+}
 
 /** Whether a pointing widget's thing could not be read. */
 export const isUnread = (d: object): d is Unread => 'missing' in d;

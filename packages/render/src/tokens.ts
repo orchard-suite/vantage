@@ -153,6 +153,9 @@ export const PATH_COLORS = {
   dark: { slate: '#9aa3b2', blue: '#6b9cf5', violet: '#a68cf5', emerald: '#4cc38a', amber: '#e5a84b', red: '#e86a6a', teal: '#4cc3c3', pink: '#e86aa8' },
 } as const;
 
+/** The order a chart takes the families in, one a series (VAN-5072): far apart in hue first, so two series side by side never look alike. */
+export const CHART_SERIES = ['blue', 'emerald', 'amber', 'violet', 'teal', 'pink', 'slate', 'red'] as const satisfies readonly (keyof (typeof PATH_COLORS)['dark'])[];
+
 /** Syntax colors for the YAML editor: keys, strings, numbers, true and false and null, comments, anchors, and punctuation. */
 export const CODE_COLORS = {
   light: { key: '#223f7d', string: '#1b5e3f', number: '#8a4b0f', atom: '#7a2f8f', comment: '#6b6963', meta: '#9a3412', punct: '#5c5b54' },
