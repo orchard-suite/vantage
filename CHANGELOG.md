@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.8.0](https://github.com/orchard-suite/vantage/compare/v7.7.0...v7.8.0) (2026-12-16)
+
+### Features
+
+* **vantage:** remove a file from an item ([f3e41ce](https://github.com/orchard-suite/vantage/commit/f3e41ce9a36d3f61602573689ad7ac824d3958c9))
+
 ## [7.7.0](https://github.com/orchard-suite/vantage/compare/v7.6.1...v7.7.0) (2026-12-16)
 
 ### Features
