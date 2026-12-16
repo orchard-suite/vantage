@@ -218,14 +218,17 @@ a record each.
 Fill every section. Plain words, short sentences. No em dashes or en
 dashes. Never name a person anywhere but the decision makers.
 
-## 5. File the work it owes
+## 5. File the work it owes, when it waits
 
-A record is not done until the work it owes is on a roadmap. Do this in
-the same pass as the record, before anyone writes code for it.
+Work your person told you to build, or agreed to, is built in this
+conversation, and you file nothing for it: the record and your commits
+are its books (VAN-3193). Only work that waits goes on a roadmap, in the
+same pass as the record.
 
 1. **Ask what it owes.** Something to build, change, take out, or play,
    now or later. A record that only writes down what already stands owes
-   nothing; say so in your answer.
+   nothing; say so in your answer. What this conversation builds now
+   gets no item.
 2. **Find the roadmap.** The program's `vantage.yaml` names its types:
    `roadmap` (initiatives, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the
@@ -242,9 +245,6 @@ the same pass as the record, before anyone writes code for it.
    proposed, link the items that must not start before its ruling
    `waits-on` the record too (guide#waiting-on-a-record); never file a
    task that asks its ruler to rule it.
-5. **Claim what starts now.** When this conversation goes on to build
-   it, claim the work item and move it to doing before the first change,
-   as `vantage-work` says. Work that waits stays open.
 
 ## 6. Find and file conflicts
 
