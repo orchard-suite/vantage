@@ -62,6 +62,8 @@ interface Member {
   /** Where the write log stood when its rows were last set; a later place means a test wrote. */
   mark: string;
   wipes: number;
+  /** Puts back what the planner believes of each table's size as it was when the database started. */
+  readonly sizes: string;
 }
 
 /** One loan of a database. */
@@ -84,6 +86,8 @@ const COUNT_CHANGES = `
 `;
 const WRITTEN = `select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname = 'public' and pg_relation_size(c.oid) > 0 order by c.relname`;
 const MARK = 'select pg_current_wal_insert_lsn()::text as mark';
+/** A statement that sets each table's size, as the planner reads it, back to what it is now. */
+const SIZES = `select 'update pg_class c set relpages = v.p, reltuples = v.t, relallvisible = v.a from (values ' || string_agg(format('(%s, %s, %s::real, %s)', c.oid, c.relpages, c.reltuples, c.relallvisible), ', ') || ') v(o, p, t, a) where c.oid = v.o' as sizes from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname = 'public'`;
 
 /** The name a template takes on disk: every migration's text, the engine's version, and the month its partitions were made in. */
 export function templateName(now: Date = new Date()): string {
@@ -136,7 +140,7 @@ export class TestPool {
     const pg = await migratedCopy(this.template());
     const seed = await rowsAside(pg, SEED);
     await pg.exec(COUNT_CHANGES);
-    return { pg, db: connectPglite(pg), seed, worlds: new Map(), shape: await one(pg, SHAPE, 'shape'), at: undefined, mark: await one(pg, MARK, 'mark'), wipes: 0 };
+    return { pg, db: connectPglite(pg), seed, worlds: new Map(), shape: await one(pg, SHAPE, 'shape'), at: undefined, mark: await one(pg, MARK, 'mark'), wipes: 0, sizes: await one(pg, SIZES, 'sizes') };
   }
 
   /** Sets a member's rows to the world's, or the template's; false when it cannot be made clean. */
@@ -158,6 +162,8 @@ export class TestPool {
         await pg.exec(['set session_replication_role = replica', ...written.map((t) => `delete from public.${ident(t)}`), 'set session_replication_role = default'].join('; '));
         // Emptied files, so the next rows land where a new database would put them.
         await pg.query(`vacuum ${written.map((t) => `public.${ident(t)}`).join(', ')}`);
+        // Vacuum records each table as empty, and the planner then plans a read for an empty table, unlike a new database's.
+        await pg.exec(member.sizes);
       }
       await pg.exec((has ?? member.seed).restore);
       if (++member.wipes % CHECKPOINT_EVERY === 0) await pg.exec('checkpoint');
