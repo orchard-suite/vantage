@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.7.0](https://github.com/orchard-suite/vantage/compare/v7.6.1...v7.7.0) (2026-12-16)
+
+### Features
+
+* **vantage:** the hub keeps the books from commits ([f6d7550](https://github.com/orchard-suite/vantage/commit/f6d7550fa8d865508ea56eb12e640dd72b018394))
+
+### Bug Fixes
+
+* **vantage:** drop landed check from plugin zip ([8264d48](https://github.com/orchard-suite/vantage/commit/8264d48a2811b47a194693333d9da8173923894c))
+
 ## [7.6.1](https://github.com/orchard-suite/vantage/compare/v7.6.0...v7.6.1) (2026-12-16)
 
 ### Bug Fixes
