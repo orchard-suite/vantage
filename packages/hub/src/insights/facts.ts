@@ -97,6 +97,9 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
 /** Whether record `s` names a record on purpose: in supersedes, amends, or related. */
 const NAMES_ON_PURPOSE = (id: string): string => `(s.related ? ${id} or s.amends ? ${id} or coalesce(s.supersedes_id = ${id}, false))`;
 
+/** A field's prose: its text with each span in code font taken out, since a name a file types keeps its old word. */
+const prose = (field: string): string => `regexp_replace(${field}, '\`[^\`]*\`', '', 'g')`;
+
 const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces w on w.id = g.workspace_id where g.id = s.registry_id)';
 
 /**
@@ -140,14 +143,14 @@ export async function staleRefs(db: Db, orgId: string, recordId?: string): Promi
   for (const r of retiring) {
     const by = qualifiedRef(r.prefix, r.number);
     for (const name of r.retires) {
-      // A whole word in the record's own prose, its title included, decided before or after the record that retired it.
+      // A whole word in the record's own prose outside code font, its title included, decided before or after the record that retired it.
       const { op, pattern } = namePatternSql(name.name);
       const users = await db.query<{ id: string; prefix: string; number: number; scope: string | null; field: string }>(
         `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope,
-                case when s.title ${op} $3 then 'title' when s.decision ${op} $3 then 'decision' when s.context ${op} $3 then 'context' when s.design ${op} $3 then 'design' else 'consequences' end as field
+                case when ${prose('s.title')} ${op} $3 then 'title' when ${prose('s.decision')} ${op} $3 then 'decision' when ${prose('s.context')} ${op} $3 then 'context' when ${prose('s.design')} ${op} $3 then 'design' else 'consequences' end as field
            from decisions s join decision_registries sr on sr.id = s.registry_id
           where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and ($4::text is null or s.id = $4)
-            and (s.title ${op} $3 or s.decision ${op} $3 or s.context ${op} $3 or s.design ${op} $3 or s.consequences ${op} $3)
+            and (${prose('s.title')} ${op} $3 or ${prose('s.decision')} ${op} $3 or ${prose('s.context')} ${op} $3 or ${prose('s.design')} ${op} $3 or ${prose('s.consequences')} ${op} $3)
             and not ${NAMES_ON_PURPOSE('$2')}
           order by sr.prefix, s.number`,
         [orgId, r.id, pattern, recordId ?? null],
