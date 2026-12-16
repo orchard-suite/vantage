@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.121.3](https://github.com/orchard-suite/vantage/compare/v6.121.2...v6.121.3) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** the export names where a deck is shared ([f715e44](https://github.com/orchard-suite/vantage/commit/f715e44980a03ca8020b5cc7622d24330b1a9b16))
+
 ## [6.121.2](https://github.com/orchard-suite/vantage/compare/v6.121.1...v6.121.2) (2026-12-16)
 
 ### Bug Fixes
