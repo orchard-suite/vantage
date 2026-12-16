@@ -119,7 +119,7 @@ export async function holdsAttachments(blob: BlobStore, conversationId: string, 
   return sizes.every((s, i) => s !== undefined && s === attachments[i]!.size);
 }
 
-/** The blocks a turn hands the model before the person's words: each file as the model reads it. A file gone from the store is said to be gone. */
+/** The blocks a turn hands the model before the person's words: each file as the model reads it, then its name for a write that takes a file. A file gone from the store is said to be gone. */
 export async function attachmentBlocks(blob: BlobStore, conversationId: string, attachments: readonly SproutAttachment[]): Promise<ContentBlockParam[]> {
   const blocks: ContentBlockParam[] = [];
   for (const a of attachments) {
@@ -128,6 +128,7 @@ export async function attachmentBlocks(blob: BlobStore, conversationId: string, 
     else if (file.kind === 'image') blocks.push({ type: 'image', source: { type: 'base64', media_type: imageType(a.id), data: Buffer.from(file.bytes).toString('base64') } });
     else if (file.kind === 'pdf') blocks.push({ type: 'document', title: a.name, source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from(file.bytes).toString('base64') } });
     else blocks.push({ type: 'document', title: a.name, source: { type: 'text', media_type: 'text/plain', data: new TextDecoder().decode(file.bytes) } });
+    if (file) blocks.push({ type: 'text', text: `(The person sent ${a.name}. To attach or save it, send chat:${a.id} as its data.)` });
   }
   return blocks;
 }

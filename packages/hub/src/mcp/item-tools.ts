@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { DISK_PATH, pathRefusal, takeUpload, UPLOAD_REF } from '../uploads.ts';
+import { namedFile } from '../uploads.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
 import { attachmentType } from '../sprout/contract.ts';
@@ -336,11 +336,7 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
   );
 }
 
-/** An attached file's bytes as sent: base64, or a file that went by upload; a path is answered with an upload address, never stored as the file. */
+/** An attached file's bytes as sent: base64, or a file named in its place; a path is answered with an upload address, never stored as the file. */
 async function attachedBytes(ctx: AppContext, p: Principal, name: string, data: string): Promise<Uint8Array> {
-  const sent = data.trim();
-  const up = UPLOAD_REF.exec(sent);
-  if (up) return takeUpload(ctx, p.orgId, up[1]!);
-  if (DISK_PATH.test(sent)) throw await pathRefusal(ctx, p, name, sent);
-  return Uint8Array.from(Buffer.from(sent, 'base64'));
+  return (await namedFile(ctx, p, name, data)) ?? Uint8Array.from(Buffer.from(data.trim(), 'base64'));
 }

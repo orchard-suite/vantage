@@ -64,7 +64,7 @@ describe('a conversation running a turn', () => {
     expect(es.find((e) => e.kind === 'sent')).toMatchObject({ text: '', attachments: [png] });
     expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'shop.png' });
     const content = r.claude.messages[0]!.message.content;
-    expect(Array.isArray(content) ? content.map((b) => b.type) : content).toEqual(['image']);
+    expect(Array.isArray(content) ? content.map((b) => b.type) : content).toEqual(['image', 'text']);
     await r.run.close();
     await r.ctx.db.close();
   });

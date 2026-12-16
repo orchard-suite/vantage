@@ -19,7 +19,7 @@ import { badRequest } from '../http.ts';
 import { workspaceIconMap, workspaceIcons } from '../workspace-icons.ts';
 import type { ResourceData } from '../render/resources.ts';
 import type { Principal } from '../auth/principal.ts';
-import { DISK_PATH, pathRefusal, takeUpload, UPLOAD_REF } from '../uploads.ts';
+import { namedFile } from '../uploads.ts';
 
 export interface Attachment {
   /** The path the document names, relative to it. */
@@ -122,15 +122,13 @@ function checked(path: string, ext: string, bytes: Uint8Array, how: string): Uin
   return bytes;
 }
 
-/** Decodes `{ path: what was sent }` from a request body: a file that went by upload is read from it, and a path is answered with an upload address. */
-export async function decodeAssets(ctx: Pick<AppContext, 'blob' | 'config'>, p: Pick<Principal, 'orgId'>, encoded: Readonly<Record<string, string>> | undefined): Promise<Record<string, Uint8Array> | undefined> {
+/** Decodes `{ path: what was sent }` from a request body: a file named in place of its bytes is read from where it is, and a path is answered with an upload address. */
+export async function decodeAssets(ctx: Pick<AppContext, 'blob' | 'config'>, p: Pick<Principal, 'orgId' | 'conversation'>, encoded: Readonly<Record<string, string>> | undefined): Promise<Record<string, Uint8Array> | undefined> {
   if (!encoded) return undefined;
   const out: Record<string, Uint8Array> = {};
   for (const [path, sent] of Object.entries(encoded)) {
-    const up = UPLOAD_REF.exec(sent.trim());
-    if (up) out[path] = checked(path, path.slice(path.lastIndexOf('.') + 1).toLowerCase(), await takeUpload(ctx, p.orgId, up[1]!), 'Send that file again by a new upload address');
-    else if (DISK_PATH.test(sent.trim())) throw await pathRefusal(ctx, p, path, sent.trim());
-    else out[path] = sentFile(path, sent);
+    const named = await namedFile(ctx, p, path, sent);
+    out[path] = named ? checked(path, path.slice(path.lastIndexOf('.') + 1).toLowerCase(), named, 'Send that file again') : sentFile(path, sent);
   }
   return out;
 }

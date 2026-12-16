@@ -2323,6 +2323,10 @@ address and the one command your shell runs to send the file there
 `upload:<id>` in place of the path. An address takes one file of up to
 2 MB and lasts an hour; it needs no token, so never share it.
 
+A file a person sent you in a Sprout conversation comes with its name,
+`chat:<id>`. Send that name as an attachment's `data`, or as a file in
+`assets`, and the hub reads the file from the conversation.
+
 The Vantage plugin can run on your machine as a bridge that works on
 files: a whole space copied into a folder, edited with your own tools, and
 sent back, and every file sent from its path. That bridge comes with the
