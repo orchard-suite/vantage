@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.0.1](https://github.com/orchard-suite/vantage/compare/v7.0.0...v7.0.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** warm today for this month's lookers ([fbb923a](https://github.com/orchard-suite/vantage/commit/fbb923ae8a60c17059c8942209b0b11ea963e83a))
+
 ## [7.0.0](https://github.com/orchard-suite/vantage/compare/v6.122.1...v7.0.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
