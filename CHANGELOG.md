@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.0.0](https://github.com/orchard-suite/vantage/compare/v6.122.1...v7.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** run an item on any template ([3d3383a](https://github.com/orchard-suite/vantage/commit/3d3383a39342d92b0d4178b1191ee1d82ded11f9))
+
+### Features
+
+* **vantage:** run an item on any template ([3d3383a](https://github.com/orchard-suite/vantage/commit/3d3383a39342d92b0d4178b1191ee1d82ded11f9))
+
 ## [6.122.1](https://github.com/orchard-suite/vantage/compare/v6.122.0...v6.122.1) (2026-12-16)
 
 ### Bug Fixes
