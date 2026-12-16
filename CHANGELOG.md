@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.9.0](https://github.com/orchard-suite/vantage/compare/v7.8.0...v7.9.0) (2026-12-16)
+
+### Features
+
+* **vantage:** working hubs follow a proven line ([39542d1](https://github.com/orchard-suite/vantage/commit/39542d169b3266b0a82fc04dec321dc2ec91cc62))
+* **vantage:** a decision built now files nothing ([41c7e96](https://github.com/orchard-suite/vantage/commit/41c7e96a7c8fddb976b0920a32f75f3678be0fc8))
+* **vantage:** climb speed on this machine ([6d6c62f](https://github.com/orchard-suite/vantage/commit/6d6c62f1092ecb6f6826d14c5afe0a7ace50df0e))
+
 ## [7.8.0](https://github.com/orchard-suite/vantage/compare/v7.7.0...v7.8.0) (2026-12-16)
 
 ### Features
