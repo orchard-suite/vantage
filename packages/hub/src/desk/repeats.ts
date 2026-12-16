@@ -64,6 +64,11 @@ export function wordsOf(title: string): Set<string> {
   return new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w)));
 }
 
+/** A pattern a lowercased title matches when it says one of this title's words: a word is letters and digits only, so none needs escaping. */
+function sharesWord(title: string): string {
+  return `(^|[^[:alnum:]])(${[...wordsOf(title)].join('|')})([^[:alnum:]]|$)`;
+}
+
 /** How alike two titles are: the words they share over the words either says, 0 to 1. */
 export function alike(a: string, b: string): number {
   const x = wordsOf(a);
@@ -100,13 +105,14 @@ export async function repeatOf(ctx: AppContext, p: Principal, f: Found): Promise
   const suggested = (await suggestionOn(ctx.dbRead, s))?.duplicate;
   let pick: { key: string; by: string } | undefined;
   if (suggested && suggested.toUpperCase() !== s.key.toUpperCase()) pick = { key: suggested, by: 'an agent' };
-  else {
-    // An item already linked either way, by any link, is never offered: the two were judged.
+  else if (wordsOf(s.title).size) {
+    // An item already linked either way, by any link, is never offered: the two were judged. Its own links are `linked`; the others' are read here, only for a title that shares a word, since one that shares none is never alike.
     const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
-      `select i.id, i.key, i.title from items i where i.org_id = $1 and i.kind_id = $2 and i.id <> $3 and i.class not in ('done', 'parked')
-         and not exists (select 1 from item_links l where (l.item_id = i.id and l.target in ($3, $5)) or (l.item_id = $3 and l.target in (i.id, i.key)))
-       order by i.created_at desc limit $4`,
-      [s.orgId, s.kindId, s.id, SCAN, s.key],
+      `select i.id, i.key, i.title from (
+         select id, key, title, created_at from items where org_id = $1 and kind_id = $2 and id <> $3 and class not in ('done', 'parked') order by created_at desc limit $4) i
+        where lower(i.title) ~ $6 and not exists (select 1 from item_links l where l.item_id = i.id and l.target in ($3, $5))
+        order by i.created_at desc`,
+      [s.orgId, s.kindId, s.id, SCAN, s.key, sharesWord(s.title)],
     );
     const best = rows
       .filter((r) => !linked.has(r.id) && !linked.has(r.key))

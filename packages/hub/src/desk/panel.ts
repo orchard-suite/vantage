@@ -76,11 +76,13 @@ type ShippedRow = { id: string; key: string; title: string; state: string; kind_
 /** The reader's items that shipped in the last two weeks, newest first. */
 export async function shippedLately(ctx: AppContext, p: Principal): Promise<Shipped[]> {
   if (p.viewAs) return [];
+  // Every event sets an item's updated_at, so only an item touched in the window can have moved in it: the owned index reads just those, never all a person owns.
   const rows = await ctx.dbRead.query<ShippedRow>(
     `select i.id, i.key, i.title, i.state, i.kind_id, w.slug, w.name, e.at
        from items i join workspaces w on w.id = i.workspace_id and w.disabled_at is null
        join lateral (select at from item_events where item_id = i.id and type = 'moved' order by position desc limit 1) e on true
       where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and i.class <> 'parked' and e.at > now() - make_interval(days => $3)
+        and i.updated_at > now() - make_interval(days => $3)
       order by e.at desc limit $4`,
     [p.orgId, p.userId, PANEL_DAYS, SHIPPED_SHOWN * 3],
   );
