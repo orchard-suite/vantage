@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.12.2](https://github.com/orchard-suite/vantage/compare/v7.12.1...v7.12.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** old words in code font raise no card ([5478951](https://github.com/orchard-suite/vantage/commit/5478951af860bd6d222ae3125803ac1def7595bb))
+
 ## [7.12.1](https://github.com/orchard-suite/vantage/compare/v7.12.0...v7.12.1) (2026-12-16)
 
 ### Bug Fixes
