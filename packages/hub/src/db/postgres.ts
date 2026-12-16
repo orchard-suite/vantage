@@ -77,7 +77,9 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
       const read = READ.test(text);
       for (let attempt = 1; ; attempt++) {
         try {
-          const rows = await take(() => sql.unsafe(text, params.map(bindable) as never[]));
+          // Prepared, so each connection keeps a statement's parse and, once the server finds a generic plan as good, its
+          // plan too: the hub's composed reads cost more to plan than to run, and planning each call again filled the CPU.
+          const rows = await take(() => sql.unsafe(text, params.map(bindable) as never[], { prepare: true }));
           return rows as unknown as T[];
         } catch (err) {
           if (tx && dropped(err)) tx.dead = true;
