@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.10.0](https://github.com/orchard-suite/vantage/compare/v7.9.0...v7.10.0) (2026-12-16)
+
+### Features
+
+* **vantage:** a new page in an area names its kind ([44c332c](https://github.com/orchard-suite/vantage/commit/44c332c8805a4a937aa8188c68b73116372f85d5))
+
+### Bug Fixes
+
+* **vantage:** keep the write door under its size ([744b143](https://github.com/orchard-suite/vantage/commit/744b14364d1a4fc382c854963f2826b9a2eddacf))
+* **vantage:** keep write's tool text in its budget ([f25af51](https://github.com/orchard-suite/vantage/commit/f25af516fd25b0c9beed7ca4ea67c0f9b8709e7b))
+
 ## [7.9.0](https://github.com/orchard-suite/vantage/compare/v7.8.0...v7.9.0) (2026-12-16)
 
 ### Features
