@@ -6,7 +6,7 @@
 import { hubRoutes } from './hub-routes.ts';
 import { describe } from '../identity/describe.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
-import { workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
+import { headKind, workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
 import { dayText } from '../day.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
@@ -217,7 +217,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (tab === 'analytics') {
       const v = kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
       const found = v && c.req.query('kind') ? await kindAmong(ctx.dbRead, p.orgId, kinds, c.req.query('kind')!, workspace.slug) : undefined;
-      const kind = found ? { address: found.address, name: found.name } : undefined;
+      const kind = found ? headKind(found) : undefined;
       const work = v ? workHeadModel({ ...(kind ? { kind } : {}), spaceName: head.name, words: `How work flows, week of ${dayText(v.answer.lens.week)}`, tabs: workTabList(workspace, kind, viewsOf(found), 'analytics') }) : undefined;
       const analytics = v ? analyticsModel(v, analyticsHref({ zoom: workspace.slug, base: `/w/${encodeURIComponent(workspace.slug)}?tab=analytics` })) : undefined;
       const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
@@ -229,7 +229,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const work = declines.length ? { ...tab0, declines } : tab0;
     const kind = work.current;
     const here = work.all?.lineup ? 'Lineup' : work.display ? VIEW_TEXT[work.display.view] : 'Work';
-    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && { address: kind.address, name: kind.name }, here)], view: { kind: 'work', head, work: workView(workspace, work) } });
+    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && headKind(kind), here)], view: { kind: 'work', head, work: workView(workspace, work) } });
   });
 
   // A permanent link opens the thing wherever it is now (VAN-3045).

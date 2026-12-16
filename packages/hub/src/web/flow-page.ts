@@ -19,7 +19,7 @@ import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
 import { editOf, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import type { MoveActions } from '../flow/move-actions-shape.ts';
 import { who } from './people.ts';
-import { viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
+import { headKind, viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 export interface FlowPageModel {
@@ -186,7 +186,7 @@ export interface FlowEditorModel {
 export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
   const k = m.kind;
   const def = k.definition;
-  const kind = { address: k.address, name: k.name };
+  const kind = headKind(k);
   const steps = sproutSteps(def, m.plan);
   const origin: FlowView['origin'] = m.base ?? (m.documentUrl ? { document: m.documentUrl } : {});
   return {

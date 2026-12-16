@@ -10,7 +10,7 @@ import type { HubEnv } from './env.ts';
 import { accessibleWorkspaces, ownWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { workCrumbs } from './work-head.ts';
+import { headKind, workCrumbs } from './work-head.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { spaceName, when } from './library.ts';
 import { listVersions } from '../documents/repo.ts';
@@ -102,7 +102,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       versions,
       actions: lead ? await moveActions(ctx, p, kind.address, def.moves) : undefined,
     });
-    return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.address}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { address: kind.address, name: kind.name }, 'Lifecycle')], view: { kind: 'flow', ...view } });
+    return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.address}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, headKind(kind), 'Lifecycle')], view: { kind: 'flow', ...view } });
   });
 
   return app;

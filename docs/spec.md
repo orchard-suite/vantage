@@ -3933,7 +3933,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `due`, and `from`. Its `due` is read like any due date, so a late one
   is overdue. A person's own decisions are records in their own
   workspace's registry; neither is a companion page. A forecast does not
-  count a follow-up as work.
+  count a follow-up as work. A person reads the kind as their Agent
+  watchlist: the Spaces panel shows it on a line of its own below the
+  space's boards, and its page is titled so, since what is on it is
+  kept by their agents and is not theirs to do.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders

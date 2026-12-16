@@ -17,7 +17,7 @@ import { isRequest } from '../tracking/risk.ts';
 import type { LinePressure } from '../tracking/align.ts';
 import { displayWords, isMounted, type Display, type Source, type ViewId } from './list/display.ts';
 import type { ListSource, RoadmapMount } from './list/model.ts';
-import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
+import { headKind, viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
 import { workViews, type WorkViews } from './work-saved.ts';
 import { boardBar, type BoardBar, type BoardViews } from './work-board-views.ts';
@@ -159,7 +159,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const d = m.display;
   const src = m.source;
   const view = d?.view;
-  const kind = cur ? { address: cur.address, name: cur.name } : undefined;
+  const kind = cur ? headKind(cur) : undefined;
   const narrowed = [m.filters.query, m.state, m.due, m.fact].filter(Boolean).length;
   // A shared view and Mine narrow the board too, and the count says which (VAN-3101).
   const sliced = m.boardViews && d?.view === 'board' ? [m.boardViews.active ? `in ${m.boardViews.active.name}` : '', m.boardViews.mine ? 'yours' : ''].filter(Boolean).join(', ') : '';

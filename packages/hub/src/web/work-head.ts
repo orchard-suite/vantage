@@ -8,7 +8,8 @@
  * one summary line and the tabs to one menu button.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import { rootOf, type KindDef } from '../tracking/kinds.ts';
+import { jobOf, rootOf, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { kindWord } from '../tracking/kind-words.ts';
 import { type ViewTab } from './view-tabs.ts';
 import { VIEW_TEXT, VIEWS, type ViewId } from './list/display.ts';
 import type { IconName } from './icons.ts';
@@ -18,6 +19,9 @@ export interface HeadKind {
   readonly address: string;
   readonly name: string;
 }
+
+/** A kind as a head names it: by its job's word where the space keeps one kind for the job, as the Spaces panel does. */
+export const headKind = (k: Pick<KindRow, 'address' | 'name' | 'definition'>): HeadKind => ({ address: k.address, name: kindWord(k.name, jobOf(k.definition)) });
 
 /** Where a space's work opens in a view. */
 export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | undefined, view?: ViewId | 'lineup', keep: Readonly<Record<string, string | undefined>> = {}): string {

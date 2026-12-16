@@ -14,7 +14,7 @@ import type { ShellSpace } from '../../../hub/src/web/shell-data.ts';
 import { panelGroups, type PanelGroup } from '../../../hub/src/web/shell-groups.ts';
 import { favoriteList, type Favorite } from '../../../hub/src/favorites/list.ts';
 import { AREA_NAME } from '../../../hub/src/areas/words.ts';
-import { ONE_PER_SPACE } from '../../../hub/src/tracking/kind-words.ts';
+import { kindWord } from '../../../hub/src/tracking/kind-words.ts';
 import type { DocumentForm } from '../../../hub/src/documents/form.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { PersonFace, Seal, SpaceTile } from '../kit/marks.tsx';
@@ -118,10 +118,12 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
   // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own (VAN-5034).
-  const kindLabel = (k: ShellSpace['kinds'][number]): string => (k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name);
+  const kindLabel = (k: ShellSpace['kinds'][number]): string => kindWord(shortKind(k.name, w.name), k.job);
   const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}`);
   // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Orchestrate page (VAN-3126): its kinds leave for one Orchestrate line.
-  const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap);
+  // Follow-ups are waits the person's agents keep (VAN-3116): they leave the Boards for one Agent watchlist line, apart from the person's own work.
+  const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap && k.job !== 'follow-up');
+  const watch = s?.kinds.find((k) => k.job === 'follow-up');
   const roadmaps = (s?.kinds ?? []).filter((k) => k.roadmap);
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
   const regs = s?.registries ?? [];
@@ -169,6 +171,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       {s?.standard !== undefined ? <Line lead={<Icon name="standard" size={14} />} label="Standard" href={`${base}/standard`} on={n === 'standard'} ct={`ed. ${s.standard}`} /> : null}
       <Line lead={<Icon name="book" size={14} />} label="Docs" href={`/library?space=${encodeURIComponent(w.slug)}`} on={n === 'docs'} ct={w.count || undefined} />
       <Line lead={<Icon name="play" size={14} />} label="Jobs" href={`${base}/jobs`} on={n === 'jobs'} ct={s?.jobs ? `${s.jobs.on} on` : undefined} />
+      {watch ? <Line lead={<Icon name="eye" size={14} />} label={kindLabel(watch)} hint="What your agents keep an eye on for you; nothing here is yours to do" href={board(watch)} on={n === `work:${watch.address}`} ct={watch.count} /> : null}
       {inner}
       <Fold label="More" on={parts.some(([t]) => n === `part:${t}`)}>
         {parts.map(([t, label]) => (
