@@ -118,6 +118,12 @@ export interface FindQuery {
   readonly countBy?: 'state' | 'class' | 'kind' | 'holder';
 }
 
+/** A word of the hub's own vocabulary as a SQL literal; anything else is refused, so no caller's text reaches the statement. */
+function vocabulary(word: string): string {
+  if (!/^[a-z][a-z-]*$/.test(word)) throw badRequest(`${word} is not a word the hub knows here`);
+  return `'${word}'`;
+}
+
 const DATE_COLUMN = { created: 'i.created_at', updated: 'i.updated_at', moved: 'i.state_since' } as const;
 
 /** The conditions one query adds, with its parameters pushed onto `params`. */
@@ -128,8 +134,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(sql(params.length));
   };
   if (q.kinds?.length) add((n) => kindIsNamed('k', n), kindNames(q.kinds));
-  // A definition saved before chains carried their root names its shipped base itself.
-  if (q.bases?.length) add((n) => `k.root = any($${n}::text[])`, [...q.bases]);
+  // A shipped kind's name is a word of the hub's own, written into the text so a plan kept for many calls still sees it.
+  if (q.bases?.length) where.push(`k.root in (${q.bases.map(vocabulary).join(', ')})`);
   if (q.state) add((n) => `i.state = $${n}`, q.state);
   if (q.states?.length) add((n) => `i.state = any($${n}::text[])`, [...q.states]);
   if (q.class) add((n) => `i.class = $${n}`, q.class);
@@ -159,8 +165,11 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.owner === 'none') where.push('i.owner_id is null');
   else if (q.owner) {
     const o = await ownerOf(ctx.db, p, q.owner).catch(() => undefined);
-    add((n) => `i.owner_kind = $${n}`, o?.kind ?? '-');
-    add((n) => `i.owner_id = $${n}`, o?.id ?? '-');
+    if (!o) where.push('false');
+    else {
+      where.push(`i.owner_kind = ${vocabulary(o.kind)}`);
+      add((n) => `i.owner_id = $${n}`, o.id);
+    }
   }
   if (q.scope) {
     params.push(await checkScope(ctx.db, p.orgId, q.scope));
