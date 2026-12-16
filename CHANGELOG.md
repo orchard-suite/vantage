@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.121.1](https://github.com/orchard-suite/vantage/compare/v6.121.0...v6.121.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** decide says it sweeps for clashes ([dbb414f](https://github.com/orchard-suite/vantage/commit/dbb414f7dd12b6fb6745690ed98b674eaf9afe17))
+* **vantage:** fit decide's trigger in its budget ([8b82dca](https://github.com/orchard-suite/vantage/commit/8b82dca7d17fe26155474422d11bc90b31477718))
+
 ## [6.121.0](https://github.com/orchard-suite/vantage/compare/v6.120.3...v6.121.0) (2026-12-15)
 
 ### Features
