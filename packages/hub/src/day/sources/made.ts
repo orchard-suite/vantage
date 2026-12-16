@@ -73,10 +73,13 @@ export const madeSource: DaySource = {
         [p.orgId, w.start, w.end, p.userId, MADE],
       ),
     ]);
+    const marks = journalMarks(journal, w.day);
+    const journalPages = new Set(marks.map((m) => m.href));
     return {
       activity: [
-        ...journalMarks(journal, w.day),
-        ...delivered.map((d): Activity => {
+        ...marks,
+        // A run that only wrote the journal is already in its stretch of writing.
+        ...delivered.filter((d) => !journalPages.has(deliveryMark(d).href)).map((d): Activity => {
           const m = deliveryMark(d);
           // A mark that names no one thing says which job made what it lists.
           return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title: m.href === deliveryHref(d.run) ? `${d.template} ${m.title}` : m.title, href: m.href, who: [], by: d.space ? `${d.template} for ${d.space}` : d.template };
