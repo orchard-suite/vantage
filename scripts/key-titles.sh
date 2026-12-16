@@ -29,5 +29,5 @@ if [ -n "$prefixes" ]; then
 fi
 keys="$(printf '%s\n' $untitled $bare | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
 [ -n "$keys" ] || exit 0
-reason="Your reply names $keys without its title. It is already on screen, so never send it again. Send one short line that titles each one as [KEY (Title)](url), with the title and URL the hub's answer gave (vantage_read the key if you do not have them), and title every mention of a key from now on."
+reason="Your reply names $keys without a titled link. It is already on screen, so never send it again. Send one short line that titles each one as [KEY (Title)](url), with the title and URL the hub's answer gave (vantage_read the key if you do not have them), and title every mention of a key from now on."
 printf '{"decision":"block","reason":"%s"}\n' "$reason"

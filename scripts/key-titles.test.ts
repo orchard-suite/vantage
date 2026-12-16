@@ -17,7 +17,7 @@ describe('key titles', () => {
     const out = stop('Order: [SW-6](https://hub.example.com/w/shop/work/SW-6) first, then [SHOP-3001](https://hub.example.com/w/shop/decisions/SHOP-3001) and [SW-6](https://hub.example.com/w/shop/work/SW-6).');
     const answer = JSON.parse(out) as { decision: string; reason: string };
     expect(answer.decision).toBe('block');
-    expect(answer.reason).toStartWith('Your reply names SHOP-3001 SW-6 without its title.');
+    expect(answer.reason).toStartWith('Your reply names SHOP-3001 SW-6 without a titled link.');
     expect(answer.reason).toContain('[KEY (Title)](url)');
   });
 
@@ -30,7 +30,7 @@ describe('key titles', () => {
 
   test('sends back a bare key of a kind the reply links, and leaves look-alikes and code', () => {
     const out = stop('[SW-6 (Clone the template)](https://hub.example.com/w/shop/work/SW-6) comes first. SW-7 follows, then SW-6 again. UTF-8 and `SW-9` stay.');
-    expect((JSON.parse(out) as { reason: string }).reason).toStartWith('Your reply names SW-6 SW-7 without its title.');
+    expect((JSON.parse(out) as { reason: string }).reason).toStartWith('Your reply names SW-6 SW-7 without a titled link.');
   });
 
   test('passes titled keys, named links, links off a hub, and code', () => {
