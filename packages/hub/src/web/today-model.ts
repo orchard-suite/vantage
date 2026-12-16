@@ -70,9 +70,10 @@ export interface TodayRun {
   readonly href: string;
 }
 
-/** One run's delivery today (VAN-5071): its job, what it made, where it opens, and whether the reader opened it yet. */
+/** What a job delivered today (VAN-5071): its job, what it made, where it opens, whether the reader opened it yet, and how many of today's runs made it. */
 export interface TodayDelivery {
   readonly run: string;
+  readonly times: number;
   readonly job: string;
   readonly title: string;
   readonly href: string;
@@ -202,7 +203,7 @@ export interface WidgetData {
   readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
   readonly sprout: { readonly questions: readonly string[] };
   readonly agents: TodayAgents;
-  /** What the reader's jobs delivered today, newest first, and how many in all. */
+  /** What the reader's jobs delivered today, newest first, one row for each thing however many runs made it, and how many things in all. */
   readonly delivered: { readonly rows: readonly TodayDelivery[]; readonly total: number };
   readonly goals: TodayGoals;
   readonly upkeep: { readonly batches: readonly UpkeepBatch[] };

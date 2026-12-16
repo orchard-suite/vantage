@@ -119,6 +119,7 @@ export function DeliveredWidget({ data, size }: { readonly data: WidgetData['del
                   <span className="wg-rs">{d.fresh ? 'New' : 'Opened'}</span>
                   <span className="wg-rt">
                     {d.job} <a href={d.href}>{d.title}</a>
+                    {d.times > 1 ? `, ${d.times} runs` : null}
                   </span>
                   <Ago at={d.at} />
                 </li>

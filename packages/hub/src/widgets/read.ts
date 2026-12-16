@@ -26,7 +26,7 @@ import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
 import { cutNamed, cutsFor, MINE_CUT, placeGoals } from '../tracking/goals-place.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
-import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayGoal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
@@ -200,8 +200,15 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   agents: (env) => agentsToday(env),
   delivered: async (env) => {
     const all = await deliveredBetween(env.ctx, env.p, dayStart(), new Date(Date.now() + 60_000), DELIVERED);
-    const rows = all.map((d) => ({ run: d.run, job: d.space ? `${d.template} for ${d.space}` : d.template, ...deliveryMark(d), at: d.at.toISOString(), fresh: d.fresh }));
-    return { rows: rows.slice(0, RUNS), total: rows.length };
+    // Runs that made the same thing, such as a journal written turn after turn, are one row at the newest, so they never crowd out the rest.
+    const rows = new Map<string, TodayDelivery>();
+    for (const d of all) {
+      const m = deliveryMark(d);
+      const had = rows.get(m.href);
+      const job = d.space ? `${d.template} for ${d.space}` : d.template;
+      rows.set(m.href, had ? { ...had, times: had.times + 1, fresh: had.fresh || d.fresh } : { run: d.run, job, ...m, at: d.at.toISOString(), fresh: d.fresh, times: 1 });
+    }
+    return { rows: [...rows.values()].slice(0, RUNS), total: rows.size };
   },
   goals: (env) => goalsToday(env),
   upkeep: async (env) => ({ batches: upkeepBatches((await env.inbox()).desk.rows) }),
