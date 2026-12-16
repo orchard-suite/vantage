@@ -16,7 +16,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-import { budgetOf } from './perf/budgets.ts';
+import { budgetOf, type Budget } from './perf/budgets.ts';
 import type { StepResult } from './perf/step.ts';
 import { SURFACES } from './perf/surfaces.ts';
 import { HELD_MS } from '../../packages/hub/src/day/read.ts';
@@ -41,7 +41,7 @@ export interface PageTiming {
   readonly p50: number;
   readonly p95: number;
   readonly max: number;
-  readonly budget: { readonly p95: number; readonly p99: number };
+  readonly budget: Budget;
   /** The request that ended last in the slowest load, by its route, and when it ended. */
   readonly slowest: { readonly path: string; readonly ms: number };
   readonly requests: number;
