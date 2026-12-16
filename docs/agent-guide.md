@@ -2071,7 +2071,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
-| `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, read live as them and kept nowhere. `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
+| `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
@@ -5745,13 +5745,15 @@ from the time system is the plan the timesheet shows beside it.
 
 ### Your day
 
-`day` is the person's day as Today's "Your day" draws it (VAN-5052), read
-live as the person who asks (VAN-3157). Mail, meetings, calls, and
-transcripts come from their own Microsoft 365 through their tools at the
-gate, once an admin switches on a personal template whose tools read
-Microsoft 365 and the person signs in for it; the items they closed come from the hub. Nothing of it is kept: a
-read within 30 seconds answers the same, then it is read again. Another
-day is `day/<YYYY-MM-DD>`.
+`day` is the person's day as Today's "Your day" draws it (VAN-5052), as
+the person who asks (VAN-3157). Mail, meetings, and calls come from their
+own Microsoft 365 through their tools at the gate, once an admin switches
+on a personal template whose tools read Microsoft 365 and the person
+signs in for it; the items they closed come from the hub. The hub keeps a
+copy of what their tools read (VAN-3192) and answers from it: a day asked
+for in the last half hour is read again each minute, so it can be a
+minute behind. A transcript is read live and kept nowhere. Another day is
+`day/<YYYY-MM-DD>`.
 
 - `vantage_read day` tells the day in chapters, oldest first. A
   conversation, or a run of them that follow one another within five

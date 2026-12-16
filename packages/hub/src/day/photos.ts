@@ -1,7 +1,8 @@
 /**
- * Colleagues' photos for the day's mail (VAN-3157), read live as the person
- * through their own reads at the gate: one session for every photo the page
- * asks for, and nothing kept. The browser holds them for the day it draws.
+ * Colleagues' photos for the day's mail (VAN-3157), read as the person
+ * through their own reads at the gate, one session for every photo asked
+ * for, and kept with the hub's copy of their day (VAN-3192): the worker
+ * reads the faces a day names, so the page answers from the copy.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -9,6 +10,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { endLive, openLive } from '../live/session.ts';
 import { productReads, SignIn } from './read.ts';
 import { GRAPH } from './sources/microsoft.ts';
+import { keepFaces, keptFaces } from './copy.ts';
 
 /** The most photos one read asks for. */
 export const PHOTOS_AT_ONCE = 40;
@@ -51,4 +53,13 @@ export async function readPhotos(ctx: AppContext, p: Principal, ids: readonly st
   } finally {
     await endLive(ctx, p.orgId, opened.open.id);
   }
+}
+
+/** Each person's photo from the copy, any it lacks read now and kept; a view keeps nothing. */
+export async function photosOf(ctx: AppContext, p: Principal, ids: readonly string[]): Promise<Record<string, string | null>> {
+  const kept = await keptFaces(ctx.db, p, ids);
+  const missing = ids.filter((id) => !kept.has(id));
+  const read = missing.length ? await readPhotos(ctx, p, missing) : {};
+  await keepFaces(ctx.db, p, read);
+  return Object.fromEntries(ids.map((id) => [id, kept.has(id) ? kept.get(id)! : (read[id] ?? null)]));
 }

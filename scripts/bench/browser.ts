@@ -19,7 +19,6 @@ import { chromium } from 'playwright-core';
 import { budgetOf, type Budget } from './perf/budgets.ts';
 import type { StepResult } from './perf/step.ts';
 import { SURFACES } from './perf/surfaces.ts';
-import { HELD_MS } from '../../packages/hub/src/day/read.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback?: string): string => {
@@ -93,10 +92,7 @@ try {
     let requests = 0;
     let waterfall: Request[] = [];
     let error: string | undefined;
-    // A page that reads the person's day waits out the hub's hold on it, so each load reads the day as a person opening it fresh does.
-    const day = p.path === '/' || s(p.id).steps(subject).flat().some((a) => a.path.startsWith('/api/v1/day'));
     for (let i = 0; i <= LOADS; i++) {
-      if (day && i) await Bun.sleep(HELD_MS + 1000);
       const page = await context.newPage();
       const inFlight = new Map<unknown, number>();
       const ended: { path: string; at: number }[] = [];

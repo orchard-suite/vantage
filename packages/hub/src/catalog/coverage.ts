@@ -221,6 +221,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   tool_switches: none('setting'),
   item_apps: none('setting'),
   live_sessions: none('machinery'),
+  day_copies: none('personal'),
+  day_photos: none('personal'),
   sprout_hosted: none('machinery'),
   sprout_host_commands: none('machinery'),
   sprout_shared_hosts: none('machinery'),

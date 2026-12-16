@@ -14,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { audit } from '../audit.ts';
+import { dropCopies } from '../day/copy.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { templateOf } from '../jobs/install-write.ts';
 import { jobTemplates } from '../jobs/templates.ts';
@@ -85,6 +86,8 @@ export async function setSwitch(ctx: AppContext, p: Principal, template: string,
       )
     )[0]!;
     await tx.query('insert into tool_switch_events (org_id, template, version, is_on, actor_id) values ($1, $2, $3, $4, $5)', [p.orgId, template, version, input.on, p.userId]);
+    // What people's tools read while it was on is no longer the hub's to keep (VAN-3192); each day is read again when next asked for.
+    if (!input.on) await dropCopies(tx, p.orgId);
     return r;
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: input.on ? 'tools.switch.on' : 'tools.switch.off', surface: p.surface, target: `${SWITCHES}/${template}`, details: { version } });

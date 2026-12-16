@@ -1234,10 +1234,15 @@ export interface IndexTarget {
   it answers or its reply, and Outlook; an ask's wait; a made thing's
   link. The full day opens in a view that fills the window, the day as
   one line of nodes over its chapters as cards, whose counts open their
-  rows in place. It is read live as the
-  person through their tools at the gate and kept nowhere (VAN-3157),
-  and read again each minute so a transcript shows soon after Teams
-  posts it. On a phone, and at its small size, the day is an instrument:
+  rows in place. It is read as the person through their tools at the
+  gate (VAN-3157) and kept as the hub's copy of their day (VAN-3192):
+  the worker reads again each minute a day the person asked for in the
+  last half hour, and every ten minutes today for everyone who opened
+  Today this week, so a page answers from the copy at once, a transcript
+  shows soon after Teams posts it, and a rollout keeps it. The copy
+  holds what the Timeline shows and the faces it names, two weeks of
+  days; a switch turned off drops the organization's copy, and a view
+  as the person reads it and writes nothing. On a phone, and at its small size, the day is an instrument:
   how many conversations, the working hours as one strip, and the
   meeting just ended. In the main column, the asks: the Inbox's own rows,
   the one that frees the most as one raised card answered in place (the

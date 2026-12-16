@@ -1,15 +1,12 @@
 /** The day Today draws (VAN-5052), over HTTP: the hub's own rows first, then the whole day, with the days on either side. */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { dayOf } from '../day.ts';
-import { forgetDays } from './read.ts';
 import { AWAY_MS, dayLook, seenBy, type DayModel } from './model.ts';
 import type { ActivityKind } from './activity.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
-
-afterEach(forgetDays);
 
 /** The kinds the hub's own sources fill: they draw a lane whether or not any tool is connected. */
 const HUB: ActivityKind[] = ['closed', 'asked', 'run', 'made'];
