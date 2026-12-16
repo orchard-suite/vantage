@@ -165,8 +165,8 @@ export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 
           follows as (
             select t.id, (array_agg(wk.key order by wk.key))[1] as work, (array_agg(wk.title order by wk.key))[1] as work_title
               from items t join item_kinds tk on tk.id = t.kind_id
-              join items wk on wk.class not in ('done', 'parked')
-               and (wk.id = t.parent_id or exists (select 1 from item_links l where l.item_id = wk.id and l.rel = 'waits-on' and l.target = t.id))
+              join lateral (select t.parent_id as id where t.parent_id is not null union select l.item_id from item_links l where l.rel = 'waits-on' and l.target = t.id) up_to on true
+              join items wk on wk.id = up_to.id and wk.class not in ('done', 'parked')
               left join lateral (
                 with recursive up (parent_id, horizon, depth) as (
                   select wk.parent_id, wk.labels ->> 'horizon', 0
