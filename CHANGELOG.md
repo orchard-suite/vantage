@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.121.2](https://github.com/orchard-suite/vantage/compare/v6.121.1...v6.121.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** hold the bench to p99 under 1 s ([5be3584](https://github.com/orchard-suite/vantage/commit/5be3584f1c8607610dcf8a79f8785dad6cacd544))
+
 ## [6.121.1](https://github.com/orchard-suite/vantage/compare/v6.121.0...v6.121.1) (2026-12-16)
 
 ### Bug Fixes
