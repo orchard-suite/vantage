@@ -3994,7 +3994,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A `machine` order with no `from` wakes the standing conversation its
   person named for the program (`standing_runs`, one for each person and
   scope; a run on their machine names itself with `stand` on the item
-  tool or `POST /runs/stand`, and naming another replaces it).
+  tool or `POST /runs/stand`, and naming another replaces it). An order
+  with no `from` and no standing conversation tells the person's
+  conversation of the day in the hub, so every order's news has one
+  chief of staff conversation to reach (VAN-5049 point 14).
 - **Start on an item.** A run on an item is a conversation whose first
   message is its item (ORC-0077 points 1, 10, 11). Its owner presses
   Start on its page, or calls `POST /items/:item/start` with `template`

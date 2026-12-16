@@ -6848,7 +6848,10 @@ it.
   `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
   another replaces it. Where the hub cannot start the item on a machine
   the person named as a host, that conversation's woken turn opens the
-  worker, as for an order it wrote. Start on an item's page runs the item itself,
+  worker, as for an order it wrote. With no conversation named, the
+  order's news goes to the person's conversation of the day in the hub,
+  so it is never lost; that conversation opens no worker on a machine.
+  Start on an item's page runs the item itself,
   as a conversation (see Agent templates), never as an order.
 - A person changes an order in words: you edit its items or links. They
   stop it with the `stop` move and a note.
