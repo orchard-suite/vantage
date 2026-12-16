@@ -37,6 +37,8 @@ export interface SavedDocuments {
   drawExplore(address: string, args: ExploreArgs): Promise<SavedDrawing>;
 }
 
+/** Where a deck goes to be shared: the hub saves it in the person's own file store and answers a link for their organization. */
+const SHARE_DECK = " To put a deck in the person's own OneDrive or file store with a link anyone in their organization opens, for mail or chat, vantage_write the deck's address on a hub as the text of files/new/<name>.pptx instead.";
 const TOPIC = 'For anything else at an address, sign in to a hub: vantage login <hub url>.';
 
 /** The guide and the schema by part, for a laptop with no hub: the two addresses that need none. */
@@ -181,8 +183,8 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
     'vantage_export',
     {
       description: opts.files
-        ? 'Write the whole document to one file: html (interactive viewer with every view, the picker, hover, focus, and walkthroughs), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.'
-        : 'The whole document as one file: html (interactive viewer with every view), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.',
+        ? 'Write the whole document to one file: html (interactive viewer with every view, the picker, hover, focus, and walkthroughs), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.'+SHARE_DECK
+        : 'The whole document as one file: html (interactive viewer with every view), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.'+SHARE_DECK,
       inputSchema: {
         ...source,
         ...(opts.files ? { out: z.string().describe('Absolute path of the file to write') } : {}),

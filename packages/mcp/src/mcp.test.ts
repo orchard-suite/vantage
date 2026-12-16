@@ -41,3 +41,12 @@ test('a server without file access offers no tool that reads a path', async () =
   expect((await client.listTools()).tools.map((t) => t.name)).not.toContain('vantage_import');
   await client.close();
 });
+
+test('the export says where a deck goes to be shared with a link, with file access or without', async () => {
+  for (const files of [true, false]) {
+    const client = await connect({ files });
+    const exp = (await client.listTools()).tools.find((t) => t.name === 'vantage_export');
+    expect(exp?.description).toContain('files/new/<name>.pptx');
+    await client.close();
+  }
+});
