@@ -14,7 +14,7 @@ const CLOSED_WORD = { done: 'done', parked: 'stopped' } as const;
 
 /** Whose move, for each kind of move that has an open order, as one line. */
 export function movesText(v: OrdersView): string {
-  const parts = (['person', 'machine', 'run'] as const).filter((m) => v.moves[m]).map((m) => `${v.moves[m]} ${MOVE_WORD[m]}`);
+  const parts = (['person', 'machine', 'run', 'proof'] as const).filter((m) => v.moves[m]).map((m) => `${v.moves[m]} ${MOVE_WORD[m]}`);
   return parts.length ? parts.join(', ') : 'none open';
 }
 
