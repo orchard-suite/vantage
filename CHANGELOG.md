@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.122.0](https://github.com/orchard-suite/vantage/compare/v6.121.4...v6.122.0) (2026-12-16)
+
+### Features
+
+* **vantage:** keep a copy of each person's day ([25f7f66](https://github.com/orchard-suite/vantage/commit/25f7f66654097553cf0cc7ce1f1fa87f95f82d9f))
+
 ## [6.121.4](https://github.com/orchard-suite/vantage/compare/v6.121.3...v6.121.4) (2026-12-16)
 
 ### Bug Fixes
