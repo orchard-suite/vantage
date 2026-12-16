@@ -6,7 +6,7 @@
  * hub and a host on a machine the hub cannot call.
  */
 export * from './contract.ts';
-export { ASKS, scripted, type Script } from './test-agent.ts';
+export { ASKS, QUESTION_ASKED, scripted, type Script } from './test-agent.ts';
 export { Lines, commandWire, splitter, type Wire } from './wire.ts';
 export { Bench, Failed, expect, type Ask } from './bench.ts';
 export { CASES, runSuite, type SuiteOptions, type SuiteReport } from './suite.ts';

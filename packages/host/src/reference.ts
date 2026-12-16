@@ -4,8 +4,8 @@
  * machine, and the suite's tests use it to show the suite passes a host
  * that keeps the contract and fails one that breaks it (`flaw`).
  */
-import { HOST_CONTRACT, OWN_TURN, encode, frameId, parseCommand, type Command, type EventFrame, type FromHost, type HostEvent, type Optional, type Refusal } from './contract.ts';
-import { LATER_SECONDS, scripted } from './test-agent.ts';
+import { HOST_CONTRACT, OWN_TURN, encode, frameId, parseCommand, type Command, type EventFrame, type FromHost, type HostAnswer, type HostEvent, type Optional, type Refusal } from './contract.ts';
+import { LATER_SECONDS, QUESTION_ASKED, scripted } from './test-agent.ts';
 import { Lines, type Wire } from './wire.ts';
 
 /** A way a host breaks the contract, for the suite's own tests. */
@@ -37,6 +37,8 @@ interface Open {
   /** The turn under way, and how a steer reaches it; none while no turn runs. */
   turn?: string | undefined;
   steer?: ((message: string, words: string) => void) | undefined;
+  /** The call a question of the turn waits in, and how its answer reaches it; none while nothing waits. */
+  asking?: { readonly call: string; readonly answer: (a: HostAnswer) => void } | undefined;
   /** Whether the conversation is open still: work left running wakes no agent once it is not. */
   live: boolean;
   /** The turns it took: one sent again begins nothing. */
@@ -99,7 +101,7 @@ export class ReferenceHost {
       let steered: { readonly message: string; readonly words: string } | undefined;
       const end = (outcome: 'done' | 'stopped'): void => {
         live = false;
-        at.halt = at.turn = at.steer = undefined;
+        at.halt = at.turn = at.steer = at.asking = undefined;
         if (steered) emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: false });
         emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started });
       };
@@ -133,6 +135,20 @@ export class ReferenceHost {
           emit(c.conversation, at, { kind: 'tool.ended', call, output: `${script.echo}\n`, error: false });
           say(script.echo);
           return end('done');
+        }
+        if ('ask' in script) {
+          const call = `ask_${c.turn}`;
+          const options = script.ask.map((label) => ({ label, description: '' }));
+          at.asking = {
+            call,
+            answer: (a) => {
+              at.asking = undefined;
+              script = { say: a.answers?.[QUESTION_ASKED] ?? 'NONE' };
+              later(TICK_MS, () => step(next));
+            },
+          };
+          emit(c.conversation, at, { kind: 'asked', turn: c.turn, call, ask: { kind: 'question', questions: [{ question: QUESTION_ASKED, header: 'Pick', options, multiSelect: false }] } });
+          return;
         }
         if ('later' in script) {
           const call = `call_${c.turn}`;
@@ -178,6 +194,12 @@ export class ReferenceHost {
         at.took.add(c.message);
         at.steer(c.message, c.words);
         return out({ re: c.id, ok: true });
+      }
+      if (c.do === 'answer') {
+        if (cannot('answer')) return no(c.id, 'answer');
+        if (at.asking?.call !== c.call) return refuse(c.id, 'no-turn', 'No question waits on that call.');
+        out({ re: c.id, ok: true });
+        return at.asking.answer(c.answer);
       }
       if (c.do === 'interrupt') {
         if (cannot('interrupt')) return no(c.id, 'interrupt');

@@ -207,6 +207,31 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
+    'a question waits on the person, and the turn goes on with their answer',
+    async (t) => {
+      const c = t.fresh();
+      await t.start(c);
+      const turn = await t.send(c, ASKS.question('FIG', 'LIME'));
+      if (t.cannot('answer')) {
+        await t.ended(c, turn);
+        const asked = t.bench.heard(c).some((f) => f.event.kind === 'asked');
+        expect(!asked, 'the host said it cannot answer, and it raised a question no answer can reach');
+        return;
+      }
+      const asked = await t.bench.event(c, 'asked', (e) => e.turn === turn);
+      const ask = asked.event.ask;
+      expect(ask.kind === 'question' && ask.questions.length > 0, 'the question raised asks nothing');
+      if (ask.kind !== 'question') return;
+      const q = ask.questions[0]!;
+      const pick = q.options.find((o) => o.label.toUpperCase().includes('LIME'))?.label ?? 'LIME';
+      refused(await t.bench.ask({ do: 'answer', conversation: c, call: `${asked.event.call}_not`, answer: { answers: { [q.question]: pick } } }), 'no-turn', 'an answer to a call no question waits on');
+      const r = await t.bench.ask({ do: 'answer', conversation: c, call: asked.event.call, answer: { answers: { [q.question]: pick } } });
+      expect(r.ok, `the answer was refused: ${r.ok ? '' : `${r.why}: ${r.says}`}`);
+      const end = await t.ended(c, turn);
+      expect(end.outcome === 'done' && end.said.toUpperCase().includes('LIME'), `the answered turn ended ${end.outcome} and said "${end.said.slice(-200)}"`);
+    },
+  ],
+  [
     'a send the host already took begins nothing when it comes again',
     async (t) => {
       const c = t.fresh();
