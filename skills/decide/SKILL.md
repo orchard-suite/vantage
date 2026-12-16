@@ -233,16 +233,17 @@ same pass as the record.
    `roadmap` (initiatives, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the
    program's own records say where its work is tracked; file it there.
-3. **Find or file each item.** `vantage_find` the type for the work
-   first, and widen an item that covers it rather than add a second. A
-   new item is a `vantage_write` to the type, with what done looks like,
-   written as `guide#writing-an-item` says.
-   A part goes under its roadmap item (`part-of`).
-4. **Link both ways.** Link each item to the record
+3. **Find or file one item.** `vantage_find` both types for the work
+   first, and widen an item that covers it rather than add a second.
+   With none, file one item on the roadmap type for the whole of what
+   the decision owes: a `vantage_write` to the type, with what done
+   looks like, written as `guide#writing-an-item` says. File no parts
+   under it: its parts are shaped when someone takes it up.
+4. **Link both ways.** Link the item to the record
    (`vantage_item`, `link: {rel: decision}`), and the boxes it adds,
-   changes, or retires. Name the items in the record's text, where it
+   changes, or retires. Name the item in the record's text, where it
    says what the decision means for the code. While the record is
-   proposed, link the items that must not start before its ruling
+   proposed, link an item that must not start before its ruling
    `waits-on` the record too (guide#waiting-on-a-record); never file a
    task that asks its ruler to rule it.
 
