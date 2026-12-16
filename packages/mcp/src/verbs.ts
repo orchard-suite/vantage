@@ -61,9 +61,9 @@ export const PATCH = {
 };
 
 const text = z.string().describe('The whole text');
-const AS = z.string().min(1).max(30).optional().describe("A new document or record written into an area of a space: what it is, one of the kinds the area holds (VAN-2040). Keep a thing in its space unless it surely must be hidden: read the definition first (vantage_workspaces action area)");
+const AS = z.string().optional();
 
-const WRITES = 'workspace/document takes YAML and makes the document when it is new (~ is your own space; ~ alone names it after its title). workspace/document/pages/x.md takes a page a doc view names. SHOP takes a new record and gives it its number; SHOP-2001 rewrites one.';
+const WRITES = 'workspace/document takes YAML, made when new (~ is your space; ~ alone takes its title). workspace/document/pages/x.md takes a page its doc view names. SHOP: a new record; SHOP-2001 rewrites one. as: a new thing in an area names one of its kinds.';
 const MESSAGE = z.string().optional().describe('What changed and why, for the history');
 
 /** Write's arguments on the hub: the text itself. */
