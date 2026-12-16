@@ -54,6 +54,8 @@ export function blank(d: EventData): EventData {
       return { type: 'confidence', level: d.level };
     case 'attached':
       return { ...d, name: ERASED };
+    case 'detached':
+      return { ...d, name: ERASED, note: '' };
     case 'ran':
       return { type: 'ran', run: { summary: '', proof: [] } };
     case 'run-ended': {

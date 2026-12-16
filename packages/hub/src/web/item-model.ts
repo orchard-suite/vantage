@@ -206,7 +206,8 @@ export interface ItemModel {
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly unknown?: UnknownKind;
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
-  readonly files: readonly { readonly name: string; readonly href: string; readonly size: string }[];
+  /** Each file, and for the reader who may remove it, the address its remove control sends DELETE to. */
+  readonly files: readonly { readonly name: string; readonly href: string; readonly size: string; readonly remove?: string }[];
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
@@ -521,7 +522,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(unknown ? { unknown } : {}),
     ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
     // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
-    files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
+    files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: `${api}/files/${encodeURIComponent(x.id)}` } : {}) })),
     timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
       const t = m.lifecycle.states.find((s) => s.id === id)?.text;
       return t ? cap(t) : undefined;

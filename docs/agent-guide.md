@@ -3928,6 +3928,31 @@ A line about something a person sees is proved by a picture of it
   with no pieces no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Inbox's
   shipped work lists each line with its evidence.
+### Removing a file
+
+A file attached by mistake (a screenshot that shows private data, the
+wrong export) is removed, with why:
+
+```json
+{"actions": [{"item": "SW-12", "detach": {"file": "board.png", "note": "Shows a real customer's address"}}]}
+```
+
+Over HTTP: `DELETE /api/v1/items/SW-12/files/<id>` with the body
+`{"note": "why"}`. On the item's page, the bin beside a file removes it.
+
+- `file` is the file's id or its name; `vantage_read SW-12#files` lists
+  each with its id. A name two files share is refused with their ids.
+- Its bytes are deleted from storage, not hidden: nothing keeps a copy.
+  The history keeps one line, who removed which file name, when, and
+  why, and the line that attached it keeps its name.
+- The books stay honest: a Done when line the file was the picture of
+  opens again, and a showcase it was the page of is taken away, in the
+  same write. Attach a clean picture and tick the line again.
+- Who removes one: the person who attached it, the item's owner, the
+  owner of its kind's space, or an org admin, by their own hand or by
+  their agent in a session they started. A background run, an app, or
+  an automation token never removes a file.
+
 ### Discarding an item
 
 An item made by mistake (a copy an import made twice, an item filed in
@@ -4259,7 +4284,7 @@ the item that replaced it.
   `threatens` (an item or a milestone) or `became` (an item, or
   `incident:<id>` on the event desk), from a goal `follows` (the goal of
   an earlier year it carries on), `box` or `view`
-  (`workspace/document#id`), or `decision` (`SHOP-2001`). <!-- bridge -->`attach` takes the file's path.<!-- /bridge -->
+  (`workspace/document#id`), or `decision` (`SHOP-2001`). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -7176,6 +7201,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 | Measure | `{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}` |
 | Note from a place | `{"item": "GOAL-3", "note": "Agreed at the one to one.", "from": "https://..."}` |
 | Attach evidence | `{"item": "GOAL-3", "attach": {"name": "deploys.csv", "data": "<base64>", "contentType": "text/csv"}}`<!-- bridge -->; or `{"file": "/path/deploys.csv"}` in place of name and data<!-- /bridge -->. A link is a note with `from` |
+| Remove a file | `{"item": "GOAL-3", "detach": {"file": "deploys.csv", "note": "The wrong quarter"}}`: its bytes are deleted, and the history keeps its name and why (guide#removing-a-file) |
 | Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
 | Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
 | Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
@@ -7784,6 +7810,7 @@ the run has:
 | Its parts | `vantage_outline ?parent: SW-12` | `GET /items?query=parent%3A%20SW-12` |
 | Fetch a picture | the link in `#files` | `GET /items/SW-12/files/<id>` |
 | Attach the page | `vantage_item` with `attach` | `POST /items/SW-12/files?name=showcase.html` with the file as the body |
+| Remove a file | `vantage_item` with `detach` `{"file": "<id or name>", "note": "why"}` | `DELETE /items/SW-12/files/<id>` `{"note": "why"}` |
 | Give the verdict | `vantage_item` with `showcase` | `POST /items/SW-12/showcase` `{"file": "showcase.html", "sentence": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.

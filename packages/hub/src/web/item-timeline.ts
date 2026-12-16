@@ -294,6 +294,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'attached':
         push(`attached ${d.name}`);
         break;
+      case 'detached':
+        push(`removed ${d.name}`, [], { text: d.note });
+        break;
       case 'showcased':
         push(d.verdict === 'made' ? 'made its showcase' : d.removed ? 'removed its showcase' : 'gave it no showcase', [], { text: d.verdict === 'made' ? d.sentence : d.reason });
         break;

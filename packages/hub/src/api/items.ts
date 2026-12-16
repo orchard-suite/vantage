@@ -20,6 +20,7 @@ import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
+import { detach } from '../tracking/detach.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
@@ -92,6 +93,7 @@ const CheckpointBody = z.object({ id: z.string().min(1).max(40), round: z.string
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const MergeBody = z.object({ into: z.string().min(1), note: z.string().optional() }).strict();
+const DetachBody = z.object({ note: z.string().min(1) }).strict();
 const ShowcaseBody = z.object({ file: z.string().min(1).max(200).optional(), sentence: z.string().optional(), none: z.string().optional(), remove: z.literal(true).optional() }).strict();
 const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
 const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.string().min(1).max(1000)]), commit: z.string().optional(), check: z.string().optional(), note: z.string().optional(), picture: z.string().min(1).max(300).optional(), open: z.boolean().optional() }).strict();
@@ -366,6 +368,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!file) throw new HttpError(404, 'the file is gone from the store');
     return new Response(file.body, { headers: { 'content-type': mediaType(row.content_type), 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
+
+  reg.add({ method: 'delete', path: '/items/:item/files/:id', summary: "detach: remove a file from the item, with why (note). Its bytes are deleted from storage; the history keeps who removed which file name, when, and why. A Done when tick it proved opens again, and a showcase it was the page of is taken away. The person who attached it, the item's owner, its kind's space owner, or a Platform admin, or their agent in a session they started", tag: 'items', params: ['item', 'id'], body: { note: 'why it goes' }, auth: 'author' });
+  app.delete('/items/:item/files/:id', async (c) => answer(c, await detach(ctx, principal(c), item(c), { file: c.req.param('id'), ...(await body(c, DetachBody)) }, idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/files/:id/view', summary: 'An HTML file on an item, opened in place (VAN-3113): served under the bundle policy, so nothing in it runs and it reaches nothing', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
   app.get('/items/:item/files/:id/view', async (c) => {

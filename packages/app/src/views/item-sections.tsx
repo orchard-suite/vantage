@@ -604,19 +604,3 @@ export function Steps({ s }: { readonly s: Of<'steps'> }) {
     </section>
   );
 }
-
-export function Files({ files }: { readonly files: ItemModel['files'] }) {
-  if (!files.length) return null;
-  return (
-    <section className="cs-files">
-      <h2>Files</h2>
-      <ul className="dec-links">
-        {files.map((f) => (
-          <li key={f.href}>
-            <a href={f.href}>{f.name}</a> <span className="caps">{f.size}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
