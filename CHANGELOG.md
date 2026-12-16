@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.15.0](https://github.com/orchard-suite/vantage/compare/v7.14.0...v7.15.0) (2026-12-16)
+
+### Features
+
+* **vantage:** goals tree shows team and status ([f4beeab](https://github.com/orchard-suite/vantage/commit/f4beeab0f21dfe39bfa949ee760a16255d357339))
+
 ## [7.14.0](https://github.com/orchard-suite/vantage/compare/v7.13.2...v7.14.0) (2026-12-16)
 
 ### Features
