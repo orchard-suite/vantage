@@ -8,7 +8,7 @@ const dir = `${import.meta.dir}/fixtures`;
 const C0 = `c0c0c0c0c${'0'.repeat(31)}`;
 const NOW = new Date('2026-11-29T20:00:00Z');
 
-type Reader = Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log'>;
+type Reader = Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log' | 'landed'>;
 
 /** A forge with these pipelines, each pipeline's jobs, and each job's log; it records what was read. */
 function reader(pipelines: ForgePipeline[], jobs: Record<string, ForgeJob[]>, logs: Record<string, string>): Reader & { read: string[] } {
@@ -16,6 +16,7 @@ function reader(pipelines: ForgePipeline[], jobs: Record<string, ForgeJob[]>, lo
   return {
     read,
     pipelines: async () => pipelines,
+    landed: async (sha) => [sha],
     jobs: async (p) => jobs[p] ?? [],
     log: async (j) => {
       read.push(j);
@@ -50,7 +51,7 @@ test('a release is verified only by a green pipeline whose job printed the line,
   // a green pipeline whose release job printed the line is verified, at the time it finished; the release job is read first
   {
     const r = reader([{ id: '77', state: 'passed', at: '2026-11-29T18:06:00Z' }], { '77': [{ id: 't', name: 'test', state: 'passed' }, { id: 'v', name: 'version', state: 'passed' }, { id: 'x', name: 'lint', state: 'failed' }] }, { v: LINE(C0) });
-    expect(await pipelineVerdict(r, C0, '2026-11-29T18:00:00Z', NOW)).toEqual({ state: 'verified', pipeline: '77', at: '2026-11-29T18:06:00.000Z', check: 'make check' });
+    expect(await pipelineVerdict(r, C0, '2026-11-29T18:00:00Z', NOW)).toEqual({ state: 'verified', pipeline: '77', at: '2026-11-29T18:06:00.000Z', check: 'make check', landed: [C0] });
     expect(r.read).toEqual(['v']);
   }
   // a pipeline still running is running, and so is a commit with no pipeline yet on its landing day
@@ -77,7 +78,7 @@ test('a release is verified only by a green pipeline whose job printed the line,
   }
   // a forge that hides pipelines from the sign-in is refused with what the sign-in needs
   {
-    const hidden: Reader = { pipelines: async () => { throw new HttpError(403, 'u', 'Resource not accessible by integration'); }, jobs: async () => [], log: async () => '' };
+    const hidden: Reader = { pipelines: async () => { throw new HttpError(403, 'u', 'Resource not accessible by integration'); }, jobs: async () => [], log: async () => '', landed: async (sha) => [sha] };
     expect((await pipelineVerdict(hidden, C0, '2026-11-29T18:00:00Z', NOW)).refused).toContain('actions read');
   }
 });

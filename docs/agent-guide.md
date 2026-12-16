@@ -3725,7 +3725,10 @@ its proof:
 - At the default level the hub passes the check itself, with a note,
   once every line is ticked, every commit that names the item landed, and
   their pipeline is green: a release carries them, or a pipeline passed
-  verify for them. A repository the hub has seen no release of ships on
+  verify for them or for the landing that brought them. A verified
+  landing covers every commit it landed: a merge's verified pipeline
+  makes each commit of the merged branch green, for every item those
+  commits name. A repository the hub has seen no release of ships on
   landing. Nobody presses it.
 - The plan is approved into `ready` by the agent: in a session its
   person started, when they told it to do the work, or in a background
@@ -8588,6 +8591,12 @@ document.
   when the landing proof holds (`release-damnit verify: <commit> landed
   by ... passed on tree ...`), naming that commit. Found, the commit and
   `verified:<repository>@<pipeline>@<at>@<sha>` are linked as proof. A
+  verified landing covers every commit it landed: the commit, and every
+  commit its history holds that its first parent's does not (`git log
+  <sha>^1..<sha>`, the range the release job reports for a merge). Each
+  of them is green for the check, for every item it names, though it ran
+  no pipeline of its own and no tag carries it; a commit outside that
+  range is not. So for work landed by a merge, name the merge commit. A
   verified pipeline is a piece of proof that is done, like a finished
   part, so an item whose named proof is all done ships, on the day the
   pipeline finished; its commits alone still never finish it. While a

@@ -103,6 +103,13 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
           }),
         jobs: async (pipeline) => (await get<{ id: number; name: string; status: string }[]>(`/pipelines/${pipeline}/jobs?per_page=${PAGE}`)).map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status) })),
         log: async (job) => (await fetchOk(ctx, `${project}/jobs/${job}/trace`, { headers })).text(),
+        async landed(sha, max) {
+          const d = await get<{ id: string; parent_ids?: string[] }>(`/repository/commits/${sha}`);
+          const parents = d.parent_ids ?? [];
+          if (parents.length < 2) return [d.id];
+          const range = await get<{ commits: { id: string }[] }>(`/repository/compare?from=${parents[0]}&to=${d.id}&straight=false`);
+          return [...new Set([d.id, ...range.commits.map((c) => c.id)])].slice(0, max);
+        },
         tree: async (ref) => (await listed(TREE_MAX, (n, per) => get<{ path: string; type: string; id: string }[]>(`/repository/tree?ref=${encodeURIComponent(ref)}&recursive=true&per_page=${per}&page=${n}`))).filter((f) => f.type === 'blob').map((f) => ({ path: f.path, sha: f.id })),
         file: async (ref, path) => fromBase64((await get<{ content: string }>(`/repository/files/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`)).content),
         async commit(sha) {

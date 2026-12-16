@@ -36,7 +36,7 @@ import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { GRADES, weakest, type Grade } from './grade.ts';
-import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
+import { commitPrefix, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
@@ -524,6 +524,11 @@ async function reworkAlone(ctx: AppContext, orgId: string, ids: (tx: Db) => Prom
   });
   await tellReworked(ctx, told);
   return moved;
+}
+
+/** After a landing was verified: moves the worked items that hold one of its commits as proof. */
+export async function reworkCommits(ctx: AppContext, orgId: string, repository: string, shas: readonly string[]): Promise<string[]> {
+  return reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ item_id: string }>("select distinct item_id from item_links where rel = 'proof' and target like any($1::text[])", [shas.map((s) => `${commitPrefix(repository, s)}%`)])).map((r) => r.item_id));
 }
 
 /** After a connector run changed what a document's boxes saw: moves the worked items that name one of them as proof. */

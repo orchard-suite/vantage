@@ -3666,8 +3666,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `settings.steps`; a kind may set `steps` too, and the stricter holds.
   At proof the hub makes the check move, with a note, once every line is
   ticked, every commit that names the item landed, and its pipeline is
-  green (a release carries it, or a pipeline passed verify; a repository
-  with no release seen ships on landing); the every-line-met finish never
+  green (a release carries it, or a pipeline passed verify for it or for
+  the landing that brought it, since a verified landing covers every
+  commit it landed; a repository with no release seen ships on landing); the every-line-met finish never
   makes the check. At agent an agent's claim adds the agent itself to who
   worked the item, so the checker differs by identity. The root kind's
   review is the check step too, so the setting reaches every shipped
@@ -5453,7 +5454,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   one whose succeeded job printed `release-damnit verify`'s line for the
   commit; the hub links `verified:<host/owner/name>@<pipeline>@<at>@<sha>`,
   done proof like a finished part, asks again while a pipeline runs, and
-  notes why otherwise (VAN-3070). Releases are
+  notes why otherwise (VAN-3070). A verified landing covers every commit
+  it landed (`<sha>^1..<sha>`): the hub keeps each in
+  `verified_landings`, and each is green for the check on every item it
+  names. Releases are
   proof too (VAN-3057): the connector's `releases` says how its
   repositories release, and an entry in `repositories` may give one its
   own rule, `{"repository": "owner/name", "releases": ...}`. The rule is a

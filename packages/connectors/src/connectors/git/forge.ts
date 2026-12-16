@@ -4,8 +4,8 @@
  * commit's message, time, and files, whether a commit is on a branch, its
  * tags, whether a tag carries a commit, the pull or merge requests that
  * brought a commit in, the branches, and whether one commit's history holds
- * another (VAN-3059), and a commit's pipelines, their jobs, and a job's log
- * (VAN-3070). Each forge signs in its own way
+ * another (VAN-3059), a commit's pipelines, their jobs, and a job's log
+ * (VAN-3070), and the commits a landing brought to its branch. Each forge signs in its own way
  * and answers in its own shape; the connector reads them all the same.
  */
 
@@ -58,6 +58,13 @@ export interface RepositoryReader {
   jobs(pipeline: string): Promise<ForgeJob[]>;
   /** A job's log as text. */
   log(job: string): Promise<string>;
+  /**
+   * The commits a landing at this commit brought to its branch: the commit
+   * itself, and every commit its history holds that its first parent's
+   * does not (`git log <sha>^1..<sha>`), at most `max`. A commit with one
+   * parent landed alone.
+   */
+  landed(sha: string, max: number): Promise<string[]>;
   /** Every file at a ref, each with its blob's hash, so a reader fetches only what changed. Throws the forge's 404 for a ref it lacks. */
   tree(ref: string): Promise<ForgeFile[]>;
   /** One file's text at a ref. */

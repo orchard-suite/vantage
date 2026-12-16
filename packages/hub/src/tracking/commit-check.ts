@@ -12,7 +12,9 @@
  * named as a pipeline (VAN-3070) is checked the same way, and the run also
  * reads whether its pipeline passed release-damnit verify: verified, it is
  * linked as proof; while the pipeline runs, it is asked again on each run;
- * otherwise a note says why.
+ * otherwise a note says why. A verified landing proves every commit it
+ * landed: each is kept in `verified_landings`, and the items whose proof
+ * holds one are worked out again, so the check passes them too.
  */
 import type { Changes } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
@@ -25,6 +27,7 @@ import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { Found } from './access.ts';
 import { proveItems, type HubNote } from './commits.ts';
 import { parseVerifiedTarget, type CommitProof } from './commit-target.ts';
+import { reworkCommits } from './worked.ts';
 
 /** A commit as a person names it: the repository as host/owner/name and a hash, with no time; `pipeline` when it is named as a pipeline (VAN-3070). */
 export interface NamedCommit {
@@ -109,6 +112,7 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
   }
   if (!answered.length) return { linked: [], refused: 0 };
   const out = await proveItems(ctx, source.org_id, proofs, notes);
+  for (const c of changes) for (const k of c.checked ?? []) if (k.full && k.verify?.state === 'verified') await keepLanding(ctx, source.org_id, c.repository, k.full, k.verify);
   for (const a of answered) {
     // A pipeline still running is asked about again on each run (VAN-3070); once it has an answer, its pipeline is not read again.
     if (a.piped && !a.running) await ctx.db.query('update commit_checks set pipeline = false where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
@@ -116,4 +120,20 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
     if (!a.release && !a.running) await ctx.db.query('delete from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
   }
   return { linked: out.linked, refused: notes.length };
+}
+
+/**
+ * Keeps each commit a verified landing brought to its branch, the landing
+ * itself too, and works out again every item whose proof holds one of
+ * them, so the check passes it on the landing's pipeline.
+ */
+async function keepLanding(ctx: AppContext, orgId: string, repository: string, landing: string, v: NonNullable<Changes['checked']>[number]['verify']): Promise<void> {
+  if (!v?.pipeline || !v.at) return;
+  const shas = [...new Set([landing, ...(v.landed ?? [])])];
+  await ctx.db.query(
+    'insert into verified_landings (org_id, repository, sha, landing, pipeline, at) select $1, $2, s, $3, $4, $5 from unnest($6::text[]) as s on conflict (org_id, repository, sha) do nothing',
+    [orgId, repository, landing, v.pipeline, v.at, shas],
+  );
+  const moved = await reworkCommits(ctx, orgId, repository, shas);
+  ctx.log.info('commit.landing.verified', { repository, landing, pipeline: v.pipeline, landed: shas.length, moved: moved.length });
 }

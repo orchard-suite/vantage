@@ -144,6 +144,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   reorganizations: none('history'),
   box_shipments: none('history'),
   commit_checks: none('history'),
+  verified_landings: none('history'),
   job_history: none('history'),
   job_acts: none('history'),
   job_fires: none('history'),
