@@ -105,12 +105,15 @@ export async function blueprintOf(r: Reader, id: string): Promise<{ readonly tit
 /** The columns a list shows when its panel names none: the title, then the blueprint's first plain fields. */
 const LIST_TYPES = new Set(['string', 'number', 'integer', 'enum', 'boolean', 'datetime', 'date', 'currency', 'light', 'person', 'url']);
 const LIST_COLUMNS = 7;
+const DATED = new Set(['datetime', 'date']);
 
 /** One or more blueprints, narrowed and sorted as in Orrery, as one query with a source each. */
-export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined }, limit = PANEL_ROWS) {
+export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined }, limit = PANEL_ROWS, over?: { readonly field: string; readonly range: Range }) {
   const first = await blueprintOf(r, list.blueprints[0]!);
   const columns = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
-  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: list.where ?? [], ...(list.search ? { search: list.search } : {}) })), columns, ...(list.sort?.length ? { view: { sort: list.sort.map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) })) } } : {}) };
+  // A view along a date field reads only the rows inside the dashboard's range, and Orrery cuts them.
+  const dated = over && first.fields.some((f) => f.id === over.field && DATED.has(f.type)) ? [{ field: over.field, op: 'within', value: `${Math.max(1, Math.round(RANGE_MS[over.range] / 86_400_000))}d` }] : [];
+  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: [...(list.where ?? []), ...dated], ...(list.search ? { search: list.search } : {}) })), columns, ...(list.sort?.length ? { view: { sort: list.sort.map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) })) } } : {}) };
   const got = await askQuery(r, spec, limit);
   const href = list.blueprints.length === 1 ? r.page(`/entities/${encodeURIComponent(list.blueprints[0]!)}`) : undefined;
   return { ...got, title: list.blueprints.length === 1 ? first.title : `${first.title} and ${list.blueprints.length - 1} more`, ...(href ? { href } : {}) };
