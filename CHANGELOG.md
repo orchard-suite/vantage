@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.1.0](https://github.com/orchard-suite/vantage/compare/v7.0.4...v7.1.0) (2026-12-16)
+
+### Features
+
+* **vantage:** keep what a shared host's hello holds ([771c57f](https://github.com/orchard-suite/vantage/commit/771c57fcf25b176b8f0780f1c82b312d1e995647))
+
+### Bug Fixes
+
+* **vantage:** batch today's alignment and asker reads ([1de4e75](https://github.com/orchard-suite/vantage/commit/1de4e75c3ee1cd9e161b94a08206cd642a9fc51b))
+
 ## [7.0.4](https://github.com/orchard-suite/vantage/compare/v7.0.3...v7.0.4) (2026-12-16)
 
 ### Bug Fixes
