@@ -24,6 +24,8 @@ export interface Stored {
 export type Inputs = { method?: string; path: string; query?: Record<string, string>; body?: unknown; save?: boolean; stamp?: string; file?: { type: string; data: string } };
 
 export const ALL_TOOLS = ['read', 'save', 'cells', 'restore', 'preview', 'share'].map((t) => ({ id: `files.${t}`, tier: 'person' }));
+/** The tools whose answer is the hub's alone: the runtime names them apart, in hub_tools, and offers them to no agent. */
+const HUB_ONLY = new Set(['files.preview', 'files.share']);
 
 /** A version stamp, as the store writes one: no dots, so a change's line reads it whole. */
 export const etag = (id: string, f: Stored): string => `"{${id.replace(/\W/g, '')}},${f.tag}"`;
@@ -49,7 +51,7 @@ export async function driveWorld(tools: readonly { id: string; tier: string }[] 
   s.net.also = (c) => {
     if (c.url === LIVE && c.method === 'POST') {
       const { session } = JSON.parse(c.body ?? '{}') as { session: string };
-      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-10T00:00:00Z', grant: true, tools, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
+      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-10T00:00:00Z', grant: true, tools: tools.filter((t) => !HUB_ONLY.has(t.id)), hub_tools: tools.filter((t) => HUB_ONLY.has(t.id)).map((t) => t.id), skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
     }
     const end = /\/v1\/live\/([^/]+)$/.exec(c.url);
     if (end && c.method === 'DELETE') return (rt.ended.push(end[1]!), Response.json({ ended: true }));
