@@ -61,13 +61,14 @@ export const PATCH = {
 };
 
 const text = z.string().describe('The whole text');
+const AS = z.string().optional();
 
-const WRITES = 'workspace/document takes YAML and makes the document when it is new (~ is your own space; ~ alone names it after its title). workspace/document/pages/x.md takes a page a doc view names. SHOP takes a new record and gives it its number; SHOP-2001 rewrites one.';
+const WRITES = 'workspace/document takes YAML, made when new (~ is your space; ~ alone takes its title). workspace/document/pages/x.md takes a page its doc view names. SHOP: a new record; SHOP-2001 rewrites one. as: a new thing in an area names one of its kinds.';
 const MESSAGE = z.string().optional().describe('What changed and why, for the history');
 
 /** Write's arguments on the hub: the text itself. */
 export const WRITE_SHAPE = {
-  writes: z.array(z.object({ address: z.string().min(1), text })).min(1).max(100).describe(WRITES),
+  writes: z.array(z.object({ address: z.string().min(1), text, as: AS })).min(1).max(100).describe(WRITES),
   assets: z.record(z.string(), z.string()).optional().describe('Files the YAML or a page names: the path there, to base64 bytes, a text file as its text, or upload:<id>'),
   message: MESSAGE,
 };
@@ -75,7 +76,7 @@ export const WRITE_SHAPE = {
 /** Write's arguments on a laptop: a path stands for any content. */
 export const WRITE_SHAPE_FILES = {
   writes: z
-    .array(z.object({ address: z.string().min(1), text: text.optional(), file: z.string().optional().describe('Absolute path of the file that holds the text; give this, not text, when the text is on disk') }))
+    .array(z.object({ address: z.string().min(1), text: text.optional(), file: z.string().optional().describe('Absolute path of the file that holds the text; give this, not text, when the text is on disk'), as: AS }))
     .min(1)
     .max(100)
     .describe(WRITES),

@@ -23,12 +23,12 @@ export function transferRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.body(out.zip.buffer.slice(out.zip.byteOffset, out.zip.byteOffset + out.zip.byteLength) as ArrayBuffer, 200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${ws.slug}.zip"` });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/import', summary: 'Import a zip (application/zip body) or one YAML (application/yaml body, ?name=); existing slugs get a new version. A file whose document has errors saves nothing: its result is refused, with each error by code, message, path, and line, and the other files still import. A whole-space export keeps every id: documents, their parts, records with their numbers, items with their keys and events, comments, and every old address; things answers each, and one whose id this hub gives to another thing is refused (a document comes in as a copy, with a note)', tag: 'transfer', params: ['workspace'], query: ['name'], auth: 'author', responses: { '200': 'one result per file, and one line per thing', '422': 'every file was refused; the results name their errors' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/import', summary: 'Import a zip (application/zip body) or one YAML (application/yaml body, ?name=); existing slugs get a new version. A file whose document has errors saves nothing: its result is refused, with each error by code, message, path, and line, and the other files still import. A whole-space export keeps every id: documents, their parts, records with their numbers, items with their keys and events, comments, and every old address; things answers each, and one whose id this hub gives to another thing is refused (a document comes in as a copy, with a note). Into an area of a space, ?as= names what each new document is, one of the kinds the area holds (VAN-2040); a whole-space export carries its own', tag: 'transfer', params: ['workspace'], query: ['name', 'as'], auth: 'author', responses: { '200': 'one result per file, and one line per thing', '422': 'every file was refused; the results name their errors' } });
   app.post('/workspaces/:workspace/import', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const type = c.req.header('content-type') ?? '';
-    const actor = { orgId: p.orgId, userId: p.userId, writer: p, who: who(p), surface: p.surface };
+    const actor = { orgId: p.orgId, userId: p.userId, writer: p, as: c.req.query('as'), who: who(p), surface: p.surface };
     let out;
     if (type.includes('zip')) out = await importWorkspace(ctx, actor, ws.id, { zip: new Uint8Array(await c.req.arrayBuffer()) });
     else if (type.includes('yaml') || type.includes('text/plain')) out = await importWorkspace(ctx, actor, ws.id, { yaml: await c.req.text(), ...(c.req.query('name') ? { name: c.req.query('name')! } : {}) });

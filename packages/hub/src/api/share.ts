@@ -137,7 +137,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/drawings', summary: `Import a draw.io, Visio/Lucidchart (vsdx), Ilograph, Mermaid, or PlantUML drawing, or a Markdown file with diagram blocks (raw bytes, ?filename=); ?preview=true returns the report without saving. ${REFUSES}`, tag: 'transfer', params: ['workspace'], query: ['filename', 'preview', 'layout', 'guess', 'types'], auth: 'author', responses: { '200': 'preview', '201': 'created', '400': 'unreadable drawing', '413': 'too large', ...REFUSED } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/drawings', summary: `Import a draw.io, Visio/Lucidchart (vsdx), Ilograph, Mermaid, or PlantUML drawing, or a Markdown file with diagram blocks (raw bytes, ?filename=); ?preview=true returns the report without saving. Into an area of a space, ?as= names what it is, one of the kinds the area holds (VAN-2040). ${REFUSES}`, tag: 'transfer', params: ['workspace'], query: ['filename', 'preview', 'layout', 'guess', 'types', 'as'], auth: 'author', responses: { '200': 'preview', '201': 'created', '400': 'unreadable drawing', '413': 'too large', ...REFUSED } });
   app.post('/workspaces/:workspace/drawings', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -159,7 +159,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const report = drawingReport(result, filename);
     if (c.req.query('preview') === 'true') return c.json({ report });
     const attachments = await storeAssets(ctx, p.orgId, result.assets);
-    const saved = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, yaml: result.yaml, attachments, message: `import ${filename}`, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
+    const saved = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, yaml: result.yaml, attachments, message: `import ${filename}`, authorUserId: p.userId, writer: p, placed: { as: c.req.query('as') }, who: who(p), surface: p.surface });
     if (saved.status === 'conflict') throw new HttpError(409, 'import conflicted with an existing document');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'document.import', surface: p.surface, target: `document:${saved.document.id}`, details: { filename, format: r.format, nodes: r.counts.nodes, relations: r.counts.relations } });
     return c.json({ report, document: { id: saved.document.id, slug: saved.document.slug, name: saved.document.name }, url: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(saved.document.slug)}` }, 201);

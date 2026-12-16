@@ -143,7 +143,7 @@ async function pageOut(ctx: AppContext, r: Narrowed, area: WorkspaceRow): Promis
   if (section && !cut) return 'a section no longer there';
   const title = cut ? `${doc.name}: ${cut.heading.text}` : `${doc.name}: ${views[0]?.title ?? file}`;
   const yaml = `title: ${JSON.stringify(title)}\nviews:\n  - id: page\n    kind: doc\n    title: ${JSON.stringify(cut?.heading.text ?? views[0]?.title ?? 'Page')}\n    file: pages/page.md\n`;
-  const made = await saveDocument(ctx, { orgId: r.org_id, workspaceId: area.id, name: title, yaml, files: incomingFiles(ctx, r.org_id, pageFiles({ 'pages/page.md': cut?.text ?? text })), authorUserId: null, who: 'hub', surface: 'api', message: 'narrowing retired (VAN-2033)' });
+  const made = await saveDocument(ctx, { orgId: r.org_id, workspaceId: area.id, name: title, yaml, files: incomingFiles(ctx, r.org_id, pageFiles({ 'pages/page.md': cut?.text ?? text })), authorUserId: null, placed: { carried: true }, who: 'hub', surface: 'api', message: 'narrowing retired (VAN-2033)' });
   if (made.status === 'conflict') throw new Error(`narrowing retired: ${title} did not save`);
   const link = `[${cut?.heading.text ?? title}](/w/${area.slug}/${made.document.slug})`;
   const stands = cut ? text.replace(cut.text, `${cut.text.split('\n')[0]}\n\nThis section is in ${link}.\n`) : `${text.split('\n')[0]?.startsWith('#') ? `${text.split('\n')[0]}\n\n` : ''}This page is in ${link}.\n`;

@@ -17,6 +17,7 @@ import { grantsOf, topicHomes, type Holder } from '../scopes/topics.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
+import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
@@ -239,12 +240,15 @@ async function insertNext(tx: Db, registry: RegistryRow, prepared: Prepared): Pr
   return id;
 }
 
-export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate): Promise<Decision> {
+export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate, placed: Placer = {}): Promise<Decision> {
   const { row: registry, workspace } = await requireRegistry(ctx, p, prefix, 'author');
   const prepared = await prepare(ctx, p, registry, workspace, input, null);
   const id = await ctx.db.transaction(async (tx) => {
+    // A record written into a registry in an area of a space names what it is, as one moved in does (VAN-2040).
+    const entered = await mayPlace(tx, p.orgId, placed, `a new record in ${registry.prefix}`, registry.workspace_id);
     const id = await insertNext(tx, registry, prepared);
     await remember(ctx, tx, p, id, `created${prepared.note}`, 'decision.create');
+    await auditCrossing(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, entered, workspace);
     return id;
   });
   ctx.log.info('decision.created', { registry: registry.prefix, id });

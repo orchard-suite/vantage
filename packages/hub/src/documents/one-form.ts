@@ -102,7 +102,7 @@ export async function oneForm(ctx: AppContext, actor: Actor, opts: { readonly wo
 
 async function moveOne(ctx: AppContext, actor: Actor, source: { readonly document: DocumentRow; readonly workspace: WorkspaceRow }, head: VersionRow, plan: FormPlan, folder: string | undefined): Promise<string[]> {
   const from = source.document;
-  const common = { orgId: actor.orgId, workspaceId: source.workspace.id, authorUserId: actor.userId, writer: actor.principal, who: actor.who, surface: actor.surface };
+  const common = { orgId: actor.orgId, workspaceId: source.workspace.id, authorUserId: actor.userId, writer: actor.principal, placed: { carried: true }, who: actor.who, surface: actor.surface };
   const carried = head.attachments.filter((a) => !isPage(a) && !isArtifact(a.path));
   const made: DocumentRow[] = [];
   let now = from;
