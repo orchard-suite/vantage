@@ -7,7 +7,7 @@
 import type { FormEvent } from 'react';
 import type { GoalModel } from '../../../hub/src/web/goal-model.ts';
 import { partsWords, pct, totalOf, type Parts } from '../../../hub/src/tracking/goal-parts.ts';
-import type { PaceMark } from '../../../hub/src/tracking/goal-pace.ts';
+import { goalStatus, STATUS_WORDS, type PaceMark } from '../../../hub/src/tracking/goal-pace.ts';
 import { CHART_H, CHART_PAD, CHART_W, goalChart } from '../../../hub/src/web/goal-chart.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -17,20 +17,29 @@ import { ConfidenceForm, ConfidenceMark } from './item-goal-confidence.tsx';
 /** A goal's pace in words: how much of its own period has passed, and whether it is behind. */
 const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gone${pace.behind ? ', behind its pace' : ''}`;
 
-/** One bar in two shades: the attributed part, then the attested part its owner adds, with a tick where its own period's pace stands; nothing while neither part says anything. */
-export function ProgressBar({ p, label, pace }: { readonly p: Parts; readonly label: string; readonly pace?: PaceMark | undefined }) {
+/**
+ * One bar in two shades, in its status's color: the attributed part, then
+ * the attested part its owner adds, with a tick where its own period's pace
+ * stands. A goal at risk has the gap up to its tick hatched; a goal past its
+ * target ends in an arrow. Nothing while neither part says anything.
+ */
+export function ProgressBar({ p, label, pace, past }: { readonly p: Parts; readonly label: string; readonly pace?: PaceMark | undefined; readonly past?: string | undefined }) {
   const total = totalOf(p);
   if (total === undefined) return <span className="gl-none">Not measured yet</span>;
   const w = (x: number): string => `${(x * 100).toFixed(1)}%`;
-  const words = `${partsWords(p)}${pace ? `; ${paceWords(pace)}` : ''}`;
+  const status = goalStatus(total, pace);
+  const words = `${status ? `${STATUS_WORDS[status]}; ` : ''}${partsWords(p)}${pace ? `; ${paceWords(pace)}` : ''}${past ? `; past its target, ${past}` : ''}`;
   return (
-    <span className={pace?.behind ? 'gl-bar behind' : 'gl-bar'} role="img" aria-label={`${label}: ${pct(total)}, ${words}`} title={words}>
+    <span className={`gl-bar${status ? ` ${status}` : ''}`} role="img" aria-label={`${label}: ${pct(total)}, ${words}`} title={words}>
       <span className="gl-track">
         <i className="gl-a" style={{ width: w(p.attributed ?? 0) }} />
         {p.attested > 0 ? <i className="gl-t" style={{ width: w(p.attested) }} /> : null}
+        {status === 'risk' && pace ? <span className="gl-gap" style={{ left: w(total), width: w(pace.at - total) }} /> : null}
         {pace ? <span className="gl-pace" style={{ left: w(pace.at) }} /> : null}
       </span>
+      {past ? <span className="gl-past" /> : null}
       <b>{pct(total)}</b>
+      {status ? <span className="gl-st">{STATUS_WORDS[status]}</span> : null}
     </span>
   );
 }
@@ -39,7 +48,18 @@ function Chart({ g }: { readonly g: GoalModel }) {
   const c = goalChart(g.history);
   if (!c) return <p className="gl-none">No measure or owner's word yet.</p>;
   return (
-    <svg className="gl-chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={c.words}>
+    <>
+      <p className="gl-parts gl-key" aria-hidden="true">
+        <span>
+          <i className="gl-a" />
+          Attributed
+        </span>
+        <span>
+          <i className="gl-t" />
+          On the owner's word
+        </span>
+      </p>
+      <svg className="gl-chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={c.words}>
       <line className="gl-base" x1={CHART_PAD} x2={c.right} y1={c.floor} y2={c.floor} />
       <line className="gl-target" x1={CHART_PAD} x2={c.right} y1={c.top} y2={c.top} />
       <text className="gl-tick" x={c.right} y={(Number(c.top) - 4).toFixed(1)} textAnchor="end">
@@ -52,9 +72,6 @@ function Chart({ g }: { readonly g: GoalModel }) {
           <title>{d.title}</title>
         </circle>
       ))}
-      <text className="gl-tick" x={CHART_PAD} y="14">
-        <tspan className="gl-ka">■</tspan> Attributed <tspan className="gl-kt">■</tspan> On the owner's word
-      </text>
       <text className="gl-tick" x={CHART_PAD} y={CHART_H - 8}>
         {c.first}
       </text>
@@ -63,7 +80,8 @@ function Chart({ g }: { readonly g: GoalModel }) {
           {c.last}
         </text>
       ) : null}
-    </svg>
+      </svg>
+    </>
   );
 }
 
@@ -114,8 +132,10 @@ function GoalForm({ api, kind, placeholder }: { readonly api: string; readonly k
 const share = (n: number | undefined): string => (n !== undefined ? `${n}%` : 'No share');
 
 export function GoalSection({ g }: { readonly g: GoalModel }) {
+  const total = totalOf(g.parts);
+  const status = total === undefined ? undefined : goalStatus(total, g.pace);
   return (
-    <section className="item-sec gl" id="goal" aria-labelledby="w-goal">
+    <section className={`item-sec gl${status ? ` ${status}` : ''}`} id="goal" aria-labelledby="w-goal">
       <h2 id="w-goal">Goal</h2>
       <div className="gl-head">
         <ProgressBar p={g.parts} label={`${g.key} progress`} pace={g.pace} />

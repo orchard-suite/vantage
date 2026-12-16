@@ -28,8 +28,8 @@ export type Mark =
 
 /** One property's cell on a row, a card, or a table. */
 export type Cell =
-  /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it. */
-  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late'; readonly title?: string; readonly icon?: 'clock' }
+  /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it; `hue` leads it with a dot of a group's own color, the same for every row of the group. */
+  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late'; readonly title?: string; readonly icon?: 'clock'; readonly hue?: Hue }
   /** A person's face and name. */
   | { readonly kind: 'person'; readonly who: string }
   /** An agent's face and name; live while it beats. */
@@ -44,8 +44,27 @@ export type Cell =
   | { readonly kind: 'key'; readonly key: string }
   /** What it waits on, flagged. */
   | { readonly kind: 'waits'; readonly keys: readonly string[] }
-  /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, with a tick where its own pace stands. */
-  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string };
+  /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` says its measure, when it has gone past its target. */
+  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: string };
+
+/** A group's color, from the path palette: one a status never uses. */
+export const HUES = ['blue', 'violet', 'teal', 'pink', 'slate'] as const;
+export type Hue = (typeof HUES)[number];
+
+/** The same hue for the same id, every time. */
+export function hueOf(id: string): Hue {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return HUES[h % HUES.length]!;
+}
+
+/** A short badge at a row's front in place of its ring: a goal's shape, O or KR. `strong` fills it. */
+export interface RowBadge {
+  readonly text: string;
+  /** The badge's whole word, for its hover and a reader that cannot see it. */
+  readonly title: string;
+  readonly strong?: boolean;
+}
 
 /** The quiet line under a row's title. */
 export type RowSub =
@@ -65,6 +84,8 @@ export interface ListRow {
   readonly cls: RowClass;
   /** What its ring adds to its class: building or at rest, certified or on someone's word (tracking/look.ts). */
   readonly look?: Look;
+  /** A badge drawn in place of its ring. */
+  readonly badge?: RowBadge;
   /** Its key chip's hover card line: its state in words. */
   readonly line: string;
   readonly sub?: RowSub;
@@ -167,7 +188,8 @@ export interface ListSource {
    * The tree lays its top rows out in this grouping's groups, each after the
    * first under its name; absent, it is one tree. `fit` holds the tree to
    * its width while its columns have room: a title wraps instead of pushing
-   * the columns off the side.
+   * the columns off the side. Where they have none, each row stacks: its
+   * title, then its cells below it.
    */
   readonly tree?: { readonly group: string; readonly fit?: boolean };
 }

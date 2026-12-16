@@ -227,6 +227,25 @@ export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: 
   return { goals, above: [...above.values()].map(kinded), beside: [...beside.values()].map(kinded), total: page.total, ...(error ? { error } : {}) };
 }
 
+/** The team each goal serves, by key: its scope, or its space's when it names none, by the scope's own name. A goal with neither has none. */
+export async function teamsOf(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<ReadonlyMap<string, { readonly id: string; readonly name: string }>> {
+  if (!keys.length) return new Map();
+  const [rows, tree] = await Promise.all([
+    ctx.dbRead.query<{ key: string; scope: string | null }>('select i.key, coalesce(i.scope, w.scope) as scope from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])', [p.orgId, [...keys]]),
+    scopeSetting(ctx.dbRead, p.orgId).then((s) => listScopes(ctx.dbRead, p.orgId, s.source)),
+  ]);
+  const names = new Map(tree.map((s) => [s.id, s.name]));
+  return new Map(rows.flatMap((r) => (r.scope && names.has(r.scope) ? [[r.key, { id: r.scope, name: names.get(r.scope)! }] as const] : [])));
+}
+
+/** A shape's word as a badge: its words' first letters, O for Objective and KR for Key result. */
+export const shapeBadge = (word: string): string =>
+  word
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
 /** A goal read by its shape (VAN-5054): one with child goals, one with a measure and none, or neither. */
 export type GoalShape = 'parent' | 'leaf' | 'plain';
 

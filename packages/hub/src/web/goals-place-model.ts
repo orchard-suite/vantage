@@ -17,14 +17,14 @@ import { GOALS_PLACE, mineAt } from '../prefs/display.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { valueText, type GoalView } from '../tracking/goal.ts';
 import { totalOf } from '../tracking/goal-parts.ts';
-import { paceMark, paceText } from '../tracking/goal-pace.ts';
-import { cutNamed, cutsFor, MINE_CUT, placeGoals, shapeWord, standsApart, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
+import { goalStatus, paceMark, paceText, STATUS_WORDS, type GoalStatus } from '../tracking/goal-pace.ts';
+import { cutNamed, cutsFor, MINE_CUT, placeGoals, shapeBadge, shapeOf, shapeWord, standsApart, teamsOf, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
 import { kindNamed, stateOf, type KindDef } from '../tracking/kinds.ts';
 import { goalsHeat, type PlaceHeat } from './goals-heat-model.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { isView, resolveDisplay, VIEW_TEXT, type Display, type DisplayOptions, type Source, type ViewId } from './list/display.ts';
-import type { Cell, Grouping, ListRow, ListSource, Prop } from './list/model.ts';
+import { hueOf, type Cell, type Grouping, type ListRow, type ListSource, type Prop, type RowBadge } from './list/model.ts';
 import { barAt, type FilterBar } from './work-bulk.ts';
 import type { WorkPop } from './work-page.ts';
 import { savedClause, type WorkViewLink, type WorkViews } from './work-saved.ts';
@@ -57,7 +57,8 @@ const VIEW_ICONS = { picture: 'target', tree: 'tree', table: 'table', heat: 'gri
 
 const PROPS: readonly Prop[] = [
   { id: 'shape', text: 'Shape', track: 'max-content' },
-  { id: 'progress', text: 'Progress', track: 'minmax(170px,1fr)' },
+  { id: 'team', text: 'Team', track: 'max-content' },
+  { id: 'progress', text: 'Progress', track: 'minmax(300px,1fr)' },
   { id: 'pace', text: 'Pace', track: 'max-content' },
   { id: 'confidence', text: 'Confidence', track: 'max-content' },
   { id: 'owner', text: 'Owner', track: 'max-content' },
@@ -84,7 +85,7 @@ const OPTIONS: DisplayOptions = {
   orders: ORDERS,
   props: PROPS,
   columns: 'none',
-  fallback: { view: PICTURE, base: { group: 'none', order: 'weight', props: ['shape', 'progress', 'confidence', 'owner'], density: 'comfortable' } },
+  fallback: { view: PICTURE, base: { group: 'none', order: 'weight', props: ['team', 'owner', 'progress'], density: 'comfortable' } },
 };
 
 /** One choice of the switch, as a link. */
@@ -130,6 +131,23 @@ export interface GoalsPlaceModel {
   readonly heat?: PlaceHeat;
   /** A view the address named that the reader does not open on yet: the page remembers it. */
   readonly remember?: ViewId;
+  /** How many of the rows on show stand where, in words: at risk first. */
+  readonly tally?: string;
+}
+
+const TALLY: readonly GoalStatus[] = ['risk', 'track', 'met'];
+
+/** How many rows stand at each status, in words, at risk first; nothing when none has one. */
+function tallyOf(rows: readonly ListRow[]): string | undefined {
+  const n = new Map<GoalStatus, number>();
+  for (const r of rows) {
+    const c = r.cells['progress'];
+    const total = c?.kind === 'progress' ? totalOf(c.parts) : undefined;
+    const s = c?.kind === 'progress' && total !== undefined ? goalStatus(total, c.pace) : undefined;
+    if (s) n.set(s, (n.get(s) ?? 0) + 1);
+  }
+  const words = TALLY.flatMap((s) => (n.get(s) ? [`${n.get(s)} ${STATUS_WORDS[s].toLowerCase()}`] : []));
+  return words.length ? words.join(', ') : undefined;
 }
 
 /** What the address names: the cut, the year, the view, and the filter. */
@@ -164,22 +182,43 @@ const SORTS: Readonly<Record<string, (a: PlaceGoal, b: PlaceGoal) => number>> = 
   key: () => 0,
 };
 
-function rowOf(g: PlaceGoal, def: KindDef | undefined): ListRow {
+/** The team a goal serves, by name, with its scope's own color. */
+type Teams = ReadonlyMap<string, { readonly id: string; readonly name: string }>;
+const teamCell = (teams: Teams, key: string): Record<string, Cell> => {
+  const t = teams.get(key);
+  return t ? { team: text(t.name, { hue: hueOf(t.id), title: 'The team it serves' }) } : {};
+};
+
+const badgeOf = (word: string, parent: boolean): RowBadge => ({ text: shapeBadge(word), title: word, ...(parent ? { strong: true } : {}) });
+
+/** The goals it is part of past the first, which the tree nests it under. */
+const alsoIn = (parents: readonly { readonly key: string }[]): Pick<ListRow, 'sub'> => (parents.length > 1 ? { sub: { kind: 'text', text: `Also part of ${parents.slice(1).map((x) => x.key).join(', ')}` } } : {});
+
+/** A measure gone past its target, in words; nothing while it has not. */
+function pastTarget(m: GoalView['measure']): string | undefined {
+  const base = m.baseline ?? 0;
+  if (m.target === undefined || m.current === undefined || m.target === base || (m.current - base) / (m.target - base) <= 1) return undefined;
+  return `${valueText(m.current, m.unit)} of ${valueText(m.target, m.unit)}`;
+}
+
+function rowOf(g: PlaceGoal, def: KindDef | undefined, teams: Teams): ListRow {
   const { row: r, goal } = g;
   const pace = paceMark(goal);
   const weight = r.labels['weight'];
   const share = goal.parents[0]?.share;
   const m = goal.measure;
   const state = (def ? stateOf(def, r.state)?.text : undefined) ?? cap(r.state);
+  const past = pastTarget(m);
   const cells: Record<string, Cell> = {
     shape: text(shapeWord(goal, def)),
-    progress: { kind: 'progress', parts: { ...(goal.attributed !== undefined ? { attributed: goal.attributed } : {}), attested: goal.attested }, label: r.key, ...(pace ? { pace } : {}) },
+    ...teamCell(teams, r.key),
+    progress: { kind: 'progress', parts: { ...(goal.attributed !== undefined ? { attributed: goal.attributed } : {}), attested: goal.attested }, label: r.key, ...(pace ? { pace } : {}), ...(past ? { past } : {}) },
     owner: r.owner ? { kind: 'person', who: r.owner } : { kind: 'nobody' },
     state: text(state),
     where: text(r.workspace, { title: 'The space that keeps it' }),
     updated: text(shortDay(r.updated)),
     ...(pace ? { pace: pace.behind ? { kind: 'pill', tone: 'warn', text: 'Behind', title: cap(paceText(pace.at, true)) } : text('On pace', { title: cap(paceText(pace.at, false)) }) } : {}),
-    ...(goal.confidence ? { confidence: goal.confidence.level === 'low' ? { kind: 'pill', tone: 'bad', text: 'Low', title: `Its owner said so on ${goal.confidence.at.slice(0, 10)}` } : text(cap(goal.confidence.level), { title: `Its owner said so on ${goal.confidence.at.slice(0, 10)}` }) } : {}),
+    ...(goal.confidence ? { confidence: goal.confidence.level === 'low' ? { kind: 'pill', tone: 'bad', text: 'Low confidence', title: `Its owner said so on ${goal.confidence.at.slice(0, 10)}` } : text(`${cap(goal.confidence.level)} confidence`, { title: `Its owner said so on ${goal.confidence.at.slice(0, 10)}` }) } : {}),
     ...(typeof weight === 'number' ? { weight: text(`${weight}%`, { title: "Its owner's review weight" }) } : {}),
     ...(share !== undefined ? { share: text(`${share}%`, { title: `Its share of ${goal.parents[0]!.key}` }) } : {}),
     ...(m.target !== undefined ? { measure: text(`${m.current !== undefined ? valueText(m.current, undefined) : 'No value'} of ${valueText(m.target, m.unit)}`) } : {}),
@@ -191,7 +230,9 @@ function rowOf(g: PlaceGoal, def: KindDef | undefined): ListRow {
     title: r.title,
     href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`,
     cls: r.class,
+    badge: badgeOf(shapeWord(goal, def), shapeOf(goal) === 'parent'),
     line: `${state}${total !== undefined ? `, ${Math.round(total * 100)}%` : ''}`,
+    ...alsoIn(goal.parents),
     cells,
     groups: { [TREE_GROUP]: standsApart(goal) ? APART : '' },
     ...(g.parent ? { parent: g.parent } : {}),
@@ -200,7 +241,7 @@ function rowOf(g: PlaceGoal, def: KindDef | undefined): ListRow {
 }
 
 /** A goal above the cut, as the line of a goal in it shows it: the little any reader of that goal sees, drawn quieter. */
-function aboveRow(a: AboveGoal, def: KindDef | undefined): ListRow {
+function aboveRow(a: AboveGoal, def: KindDef | undefined, teams: Teams): ListRow {
   const g = a.goal;
   const pace = paceMark(g);
   const state = (def ? stateOf(def, g.state)?.text : undefined) ?? cap(g.state);
@@ -210,9 +251,12 @@ function aboveRow(a: AboveGoal, def: KindDef | undefined): ListRow {
     title: g.title,
     href: `/w/${encodeURIComponent(g.workspace)}/work/${encodeURIComponent(g.key)}`,
     cls: g.class,
+    badge: badgeOf(wordOf('parent', def), true),
     line: `${state}${g.progress !== undefined ? `, ${Math.round(g.progress * 100)}%` : ''}, above this cut${g.closed ? '; you may not open it' : ''}`,
+    ...alsoIn(a.parents),
     cells: {
       shape: text(wordOf('parent', def), { title: g.closed ? 'Above this cut; you may not open it' : 'Above this cut' }),
+      ...teamCell(teams, g.key),
       progress: { kind: 'progress', parts, label: g.key, ...(pace ? { pace } : {}) },
       owner: g.owner ? { kind: 'person', who: g.owner } : { kind: 'nobody' },
       state: text(state),
@@ -279,7 +323,10 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const byKey = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
   const shown = [...read.goals].sort((a, b) => order(a, b) || byKey(a.row.key, b.row.key));
   // The flat table is the cut alone; the nested one leads with the line above it.
-  const rows = drawn ? [] : [...(display.view === 'tree' ? [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)).map((a) => aboveRow(a, a.kind ? defs.get(a.kind) : undefined)) : []), ...shown.map((g) => rowOf(g, defs.get(g.row.kind)))];
+  const lineAbove = display.view === 'tree' ? [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)) : [];
+  const teams = drawn ? new Map() : await teamsOf(ctx, p, [...lineAbove.map((a) => a.goal.key), ...shown.map((g) => g.row.key)]);
+  const rows = drawn ? [] : [...lineAbove.map((a) => aboveRow(a, a.kind ? defs.get(a.kind) : undefined, teams)), ...shown.map((g) => rowOf(g, defs.get(g.row.kind), teams))];
+  const tally = tallyOf(rows);
   const inCut = read.goals.length;
   const apart = rows.filter((r) => r.groups[TREE_GROUP] === APART).length;
   const grouping: Grouping = { id: TREE_GROUP, text: 'Line', groups: [{ id: '', text: 'Lines of goals' }, { id: APART, text: 'Part of nothing', note: 'No goal above them and none under them.', count: apart }] };
@@ -317,5 +364,6 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     ...(display.view === PICTURE ? { picture: { label: `${words}, as a tree: the top goals at the head, each goal under the goals it is part of`, svg: placeHref({ cut: cut.id, year, query }, PICTURE_AT), png: `${placeHref({ cut: cut.id, year, query }, PICTURE_AT)}&format=png`, deck: { at: DECK_AT, body: { cut: cut.id, year } }, empty: inCut === 0 } } : {}),
     ...(display.view === HEAT ? { heat: await goalsHeat(ctx, p, read.goals, year, (scope) => placeHref({ cut: keep.cut, year: keep.year, view: 'table', query: `scope: ${scope}` })) } : {}),
     ...(remember ? { remember } : {}),
+    ...(tally ? { tally } : {}),
   };
 }

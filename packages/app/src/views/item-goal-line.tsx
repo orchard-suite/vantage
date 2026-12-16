@@ -7,6 +7,7 @@
  */
 import type { LineGoal, LineModel, LineRow } from '../../../hub/src/web/goal-line-model.ts';
 import { ProgressBar } from './item-goal.tsx';
+import { nameOf } from '../lib/people.ts';
 
 function Goal({ g }: { readonly g: LineGoal }) {
   return (
@@ -24,7 +25,7 @@ function Goal({ g }: { readonly g: LineGoal }) {
       ) : null}
       <span className={g.key ? 't' : 't gl-none'}>{g.title}</span>
       {g.of ? <span className="m">{g.of}</span> : null}
-      {g.owner ? <span className="m">{g.owner}</span> : null}
+      {g.owner ? <span className="m">{nameOf(g.owner).split(/\s+/)[0]}</span> : null}
       {g.parts ? <ProgressBar p={g.parts} label={g.key ?? g.title} pace={g.pace} /> : null}
     </>
   );

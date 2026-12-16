@@ -58,7 +58,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
       <PageHeader
         tile={{ form: 'icon', icon: 'target' }}
         title="Goals"
-        sub={[m.words]}
+        sub={m.tally ? [m.words, m.tally] : [m.words]}
         actions={
           <>
             <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
