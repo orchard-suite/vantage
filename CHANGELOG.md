@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.5.1](https://github.com/orchard-suite/vantage/compare/v7.5.0...v7.5.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a waiting goal never wakes its order ([5544b9b](https://github.com/orchard-suite/vantage/commit/5544b9be10c933ba5b483836c0694ee59efa3e4b))
+
 ## [7.5.0](https://github.com/orchard-suite/vantage/compare/v7.4.9...v7.5.0) (2026-12-16)
 
 ### Features
