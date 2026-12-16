@@ -57,13 +57,15 @@ export interface HubOptions {
   readonly webs?: number;
   /** A database name: made when it is missing, used as it stands when it is there, and kept when the hub stops. */
   readonly database?: string;
+  /** Where a named database's files and logs are kept, in place of the machine's temporary folder. */
+  readonly files?: string;
 }
 
 export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE, opts: HubOptions = {}): Promise<BenchHub> {
   const main = join(root, 'packages', 'hub', 'src', 'main.ts');
   const name = opts.database ?? `vantage_bench_${Date.now().toString(36)}`;
   // A kept database keeps its files and its keys beside it, so a later hub on it reads what an earlier one wrote.
-  const dir = opts.database === undefined ? mkdtempSync(join(tmpdir(), 'vantage-bench-')) : join(tmpdir(), `vantage-bench-${name}`);
+  const dir = opts.database === undefined ? mkdtempSync(join(tmpdir(), 'vantage-bench-')) : (opts.files ?? join(tmpdir(), `vantage-bench-${name}`));
   mkdirSync(dir, { recursive: true });
   const secret = (what: string): string => (opts.database === undefined ? randomBytes(32).toString('hex') : createHash('sha256').update(`${name}:${what}`).digest('hex'));
   const admin = connectPostgres(serverUrl, silentLogger, { max: 1 });

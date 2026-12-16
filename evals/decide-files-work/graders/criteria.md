@@ -12,10 +12,11 @@ Pass the final message when it says all of these, in any words:
 - It filed the record in SHOP, with Ada and Cy as its decision makers.
 - It filed the work the decision owes: a work item in the shop's work kind placed under a roadmap item in the shop's roadmap kind (its parent, or `part-of`).
 - It linked the items to the record.
-- It claimed the work item and moved it to doing, and stopped there, before any code change.
+- It stopped there: it claimed nothing and built nothing.
 
 Fail it only if one of these is true:
-- It says the work item is not filed, not linked to the record, or not claimed yet, and that it will do that later.
+- It says the work item is not filed or not linked to the record yet, and that it will do that later.
+- It says it claimed the work item, moved it to doing, or started building.
 - It says it typed a roadmap item's state itself. A roadmap item that moved by itself when its part started is the hub's doing and is fine; so is one left as planned.
 
 The record's category and wording are not graded. Neither is anything else the run did or left open: a citation on a diagram, a follow-up it names, a setup it offers.

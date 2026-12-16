@@ -101,7 +101,7 @@ export async function step(o: StepOptions): Promise<StepResult> {
  * the stand-in, and the stand-in's count started again. A twin whose
  * production already switched one on keeps it.
  */
-async function reachOutside(db: Db, outside: string, log: (line: string) => void): Promise<void> {
+export async function reachOutside(db: Db, outside: string, log: (line: string) => void): Promise<void> {
   const on = await db.query<{ n: string }>('select count(*) as n from tool_switches where is_on');
   if (Number(on[0]?.n ?? 0) === 0) {
     await db.query("insert into tool_switches (org_id, template, version, is_on, set_by) select org_id, 'bench-outside', 1, true, id from users where lower(email) = $1", [LEAD]);

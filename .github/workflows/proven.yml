@@ -1,0 +1,57 @@
+name: Proven
+
+# Moves the branch `proven` to the release cut from a commit, once every
+# test passed on that commit and the release's images are out. A hub people
+# work from follows this branch, so it never takes a release whose full
+# test run failed. The test workflow calls this after a green run on main.
+# It can also be run by hand, to move the branch to a release a person
+# vouches for.
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit on main whose tests passed; `proven` moves to the release cut from it
+        type: string
+        required: true
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Move the branch
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse "${COMMIT}^{commit}")
+          # The release cut from a commit is the next commit on main, and it carries the version's tag.
+          release=$(git rev-list --first-parent --reverse "${commit}..origin/main" | head -1)
+          if [ -z "$release" ] || ! git tag --points-at "$release" | grep -q '^v'; then
+            echo "no release was cut from ${commit}; proven stays where it is"
+            exit 0
+          fi
+          # The images come first: `released` moves once they are published and signed.
+          for try in $(seq 1 60); do
+            git fetch --quiet origin released
+            if git merge-base --is-ancestor "$release" origin/released; then break; fi
+            if [ "$try" = 60 ]; then echo "the release cut from ${commit} has no published images after 30 minutes" >&2; exit 1; fi
+            sleep 30
+          done
+          if git fetch --quiet origin proven 2>/dev/null && git merge-base --is-ancestor "$release" origin/proven; then
+            echo "proven is already at or past ${release}"
+            exit 0
+          fi
+          # A plain push: the branch only ever moves forward.
+          git push origin "${release}:refs/heads/proven"
+          echo "proven is now ${release} ($(git tag --points-at "$release" | grep '^v' | head -1))"

@@ -1,0 +1,14 @@
+{
+  "title": "Speed at 200 people",
+  "metric": "The worst p99 of any surface a person or an agent waits on, with 200 people at once on made-up data the size of a busy hub",
+  "unit": "ms",
+  "better": "lower",
+  "score": "bun scripts/bench/speed.ts ${SPEED_ONLY:+--only $SPEED_ONLY} | tail -1",
+  "guard": ["bun run check"],
+  "editable": ["packages/**"],
+  "frozen": ["scripts/bench/**", "scripts/scenario/**", "**/*.test.ts", "packages/layout/goldens/**", "bun.lock", "examples/**"],
+  "setup": "bun install --frozen-lockfile && bun run build",
+  "runs": 3,
+  "noise": 0,
+  "timeout": 1800
+}
