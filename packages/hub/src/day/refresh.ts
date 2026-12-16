@@ -2,8 +2,8 @@
  * The worker's pass over the hub's copy of each person's day (VAN-3192).
  * It reads again, as the person, each day they asked for in the last half
  * hour once its copy is a minute old, and today for everyone who opened
- * Today this week every ten minutes, so the first look of a day answers
- * from the copy. It reads the faces a day names that the copy lacks, and
+ * Today in the last thirty days every ten minutes, so the first look of
+ * a day answers from the copy, after a weekend or a holiday too. It reads the faces a day names that the copy lacks, and
  * once an hour drops the days past two weeks and the faces past them.
  * A worker takes each day it reads for two minutes, so workers side by
  * side never read the same day at once.

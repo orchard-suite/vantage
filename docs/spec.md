@@ -1238,7 +1238,7 @@ export interface IndexTarget {
   gate (VAN-3157) and kept as the hub's copy of their day (VAN-3192):
   the worker reads again each minute a day the person asked for in the
   last half hour, and every ten minutes today for everyone who opened
-  Today this week, so a page answers from the copy at once, a transcript
+  Today in the last thirty days, so a page answers from the copy at once, a transcript
   shows soon after Teams posts it, and a rollout keeps it. The copy
   holds what the Timeline shows and the faces it names, two weeks of
   days; a switch turned off drops the organization's copy, and a view

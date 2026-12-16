@@ -94,7 +94,7 @@ describe("a person's day", () => {
     expect(await holding(t.ctx.db)).toEqual(['day_copies']);
   });
 
-  test('the worker reads again, as the person, a day they look at once its copy is a minute old, and today for whoever opened Today this week', async () => {
+  test('the worker reads again, as the person, a day they look at once its copy is a minute old, and today for whoever opened Today this month', async () => {
     const { t, net, ada, bob, called, ended } = await world();
     await readDay(t.ctx, ada.principal);
     expect(await refreshCopies(t.ctx)).toBe(0);

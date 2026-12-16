@@ -13,9 +13,9 @@ import type { Activity, SourceGap } from './activity.ts';
 /** A day someone asked for in the last half hour is read again once its copy is a minute old. */
 export const FRESH_MS = 60_000;
 export const LOOKING_MS = 30 * 60_000;
-/** Today, for everyone who opened Today this week, is read again every ten minutes, so their first look of the day answers from the copy. */
+/** Today, for everyone who opened Today in the last thirty days, is read again every ten minutes, so their first look of the day answers from the copy, after a weekend or a holiday too. */
 export const WARM_MS = 10 * 60_000;
-export const WARM_DAYS = 7;
+export const WARM_DAYS = 30;
 /** The days a copy keeps. */
 export const KEEP_DAYS = 14;
 /** A face is read again after a week. */
