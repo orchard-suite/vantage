@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.8](https://github.com/orchard-suite/vantage/compare/v7.4.7...v7.4.8) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** write kind roots and owner kinds as text ([fe68a9a](https://github.com/orchard-suite/vantage/commit/fe68a9af386fac6154a75a4dfe6cb1a04f720dd1))
+
 ## [7.4.7](https://github.com/orchard-suite/vantage/compare/v7.4.6...v7.4.7) (2026-12-16)
 
 ### Bug Fixes
