@@ -39,17 +39,34 @@ export async function insightKindFor(db: Db, orgId: string, scope: string | null
   );
 }
 
-/** Whether a finding waits to be raised: none of its detector and subject is open, and none had these facts. */
-async function wanted(db: Db, orgId: string, detector: string, subject: string, fp: string): Promise<boolean> {
-  // A card the hub dismissed (its finding was gone) does not hold back the same facts; a person's dismissal does.
-  const prior = await db.query<{ class: string; fp: string | null; by_hub: boolean }>(
-    `select i.class, i.labels ->> 'fingerprint' as fp,
-            i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state) as by_hub
-       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${ROOT} = 'insight' and i.labels ->> 'detector' = $2 and i.labels ->> 'subject' = $3`,
-    [orgId, detector, subject],
-  );
-  return !prior.some((x) => x.class === 'not-started' || x.class === 'in-progress' || (x.fp === fp && !x.by_hub));
+/** One insight a detector raised before: its class, its facts' fingerprint, and whether the hub dismissed it because its finding was gone. */
+interface Prior {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly class: string;
+  readonly fp: string | null;
+  readonly by_hub: boolean;
+  /** Its body, read only while it is open. */
+  readonly text: string | null;
 }
+
+const PRIOR = `select i.labels ->> 'subject' as subject, i.id, i.key, i.title, i.class, i.labels ->> 'fingerprint' as fp,
+       i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state) as by_hub,
+       case when i.class = 'not-started' then b.text end as text
+  from items i join item_kinds k on k.id = i.kind_id left join item_bodies b on b.id = i.body_id
+ where i.org_id = $1 and ${ROOT} = 'insight' and i.labels ->> 'detector' = $2`;
+
+/** Every insight a detector raised in the organization, by subject, in one statement; with a subject, only its own. */
+async function priorsOf(db: Db, orgId: string, detector: string, subject?: string): Promise<Map<string, Prior[]>> {
+  const rows = await db.query<Prior & { subject: string }>(subject === undefined ? PRIOR : `${PRIOR} and i.labels ->> 'subject' = $3`, subject === undefined ? [orgId, detector] : [orgId, detector, subject]);
+  const out = new Map<string, Prior[]>();
+  for (const r of rows) (out.get(r.subject) ?? out.set(r.subject, []).get(r.subject)!).push(r);
+  return out;
+}
+
+/** Whether a finding waits to be raised: none of its detector and subject is open, and none had these facts. A card the hub dismissed (its finding was gone) does not hold back the same facts; a person's dismissal does. */
+const wanted = (prior: readonly Prior[], fp: string): boolean => !prior.some((x) => x.class === 'not-started' || x.class === 'in-progress' || (x.fp === fp && !x.by_hub));
 
 /** Where a finding's body turns from what a person reads (its lead and evidence) to what an agent reads (its facts and acts). */
 export const FOR_AGENTS = '## Facts';
@@ -94,13 +111,7 @@ const unstamped = (body: string): string => body.slice(0, body.lastIndexOf('\nFo
  * changes the card to match, so a better wording reaches the cards
  * already open. Answers whether it changed it.
  */
-async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Finding, by: 'event' | 'net', today: string): Promise<boolean> {
-  const open = await maybe<{ id: string; key: string; title: string; text: string | null }>(
-    ctx.db,
-    `select i.id, i.key, i.title, b.text from items i join item_kinds k on k.id = i.kind_id left join item_bodies b on b.id = i.body_id
-      where i.org_id = $1 and ${ROOT} = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2 and i.labels ->> 'subject' = $3 limit 1`,
-    [orgId, detector.id, clip(f.subject, 200)],
-  );
+async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Finding, by: 'event' | 'net', today: string, open: Prior | undefined): Promise<boolean> {
   if (!open) return false;
   const title = clip(f.title, TITLE_MAX);
   const body = findingBody(detector, f, by, today, open.key);
@@ -122,10 +133,14 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
   const raised: string[] = [];
   const appended: Appended[] = [];
   const today = dayOf(now);
+  // What the detector raised before, read once for every finding.
+  const priors = findings.length ? await priorsOf(ctx.db, orgId, detector.id) : new Map<string, Prior[]>();
   for (const f of findings) {
     const fp = await fingerprint(detector.id, f);
-    if (!(await wanted(ctx.db, orgId, detector.id, f.subject, fp))) {
-      if (await reword(ctx, orgId, detector, f, by, today)) ctx.log.info('insights.reworded', { orgId, detector: detector.id, subject: f.subject });
+    const subject = clip(f.subject, 200);
+    const prior = priors.get(subject) ?? [];
+    if (!wanted(prior, fp)) {
+      if (await reword(ctx, orgId, detector, f, by, today, prior.find((x) => x.class === 'not-started'))) ctx.log.info('insights.reworded', { orgId, detector: detector.id, subject: f.subject });
       continue;
     }
     const kind = await insightKindFor(ctx.db, orgId, f.scope);
@@ -142,11 +157,11 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const title = clip(f.title, TITLE_MAX);
     const made = await itemTransaction(ctx.db, async (tx) => {
       // A second run that raced this one finds it filed once it holds the subject.
-      await holdSubject(tx, orgId, detector.id, clip(f.subject, 200));
-      if (!(await wanted(tx, orgId, detector.id, f.subject, fp))) return undefined;
+      await holdSubject(tx, orgId, detector.id, subject);
+      if (!wanted((await priorsOf(tx, orgId, detector.id, subject)).get(subject) ?? [], fp)) return undefined;
       const { series, number, key } = await mint(tx, kind);
       const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today, key));
-      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
+      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject, severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });
     if (!made) continue;
