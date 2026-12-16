@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.12.1](https://github.com/orchard-suite/vantage/compare/v7.12.0...v7.12.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a verified landing proves its commits ([22daa30](https://github.com/orchard-suite/vantage/commit/22daa308882d78c0f3812d2fc914fb8057ed0c5a))
+* **vantage:** a write checks only the words it sent ([287b22b](https://github.com/orchard-suite/vantage/commit/287b22b795512b1928d62b4b4446f5f113e76441))
+
 ## [7.12.0](https://github.com/orchard-suite/vantage/compare/v7.11.3...v7.12.0) (2026-12-16)
 
 ### Features
