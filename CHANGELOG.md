@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.17.0](https://github.com/orchard-suite/vantage/compare/v7.16.0...v7.17.0) (2026-12-16)
+
+### Features
+
+* **vantage:** a dated panel reads over its range ([b797434](https://github.com/orchard-suite/vantage/commit/b7974345a937110eea517f22862873ceabd7ac1e))
+
 ## [7.16.0](https://github.com/orchard-suite/vantage/compare/v7.15.1...v7.16.0) (2026-12-16)
 
 ### Features
