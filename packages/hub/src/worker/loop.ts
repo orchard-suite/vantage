@@ -58,6 +58,7 @@ import { judgeChecks } from '../tracking/check-judge.ts';
 import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
 import { FOLD_MS, follow } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
+import { COPY_MS, refreshCopies } from '../day/refresh.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
 import { makeMonths } from '../tracking/store.ts';
 
@@ -100,6 +101,17 @@ export function createWorker(ctx: AppContext): Worker {
     folded = (async () => {
       for (const model of MODELS) await follow(ctx.db, model, log).catch((err: unknown) => log.warn('model.fold.failed', { model: model.name, error: err as Error }));
     })().finally(() => (foldFree = true));
+  };
+  // The copy of each person's day is read again apart too, as each person through the gate (VAN-3192).
+  let copying: ReturnType<typeof setInterval> | undefined;
+  let copied: Promise<unknown> = Promise.resolve();
+  let copyFree = true;
+  const copy = (): void => {
+    if (!copyFree) return;
+    copyFree = false;
+    copied = refreshCopies(ctx)
+      .catch((err: unknown) => log.warn('day.copy.pass.failed', { error: err as Error }))
+      .finally(() => (copyFree = true));
   };
   // The Desk's rows are built apart again, so a slow build never holds up the teller.
   let building: ReturnType<typeof setInterval> | undefined;
@@ -382,12 +394,14 @@ export function createWorker(ctx: AppContext): Worker {
       busy = loop();
       folding = setInterval(fold, FOLD_MS);
       building = setInterval(build, FOLD_MS);
+      copying = setInterval(copy, COPY_MS);
     },
     async stop() {
       running = false;
       clearInterval(folding);
       clearInterval(building);
-      await Promise.all([folded, built]);
+      clearInterval(copying);
+      await Promise.all([folded, built, copied]);
       wakeUp();
       await busy;
       const pending = [...inFlight.values()];

@@ -1,10 +1,9 @@
 /**
- * Reads a person's day (VAN-3157): every source at once, the hub's own
- * first and the rest through one live session at the runtime's gate, as
- * the person, opened for the read and ended after it. The answer for one
- * person and one day is held in memory for 30 seconds, so several tabs
- * cost one read, and then it is gone. Nothing is written: the log and the
- * metrics keep shapes and counts only.
+ * Reads a person's day (VAN-3157): every source at once. The hub's own are
+ * read when asked. The live ones answer from the hub's copy of the day
+ * (VAN-3192), which the worker reads as the person through one session at
+ * the runtime's gate; a day with no copy yet is read that way at once and
+ * kept. The log and the metrics keep shapes and counts only.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -13,6 +12,7 @@ import { badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { answerOf, gateCall, signInLink } from '../live/gate.ts';
 import { endLive, openLive, type LiveOpen } from '../live/session.ts';
+import { copyOf, keepCopy, wantCopy, type LiveRead } from './copy.ts';
 import type { Activity, DaySource, DayWindow, ProductCall, SourceGap, SourceTools } from './activity.ts';
 import { asksSource } from './sources/asks.ts';
 import { itemsSource } from './sources/items.ts';
@@ -23,10 +23,6 @@ import { madeSource } from './sources/made.ts';
 
 /** Every source of a day, in the order their gaps are told. */
 export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource];
-
-/** How long one person's day is held in memory. */
-export const HELD_MS = 30_000;
-const HELD_MAX = 64;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -53,11 +49,6 @@ export interface DayRead {
   /** When it was read. */
   readonly at: string;
 }
-
-const held = new Map<string, DayRead & { readonly until: number }>();
-
-/** Forgets every held day; a test starts clean with it. */
-export const forgetDays = (): void => held.clear();
 
 /**
  * The person's reads at a product: each tool that acts as them there and
@@ -143,26 +134,45 @@ async function withTools<T>(ctx: AppContext, p: Principal, use: (tools: (source:
   }
 }
 
-/** The person's day, from every source; the same read within 30 seconds answers what it answered. An admin viewing as them reads it the same way, kept apart and audited in the admin's name (VAN-2036). */
+/** Reads the live sources as the person, now, through one session at the gate. */
+export async function readLive(ctx: AppContext, p: Principal, w: DayWindow, live: readonly DaySource[]): Promise<LiveRead[]> {
+  return withTools(ctx, p, (tools) =>
+    Promise.all(
+      live.map(async (s): Promise<LiveRead> => {
+        const r = await readSource(ctx, p, w, s, tools(s.name));
+        return { source: s.name, activity: r.activity, ...(r.gap ? { gap: r.gap } : {}), ...(r.signIn ? { signIn: r.signIn } : {}) };
+      }),
+    ),
+  );
+}
+
+/** The live sources' part of the day: the copy when it holds them all, else read now and kept for the person. */
+async function liveDay(ctx: AppContext, p: Principal, w: DayWindow, live: readonly DaySource[]): Promise<readonly LiveRead[]> {
+  const copy = await copyOf(ctx.db, p, w.day);
+  const copied = copy && live.map((s) => copy.reads.find((r) => r.source === s.name));
+  if (copied?.every((r) => r)) {
+    for (const s of live) ctx.metrics.dayReads.add(1, { source: s.name, outcome: 'copy' });
+    await wantCopy(ctx.db, p, w.day);
+    return copied as LiveRead[];
+  }
+  const reads = await readLive(ctx, p, w, live);
+  await keepCopy(ctx.db, p, w.day, reads, true);
+  return reads;
+}
+
+/** The person's day, from every source, the live ones from the hub's copy. An admin viewing as them reads the same copy, audited in the admin's name, and writes nothing (VAN-2036). */
 export async function readDay(ctx: AppContext, p: Principal, day: string = dayOf(), sources: readonly DaySource[] = SOURCES): Promise<DayRead> {
   const w = windowOf(day);
-  const key = `${p.orgId}:${p.userId}:${p.viewAs?.by ?? ''}:${w.day}:${sources.map((s) => s.name).join(',')}`;
-  const kept = held.get(key);
-  if (kept && kept.until > Date.now()) {
-    for (const s of sources) ctx.metrics.dayReads.add(1, { source: s.name, outcome: 'kept' });
-    const { until: _u, ...read } = kept;
-    return read;
-  }
   await auditViewRead(ctx.db, p, 'day.read_as', w.day);
   const none: SourceTools = { reads: () => undefined };
-  const own = sources.filter((s) => !s.live).map((s) => readSource(ctx, p, w, s, none));
+  const mine = sources.filter((s) => !s.live);
   const live = sources.filter((s) => s.live);
-  const outside = live.length ? withTools(ctx, p, (tools) => Promise.all(live.map((s) => readSource(ctx, p, w, s, tools(s.name))))) : Promise.resolve([]);
-  const reads = [...(await Promise.all(own)), ...(await outside)];
-  const named = [...sources.filter((s) => !s.live), ...live];
-  const read: DayRead = { day: w.day, activity: reads.flatMap((r) => r.activity), gaps: reads.flatMap((r, i): DayGap[] => (r.gap ? [{ source: named[i]!.name, gap: r.gap, ...(r.signIn ? { signIn: r.signIn } : {}) }] : [])), at: new Date().toISOString() };
-  held.delete(key);
-  held.set(key, { ...read, until: Date.now() + HELD_MS });
-  for (const [k, v] of held) if (held.size > HELD_MAX || v.until <= Date.now()) held.delete(k);
-  return read;
+  const [own, outside] = await Promise.all([Promise.all(mine.map((s) => readSource(ctx, p, w, s, none).then((r) => ({ source: s.name, ...r })))), live.length ? liveDay(ctx, p, w, live) : []]);
+  const reads = [...own, ...outside];
+  return {
+    day: w.day,
+    activity: reads.flatMap((r) => r.activity),
+    gaps: reads.flatMap((r): DayGap[] => (r.gap ? [{ source: r.source, gap: r.gap, ...(r.signIn ? { signIn: r.signIn } : {}) }] : [])),
+    at: new Date().toISOString(),
+  };
 }

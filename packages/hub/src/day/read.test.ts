@@ -1,10 +1,12 @@
-/** Reading a person's day through their tools at the gate (VAN-3157): routed by product, held 30 seconds, written nowhere. */
+/** Reading a person's day through their tools at the gate (VAN-3157): routed by product, and kept as the hub's copy of their day (VAN-3192). */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { RUNNER, seeded } from '../jobs/fixture.ts';
 import { dayOf } from '../day.ts';
-import { forgetDays, readDay } from './read.ts';
+import { readDay } from './read.ts';
+import { refreshCopies } from './refresh.ts';
 import { forgetMeetings } from './sources/microsoft.ts';
 import { readTranscript } from './transcript.ts';
+import type { Db } from '../db/db.ts';
 
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
@@ -56,9 +58,16 @@ async function world(grant = true, tools: readonly object[] = TOOLS) {
 }
 
 afterEach(() => {
-  forgetDays();
   forgetMeetings();
 });
+
+/** The tables that hold a word of the subject. */
+async function holding(db: Db): Promise<string[]> {
+  const tables = await db.query<{ name: string }>("select quote_ident(table_name) as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+  const found: string[] = [];
+  for (const { name } of tables) if ((await db.query<{ n: number }>(`select count(*)::int as n from ${name} x where x::text like $1`, [`%${SUBJECT}%`]))[0]!.n) found.push(name);
+  return found;
+}
 
 describe("a person's day", () => {
   test('reads each path through the read that reaches it, never a tool that changes anything, and ends the session after', async () => {
@@ -74,33 +83,45 @@ describe("a person's day", () => {
     expect(ended).toHaveLength(1);
   });
 
-  test('a second read within 30 seconds answers what the first did, with no call to the gate, and no table holds a word of it', async () => {
+  test('a second read answers from the copy in Postgres with no call to the gate, so a rollout keeps it; only the copy holds a word of it', async () => {
     const { t, ada, called } = await world();
     const first = await readDay(t.ctx, ada.principal);
     const calls = called.length;
-    expect(await readDay(t.ctx, ada.principal)).toEqual(first);
+    const again = await readDay(t.ctx, ada.principal);
+    expect(again.activity).toEqual(first.activity);
+    expect(again.gaps).toEqual(first.gaps);
     expect(called).toHaveLength(calls);
-    const tables = await t.ctx.db.query<{ name: string }>("select quote_ident(table_name) as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
-    const holding: string[] = [];
-    for (const { name } of tables) if ((await t.ctx.db.query<{ n: number }>(`select count(*)::int as n from ${name} x where x::text like $1`, [`%${SUBJECT}%`]))[0]!.n) holding.push(name);
-    expect(holding).toEqual([]);
-    forgetDays();
+    expect(await holding(t.ctx.db)).toEqual(['day_copies']);
+  });
+
+  test('the worker reads again, as the person, a day they look at once its copy is a minute old, and today for whoever opened Today this week', async () => {
+    const { t, ada, bob, called, ended } = await world();
     await readDay(t.ctx, ada.principal);
+    expect(await refreshCopies(t.ctx)).toBe(0);
+    const calls = called.length;
+    await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
+    await t.ctx.db.query("update users set day_looked = now() - interval '2 days' where id = $1", [bob.principal.userId]);
+    expect(await refreshCopies(t.ctx)).toBe(2);
     expect(called.length).toBeGreaterThan(calls);
+    expect(ended).toHaveLength(3);
+    const copies = await t.ctx.db.query<{ user_id: string; fresh: boolean }>("select user_id, read_at > now() - interval '1 minute' as fresh from day_copies order by user_id");
+    expect(copies.map((c) => [c.user_id, c.fresh]).sort()).toEqual([[ada.principal.userId, true], [bob.principal.userId, true]].sort());
+    expect(await refreshCopies(t.ctx)).toBe(0);
   });
 
   test('the day says why it holds nothing from Microsoft 365: no sign-in, the switch off, or no tool there; and the hub calls nothing as them', async () => {
     const unsigned = await world(false);
     expect((await readDay(unsigned.t.ctx, unsigned.ada.principal)).gaps).toMatchObject([{ source: 'microsoft', gap: 'sign-in' }]);
     expect(unsigned.called).toEqual([]);
-    forgetDays();
 
+    // Switched off, the copy forgets every word it held, and the day says why it holds none.
     const off = await world();
+    await readDay(off.t.ctx, off.ada.principal);
     await off.t.json('/api/v1/switches/mail', { method: 'PUT', headers: off.ada.headers, body: JSON.stringify({ on: false }) });
+    expect(await holding(off.t.ctx.db)).toEqual([]);
     const day = await readDay(off.t.ctx, off.ada.principal);
     expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
     expect(day.activity).toEqual([]);
-    forgetDays();
 
     const elsewhere = await world(true, [{ id: 'mail.read', tier: 'person' }, { id: 'ledger.balance', tier: 'machine' }]);
     expect((await readDay(elsewhere.t.ctx, elsewhere.ada.principal)).gaps).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
@@ -118,7 +139,7 @@ describe("a person's day", () => {
     expect((await t.app.request('/api/v1/day/transcript/download', { headers: ada.headers })).status).toBe(400);
   });
 
-  test("a colleague's photo comes through the person's reads in one session, and a malformed id never reaches the gate", async () => {
+  test("a colleague's photo comes through the person's reads in one session, then from the copy, and a malformed id never reaches the gate", async () => {
     const { t, ada, ended, called } = await world();
     const r = await t.app.request(`/api/v1/day/photos?ids=${PHOTO},${NO_PHOTO}`, { headers: ada.headers });
     expect(r.status).toBe(200);
@@ -126,20 +147,24 @@ describe("a person's day", () => {
     expect(await r.json()).toEqual({ photos: { [PHOTO]: 'data:image/jpeg;base64,AAEC', [NO_PHOTO]: null } });
     expect(ended).toHaveLength(1);
     const calls = called.length;
+    expect(await (await t.app.request(`/api/v1/day/photos?ids=${NO_PHOTO},${PHOTO}`, { headers: ada.headers })).json()).toEqual({ photos: { [NO_PHOTO]: null, [PHOTO]: 'data:image/jpeg;base64,AAEC' } });
     expect((await t.app.request('/api/v1/day/photos?ids=../me', { headers: ada.headers })).status).toBe(400);
     expect((await t.app.request('/api/v1/day/photos', { headers: ada.headers })).status).toBe(400);
     expect(called).toHaveLength(calls);
   });
 
-  test("an admin viewing as the person reads the same day and transcript, apart from the person's own reads, audited once a view in the admin's name with no word of it", async () => {
+  test("an admin viewing as the person reads the person's copy and keeps none of their own, audited once a view in the admin's name with no word of it", async () => {
     const { t, ada, called } = await world();
-    const own = await readDay(t.ctx, ada.principal);
-    const calls = called.length;
     const viewed = { ...ada.principal, viewAs: { by: 'admin-1' } };
+    // With no copy yet, the view reads live and keeps nothing.
+    const live = await readDay(t.ctx, viewed);
+    expect(called.length).toBeGreaterThan(0);
+    expect(await holding(t.ctx.db)).toEqual([]);
+    const own = await readDay(t.ctx, ada.principal);
+    expect(own.activity).toEqual(live.activity);
+    const calls = called.length;
     expect((await readDay(t.ctx, viewed)).activity).toEqual(own.activity);
-    expect(called.length).toBeGreaterThan(calls);
-    forgetDays();
-    await readDay(t.ctx, viewed);
+    expect(called).toHaveLength(calls);
     expect((await readTranscript(t.ctx, viewed, 'om-a/t1')).lines).toHaveLength(2);
     const looks = async () => t.ctx.db.query<{ who: string; what: string; target: string; details: Record<string, string> }>("select who, what, target, details from audit where what like '%.read_as' order by at, what");
     const about = `user:${ada.principal.userId}`;
@@ -150,11 +175,9 @@ describe("a person's day", () => {
     expect(JSON.stringify(await looks())).not.toContain(SUBJECT);
     // A new view of the same day is a new look.
     await t.ctx.db.query("insert into audit (id, org_id, who, what, surface, target, at) values ('v2', $1, 'admin-1', 'view_as.start', 'browser', $2, now() + interval '1 second')", [ada.principal.orgId, about]);
-    forgetDays();
     await readDay(t.ctx, viewed);
     expect((await looks()).filter((l) => l.what === 'day.read_as')).toHaveLength(2);
     // The person's own read is never audited as a look.
-    forgetDays();
     await readDay(t.ctx, ada.principal);
     expect((await looks()).filter((l) => l.what === 'day.read_as')).toHaveLength(2);
   });

@@ -1,8 +1,8 @@
 /**
  * A person's day over HTTP (VAN-3157, VAN-5052): the folded day Today
- * draws, and one meeting's transcript for its reader. Both read live as
- * the caller through their own tools at the gate, and keep nothing; the
- * text space answers the same day at `day`.
+ * draws, from the hub's copy of what the caller's own tools read
+ * (VAN-3192), and one meeting's transcript for its reader, read live and
+ * kept nowhere; the text space answers the same day at `day`.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -12,12 +12,12 @@ import { principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
-import { photoIds, readPhotos } from '../day/photos.ts';
+import { photoIds, photosOf } from '../day/photos.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052): mail in and out, meetings and calls with their transcripts, and items closed, read live as them (VAN-3157). day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, counts, justEnded? }, gaps: [{ source, gap, signIn? }], sees: the activity kinds a connected source fills }', '400': 'a day that does not read' } });
+  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052): mail in and out, meetings and calls with their transcripts, and items closed (VAN-3157); the mail and meetings come from the hub's copy of what the caller's own tools read (VAN-3192), and a day with no copy yet is read live as them and kept. day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, counts, justEnded? }, gaps: [{ source, gap, signIn? }], sees: the activity kinds a connected source fills }', '400': 'a day that does not read' } });
   app.get('/day', async (c) => {
     const sources = c.req.query('sources');
     if (sources && sources !== 'own' && sources !== 'all') throw badRequest('sources is own or all');
@@ -47,9 +47,9 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     });
   });
 
-  reg.add({ method: 'get', path: '/day/photos', summary: "Colleagues' photos for the day's mail, read live as the caller and kept nowhere: ids are the photo ids the day hands out, comma separated, at most 40", tag: 'day', query: ['ids'], auth: 'user', responses: { '200': '{ photos: { <id>: data URL or null } }', '400': 'no ids, too many, or one the day does not hand out', '403': 'not signed in for your tools', '409': 'no tools of yours read the directory' } });
+  reg.add({ method: 'get', path: '/day/photos', summary: "Colleagues' photos for the day's mail, from the hub's copy of the caller's day, any it lacks read live as the caller and kept (VAN-3192): ids are the photo ids the day hands out, comma separated, at most 40", tag: 'day', query: ['ids'], auth: 'user', responses: { '200': '{ photos: { <id>: data URL or null } }', '400': 'no ids, too many, or one the day does not hand out', '403': 'not signed in for your tools', '409': 'no tools of yours read the directory' } });
   app.get('/day/photos', async (c) => {
-    const photos = await readPhotos(ctx, principal(c), photoIds(c.req.query('ids')));
+    const photos = await photosOf(ctx, principal(c), photoIds(c.req.query('ids')));
     return c.json({ photos }, 200, { 'cache-control': 'private, max-age=86400' });
   });
 

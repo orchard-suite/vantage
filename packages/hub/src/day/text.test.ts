@@ -1,16 +1,13 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { parseAddress } from '../text/address.ts';
 import { read as readText } from '../text/read.ts';
 import { outline as outlineText } from '../text/outline.ts';
 import { dayOf } from '../day.ts';
-import { forgetDays } from './read.ts';
 import { vttLines } from './transcript.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
-
-afterEach(forgetDays);
 
 /** Ada closed ADA-1 and ADA-2 today. */
 const closed = world(async (t) => {

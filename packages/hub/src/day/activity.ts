@@ -3,8 +3,9 @@
  * their mail, the meetings and calls they sat in, and the items they
  * closed. Each source of it is a plugin (`sources/`) that turns one
  * product's answers into activity; the fold (`fold.ts`) turns a day of it
- * into the chapters Today and the text form tell. Nothing here is kept:
- * a day is read when it is asked for.
+ * into the chapters Today and the text form tell. The hub's own sources
+ * are read when a day is asked for; the live ones are kept as the hub's
+ * copy of the person's day (`copy.ts`, VAN-3192).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
