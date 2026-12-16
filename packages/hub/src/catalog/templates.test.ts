@@ -1,4 +1,4 @@
-/** An item offers the estate's agent templates the catalog lets its reader see, and handing it to one delegates it to that template's agent (ORC-0060, ORY-2005). */
+/** Any item may run on any agent template the catalog lets its reader use, and Start runs it there as a conversation (ORC-0060, ORY-2005, ORC-0077 point 10). */
 import { describe, expect, test } from 'bun:test';
 import { world, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
@@ -21,9 +21,9 @@ const FIXES = `title: Fixes
 kind: { prefix: FX, name: Fix, base: work-item, template: code-fixer }
 views: []
 `;
-const entity = (key: string, offered: string, extra: Record<string, unknown> = {}) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 3, owner: 'lead@example.com', discipline: 'work', model: 'a-model', offered, tested: 'passed', ...extra } });
-/** The catalog's templates: one to offer, one held from everyone outside its vetting audience, one on another kind, and one with no agent here. */
-const TEMPLATES = [entity('brief-writer', 'CR, OPS'), entity('new-writer', 'CR', { version: 1, tested: 'not yet passed' }), entity('code-fixer', 'SW', { discipline: 'change' }), entity('ghost', 'CR')];
+const entity = (key: string, extra: Record<string, unknown> = {}) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 3, owner: 'lead@example.com', discipline: 'work', model: 'a-model', tested: 'passed', ...extra } });
+/** The catalog's templates: two any reader may use, one held from everyone outside its vetting audience, and one whose tools the hub's own agent calls. */
+const TEMPLATES = [entity('brief-writer'), entity('new-writer', { version: 1, tested: 'not yet passed' }), entity('code-fixer', { discipline: 'change' }), entity('mail', { runs: 'live' })];
 /** Who the catalog keeps the held template from. */
 const HELD = new Set(['agent_template:new-writer']);
 const VETTING = 'vera@example.com';
@@ -81,103 +81,53 @@ async function seeded(opts: { ask?: boolean; down?: boolean } = {}) {
   return { t, net, ...t.made, browser };
 }
 
-const offer = async (s: Awaited<ReturnType<typeof seeded>>, who: string, key: string) => (await s.t.app.request(`/api/v1/items/${key}/templates`, { headers: s.browser(who) })).json() as Promise<{ templates: { name: string; agentId: string }[]; mayHand: boolean; error?: string }>;
-const hand = (s: Awaited<ReturnType<typeof seeded>>, who: string, key: string, template: string, idem = `h-${key}-${template}`) => s.t.app.request(`/api/v1/items/${key}/hand`, { method: 'POST', headers: { ...s.browser(who), 'idempotency-key': idem }, body: JSON.stringify({ template }) });
+/** Turns the hub's shared host on, so the reader's templates are places a run may go. */
+async function shared(s: Awaited<ReturnType<typeof seeded>>): Promise<void> {
+  const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
+  expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('shared: false', 'shared: true') }] }) })).status).toBe(200);
+}
+const keyOf = async (s: Awaited<ReturnType<typeof seeded>>, title: string) => (await s.t.ctx.db.query<{ key: string }>('select key from item_rows where title = $1', [title]))[0]!.key;
 
 describe('agent templates on an item', () => {
-  test('offers only what the catalog lets the reader see, on the item kind, with an agent here', async () => {
+  test('an item lists every template its reader may use, with its kind\'s default, for its owner alone', async () => {
     const s = await seeded();
-    const mine = await offer(s, 'bob@example.com', 'ACOM-1');
-    expect(mine).toEqual({ templates: [expect.objectContaining({ name: 'brief-writer', discipline: 'work', version: 3, agentId: s.agents['brief-writer'] })], mayHand: true });
-    // The catalog was asked as the hub, for this person, about each template it could offer.
-    const asked = s.net.calls.filter((c) => c.url.endsWith('/v1/access/lets-in')).map((c) => JSON.parse(c.body!));
-    expect(asked).toEqual(expect.arrayContaining([{ address: 'bob@example.com', entity: 'agent_template:brief-writer' }, { address: 'bob@example.com', entity: 'agent_template:new-writer' }]));
-    expect(asked.some((a: { entity: string }) => a.entity.endsWith(':code-fixer') || a.entity.endsWith(':ghost'))).toBe(false);
-    expect(s.net.calls[0]!.headers['authorization']).toBe('Bearer ask-123');
-    // The vetting audience sees the held template too.
-    expect((await offer(s, VETTING, 'ACOM-2')).templates.map((x) => x.name)).toEqual(['brief-writer', 'new-writer']);
-    // Someone who does not own the item sees the offer, and may not hand it.
-    expect((await offer(s, 'cy@example.com', 'ACOM-1')).mayHand).toBe(false);
+    await shared(s);
+    const brief = await keyOf(s, 'A brief for Example Ltd');
+    const part = await itemPart(s.t.ctx, s.bob.principal, brief, 'templates');
+    // Any template, on any kind: the held one and the live one are not the reader's.
+    expect(part).toContain(`${brief} agent templates and machines: 2 may run it for you`);
+    expect(part).toContain('brief-writer  brief-writer  (the default)');
+    expect(part).toContain('code-fixer  code-fixer');
+    expect(part).not.toContain('new-writer');
+    expect(part).not.toContain('mail');
+    expect(part).toContain(`{"item": "${brief}", "delegate": "<name>"}`);
+    const api = (await (await s.t.app.request(`/api/v1/items/${brief}/templates`, { headers: s.browser('bob@example.com') })).json()) as { picks: { template?: string }[]; default?: { template?: string } };
+    expect(api.picks.map((x) => x.template)).toEqual(['brief-writer', 'code-fixer']);
+    expect(api.default?.template).toBe('brief-writer');
+    // A reader who does not own it starts nothing.
+    expect(await itemPart(s.t.ctx, s.cy.principal, brief, 'templates')).toContain(`only ${brief}'s owner starts it`);
   });
 
-  test('handing an item delegates it to the template agent, onto the broker, and fires its delegation job', async () => {
+  test('an agent hands an item to a template by name, which starts a run of it there, once', async () => {
     const s = await seeded();
-    const standing = await grantStanding(s.t.ctx, s.ada.principal, { agent: s.agents['brief-writer']!, scope: 'customers', policy: ['file', 'link', 'status'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
-    await makeRoutine(s.t.ctx, s.ada.principal, { delegation: standing.number, name: 'Write the brief', on: 'delegated' });
-    const r = await hand(s, 'bob@example.com', 'ACOM-1', 'brief-writer');
-    expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ status: 'done', key: 'ACOM-1', template: 'brief-writer' });
-    expect((await hand(s, 'bob@example.com', 'ACOM-1', 'brief-writer')).status).toBe(200);
-    const item = (await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item;
-    expect(item.delegate).toEqual({ agentId: s.agents['brief-writer']!, userId: s.ada.principal.userId, by: s.bob.principal.userId });
-    const out = await s.t.ctx.db.query<{ type: string; data: { agents: string[] } }>("select type, data from event_outbox where type = 'vantage.item.delegated'");
-    expect(out.length).toBe(1);
-    expect(out[0]!.data.agents).toEqual([`agent:${s.agents['brief-writer']}`]);
-    expect((await fireRoutines(s.t.ctx, s.ada.principal.orgId)).fired.map((f) => [f.routine, f.items])).toEqual([[1, ['ACOM-1']]]);
+    await shared(s);
+    const fix = await keyOf(s, 'Fix the order form');
+    const r = await runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'brief-writer' });
+    expect(r).toMatchObject({ status: 'done', line: `${fix} runs on brief-writer` });
+    const sent = await s.t.ctx.db.query<{ command: { do: string; template?: string } }>('select q.command from sprout_host_commands q join sprout_conversations c on c.id = q.conversation_id order by q.id');
+    expect(sent.map((x) => x.command)).toEqual([expect.objectContaining({ do: 'start', template: 'brief-writer' })]);
+    expect(await runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'brief-writer' })).toMatchObject({ status: 'unchanged' });
+    // A name that is no template of the reader's is an agent here, and none is.
+    await expect(runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'new-writer' })).rejects.toThrow();
   });
 
-  test('handing a stopped item to the same template again is a new hand-over its runtime hears; one a run holds, or none took, is unchanged', async () => {
-    const s = await seeded();
-    const handed = async () => (await s.t.ctx.db.query("select 1 from event_outbox where type = 'vantage.item.delegated'")).length;
-    const again = () => runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' });
-    expect((await again()).line).toContain('delegated');
-    // No run took it yet: its runtime already heard, so a second hand-over says nothing new.
-    expect((await again()).line).toContain('unchanged');
-    const run = { ...s.bob.principal, surface: 'mcp' as const, agent: { id: s.agents['brief-writer']!, label: 'brief-writer' }, run: 'run-1' };
-    await runAction(s.t.ctx, run, { item: 'ACOM-1', claim: true });
-    // A run holds it: a second worker would collide with it.
-    expect((await again()).line).toContain('unchanged');
-    expect(await handed()).toBe(1);
-    await endRun(s.t.ctx, run);
-    const woke = await again();
-    expect(woke.line).toContain('handed to the same agent again');
-    expect(await handed()).toBe(2);
-    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']! });
-  });
-
-  test('a held template, another kind, a non-owner, no catalog, and a catalog that is down are each refused', async () => {
-    const s = await seeded();
-    const held = await hand(s, 'bob@example.com', 'ACOM-1', 'new-writer');
-    expect(held.status).toBe(404);
-    expect(((await held.json()) as { error: string }).error).toContain('it offers brief-writer');
-    expect((await hand(s, 'bob@example.com', 'ACOM-1', 'code-fixer')).status).toBe(404);
-    expect((await hand(s, 'cy@example.com', 'ACOM-1', 'brief-writer')).status).toBe(403);
-    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toBeNull();
-    expect((await hand(s, VETTING, 'ACOM-2', 'new-writer')).status).toBe(200);
-
+  test('with no catalog, or one that is down, an item says why it lists no template', async () => {
     const none = await seeded({ ask: false });
-    expect((await none.t.app.request('/api/v1/items/ACOM-1/templates', { headers: none.browser('bob@example.com') })).status).toBe(404);
+    const brief = await keyOf(none, 'A brief for Example Ltd');
+    expect(await itemPart(none.t.ctx, none.bob.principal, brief, 'templates')).toContain('agent templates: none');
     const down = await seeded({ down: true });
-    expect(await offer(down, 'bob@example.com', 'ACOM-1')).toEqual({ templates: [], mayHand: true, error: 'down for upkeep' });
-    expect((await hand(down, 'bob@example.com', 'ACOM-1', 'brief-writer')).status).toBe(502);
-  });
-
-  test('an agent reads the templates an item offers and hands it to one by name, as the page does', async () => {
-    const s = await seeded();
-    const part = await itemPart(s.t.ctx, s.bob.principal, 'ACOM-1', 'templates');
-    expect(part).toContain('ACOM-1 agent templates: 1 offered to you');
-    expect(part).toContain('  brief-writer  brief-writer  work  a-model  v3  tests passed');
-    expect(part).toContain('{"item": "ACOM-1", "delegate": "<name>"}');
-    // Someone who does not own it reads the offer, and is told who hands it over.
-    expect(await itemPart(s.t.ctx, s.cy.principal, 'ACOM-1', 'templates')).toContain("only ACOM-1's owner hands it to one");
-
-    const r = await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' });
-    expect(r.status).toBe('done');
-    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']!, by: s.bob.principal.userId });
-    // A held template is not a name it takes, and the refusal names what is offered.
-    await expect(runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'new-writer' })).rejects.toThrow(/ACOM-1 offers you the agent templates brief-writer/);
-    await expect(runAction(s.t.ctx, s.cy.principal, { item: 'ACOM-1', delegate: 'brief-writer' })).rejects.toThrow(/only ACOM-1's owner/);
-    // An agent's id, and true, go the way they always did, with no question to the catalog.
-    const asked = s.net.calls.length;
-    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: s.agents['code-fixer']! })).status).toBe('done');
-    expect((await runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: true })).status).toBe('done');
-    expect(s.net.calls.length).toBe(asked);
-
-    const none = await seeded({ ask: false });
-    expect(await itemPart(none.t.ctx, none.bob.principal, 'ACOM-1', 'templates')).toContain('none, this hub reads no catalog');
-    const down = await seeded({ down: true });
-    expect(await itemPart(down.t.ctx, down.bob.principal, 'ACOM-1', 'templates')).toContain('the catalog did not answer (down for upkeep)');
-    await expect(runAction(down.t.ctx, down.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' })).rejects.toThrow(/The catalog did not answer for its agent templates: down for upkeep/);
+    await shared(down);
+    expect(await itemPart(down.t.ctx, down.bob.principal, brief, 'templates')).toContain('down for upkeep');
   });
 
   test('Start runs each kind of item on the template its kind names, on the shared host, and a second press answers the run that works', async () => {

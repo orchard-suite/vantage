@@ -4755,16 +4755,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   spend and an agent's month.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries
   of the catalog's `agent_template` blueprint, which the runtime writes,
-  and each is a named agent here. With `CATALOG_ASK`, an item offers its
-  reader the templates offered on its kind whose agent reaches its
-  workspace and that the catalog lets the reader see (`lets-in` with the
-  entity), so a template held for vetting reaches its vetting audience
-  alone (ORY-2005). Its owner hands the item to one from the item page,
-  or an agent acting as them reads the offer (`<KEY>#templates`) and
-  delegates the item to a template by its name. Either delegates it
-  to the template's agent: the routines on that delegation fire and the
-  event goes onto the broker. The hub starts no sandbox and calls no
-  runtime.
+  and each is a named agent here. With `CATALOG_ASK`, any item may run
+  on any template the catalog lets its reader see (`lets-in` with the
+  entity, ORC-0077 point 10), so a template held for vetting reaches its
+  vetting audience alone (ORY-2005). Its owner starts the item on one
+  from the item page, or an agent acting as them reads the places it may
+  run (`<KEY>#templates`) and names a template in `delegate`. Either
+  starts a conversation on it, on the shared host; with no pick it runs
+  on the template its kind names.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
   catalog's `agent_template` says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and

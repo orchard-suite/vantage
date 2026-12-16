@@ -26,7 +26,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { RunSheet } from './item-run.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
-import { ActButton, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
+import { ActButton, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu } from './snooze-menu.tsx';
@@ -283,7 +283,6 @@ function Band({ m }: { readonly m: ItemModel }) {
             </ActButton>
           ) : null}
           <StartMenu api={m.api} start={m.start} />
-          <HandMenu api={m.api} hand={m.hand} />
           {m.chart ? (
             <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
               <Icon name="layers" size={14} />

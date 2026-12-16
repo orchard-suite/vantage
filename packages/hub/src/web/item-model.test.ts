@@ -240,21 +240,19 @@ describe("an item's place among the others (VAN-5011)", () => {
 });
 
 describe('the agents that work an item (VAN-3065, ORC-0060)', () => {
-  test('its runs panel, the templates its owner may hand it to, and its delegation sit on the case file', () => {
+  test('its runs panel and its delegation sit on the case file', () => {
     const live = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', startedAt: '2026-12-01T15:00:00Z', step: 'write the brief', status: 'started' as const, steps: 3, outcome: null, retry: null, endedAt: null, acted: null };
     const round = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', at: '2026-12-01T15:00:00Z', position: 4, steps: [{ step: 'write the brief', status: 'started' as const, links: [], at: '2026-12-01T15:01:00Z' }], earlier: 2, end: null, acted: null };
     const agents = {
       runs: { api: '/api/v1/items/SHOP-50', rounds: [round], total: 1, live, author: true },
-      offer: { templates: [{ name: 'brief-writer', title: 'brief-writer', discipline: 'work', version: 3, owner: null, model: null, tested: 'passed', agentId: 'agt_1' }], mayHand: true },
       delegation: { by: 'Ada Example', agent: 'brief-writer', href: '/agents/agt_1/delegations/3', may: ['link items', 'write a status update'], mayNot: ['close an item with no proof'] },
     };
     const m = itemModel(undefined, base(card(), { held: false, partKinds: [], agents, reader: 'u1' }));
     expect(m.agents?.runs.live?.step).toBe('write the brief');
-    expect(m.hand).toEqual([{ name: 'brief-writer', title: 'brief-writer', hint: 'Does the work, and you accept it, version 3' }]);
     expect(m.side.delegation).toEqual(agents.delegation);
     // An item no agent works shows none of it.
     const quiet = itemModel(undefined, base(card(), { partKinds: [] }));
-    expect([quiet.agents, quiet.hand, quiet.side.delegation]).toEqual([undefined, [], undefined]);
+    expect([quiet.agents, quiet.side.delegation]).toEqual([undefined, undefined]);
   });
 });
 

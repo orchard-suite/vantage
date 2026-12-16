@@ -164,8 +164,6 @@ export interface ItemModel {
   readonly assign?: { readonly owner: boolean; readonly hold: boolean };
   /** Who an agent's live claim is for, when the reader may stop its run. */
   readonly stops?: string;
-  /** The agent templates the reader may hand it to. */
-  readonly hand: readonly { readonly name: string; readonly title: string; readonly hint: string }[];
   /** Start: every place a run of it may go, the one a press takes, and why there is none (ORC-0077 point 10). */
   readonly start?: StartOffer;
   readonly author: boolean;
@@ -326,8 +324,8 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   return { who, plan, whence };
 }
 
-/** Whether agents can work it for the reader: it is handed to agents, or the reader may start or hand it to one. */
-const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.start?.default || !!m.start?.picks.length || !!m.agents?.offer?.mayHand;
+/** Whether agents can work it for the reader: it is handed to agents, or the reader may start a run of it. */
+const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.start?.default || !!m.start?.picks.length;
 
 /**
  * The moves open to the reader, each with where it leads: an insight with
@@ -412,7 +410,6 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
   const horizon = label('horizon');
   const size = label('size');
-  const offer = m.agents?.offer;
   const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace, c.title) : undefined;
   // A goal lists its children in its own section; its Parts keep only the way to add one.
   const shownParts = c.goal ? [] : r.parts;
@@ -461,7 +458,6 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
-    hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
     ...(m.start ? { start: m.start } : {}),
     author: m.author,
     held: m.held,

@@ -21,6 +21,7 @@ import { RUN_STARTED } from './about.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { defaultModel, startConversation } from './start.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
+import { put, type WriteAnswer } from '../tracking/write.ts';
 
 /** One place a run may go: an agent template on the shared host, or a machine of the person's own with the agent it has. */
 export interface StartPick {
@@ -151,4 +152,33 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const { row } = await startConversation(ctx, p, o, { model: defaultModel(ctx), about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
   ctx.log.info('sprout.item.started', { item: f.item.key, conversationId: row.id, host: at.host, ...(at.template ? { template: at.template } : {}), picked: asked });
   return { row, started: true, line: `${f.item.key} runs on ${at.title}` };
+}
+
+/** What `<KEY>#templates` reads: every place a run of the item may go for the reader, the one a start with no pick takes, and the action that starts one (ORC-0077 point 10). */
+export async function startText(ctx: AppContext, p: Principal, ref: string): Promise<string> {
+  const f = await findItem(ctx, p, ref);
+  const key = f.item.key;
+  const why = barred(p, f);
+  if (why) return `${key} agent templates: none to start here, ${why}`;
+  const { picks, default: first, says } = await picksFor(ctx, p, f);
+  if (!picks.length) return `${key} agent templates: none. ${says ?? ''}`.trim();
+  const rows = picks.map((x) => `  ${x.template ?? x.host}  ${x.title}${x === first ? '  (the default)' : ''}`);
+  return [`${key} agent templates and machines: ${picks.length} may run it for you`, ...rows, ...(says ? [says] : []), `start a run on one: {"item": "${key}", "delegate": "<name>"}, or POST /api/v1/items/${key}/start; with no name it runs on the default`].join('\n');
+}
+
+/**
+ * Delegates an item to the agent a name means. A template is the agent
+ * (ORC-0077 point 10): a name the reader may start the item on starts a run
+ * of it there, as Start on its page does. Any other name is an agent here,
+ * by its id or by its name among the person's own.
+ */
+export async function delegateTo(ctx: AppContext, p: Principal, ref: string, to: string, key: string | undefined): Promise<WriteAnswer> {
+  if (!to.startsWith('agt_')) {
+    const f = await findItem(ctx, p, ref);
+    if (!barred(p, f) && (await picksFor(ctx, p, f)).picks.some((x) => x.template === to)) {
+      const r = await startOnItem(ctx, p, f.item.key, { template: to });
+      return { status: r.started ? 'done' : 'unchanged', line: r.line, key: f.item.key };
+    }
+  }
+  return put(ctx, p, { item: ref, delegate: to }, key);
 }
