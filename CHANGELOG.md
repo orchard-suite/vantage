@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.15.1](https://github.com/orchard-suite/vantage/compare/v7.15.0...v7.15.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** palette shows records as records ([64b3110](https://github.com/orchard-suite/vantage/commit/64b3110465d75cd7c431b474f2b68648331d42f2))
+
 ## [7.15.0](https://github.com/orchard-suite/vantage/compare/v7.14.0...v7.15.0) (2026-12-16)
 
 ### Features
