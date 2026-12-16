@@ -30,6 +30,8 @@ interface Read {
   readonly href?: string;
   readonly answer?: unknown;
   readonly distribution?: unknown;
+  /** The view that shapes the frame, when the source already added its rows up. */
+  readonly view?: PanelView;
 }
 
 async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number): Promise<Read | Unread> {
@@ -43,7 +45,7 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   if ('ask' in s) return { ...(await askQuery(r, s.ask, limit)), title: 'Query' };
   if ('dataset' in s) return datasetRows(r, s.dataset, f.range, limit);
   const by = s.list.over ?? view.x;
-  const got = await listQuery(r, s.list, limit, by ? { field: by, range: f.range } : undefined);
+  const got = await listQuery(r, s.list, limit, by ? { field: by, range: f.range } : undefined, view);
   // The chips say how the rows it shows share out, so a list narrowed by conditions, words, or the range has none rather than the whole blueprint's.
   const whole = s.list.blueprints.length === 1 && !s.list.where?.length && !s.list.search && !by;
   const distribution = view.show === 'grid' && whole ? await distributionOf(r, s.list.blueprints[0]!).catch(() => undefined) : undefined;
@@ -60,7 +62,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, f: PanelFilters
     if ('note' in source) return { name: 'Note', show: spec.view.show, range: f.range, note: source.note };
     const frame = got.frame ?? { columns: [], rows: [], kept: 0 };
     env.ctx.log.debug('widget.panel.read', { source: Object.keys(source)[0], show: spec.view.show, rows: frame.rows.length, ms: Date.now() - started });
-    const shaped = shapeFrame(frame, spec.view, { range: f.range, zone: timeZone(), now });
+    const shaped = shapeFrame(frame, got.view ?? spec.view, { range: f.range, zone: timeZone(), now });
     return {
       name: got.title,
       show: spec.view.show,
