@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.11.0](https://github.com/orchard-suite/vantage/compare/v7.10.0...v7.11.0) (2026-12-16)
+
+### Features
+
+* **vantage:** an unnamed order tells the day chat ([5424758](https://github.com/orchard-suite/vantage/commit/54247584fed04b02ae56e85ae8ce1dda5745202a))
+
 ## [7.10.0](https://github.com/orchard-suite/vantage/compare/v7.9.0...v7.10.0) (2026-12-16)
 
 ### Features
