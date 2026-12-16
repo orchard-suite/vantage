@@ -112,7 +112,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     // Older links narrowed the home page to one workspace; that is the workspace page now.
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
