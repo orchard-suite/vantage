@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.3.0](https://github.com/orchard-suite/vantage/compare/v7.2.0...v7.3.0) (2026-12-16)
+
+### Features
+
+* **vantage:** log a desk read that reads every source ([96d2b2e](https://github.com/orchard-suite/vantage/commit/96d2b2e85cfd546d755bf374a4ba029405122ddb))
+
+### Bug Fixes
+
+* **vantage:** count a list only when its page is full ([336a063](https://github.com/orchard-suite/vantage/commit/336a063229b0324464ad696b1385c04c3776d45a))
+
 ## [7.2.0](https://github.com/orchard-suite/vantage/compare/v7.1.0...v7.2.0) (2026-12-16)
 
 ### Features
