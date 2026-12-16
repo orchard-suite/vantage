@@ -5201,9 +5201,9 @@ reads as that session, never as the person, and two sessions read as two
 runs.
 
 - A session is an agent run on Agents once it holds an item
-  (VAN-3169). In a repository the hub claims the item for the session
-  from its first commit that names it; a run with no repository claims
-  it in one call (guide#the-hub-keeps-the-books).
+  (VAN-3169). The hub claims an item a person handed a session from its
+  first commit that names it; a run that takes an item from the queue
+  claims it in one call (guide#the-hub-keeps-the-books).
 - Hand a run its bundle with its first claim: `{"item": "SW-12", "claim":
   true, "handout": {"name": "Checkout bundle", "words": "SW-12 and SW-14,
   then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
@@ -5311,9 +5311,12 @@ for it before or after: the journal keeps what happened, and git keeps
 what changed. An item is filed when a person asks for one ("track this",
 "file it for later"), as guide#writing-an-item says.
 
-**With no repository** (a hub-run agent, or work that leaves no commit),
-the run says what it did in two calls: one that claims and starts the
-item, and one that ticks its lines with their evidence and finishes it
+**Work taken from the queue** was handed to no session, so the run
+claims and starts the item in one call: the claim keeps two runs off one
+item. Stuck, it asks on the item, never in its reply alone. Where it
+builds in a repository its commits do the rest. A run that leaves no
+commit (a hub-run agent, business work) says what it did in one more
+call, which ticks its lines with their evidence and finishes it
 (guide#agents-on-items).
 
 A session's own person may still ask for work already done to be filed

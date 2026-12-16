@@ -14,12 +14,19 @@ claim, its ticks, its proof, and its state from them. Never spend a call
 to record what the hub can see, and never read the hub to recite where an
 item stands: your person reads that on the hub.
 
-## In a repository
+Work reaches you one of two ways, and each has its own steps. Your person
+handed it to you in this conversation: the next section. Nobody handed it
+to you, and you were told to pick up what waits (a hub-run agent, a job,
+"take the next one"): "Work you take from the queue", below.
+
+## Work your person handed you
 
 Your commits are your whole bookkeeping.
 
-1. **Read the item once.** `vantage_read SW-12`, and the records it links.
-   The item is the brief.
+1. **Read the item once**, in one call: `vantage_read` with `SW-12`,
+   `SW-12#notes`, and each record it links. The item is the brief, and
+   its notes hold what was learned since it was written: the item's text
+   only counts them.
 2. **Build all of it** in your own worktree, and land it. What your person
    hands you is the whole job: a parent with parts, a list, a plan. Work
    every piece before you report, and never stop to ask whether to go on.
@@ -31,8 +38,8 @@ links each commit as proof, meets every Done when line still open when
 the closing commit lands, and moves the item on its pipeline and its
 release.
 
-- Never claim, start, note, tick, move, or finish an item you build in a
-  repository, and never record an order.
+- Never claim, start, note, tick, move, or finish an item your person
+  handed you, and never record an order.
 - One kind of evidence is yours to send, because no commit can be it: a
   line marked `(live)` takes a check you ran against the running system
   (`{"item": "SW-12", "tick": {"criterion": 3, "check": "..."}}`), and a
@@ -82,10 +89,11 @@ or a step only they can do with their own hands or sign-in. Never ask
 leave to start, to go on, or to take the next part, and never ask where
 something is filed or who owns it.
 
-Ask where your person is. In a conversation they are in, put the question
-whole in your reply, with its choices and your pick, and take the answer
-there. Put a question on the item only when they are not in the
-conversation (`guide#agents-on-items` has the call), and then stop.
+Ask where your person is. Work they handed you in this conversation:
+put the question whole in your reply, with its choices and your pick, and
+take the answer there. Work you took from the queue: nobody is waiting on
+your reply, so ask on the item (`guide#agents-on-items` has the call),
+and then stop.
 
 ## Read each record for what its person wanted
 
@@ -93,6 +101,11 @@ A record the item follows is what its person decided on the day they
 decided it. Read it for what they wanted, never as a fence
 (`guide#challenging-a-record`). Its Decision and `said:` are theirs. Its
 Design is the writing agent's advice, and binds nobody.
+
+Before you build to a record, and before you stop because you cannot
+build, ask one thing: is this still the best way to get what its person
+wanted? The item's notes, what the code does now, and the records written
+since all count. A run that can write no code still files the challenge.
 
 - **A better way than its Design:** change the Design with a
   `vantage_patch` and a `message` that says why, and build your way.
@@ -102,25 +115,36 @@ Design is the writing agent's advice, and binds nobody.
   build around it. Keep working to the record while the challenge waits,
   and tell your person in your closing reply, with the challenge's link.
 
-## With no repository
+## Work you take from the queue
 
-A run with no disk and no shell, a hub-run agent or business work, leaves
-no commits, so it says what it did, in two calls.
+Nobody handed you this work, so the hub cannot know it is yours until you
+say so. The claim is what keeps two runs off one item.
 
 1. **Take one.** `vantage_queue` (through `vantage_tool`, group work)
    lists what you may pick up, in its owner's order. Take the first card;
    it names what to read first. An item nobody delegated is not offered:
    take one only when your person names it.
-2. **Claim it and start it in one call**, before you read past its card:
+2. **Claim it and start it in one call**, before you read past its card,
+   even when you expect the first thing you do is ask:
    `{"actions": [{"item": "SW-12", "claim": true}, {"item": "SW-12",
    "move": "doing"}]}`. A refused claim means another run holds it: take
    the next card. Never send a heartbeat.
-3. **Do it.** Stuck on one of the three things a person settles, ask on
+3. **Read it for what its person wanted**, in one call: `vantage_read`
+   with `SW-12`, `SW-12#notes`, and each record it follows. The item's
+   text only counts its notes, and the notes hold what was learned since
+   the record was written. A note that shows a record no longer gets what
+   its person wanted is a challenge to file, as the section above says,
+   whether or not you can build.
+4. **Do it.** Stuck on one of the three things a person settles, ask on
    the item and stop (`"ask"`, with `"asks"`, `"header"`, `"why"`, and
-   `"choices"`, as `guide#agents-on-items` shows). Do not guess.
-4. **Finish in one call**: tick each Done when line with its evidence,
-   then `finish` with a `summary`, the `proof`, and a `handoff`, each
-   written for a person on a phone.
+   `"choices"`, as `guide#agents-on-items` shows). Do not guess, and do
+   not ask in your reply alone: nobody reads it in time.
+5. **Close it.** Where you build in a repository, name the item in every
+   commit and say `Fixes SW-12` in the last: the hub ticks, proves, and
+   moves it from there. A run with no disk and no shell leaves no
+   commits, so it finishes in one call: tick each Done when line with its
+   evidence, then `finish` with a `summary`, the `proof`, and a
+   `handoff`, each written for a person on a phone.
 
 The lifecycle's moves, a standing delegation, an installed job, and
 bringing work in from another tracker are in the guide, read when you
