@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.2.0](https://github.com/orchard-suite/vantage/compare/v7.1.0...v7.2.0) (2026-12-16)
+
+### Features
+
+* **vantage:** time each wait for a db connection ([42eda9b](https://github.com/orchard-suite/vantage/commit/42eda9b6e154fdf5c8398d41a6aa1fd751a2dd0b))
+
 ## [7.1.0](https://github.com/orchard-suite/vantage/compare/v7.0.4...v7.1.0) (2026-12-16)
 
 ### Features
