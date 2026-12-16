@@ -24,6 +24,9 @@ export async function retiredWords(db: Db, orgId: string): Promise<RetiredWord[]
   return rows.flatMap((r) => r.retires.map((x) => ({ name: x.name, use: x.use, by: `${r.prefix}-${String(r.number).padStart(4, '0')}` })));
 }
 
+/** A retired word of prose, such as Desk or hand-out, as opposed to a name a file types, such as `people: true`. Only a word of prose is left alone in code font. */
+export const PROSE_WORD = /^[A-Za-z][A-Za-z -]*$/;
+
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -42,11 +45,11 @@ export function namePatternSql(name: string): { op: '~' | '~*'; pattern: string 
   return { op: /^[A-Z]/.test(name) ? '~' : '~*', pattern: `(^|[^[:alnum:]_-])${pg}s?($|[^[:alnum:]_-])` };
 }
 
-/** The retired words a text uses outside code font, once each; a record that retires a word may name it. */
+/** The retired words a text uses, once each, a word of prose only outside code font; a record that retires a word may name it. */
 export function wordsUsed(text: string, words: readonly RetiredWord[], self?: string): RetiredWord[] {
   const prose = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
   const seen = new Set<string>();
-  return words.filter((w) => w.by !== self && !seen.has(w.name) && namePattern(w.name).test(prose) && seen.add(w.name));
+  return words.filter((w) => w.by !== self && !seen.has(w.name) && namePattern(w.name).test(PROSE_WORD.test(w.name) ? prose : text) && seen.add(w.name));
 }
 
 /** One line that names each retired word a text holds and what replaces it, or nothing. */
