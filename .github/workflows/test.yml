@@ -60,3 +60,14 @@ jobs:
       # sixth of the tests (the hub's on PGlite, and its real-Postgres
       # proofs on the service, in the part they fall to).
       - run: make check PART=${{ matrix.part }}/6
+
+  # Every part passed on main: the release cut from this commit is proven,
+  # and the hubs people work from may take it.
+  proven:
+    needs: test
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/proven.yml
+    with:
+      commit: ${{ github.sha }}
