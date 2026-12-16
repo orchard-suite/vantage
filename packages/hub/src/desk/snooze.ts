@@ -179,7 +179,7 @@ export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 
      select x.key, x.title, w.slug as workspace, own.until, own.awake, auto.day, follows.work, follows.work_title
        from items x join workspaces w on w.id = x.workspace_id
        left join own on own.item_id = x.id left join auto on auto.id = x.id left join follows on follows.id = x.id
-      where (own.item_id is not null or auto.id is not null or follows.id is not null) and x.class not in ('done', 'parked')
+      where x.id in (select item_id from own union select id from auto union select id from follows) and x.class not in ('done', 'parked')
       order by x.key`,
     [p.userId, p.orgId, [...candidates], [...p.teamIds]],
   );
