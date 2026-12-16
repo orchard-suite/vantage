@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.5](https://github.com/orchard-suite/vantage/compare/v7.4.4...v7.4.5) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** find what a task follows by index ([b373313](https://github.com/orchard-suite/vantage/commit/b3733134bed94c79dd8352787968dfa3b8a3712b))
+
 ## [7.4.4](https://github.com/orchard-suite/vantage/compare/v7.4.3...v7.4.4) (2026-12-16)
 
 ### Bug Fixes
