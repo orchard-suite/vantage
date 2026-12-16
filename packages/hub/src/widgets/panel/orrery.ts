@@ -108,7 +108,7 @@ const LIST_COLUMNS = 7;
 const DATED = new Set(['datetime', 'date']);
 
 /** One or more blueprints, narrowed and sorted as in Orrery, as one query with a source each. */
-export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined }, limit = PANEL_ROWS, over?: { readonly field: string; readonly range: Range }) {
+export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined; readonly over?: string | undefined }, limit = PANEL_ROWS, over?: { readonly field: string; readonly range: Range }) {
   const first = await blueprintOf(r, list.blueprints[0]!);
   const columns = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
   // A view along a date field reads only the rows inside the dashboard's range, and Orrery cuts them.

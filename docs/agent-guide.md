@@ -2542,7 +2542,9 @@ A `source` names exactly one of:
 
 - `list`: one to eight Orrery `blueprints`, with `where` (conditions as
   Orrery's grid keeps them), `sort` (`field`, `desc`), `fields` (the
-  columns after its title), and `search`.
+  columns after its title), `search`, and `over`, the date field the
+  dashboard's range reads it by, so a donut of spend by model shows only
+  the range's rows.
 - `trend`: one trend field of a blueprint, each resource in `pick` a
   series; an empty `pick` charts its first eight. `$<var>` in `pick`, or
   in a `where` value, is what the reader picked in that choice.
@@ -2566,9 +2568,11 @@ bars, slices, or series a chart keeps. With none named, a panel picks
 from its columns. An `x` that is a date reads over the dashboard's range:
 a `list` asks Orrery only for the rows inside it, a chart along time
 draws only those, and a `stat` with a date `x` adds up only those, so
-`{ show: stat, x: requested_at, total: count }` counts the range's rows. Only `list`, `query`, and `ask` draw the grid. A panel
-the hub cannot read says why in its place; one it refuses names the
-field. `POST /dashboards/panel/preview` with `widget` (or its YAML as
+`{ show: stat, x: requested_at, total: count }` counts the range's rows.
+Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
+suite's shared package; a `list` of one blueprint with no conditions,
+words, or range shows each column's chips under it. A panel the hub
+cannot read says why in its place; one it refuses names the field. `POST /dashboards/panel/preview` with `widget` (or its YAML as
 `text`), `workspace`, `range`, and `picks` answers the panel as it would
 read, without saving it.
 

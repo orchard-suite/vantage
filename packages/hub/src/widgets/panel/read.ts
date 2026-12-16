@@ -42,8 +42,11 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   if ('query' in s) return savedQuery(r, s.query, limit);
   if ('ask' in s) return { ...(await askQuery(r, s.ask, limit)), title: 'Query' };
   if ('dataset' in s) return datasetRows(r, s.dataset, f.range, limit);
-  const got = await listQuery(r, s.list, limit, view.x ? { field: view.x, range: f.range } : undefined);
-  const distribution = view.show === 'grid' && s.list.blueprints.length === 1 ? await distributionOf(r, s.list.blueprints[0]!).catch(() => undefined) : undefined;
+  const by = s.list.over ?? view.x;
+  const got = await listQuery(r, s.list, limit, by ? { field: by, range: f.range } : undefined);
+  // The chips say how the rows it shows share out, so a list narrowed by conditions, words, or the range has none rather than the whole blueprint's.
+  const whole = s.list.blueprints.length === 1 && !s.list.where?.length && !s.list.search && !by;
+  const distribution = view.show === 'grid' && whole ? await distributionOf(r, s.list.blueprints[0]!).catch(() => undefined) : undefined;
   return { ...got, ...(distribution !== undefined ? { distribution } : {}) };
 }
 
