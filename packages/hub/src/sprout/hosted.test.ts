@@ -1,7 +1,7 @@
 /** A conversation that runs on a host (ORC-0077): its person's own machine, or the shared host, through the hub's routes with the reference host at the line's end. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
-import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
+import { ASKS, carry, hubLine, QUESTION_ASKED, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
 import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED } from './hosted-bench.ts';
 import { sendFires } from '../jobs/runner.ts';
@@ -135,6 +135,27 @@ describe('a conversation on a machine of its person', () => {
     expect(old.down.map((x) => x.do)).toEqual(['start', 'send', 'interrupt', 'send']);
   });
 
+  test("the agent's question shows as a card, and the person's answer goes back to the host, whose turn goes on with it", async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.question('FIG', 'LIME'));
+    const asked = await h.when(c.id, (e) => e.some((x) => x.kind === 'ask'));
+    const ask = asked.find((x) => x.kind === 'ask');
+    expect(ask).toMatchObject({ kind: 'ask', body: { kind: 'question', questions: [{ question: QUESTION_ASKED, options: [{ label: 'FIG' }, { label: 'LIME' }] }] } });
+    expect(asked.at(-1)).toMatchObject({ kind: 'state', state: 'waiting' });
+    if (ask?.kind !== 'ask') return;
+    // An answer to anything else is refused.
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: 'nothing_waits', answer: { answers: { [QUESTION_ASKED]: 'FIG' } } })).status).toBe(409);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: ask.ask, answer: { answers: { [QUESTION_ASKED]: 'LIME' } } })).status).toBe(202);
+    const e = await h.when(c.id, (x) => h.ended(x).length === 1);
+    expect(h.said(e)).toEqual(['LIME']);
+    expect(e.filter((x) => x.kind === 'ask.answered')).toMatchObject([{ ask: ask.ask, answer: { answers: { [QUESTION_ASKED]: 'LIME' } } }]);
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'answer']);
+    expect(line.down[2]).toMatchObject({ call: ask.ask, answer: { answers: { [QUESTION_ASKED]: 'LIME' } } });
+    expect(h.ended(e)[0]).toMatchObject({ outcome: 'done' });
+  });
+
   test('work the agent left running wakes it, and the turn it begins itself lands in the conversation', async () => {
     const h = await hub();
     h.connect(ANA);
@@ -199,7 +220,7 @@ describe('a conversation on a machine of its person', () => {
     expect(line.down.at(-1)).toMatchObject({ do: 'stop', conversation: c.id });
   });
 
-  test('takes words and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
+  test('takes words, answers, and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
     const h = await hub();
     const c = await h.open(ANA);
     const send = (body: Record<string, unknown>) => h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', body);

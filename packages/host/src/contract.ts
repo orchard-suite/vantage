@@ -20,7 +20,7 @@ export const HOST_CONTRACT = 1;
  * `no-conversation`: the conversation is not open on this host.
  * `no-session`: the host does not hold the session a resume names.
  * `busy`: a turn of the conversation runs already.
- * `no-turn`: a steer names a turn that is not running: it ended, or never began.
+ * `no-turn`: a steer names a turn that is not running: it ended, or never began. An answer names a call no question waits on.
  * `cannot`: the host has no way to do this verb, and said so in its hello.
  * `failed`: a start or a resume could not open the conversation: what runs it, such as its sandbox, did not start.
  * `bad-frame`: the frame is not a command of this contract.
@@ -55,6 +55,8 @@ export type Command =
   | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
+  /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
+  | (Named & { readonly do: 'answer'; readonly call: string; readonly answer: HostAnswer })
   /** Stops the turn under way. The session stays open. */
   | (Named & { readonly do: 'interrupt' })
   /** Sends again every event after `after`, then goes on live: how a hub that lost its line catches up. */
@@ -67,7 +69,7 @@ export type Verb = Command['do'];
 /** How a turn id the host made begins: a turn the agent began itself. */
 export const OWN_TURN = 'own_';
 
-export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'interrupt', 'stream', 'resume', 'stop'];
+export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'answer', 'interrupt', 'stream', 'resume', 'stop'];
 
 /** A host's answer to one command. */
 export type Reply =
@@ -96,6 +98,23 @@ export interface Todo {
   readonly activeForm: string;
 }
 
+export interface HostQuestion {
+  readonly question: string;
+  readonly header: string;
+  readonly options: readonly { readonly label: string; readonly description: string }[];
+  readonly multiSelect: boolean;
+}
+
+/** What the agent waits on its person for: answers to its questions, or a yes to the plan it proposed. */
+export type HostAsk = { readonly kind: 'question'; readonly questions: readonly HostQuestion[] } | { readonly kind: 'plan'; readonly plan: string };
+
+/** The person's answer: each question's text to its answer, or a yes or no to a plan; `note` is their own words beside it. */
+export interface HostAnswer {
+  readonly answers?: Readonly<Record<string, string>>;
+  readonly allow?: boolean;
+  readonly note?: string;
+}
+
 /** How a turn ended: by itself, stopped by an interrupt, or failed. */
 export type Outcome = 'done' | 'stopped' | 'failed';
 
@@ -114,6 +133,8 @@ export type HostEvent =
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
   | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
+  /** The agent waits on its person, in the tool call `call`, until an `answer` names it or the turn ends. */
+  | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }
   | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string }
   /** A steer's message: the agent read it in the turn (`taken`), or let it go unread, and the hub sends it as the next turn. */
   | { readonly kind: 'steered'; readonly message: string; readonly taken: boolean }
@@ -129,10 +150,10 @@ export interface EventFrame {
   readonly event: HostEvent;
 }
 
-/** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, or to send events again. Every host does the other four. */
-export type Optional = 'interrupt' | 'steer' | 'stream';
+/** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, to put a question to its person, or to send events again. Every host does the other four. A host that cannot answer never asks. */
+export type Optional = 'interrupt' | 'steer' | 'answer' | 'stream';
 
-export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'stream'];
+export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'answer', 'stream'];
 
 /** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, the verbs it cannot do, which it refuses as `cannot`, and the conversations it still holds open. */
 export interface Hello {
@@ -175,6 +196,8 @@ function commandFits(o: Fields): boolean {
     case 'send':
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
+    case 'answer':
+      return filled(o, 'call') && isAnswer(o['answer']);
     case 'stream':
       return count(o, 'after');
     case 'interrupt':
@@ -197,6 +220,15 @@ export function frameId(line: string): string {
   return o && typeof o['id'] === 'string' ? o['id'] : '';
 }
 
+const isQuestion = (v: unknown): boolean =>
+  isObject(v) && filled(v, 'question') && str(v, 'header') && typeof v['multiSelect'] === 'boolean' && Array.isArray(v['options']) && v['options'].every((x) => isObject(x) && str(x, 'label') && str(x, 'description'));
+const isAsk = (v: unknown): boolean =>
+  isObject(v) && ((v['kind'] === 'question' && Array.isArray(v['questions']) && v['questions'].length > 0 && v['questions'].every(isQuestion)) || (v['kind'] === 'plan' && str(v, 'plan')));
+const isAnswer = (v: unknown): boolean =>
+  isObject(v) &&
+  (v['answers'] === undefined || (isObject(v['answers']) && Object.values(v['answers']).every((x) => typeof x === 'string'))) &&
+  (v['allow'] === undefined || typeof v['allow'] === 'boolean') &&
+  optStr(v, 'note');
 const isTokens = (v: unknown): boolean => isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
 const isTodo = (v: unknown): boolean => isObject(v) && str(v, 'content') && str(v, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(v['status']));
 
@@ -213,6 +245,8 @@ function eventFits(o: Fields): boolean {
       return filled(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean';
     case 'todos':
       return filled(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every(isTodo);
+    case 'asked':
+      return filled(o, 'turn') && filled(o, 'call') && isAsk(o['ask']);
     case 'turn.ended':
       return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
     case 'steered':

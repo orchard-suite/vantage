@@ -3,8 +3,8 @@
 Vantage owns every agent conversation: its words, its person, its template,
 and the host it runs on (ORC-0077). A host is whatever runs the agent: a
 sandbox, a person's own machine, or an agent app behind an adapter. The hub
-talks to every host the same way, with the six verbs of this contract:
-start, send, steer, interrupt, stream, resume, stop.
+talks to every host the same way, with the eight verbs of this contract:
+start, send, steer, answer, interrupt, stream, resume, stop.
 
 This page is the contract in words. `packages/host/src/contract.ts` is the
 same contract as types and parsers, and `packages/host/src/suite.ts` is the
@@ -38,7 +38,7 @@ The host's first frame says what it speaks:
 `hello` is the contract's version. `agent` is the agent the host runs.
 `person` is the sign-in address the host runs for. A host that has no way
 to do a verb says so with `cannot`, which may hold `interrupt`, `steer`,
-and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
+`answer`, and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
 Every host does the other four verbs.
 
 A shared host runs every person's conversations on agent templates: Graft, which opens a
@@ -56,6 +56,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 | `resume` | `person`, `name`, `session`, `template` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
 | `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
+| `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
@@ -101,7 +102,7 @@ read.
 | `no-conversation` | The conversation is not open on this host. The hub opens it with a start or a resume. |
 | `no-session` | A resume names a session the host does not hold. The hub starts a new one. |
 | `busy` | A send while a turn runs, or while one was sent and has not begun. The hub keeps the line of waiting messages and sends the next when a turn ends. |
-| `no-turn` | A steer names a turn that is not running: it ended first. The hub sends the message as the next turn. |
+| `no-turn` | A steer names a turn that is not running: it ended first. The hub sends the message as the next turn. An answer names a call no question waits on. |
 | `cannot` | The host has no way to do this verb, and said so in its hello. |
 | `failed` | A start or a resume could not open the conversation, because what runs it did not start: a shared host's sandbox, say. `says` says why. |
 | `bad-frame` | The line is not a command of this contract. The reply names the frame's `id` when it had one, and `""` when it had none. |
@@ -126,6 +127,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
 | `tool.ended` | `call`, `output`, `error` | The call ended. `output` is text, cut where it is very long. |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
+| `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`. |
 | `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. |
 | `steered` | `message`, `taken` | A steer's message: the agent read it in the turn (`taken` true), or the turn ended before it did (`false`), and the hub sends it as the next turn. Each steer the host took is told once, before its turn ends. |
 | `session.ended` | `why`, `error` | The session's process is gone: `stopped` by a stop, `idle` after it rested too long, or `exited` when it fell over. The conversation is closed on the host. The next message needs a resume. |
@@ -148,6 +150,18 @@ it `cannot` steer, or refuses a steer as a verb it does not know, the hub
 keeps the message and sends it as the next turn, as before. A message the
 hub scheduled, and one that begins the conversation again, always waits
 for the next turn.
+
+## A question for the person
+
+An agent may stop to ask its person something: its question tool, or a
+plan it wants taken. The host tells it as `asked`, and the turn waits. The
+hub shows it as the same card a question of Sprout's own shows as, and
+sends the person's answer as `answer`: `answers` maps each question's text
+to its answer, `allow` takes or turns down a plan, and `note` is the
+person's own words beside it. The turn goes on with the answer. A turn
+that is stopped, or ends, while it waits lets the question go. A host
+that cannot put a question to its person says it `cannot` answer, and its
+agent asks in words.
 
 ## What a host keeps
 
@@ -224,8 +238,6 @@ runtime's own agent or an admin keeps or reads it.
 These are the hub's today for conversations it runs itself, and no host
 does them yet:
 
-- A question the agent puts to its person as a card, and the person's
-  answer.
 - The model, the effort, and the mode, chosen for each turn.
 - Attached files, and pictures a tool returns.
 - A folder to work in, chosen for each conversation.
@@ -256,6 +268,10 @@ rule for each message it is sent:
 - A steer into a turn is read before the turn's next piece: the turn goes
   on as that message's own ask, by these same rules, and the host tells
   it `steered` and taken.
+- `Use your question tool to ask me which I pick, <a> or <b>, then reply with exactly the one I pick and nothing else.`
+  raises `asked` with one question, `Which do you pick?`, whose options
+  are the two words, in the call `ask_<turn>`. The answer that names the
+  call is said back as that question's answer, or `NONE` with none.
 - A message that ends `: echo <word>` calls the tool `Bash` with
   `{"command": "echo <word>"}`, which answers the word, and is then
   answered with the word.

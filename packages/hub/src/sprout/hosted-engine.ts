@@ -7,7 +7,7 @@
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import type { SproutEngine } from './engine.ts';
-import { advance, interruptHosted, tellAway } from './hosted.ts';
+import { advance, answerHosted, interruptHosted, tellAway } from './hosted.ts';
 
 /** How often a copy looks for conversations that wait on a machine it has not heard from. */
 const AWAY_SWEEP_MS = 15_000;
@@ -23,8 +23,9 @@ export function withHosts(ctx: AppContext, engine: SproutEngine, o: { readonly s
     },
     async control(id, c) {
       if (!(await hosted(id))) return engine.control(id, c);
-      // A host's agent takes a stop; its model, its mode, and its questions are its own.
+      // A host's agent takes a stop and its person's answers; its model and its mode are its own.
       if (c.kind === 'stop') await interruptHosted(ctx, id, c.unless);
+      if (c.kind === 'answer') await answerHosted(ctx, id, c.ask, c.answer);
     },
     async start() {
       await engine.start();

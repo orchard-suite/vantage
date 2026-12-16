@@ -97,7 +97,7 @@ const NewSchema = z
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
 /** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
-const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'comments', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
+const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'comments', 'stop', 'answer', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -321,7 +321,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
     if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     if (row.host !== null) {
-      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words and a stop`);
+      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, answers, and a stop`);
+      // Its agent's question is answered while it waits; a secret is only ever asked by Sprout's own.
+      if (s.type === 'answer') {
+        const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;
+        if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
+      }
       if ((s.type === 'send' || s.type === 'comments') && row.host === SHARED_HOST) {
         // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
         const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));

@@ -19,13 +19,13 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { EventBody } from './contract.ts';
+import type { Answer, EventBody } from './contract.ts';
 import { HOST_AWAY_MS, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
 import { recordTurn } from './usage.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
-import { append, appendIn, finishMessage, RUNNING, type Owner } from './store.ts';
+import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 
 /** Where a machine's line hears that a command waits for it. */
 export const HOST_CHANNEL_PREFIX = 'vantage_sprout_host';
@@ -286,6 +286,19 @@ export async function interruptHosted(ctx: AppContext, conversationId: string, u
   });
 }
 
+/** The person answered what the agent on the host waits on: the answer goes to the host, and the conversation works on. One no question waits on changes nothing. */
+export async function answerHosted(ctx: AppContext, conversationId: string, ask: string, answer: Answer): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
+    if (!at || at.state !== 'open' || at.turn === null) return;
+    const body = await waitingAsk(tx, conversationId, ask);
+    if (!body || body.kind === 'secret') return;
+    const { answers, allow, note } = answer;
+    await put(tx, at, { do: 'answer', conversation: conversationId, call: ask, answer: { ...(answers ? { answers } : {}), ...(allow !== undefined ? { allow } : {}), ...(note ? { note } : {}) } });
+    await appendIn(tx, conversationId, [{ kind: 'ask.answered', ask, answer }, { kind: 'state', state: 'working' }]);
+  });
+}
+
 /** Conversations their person is about to delete end on their hosts too: each open one is stopped there, and nothing else is sent for it. All of the person's when `ids` is absent. */
 export async function endHosted(db: Db, owner: Owner, ids?: readonly string[]): Promise<void> {
   await db.transaction(async (tx) => {
@@ -358,6 +371,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
     // The host let go of events the hub asked for again, or cannot send them again: the hub takes what comes next.
     if (c.do === 'stream' && (!r.ok || r.gap === true) && at.state === 'open') await keep(tx, at, { n: -1 });
     if (c.do === 'interrupt' && !r.ok) ctx.log.info('sprout.host.interrupt.refused', { conversationId: at.id, why: r.why });
+    if (c.do === 'answer' && !r.ok) ctx.log.info('sprout.host.answer.refused', { conversationId: at.id, why: r.why });
   });
 }
 
@@ -409,6 +423,10 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           break;
         case 'todos':
           bodies.push({ kind: 'todos', turn: e.turn, todos: e.todos });
+          break;
+        case 'asked':
+          // The question shows as the card Sprout's own questions show as, and the person's answer goes back to the host.
+          bodies.push({ kind: 'ask', ask: e.call, turn: e.turn, body: e.ask }, { kind: 'state', state: 'waiting' });
           break;
         case 'turn.ended':
           at.turn = null;
