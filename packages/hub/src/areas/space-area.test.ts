@@ -15,7 +15,9 @@ import { relatedOf } from '../tracking/related.ts';
 import { partsText } from '../text/item-related.ts';
 import { unmark } from './mark.ts';
 import { reorganize } from '../identity/reorganize.ts';
+import { write } from '../text/change.ts';
 
+const RECORD = '---\ntitle: Counsel on the supplier terms\ncategory: 0\nstatus: proposed\ndecided: 2026-01-05\n---\n\n## Context\n\nThe supplier sent terms.\n\n## Decision\n\nWe sign them.\n';
 const TASKS = 'title: Shop tasks\nkind: { prefix: TSK, name: Shop tasks, base: task }\nviews: []\n';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -76,10 +78,19 @@ describe("a space's areas", () => {
     expect(p.groups.flatMap((g) => [g.head, ...g.rows]).map((w) => w?.slug)).not.toContain('shop-legal');
   });
 
-  test('nothing in an area leaves it: no guest link, publication, or export', async () => {
+  test('a new document or record goes into the area only as a kind the area holds; nothing in an area leaves it: no guest link, publication, or export', async () => {
     const { t, bo, area } = await hub();
     await area(bo.headers, 'Legal');
-    expect((await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML }) })).status).toBe(201);
+    const create = (as?: string) => t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML, ...(as ? { as } : {}) }) });
+    // A new thing written straight in passes the same check a move in does (VAN-2040).
+    expect(String((await create()).body['error'])).toContain('It holds contract');
+    expect(String((await create('plan')).body['error'])).toContain('plan is not what shop-legal holds');
+    expect((await create('contract')).status).toBe(201);
+    await t.json('/api/v1/workspaces/shop-legal/registries', { method: 'POST', headers: bo.headers, body: JSON.stringify({ prefix: 'LGL', name: 'Legal records' }) });
+    const [bare, named] = await write(t.ctx, bo.principal, [{ address: 'LGL', text: RECORD }, { address: 'LGL', text: RECORD, as: 'advice' }], undefined, { surface: 'mcp' });
+    expect([bare!.status, named!.status]).toEqual(['refused', 'created']);
+    expect(bare!.message).toContain('It holds contract');
+    expect((await t.ctx.db.query<{ details: { as: string } }>("select details from audit where what = 'area.in' order by at")).map((r) => r.details.as)).toEqual(['contract', 'advice']);
     const ws = (await t.ctx.db.query<{ level: string; settings: Record<string, unknown> }>("select level, settings from workspaces where slug = 'shop-legal'"))[0]!;
     expect(guestLinksAllowed({ GUEST_LINKS: true }, ws)).toBe(false);
     const pub = await t.json('/api/v1/workspaces/shop-legal/publications', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Out', document: 'supplier-contract', formats: ['svg'], target: 'download', config: {}, trigger: { kind: 'manual' } }) });
@@ -131,7 +142,7 @@ describe("a space's areas", () => {
   test('only the steward moves a document out, in their own session, with why; the owner names another cleared steward', async () => {
     const { t, bo, cy, area } = await hub();
     await area(bo.headers, 'Legal', { members: [{ who: 'cy@example.com', role: 'author' }] });
-    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML }) });
+    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: cy.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML, as: 'contract' }) });
     const id = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'supplier-contract'"))[0]!.id;
     const doc = (await documentById(t.ctx.db, id))!;
     const shop = await requireWorkspace(t.ctx.db, bo.principal, 'shop', 'author');
@@ -146,7 +157,7 @@ describe("a space's areas", () => {
   test('a plan of many moves and the move of a kind take nothing out of an area', async () => {
     const { t, bo, dee, area } = await hub();
     await area(bo.headers, 'Legal');
-    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML }) });
+    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML, as: 'contract' }) });
     expect((await refusal(reorganize(t.ctx, bo.principal, { steps: [{ thing: 'shop-legal/supplier-contract', workspace: 'shop' }] }))).message).toContain('say why');
     await reorganize(t.ctx, bo.principal, { steps: [{ thing: 'shop-legal/supplier-contract', workspace: 'shop' }], message: 'the template is public' });
     expect((await t.ctx.db.query<{ details: { why: string } }>("select details from audit where what = 'area.out'")).map((r) => r.details.why)).toEqual(['the template is public']);
@@ -176,7 +187,7 @@ describe("a space's areas", () => {
   test('an area goes only once it is empty', async () => {
     const { t, bo, area } = await hub();
     await area(bo.headers, 'Legal');
-    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML }) });
+    await t.json('/api/v1/workspaces/shop-legal/documents', { method: 'POST', headers: bo.headers, body: JSON.stringify({ name: 'Supplier contract', yaml: SAMPLE_YAML, as: 'contract' }) });
     const held = await t.json('/api/v1/workspaces/shop/areas/Legal', { method: 'DELETE', headers: bo.headers });
     expect(String(held.body['error'])).toContain('still holds 1 document');
     await t.ctx.db.query("delete from documents where slug = 'supplier-contract'");

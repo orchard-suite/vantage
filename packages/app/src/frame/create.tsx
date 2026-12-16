@@ -69,7 +69,7 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; key: string }): Promise<string> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; key: string }): Promise<string> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
@@ -81,10 +81,10 @@ async function make(o: { form: CreateAs; title: string; desc: string; space: str
     return `/w/${ws}/work/${encodeURIComponent(j.key)}`;
   }
   if (o.form === 'record') {
-    const j = await send<{ decision: { ref: string } }>('POST', `/api/v1/registries/${encodeURIComponent(o.reg)}/decisions`, { title: o.title, status: 'proposed', category: Number(o.cat), decidedOn: new Date().toLocaleDateString('en-CA'), context: '', decision: o.desc, consequences: '' });
+    const j = await send<{ decision: { ref: string } }>('POST', `/api/v1/registries/${encodeURIComponent(o.reg)}/decisions${o.as ? `?as=${encodeURIComponent(o.as)}` : ''}`, { title: o.title, status: 'proposed', category: Number(o.cat), decidedOn: new Date().toLocaleDateString('en-CA'), context: '', decision: o.desc, consequences: '' });
     return `/w/${ws}/decisions/${encodeURIComponent(j.decision.ref)}`;
   }
-  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc), message: 'Created in Vantage' });
+  const j = await send<{ document: { slug: string } }>('POST', `/api/v1/workspaces/${ws}/documents`, { name: o.title, yaml: docYaml(o.form, o.title, o.desc), message: 'Created in Vantage', ...(o.as ? { as: o.as } : {}) });
   return `/w/${ws}/${encodeURIComponent(j.document.slug)}`;
 }
 
@@ -98,6 +98,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [kind, setKind] = useState('');
   const [reg, setReg] = useState('');
   const [cat, setCat] = useState('');
+  const [what, setWhat] = useState('');
   const [who, setWho] = useState<'self' | 'agent'>('self');
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
@@ -130,7 +131,10 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const r = s.registries.find((x) => x.prefix === reg) ?? s.registries[0];
   const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
   const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
-  const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space);
+  // A page, a diagram, or a record made in an area of a space says what it is, one of the kinds the area holds (VAN-2040).
+  const holds = s.holds && (form === 'page' || form === 'diagram' || form === 'record') ? s.holds : undefined;
+  const held = holds?.find((x) => x.kind === what) ?? holds?.[0];
+  const blocked = (form === 'item' && !k) || (form === 'record' && !r) || (form !== 'project' && !space) || (holds !== undefined && !held);
   const pickForm = (f: CreateAs): void => {
     setForm(f);
     if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
@@ -146,7 +150,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, who: handing ? 'agent' : 'self', agent: starts?.agent, starter, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
@@ -212,7 +216,9 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
+          {holds ? <Pick label="kinds it holds" list={holds.map((x) => ({ value: x.kind, name: x.kind }))} cur={held?.kind ?? ''} space={s.name} onPick={setWhat} /> : null}
         </div>
+        {held ? <p className="f-hint">{`It is ${held.means}. Keep it in the space unless it must be hidden.`}</p> : null}
         {form === 'item' && starts ? (
           <div className="who">
             <div className="who-h">

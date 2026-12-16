@@ -84,6 +84,8 @@ export interface DocumentWork {
   readonly pages: Map<string, string>;
   /** The version the caller's text was read from; the head when absent. */
   base: string | undefined;
+  /** What a new document is, written into an area of a space (VAN-2040). */
+  as?: string | undefined;
 }
 
 interface RecordWork {
@@ -92,6 +94,8 @@ interface RecordWork {
   readonly create: boolean;
   text: string;
   base: string | undefined;
+  /** What a new record is, written into a registry in an area of a space (VAN-2040). */
+  readonly as?: string | undefined;
 }
 
 
@@ -117,6 +121,7 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
     message: opts.message,
     expectedVersionId: at?.head ? (w.base ?? at.head.id) : undefined,
     authorUserId: p.userId, writer: p,
+    placed: { as: w.as },
     who: whoOf(p),
     surface: opts.surface,
   });
@@ -133,7 +138,7 @@ const TITLED = /^title:[ \t]*\S/m;
 
 async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: ChangeOptions): Promise<ChangeResult> {
   if (w.create) {
-    const d = await createDecision(ctx, p, w.target, createInput(parseRecordText(w.text)));
+    const d = await createDecision(ctx, p, w.target, createInput(parseRecordText(w.text)), { as: w.as });
     return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}` };
   }
   const at = await recordAt(ctx, p, w.target, 'author');
@@ -232,6 +237,8 @@ export interface WriteInput {
   readonly text: string;
   /** The version the text was read from, for a merge when the thing moved since. */
   readonly base?: string | undefined;
+  /** A new document or record written into an area of a space: what it is, one of the kinds the area holds (VAN-2040). */
+  readonly as?: string | undefined;
 }
 
 /** Writes whole texts. Writes to one document, its pages included, are one version. */
@@ -269,15 +276,18 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       placed.push(a);
       if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix }, text: x.text, base: undefined, address: x.address });
       else if (a.kind === 'item') items.push({ target: { create: false, key: a.key }, text: x.text, base: x.base, address: x.address });
-      else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined), { yaml: x.text });
-      else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document), { yaml: x.text, base: x.base });
-      else if (a.kind === 'page') {
+      else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined), { yaml: x.text, as: x.as });
+      else if (a.kind === 'document') {
+        const w = Object.assign(docWork(a.workspace, a.document), { yaml: x.text, base: x.base });
+        w.as ??= x.as;
+      } else if (a.kind === 'page') {
         if (a.document === OPS) refuseOpsJournal(a.workspace, a.page);
         const w = docWork(a.workspace, a.document);
         w.pages.set(a.page, x.text);
         w.base ??= x.base;
+        w.as ??= x.as;
       } else if (a.kind === 'record') records.push({ target: a.ref, create: false, text: x.text, base: x.base });
-      else if (a.kind === 'registry') records.push({ target: a.prefix, create: true, text: x.text, base: undefined });
+      else if (a.kind === 'registry') records.push({ target: a.prefix, create: true, text: x.text, base: undefined, as: x.as });
       else if (a.kind === 'scopes') scopes = x.text;
       else if (a.kind === 'standards') standard = x.text;
       else if (a.kind === 'policies') policies = x.text;

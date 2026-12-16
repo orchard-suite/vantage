@@ -34,6 +34,7 @@ const SaveBody = z.object({
   pins: z.record(z.string(), z.unknown()).optional(),
   message: z.string().max(2000).optional(),
   expectedVersion: z.string().optional(),
+  as: z.string().trim().min(1).max(30).optional(),
 });
 
 const EditBody = z.object({
@@ -59,14 +60,14 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ documents: docs.map((d) => ({ id: d.id, slug: d.slug, name: d.name, headVersion: d.head_version_id, updatedAt: d.updated_at })) });
   });
 
-  reg.add({ method: 'post', path: base, summary: `Create a document from YAML and its pages; the first version is queued for rendering. ${REFUSES}`, tag: 'documents', params: ['workspace'], body: { name: 'optional; defaults to the document title', yaml: 'the .vantage.yaml text', imports: 'map of import path to yaml text', assets: 'map of file path (as the document names it) to base64 bytes: pictures and custom icon files', pages: 'map of page path (as a doc view names it in file) to Markdown text', message: 'commit message' }, auth: 'author', responses: { '201': 'created', ...REFUSED } });
+  reg.add({ method: 'post', path: base, summary: `Create a document from YAML and its pages; the first version is queued for rendering. ${REFUSES}`, tag: 'documents', params: ['workspace'], body: { name: 'optional; defaults to the document title', yaml: 'the .vantage.yaml text', imports: 'map of import path to yaml text', assets: 'map of file path (as the document names it) to base64 bytes: pictures and custom icon files', pages: 'map of page path (as a doc view names it in file) to Markdown text', message: 'commit message', as: "into an area of a space: what it is, one of the kinds the area's definition holds (VAN-2040)" }, auth: 'author', responses: { '201': 'created', ...REFUSED } });
   app.post(base, async (c) => {
     const p = c.get('principal')!;
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, SaveBody);
     const bytes = { ...(await decodeAssets(ctx, p, input.assets)), ...pageFiles(input.pages) };
     const files = incomingFiles(ctx, p.orgId, bytes);
-    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: input.yaml, imports: input.imports, pins: input.pins, files, message: input.message, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, who: who(p), surface: p.surface });
+    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: input.yaml, imports: input.imports, pins: input.pins, files, message: input.message, authorUserId: p.userId.startsWith('source:') ? null : p.userId, writer: p, placed: { as: input.as }, who: who(p), surface: p.surface });
     return c.json(saveJson(r), 201);
   });
 

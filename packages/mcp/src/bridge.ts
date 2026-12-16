@@ -227,7 +227,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     guarded(async () => {
       const writes = args.writes.map((w) => {
         if (w.file === undefined && w.text === undefined) throw new Error(`${w.address}: give text, or file with the path of the text`);
-        return { address: w.address, text: w.file !== undefined ? readFileSync(resolve(w.file), 'utf8') : w.text! };
+        return { address: w.address, text: w.file !== undefined ? readFileSync(resolve(w.file), 'utf8') : w.text!, ...(w.as ? { as: w.as } : {}) };
       });
       const assets = args.assets ? Object.fromEntries(Object.entries(args.assets).map(([name, path]) => [name, readFileSync(resolve(path)).toString('base64')])) : undefined;
       return callHub(WRITE.name, { writes, ...(assets ? { assets } : {}), ...(args.message ? { message: args.message } : {}) });

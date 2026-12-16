@@ -118,6 +118,8 @@ export interface ImportActor {
   readonly userId: string | null;
   /** Who imports; a kind's base in another workspace must be one they can read. */
   readonly writer?: Principal | undefined;
+  /** What a new document is, when the import goes into an area of a space: one of the kinds the area holds (VAN-2040). */
+  readonly as?: string | undefined;
   readonly who: string;
   readonly surface: Surface;
 }
@@ -156,7 +158,7 @@ export async function importWorkspace(ctx: AppContext, actor: ImportActor, works
     const seeded = place.newId && manifest ? await seedParts(ctx.db, actor.orgId, workspaceId, manifest, place.newId) : [];
     let r: SaveResult;
     try {
-      r = await saveDocument(ctx, { orgId: actor.orgId, workspaceId, documentId: existing?.id, newId: place.newId, name, slug, yaml, imports, attachments, message: `import ${file}`, authorUserId: actor.userId, writer: actor.writer, who: actor.who, surface: actor.surface });
+      r = await saveDocument(ctx, { orgId: actor.orgId, workspaceId, documentId: existing?.id, newId: place.newId, name, slug, yaml, imports, attachments, message: `import ${file}`, authorUserId: actor.userId, writer: actor.writer, placed: place.newId ? { carried: true } : { as: actor.as }, who: actor.who, surface: actor.surface });
     } catch (err) {
       await unseedParts(ctx.db, seeded);
       // A file the hub refuses (its checks, or a kind whose prefix another kind holds) is refused alone; the rest still import.

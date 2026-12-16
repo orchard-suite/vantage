@@ -47,6 +47,7 @@ import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
 import type { KindChange } from '../tracking/setup-change.ts';
 import type { WorkspaceRow } from '../authz.ts';
+import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 
 
 /** Whose work a save is: carried from the version it builds on, or named (VAN-3185). */
@@ -92,6 +93,8 @@ export interface SaveInput {
   readonly credit?: Credit | undefined;
   /** Who saves, when a person or an agent does: a kind's base in another workspace must be one they can read (VAN-3025). */
   readonly writer?: Principal | undefined;
+  /** A new document written into an area of a space names what it is, one of the kinds the area holds (VAN-2040); the hub's own acts carry it. */
+  readonly placed?: Placer | undefined;
   readonly who: string;
   readonly surface: Surface;
 }
@@ -214,9 +217,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       const name = input.name ?? facts.title ?? 'Untitled';
       const slug = await uniqueSlug(tx, input.orgId, input.workspaceId, slugOf(input.slug ?? name) || 'untitled');
       const id = input.newId ?? randomId();
+      const entered = await mayPlace(tx, input.orgId, input.placed ?? {}, slug, input.workspaceId);
       await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, creditOf(input, undefined)]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
       log.info('save.document.created', { documentId: id, slug });
+      await auditCrossing(tx, log, { orgId: input.orgId, who: input.who, surface: input.surface }, entered, slug);
     }
     const hash = await sha256(JSON.stringify(attachments.length ? { yaml, imports, attachments: attachments.map((a) => [a.path, a.hash]) } : { yaml, imports }));
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {

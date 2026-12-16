@@ -65,7 +65,7 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
   server.registerTool(
     WRITE.name,
     { description: WRITE.description, inputSchema: WRITE_SHAPE },
-    guarded<{ writes: { address: string; text: string }[]; assets?: Record<string, string> | undefined; message?: string | undefined }>(WRITE.name, async (args) =>
+    guarded<{ writes: { address: string; text: string; as?: string | undefined }[]; assets?: Record<string, string> | undefined; message?: string | undefined }>(WRITE.name, async (args) =>
       taughtAt(args.writes[0]?.address, async () => {
         const r = changeText(await write(ctx, p, args.writes, args.assets, { message: args.message, surface: 'mcp' }));
         return text(r.text, r.isError);

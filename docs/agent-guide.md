@@ -10281,8 +10281,12 @@ team's own scope (VAN-3075).
   its usual move: `vantage_move` a document or a registry to the area's
   slug (`<space>-legal`) with `as` (`"as": "contract"`), or an item
   with the work verb `area` and `as` (`{"item": "SW-12", "area":
-  "Legal", "as": "pricing"}`), keeping its key. A move in with no `as`,
-  or one the area does not hold, is refused with the definition. A
+  "Legal", "as": "pricing"}`), keeping its key. A new document or
+  record written straight into an area names its kind the same way: each
+  `vantage_write` entry takes `as` (`{"address": "shop-legal/terms",
+  "text": "...", "as": "contract"}`), and so does a record written to a
+  registry in an area. A move in or a new thing with no `as`, or one the
+  area does not hold, is refused with the definition. A
   person's own planning, a status page, or a dashboard is never Legal or
   Security. A Platform admin sets the definitions (`vantage_workspaces`
   action `areaNames` with `definitions`: `name`, `line`, `holds` as

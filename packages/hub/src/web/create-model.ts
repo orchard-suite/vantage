@@ -15,6 +15,8 @@ export interface CreateSpace {
   readonly registries: ShellSpace['registries'];
   /** The plans it starts from (VAN-0007), each a link to its Start one like this. */
   readonly starters: NonNullable<ShellSpace['starters']>;
+  /** An area of a space: the kinds it holds, one of which a new page, diagram, or record names (VAN-2040). */
+  readonly holds?: NonNullable<ShellSpace['within']>['holds'];
 }
 
 /** The spaces create offers, the one the page is in first, then the reader's own, then the rest by name; a space's task lists lead its kinds, so one line adds a task. */
@@ -23,7 +25,7 @@ export function createSpaces(workspaces: readonly FrameWorkspace[], spaces: Read
   return workspaces
     .filter((w) => spaces[w.slug]?.author && !w.mirror)
     .sort((a, b) => rank(a.slug) - rank(b.slug) || a.name.localeCompare(b.name))
-    .map((w) => ({ slug: w.slug, name: w.name, kinds: [...spaces[w.slug]!.kinds].sort((a, b) => Number(b.task ?? false) - Number(a.task ?? false)), registries: spaces[w.slug]!.registries, starters: spaces[w.slug]!.starters ?? [] }));
+    .map((w) => ({ slug: w.slug, name: w.name, kinds: [...spaces[w.slug]!.kinds].sort((a, b) => Number(b.task ?? false) - Number(a.task ?? false)), registries: spaces[w.slug]!.registries, starters: spaces[w.slug]!.starters ?? [], ...(spaces[w.slug]!.within ? { holds: spaces[w.slug]!.within!.holds } : {}) }));
 }
 
 const slugWord = (t: string): string =>

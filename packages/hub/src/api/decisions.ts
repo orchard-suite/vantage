@@ -81,8 +81,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ decisions: await listDecisions(ctx, principal(c), c.req.param('prefix'), { category: categoryParam(c.req.query('category')), status: parsed?.data, query: c.req.query('q') }) });
   });
 
-  reg.add({ method: 'post', path: '/registries/:prefix/decisions', summary: 'Write a new record; it takes the next number in its category', tag: 'decisions', params: ['prefix'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
-  app.post('/registries/:prefix/decisions', async (c) => c.json({ decision: await createDecision(ctx, principal(c), c.req.param('prefix'), await c.req.json()) }, 201));
+  reg.add({ method: 'post', path: '/registries/:prefix/decisions', summary: 'Write a new record; it takes the next number in its category. Into a registry in an area of a space, ?as= names what it is, one of the kinds the area holds (VAN-2040)', tag: 'decisions', params: ['prefix'], query: ['as'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
+  app.post('/registries/:prefix/decisions', async (c) => c.json({ decision: await createDecision(ctx, principal(c), c.req.param('prefix'), await c.req.json(), { as: c.req.query('as') }) }, 201));
 
   reg.add({ method: 'get', path: '/registries/:prefix/next', summary: 'The number the next record in a category would take', tag: 'decisions', params: ['prefix'], query: ['category'], auth: 'viewer' });
   app.get('/registries/:prefix/next', async (c) => {

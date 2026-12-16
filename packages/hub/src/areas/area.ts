@@ -151,8 +151,22 @@ export async function mayGo(db: Db, orgId: string, actor: Mover, what: string, f
   throw badRequest(`${what} sits in ${from.slug}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a space at its level or higher (VAN-2015). Move it to a ${was} space, or have the owner lower its level first`);
 }
 
-/** The kind a move into a space's area names, checked against the area's definition (VAN-2040). */
-async function kindIn(db: Db, orgId: string, actor: Mover, what: string, to: Entering): Promise<string> {
+/** What a thing written straight into a workspace says of itself: the kind it is, unless the hub carries it. */
+export type Placer = Pick<Mover, 'as' | 'carried'>;
+
+/**
+ * Judges a new thing written straight into a workspace, as mayGo judges a move (VAN-2040): into an
+ * area of a space it names one of the kinds the area holds, or it is refused with the definition.
+ * Answers the crossing for the caller to audit once the thing is made.
+ */
+export async function mayPlace(db: Db, orgId: string, placer: Placer, what: string, workspaceId: string): Promise<AreaCrossing | undefined> {
+  if (placer.carried) return undefined;
+  const to = await maybe<Entering>(db, 'select id, slug, kind, level, area_name, owner_user_id from workspaces where id = $1', [workspaceId]);
+  return to && spaceArea(to) ? { way: 'in', areaId: to.id, area: to.slug, what, as: await kindIn(db, orgId, placer, what, to) } : undefined;
+}
+
+/** The kind a thing going into a space's area names, checked against the area's definition (VAN-2040). */
+async function kindIn(db: Db, orgId: string, actor: Placer, what: string, to: Entering): Promise<string> {
   const definition = to.area_name ? await areaDefinition(db, orgId, to.area_name) : undefined;
   const named = actor.as?.trim().toLowerCase();
   const kind = named ? definition?.holds.find((k) => k.kind.toLowerCase() === named) : undefined;

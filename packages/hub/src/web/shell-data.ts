@@ -6,6 +6,7 @@
  * lines, and create offers every place the reader may file in.
  */
 import { personalArea, spaceArea } from '../areas/area.ts';
+import { areaDefinitions, type AreaDefinition, type AreaKind } from '../areas/definitions.ts';
 import { spaceName } from './library.ts';
 import { railBadges, type DeskCount, type RailBadges } from './rail-badges.ts';
 import { countsIn, kindCounts } from '../models/kind-counts.ts';
@@ -100,7 +101,7 @@ export interface ShellSpace {
   /** The restricted area inside a person's space (VAN-2025): it shows only under its person's own space. */
   readonly area: boolean;
   /** An area of a team's or a program's space (VAN-2033, VAN-2037): the slug of its space, and its name there, such as Legal. */
-  readonly within?: { readonly space: string; readonly name: string };
+  readonly within?: { readonly space: string; readonly name: string; /** The kinds it holds, one of which a new thing written into it names (VAN-2040). */ readonly holds: readonly AreaKind[] };
   /** A live mirror of another tracker (VAN-3076). */
   readonly mirror: boolean;
   /** The jobs the reader sees here and how many are on (VAN-3112); absent while none is installed. */
@@ -154,7 +155,7 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters'], defs: readonly AreaDefinition[]): ShellSpace {
   const board = pinnedBoard(w.settings, kinds.filter((k) => !k.goal && !k.roadmap));
   return {
     slug: w.slug,
@@ -171,7 +172,7 @@ function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<str
     own: w.owner_user_id === userId,
     personal: w.kind === 'personal',
     area: personalArea(w),
-    ...(spaceArea(w) && w.area_of && w.area_name && slugOf.has(w.area_of) ? { within: { space: slugOf.get(w.area_of)!, name: w.area_name } } : {}),
+    ...(spaceArea(w) && w.area_of && w.area_name && slugOf.has(w.area_of) ? { within: { space: slugOf.get(w.area_of)!, name: w.area_name, holds: defs.find((d) => d.name.toLowerCase() === w.area_name!.toLowerCase())?.holds ?? [] } } : {}),
     mirror: w.mirror_live,
     held,
   };
@@ -181,7 +182,7 @@ function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<str
 export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const read = readPrefs(ctx.dbRead, p.userId);
-  const [scopes, prefs, kinds, registries, starred, badges, facts, empty] = await Promise.all([
+  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs] = await Promise.all([
     readerScopes(ctx, p.orgId, workspaces),
     read,
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
@@ -190,6 +191,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     read.then((pr) => railBadges(ctx, p, pr['badge.counts'], desk)),
     factsOf(ctx, p),
     emptyFor(ctx.dbRead, p.orgId),
+    workspaces.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));
@@ -216,6 +218,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
         held.has(w.id),
         jobs.get(w.id),
         starters.get(w.id),
+        defs,
       ),
     ]),
   );

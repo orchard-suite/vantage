@@ -917,11 +917,15 @@ export interface IndexTarget {
   area of that name is for, the kinds it holds (each a short word and
   what it means), and what it does not hold. The area list, `GET
   .../areas`, and an area's outline show it. A thing stays in its space
-  unless it surely must be hidden: every move into an area of a space
-  names one of the area's kinds (`as`), or is refused with the
-  definition, and the audit keeps `area.in` with the kind. Only the
-  hub's own one-time acts (a fold, a narrowing retired, an undo) carry a
-  thing in with no kind. An area is a workspace of kind `area` with no
+  unless it surely must be hidden: every move into an area of a space,
+  and every new document or record written straight into one, names one
+  of the area's kinds (`as`: on `vantage_write`'s entry, the document
+  create body, `?as=` on a record create, a drawing import, or a file
+  import), or is refused with the definition, and the audit keeps
+  `area.in` with the kind. The app's Create asks for it when the space
+  is an area. Only the hub's own one-time acts (a fold, a narrowing
+  retired, an undo, a document split into pieces, a whole-space import
+  that keeps its ids) carry a thing in with no kind. An area is a workspace of kind `area` with no
   owner, tied to its space (`area_of`), at level `restricted`, named
   `area_name`; its clearance is its grants, and being a member of its
   space clears nobody. An admin's and an org reader's reach leave it out,
