@@ -6,7 +6,7 @@
  * scopes whose steward names nobody, and the spaces holding two kinds of one job.
  */
 import type { Db } from '../db/db.ts';
-import { namePatternSql } from '../text/retired-words.ts';
+import { PROSE_WORD, namePatternSql } from '../text/retired-words.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { parseTicket } from '../tracking/tickets.ts';
@@ -97,8 +97,8 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
 /** Whether record `s` names a record on purpose: in supersedes, amends, or related. */
 const NAMES_ON_PURPOSE = (id: string): string => `(s.related ? ${id} or s.amends ? ${id} or coalesce(s.supersedes_id = ${id}, false))`;
 
-/** A field's prose: its text with each span in code font taken out, since a name a file types keeps its old word. */
-const prose = (field: string): string => `regexp_replace(${field}, '\`[^\`]*\`', '', 'g')`;
+/** A field as a retired name is looked for in it: for a word of prose, with each span in code font taken out, since a name a file types keeps its old word; for a typed name, whole. */
+const prose = (field: string, word: boolean): string => !word ? field : `regexp_replace(${field}, '\`[^\`]*\`', '', 'g')`;
 
 const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces w on w.id = g.workspace_id where g.id = s.registry_id)';
 
@@ -145,12 +145,13 @@ export async function staleRefs(db: Db, orgId: string, recordId?: string): Promi
     for (const name of r.retires) {
       // A whole word in the record's own prose outside code font, its title included, decided before or after the record that retired it.
       const { op, pattern } = namePatternSql(name.name);
+      const word = PROSE_WORD.test(name.name);
       const users = await db.query<{ id: string; prefix: string; number: number; scope: string | null; field: string }>(
         `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope,
-                case when ${prose('s.title')} ${op} $3 then 'title' when ${prose('s.decision')} ${op} $3 then 'decision' when ${prose('s.context')} ${op} $3 then 'context' when ${prose('s.design')} ${op} $3 then 'design' else 'consequences' end as field
+                case when ${prose('s.title', word)} ${op} $3 then 'title' when ${prose('s.decision', word)} ${op} $3 then 'decision' when ${prose('s.context', word)} ${op} $3 then 'context' when ${prose('s.design', word)} ${op} $3 then 'design' else 'consequences' end as field
            from decisions s join decision_registries sr on sr.id = s.registry_id
           where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and ($4::text is null or s.id = $4)
-            and (${prose('s.title')} ${op} $3 or ${prose('s.decision')} ${op} $3 or ${prose('s.context')} ${op} $3 or ${prose('s.design')} ${op} $3 or ${prose('s.consequences')} ${op} $3)
+            and (${prose('s.title', word)} ${op} $3 or ${prose('s.decision', word)} ${op} $3 or ${prose('s.context', word)} ${op} $3 or ${prose('s.design', word)} ${op} $3 or ${prose('s.consequences', word)} ${op} $3)
             and not ${NAMES_ON_PURPOSE('$2')}
           order by sr.prefix, s.number`,
         [orgId, r.id, pattern, recordId ?? null],

@@ -5,12 +5,11 @@
  * sure of each, so it is filed with its fix ready to accept, not as a
  * question; it ends by itself once the record no longer says it.
  */
+import { PROSE_WORD } from '../../text/retired-words.ts';
 import type { Detector, Finding, Fix, StaleRef } from '../detector.ts';
 
-/** A retired word of prose, such as Desk or hand-out: what replaces it depends on the sentence, so it has no fix one swap can make. */
-const PROSE_WORD = /^[A-Za-z][A-Za-z -]*$/;
-
 const fixOf = (s: StaleRef): Fix | undefined => {
+  // A word of prose is rewritten by meaning: what replaces it depends on the sentence.
   if (s.why === 'retired' && PROSE_WORD.test(s.cited)) return undefined;
   if (s.why === 'withdrawn') return { address: s.record, old: `  - ${s.cited}\n`, new: '', why: `Drop ${s.cited} from ${s.record}'s related.` };
   return { address: s.record, old: s.cited, new: s.use!, all: true, why: `Write ${s.use} where ${s.record} says ${s.cited}${s.by ? `, as ${s.by} decided` : ''}.` };
