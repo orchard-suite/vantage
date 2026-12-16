@@ -6,10 +6,11 @@ import type { Principal } from '../auth/principal.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { findItem } from './access.ts';
 import { listsFor } from './projects.ts';
-import { put } from './write.ts';
+import { move, put } from './write.ts';
 import { claim } from './work.ts';
 import { leftOf } from './left.ts';
 import { orderHandout } from './handout-order.ts';
+import { orderPass } from './order-check.ts';
 import { grantStanding } from './standing-write.ts';
 import { makeRoutine } from './routine-write.ts';
 import { fireRoutines } from './routine-fire.ts';
@@ -67,6 +68,18 @@ describe("an order's items run as an order", () => {
     expect(order.labels['from']).toBe('run:run-aaaa1111');
     expect(order.scope).toBe('shop');
     expect(order.class).toBe('in-progress');
+  });
+
+  test('a session is never woken with the news of its own hand-out: the hub logs what shipped and starts no turn', async () => {
+    const w = await seeded();
+    await claim(w.t.ctx, w.session('run-aaaa1111'), w.lease, undefined, 'c1', { words: 'go', items: [w.price, w.stock] });
+    const order = (await w.handout('run-aaaa1111')).order!;
+    await orderPass(w.t.ctx, w.p.orgId);
+    await move(w.t.ctx, w.p, w.price, { to: 'dropped', note: 'Not needed.' }, 'd1');
+    await orderPass(w.t.ctx, w.p.orgId);
+    const events = await w.t.ctx.db.query<{ type: string }>("select e.type from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type in ('told', 'woke') and not (e.data ? 'quiet')", [order]);
+    expect(events.map((e) => e.type)).toContain('told');
+    expect(events.map((e) => e.type)).not.toContain('woke');
   });
 
   test('a second session handed an item an order of the same person holds works that order, and no item is the goal of two', async () => {

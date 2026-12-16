@@ -35,7 +35,9 @@
  * a Sprout conversation takes a message from the hub, and a session on a
  * person's machine is named by a `woke` event its listener answers. An
  * order written in a browser for the person's machine wakes the standing
- * conversation they named for its program (ORC-1025).
+ * conversation they named for its program (ORC-1025). A session that
+ * works an order itself, its hand-out or a walk-in, is never woken with
+ * it: that news is its own work.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -563,15 +565,17 @@ async function wakeSprout(ctx: AppContext, s: ItemState, news: OrderNews): Promi
  * for an order written in a browser for their machine, the standing
  * conversation they named for its program (ORC-1025). A `woke` event names
  * its run and seat, and that machine's listener resumes it with the news
- * the order was just told. Answers the order's state after.
+ * the order was just told. An order its own session works (a walk-in, or
+ * the order the hub wrote for that run's hand-out) wakes nobody: the
+ * session made the news. Answers the order's state after.
  */
 async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
   const from = fromOf(s.labels['from']);
   const standing = !from && seatOf(s) === MACHINE && s.owner?.kind === 'user' ? await standingFor(tx, s.orgId, s.owner.id, s.scope) : undefined;
   const runId = from && 'run' in from ? from.run : standing?.run;
-  if (!runId) return s;
-  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null }>(tx, 'select agent_id, user_id, seat from runs where org_id = $1 and id = $2', [s.orgId, runId]);
-  if (!run?.agent_id || !run.user_id) return s;
+  if (!runId || isWalkIn(s.labels)) return s;
+  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null; own: boolean }>(tx, `select agent_id, user_id, seat, coalesce(handout ->> 'order' = $3, false) as own from runs where org_id = $1 and id = $2`, [s.orgId, runId, s.key]);
+  if (!run?.agent_id || !run.user_id || run.own) return s;
   const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
   const session = run.seat?.session ?? runId;
   if (await folds(tx, { orgId: s.orgId, itemId: s.id, run: runId })) {
