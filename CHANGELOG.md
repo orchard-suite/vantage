@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.122.1](https://github.com/orchard-suite/vantage/compare/v6.122.0...v6.122.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a failed read never empties a day ([8b79db8](https://github.com/orchard-suite/vantage/commit/8b79db886dcf57fe96c6df318e61e5d7dd4fbff0))
+
 ## [6.122.0](https://github.com/orchard-suite/vantage/compare/v6.121.4...v6.122.0) (2026-12-16)
 
 ### Features
