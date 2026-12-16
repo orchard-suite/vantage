@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.14.0](https://github.com/orchard-suite/vantage/compare/v7.13.2...v7.14.0) (2026-12-16)
+
+### Features
+
+* **vantage:** attach a file sent to sprout by name ([7351910](https://github.com/orchard-suite/vantage/commit/7351910759d70f7938dc4ffb6dc6c4cd311673de))
+
 ## [7.13.2](https://github.com/orchard-suite/vantage/compare/v7.13.1...v7.13.2) (2026-12-16)
 
 ### Bug Fixes
