@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.13.2](https://github.com/orchard-suite/vantage/compare/v7.13.1...v7.13.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** name a missing link in the key hook ([baac753](https://github.com/orchard-suite/vantage/commit/baac753c902ef60d1904e211c8b104746df8b09e))
+
 ## [7.13.1](https://github.com/orchard-suite/vantage/compare/v7.13.0...v7.13.1) (2026-12-16)
 
 ### Bug Fixes
