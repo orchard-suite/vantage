@@ -32,7 +32,6 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     size: 'M',
     choices: [],
     days: { edit: true },
-    hand: [],
     author: true,
     held: false,
     watching: false,

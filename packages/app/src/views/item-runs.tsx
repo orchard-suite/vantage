@@ -319,28 +319,6 @@ export function StartMenu({ api, start, from = dock }: { readonly api: string; r
   );
 }
 
-/** The agent templates the reader may hand the item to, as a menu; nothing when it offers none. */
-export function HandMenu({ api, hand }: { readonly api: string; readonly hand: ItemModel['hand'] }) {
-  const w = useWrite();
-  if (!hand.length) return null;
-  return (
-    <details className="item-more item-hand">
-      <summary className="btn sm">
-        <Icon name="play" size={14} />
-        Hand to an agent
-      </summary>
-      <div className="menu" role="menu">
-        {hand.map((t) => (
-          <button key={t.name} role="menuitem" type="button" title={t.hint} disabled={w.busy} onClick={() => void w.run('POST', `${api}/hand`, { template: t.name })}>
-            {t.title}
-          </button>
-        ))}
-      </div>
-      <WriteError text={w.error} />
-    </details>
-  );
-}
-
 /**
  * The live strip under the header: the run working it as the Floor card
  * draws it, and the step its runtime reported last. Nothing when nothing

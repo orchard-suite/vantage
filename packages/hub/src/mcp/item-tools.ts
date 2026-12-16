@@ -17,7 +17,7 @@ import { attach, hold, link, move, note, put, release, watch, type WriteAnswer }
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { relocate } from '../tracking/relocate.ts';
-import { delegateTo } from '../catalog/templates.ts';
+import { delegateTo } from '../sprout/item-start.ts';
 import type { ShotInput } from '../tracking/showcase-shape.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';

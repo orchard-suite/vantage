@@ -30,7 +30,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
-import { templatesText } from '../catalog/templates.ts';
+import { startText } from '../sprout/item-start.ts';
 import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
@@ -141,7 +141,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     case 'frontier':
       return frontierText(await frontierOf(ctx, p, f));
     case 'templates':
-      return templatesText(ctx, p, f.item.key);
+      return startText(ctx, p, f.item.key);
     case 'steps':
       return stepsText(f.item.key, await stepsOf(ctx, p, f));
     case 'alignment':

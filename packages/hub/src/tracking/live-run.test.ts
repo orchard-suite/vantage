@@ -146,8 +146,6 @@ describe('the live run on an item', () => {
     expect(got.runs.question).toMatchObject({ id: expect.any(String), header: 'A question', why: 'The work waits on it.', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.', pick: true, because: 'It is the safer path.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
     expect(got.delegation).toMatchObject({ agent: 'brief-writer', may: ['link items', expect.stringContaining('status update')], mayNot: [expect.stringContaining('close an item')] });
     expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
-    // The hub reads no catalog here, so it offers no template.
-    expect(got.offer).toBeUndefined();
   });
   test("a run's end names one of its files as its summary page, which opens in place and runs nothing (VAN-3113)", async () => {
     const { t, ada, runtime } = await seeded();

@@ -4776,8 +4776,8 @@ note you may change has Edit or retract under it.
 - The owner delegates: `{"item": "SW-12", "delegate": true}` hands it to
   any agent acting for the owner; `"delegate": "agt_..."` (or the name of
   one of your person's agents) to that agent alone; the name of an agent
-  template the item offers (`SW-12#templates`) to that template's agent,
-  whose runtime then starts a run on it; `"delegate": false`
+  template the owner may use (`SW-12#templates`) starts a run of it on
+  that template, as Start does; `"delegate": false`
   takes it back and holds started work back from the owner's agents
   until it is delegated again or has a new owner. A new owner ends the
   old owner's delegation. The card says who owns it, who it is delegated
@@ -6230,11 +6230,9 @@ An estate's agent templates are types of agent a runtime such as Graft
 runs. Each is an entry of the catalog's `agent_template` blueprint, which
 the runtime writes, and a named agent here that signs in with an
 automation token of its own. With the hub's catalog setting
-(`CATALOG_ASK`), an item offers its reader the templates offered on its
-type (the entry's `offered` field), whose agent's token reaches its
-space, and that the catalog lets the reader see. A template held for
-vetting is seen by its vetting audience alone, so only they are offered
-it.
+(`CATALOG_ASK`), any item may run on any template the catalog lets its
+reader see (ORC-0077 point 10). A template held for vetting is seen by
+its vetting audience alone, so only they may use it.
 
 Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
@@ -6256,25 +6254,13 @@ else the owner's first machine. The hub sends the run its first message,
 so it starts work at once. A second press while the run still works
 answers that run, with `started: false`.
 
-- On the item's page its owner picks one under Hand to an agent.
-- `vantage_read SW-12#templates` lists them for an agent, one line each,
-  with the action that hands the item to one:
-  `{"item": "SW-12", "delegate": "brief-writer"}`. It is the same
-  hand-over as the page's, taken only from the item's owner or an agent
-  acting as them.
-- `GET /api/v1/items/<key>/templates` lists them, with `mayHand`: only
-  the item's owner hands it over.
-- `POST /api/v1/items/<key>/hand` with `{"template": "<name>"}` asks the
-  catalog again and delegates the item to that template's agent. The
-  delegation goes onto the broker as every item event does, and fires
-  each delegation job `on: delegated` of that agent. The hub starts no sandbox
-  and calls no runtime: the runtime hears of the item and starts on it.
-- Handing an item to the template it is delegated to already answers
-  `unchanged` while a run holds it, and before any run took it: the
-  runtime has heard. Once a run of that agent took the item and stopped
-  with work left, the same hand-over is a new one. It goes onto the
-  broker and fires the delegation job again, and the run it starts picks the
-  item up from its resume card.
+- On the item's page its owner picks one under Start.
+- `vantage_read SW-12#templates` lists, for its owner, every template and
+  machine a run of it may go to, one line each, marks the default, and
+  names the action that starts one: `{"item": "SW-12", "delegate":
+  "brief-writer"}`. Its owner or an agent acting as them takes it.
+- `GET /api/v1/items/<key>/templates` answers the same: `picks`, the
+  `default`, and `says`, why there is none.
 
 ### Jobs
 
@@ -9216,11 +9202,10 @@ touches.
 
 Only this step differs by where you run.
 
-- **A template a runtime runs.** `vantage_read <KEY>#templates` lists the
-  agent templates the item offers (guide#agent-templates). Delegate the
-  item to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
-  Its runtime starts a run, starts a stopped one again when the order's
-  check asks, and closes its own runs.
+- **A template on the shared host.** `vantage_read <KEY>#templates` lists
+  the agent templates the item may run on (guide#agent-templates). Start
+  it on the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`,
+  or on its kind's default with `POST /api/v1/items/<KEY>/start`.
 - **The person's own machine, named as a host** (under Your machines, on
   Tokens and connections): the hub starts each item there itself, as a conversation in the agent app
   the machine has, and starts a stopped one again (ORC-0077 point 14).
