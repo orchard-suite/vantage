@@ -12,7 +12,8 @@ import { agent, type Agent } from '../mcp/testing.ts';
 import type { Db } from '../db/db.ts';
 import { rebuildNow } from '../standards/publish.ts';
 
-const BUDGETS = { write: 51, patch: 54 };
+// One of each is the read of the words records retired, which the answer names when the text sent holds one.
+const BUDGETS = { write: 52, patch: 55 };
 const SCOPES = 40;
 
 let t: TestApp;
