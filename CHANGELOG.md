@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.0](https://github.com/orchard-suite/vantage/compare/v7.3.0...v7.4.0) (2026-12-16)
+
+### Features
+
+* **vantage:** put a host's question to its person ([61ce3c5](https://github.com/orchard-suite/vantage/commit/61ce3c521b0c72f983074c822f75294dc86d247e))
+
 ## [7.3.0](https://github.com/orchard-suite/vantage/compare/v7.2.0...v7.3.0) (2026-12-16)
 
 ### Features
