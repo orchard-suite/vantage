@@ -154,7 +154,11 @@ for the next turn.
 A host keeps each conversation's session past its own process, so a resume
 works after the host starts again. A process that starts holds no
 conversation open: its hello tells the hub that every conversation it had
-open there is closed, and a turn that was under way is lost. It keeps enough of a conversation's
+open there is closed, and a turn that was under way is lost. A host whose
+conversations outlive its process names those it still holds in its
+hello's `holds`: `{"hello": 1, "agent": "claude-code", "person": "", "holds": ["conv-1"]}`.
+Each keeps its turn and its commands, which the hub sends again; Graft
+does this through a release (GRF-1005). It keeps enough of a conversation's
 newest events to answer a stream after a dropped line. It keeps nothing
 else of the conversation: the words are the hub's.
 

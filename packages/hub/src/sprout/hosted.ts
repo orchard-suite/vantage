@@ -443,26 +443,35 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
 
 /**
  * A host's process started: it holds no conversation open, whatever the hub
- * thought. A turn that was under way there is lost and ends failed; a
- * message whose send the old process never took goes to the new one; and
- * every command still on its way was the old process's, so it goes.
+ * thought, but those its hello says it holds. A turn that was under way
+ * anywhere else there is lost and ends failed; a message whose send the old
+ * process never took goes to the new one; and every command still on its
+ * way to those was the old process's, so it goes. A conversation it holds
+ * keeps its turn and its commands, which go to it again (GRF-1005).
  */
 async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> {
   if (hello.hello !== HOST_CONTRACT) throw new HttpError(409, `this hub speaks host contract ${HOST_CONTRACT}, and the host speaks ${hello.hello}`);
   if (key.userId === undefined) {
     if (hello.person !== '') throw new HttpError(403, 'the shared host runs every person\'s conversations, and this one says it runs for one person');
   } else if (hello.person.toLowerCase() !== (await personOf(ctx.db, key.userId)).toLowerCase()) throw new HttpError(403, 'a host runs only for the person who signed it in, and this one says it runs for someone else');
-  const ids = await ctx.db.transaction(async (tx) => {
+  const { ids, kept } = await ctx.db.transaction(async (tx) => {
     const cannot = [...(hello.cannot ?? [])];
     if (key.userId === undefined) await tx.query('insert into sprout_shared_hosts (org_id, agent, cannot) values ($1, $2, $3) on conflict (org_id) do update set agent = excluded.agent, cannot = excluded.cannot', [key.orgId, hello.agent, cannot]);
     else await tx.query('update sprout_hosts set agent = $4, cannot = $5 where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine, hello.agent, cannot]);
-    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)}`, whoseArgs(key));
+    const holds = [...(hello.holds ?? [])];
+    const held = await tx.query<{ id: string }>(
+      `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+        where ${whose(key, 1, 'c')} and h.state <> 'closed' and c.id = any($3::text[])`,
+      [...whoseArgs(key), holds],
+    );
+    const kept = held.map((r) => r.id);
+    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[]))`, [...whoseArgs(key), kept]);
     const rows = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
-        where ${whose(key, 1, 'c')}
+        where ${whose(key, 1, 'c')} and not (c.id = any($3::text[]))
           and (h.state <> 'closed' or h.turn is not null or exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken')))
         order by c.id for update of h`,
-      whoseArgs(key),
+      [...whoseArgs(key), kept],
     );
     for (const { id } of rows) {
       const at = await lock(tx, id, ctx.config.SPROUT_HOSTED_PER_PERSON);
@@ -476,9 +485,9 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
         await keep(tx, at, { state: 'closed', n: 0, turn: null, held: mine ? null : (taken?.turn ?? null) });
       } else await keep(tx, at, { state: 'closed', n: 0, held: taken?.turn ?? null });
     }
-    return rows.map((r) => r.id);
+    return { ids: rows.map((r) => r.id), kept };
   });
-  ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, conversations: ids.length });
+  ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, conversations: ids.length, held: kept.length });
   for (const id of ids) await advance(ctx, id);
 }
 
