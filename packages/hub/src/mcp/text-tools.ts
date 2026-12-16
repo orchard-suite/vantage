@@ -11,10 +11,29 @@ import { parseAddress } from '../text/address.ts';
 import { outline } from '../text/outline.ts';
 import { find } from '../text/find.ts';
 import { read } from '../text/read.ts';
-import { changeText, patch, write } from '../text/change.ts';
+import { changeText, patch, write, type ChangeResult } from '../text/change.ts';
+import { readThing } from '../text/things.ts';
+import { retiredLine, retiredWords, wordsUsed } from '../text/retired-words.ts';
 import { teach, topicOf } from '../text/teach.ts';
 import { placeAddress } from '../text/items.ts';
 import { guardFor, text, type ToolResult } from './run.ts';
+
+/** What a write left in prose: each retired word it holds, in one line, so the writer learns the new word while it can still fix it. */
+async function retiredAfter(ctx: AppContext, p: Principal, results: readonly ChangeResult[]): Promise<string> {
+  const saved = results.filter((r) => r.status === 'saved' || r.status === 'created');
+  if (!saved.length) return '';
+  const words = await retiredWords(ctx.db, p.orgId);
+  if (!words.length) return '';
+  const lines: string[] = [];
+  for (const r of saved) {
+    const a = await placeAddress(ctx, p, parseAddress(r.address)).catch(() => undefined);
+    if (!a || !['document', 'page', 'record', 'item'].includes(a.kind)) continue;
+    const thing = await readThing(ctx, p, a).catch(() => undefined);
+    const line = thing ? retiredLine(wordsUsed(thing.text, words, a.kind === 'record' ? thing.address : undefined)) : '';
+    if (line) lines.push(`${r.address}: ${line}`);
+  }
+  return lines.length ? `\n${lines.join('\n')}` : '';
+}
 
 export function registerTextTools(server: McpServer, ctx: AppContext, p: Principal): void {
   const guarded = guardFor(ctx.log.child({ surface: 'mcp', userId: p.userId }));
@@ -56,8 +75,9 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
     { description: PATCH.description, inputSchema: PATCH.shape },
     guarded<{ edits: Parameters<typeof patch>[2]; message?: string | undefined; minor?: boolean | undefined }>(PATCH.name, async ({ edits, message, minor }) =>
       taughtAt(edits[0]?.address, async () => {
-        const r = changeText(await patch(ctx, p, edits, { message, minor, surface: 'mcp' }));
-        return text(r.text, r.isError);
+        const results = await patch(ctx, p, edits, { message, minor, surface: 'mcp' });
+        const r = changeText(results);
+        return text(r.text + (await retiredAfter(ctx, p, results)), r.isError);
       }),
     ),
   );
@@ -67,8 +87,9 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
     { description: WRITE.description, inputSchema: WRITE_SHAPE },
     guarded<{ writes: { address: string; text: string; as?: string | undefined }[]; assets?: Record<string, string> | undefined; message?: string | undefined }>(WRITE.name, async (args) =>
       taughtAt(args.writes[0]?.address, async () => {
-        const r = changeText(await write(ctx, p, args.writes, args.assets, { message: args.message, surface: 'mcp' }));
-        return text(r.text, r.isError);
+        const results = await write(ctx, p, args.writes, args.assets, { message: args.message, surface: 'mcp' });
+        const r = changeText(results);
+        return text(r.text + (await retiredAfter(ctx, p, results)), r.isError);
       }),
     ),
   );

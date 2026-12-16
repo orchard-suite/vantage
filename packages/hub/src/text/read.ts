@@ -29,7 +29,11 @@ import { workspaceGoalsText } from './goal-text.ts';
 import { workspaceUnused } from '../setup/unused.ts';
 import { mapText } from './map-text.ts';
 import { yourDayPart } from '../day/text.ts';
+import { retiredLine, retiredWords, wordsUsed, type RetiredWord } from './retired-words.ts';
 import { leaseLine, leasesOn, rememberLines, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
+
+/** What a person wrote in prose, where an old word would teach an agent to say it. */
+const WORDED = new Set<Address['kind']>(['document', 'page', 'record', 'item']);
 
 const LEASABLE = new Set<Address['kind']>(['document', 'page', 'record', 'item', 'journal-day']);
 
@@ -75,6 +79,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
   let room = limit;
   let failed = 0;
   const later: string[] = [];
+  let retired: RetiredWord[] | undefined;
   for (const raw of addresses) {
     if (room <= 0) {
       later.push(raw);
@@ -129,6 +134,11 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;
+      if (WORDED.has(a.kind)) {
+        retired ??= await retiredWords(ctx.db, p.orgId);
+        const note = retiredLine(wordsUsed(body, retired, a.kind === 'record' ? thing.address : undefined));
+        if (note) out.push(note);
+      }
       if (taken < lines.length) {
         const next = piece.range ? `${thing.address}#L${from + taken}-${piece.range.to}` : raw;
         out.push(`--- stopped at the size limit, ${lines.length - taken} lines left. more: vantage_read {"addresses":["${next}"]} ---`);

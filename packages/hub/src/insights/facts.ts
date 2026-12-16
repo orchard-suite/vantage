@@ -6,6 +6,7 @@
  * scopes whose steward names nobody, and the spaces holding two kinds of one job.
  */
 import type { Db } from '../db/db.ts';
+import { namePatternSql } from '../text/retired-words.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { parseTicket } from '../tracking/tickets.ts';
@@ -132,22 +133,24 @@ export async function staleRefs(db: Db, orgId: string, recordId?: string): Promi
       out.push({ record, recordId: c.id, scope: c.scope, why: 'superseded', cited: c.cited_as, by, use: by, where: c.place_id });
     } else out.push({ record, recordId: c.id, scope: c.scope, why: 'withdrawn', cited: c.cited_as, where: 'related' });
   }
-  const retiring = await db.query<{ id: string; prefix: string; number: number; decided_on: string; retires: Retire[] }>(
-    "select d.id, r.prefix, d.number, d.decided_on::text as decided_on, d.retires from decisions d join decision_registries r on r.id = d.registry_id where d.org_id = $1 and d.status = 'accepted' and d.decided_on is not null and jsonb_array_length(d.retires) > 0",
+  const retiring = await db.query<{ id: string; prefix: string; number: number; retires: Retire[] }>(
+    "select d.id, r.prefix, d.number, d.retires from decisions d join decision_registries r on r.id = d.registry_id where d.org_id = $1 and d.status = 'accepted' and d.decided_on is not null and jsonb_array_length(d.retires) > 0",
     [orgId],
   );
   for (const r of retiring) {
     const by = qualifiedRef(r.prefix, r.number);
     for (const name of r.retires) {
+      // A whole word in the record's own prose, its title included, decided before or after the record that retired it.
+      const { op, pattern } = namePatternSql(name.name);
       const users = await db.query<{ id: string; prefix: string; number: number; scope: string | null; field: string }>(
         `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope,
-                case when strpos(s.decision, $3) > 0 then 'decision' when strpos(s.context, $3) > 0 then 'context' else 'consequences' end as field
+                case when s.title ${op} $3 then 'title' when s.decision ${op} $3 then 'decision' when s.context ${op} $3 then 'context' when s.design ${op} $3 then 'design' else 'consequences' end as field
            from decisions s join decision_registries sr on sr.id = s.registry_id
-          where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and s.decided_on <= $4 and ($5::text is null or s.id = $5)
-            and (strpos(s.decision, $3) > 0 or strpos(s.context, $3) > 0 or strpos(s.consequences, $3) > 0)
+          where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and ($4::text is null or s.id = $4)
+            and (s.title ${op} $3 or s.decision ${op} $3 or s.context ${op} $3 or s.design ${op} $3 or s.consequences ${op} $3)
             and not ${NAMES_ON_PURPOSE('$2')}
           order by sr.prefix, s.number`,
-        [orgId, r.id, name.name, r.decided_on, recordId ?? null],
+        [orgId, r.id, pattern, recordId ?? null],
       );
       for (const u of users) out.push({ record: qualifiedRef(u.prefix, u.number), recordId: u.id, scope: u.scope, why: 'retired', cited: name.name, by, use: name.use, where: u.field });
     }

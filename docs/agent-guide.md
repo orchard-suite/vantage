@@ -1847,7 +1847,10 @@ A name a file, a query, or a tool call types stays as it is, in code font:
 `In files` gives it beside its word. `On a page` gives the plain words a
 page uses for a hub term (VAN-0010). `Replaces` lists the words that
 retire; a check fails on one of them outside code font in the app, the
-hub's pages, and this guide.
+hub's pages, and this guide. A record or page on the hub that still holds
+one answers a read or a write with a line under it that names the new
+word: speak the new word, and patch the text unless it quotes a person or
+tells history.
 
 ### Places
 
@@ -1872,6 +1875,7 @@ work and agents stand.
 Everything that waits on a person: a question, a review, an approval, a
 mention. An item "waits on nobody" when it is in no one's Inbox.
 
+- **In files:** `desk`
 - **Replaces:** Desk
 
 #### My work {#word-my-work}

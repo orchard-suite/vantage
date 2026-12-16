@@ -128,10 +128,11 @@ describe('detectors', () => {
           { record: 'SHOP-3005', recordId: 'a', scope: 'payments', why: 'superseded', cited: 'SHOP-3008', by: 'SHOP-3010', use: 'SHOP-3010', where: 'decision' },
           { record: 'SHOP-2005', recordId: 'b', scope: null, why: 'withdrawn', cited: 'SHOP-2004', where: 'related' },
           { record: 'SHOP-2009', recordId: 'c', scope: null, why: 'retired', cited: 'people: true', by: 'SHOP-3063', use: 'who: [people]', where: 'context' },
+          { record: 'SHOP-2011', recordId: 'd', scope: null, why: 'retired', cited: 'Desk', by: 'SHOP-3063', use: 'Inbox', where: 'title' },
         ],
       }),
     );
-    expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true']);
+    expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
     expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which SHOP-3010 replaced');
     expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
     expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, which is no longer in force');
@@ -139,6 +140,8 @@ describe('detectors', () => {
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
     expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');
     expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
+    // A word of prose is rewritten by meaning, never swapped: "outcome" may be an initiative or a result.
+    expect(found[3]!.fix).toBeUndefined();
     expect(staleReference.endsWhenGone).toBe('record');
   });
 
