@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.16.0](https://github.com/orchard-suite/vantage/compare/v7.15.1...v7.16.0) (2026-12-16)
+
+### Features
+
+* **vantage:** panels and charts on dashboards ([9fdfd7f](https://github.com/orchard-suite/vantage/commit/9fdfd7fe7a3c0cf3cfa63482ded5c79322efece8))
+
 ## [7.15.1](https://github.com/orchard-suite/vantage/compare/v7.15.0...v7.15.1) (2026-12-16)
 
 ### Bug Fixes
