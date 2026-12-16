@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.6](https://github.com/orchard-suite/vantage/compare/v7.4.5...v7.4.6) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** index live items by kind and showcase ([1413d2a](https://github.com/orchard-suite/vantage/commit/1413d2a033325344f84304a86fc44cf53c11811c))
+
 ## [7.4.5](https://github.com/orchard-suite/vantage/compare/v7.4.4...v7.4.5) (2026-12-16)
 
 ### Bug Fixes
