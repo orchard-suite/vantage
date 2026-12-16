@@ -16,7 +16,6 @@ import { shippedLately, type Shipped } from '../desk/panel.ts';
 import { floorRuns } from '../floor/read.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 import { runHref } from '../floor/words.ts';
-import { stageView } from '../web/desk-stage.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { knownAs } from '../auth/people.ts';
@@ -74,7 +73,8 @@ async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   return Promise.all(
     top.map(async (row): Promise<TodayAsk> => {
       try {
-        return { row, stage: stageView(await stageOf(ctx, p, row, mine, mentions)) };
+        const s = await stageOf(ctx, p, row, mine, mentions, 'acts');
+        return { row, stage: s.form === 'question' ? { form: s.form, acts: s.acts, card: s.card } : { form: s.form, acts: s.acts } };
       } catch (err) {
         // A card that moved since the queue was read still shows its row, which opens in the Inbox.
         ctx.log.debug('today.stage.skipped', { row: row.id, error: err as Error });
@@ -164,7 +164,7 @@ async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayAgents> {
 }
 
 /** What shipped since the hub's day began. */
-export const shippedToday = (env: WidgetEnv): Promise<Shipped[]> => env.once('shipped', () => shippedLately(env.ctx, env.p).then((l) => l.filter((s) => s.at.getTime() >= dayStart().getTime())));
+export const shippedToday = (env: WidgetEnv): Promise<Shipped[]> => env.once('shipped', () => shippedLately(env.ctx, env.p, dayStart()));
 export const goalsToday = (env: WidgetEnv): Promise<TodayGoals> => env.once('goals', () => goalsOf(env.ctx, env.p, env.day));
 export const programsToday = (env: WidgetEnv): Promise<TodayProgram[]> => env.once('programs', () => programsOf(env.ctx, env.p));
 /**

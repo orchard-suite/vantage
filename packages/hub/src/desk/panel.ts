@@ -73,18 +73,16 @@ export function shippedState(def: KindDef, state: string): boolean {
 
 type ShippedRow = { id: string; key: string; title: string; state: string; kind_id: string; slug: string; name: string; at: Date };
 
-/** The reader's items that shipped in the last two weeks, newest first. */
-export async function shippedLately(ctx: AppContext, p: Principal): Promise<Shipped[]> {
+/** The reader's items that shipped since an instant, the last two weeks unless told, newest first. */
+export async function shippedLately(ctx: AppContext, p: Principal, since = new Date(Date.now() - PANEL_DAYS * 86_400_000)): Promise<Shipped[]> {
   if (p.viewAs) return [];
-  // Every event sets an item's updated_at, so only an item touched in the window can have moved in it: the owned index reads just those, never all a person owns.
+  // An item shipped when it entered the state it stands in, one past not started and short of parked: the owned index reads those that entered one since the instant, newest first.
   const rows = await ctx.dbRead.query<ShippedRow>(
-    `select i.id, i.key, i.title, i.state, i.kind_id, w.slug, w.name, e.at
+    `select i.id, i.key, i.title, i.state, i.kind_id, w.slug, w.name, i.state_since as at
        from items i join workspaces w on w.id = i.workspace_id and w.disabled_at is null
-       join lateral (select at from item_events where item_id = i.id and type = 'moved' order by position desc limit 1) e on true
-      where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and i.class <> 'parked' and e.at > now() - make_interval(days => $3)
-        and i.updated_at > now() - make_interval(days => $3)
-      order by e.at desc limit $4`,
-    [p.orgId, p.userId, PANEL_DAYS, SHIPPED_SHOWN * 3],
+      where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and i.class in ('in-progress', 'done') and i.state_since > $3
+      order by i.state_since desc limit $4`,
+    [p.orgId, p.userId, since, SHIPPED_SHOWN * 3],
   );
   const kinds = new Map<string, KindDef | undefined>();
   const kept: ShippedRow[] = [];
