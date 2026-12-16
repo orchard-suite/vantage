@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.18.2](https://github.com/orchard-suite/vantage/compare/v7.18.1...v7.18.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a wiped test database plans as new ([3e3f341](https://github.com/orchard-suite/vantage/commit/3e3f3415ca1e94124fb2d34f5b0395acf978fca5))
+
 ## [7.18.1](https://github.com/orchard-suite/vantage/compare/v7.18.0...v7.18.1) (2026-12-16)
 
 ### Bug Fixes
