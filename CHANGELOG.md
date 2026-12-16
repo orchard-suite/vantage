@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.4.9](https://github.com/orchard-suite/vantage/compare/v7.4.8...v7.4.9) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** the hub knows its hub-only tools ([5e3b822](https://github.com/orchard-suite/vantage/commit/5e3b822004eab202de7c2b57f87930272a96ccb6))
+
 ## [7.4.8](https://github.com/orchard-suite/vantage/compare/v7.4.7...v7.4.8) (2026-12-16)
 
 ### Bug Fixes
