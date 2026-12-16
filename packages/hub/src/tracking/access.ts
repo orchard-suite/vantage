@@ -18,10 +18,10 @@ import { isAgent, type Principal, type Role, type TokenScope } from '../auth/pri
 import { accessibleWorkspaces, installsReach, ownWorkspaces, readsEstate, workspaceLock } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { maybe } from '../db/db.ts';
-import { itemByKey } from './keys.ts';
+import { itemByKeyRead } from './keys.ts';
 import { HttpError, forbidden } from '../http.ts';
 import { kindById, kindNamed, type KindRow } from './kinds.ts';
-import { stateById } from './store.ts';
+import { stateRead } from './store.ts';
 import { appKindIds, appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { discardedLine } from './discarded.ts';
@@ -202,7 +202,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const reach = r ?? (await reachOf(ctx, p));
   const id = await itemIdOf(ctx, p.orgId, ref.trim());
   if (!id) throw missing(ref);
-  const item = await stateById(ctx.db, id);
+  const item = await stateRead(ctx.db, id);
   if (!item || item.orgId !== p.orgId) throw missing(ref);
   const role = reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;
@@ -226,7 +226,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   // A workspace may turn self approval off (VAN-2031).
   // A move or state a job must be installed for is open only where one is installed and on (VAN-3134).
   // Who does each step there: a move marked with a step takes the gates its level asks for (VAN-3135).
-  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [item.workspaceId, JOB_ACTS]);
+  const ws = await once(`item-space\n${item.workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [item.workspaceId, JOB_ACTS]));
   const selfOff = ws?.on === false;
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
@@ -288,7 +288,7 @@ async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<bool
 
 /** The id behind a hub key or an owner's key, whoever may see it. */
 export async function itemIdOf(ctx: AppContext, orgId: string, ref: string): Promise<string | undefined> {
-  if (ITEM_KEY.test(ref)) return itemByKey(ctx.db, orgId, ref);
+  if (ITEM_KEY.test(ref)) return itemByKeyRead(ctx.db, orgId, ref);
   const m = OWNER_KEY.exec(ref);
   if (!m) throw new HttpError(400, `${ref} is not an item; name one by its key (VAN-12) or its kind and your own key (VAN:forms/1842)`);
   const kind = await kindNamed(ctx.db, orgId, m[1]!);

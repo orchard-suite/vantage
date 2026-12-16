@@ -6,6 +6,7 @@
  * finds its item.
  */
 import type { Db } from '../db/db.ts';
+import { byId } from '../load/loader.ts';
 
 /** A key as a person types one: a code, a dash, a number. */
 export const KEY_SHAPE = /^[A-Za-z][A-Za-z0-9]{1,11}-\d+$/;
@@ -23,6 +24,13 @@ export async function itemsByKey(db: Db, orgId: string, keys: readonly string[])
 /** The id of the item a key names, now or once. */
 export async function itemByKey(db: Db, orgId: string, key: string): Promise<string | undefined> {
   return (await itemsByKey(db, orgId, [key])).get(key);
+}
+
+/** The id of the item a key names, read with the request's other keys in one statement (VAN-3123). A read's lookup: a write looks its key up in its own transaction. */
+export async function itemByKeyRead(db: Db, orgId: string, key: string): Promise<string | undefined> {
+  const k = key.trim().toUpperCase();
+  if (!KEY_SHAPE.test(k)) return undefined;
+  return byId(`item-key\n${orgId}`, k, ['item_keys'], (ks) => itemsByKey(db, orgId, ks));
 }
 
 /** Every code the organization's work carries or carried: a word shaped like a key names an item only under one of them. */

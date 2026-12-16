@@ -16,6 +16,7 @@ import { people } from '../tracking/read.ts';
 import type { Explained, QuestionCard } from '../tracking/questions.ts';
 import type { Choice, EventData, ItemState, Question } from '../tracking/state.ts';
 import { outcomeOf } from './other-end.ts';
+import { byId } from '../load/loader.ts';
 
 /** What the hub adds to a question's card. Each choice carries what picking it starts. */
 export interface CardFacts {
@@ -75,6 +76,30 @@ function did(d: EventData, state: (id: string) => string): string {
   }
 }
 
+/** Each item's acts, oldest first, read with the request's other cards' in one statement (VAN-3123). */
+async function actsOn(ctx: AppContext, itemId: string): Promise<readonly Row[]> {
+  const read = async (ids: readonly string[]): Promise<Map<string, Row[]>> => {
+    const out = new Map(ids.map((id) => [id, [] as Row[]]));
+    for (const r of await ctx.dbRead.query<Row & { item_id: string }>('select item_id, position, at, type, actor_id, agent_id, run, data from item_events where item_id = any($1::text[]) and type = any($2::text[]) order by item_id, position', [[...ids], ACTS])) out.get(r.item_id)?.push(r);
+    return out;
+  };
+  return (await byId('item-acts', itemId, ['item_events'], read)) ?? [];
+}
+
+/** The open items that wait on each item, by number, at most 20, read with the request's other cards' in one statement. */
+async function behind(ctx: AppContext, itemId: string): Promise<readonly { readonly key: string; readonly title: string }[]> {
+  const read = async (ids: readonly string[]): Promise<Map<string, { key: string; title: string }[]>> => {
+    const out = new Map(ids.map((id) => [id, [] as { key: string; title: string }[]]));
+    const rows = await ctx.dbRead.query<{ target: string; key: string; title: string }>(`select distinct l.target, i.key, i.title, i.number from items i join item_links l on l.item_id = i.id and l.rel = 'waits-on' and l.target = any($1::text[]) where i.class not in ('done', 'parked') order by l.target, i.number`, [[...ids]]);
+    for (const r of rows) {
+      const list = out.get(r.target);
+      if (list && list.length < 20) list.push({ key: r.key, title: r.title });
+    }
+    return out;
+  };
+  return (await byId('item-behind', itemId, ['item_rows', 'item_links'], read)) ?? [];
+}
+
 /**
  * What happened on the item that led to this question: the reader's own
  * last act on it, then what moved since. With no act of theirs, who filed
@@ -83,7 +108,8 @@ function did(d: EventData, state: (id: string) => string): string {
 export async function leadUp(ctx: AppContext, f: Found, q: Pick<Question, 'id' | 'at'>, reader: string): Promise<string> {
   const s = f.item;
   const state = (id: string): string => stateOf(f.kind.definition, id)?.text ?? id.replace(/-/g, ' ');
-  const rows = await ctx.dbRead.query<Row>('select position, at, type, actor_id, agent_id, run, data from item_events where item_id = $1 and type = any($2::text[]) and at <= $3 order by position', [s.id, ACTS, q.at]);
+  const asked = Date.parse(q.at);
+  const rows = (await actsOn(ctx, s.id)).filter((r) => new Date(r.at).getTime() <= asked);
   const own = (r: Row): boolean => r.actor_id === reader && !r.agent_id;
   const last = rows.findLast((r) => own(r) && !(r.type === 'asked' && r.data.type === 'asked' && r.data.id === q.id));
   const first = rows[0];
@@ -112,9 +138,9 @@ export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Questi
   const held = !!q.run && s.waiter?.run === q.run;
   const agent = held && q.agent ? ((await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked') : undefined;
   // One is named with its title and the rest are counted, so the line stays short on a phone.
-  const behind = await ctx.dbRead.query<{ key: string; title: string }>(`select distinct i.key, i.title, i.number from items i join item_links l on l.item_id = i.id and l.rel = 'waits-on' and l.target = $1 where i.class not in ('done', 'parked') order by i.number limit 20`, [s.id]);
-  const one = behind[0];
-  const waits = one ? ` ${one.key} (${one.title})${behind.length > 1 ? ` and ${behind.length - 1} more wait` : ' waits'} on it.` : '';
+  const after = await behind(ctx, s.id);
+  const one = after[0];
+  const waits = one ? ` ${one.key} (${one.title})${after.length > 1 ? ` and ${after.length - 1} more wait` : ' waits'} on it.` : '';
   return `${q.step ? 'Until you do it' : 'With no answer'}, ${agent ? `${agent} keeps waiting` : idle}, and ${s.key} stays in ${at}.${waits}`;
 }
 
@@ -130,10 +156,18 @@ const cardApi = (key: string, way: 'explain' | 'back'): string => `/api/v1/cards
 
 /** What a card shows of its Explain, read from the item's own events: the newest explanation of this card, or who was asked to write one and has not yet. */
 export async function explainedOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'claim'>, cardId: string): Promise<Explained | undefined> {
-  const [row] = await ctx.dbRead.query<{ type: string; text: string | null; by: string | null; to: string | null }>(
-    `select type, data ->> 'text' as text, data ->> 'by' as by, data ->> 'to' as to from item_events where item_id = $1 and type in ('explain-asked', 'explained') and data ->> 'asked' = $2 order by position desc limit 1`,
-    [item.id, cardId],
-  );
+  type Said = { item_id: string; card: string; type: string; text: string | null; by: string | null; to: string | null };
+  // Read with the request's other cards' in one statement, each card by its item's own walk (VAN-3123).
+  const read = async (pairs: readonly string[]): Promise<Map<string, Said>> => {
+    const split = pairs.map((x) => x.split('\n') as [string, string]);
+    const rows = await ctx.dbRead.query<Said>(
+      `select x.item_id, x.card, n.* from unnest($1::text[], $2::text[]) as x(item_id, card)
+         cross join lateral (select type, data ->> 'text' as text, data ->> 'by' as by, data ->> 'to' as to from item_events e where e.item_id = x.item_id and e.type in ('explain-asked', 'explained') and e.data ->> 'asked' = x.card order by e.position desc limit 1) n`,
+      [split.map((x) => x[0]), split.map((x) => x[1])],
+    );
+    return new Map(rows.map((r) => [`${r.item_id}\n${r.card}`, r]));
+  };
+  const row = await byId('card-explained', `${item.id}\n${cardId}`, ['item_events'], read);
   if (!row) return undefined;
   if (row.type === 'explained' && row.text) return { text: row.text, by: row.by === 'agent' ? 'agent' : 'sprout' };
   if (row.to === 'sprout') {

@@ -35,6 +35,7 @@ import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
+import { newestEvent } from '../tracking/newest-event.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
@@ -212,13 +213,13 @@ export interface LastNote {
 }
 
 export async function lastNoteOf(ctx: AppContext, f: Found): Promise<LastNote | null> {
-  const n = (await ctx.dbRead.query<{ at: Date; text: string }>("select at, data->>'text' as text from item_events where item_id = $1 and type = 'noted' order by position desc limit 1", [f.item.id]))[0];
+  const n = await newestEvent<{ at: Date; text: string | null }>(ctx.dbRead, 'note', f.item.id);
   return n?.text ? { text: n.text, at: new Date(n.at).toISOString() } : null;
 }
 
 /** The newest run record the item carries, and its proof links. */
 async function runOf(ctx: AppContext, f: Found): Promise<RunRecord | null> {
-  const r = (await ctx.dbRead.query<{ run: RunRecord }>("select data->'run' as run from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [f.item.id]))[0];
+  const r = await newestEvent<{ run: RunRecord | null }>(ctx.dbRead, 'ran', f.item.id);
   return r?.run ?? null;
 }
 

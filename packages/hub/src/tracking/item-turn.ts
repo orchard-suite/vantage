@@ -8,6 +8,7 @@ import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { maybe } from '../db/db.ts';
+import { byId } from '../load/loader.ts';
 import { clockOf } from '../day.ts';
 import { criteriaOf, type Criterion } from './criteria.ts';
 import type { KindDef } from './kinds.ts';
@@ -55,9 +56,11 @@ export async function claimOf(ctx: AppContext, item: ItemState): Promise<{ claim
 }
 
 
+/** An item's body, read with the request's other bodies in one statement (VAN-3123). */
 export async function bodyOf(ctx: AppContext, item: Pick<ItemState, 'bodyId'>): Promise<string> {
   if (!item.bodyId) return '';
-  return (await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [item.bodyId]))?.text ?? '';
+  const read = async (ids: readonly string[]) => new Map((await ctx.db.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [[...ids]])).map((b) => [b.id, b.text]));
+  return (await byId('item-body', item.bodyId, ['item_bodies'], read)) ?? '';
 }
 
 export async function criteriaCard(ctx: AppContext, item: ItemState, hasBody: boolean): Promise<{ criteria?: Criterion[] }> {

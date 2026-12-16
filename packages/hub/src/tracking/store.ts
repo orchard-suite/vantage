@@ -17,6 +17,7 @@ import { queueReleasedPass } from '../jobs/released-queue.ts';
 import { queueShowcasePass } from '../jobs/showcase-queue.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { byId } from '../load/loader.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Question, type Submitted } from './state.ts';
@@ -149,6 +150,11 @@ export async function stateById(db: Db, id: string, lock = false): Promise<ItemS
   if (!row) return undefined;
   const links = await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = $1 order by ord', [id]);
   return stateOf(row, links.map(linkOf));
+}
+
+/** One item's state, read with the request's other states in one pair of statements (VAN-3123). A read's state: a write reads its own inside its transaction. */
+export async function stateRead(db: Db, id: string): Promise<ItemState | undefined> {
+  return byId('item-state', id, ['item_rows', 'item_links'], async (ids) => new Map((await statesByIds(db, ids)).map((s) => [s.id, s])));
 }
 
 /** Many items' states in two reads, in the order of the ids asked; an id with no item is left out. */
