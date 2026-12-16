@@ -28,6 +28,7 @@ import { noticeUnfinished } from './notify-items.ts';
 import { moversOf } from './movers.ts';
 import { newsOf, type RunNews } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
+import { WAITS } from './facts.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { keyed } from '../models/event-keys.ts';
@@ -148,7 +149,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
 }
 
-/** A lost or exited run beats again: each claim its end let go of is its own again, unless another run took it. */
+/** A lost or exited run beats again: each claim its end let go of is its own again, unless another run took it, or the item still waits: the run is its waiter then, and its wake resumes it once the wait ends (ORC-1021). */
 async function takeBack(ctx: AppContext, p: Principal, run: string, back: string[], taken: { item: string; by: string }[]): Promise<void> {
   const actor = actorOf(p);
   const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
@@ -159,7 +160,7 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
         join items i on i.id = e.item_id
       where exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.data ->> 'run' = $2 and c.position < e.position)
         and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position and c.data ->> 'run' = $2)
-        and e.at > now() - interval '1 day'`,
+        and e.at > now() - interval '1 day' and not ${WAITS}`,
     [p.orgId, run, p.userId],
   );
   for (const r of lost) {

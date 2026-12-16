@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.5.2](https://github.com/orchard-suite/vantage/compare/v7.5.1...v7.5.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** plan each hub query once and reuse it ([10942f0](https://github.com/orchard-suite/vantage/commit/10942f0069864ae54941610b8cf28327a4dc9110))
+
+## [7.5.1](https://github.com/orchard-suite/vantage/compare/v7.5.0...v7.5.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a waiting goal never wakes its order ([5544b9b](https://github.com/orchard-suite/vantage/commit/5544b9be10c933ba5b483836c0694ee59efa3e4b))
+
 ## [7.5.0](https://github.com/orchard-suite/vantage/compare/v7.4.9...v7.5.0) (2026-12-16)
 
 ### Features
