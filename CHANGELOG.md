@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.11.2](https://github.com/orchard-suite/vantage/compare/v7.11.1...v7.11.2) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** a decision files one roadmap item ([82eb268](https://github.com/orchard-suite/vantage/commit/82eb268fca8c365d490a673479fd141b2e013bed))
+
 ## [7.11.1](https://github.com/orchard-suite/vantage/compare/v7.11.0...v7.11.1) (2026-12-16)
 
 ### Bug Fixes
