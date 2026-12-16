@@ -2569,6 +2569,11 @@ from its columns. An `x` that is a date reads over the dashboard's range:
 a `list` asks Orrery only for the rows inside it, a chart along time
 draws only those, and a `stat` with a date `x` adds up only those, so
 `{ show: stat, x: requested_at, total: count }` counts the range's rows.
+On a `list`, Orrery does the adding up: a number with a `total`, and a
+chart whose `x` is not a date, are worked out over every row the list
+matches, and a chart along a date reads every row inside the range, so
+no number is ever the count of only the rows a panel holds. Group a chart
+by a day column (`day`) to have Orrery add each day up too.
 Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
 suite's shared package; a `list` of one blueprint with no conditions,
 words, or range shows each column's chips under it. A panel the hub

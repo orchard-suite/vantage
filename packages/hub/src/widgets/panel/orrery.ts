@@ -13,6 +13,10 @@ import { catalogCall } from '../../catalog/ask.ts';
 import { personOf } from '../../standards/steward.ts';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import type { Frame, FrameColumn, Money } from './frame.ts';
+import { isChartKind } from '@vantage/render/chart';
+import { addedFrame, addUpOf } from './added.ts';
+import { ysOf } from './names.ts';
+import type { PanelView } from './spec.ts';
 
 /** How long a panel waits for Orrery: as long as Orrery's own page would take. */
 export const PANEL_WAIT_MS = 10_000;
@@ -31,6 +35,8 @@ const AnswerSchema = z
   })
   .loose();
 type Answer = z.infer<typeof AnswerSchema>;
+/** A query's rows as read, before any view: every row its sources match, up to Orrery's own bound. */
+const RowsSchema = z.object({ columns: z.array(z.object({ id: z.string(), title: z.string() }).loose()), rows: z.array(z.object({ values: z.array(z.unknown()) }).loose()) }).loose();
 const EntitySchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()) }).loose();
 const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional() }).loose();
 const BlueprintSchema = z.object({ id: z.string(), title: z.string(), fields: z.union([z.record(z.string(), FieldSchema), z.array(FieldSchema)]).optional() }).loose();
@@ -107,16 +113,43 @@ const LIST_TYPES = new Set(['string', 'number', 'integer', 'enum', 'boolean', 'd
 const LIST_COLUMNS = 7;
 const DATED = new Set(['datetime', 'date']);
 
-/** One or more blueprints, narrowed and sorted as in Orrery, as one query with a source each. */
-export async function listQuery(r: Reader, list: { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined; readonly over?: string | undefined }, limit = PANEL_ROWS, over?: { readonly field: string; readonly range: Range }) {
+/** A list as a panel asks for it: its blueprints, conditions, order, columns, words, and the date field it reads the range by. */
+type ListAsk = { readonly blueprints: readonly string[]; readonly where?: readonly Record<string, unknown>[] | undefined; readonly sort?: readonly { readonly field: string; readonly desc?: boolean | undefined }[] | undefined; readonly fields?: readonly string[] | undefined; readonly search?: string | undefined; readonly over?: string | undefined };
+
+/**
+ * One or more blueprints, narrowed and sorted as in Orrery, as one query with a source each. A view that adds rows up
+ * has Orrery add them over every row (`added.ts`) and answers the view that shapes what came back. A chart along a
+ * date reads every row inside the range, only the columns it draws: Orrery groups a date by its moment, never its day.
+ */
+export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, over?: { readonly field: string; readonly range: Range }, view?: PanelView) {
   const first = await blueprintOf(r, list.blueprints[0]!);
-  const columns = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
+  const shown = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
+  // What the view draws by is read too, whether or not the list shows it.
+  const drawn = view ? [view.x, view.split, ...ysOf(view)].filter((c): c is string => c !== undefined && c !== 'rows') : [];
+  const columns = [...new Set([...shown, ...drawn])];
+  const dated = (id: string): boolean => first.fields.some((f) => f.id === id && DATED.has(f.type));
   // A view along a date field reads only the rows inside the dashboard's range, and Orrery cuts them.
-  const dated = over && first.fields.some((f) => f.id === over.field && DATED.has(f.type)) ? [{ field: over.field, op: 'within', value: `${Math.max(1, Math.round(RANGE_MS[over.range] / 86_400_000))}d` }] : [];
-  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: [...(list.where ?? []), ...dated], ...(list.search ? { search: list.search } : {}) })), columns, ...(list.sort?.length ? { view: { sort: list.sort.map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) })) } } : {}) };
-  const got = await askQuery(r, spec, limit);
+  const range = over && dated(over.field) ? [{ field: over.field, op: 'within', value: `${Math.max(1, Math.round(RANGE_MS[over.range] / 86_400_000))}d` }] : [];
+  const add = view ? addUpOf(view, dated) : undefined;
+  const along = view && !add && isChartKind(view.show) && view.x !== undefined && dated(view.x);
+  const sort = (list.sort ?? []).map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) }));
+  const shape = { ...(sort.length ? { sort } : {}), ...(add?.group.length ? { group: add.group } : {}), ...(add && Object.keys(add.totals).length ? { totals: add.totals } : {}) };
+  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: [...(list.where ?? []), ...range], ...(list.search ? { search: list.search } : {}) })), columns, ...(Object.keys(shape).length ? { view: shape } : {}) };
   const href = list.blueprints.length === 1 ? r.page(`/entities/${encodeURIComponent(list.blueprints[0]!)}`) : undefined;
-  return { ...got, title: list.blueprints.length === 1 ? first.title : `${first.title} and ${list.blueprints.length - 1} more`, ...(href ? { href } : {}) };
+  const title = list.blueprints.length === 1 ? first.title : `${first.title} and ${list.blueprints.length - 1} more`;
+  if (add && view) {
+    // Orrery adds every row up, so the answer needs none of them.
+    const answer = await r.call('POST', '/v1/query?shaped=true&limit=1', spec);
+    return { ...addedFrame(answer, add, view), title, ...(href ? { href } : {}) };
+  }
+  if (along) {
+    // Every row, as read and unshaped, of only the columns the chart draws.
+    const raw = RowsSchema.parse(await r.call('POST', '/v1/query', { ...spec, columns: drawn }));
+    const frame: Frame = { columns: raw.columns.map((c) => ({ id: c.id, title: c.title })), rows: raw.rows.map((row, i) => ({ key: `${i}`, values: row.values })), kept: raw.rows.length };
+    return { frame, title, ...(href ? { href } : {}) };
+  }
+  const got = await askQuery(r, spec, limit);
+  return { ...got, title, ...(href ? { href } : {}) };
 }
 
 /** How each column of one blueprint's list shares out, for the chips under Orrery's grid. */
