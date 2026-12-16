@@ -4,6 +4,7 @@
  * and queue an overlay for every document of its workspace bound to it.
  * The ingest job, fed by the push endpoint, ends here.
  */
+import { keepChecks } from '../tracking/checks.ts';
 import { applyMapping, emptyObserved, mergeObserved, type Batch, type ObservedModel } from '@vantage/connectors';
 import { movedBy, redraws } from './redraw.ts';
 import type { AppContext } from '../context.ts';
@@ -84,6 +85,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     if (loose.length) warnings.push(`the binding's deployments.tiers maps no tier for ${loose.slice(0, 10).join(', ')}${loose.length > 10 ? ` and ${loose.length - 10} more` : ''}, so no delivery path reads those deployments`);
     const queued = await readNewDeployments(ctx, source.org_id, fresh);
     log.info('ingest.deployments.kept', { deployments: input.batch.deployments.length, repositories: fresh.length, readersQueued: queued });
+  }
+  if (input.batch.checks?.length) {
+    // A named check's answers are evidence on their items (VAN-3063): each kept as an event, and each item worked out again.
+    const checked = await keepChecks(ctx, source, input.batch.checks);
+    warnings.push(...checked.warnings);
+    log.info('ingest.checks.kept', { answers: input.batch.checks.length, kept: checked.kept, moved: checked.moved.length });
   }
   if (input.batch.time) {
     // A time system's whole periods replace what the source held for them (VAN-3097).

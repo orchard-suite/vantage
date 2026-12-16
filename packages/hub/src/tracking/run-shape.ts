@@ -87,3 +87,15 @@ export const needsSomeone = (live: LiveRun | null): boolean => !!live && live.ou
 export const NEXT_ROUND = 'next';
 /** Whether a run works the item now: started, and not ended. */
 export const working = (live: LiveRun | null): live is LiveRun => !!live && live.outcome === null;
+
+/** A run's event as the item's log keeps it. */
+export type RunEvent = ({ readonly type: 'run-started' } & RunStart) | ({ readonly type: 'run-stepped' } & RunStep) | ({ readonly type: 'run-ended' } & RunEnd) | { readonly type: 'run-acted'; readonly run: string; readonly act: RunAct };
+
+/** The live run after one of its events; an event for a run that is not the live one changes nothing. */
+export function liveAfter(live: LiveRun | null, d: RunEvent, at: string): LiveRun | null {
+  if (d.type === 'run-started') return { run: d.run, runtime: d.runtime, agent: d.agent ?? null, stage: d.stage ?? null, lane: d.lane ?? null, round: d.round, trigger: d.trigger, startedAt: at, step: null, status: null, steps: 0, outcome: null, retry: null, endedAt: null, acted: null };
+  if (live?.run !== d.run) return live;
+  if (d.type === 'run-stepped') return { ...live, step: d.step, status: d.status, steps: live.steps + 1 };
+  if (d.type === 'run-ended') return { ...live, outcome: d.outcome, retry: d.retry ?? null, endedAt: at };
+  return { ...live, acted: d.act };
+}

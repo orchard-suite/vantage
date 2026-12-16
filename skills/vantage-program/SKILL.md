@@ -20,8 +20,8 @@ answers.
    your person.
 2. **Never, under any policy:** approve, accept or decline a proposal
    (your own or anyone's), publish a status edition, grant an exception,
-   accept a decision, settle a conflict, or make a move that says
-   `people: true`. Those are
+   accept a decision, settle a conflict, or make a move whose `who`
+   says `people`. Those are
    the owner's. Bring them to the owner instead.
 
 ## The loop

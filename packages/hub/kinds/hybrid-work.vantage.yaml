@@ -1,0 +1,58 @@
+vantage: 1
+title: Hybrid work
+description: The base work kind the hub ships for a program where agents and people share the work (VAN-3063, VAN-3064). Agents and people both pull work and build it. A review passes it to shipping, by proof, a second agent, or a person, as the space sets its check. Shipping lands it in test; a person in test passes it or sends it back, or a named check the kind declares passes it, and production makes it done. A person may say it is done where no machine can, graded attested. Each move names who makes it, people, agents, proof, or a mix, and a kind built on it changes who and adds checks. A workspace builds on it with a kind block of its own (prefix, name, base hybrid-work). Its lifecycle is binding, so a kind built on it keeps the classes, the gates, and the proof moves.
+kind:
+  prefix: HWORK
+  name: Hybrid work
+  base: work-item
+  labels:
+    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
+  stale_days: 14
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How hybrid work moves
+    question: Who moves shared work from an idea to production, people or agents, and what proves each step?
+    direction: right
+    binding: true
+    states:
+      - { id: triage, text: Triage, class: not-started, description: 'Filed, not yet vetted. Its owner, a person, accepts it, declines it, or marks it a duplicate' }
+      - { id: ready, text: Ready, class: not-started, description: 'Accepted and ready to build. A person or an agent picks it up' }
+      - { id: building, text: Building, class: in-progress, description: 'Built by its holder, a person or an agent. The owner stays accountable' }
+      - { id: review, text: In review, class: in-progress, description: "The check: proof, a second agent, or a person who did not work it passes it, as the space sets its check step" }
+      - { id: shipping, text: Shipping, class: in-progress, description: 'Passed review, landing and deploying to test. Only proof moves it on' }
+      - id: testing
+        text: In test
+        class: in-progress
+        description: A deployment to test carries every commit. A person tests it and passes it or sends it back; a named check the kind declares may pass it instead
+        evidence:
+          - { deployment: test }
+      - { id: accepted, text: Accepted, class: in-progress, description: 'Passed in test, by a person or a check. Production makes it done' }
+      - id: done
+        text: Done
+        class: done
+        description: Live in production, with its proof; or a person said it is done where no machine can, graded attested
+        evidence:
+          - { deployment: production }
+          - { release: '**', undeployed: true }
+      - { id: declined, text: Declined, class: parked }
+      - { id: duplicate, text: Duplicate, class: parked }
+    moves:
+      - { from: triage, to: ready, label: accept, who: [owner, people] }
+      - { from: triage, to: declined, label: decline, who: [owner, people], needs: [note] }
+      - { from: triage, to: duplicate, label: duplicate, who: [owner], needs: ['link:duplicates'] }
+      - { from: ready, to: building, label: start, who: [author] }
+      - { from: ready, to: declined, label: decline, who: [owner, people], needs: [note] }
+      - { from: building, to: ready, label: work stops, who: [proof] }
+      - { from: building, to: review, label: ask for review, who: [holder], needs: [note] }
+      - { from: review, to: shipping, label: pass, who: [author, owner], step: check, needs: [note] }
+      - { from: review, to: building, label: send back, who: [author, owner], needs: [note] }
+      - { from: shipping, to: testing, label: deployed to test, who: [proof] }
+      - { from: testing, to: accepted, label: pass in test, who: [author, people], needs: [note] }
+      - { from: testing, to: building, label: fail in test, who: [author, people], needs: [note] }
+      - { from: accepted, to: done, label: live, who: [proof] }
+      - { from: accepted, to: done, label: done by hand, who: [owner, people], needs: [note] }
+      - { from: done, to: building, label: reopen, who: [author, owner, people], needs: [note] }
+      - { from: declined, to: triage, label: restore, who: [owner], needs: [note] }
+      - { from: duplicate, to: triage, label: restore, who: [owner], needs: [note] }

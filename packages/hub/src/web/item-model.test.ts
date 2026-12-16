@@ -264,7 +264,7 @@ describe("the band says what the reader's move decides", () => {
     { id: 'building', text: 'Building', class: 'in-progress' },
     { id: 'declined', text: 'Declined', class: 'parked' },
   ] as const;
-  const move = (to: string, label: string): MoveOption => ({ to, toText: to, label, needs: [], approval: true, people: false, independent: false });
+  const move = (to: string, label: string): MoveOption => ({ to, toText: to, label, needs: [], approval: true, people: false, agents: false, independent: false });
   const at = (state: string, moves: readonly MoveOption[]): ItemModel => itemModel(WS, base(card({ state }), { lifecycle: { states: AGENTIC, at: state }, moves }));
 
   test('out of the first state it asks whether to do it at all, and out of shaping whether the plan is ready', () => {

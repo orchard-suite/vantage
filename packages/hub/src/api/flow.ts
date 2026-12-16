@@ -7,7 +7,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { EvidenceEntrySchema, parseDocumentText, STATE_CLASSES } from '@vantage/model';
+import { CheckNameSchema, EvidenceEntrySchema, parseDocumentText, STATE_CLASSES } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -37,8 +37,8 @@ const FlowBody = z.object({ stages: z.array(StageBody).min(1).max(12) });
 /** Any lifecycle, as its states and moves (lifecycle-edit.ts), in place of a delivery path's stages. */
 const LifecycleBody = z.object({
   lifecycle: z.object({
-    states: z.array(z.object({ id: z.string().max(60), text: z.string().max(80), class: z.enum(STATE_CLASSES), description: z.string().max(300).optional() })).min(1).max(40),
-    moves: z.array(z.object({ from: z.string().max(60), to: z.string().max(60), label: z.string().max(80), who: z.array(z.string().min(1).max(40)).max(10), approval: z.boolean(), note: z.boolean() })).max(200),
+    states: z.array(z.object({ id: z.string().max(60), text: z.string().max(80), class: z.enum(STATE_CLASSES), description: z.string().max(300).optional(), checks: z.array(CheckNameSchema).max(10).default([]) })).min(1).max(40),
+    moves: z.array(z.object({ from: z.string().max(60), to: z.string().max(60), label: z.string().max(80), who: z.array(z.string().min(1).max(40)).max(10), by: z.enum(['people', 'agents', 'both']).default('both'), approval: z.boolean(), note: z.boolean() })).max(200),
   }),
 });
 const PreviewBody = z.union([FlowBody, LifecycleBody]);

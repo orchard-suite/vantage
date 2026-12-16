@@ -7,7 +7,8 @@
 import { JSONPath } from 'jsonpath-plus';
 import { z } from 'zod';
 import type { Batch, BatchEntity, BatchRelation, FactValue } from '../../batch.ts';
-import { RELATION_KINDS } from '../../batch.ts';
+import { CheckCallSchema, RELATION_KINDS } from '../../batch.ts';
+import { callCheck } from './checks.ts';
 import { fetchJson, type Connector, type ConnectorContext, type FetchInit } from '../../connector.ts';
 import { getPath, placeholders, render, renderStrict } from '../../template.ts';
 
@@ -47,8 +48,9 @@ export const HttpConfigSchema = z
     jsonPath: z.string().optional().describe('JSONPath selecting the items from the response; default the response itself'),
     graphql: z.object({ query: z.string().min(1), variables: z.record(z.string(), z.unknown()).optional(), path: z.string().default('$.data') }).strict().optional(),
     paging: z.object({ next: z.string().min(1).describe('JSONPath to the next page URL in the response'), maxPages: z.number().int().min(1).default(100) }).strict().optional(),
-    entity: HttpEntityMappingSchema,
+    entity: HttpEntityMappingSchema.optional().describe('How each item becomes an entity; a connector that only answers checks names none'),
     relations: z.array(HttpRelationMappingSchema).default([]),
+    checks: z.array(CheckCallSchema).max(500).optional().describe('Leave it out: the hub adds the named checks due for this run (VAN-3063)'),
   })
   .strict();
 
@@ -94,7 +96,7 @@ export interface HttpConversion {
   readonly skipped: number;
 }
 
-export function convertItems(items: readonly unknown[], config: HttpConfig, warn: (message: string, fields: Record<string, unknown>) => void): HttpConversion {
+export function convertItems(items: readonly unknown[], config: HttpConfig & { readonly entity: NonNullable<HttpConfig['entity']> }, warn: (message: string, fields: Record<string, unknown>) => void): HttpConversion {
   const entities: BatchEntity[] = [];
   const relations: BatchRelation[] = [];
   let skipped = 0;
@@ -146,9 +148,18 @@ export function convertItems(items: readonly unknown[], config: HttpConfig, warn
 export const httpConnector: Connector<HttpConfig> = {
   id: 'http',
   configSchema: HttpConfigSchema,
+  withChecks: (config, calls) => ({ ...config, checks: [...calls] }),
   async *discover(ctx: ConnectorContext<HttpConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
     const headers = await resolveHeaders(config.headers, ctx.secrets);
+    if (config.checks?.length) {
+      const checks = [];
+      for (const c of config.checks) checks.push(await callCheck(ctx, config.url, headers, c));
+      log.info('http checks', { calls: checks.length, passed: checks.filter((c) => c.pass).length });
+      yield { source: 'http', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], checks };
+    }
+    const entity = config.entity;
+    if (!entity) return;
     const graphql = config.graphql;
     const body = graphql ? { query: graphql.query, ...(graphql.variables !== undefined ? { variables: graphql.variables } : {}) } : config.body;
     const method = config.method ?? (body !== undefined ? 'POST' : 'GET');
@@ -166,7 +177,7 @@ export const httpConnector: Connector<HttpConfig> = {
       const json: unknown = await fetchJson(ctx, url, init);
       page++;
       const items = select(json, path);
-      const out = convertItems(items, config, (m, f) => log.warn(m, { url, ...f }));
+      const out = convertItems(items, { ...config, entity }, (m, f) => log.warn(m, { url, ...f }));
       log.debug('http page', { url, page, items: items.length, entities: out.entities.length, relations: out.relations.length, skipped: out.skipped });
       yield { source: 'http', observed: ctx.now().toISOString(), partial: true, entities: out.entities, relations: out.relations };
       const next = config.paging ? select(json, config.paging.next)[0] : undefined;

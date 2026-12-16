@@ -9,7 +9,7 @@
 import { byId, once } from '../load/loader.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, MOVE_ACTORS, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -60,6 +60,8 @@ export interface KindDef {
   readonly stepRules?: Readonly<Record<string, string>>;
   /** The agent template Start runs an item of this kind on when its person picks none: the program's default (ORC-0077 point 10). */
   readonly template?: string;
+  /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
+  readonly checks?: Readonly<Record<string, KindCheck>>;
 }
 
 /** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
@@ -110,7 +112,25 @@ export function shippedKindText(base: BaseKind): string {
 
 function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[]; binding: boolean; free: boolean } | undefined {
   const v = doc.views.find((x) => x.id === viewId);
-  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves.filter((m) => !m.free), binding: !!v.binding, free: !!v.free } : undefined;
+  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves.filter((m) => !m.free).map(layActors), binding: !!v.binding, free: !!v.free } : undefined;
+}
+
+const isActor = (w: string): boolean => (MOVE_ACTORS as readonly string[]).includes(w);
+
+/**
+ * A move with the people and agents its who names laid into the marks the
+ * gate reads (VAN-3063): people alone is `people: true`, agents alone is
+ * `agents: true`, and who keeps only proof and the roles that narrow it,
+ * author when it names none.
+ */
+export function layActors(m: LifecycleMove): LifecycleMove {
+  const who = m.who ?? [];
+  if (!who.some(isActor)) return m;
+  const people = who.includes('people');
+  const agents = who.includes('agents');
+  const kept = who.filter((w) => !isActor(w));
+  const roles = kept.some((w) => w !== 'proof') ? kept : [...kept, 'author'];
+  return { ...m, who: roles, ...(people && !agents ? { people: true } : {}), ...(agents && !people ? { agents: true as const } : {}) };
 }
 
 /**
@@ -192,6 +212,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const startLimit = k.start_limit ?? base?.startLimit;
   const nowLimit = k.now_limit ?? base?.nowLimit;
   const template = k.template ?? base?.template;
+  const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
   // A kind may turn a step up from its base's level, never down (VAN-3135).
@@ -224,6 +245,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
     ...(template ? { template } : {}),
+    ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
@@ -249,14 +271,14 @@ function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document[
 }
 
 /** What a move keeps from its gate: an approval, people only, an independent review, and proof. */
-const GATES = ['approval', 'people', 'independent', 'proof', 'plan', 'check'] as const;
+const GATES = ['approval', 'people', 'agents', 'independent', 'proof', 'plan', 'check'] as const;
 type Gate = (typeof GATES)[number];
 
 function gatesOf(m: LifecycleMove): Gate[] {
   return GATES.filter((g) => (g === 'proof' ? (m.who ?? []).includes('proof') : g === 'plan' || g === 'check' ? m.step === g : !!m[g]));
 }
 
-const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'people: true', independent: 'independent: true', proof: 'who: [proof]', plan: 'step: plan', check: 'step: check' };
+const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'who: [people]', agents: 'who: [agents]', independent: 'independent: true', proof: 'who: [proof]', plan: 'step: plan', check: 'step: check' };
 
 /**
  * Whether a kind keeps the binding lifecycle it builds on (VAN-3071). It
@@ -341,6 +363,7 @@ function checkKind(def: KindDef): void {
   }
   if (labels.size !== def.labels.length) throw badRequest(`kind ${def.name} names a label twice`);
   for (const m of def.moves) {
+    if (m.people && m.agents) throw badRequest(`the move from ${m.from} to ${m.to} is for people only and for agents only; name who: [people], who: [agents], or both for either`);
     for (const w of m.who ?? []) {
       if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.name} does not declare; declare it under kind.roles, or use author, holder, or asker`);
     }
@@ -358,6 +381,7 @@ function checkKind(def: KindDef): void {
   // A stage is reached only by the hub, on its evidence (VAN-3059): a state that names evidence needs a proof move into it.
   for (const st of def.states) {
     if (st.evidence?.length && !def.moves.some((m) => m.to === st.id && (m.who ?? []).includes('proof'))) throw badRequest(`state ${st.id} names evidence, and no proof move enters it; draw a move to ${st.id} with who: [proof], or take its evidence off`);
+    for (const e of st.evidence ?? []) if (e.check && !def.checks?.[e.check]) throw badRequest(`state ${st.id} names check ${e.check}, which kind ${def.name} does not declare; declare it under kind.checks (guide#checks), or take it off`);
     if (st.evidence?.length && def.moves.some((m) => m.to === st.id && m.approval)) throw badRequest(`state ${st.id} names evidence and an approval enters it; a stage is reached on evidence, a gate by a person, so draw the gate as a state of its own`);
   }
   for (const [role, who] of Object.entries(def.roles)) {

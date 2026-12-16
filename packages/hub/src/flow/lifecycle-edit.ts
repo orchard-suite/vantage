@@ -8,21 +8,28 @@
  * an edit never drops a rule it cannot see. The save refuses a change
  * that strands items or breaks setup, as every flow save does (impact.ts).
  */
-import type { LifecycleMove, LifecycleState, StateClass } from '@vantage/model';
+import type { EvidenceEntry, LifecycleMove, LifecycleState, StateClass } from '@vantage/model';
 
 export interface StateEdit {
   readonly id: string;
   readonly text: string;
   readonly class: StateClass;
   readonly description?: string | undefined;
+  /** The named checks whose pass puts an item here (VAN-3063), among any other evidence it names. */
+  readonly checks: readonly string[];
 }
+
+/** Who makes a move (VAN-3063): people only, agents only, or both. */
+export type MoveBy = 'people' | 'agents' | 'both';
 
 export interface MoveEdit {
   readonly from: string;
   readonly to: string;
   readonly label: string;
-  /** Who makes it: author, owner, holder, asker, proof, job, or a role the kind names. */
+  /** The roles that may make it, and proof: author, owner, holder, asker, proof, job, or a role the kind names. */
   readonly who: readonly string[];
+  /** Whether people, agents, or both make it, within those roles. */
+  readonly by: MoveBy;
   readonly approval: boolean;
   /** It needs a note. */
   readonly note: boolean;
@@ -36,9 +43,17 @@ export interface LifecycleEdit {
 /** A kind's lifecycle as the editor holds it; a move a free lifecycle gives on its own is not the kind's to edit. */
 export function editOf(states: readonly LifecycleState[], moves: readonly LifecycleMove[]): LifecycleEdit {
   return {
-    states: states.map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.description ? { description: s.description } : {}) })),
-    moves: moves.filter((m) => !m.free).map((m) => ({ from: m.from, to: m.to, label: m.label ?? `${m.from} to ${m.to}`, who: [...(m.who ?? ['author'])], approval: !!m.approval, note: (m.needs ?? []).includes('note') })),
+    states: states.map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.description ? { description: s.description } : {}), checks: (s.evidence ?? []).flatMap((e) => (e.check ? [e.check] : [])) })),
+    moves: moves.filter((m) => !m.free).map((m) => ({ from: m.from, to: m.to, label: m.label ?? `${m.from} to ${m.to}`, who: (m.who ?? ['author']).filter((w) => w !== 'people' && w !== 'agents'), by: byOf(m), approval: !!m.approval, note: (m.needs ?? []).includes('note') })),
   };
+}
+
+/** Who makes a move as the hub reads it: its who, or the marks the hub laid from it. */
+function byOf(m: LifecycleMove): MoveBy {
+  const who = m.who ?? [];
+  const people = m.people === true || (who.includes('people') && !who.includes('agents'));
+  const agents = !!m.agents || (who.includes('agents') && !who.includes('people'));
+  return people ? 'people' : agents ? 'agents' : 'both';
 }
 
 const ID = /^[a-z][a-z0-9-]*$/;
@@ -84,16 +99,20 @@ export function stateId(text: string, taken: ReadonlySet<string>): string {
 /** The states and moves an edit writes, each keeping what the kind had that the form does not show. */
 export function lifecycleFrom(e: LifecycleEdit, before: { readonly states: readonly LifecycleState[]; readonly moves: readonly LifecycleMove[] }): { states: LifecycleState[]; moves: LifecycleMove[] } {
   const states = e.states.map((s): LifecycleState => {
-    const { description: _, ...was } = before.states.find((x) => x.id === s.id) ?? ({ id: s.id } as LifecycleState);
+    const { description: _, evidence: kept, ...was } = before.states.find((x) => x.id === s.id) ?? ({ id: s.id } as LifecycleState);
     const desc = s.description?.trim();
-    return { ...was, id: s.id, text: s.text.trim(), class: s.class, ...(desc ? { description: desc } : {}) };
+    const evidence: EvidenceEntry[] = [...(kept ?? []).filter((e) => !e.check), ...[...new Set(s.checks)].map((check) => ({ check }))];
+    return { ...was, id: s.id, text: s.text.trim(), class: s.class, ...(desc ? { description: desc } : {}), ...(evidence.length ? { evidence } : {}) };
   });
   const moves = e.moves.map((m): LifecycleMove => {
     const label = m.label.trim();
     const was = before.moves.find((x) => !x.free && x.from === m.from && x.to === m.to && (x.label ?? '') === label);
-    const { approval: _a, needs: oldNeeds, who: _w, ...rest } = was ?? ({ from: m.from, to: m.to } as LifecycleMove);
+    const { approval: _a, needs: oldNeeds, who: _w, people: oldPeople, agents: _g, ...rest } = was ?? ({ from: m.from, to: m.to } as LifecycleMove);
     const needs = [...new Set([...(oldNeeds ?? []).filter((n) => n !== 'note'), ...(m.note ? ['note'] : [])])];
-    return { ...rest, from: m.from, to: m.to, ...(label ? { label } : {}), who: [...m.who], ...(m.approval ? { approval: true } : {}), ...(needs.length ? { needs } : {}) };
+    // People or agents alone is written in who (VAN-3063); a move for people where a label says so keeps that.
+    const who = [...m.who.filter((w) => w !== 'people' && w !== 'agents'), ...(m.by === 'both' ? [] : [m.by])];
+    const label2 = typeof oldPeople === 'object' && m.by === 'both' ? { people: oldPeople } : {};
+    return { ...rest, from: m.from, to: m.to, ...(label ? { label } : {}), who, ...label2, ...(m.approval ? { approval: true } : {}), ...(needs.length ? { needs } : {}) };
   });
   return { states, moves };
 }

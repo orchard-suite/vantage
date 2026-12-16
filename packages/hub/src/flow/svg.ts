@@ -64,7 +64,7 @@ export function gateText(m: LifecycleMove, roles: Readonly<Record<string, readon
  * draws with no change here.
  */
 export function chipsFor(state: LifecycleState, into: readonly LifecycleMove[], roles: Readonly<Record<string, readonly string[]>> = {}, workspaceSelf = true): Chip[] {
-  if (state.evidence?.length) return state.evidence.map((e) => { const { kind, value } = evidenceOf(e); return { kind, text: `${kind === 'deployment' ? 'deployed to' : kind} ${value}${e.undeployed ? ' (for code that never deploys)' : ''}` }; });
+  if (state.evidence?.length) return state.evidence.map((e) => { const { kind, value } = evidenceOf(e); return { kind, text: `${kind === 'deployment' ? 'deployed to' : kind === 'check' ? 'check passes:' : kind} ${value}${e.undeployed ? ' (for code that never deploys)' : ''}` }; });
   const out: Chip[] = [];
   for (const m of into) {
     if (m.approval) {

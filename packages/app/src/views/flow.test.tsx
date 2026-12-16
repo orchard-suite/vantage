@@ -29,7 +29,7 @@ const VIEW: ViewOf<'flow'> = {
   self: 'Here, nobody approves their own work unless a check allows it.',
   picture: '<svg class="fl-rail"><text>first</text></svg>',
   rules: [{ html: '<b>Shipped</b> when deployed to production.' }],
-  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, tiers: ['production', 'test'], intro: 'Change what moves an item into each step.', lifecycle: { states: [{ id: 'open', text: 'Open', class: 'not-started' }, { id: 'done', text: 'Done', class: 'done' }], moves: [{ from: 'open', to: 'done', label: 'finish', who: ['author'], approval: false, note: false }] }, roles: [] },
+  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, tiers: ['production', 'test'], intro: 'Change what moves an item into each step.', lifecycle: { states: [{ id: 'open', text: 'Open', class: 'not-started', checks: [] }, { id: 'done', text: 'Done', class: 'done', checks: [] }], moves: [{ from: 'open', to: 'done', label: 'finish', who: ['author'], by: 'both', approval: false, note: false }] }, roles: [], checks: [] },
 };
 
 const wait = (ms: number): Promise<void> => act(() => new Promise<void>((r) => setTimeout(r, ms)));

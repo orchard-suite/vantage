@@ -109,6 +109,37 @@ export const BranchCarrySchema = z.object({ name: z.string().min(1).max(200), at
 export const DeployCarrySchema = z.object({ environment: z.string().min(1).max(100), at: z.string().datetime({ offset: true }), revision: z.string().regex(/^[0-9a-f]{7,64}$/) }).strict();
 
 /** One deployment a catalog recorded (VAN-3059): the commit an environment ran, from which repository, and when it finished. */
+/**
+ * A named check the hub asks a run to call (VAN-3063): for an item, by its
+ * key, the path under the connector's own URL, what to send, the value to
+ * read from the answer, and the values that pass it.
+ */
+export const CheckCallSchema = z
+  .object({
+    item: z.string().min(1).max(64),
+    check: z.string().min(1).max(40),
+    path: z.string().max(500).optional().describe('Added to the connector\'s URL; absent, the URL itself'),
+    method: z.enum(['GET', 'POST']),
+    body: z.record(z.string(), z.string()).optional(),
+    read: z.string().min(1).max(200).describe('JSONPath to the value read'),
+    pass: z.array(z.union([z.string(), z.number(), z.boolean()])).min(1).max(20),
+    timeout: z.number().int().min(1).max(60).describe('Seconds the call may take'),
+  })
+  .strict();
+export type CheckCall = z.output<typeof CheckCallSchema>;
+
+/** A check's answer as a run reports it: passed or failed, the value it read, and why the call gave none. */
+export const CheckAnswerSchema = z
+  .object({
+    item: z.string().min(1).max(64),
+    check: z.string().min(1).max(40),
+    pass: z.boolean(),
+    read: z.string().max(200).optional(),
+    error: z.string().max(500).optional(),
+  })
+  .strict();
+export type CheckAnswer = z.output<typeof CheckAnswerSchema>;
+
 export const DeploymentSchema = z
   .object({
     id: z.string().min(1).max(300).describe("Stable within the source: the catalog entity's id"),
@@ -208,6 +239,7 @@ export const BatchSchema = z
     items: z.array(BatchItemSchema).optional().describe('Open items that point at entities by key or by fact, for sources that track work rather than things'),
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
+    checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
@@ -272,7 +304,9 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const changes = new Map<string, Changes>();
   const deployments = new Map<string, Deployment>();
   const tickets = new Map<string, Ticket>();
+  const checks: CheckAnswer[] = [];
   for (const b of batches) {
+    checks.push(...(b.checks ?? []));
     for (const t of b.tickets ?? []) tickets.set(t.key, t);
     for (const d of b.deployments ?? []) deployments.set(d.id, d);
     for (const c of b.changes ?? []) changes.set(c.repository, c);
@@ -286,7 +320,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   // The newest setup a slice carried is the run's.
   const setup = batches.findLast((b) => b.setup)?.setup;
   const said = { ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
-  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}) };
+  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}) };
 }
 
 /** The most bytes a runner sends in one push; the hub refuses a body over 20 MB, and this leaves it room. */

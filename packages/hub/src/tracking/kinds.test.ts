@@ -66,3 +66,24 @@ views:
     expect(parseDocumentText(flow('{ deployment: production, branch: main }', '{ from: building, to: shipped, who: [proof] }')).document).toBeUndefined();
   });
 });
+
+describe('the hybrid base: each move names people, agents, proof, or a mix (VAN-3063)', () => {
+  test('a kind on it keeps the base moves, the people-only moves, and the proof stages', () => {
+    const k = kind(`  prefix: HW\n  name: Shop work\n  base: hybrid-work\n`);
+    expect(k.drawnIn).toEqual({ view: 'lifecycle', shipped: 'hybrid-work' });
+    const by = (from: string, to: string) => k.moves.filter((m) => m.from === from && m.to === to);
+    expect(by('triage', 'ready')[0]).toMatchObject({ who: ['owner'], people: true });
+    expect(by('shipping', 'testing')[0]?.who).toEqual(['proof']);
+    expect(by('accepted', 'done').map((m) => m.who)).toEqual([['proof'], ['owner']]);
+    expect(by('accepted', 'done')[1]?.people).toBe(true);
+    expect(k.states.find((s) => s.id === 'testing')?.evidence).toEqual([{ deployment: 'test' }]);
+  });
+
+  test('a move a kind marks for agents only is laid out as such', () => {
+    const k = kindOf(parseDocumentText(`title: Bots\nkind:\n  prefix: BW\n  name: Bot work\n  lifecycle: flow\nviews:\n  - id: flow\n    kind: lifecycle\n    title: Flow\n    states:\n      - { id: open, text: Open, class: not-started }\n      - { id: done, text: Done, class: done }\n    moves:\n      - { from: open, to: done, label: finish, who: [agents] }\n      - { from: done, to: open, label: reopen, who: [holder, agents, people] }\n`).document!)!;
+    expect(k.moves[0]).toMatchObject({ who: ['author'], agents: true });
+    expect(k.moves[1]?.who).toEqual(['holder']);
+    expect(k.moves[1]?.agents).toBeUndefined();
+    expect(k.moves[1]?.people).toBeUndefined();
+  });
+});

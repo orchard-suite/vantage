@@ -41,7 +41,7 @@ export const PROPOSAL_LIST = 'Proposals';
 export const AGENTIC_LIST = 'Agentic work';
 
 /** Whether a kind is on a shipped base: it builds on it, or follows its lifecycle through another kind. */
-const onBase = (def: KindRow['definition'], base: 'agentic-work' | 'people-work'): boolean => def.base === base || def.drawnIn.shipped === base;
+const onBase = (def: KindRow['definition'], base: 'agentic-work' | 'people-work' | 'hybrid-work'): boolean => def.base === base || def.drawnIn.shipped === base;
 const baseSql = (base: string): string => `(k.definition->>'base' = '${base}' or k.definition->'drawnIn'->>'shipped' = '${base}')`;
 
 /** The connectors that read a repository, so a space that has one gets the agentic list. */
@@ -57,8 +57,8 @@ const repositorySql = (n: number): string => `exists (select 1 from sources s wh
  */
 const SPACE_LISTS = [
   { title: TASK_LIST, slug: 'tasks', base: 'task', repository: false, held: (def: KindRow['definition']) => rootOf(def) === 'task', sql: "k.root = 'task'" },
-  // A space made before VAN-3154 whose Work list holds items keeps it on the agentic base, and that serves as its work list too.
-  { title: WORK_LIST, slug: 'work', base: 'people-work', repository: false, held: (def: KindRow['definition']) => onBase(def, 'people-work') || onBase(def, 'agentic-work'), sql: `(${baseSql('people-work')} or ${baseSql('agentic-work')})` },
+  // A space made before VAN-3154 whose Work list holds items keeps it on the agentic base, and that serves as its work list too; so does a kind on the hybrid base (VAN-3063).
+  { title: WORK_LIST, slug: 'work', base: 'people-work', repository: false, held: (def: KindRow['definition']) => onBase(def, 'people-work') || onBase(def, 'agentic-work') || onBase(def, 'hybrid-work'), sql: `(${baseSql('people-work')} or ${baseSql('agentic-work')} or ${baseSql('hybrid-work')})` },
   { title: AGENTIC_LIST, slug: 'agentic-work', base: 'agentic-work', repository: true, held: (def: KindRow['definition']) => onBase(def, 'agentic-work'), sql: baseSql('agentic-work') },
 ] as const;
 

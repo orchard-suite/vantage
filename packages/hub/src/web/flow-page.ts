@@ -93,7 +93,7 @@ export function stageSentences(states: readonly LifecycleState[], moves: readonl
       out.push(`<b>${escapeHtml(s.text)}</b> when ${who(g.who)} approves it; the person who submitted it ${g.self === 'never their own' ? 'never approves it' : 'may approve it'}.`);
     } else {
       const chips = chipsFor(s, into).map((c) => c.text);
-      out.push(`<b>${escapeHtml(s.text)}</b> when ${escapeHtml(join(chips) || 'someone moves it')}${s.evidence?.length ? ' carries every commit that names it' : ''}.`);
+      out.push(`<b>${escapeHtml(s.text)}</b> when ${escapeHtml(join(chips) || 'someone moves it')}${s.evidence?.some((e) => !e.check) ? ' carries every commit that names it' : ''}.`);
     }
     for (const back of moves.filter((m) => m.from === s.id && path.findIndex((x) => x.id === m.to) < i && m.approval)) out.push(`From <b>${escapeHtml(s.text)}</b>, ${escapeHtml((back.who ?? []).join(' or '))} may send it back to <b>${escapeHtml(path.find((x) => x.id === back.to)?.text ?? back.to)}</b> with a note; new evidence that carries the rework moves it on again.`);
   });
@@ -174,6 +174,8 @@ export interface FlowEditorModel {
   readonly lifecycle: LifecycleEdit;
   /** The roles the kind names, beside the built-in ones, for who makes a move. */
   readonly roles: readonly string[];
+  /** The named checks the kind declares, which a stage may read (VAN-3063). */
+  readonly checks: readonly string[];
 }
 
 export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
@@ -202,6 +204,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
             intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Change its states, what each one means, and the moves between them. Nothing changes until you save.',
             lifecycle: editOf(def.states, def.moves),
             roles: Object.keys(def.roles),
+            checks: Object.keys(def.checks ?? {}),
             ...(m.documentUrl ? { document: m.documentUrl } : {}),
           },
         }
@@ -234,7 +237,9 @@ export const FLOW_CSS = `
 .fl-row-extra:empty{display:none}
 .fl-state-row,.fl-move-row{border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);padding:10px;display:grid;gap:8px;align-items:center}
 .fl-state-row{grid-template-columns:minmax(140px,200px) 130px minmax(0,1fr) auto}
-.fl-move-row{grid-template-columns:minmax(100px,1fr) auto minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr) auto auto auto}
+.fl-move-row{grid-template-columns:minmax(100px,1fr) auto minmax(100px,1fr) minmax(100px,1fr) 150px minmax(100px,1fr) auto auto auto}
+.fl-checks{display:flex;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1}
+.fl-checks label{display:flex;gap:6px;align-items:center;font-size:var(--fs-s)}
 .fl-move-row label{display:flex;gap:6px;align-items:center;font-size:var(--fs-s)}
 .fl-problems{margin:0;color:var(--warn-ink)}
 .fl-impact{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:var(--r-m);padding:8px 14px}

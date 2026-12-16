@@ -110,7 +110,7 @@ export function reviewBar(move: ShapedMove, item: ItemState, caller: Caller): st
  */
 export function personBarred(move: ShapedMove, item: ItemState, userId: string, workspaceOff: boolean | undefined): boolean {
   // A step a person never makes at its level: the check by proof or by a second agent (VAN-3135).
-  if (move.agentsOnly || (move.step && (move.who ?? []).includes('proof'))) return true;
+  if (move.agentsOnly || move.agents || (move.step && (move.who ?? []).includes('proof'))) return true;
   if (!selfApprovalOff(move, workspaceOff)) return false;
   const sub = submitterOf(item);
   if (move.approval && sub.userId === userId && sub.agentId === null) return true;
@@ -134,6 +134,8 @@ export interface MoveOption {
   readonly needs: readonly string[];
   readonly approval: boolean;
   readonly people: boolean;
+  /** For agents only (VAN-3063): a person never makes it. */
+  readonly agents: boolean;
   readonly independent: boolean;
 }
 
@@ -313,6 +315,7 @@ export function mayMake(move: ShapedMove, item: ItemState, caller: Caller, membe
   if (!jobHere(move, caller)) return false;
   if (approvalBar(move, item, caller)) return false;
   if (peopleOnly(move, item.labels) && caller.agent) return false;
+  if (move.agents && !caller.agent) return false;
   if (reviewBar(move, item, caller)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
 }
@@ -323,7 +326,7 @@ export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: 
   return def.moves.some((m) => m.from === item.state && (m.who ?? []).some((w) => !BUILT_IN_ROLES.includes(w) && holds(w, item, caller, members)));
 }
 
-const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), independent: !!m.independent });
+const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), agents: !!m.agents, independent: !!m.independent });
 
 /** The moves open to this caller from where the item stands. */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
@@ -352,6 +355,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   const review = reviewBar(move, item, caller);
   if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
+  if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.

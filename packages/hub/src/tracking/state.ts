@@ -10,7 +10,7 @@ import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
 import { showcaseAfter, type Shot, type Showcase, type ShowcaseVerdict } from './showcase-shape.ts';
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
-import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
+import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
@@ -241,12 +241,8 @@ export type EventData =
   | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string }
   /** A note taken back by the same people: it leaves the notes and every count, and its events stay. */
   | { readonly type: 'note-retracted'; readonly note: number; readonly reason?: string }
-  /** A runtime reports its run as it goes (VAN-3065). */
-  | ({ readonly type: 'run-started' } & RunStart)
-  | ({ readonly type: 'run-stepped' } & RunStep)
-  | ({ readonly type: 'run-ended' } & RunEnd)
-  /** A person retries, refines, or withdraws a run that ended asking for them. */
-  | { readonly type: 'run-acted'; readonly run: string; readonly act: RunAct }
+  /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
+  | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   /** What a goal's owner vouches for on top of what the record shows (VAN-3105): points of the way, a negative takes some back, and a note naming the work it covers. Only an attestation sets `attested`. */
@@ -293,6 +289,8 @@ export type EventData =
   | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
   /** A round of a checkpoint as its person keeps it on the item (VAN-3161): each field's words, `draft` when a job wrote them, `sent` once the person sent it on. Only that person and their manager read it. */
   | { readonly type: 'checkpoint'; readonly userId: string; readonly checkpoint: string; readonly occurrence: string; readonly fields: Readonly<Record<string, string>>; readonly draft?: true; readonly sent?: true }
+  /** A named check's answer (VAN-3063): whether it passed, the value it read, why the call gave none, and the connector that called it. It changes nothing itself; the walk reads it as evidence. */
+  | { readonly type: 'checked'; readonly check: string; readonly pass: boolean; readonly read?: string; readonly error?: string; readonly connector: string }
   /** The plan a proposal was made against (VAN-3028): each item it changes, by id, at the position of its last event then. */
   | { readonly type: 'against'; readonly items: Readonly<Record<string, number>> };
 
@@ -574,16 +572,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'delegated':
       return { ...s, delegate: d.to, heldBack: !d.to && d.held === true };
     case 'run-started':
-      return { ...s, live: { run: d.run, runtime: d.runtime, agent: d.agent ?? null, stage: d.stage ?? null, lane: d.lane ?? null, round: d.round, trigger: d.trigger, startedAt: e.at, step: null, status: null, steps: 0, outcome: null, retry: null, endedAt: null, acted: null } };
     case 'run-stepped':
-      return before.live?.run === d.run ? { ...s, live: { ...before.live, step: d.step, status: d.status, steps: before.live.steps + 1 } } : s;
     case 'run-ended':
-      return before.live?.run === d.run ? { ...s, live: { ...before.live, outcome: d.outcome, retry: d.retry ?? null, endedAt: e.at } } : s;
     case 'run-acted':
-      return before.live?.run === d.run ? { ...s, live: { ...before.live, acted: d.act } } : s;
+      return { ...s, live: liveAfter(before.live, d, e.at) };
     case 'scoped':
       return { ...s, scope: d.scope };
     case 'against':
+    case 'checked':
     case 'tracked':
     case 'timed':
     case 'checkpoint':
