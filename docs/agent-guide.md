@@ -2563,7 +2563,10 @@ values make the series, `total` how values that share a stop add up
 (`sum`, `avg`, `min`, `max`, `count`, `last`), `unit` what follows each
 number, `max` a gauge's most, and `rows` how many rows show or how many
 bars, slices, or series a chart keeps. With none named, a panel picks
-from its columns. Only `list`, `query`, and `ask` draw the grid. A panel
+from its columns. An `x` that is a date reads over the dashboard's range:
+a `list` asks Orrery only for the rows inside it, a chart along time
+draws only those, and a `stat` with a date `x` adds up only those, so
+`{ show: stat, x: requested_at, total: count }` counts the range's rows. Only `list`, `query`, and `ask` draw the grid. A panel
 the hub cannot read says why in its place; one it refuses names the
 field. `POST /dashboards/panel/preview` with `widget` (or its YAML as
 `text`), `workspace`, `range`, and `picks` answers the panel as it would

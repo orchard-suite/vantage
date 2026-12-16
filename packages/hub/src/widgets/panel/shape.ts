@@ -81,15 +81,18 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
   const total: Total = v.total ?? (yIdx.length ? 'sum' : 'count');
   const xi = v.x !== undefined ? index(f, v.x) : Math.max(0, f.columns.findIndex((c, i) => !numeric(c) && !yIdx.includes(i)));
   const si = index(f, v.split);
-  const xs = f.rows.map((r) => r.values[xi]);
-  const timeX = xs.length > 0 && xs.every((x) => typeof x === 'string' && ISO.test(x));
+  const all = f.rows.map((r) => r.values[xi]);
+  const timeX = all.length > 0 && all.every((x) => typeof x === 'string' && ISO.test(x));
+  // Along time, only the rows inside the range draw.
+  const rows = timeX ? inRange(f.rows, xi, o) : f.rows;
+  const xs = rows.map((r) => r.values[xi]);
   // Times across a day or two stop at each hour, and longer ones at each day.
   const times = timeX ? xs.map((x) => new Date(String(x)).getTime()).filter(Number.isFinite) : [];
   const hourly = times.length > 0 && Math.max(...times) - Math.min(...times) <= 2 * 86_400_000;
   const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : iso.slice(0, 10));
   const bucket = new Map<string, Map<string, number[]>>();
   const seriesTotal = new Map<string, number>();
-  for (const r of f.rows) {
+  for (const r of rows) {
     const x = timeX ? stopOf(String(r.values[xi])) : cellText(r.values[xi], f.columns[xi]?.money) || 'None';
     const lanes = si >= 0 ? [[cellText(r.values[si]) || 'None', yIdx[0]] as const] : yIdx.length ? yIdx.map((i) => [f.columns[i]!.title, i] as const) : [[f.columns[xi]?.title ?? 'Rows', -1] as const];
     for (const [name, yi] of lanes) {
@@ -125,6 +128,12 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
   return { labels: timeX ? stops.map((s) => timeLabel(s, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)) : stops, series, ...(v.unit ? { unit: v.unit } : {}) };
 }
 
+/** The rows whose time, in column `xi`, falls inside the range. */
+const inRange = (rows: Frame['rows'], xi: number, o: ShapeOptions): Frame['rows'] => {
+  const from = o.now - RANGE_MS[o.range];
+  return rows.filter((r) => new Date(String(r.values[xi])).getTime() >= from);
+};
+
 /** One number: the first row's y, or the rows' y added up as the view's total, with the light Orrery gives beside it and a trend's shape. */
 function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   const yi = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => numeric(c) || c.kind === 'trend');
@@ -140,10 +149,13 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
     const last = pts[pts.length - 1]?.value ?? null;
     return { value: last, text: last === null ? 'None' : `${numberText(last, col?.money)}${unit || cell.unit || ''}`, spark: pts.map((p) => p.value), ...(light ? { light } : {}), ...(col ? { caption: col.title } : {}), ...(v.max ? { max: v.max } : {}) };
   }
-  const values = f.rows.map((r) => numberOf(r.values[yi])).filter((n): n is number => n !== null);
-  const value = v.total ? add(v.total === 'count' ? f.rows.map(() => 1) : values, v.total) : yi < 0 ? f.kept : (values[0] ?? null);
+  // A stat that names a date column as x adds up only the rows inside the range.
+  const xi = v.x !== undefined ? index(f, v.x) : -1;
+  const rows = xi >= 0 && f.rows.every((r) => typeof r.values[xi] === 'string' && ISO.test(String(r.values[xi]))) ? inRange(f.rows, xi, o) : f.rows;
+  const values = rows.map((r) => numberOf(r.values[yi])).filter((n): n is number => n !== null);
+  const value = v.total ? add(v.total === 'count' ? rows.map(() => 1) : values, v.total) : yi < 0 ? (xi >= 0 ? rows.length : f.kept) : (values[0] ?? null);
   const text = value === null ? 'None' : col?.money ? numberText(value, col.money) : `${compact(value)}${unit}`;
-  const caption = !col || v.total === 'count' ? `${f.rows.length === 1 ? 'row' : 'rows'}` : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
+  const caption = !col || v.total === 'count' ? `${rows.length === 1 ? 'row' : 'rows'}` : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
   return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
 }
 
