@@ -14,7 +14,8 @@ export type Area = 'people' | 'agents' | 'in' | 'jobs' | 'idle';
 export const AREAS = ['people', 'agents', 'in', 'jobs'] as const satisfies readonly Area[];
 
 /** Where a piece of work's time goes; `own` is what is left, the hub's own code. */
-export const PARTS = ['db', 'files', 'render', 'search', 'outbound'] as const;
+/** `pool` is time a statement waited for a free database connection; `db` is the rest of it. */
+export const PARTS = ['db', 'pool', 'files', 'render', 'search', 'outbound'] as const;
 export type Part = (typeof PARTS)[number];
 
 export interface PartSum {
@@ -80,6 +81,16 @@ export function currentWork(): Work | undefined {
  * `rows` reads how many rows a result holds, for the database, and
  * `statement` names the statement it sent.
  */
+/** A statement of the work running now waited this long for a database connection: that time is the pool's, not the database's. */
+export function waitedForPool(ms: number): void {
+  const frame = store.getStore();
+  if (frame?.inside !== 'db') return;
+  const { db, pool } = frame.work.parts;
+  pool.calls++;
+  pool.ms += ms;
+  db.ms -= ms;
+}
+
 export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: number) => void, rows?: (out: T) => number, statement?: string): Promise<T> {
   const frame = store.getStore();
   if (frame?.inside) return fn();

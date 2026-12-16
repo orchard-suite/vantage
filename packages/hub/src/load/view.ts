@@ -7,7 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { quantile, type LoadKind, type SlowStatement } from './ledger.ts';
-import { AREAS, type Part } from './work.ts';
+import { AREAS, PARTS, type Part } from './work.ts';
 import type { BudgetSet } from './budgets.ts';
 import { censusView, type CensusView } from './view-census.ts';
 import { labels } from './names.ts';
@@ -240,7 +240,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     const tab = r.name.lastIndexOf('\t');
     const work = r.name.slice(0, tab);
     const part = r.name.slice(tab + 1) as Part | 'own';
-    const s = splits.get(work) ?? { count: 0, ms: 0, parts: { db: 0, files: 0, render: 0, search: 0, outbound: 0, own: 0 }, statements: 0, rows: 0 };
+    const s = splits.get(work) ?? { count: 0, ms: 0, parts: Object.fromEntries([...PARTS, 'own'].map((p) => [p, 0])) as Record<Part | 'own', number>, statements: 0, rows: 0 };
     s.parts[part] = (s.parts[part] ?? 0) + r.ms;
     s.ms += r.ms;
     if (part === 'own') s.count += r.calls;

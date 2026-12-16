@@ -79,6 +79,19 @@ describe.if(Boolean(url))('postgres driver', () => {
     await db.close();
   });
 
+  test('a full pool times the wait for a connection, and a transaction holding the last one never waits on itself', async () => {
+    const waits: number[] = [];
+    const db = connectPostgres(url!, silentLogger, { max: 1, onWait: (ms) => waits.push(ms) });
+    const inside = db.transaction(async (tx) => {
+      await tx.query('select pg_sleep(0.05)');
+      return (await tx.query<{ n: number }>('select 1 as n'))[0]!.n;
+    });
+    const after = db.query<{ n: number }>('select 2 as n');
+    expect([await inside, (await after)[0]!.n]).toEqual([1, 2]);
+    expect(waits.length).toBe(1);
+    await db.close();
+  });
+
   test('a password source signs in every connection, the listener included', async () => {
     const admin = connectPostgres(url!, silentLogger);
     const role = `vantage_token_${Date.now().toString(36)}`;

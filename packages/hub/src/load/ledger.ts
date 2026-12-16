@@ -19,7 +19,7 @@ import type { Logger } from '../log.ts';
  * - `refusal`, by agent tool and reason (refusals.ts), a tab between: `calls` refused.
  * - `caller`, by caller (work.ts names them): `bytes` answered, `errors` 5xx, `extra` calls a budget refused.
  * - `caller-route`, by caller and route, a tab between: `calls` and `ms`.
- * - `part`, by the work's name and its part (db, files, render, search, outbound, own), a tab between: `calls` and `ms`, and `rows` the database answered.
+ * - `part`, by the work's name and its part (db, pool, files, render, search, outbound, own; pool is the wait for a free database connection), a tab between: `calls` and `ms`, and `rows` the database answered.
  * - `job`, by job kind: `ms` run time, `errors` failed runs, `extra` runs that were retries.
  * - `wait`, by job kind: `ms` from when a job was due until a worker took it.
  * - `lease`, by `lost` or `reclaimed` and the job kind, a tab between: `calls`.
