@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.13.1](https://github.com/orchard-suite/vantage/compare/v7.13.0...v7.13.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** fold repeat deliveries into one row ([8e0639f](https://github.com/orchard-suite/vantage/commit/8e0639fc88e66cf7d73593689b007f968e970967))
+
 ## [7.13.0](https://github.com/orchard-suite/vantage/compare/v7.12.3...v7.13.0) (2026-12-16)
 
 ### Features
