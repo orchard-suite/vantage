@@ -134,13 +134,15 @@ export type Optional = 'interrupt' | 'steer' | 'stream';
 
 export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'stream'];
 
-/** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, and the verbs it cannot do, which it refuses as `cannot`. */
+/** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, the verbs it cannot do, which it refuses as `cannot`, and the conversations it still holds open. */
 export interface Hello {
   readonly hello: number;
   readonly agent: string;
   /** The person it runs for; empty for a shared host, which runs each conversation for the person its start names. */
   readonly person: string;
   readonly cannot?: readonly Optional[];
+  /** The conversations a host that started again still holds open, their turns and commands with them: Graft picks up those its last copy left going (GRF-1005). Every other one is closed. */
+  readonly holds?: readonly string[];
 }
 
 export type FromHost = Hello | Reply | EventFrame;
@@ -228,13 +230,15 @@ function replyFits(o: Fields): boolean {
   return o['ok'] === false && (REFUSALS as readonly unknown[]).includes(o['why']) && str(o, 'says');
 }
 
+const holdsFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string' && x !== ''));
+
 const lacksFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => (OPTIONAL as readonly unknown[]).includes(x)));
 
 /** Reads one frame a host sent; anything that is not one, whole, answers undefined. */
 export function parseFromHost(line: string): FromHost | undefined {
   const o = json(line);
   if (!o) return undefined;
-  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && str(o, 'person') && lacksFit(o['cannot']) ? (o as unknown as Hello) : undefined;
+  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && str(o, 'person') && lacksFit(o['cannot']) && holdsFit(o['holds']) ? (o as unknown as Hello) : undefined;
   if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
   if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event']) || !eventFits(o['event'])) return undefined;
   return o as unknown as EventFrame;

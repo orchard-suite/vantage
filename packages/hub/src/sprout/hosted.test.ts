@@ -389,6 +389,32 @@ describe('the shared host', () => {
     await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
     expect((await files(h.runtime!, 'GET')).status).toBe(404);
   });
+  test('a shared host that starts again keeps each conversation its hello holds, with its turn and its commands, and closes the rest (GRF-1005)', async () => {
+    const h = await hub({ shared: true });
+    const line = h.connect(SHARED);
+    const kept = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+    const lost = (await h.call(ANA, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+    for (const c of [kept, lost]) {
+      await h.say(c === kept ? BEN : ANA, c.id, ASKS.long);
+      await h.when(c.id, (e) => e.some((x) => x.kind === 'turn.started'));
+    }
+    // Graft stops: its line drops while the turns go on, and a stop waits on its way.
+    line.drop();
+    expect((await h.call(BEN, `${SPROUT_API}/${kept.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
+    const waits = async (id: string) => (await h.t.ctx.db.query<{ id: string }>('select id from sprout_host_commands where conversation_id = $1 order by id', [id])).map((r) => r.id);
+    const before = await waits(kept.id);
+    expect(before.length).toBeGreaterThan(0);
+    // The next Graft says hello, holding the one it picked up.
+    const hello = JSON.stringify({ hello: 1, agent: 'claude-code', person: '', holds: [kept.id] });
+    expect((await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [hello] })).status).toBe(200);
+    expect(h.ended(await h.when(lost.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'failed', error: 'The shared host started again before this turn ended.' });
+    expect(h.ended(await h.events(kept.id))).toEqual([]);
+    expect(await waits(kept.id)).toEqual(before);
+    // The line is back: the stop reaches the turn it held, which ends as stopped, not lost.
+    line.mend();
+    expect(h.ended(await h.when(kept.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'stopped' });
+  });
+
   test('a person past their cap of open conversations on the shared host waits, is told why, and goes on when one of theirs goes quiet (ORC-0077 point 15)', async () => {
     const h = await hub({ shared: true });
     h.connect(SHARED);
