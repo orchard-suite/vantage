@@ -10,6 +10,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { once } from '../load/loader.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
@@ -111,7 +112,7 @@ function names(r: Routine, kind: string, e: ActEffect): boolean {
 /** The routine in force that would start a run on this item for this act, and its agent's name. */
 async function routineFor(ctx: AppContext, f: Found, e: ActEffect): Promise<{ readonly r: Routine; readonly agent: string } | undefined> {
   const s = f.item;
-  for (const r of await liveRoutines(ctx.dbRead, s.orgId)) {
+  for (const r of await once(`routines:live\n${s.orgId}`, ['routines'], () => liveRoutines(ctx.dbRead, s.orgId))) {
     if (r.stamp || !names(r, f.kind.address, e)) continue;
     const st = await standingById(ctx.dbRead, r.delegationId);
     if (!st || !inForce(st)) continue;

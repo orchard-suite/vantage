@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { newestEvent } from './newest-event.ts';
 import { badRequest } from '../http.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -139,7 +140,7 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
 
 /** The suggestion that stands on an item: the newest one, made in the state the item is in. */
 export async function suggestionOn(db: Db, item: Pick<ItemState, 'id' | 'state'>): Promise<Suggestion | undefined> {
-  const row = await maybe<{ data: Data; actor_id: string | null; agent_id: string | null; at: Date }>(db, "select data, actor_id, agent_id, at from item_events where item_id = $1 and type = 'suggested' order by position desc limit 1", [item.id]);
+  const row = await newestEvent<{ data: Data; actor_id: string | null; agent_id: string | null; at: Date }>(db, 'suggested', item.id);
   if (!row || row.data.from !== item.state) return undefined;
   const by = row.agent_id ? ((await agentLabels(db, [row.agent_id])).get(row.agent_id) ?? 'an agent') : row.actor_id ? ((await personLabels(db, [row.actor_id])).get(row.actor_id) ?? 'someone') : 'the hub';
   const d = row.data;

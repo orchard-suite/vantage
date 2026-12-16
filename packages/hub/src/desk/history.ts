@@ -6,8 +6,8 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
+import { newestEvent } from '../tracking/newest-event.ts';
 import { runWhole, type RunEvent } from '../tracking/runs.ts';
 import { acts } from '../models/agent-acts.ts';
 
@@ -32,7 +32,7 @@ export function spendOfCosts(costs: readonly { readonly amount: number; readonly
 
 /** The newest run that acted on the item, or null when no agent run did or the reader may not read it. */
 export async function runHistory(ctx: AppContext, p: Principal, itemId: string): Promise<RunHistory | null> {
-  const last = await maybe<{ run: string }>(ctx.dbRead, 'select run from item_events where item_id = $1 and run is not null order by position desc limit 1', [itemId]);
+  const last = await newestEvent<{ run: string }>(ctx.dbRead, 'run', itemId);
   if (!last) return null;
   try {
     const r = await runWhole(ctx, p, last.run);
