@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.11.1](https://github.com/orchard-suite/vantage/compare/v7.11.0...v7.11.1) (2026-12-16)
+
+### Bug Fixes
+
+* **vantage:** work skill splits on the hand-off ([9c3694d](https://github.com/orchard-suite/vantage/commit/9c3694d4da244f620a600f996c0b14facd0d8080))
+
 ## [7.11.0](https://github.com/orchard-suite/vantage/compare/v7.10.0...v7.11.0) (2026-12-16)
 
 ### Features
