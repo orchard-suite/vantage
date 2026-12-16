@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, landed, left, listen, host, bundle, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, left, listen, host, bundle, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -11,7 +11,6 @@ import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vant
 import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
-import { landedCommand } from './landed.ts';
 import { listen } from './listen.ts';
 import { HOST_HELP, hostCommand } from './host.ts';
 
@@ -57,10 +56,7 @@ const HELP = `vantage <command> [options]
   standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a space, in the
                   user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
-  landed --transcript <file> --repo <dir> --workspace <slug> [--hub <url>]  The Stop hook's check: the items
-                  this session's landed commits name that are still under way with a Done when line open, as the hook's
-                  answer that stops the turn once. Silent when there are none, or this machine is not signed in to that hub.
-  left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
+  left --session <id>  The Stop hook's check: while the open pieces of what this session's run was handed are
                   still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
                   has no order, or this machine is not signed in. When none are, the session's turn is its person's.
   turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
@@ -262,14 +258,6 @@ async function main(argv: string[]): Promise<number> {
         claimsLines(rest, link.url, kinds).catch(() => []),
       ]);
       console.log([standard, ...claims].join('\n'));
-      return 0;
-    }
-    case 'landed': {
-      const link = readHubLink();
-      const [transcript, repo, workspace] = [str('transcript'), str('repo'), str('workspace')];
-      if (!link || !transcript || !repo || !workspace || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
-      const out = await landedCommand(link, { root: repo, transcript, hub: link.url, workspace }).catch(() => '');
-      if (out) console.log(out);
       return 0;
     }
     case 'listen':

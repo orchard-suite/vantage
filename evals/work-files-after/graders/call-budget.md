@@ -1,6 +1,0 @@
----
-type: tool_used
-tool: mcp__plugin_vantage_vantage__vantage_tool
-min: 1
-max: 8
----

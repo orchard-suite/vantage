@@ -15,7 +15,7 @@ const REST = [
   'Comments, history, connectors, publishing, and record moves: vantage_tool.',
   'A rewrite of a thing that exists merges from the version you last read whole: read it first, or patch. Lease a thing before a long edit (vantage_lease); a lease never blocks.',
   'Edit code only in your own session\'s worktree and land from it, never in a shared checkout.',
-  'Work that changes something is tracked: claim its item first, or file it after (guide#work-filed-after).',
+  'The hub keeps the books (guide#the-hub-keeps-the-books): commits name your item, Fixes KEY when done. Add nothing else.',
   'What must finish before an item: KEY#path.',
   'Your person\'s go means build it, never only file it. Ask them only a ruling, a choice between two top answers, or a step only they can do. Tell them only of your own work, never what is next.',
 ];

@@ -4580,11 +4580,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that a live run reported making claims each item it names that nobody
   holds for that run; a run whose folder only stands on the commit
   claims nothing, since another session in the same checkout made it
-  (VAN-5035). The plugin's Stop hook
-  (`scripts/landed-check.sh`) stops a turn when the session landed
-  commits for an item under way with Done when lines still open. It
-  names each item once per session, and again only after a new commit
-  for it lands; what it asked lives in the plugin's cache, per session.
+  (VAN-5035). A commit that says an item is done meets every code
+  line of its Done when still open, so no session ticks a list by hand
+  and no hook stops a turn to ask for it.
   A run from before a session named its own (VAN-3167, VANW-1388) is a
   piece of one. The hub named a run for each connection (`mcp:`), which
   was one session's, and filed an agent's calls that named none under

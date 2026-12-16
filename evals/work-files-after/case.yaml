@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: work-files-after
-context:
-  scaffold_script: scaffold.sh
