@@ -17,10 +17,12 @@
  *
  * The template itself is kept on disk beside the machine's other test
  * state, named for what made it, so a process migrates only when a
- * migration, the engine, or the month has changed.
+ * migration, the engine, or the month has changed. Every checkout of the
+ * same migrations shares one. A template no process has read for a day is
+ * deleted when the next one is written, so the folder holds what is in use.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, renameSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
@@ -33,6 +35,8 @@ import { compiledPostgres, migratedCopy, migratedTemplate, type Template } from 
 const KEPT = join(homedir(), '.cache', 'vantage', 'test-template');
 /** The schema that holds the template's own rows. */
 const SEED = 'test_pool_seed';
+/** How long a kept template stays after a process last read it. */
+const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
 /** How many worlds one database keeps; the one asked for longest ago goes first. */
 const WORLDS = 4;
 /** How many wipes pass between checkpoints. A checkpoint lets the database drop its write log, which is held in memory. */
@@ -89,8 +93,22 @@ const MARK = 'select pg_current_wal_insert_lsn()::text as mark';
 export function templateName(now: Date = new Date()): string {
   const hash = createHash('sha256');
   for (const m of readMigrations()) hash.update(m.name).update('\0').update(m.sql).update('\0');
-  hash.update(import.meta.resolve('@electric-sql/pglite')).update(now.toISOString().slice(0, 7));
+  hash.update(engineVersion()).update(now.toISOString().slice(0, 7));
   return `${hash.digest('hex').slice(0, 32)}.tar`;
+}
+
+/** The installed engine's version, the same in every checkout that installs it. */
+function engineVersion(): string {
+  const manifest = new URL('../package.json', import.meta.resolve('@electric-sql/pglite'));
+  return (JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }).version;
+}
+
+/** Deletes every kept template, and every half-written one, that no process has read since the cutoff. */
+export function pruneKept(dir: string, now: number = Date.now()): void {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).mtimeMs < now - KEPT_FOR_MS) rmSync(path, { force: true });
+  }
 }
 
 let kept: Promise<Template> | undefined;
@@ -100,13 +118,19 @@ export function keptTemplate(dir: string = KEPT): Promise<Template> {
   kept ??= (async () => {
     const path = join(dir, templateName());
     const file = Bun.file(path);
-    if (await file.exists()) return { dump: new Blob([await file.arrayBuffer()]), options: await compiledPostgres() };
+    if (await file.exists()) {
+      const dump = new Blob([await file.arrayBuffer()]);
+      const now = new Date();
+      utimesSync(path, now, now);
+      return { dump, options: await compiledPostgres() };
+    }
     const made = await migratedTemplate();
     mkdirSync(dir, { recursive: true });
     // Written beside its name and moved onto it, so a process that reads at the same moment sees all of it or none.
     const part = `${path}.${process.pid}.part`;
     await Bun.write(part, made.dump);
     renameSync(part, path);
+    pruneKept(dir);
     return made;
   })();
   return kept;

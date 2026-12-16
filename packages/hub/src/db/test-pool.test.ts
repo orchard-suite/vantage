@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { TestPool } from './test-pool.ts';
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pruneKept, TestPool } from './test-pool.ts';
 
 const pool = new TestPool();
 const orgs = async (db: { query<T extends object>(text: string): Promise<T[]> }): Promise<string[]> => (await db.query<{ slug: string }>('select slug from orgs order by slug')).map((r) => r.slug);
@@ -55,5 +58,28 @@ describe('the pool of test databases', () => {
     expect(pool.waiting).toBe(0);
     expect((await next.db.query<{ d: string }>('select hub_today() as d'))[0]!.d).not.toBe('1999-01-01');
     await next.db.close();
+  });
+});
+
+describe('the kept templates', () => {
+  test('a template no process read for a day is deleted, and one read since stays', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kept-'));
+    try {
+      const day = 24 * 60 * 60 * 1000;
+      const now = Date.now();
+      const old = join(dir, 'old.tar');
+      const fresh = join(dir, 'fresh.tar');
+      const half = join(dir, 'old.tar.1.part');
+      for (const f of [old, fresh, half]) writeFileSync(f, 'x');
+      utimesSync(old, new Date(now - 2 * day), new Date(now - 2 * day));
+      utimesSync(half, new Date(now - 2 * day), new Date(now - 2 * day));
+      utimesSync(fresh, new Date(now - day / 2), new Date(now - day / 2));
+      pruneKept(dir, now);
+      expect(existsSync(old)).toBe(false);
+      expect(existsSync(half)).toBe(false);
+      expect(existsSync(fresh)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
