@@ -70,7 +70,7 @@ export const madeSource: DaySource = {
           order by f.at limit $5`,
         [p.orgId, p.userId, w.start, w.end, MADE],
       ),
-      // Read by item (VAN-3122): the person's own items touched since the day began (item_rows_owned) that hold a showcase verdict, then each one's showcase in it.
+      // Read by item (VAN-3122): the person's own items touched since the day began that hold a showcase (item_rows_owned_showcase), then each one's showcase in it.
       ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; at: Date; file: string; sentence: string; by: string }>(
         `select e.id, i.key, i.title, ws.slug, e.at, e.data ->> 'fileId' as file, e.data ->> 'sentence' as sentence, e.data ->> 'by' as by
            from items i
