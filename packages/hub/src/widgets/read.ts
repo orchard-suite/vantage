@@ -164,7 +164,7 @@ async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayAgents> {
 }
 
 /** What shipped since the hub's day began. */
-export const shippedToday = (env: WidgetEnv): Promise<Shipped[]> => env.once('shipped', () => shippedLately(env.ctx, env.p).then((l) => l.filter((s) => s.at.getTime() >= dayStart().getTime())));
+export const shippedToday = (env: WidgetEnv): Promise<Shipped[]> => env.once('shipped', () => shippedLately(env.ctx, env.p, dayStart()));
 export const goalsToday = (env: WidgetEnv): Promise<TodayGoals> => env.once('goals', () => goalsOf(env.ctx, env.p, env.day));
 export const programsToday = (env: WidgetEnv): Promise<TodayProgram[]> => env.once('programs', () => programsOf(env.ctx, env.p));
 /**
