@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { agent } from '../mcp/testing.ts';
-import { bare } from '../testing.ts';
+import { bare, world } from '../testing.ts';
 import { capped, TooLarge } from '../blob/blob.ts';
 
 const KIND = `title: Shop work
@@ -38,4 +38,40 @@ describe('files on items', () => {
     await expect(new Response(over).arrayBuffer()).rejects.toBeInstanceOf(TooLarge);
     expect((await new Response(capped(new Blob([new Uint8Array(10)]).stream(), 10)).arrayBuffer()).byteLength).toBe(10);
   });
+
+  test('removing a file deletes its bytes, opens the line it proved, and keeps only who, which name, and why; a writer who neither attached nor owns it is refused', async () => {
+    const t = await shared();
+    const { ada, bo, cy } = t.made;
+    const cyHub = await agent(t, cy.headers);
+    const png = Buffer.from('\x89PNG\r\n\x1a\n private pixels').toString('base64');
+    await cyHub.call('vantage_item', { actions: [{ item: 'SW-1', attach: { name: 'board.png', data: png, contentType: 'image/png' } }, { item: 'SW-1', tick: { criterion: 1, picture: 'board.png' } }] });
+    const [row] = await t.ctx.db.query<{ id: string; blob_key: string }>('select id, blob_key from item_files');
+    const remove = (headers: Record<string, string>, note: string) => t.json(`/api/v1/items/SW-1/files/${row!.id}`, { method: 'DELETE', headers: { ...headers, 'idempotency-key': note }, body: JSON.stringify({ note }) });
+    const refused = await remove(bo.headers, 'not mine');
+    expect(refused.status).toBe(403);
+    expect(String(refused.body['error'])).toContain('only the person who attached a file');
+    expect(await t.ctx.blob.size(row!.blob_key)).toBeGreaterThan(0);
+    // The person who attached it removes it through their agent, by name.
+    const line = await cyHub.call('vantage_item', { actions: [{ item: 'SW-1', detach: { file: 'board.png', note: 'shows a real address' } }] });
+    expect(line).toContain('; its bytes are deleted, and a Done when line it proved is open again');
+    expect(await t.ctx.blob.size(row!.blob_key)).toBeUndefined();
+    expect((await t.ctx.db.query('select 1 from item_files')).length).toBe(0);
+    expect((await t.app.request(`/api/v1/items/SW-1/files/${row!.id}`, { headers: ada.headers })).status).toBe(404);
+    expect(await cyHub.call('vantage_read', { addresses: ['SW-1#criteria'] })).not.toContain('board.png');
+    const [gone] = await t.ctx.db.query<{ data: Record<string, unknown>; actor_id: string }>("select data, actor_id from item_events where type = 'detached'");
+    expect(gone!.data).toEqual({ type: 'detached', fileId: row!.id, name: 'board.png', note: 'shows a real address' });
+    expect(gone!.actor_id).toBe(cy.principal.userId);
+  });
+});
+
+/** A shared space: ada owns it, bo and cy write it, and SW-1, ada's, has a picture line. */
+const shared = world(async (t) => {
+  const ada = await t.bearer('ada', { admin: false });
+  const bo = await t.bearer('bo', { admin: false });
+  const cy = await t.bearer('cy', { admin: false });
+  expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
+  expect((await t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bo@example.com', role: 'author' }, { who: 'cy@example.com', role: 'author' }] }) })).status).toBe(200);
+  expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
+  await (await agent(t, ada.headers)).call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: The price board\nowner: ada@example.com\n---\n## Done when\n\n- (picture) The board shows the cached price.\n' }] });
+  return { ada, bo, cy };
 });

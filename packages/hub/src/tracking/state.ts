@@ -221,6 +221,8 @@ export type EventData =
   | { readonly type: 'confidence'; readonly level: Confidence; readonly note?: string }
   /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot }
+  /** A file removed from the item, its bytes deleted (detach.ts): which file by name, and why. */
+  | { readonly type: 'detached'; readonly fileId: string; readonly name: string; readonly note: string }
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
   | ({ readonly type: 'showcased' } & ShowcaseVerdict)
   | { readonly type: 'placed'; readonly rank: string | null }
@@ -516,6 +518,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, labels: { ...before.labels, ...confidenceLabels(d.level, e.at) } };
     case 'attached':
       return { ...s, files: before.files + 1 };
+    case 'detached':
+      return { ...s, files: Math.max(0, before.files - 1) };
     case 'showcased': {
       const { type: _t, ...verdict } = d;
       return { ...s, showcase: showcaseAfter(before.showcase, verdict, e.at) };

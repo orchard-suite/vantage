@@ -37,7 +37,8 @@ export interface ItemPageModel {
   /** Its timeline, oldest first, and how many of its oldest events it leaves out. */
   readonly timeline: readonly TimelineEntry[];
   readonly older: number;
-  readonly files: readonly { id: string; name: string; size: number }[];
+  /** `removable` when the reader may remove it (detach.ts). */
+  readonly files: readonly { id: string; name: string; size: number; removable?: true }[];
   /** The file that is its showcase (VAN-3143), which opens inside Vantage rather than downloading. */
   readonly showcaseFile?: string | undefined;
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */

@@ -51,6 +51,7 @@ export function runResult(r: Round, files: readonly { readonly id: string; reado
     ...(e.summary?.trim() ? { summary: { html: bodyHtml(`run-${r.round}`, e.summary, keys) } } : {}),
     lines,
     files: made.map((id) => ({ name: names.get(id)!, href: view(id) })),
-    ...(e.report ? { report: view(e.report) } : {}),
+    // A removed file leaves no link behind.
+    ...(e.report && names.has(e.report) ? { report: view(e.report) } : {}),
   };
 }

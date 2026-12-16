@@ -28,6 +28,7 @@ import { nameStanding } from '../tracking/standing-run.ts';
 import { measure } from '../tracking/measure.ts';
 import { keepCheckpoint } from '../tracking/checkpoint.ts';
 import { discard, restore } from '../tracking/discard.ts';
+import { detach, type DetachInput } from '../tracking/detach.ts';
 import { holds } from '../tracking/recheck.ts';
 import { tick, type TickInput } from '../tracking/tick.ts';
 import { reshape, type Piece } from '../tracking/reshape.ts';
@@ -96,6 +97,7 @@ interface Action {
   readonly accept?: true | string[] | undefined;
   readonly discard?: { note: string; to?: string | undefined; dryRun?: boolean | undefined } | undefined;
   readonly restore?: { note?: string | undefined } | undefined;
+  readonly detach?: DetachInput | undefined;
   readonly holds?: { note?: string | undefined; change?: string | undefined; version?: string | undefined } | undefined;
   readonly tick?: TickInput | undefined;
   readonly promote?: { criterion: number | string; kind?: string | undefined } | undefined;
@@ -150,7 +152,7 @@ function itemFileType(name: string, given: string): string {
   return type === 'text/plain' && /\.html?$/i.test(name) ? 'text/html' : type;
 }
 
-/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -168,7 +170,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command, an undo, or a stand');
   const item = a.item;
-  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -256,6 +258,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return suggest(ctx, p, a.item, a.suggest!, key);
     case 'align':
       return align(ctx, p, a.item, a.align!, key);
+    case 'detach':
+      return detach(ctx, p, a.item, a.detach!, key);
     case 'attach': {
       const body = await attachedBytes(ctx, p, a.attach!.name, a.attach!.data);
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: itemFileType(a.attach!.name, a.attach!.contentType ?? ''), body, shot: a.attach!.shot }, key);

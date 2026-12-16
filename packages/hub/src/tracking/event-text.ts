@@ -133,6 +133,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'attached':
       return `attached ${d.name}`;
+    case 'detached':
+      return `removed ${d.name}: ${line(d.note)}`;
     case 'showcased':
       return d.verdict === 'made' ? `made its showcase: ${line(d.sentence)}` : d.removed ? 'removed its showcase' : `gave it no showcase: ${line(d.reason)}`;
     case 'placed':

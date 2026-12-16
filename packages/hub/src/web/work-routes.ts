@@ -35,7 +35,8 @@ import { outcomeOf } from '../desk/other-end.ts';
 import { shippedState } from '../desk/panel.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { flowHref } from './flow-page.ts';
-import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
+import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
+import { removableFiles } from '../tracking/detach.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, planModel } from './item-tree.ts';
 import { classOf, jobKindOf, kindNamed, kindSlug, rootOf, type KindRow } from '../tracking/kinds.ts';
@@ -225,7 +226,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), filesOf(ctx, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
+    const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;

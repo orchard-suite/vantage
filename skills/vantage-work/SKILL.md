@@ -38,6 +38,10 @@ release.
   (`{"item": "SW-12", "tick": {"criterion": 3, "check": "..."}}`), and a
   line marked `(picture)` takes a picture of test or demo data
   (`"attach"`, then `"tick"` with `"picture"`, in one call).
+- A file attached by mistake is removed, with why:
+  `{"item": "SW-12", "detach": {"file": "board.png", "note": "Shows real data"}}`.
+  Its bytes are deleted, a line it proved opens again, and the history
+  keeps its name and why (`guide#removing-a-file`).
 - An item handed to you that is not Ready yet: your person's word is its
   approval. Move it to Ready in one call, then build.
 
