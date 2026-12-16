@@ -12,7 +12,8 @@
  *       show: line
  *
  * A source names exactly one of: `list` (one or more Orrery blueprints,
- * sorted and narrowed as in Orrery), `trend` (one trend field of the
+ * sorted and narrowed as in Orrery, read over the dashboard's range by the
+ * date field `over` names, or by a date `x`), `trend` (one trend field of the
  * resources picked), `query` (a saved Orrery query's id), `ask` (a query
  * made in place, sent to Orrery as it stands), `dataset` (an Orrery
  * dataset's id), `vantage` (one of the hub's own numbers), or `note`
@@ -27,7 +28,7 @@ const Clause = z.record(z.string(), z.unknown());
 const Sort = z.object({ field: Id, desc: z.boolean().optional() }).strict();
 
 export const SourceSchema = z.union([
-  z.object({ list: z.object({ blueprints: z.array(Id).min(1).max(8), where: z.array(Clause).max(20).optional(), sort: z.array(Sort).max(3).optional(), fields: z.array(Id).max(30).optional(), search: z.string().max(200).optional() }).strict() }).strict(),
+  z.object({ list: z.object({ blueprints: z.array(Id).min(1).max(8), where: z.array(Clause).max(20).optional(), sort: z.array(Sort).max(3).optional(), fields: z.array(Id).max(30).optional(), search: z.string().max(200).optional(), over: Id.optional() }).strict() }).strict(),
   z.object({ trend: z.object({ blueprint: Id, field: Id, pick: z.array(z.string().trim().min(1).max(200)).max(24) }).strict() }).strict(),
   z.object({ query: Id }).strict(),
   z.object({ ask: z.record(z.string(), z.unknown()) }).strict(),

@@ -98,7 +98,8 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }] });
       if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
       if (p === '/v1/entities' && url.searchParams.get('blueprint') === 'service') {
-        if (url.searchParams.get('distribution') === 'only') return Response.json({ distribution: { team: { Payments: 3, Platform: 2, Stores: 3 }, tier: { Critical: 2, High: 3, Standard: 3 } } });
+        const share = (field: 'team' | 'tier') => ({ buckets: Object.entries(SERVICES.reduce<Record<string, number>>((m, s) => ({ ...m, [s[field]]: (m[s[field]] ?? 0) + 1 }), {})).map(([value, count]) => ({ value, label: value, count })), other: 0 });
+        if (url.searchParams.get('distribution') === 'only') return Response.json({ entities: [], total: SERVICES.length, distribution: { 'f:team': share('team'), 'f:tier': share('tier') } });
         const words = url.searchParams.get('q') ?? '';
         const found = SERVICES.filter((s) => s.key.includes(words)).slice(0, Number(url.searchParams.get('limit') ?? 20));
         return Response.json({ entities: found.map((s) => ({ blueprint: 'service', key: s.key, title: s.key })), total: found.length });

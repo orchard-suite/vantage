@@ -133,6 +133,12 @@ function ListSource({ s, set }: { readonly s: Extract<PanelSource, { list: unkno
         Words to find
         <input className="field" value={s.search ?? ''} onChange={(e) => put({ search: e.target.value })} placeholder="Every row" />
       </label>
+      {Array.isArray(fields) && fields.some((f) => f.hint === 'datetime' || f.hint === 'date') ? (
+        <Pick label="Read over the range by" list={fields.filter((f) => f.hint === 'datetime' || f.hint === 'date')} value={s.over ?? ''} blank="Every row, whenever" set={(o) => {
+          const { over: _drop, ...rest } = s;
+          set({ list: o ? { ...rest, over: o } : rest });
+        }} none="" />
+      ) : null}
       {Array.isArray(fields) ? (
         <div className="pb-f">
           <span>Columns, after its title (its first fields when none)</span>

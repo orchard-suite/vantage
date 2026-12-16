@@ -19,7 +19,7 @@ const MATH = ['katex'];
 const EDITOR = ['@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-blockquote', '@tiptap/extension-bold', '@tiptap/extension-code', '@tiptap/extension-code-block', '@tiptap/extension-heading', '@tiptap/extension-horizontal-rule', '@tiptap/extension-italic', '@tiptap/extension-list', '@tiptap/extension-paragraph', '@tiptap/extension-strike', '@tiptap/extension-task-item', '@tiptap/extension-task-list', '@tiptap/pm/commands', '@tiptap/pm/history', '@tiptap/pm/model', '@tiptap/pm/state', '@tiptap/pm/transform', '@tiptap/pm/view'];
 /** Shared modules of this repository that import nothing, so a page runs them as they are: the words a too-long refusal uses, and the limits they name; the chart engine, which lays a chart out as shapes, and the sizes it lays out by. */
 const SHARED = ['@vantage/model/too-long', '@vantage/render/chart', '@vantage/layout/style'];
-const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR, ...SHARED]);
+const SHIPS = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-query', 'class-variance-authority', 'tailwind-merge', '@orchard-suite/ui', ...BASE_UI, ...MARKDOWN, ...DIAGRAMS, ...MATH, ...EDITOR, ...SHARED]);
 const ENTRY = resolve(import.meta.dir, 'main.tsx');
 /** Files the build serves beside the app, which import nothing: styles and sounds. */
 const ASSET = /\.(css|mp3)$/;

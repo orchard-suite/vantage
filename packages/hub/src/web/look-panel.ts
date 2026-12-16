@@ -6,7 +6,13 @@
  * The bar of filters (a range and the dashboard's choices) sits on the
  * page's header line (VAN-5067). Every color is a token.
  */
-export const PANEL_CSS = `
+export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--oui-font-size:var(--fs-s);--oui-small:var(--fs-xs);--oui-radius:var(--r-m);--oui-bg:var(--raise);--oui-head-bg:var(--sunken);--oui-hover:var(--hover);--oui-selected:var(--accent-soft);--oui-line:var(--line);--oui-rule:var(--line2);--oui-border:var(--line);--oui-text:var(--ink2);--oui-text-strong:var(--ink);--oui-text-head:var(--muted);--oui-text-muted:var(--muted);--oui-text-faint:var(--faint);--oui-accent:var(--accent);--oui-danger:var(--bad-ink);--oui-shade:var(--shadow);--oui-pop-bg:var(--panel);--oui-pop-border:var(--line2);--oui-pop-hover:var(--hover);--oui-pop-on:var(--accent-soft)}
+.pn-grid{margin-top:8px;max-height:480px;display:flex;flex-direction:column;min-height:0}
+.pn-grid>*{min-height:0}
+.pn-grid .pn-light{white-space:nowrap}
+.pn-chips{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.pn-chip-row{display:grid;grid-template-columns:minmax(80px,140px) 1fr;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--muted)}
+
 .pn{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px 16px 16px;border-radius:var(--r-l);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line)}
 .pn .wg-h{margin:-4px -4px 0 0}
 .db-cell .pn .wg-h{flex-wrap:wrap}

@@ -1,11 +1,62 @@
 /**
- * A panel's grid (ORC-5013): Orrery's own data grid, mounted with the
- * answer Orrery gave, so its columns scroll wide and its chips read each
- * column's share the way Orrery's own page does.
+ * A panel's grid (ORC-5013): Orrery's own data grid from the suite's shared
+ * package, mounted with the answer Orrery gave the reader, so its columns
+ * scroll wide past a frozen title the way Orrery's page does. Under it, for
+ * a list of one blueprint, each shown column's values share out as Orrery's
+ * chips. It is read only here: the panel's owner shapes it in the builder.
  */
+import { DistributionBar, QueryGrid, valueColor, type ColumnDistribution, type QueryAnswer } from '@orchard-suite/ui';
 import type { Frame, PanelData } from '../../../hub/src/widgets/panel/frame.ts';
-import { PanelTable } from './panel-table.tsx';
+import { Cell, PanelTable } from './panel-table.tsx';
 
-export function PanelGrid({ frame }: { readonly grid: NonNullable<PanelData['grid']>; readonly frame?: Frame }) {
-  return frame ? <PanelTable frame={frame} wide /> : null;
+/** Orrery's shaped answer, as the hub passed it through: columns and rows it can draw. */
+function isAnswer(v: unknown): v is QueryAnswer {
+  if (typeof v !== 'object' || v === null) return false;
+  const a = v as Record<string, unknown>;
+  return Array.isArray(a['columns']) && Array.isArray(a['rows']) && typeof a['kept'] === 'number';
+}
+
+/** One column's share of values, as Orrery's listing keeps it by the column's id or its field's. */
+function shareOf(distribution: unknown, column: string): ColumnDistribution | undefined {
+  if (typeof distribution !== 'object' || distribution === null) return undefined;
+  const all = distribution as Record<string, unknown>;
+  const d = all[`f:${column}`] ?? all[column];
+  return typeof d === 'object' && d !== null && Array.isArray((d as Record<string, unknown>)['buckets']) ? (d as ColumnDistribution) : undefined;
+}
+
+export function PanelGrid({ grid, frame }: { readonly grid: NonNullable<PanelData['grid']>; readonly frame?: Frame }) {
+  // An answer of one blueprint may leave its counts out; the grid reads them for each row's source.
+  const answer = typeof grid.answer === 'object' && grid.answer !== null ? { counts: {}, ...grid.answer } : undefined;
+  if (!isAnswer(answer)) return frame ? <PanelTable frame={frame} wide /> : null;
+  const hrefs = new Map((frame?.rows ?? []).flatMap((r) => (r.href ? [[r.key, r.href] as const] : [])));
+  const chips = answer.columns.flatMap((c) => {
+    const d = c.id === 'title' ? undefined : shareOf(grid.distribution, c.id);
+    return d ? [{ id: c.id, title: c.title, d }] : [];
+  });
+  return (
+    <>
+      <div className="pn-grid">
+        <QueryGrid
+          answer={answer}
+          label="Rows"
+          rowHref={(row) => hrefs.get(row.key)}
+          renderCell={(value, _row, column, fallback) => {
+            // A trend draws as its spark and a light as its words, as the panel's own table draws them; the rest as Orrery's grid does.
+            const c = frame?.columns.find((f) => f.id === column.id);
+            return c && (c.kind === 'trend' || c.kind === 'light') ? <Cell v={value} c={c} /> : fallback();
+          }}
+        />
+      </div>
+      {chips.length ? (
+        <div className="pn-chips">
+          {chips.map((c) => (
+            <div key={c.id} className="pn-chip-row">
+              <span>{c.title}</span>
+              <DistributionBar dist={c.d} total={answer.kept} colorOf={(value) => valueColor(undefined, value)} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
 }
