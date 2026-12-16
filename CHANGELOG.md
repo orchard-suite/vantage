@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.12.0](https://github.com/orchard-suite/vantage/compare/v7.11.3...v7.12.0) (2026-12-16)
+
+### Features
+
+* **vantage:** show job deliveries on today and the day ([b72dc8e](https://github.com/orchard-suite/vantage/commit/b72dc8e05272ee06a04eb844302cb9a37b3bd6a5))
+
 ## [7.11.3](https://github.com/orchard-suite/vantage/compare/v7.11.2...v7.11.3) (2026-12-16)
 
 ### Bug Fixes
