@@ -62,7 +62,7 @@ export async function planGaps(ctx: AppContext, orgId: string, reach: Reach, g: 
   const vis = visibleWhere(reach, 3);
   const goals = await ctx.dbRead.query<{ key: string; title: string; slug: string }>(
     `select i.key, i.title, w.slug from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-      where i.org_id = $1 and i.workspace_id = any($2::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal' and i.class in ('not-started', 'in-progress') and ${vis.sql}
+      where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'goal' and i.class in ('not-started', 'in-progress') and ${vis.sql}
         and not exists (select 1 from item_links l join items s on s.id = l.item_id where l.rel = 'toward' and l.target = i.id and s.class in ('not-started', 'in-progress'))
         and not exists (select 1 from items c where c.parent_id = i.id and c.class in ('not-started', 'in-progress'))
       order by i.key limit ${GAPS_MAX}`,

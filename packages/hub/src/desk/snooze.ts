@@ -45,7 +45,7 @@ export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A task's kind, in SQL over `tk`. */
-const TASK = "coalesce(tk.definition ->> 'root', tk.definition ->> 'base') = 'task'";
+const TASK = "tk.root = 'task'";
 
 /** The horizon a task's work must reach before the task is on the Desk. */
 const NOW = 'now';

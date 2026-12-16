@@ -65,7 +65,7 @@ describe('runs', () => {
     const h = await t.ctx.db.query<{ handout: { name: string; words: string; items: string[]; by: string } }>('select handout from runs where id = $1', ['run-aaaa1111']);
     expect(h[0]!.handout).toMatchObject({ name: 'Cache bundle', words: 'AUTH-1 and AUTH-2, then AUTH-3 if both finish.', items: ['AUTH-1', 'AUTH-2', 'AUTH-3'], by: me.principal.userId });
     // It is not a kind of thing: the only item made for it is the order its items run as (VAN-3172 point 2).
-    const made = await t.ctx.db.query<{ key: string; base: string }>("select i.key, coalesce(k.definition ->> 'root', k.definition ->> 'base') as base from items i join item_kinds k on k.id = i.kind_id where i.key not like 'AUTH-%'");
+    const made = await t.ctx.db.query<{ key: string; base: string }>("select i.key, k.root as base from items i join item_kinds k on k.id = i.kind_id where i.key not like 'AUTH-%'");
     expect(made.map((m) => m.base)).toEqual(made.length ? ['order'] : []);
     expect((await refusal(claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c2', { words: 'Mine.' }))).message).toContain("an order belongs to an agent's run");
     expect((await refusal(claim(t.ctx, a, 'AUTH-2', undefined, 'c3', { words: 'x', items: ['not a key'] }))).status).toBe(400);

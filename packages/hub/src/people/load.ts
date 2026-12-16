@@ -20,7 +20,7 @@ export const LOAD_WEEKS = 8;
 export const LOAD_WINDOW_DAYS = 90;
 
 const DAY = 86_400_000;
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+const ROOT = "coalesce(k.root, '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const MIRRORED = 'exists (select 1 from workspace_mirrors m where m.workspace_id = i.workspace_id and m.live)';
 

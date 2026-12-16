@@ -31,7 +31,7 @@ export interface ApprovalsSetting {
 /** Every approval key Vantage writes starts so, apart from the catalog's own and other systems'. */
 export const APPROVAL_KEY = 'vantage';
 
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+const ROOT = "coalesce(k.root, '')";
 const email = (steward: string | null | undefined): string | undefined => {
   const s = steward?.trim().toLowerCase().replace(/^person:/, '');
   return s && s.includes('@') && !s.includes(':') ? s : undefined;

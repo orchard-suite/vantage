@@ -146,7 +146,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
               (select max(substring(l.target from '@([^@]+)@[0-9a-f]+$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%')
             ) as proof_at,
             exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
-            i.owner_kind, i.owner_id, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root, ${spanSql('i.id')} as span
+            i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span
        from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}
        order by ${order} limit ${ROADMAP_MAX + 1}`,
     params,

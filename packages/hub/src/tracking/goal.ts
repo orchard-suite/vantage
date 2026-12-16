@@ -171,7 +171,7 @@ export function towardShare(t: TowardView): number | undefined {
 }
 
 const DROPPED = 'dropped';
-const GOAL_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'";
+const GOAL_ROOT = "k.root = 'goal'";
 
 export async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string; owned: boolean; area: boolean })[]> {
   if (!ids.length) return [];

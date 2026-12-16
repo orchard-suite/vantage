@@ -75,7 +75,7 @@ export interface Ask {
   readonly gone: boolean;
 }
 
-const TASK_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'task'";
+const TASK_ROOT = "k.root = 'task'";
 
 /** The task that asks a person for a round of a checkpoint, a discarded one too; with no round, their open ask of that checkpoint for any round. */
 export async function askOf(db: Db, orgId: string, personId: string, checkpoint: string, round?: string): Promise<Ask | undefined> {

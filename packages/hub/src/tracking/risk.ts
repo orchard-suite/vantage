@@ -52,7 +52,7 @@ export interface RequestRow {
 }
 
 const PAGE = 50;
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base')";
+const ROOT = "k.root";
 
 /** The items in a scope (and the scopes under it) of kinds whose chain ends at `root`, that the caller may see, in classes `classes`. */
 async function inScope<T extends object>(ctx: AppContext, p: Principal, root: string, scope: string, classes: readonly string[], order: string, select: string, limit: number, extra = 'true'): Promise<{ rows: T[]; total: number }> {

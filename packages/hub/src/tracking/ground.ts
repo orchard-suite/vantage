@@ -27,7 +27,7 @@ export interface Ground extends Weighed {
 
 const READ = `select i.id, ${STALE} as stale,
   coalesce((select array_agg(w.key order by w.key) from item_links l join items w on w.id = l.target join item_kinds wk on wk.id = w.kind_id
-    where l.item_id = i.id and l.rel = 'waits-on' and w.class not in ('done', 'parked') and coalesce(wk.definition ->> 'root', wk.definition ->> 'base') = 'unknown'), '{}') as unknowns
+    where l.item_id = i.id and l.rel = 'waits-on' and w.class not in ('done', 'parked') and wk.root = 'unknown'), '{}') as unknowns
   from item_rows i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[])`;
 
 /** Every table the footing reads, so a write to one in the request reads it again. */

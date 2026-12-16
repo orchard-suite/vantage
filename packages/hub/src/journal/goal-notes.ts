@@ -51,7 +51,7 @@ export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id
   const goals = named.size
     ? await ctx.db.query<{ key: string }>(
         `select i.key from items i join item_kinds k on k.id = i.kind_id
-          where i.org_id = $1 and i.id = any($2::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'`,
+          where i.org_id = $1 and i.id = any($2::text[]) and k.root = 'goal'`,
         [ws.org_id, [...new Set(named.values())]],
       )
     : [];

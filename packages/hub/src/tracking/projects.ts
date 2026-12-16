@@ -56,7 +56,7 @@ const repositorySql = (n: number): string => `exists (select 1 from sources s wh
  * code and in SQL over `item_kinds k`.
  */
 const SPACE_LISTS = [
-  { title: TASK_LIST, slug: 'tasks', base: 'task', repository: false, held: (def: KindRow['definition']) => rootOf(def) === 'task', sql: "coalesce(k.definition->>'root', k.definition->>'base') = 'task'" },
+  { title: TASK_LIST, slug: 'tasks', base: 'task', repository: false, held: (def: KindRow['definition']) => rootOf(def) === 'task', sql: "k.root = 'task'" },
   // A space made before VAN-3154 whose Work list holds items keeps it on the agentic base, and that serves as its work list too.
   { title: WORK_LIST, slug: 'work', base: 'people-work', repository: false, held: (def: KindRow['definition']) => onBase(def, 'people-work') || onBase(def, 'agentic-work'), sql: `(${baseSql('people-work')} or ${baseSql('agentic-work')})` },
   { title: AGENTIC_LIST, slug: 'agentic-work', base: 'agentic-work', repository: true, held: (def: KindRow['definition']) => onBase(def, 'agentic-work'), sql: baseSql('agentic-work') },

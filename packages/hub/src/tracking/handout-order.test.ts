@@ -75,7 +75,7 @@ describe("an order's items run as an order", () => {
     const first = (await w.handout('run-aaaa1111')).order!;
     // A stream starts one item at a time, so the second session's hand-out is read as it would ride its claim.
     expect(await orderHandout(w.t.ctx, w.session('run-bbbb2222'), { words: 'take over', items: [w.stock, w.outcome] }, 'second')).toBe(first);
-    const orders = await w.t.ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'");
+    const orders = await w.t.ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where k.root = 'order'");
     expect(orders.map((o) => o.key)).toEqual([first]);
   });
 

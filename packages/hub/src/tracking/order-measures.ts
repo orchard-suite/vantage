@@ -7,7 +7,7 @@
 import type { Db } from '../db/db.ts';
 
 /** The item (aliased `o`, its kind `k`) is an open order. */
-export const OPEN_ORDER = "o.class = 'in-progress' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'";
+export const OPEN_ORDER = "o.class = 'in-progress' and k.root = 'order'";
 
 /** Open orders in one organization by whose move it is, with the tries they count and the longest any has waited on a machine since it last moved. */
 export interface OrderMeasure {

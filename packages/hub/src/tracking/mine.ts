@@ -130,7 +130,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   // Insight cards scan apart, so a detector's first run never pushes the other waits out of the scan.
   const scan = (insight: boolean, n: number): Promise<{ id: string }[]> =>
     ctx.dbRead.query<{ id: string }>(
-      `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.definition ->> 'root', k.definition ->> 'base', '') = 'insight') = $4 and (
+      `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.root, '') = 'insight') = $4 and (
           (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
           or exists (select 1 from item_named n where n.item_id = i.id and (n.why like 'role:%' or n.why = 'asked') and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
         order by i.updated_at desc limit ${n}`,

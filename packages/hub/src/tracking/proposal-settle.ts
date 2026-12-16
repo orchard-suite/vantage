@@ -44,11 +44,11 @@ export function alreadySo(c: Change, s: ItemState, linkedId?: string): boolean {
 export async function settleProposals(tx: Db, orgId: string, itemIds: readonly string[], told: Appended[]): Promise<string[]> {
   if (!itemIds.length) return [];
   // The open proposals whose body names one of the items, read from the items and their bodies, never the event log (VAN-3122).
-  const keys = (await tx.query<{ key: string }>(`select i.key from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> 'proposal'`, [[...itemIds]])).map((r) => `%${r.key}%`);
+  const keys = (await tx.query<{ key: string }>(`select i.key from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and coalesce(k.root, '') <> 'proposal'`, [[...itemIds]])).map((r) => `%${r.key}%`);
   if (!keys.length) return [];
   const open = await tx.query<{ id: string }>(
     `select i.id from items i join item_kinds k on k.id = i.kind_id join item_bodies b on b.id = i.body_id
-      where i.org_id = $1 and i.class = 'not-started' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'proposal' and b.text ilike any($2::text[])`,
+      where i.org_id = $1 and i.class = 'not-started' and k.root = 'proposal' and b.text ilike any($2::text[])`,
     [orgId, keys],
   );
   const out: string[] = [];

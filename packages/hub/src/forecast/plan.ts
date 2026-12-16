@@ -30,7 +30,7 @@ import { enqueue } from '../worker/jobs.ts';
 const OUTSIDE = /^(ticket|run|record):/;
 
 
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+const ROOT = "coalesce(k.root, '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const DAY = 86_400_000;
 

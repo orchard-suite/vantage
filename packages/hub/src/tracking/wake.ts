@@ -86,7 +86,7 @@ export interface ListenerWake {
 }
 
 /** The item (aliased `i`, its kind `k`) is an order: its wake is news for the session that wrote it, read even once it is done, and nobody ever claims it. */
-const ORDER = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'";
+const ORDER = "k.root = 'order'";
 
 /**
  * A listener's beat (ORC-1027): keeps that the listener on this machine is

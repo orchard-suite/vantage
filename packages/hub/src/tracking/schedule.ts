@@ -44,7 +44,7 @@ export interface SchedulePlace {
 }
 
 /** The kinds whose items are work a builder takes: not an order, a person's task, a goal, a date, or a card the hub raised. */
-const WORK_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '') not in ('order', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
+const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
 
 /** The time a size's likely and late finish take when nothing of it was measured. */
 const DRAWN_AT = { likely: 45, late: 90 } as const;
@@ -136,7 +136,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
               i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
               (select array_agg(${WAIT_NAME}) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits,
               (select count(*)::int from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
-                where l.target = i.id and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.definition ->> 'root', xk.definition ->> 'base', '') <> 'order') as frees
+                where l.target = i.id and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order') as frees
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}`,
       [p.orgId, spaces, ...vis.params],
@@ -151,7 +151,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[] }>(
       `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in, array(select t.key from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'waits-on' order by l.ord) as goals
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.class = 'in-progress' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' and ${visOrders.sql}`,
+        where i.org_id = $1 and i.class = 'in-progress' and k.root = 'order' and ${visOrders.sql}`,
       [p.orgId, ...visOrders.params],
     ),
     ctx.dbRead.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[])', [p.orgId, spaces]),

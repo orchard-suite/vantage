@@ -94,7 +94,7 @@ export interface SeamlessRecord {
   readonly spine: string;
 }
 
-const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const WORK = `coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 const OPEN = "i.class in ('not-started', 'in-progress')";
 

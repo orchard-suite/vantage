@@ -53,7 +53,7 @@ async function seeded() {
   const steer = (text: string) => write(t.ctx, p, [{ address: 'steering', text }], undefined, { surface: 'mcp' });
   const orders = () => t.ctx.db.query<{ key: string; state: string; walk: string | null; goals: string[] }>(
     `select o.key, o.state, o.labels ->> 'walk_in' as walk, array(select g.key from item_links l join items g on g.id = l.target where l.item_id = o.id and l.rel = 'waits-on' order by l.ord) as goals
-       from items o join item_kinds k on k.id = o.kind_id where coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' order by o.created_at`,
+       from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' order by o.created_at`,
   );
   return { t, p, cache, show, session, steer, orders };
 }

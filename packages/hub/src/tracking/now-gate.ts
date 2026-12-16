@@ -120,7 +120,7 @@ export async function throughNow(ctx: AppContext, p: Principal, input: PutInput,
 async function asking(ctx: AppContext, f: Found): Promise<string | undefined> {
   const open = await ctx.db.query<{ key: string; text: string }>(
     `select o.key, b.text from items o join item_kinds k on k.id = o.kind_id join item_bodies b on b.id = o.body_id
-      where o.org_id = $1 and o.class = 'not-started' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'proposal'
+      where o.org_id = $1 and o.class = 'not-started' and k.root = 'proposal'
         and exists (select 1 from item_events e where e.item_id = o.id and e.type = 'against' and e.data -> 'items' ? $2)`,
     [f.item.orgId, f.item.id],
   );

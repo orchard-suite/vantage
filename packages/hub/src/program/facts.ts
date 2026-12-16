@@ -125,7 +125,7 @@ export interface ProgramFacts {
   readonly agents: { readonly load: readonly AgentLoad[]; readonly delegated: number; readonly spend: readonly Spend[] };
 }
 
-const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+const ROOT = "coalesce(k.root, '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const OPEN = "i.class in ('not-started', 'in-progress')";
 const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';

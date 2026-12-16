@@ -157,7 +157,7 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
   }
 
   const kinds = await db.query<{ id: string; ws: string; wslug: string; address: string; name: string; root: string | null; states: LifecycleState[] | null; moves: LifecycleMove[] | null }>(
-    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.address, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root, ik.definition -> 'states' as states, ik.definition -> 'moves' as moves from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.address`,
+    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.address, ik.name, ik.root as root, ik.definition -> 'states' as states, ik.definition -> 'moves' as moves from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.address`,
     [orgId],
   );
   const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.id)]));
