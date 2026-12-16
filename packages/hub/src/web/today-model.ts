@@ -14,16 +14,21 @@ import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/kinds.ts';
 import type { HomeTabs } from './dashboard-model.ts';
-import type { StageView } from './desk-stage-model.ts';
+import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 
 /** The days left from a day (`YYYY-MM-DD`) to the end of a year, that day not counted; the day's own year by default. */
 export const daysLeftIn = (day: string, year = Number(day.slice(0, 4))): number => Math.max(0, Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1);
 
+/** What Today draws of an ask's card: its acts, and a question's card to answer in place. The Inbox opens the rest. */
+export type TodayCard =
+  | { readonly form: 'question'; readonly acts: readonly Act[]; readonly card: Extract<StageView, { readonly form: 'question' }>['card'] }
+  | { readonly form: Exclude<StageView['form'], 'question'>; readonly acts: readonly Act[] };
+
 /** One ask: its row, and its card's acts when the card could be read. */
 export interface TodayAsk {
   readonly row: DeskRow;
-  readonly stage?: StageView;
+  readonly stage?: TodayCard;
 }
 
 /** One program the reader stewards: its health, why, and its work by class. */

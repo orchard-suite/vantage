@@ -259,6 +259,32 @@ export function changeCard(r: Resolved): ChangeCard {
   }
 }
 
+/** How much of a card to read: all of it for the Inbox, or for Today only its acts and a question's card, which is all Today draws. */
+export type Depth = 'whole' | 'acts';
+
+/** What a card reads past its acts: the item's facts, who is on the other end, the item it may repeat, its newest note, and its run. */
+interface Extras {
+  readonly facts: (f: Found, href: string) => Promise<ItemFacts>;
+  readonly ends: (f: Found, asker: Asker | null) => Promise<Ends>;
+  readonly repeat: (f: Found) => Promise<Repeat | null>;
+  readonly note: (f: Found) => Promise<LastNote | null>;
+  readonly run: (f: Found) => Promise<RunRecord | null>;
+}
+
+/** A card read only for its acts holds the item's own fields and nothing read past them. */
+const ACTS_ONLY: Extras = {
+  facts: async (f, href) => ({ key: f.item.key, title: f.item.title, state: f.item.state, href, owner: null, holders: [], excerpt: '', done: [], history: null }),
+  ends: async () => ({ end: { where: 'nobody', line: '' }, closed: [] }),
+  repeat: async () => null,
+  note: async () => null,
+  run: async () => null,
+};
+
+function extrasOf(ctx: AppContext, p: Principal, depth: Depth): Extras {
+  if (depth === 'acts') return ACTS_ONLY;
+  return { facts: (f, href) => factsOf(ctx, p, f, href), ends: (f, asker) => endsOf(ctx, p, f, asker), repeat: (f) => repeatOf(ctx, p, f), note: (f) => lastNoteOf(ctx, f), run: (f) => runOf(ctx, f) };
+}
+
 /** The item a finding is about, when its subject names one the reader may see. */
 async function subjectItem(ctx: AppContext, p: Principal, subject: unknown): Promise<Found | undefined> {
   const key = subjectKey(subject);
@@ -272,12 +298,12 @@ async function subjectItem(ctx: AppContext, p: Principal, subject: unknown): Pro
  * do dismisses it with the reader's reason, so the same facts never raise
  * it again.
  */
-async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<BareStage> {
+async function insightStage(ctx: AppContext, p: Principal, row: DeskRow, x: Extras): Promise<BareStage> {
   const f = await findItem(ctx, p, row.key);
   const { lead, rest } = personBody(await bodyOf(ctx, f.item));
   const seen = rest.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
   const s = await subjectItem(ctx, p, f.item.labels['subject']);
-  const about = s ? await factsOf(ctx, p, s, `/w/${encodeURIComponent(await workspaceSlug(ctx, s.item.workspaceId))}/work/${encodeURIComponent(s.item.key)}`) : null;
+  const about = s ? await x.facts(s, `/w/${encodeURIComponent(await workspaceSlug(ctx, s.item.workspaceId))}/work/${encodeURIComponent(s.item.key)}`) : null;
   const dismiss = (await movesOf(ctx, p, f)).find((m) => classOf(f.kind.definition, m.to) === 'parked');
   const acts: Act[] = [
     ...(about ? [{ label: `Follow up in ${about.key}`, key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: itemApi(about.key, 'links'), body: { rel: 'came-from', target: row.key }, primary: true, result: `a lead on ${about.key}` }] : []),
@@ -287,9 +313,9 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promis
 }
 
 /** An item's stage; `why` is what the item waits on the reader to do (Mine's waiting). */
-async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[]): Promise<BareStage> {
+async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[], x: Extras): Promise<BareStage> {
   const f = await findItem(ctx, p, row.key);
-  const item = await factsOf(ctx, p, f, row.href);
+  const item = await x.facts(f, row.href);
   // No card offers triage itself: it is an agent's job, and no space has the agent yet (VANR-392).
   const moves = (await movesOf(ctx, p, f)).filter((m) => !isTriageMove(f.kind.definition, { from: f.item.state, to: m.to }));
   const move = itemApi(row.key, 'move');
@@ -299,7 +325,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
     const said = q.card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
     const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(said ? { outcome: said } : {}) };
-    return { form: 'question', row, card, by: q.by, at: q.at, item, note: await lastNoteOf(ctx, f), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, q.by)) };
+    return { form: 'question', row, card, by: q.by, at: q.at, item, note: await x.note(f), acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, q.by)) };
   }
   if (row.form === 'proposal') {
     let cards: ChangeCard[] = [];
@@ -323,13 +349,13 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
       { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];
-    return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
+    return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
   }
   if (row.form === 'task') {
     // A step is finished in one act (VAN-3139): Done, with a note if the reader likes one. Nobody waits on an answer.
     const done = doneMove(f, moves);
     const acts: Act[] = done ? [moveAct(move, done, { label: 'Done', key: 'a', icon: 'check', primary: true })] : [];
-    return { form: 'move', row, item, moves: done ? [done.label] : [], acts: await withOutcomes(ctx, f, acts), repeat: null, opening: false, ...(await endsOf(ctx, p, f, row.who)) };
+    return { form: 'move', row, item, moves: done ? [done.label] : [], acts: await withOutcomes(ctx, f, acts), repeat: null, opening: false, ...(await x.ends(f, row.who)) };
   }
   if (row.form === 'move') {
     // Every move the row names is an act on the card (VANR-392), the first on its key, so the card offers what its line says.
@@ -346,7 +372,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       ...(askedOf(f.kind.definition, f.item).some((o) => o.kind !== 'user' || o.id !== p.userId) ? [{ label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' }] : []),
     ];
     const opening = f.kind.definition.states[0]?.id === f.item.state && f.item.class === 'not-started';
-    return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts: await withOutcomes(ctx, f, acts), repeat: await repeatOf(ctx, p, f), opening, ...(await endsOf(ctx, p, f, row.who)) };
+    return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts: await withOutcomes(ctx, f, acts), repeat: await x.repeat(f), opening, ...(await x.ends(f, row.who)) };
   }
   // A check: what proves it, and the act that ends it.
   const done = doneMove(f, moves);
@@ -359,7 +385,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
   if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Give it back', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
-  return { form: 'check', row, item, run: await runOf(ctx, f), proof, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
+  return { form: 'check', row, item, run: await x.run(f), proof, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
 }
 
 /**
@@ -389,7 +415,7 @@ function rulingActs(api: string, g: RulingSuggestion | undefined): Act[] {
   return g?.ruling === 'decline' ? [decline, accept] : [accept, decline];
 }
 
-async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<BareStage> {
+async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[], x: Extras): Promise<BareStage> {
   switch (row.form) {
     case 'record': {
       const d = await readDecision(ctx, p, row.key);
@@ -430,12 +456,12 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
     case 'stale': {
       const f = await findItem(ctx, p, row.key);
       const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
-      return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], ...(await endsOf(ctx, p, f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true, result: 'points at the new one' }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep', result: 'stops asking' }] };
+      return { form: 'check', row, item: await x.facts(f, row.href), run: null, proof: [], ...(await x.ends(f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true, result: 'points at the new one' }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep', result: 'stops asking' }] };
     }
     case 'insight':
-      return insightStage(ctx, p, row);
+      return insightStage(ctx, p, row, x);
     default:
-      return itemStage(ctx, p, row, m.waiting.why[row.key] ?? []);
+      return itemStage(ctx, p, row, m.waiting.why[row.key] ?? [], x);
   }
 }
 
@@ -480,7 +506,7 @@ export function askOf(s: BareStage): string {
 }
 
 /** The stage for a row of the reader's queue, with the question it asks. */
-export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<Stage> {
-  const s = await bareStage(ctx, p, row, m, mentions);
+export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[], depth: Depth = 'whole'): Promise<Stage> {
+  const s = await bareStage(ctx, p, row, m, mentions, extrasOf(ctx, p, depth));
   return { ...s, ask: askOf(s) };
 }
