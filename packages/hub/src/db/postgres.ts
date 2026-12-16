@@ -6,7 +6,10 @@ import type { Logger } from '../log.ts';
 /** A password asked for again each time a connection opens, for a credential that expires. */
 export type PasswordSource = () => Promise<string>;
 
-export function connectPostgres(url: string, log: Logger, opts: { max: number; password?: PasswordSource | undefined } = { max: 10 }): Db {
+/** How a pool tells its caller each wait for a free connection, in milliseconds. */
+export type OnPoolWait = (ms: number) => void;
+
+export function connectPostgres(url: string, log: Logger, opts: { max: number; password?: PasswordSource | undefined; onWait?: OnPoolWait | undefined } = { max: 10 }): Db {
   const sql = postgres(url, {
     max: opts.max,
     ...(opts.password ? { password: opts.password } : {}),
@@ -25,7 +28,35 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     },
   });
   log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, auth: opts.password ? 'token' : 'password' });
-  return wrap(sql, sql, log);
+  return wrap(sql, sql, log, turns(opts.max, opts.onWait));
+}
+
+/** Runs a statement or a transaction once one of the pool's connections is free. */
+type Turn = <T>(fn: () => Promise<T>) => Promise<T>;
+
+/**
+ * Hands out the pool's connections in turn, as many at once as the pool
+ * holds, so a wait for one is timed: the driver would queue it unseen,
+ * and the wait would read as the statement's own time.
+ */
+export function turns(max: number, onWait?: OnPoolWait): Turn {
+  let free = max;
+  const waiting: (() => void)[] = [];
+  return async (fn) => {
+    if (free > 0) free--;
+    else {
+      const at = performance.now();
+      await new Promise<void>((r) => waiting.push(r));
+      onWait?.(performance.now() - at);
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    }
+  };
 }
 
 /** Inside a transaction: whether its connection has died, and the notices it sends once it commits. */
@@ -34,7 +65,9 @@ interface TxState {
   readonly notices: Notices;
 }
 
-function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): Db {
+function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?: TxState): Db {
+  // Inside a transaction its own connection is held already; waiting for another would wait on itself.
+  const take: Turn = sql === root ? turn : (fn) => fn();
   const db: Db = {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       // The driver crashes the process when asked to write on a connection it has closed.
@@ -44,7 +77,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
       const read = READ.test(text);
       for (let attempt = 1; ; attempt++) {
         try {
-          const rows = await sql.unsafe(text, params.map(bindable) as never[]);
+          const rows = await take(() => sql.unsafe(text, params.map(bindable) as never[]));
           return rows as unknown as T[];
         } catch (err) {
           if (tx && dropped(err)) tx.dead = true;
@@ -55,7 +88,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
       }
     },
     exec: async (text) => {
-      await sql.unsafe(text);
+      await take(() => sql.unsafe(text));
     },
     transaction: async (fn) => {
       // A transaction whose connection died before its commit went out was rolled back by the
@@ -64,10 +97,10 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
         let committing = false;
         try {
           const state: TxState = { dead: false, notices: new Notices() };
-          const out = await (sql as Sql).begin(async (t) => {
+          const out = await take(() => (sql as Sql).begin(async (t) => {
             let result: Awaited<ReturnType<typeof fn>>;
             try {
-              result = await fn(wrap(root, t, log, state));
+              result = await fn(wrap(root, t, log, turn, state));
             } catch (err) {
               // On a lost connection the driver would write a rollback on the dead socket and crash
               // the process. The server has rolled back already, and the driver's own close handler
@@ -77,8 +110,8 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
             }
             committing = true;
             return result;
-          });
-          await sendAfter(root, state.notices, log);
+          }));
+          if (state.notices.size) await take(() => sendAfter(root, state.notices, log));
           return out as Awaited<ReturnType<typeof fn>>;
         } catch (err) {
           if (sql !== root || committing || attempt >= RETRIES || !(neverSent(err) || dropped(err))) throw err;

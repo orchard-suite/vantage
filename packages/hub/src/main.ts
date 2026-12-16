@@ -34,6 +34,7 @@ import { retireNarrowing } from './access/retire.ts';
 import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
 import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
+import { waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
 import type { AppContext } from './context.ts';
 import { createHubApp, sproutParts, type Lifecycle } from './web/app.ts';
@@ -67,11 +68,11 @@ const HELP = `vantage-hub <command>
 export async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
-  const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password });
+  const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool });
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
   const load = new Load(primary, log);
   const db = measuredDb(primary, load);
-  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password }), load) : db;
+  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool }), load) : db;
   const blob = measuredBlob(await openBlobStore(config, log), load);
   const fetchImpl = measuredFetch(globalThis.fetch, load);
   const connectors = defaultRegistry();

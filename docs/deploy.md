@@ -1082,7 +1082,7 @@ times reaches the metrics by the minute (VAN-6005), each in seconds:
 | `vantage.job.wait.duration` | `task`: from when the job was due until a worker took it |
 | `vantage.files.duration` | `operation` (put, get, size, delete, list), `outcome` |
 | `http.client.request.duration` | `server.address`, `outcome` (ok, error, throttled) |
-| `vantage.work.part.duration` | `area` (people, agents, in, jobs), `part` (db, files, render, outbound, own) |
+| `vantage.work.part.duration` | `area` (people, agents, in, jobs), `part` (db, pool, files, render, search, outbound, own; pool is the wait for a free database connection) |
 
 No metric names a person, an agent, a token, or a workspace; the Load page
 answers who. Beside them: `vantage.build_info` (1, with `version`) and
