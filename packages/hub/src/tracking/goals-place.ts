@@ -14,7 +14,8 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
-import { findItem } from './access.ts';
+import { findItem, reachOf, type Reach } from './access.ts';
+import { maybe } from '../db/db.ts';
 import { goalOf, type GoalView } from './goal.ts';
 import { sightOf, type SightGoal, type SightStep } from './goal-sight.ts';
 import type { ItemState } from './state.ts';
@@ -23,7 +24,7 @@ import type { KindDef } from './kinds.ts';
 import { isOwner, stewardsOf } from './owner.ts';
 import { find, type Row } from './read.ts';
 import { runQuery } from './query-read.ts';
-import type { FindQuery } from './where.ts';
+import { itemWhere, type FindQuery } from './where.ts';
 
 /** The most goals one cut reads; a cut with more is narrowed by its filter. */
 export const PLACE_MAX = 200;
@@ -81,7 +82,10 @@ export function cutsOf(tree: readonly Scope[], homes: readonly string[], steward
 }
 
 /** Whether a cut holds a goal this year that the reader may see. */
-export const holdsGoals = async (ctx: AppContext, p: Principal, cut: Cut, year: number): Promise<boolean> => (await find(ctx, p, { ...cutQuery(cut, year), limit: 1 })).rows.length > 0;
+export async function holdsGoals(ctx: AppContext, p: Principal, cut: Cut, year: number, reach: Reach): Promise<boolean> {
+  const { where, params } = await itemWhere(ctx, p, cutQuery(cut, year), reach);
+  return !!(await maybe(ctx.dbRead, `select 1 as x from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} limit 1`, params));
+}
 
 /**
  * Where the place opens when the reader stewards no scope (VAN-5066 point 3):
@@ -92,7 +96,8 @@ export const holdsGoals = async (ctx: AppContext, p: Principal, cut: Cut, year: 
 export async function opening(ctx: AppContext, p: Principal, cs: Cuts, year: number): Promise<Cuts> {
   // A reader who may see no goal this year looks no further.
   if (cs.opens !== MINE_CUT || !(await factsOf(ctx, p, year)).goals) return cs;
-  for (const cut of cs.cuts) if (await holdsGoals(ctx, p, cut, year)) return { ...cs, opens: cut.id };
+  const reach = await reachOf(ctx, p);
+  for (const cut of cs.cuts) if (await holdsGoals(ctx, p, cut, year, reach)) return { ...cs, opens: cut.id };
   return cs;
 }
 

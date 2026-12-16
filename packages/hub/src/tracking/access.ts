@@ -49,7 +49,7 @@ export interface Reach {
   readonly within?: readonly string[];
   /** The caller manages someone (VAN-3108): they read the goals in each direct report's personal workspace. */
   readonly manages?: true;
-  /** The scopes the caller stewards (VAN-5066): they read the goals in every workspace under each, short of a restricted one. */
+  /** The scopes the caller stewards and every scope under them (VAN-5066): they read the goals in each one's workspaces, short of a restricted one. */
   readonly stewards?: readonly string[];
   /** For a showcase job's run (VAN-3143): the direct pieces of the one item it is for that live outside its workspace, which it reads and never changes. */
   readonly pieces?: readonly string[];
@@ -72,15 +72,21 @@ const managedSql = (user: string): string =>
  * The goals (aliased `i`) a steward reads as one (VAN-5066): a goal whose
  * scope, or its workspace's, is a scope the caller stewards or one under
  * it, in a workspace in service that is not restricted. `scopes` is the
- * parameter that holds the stewarded scopes.
+ * parameter that holds those scopes, the ones under included.
  */
 const stewardedSql = (scopes: string): string =>
-  `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and sk.root = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) in (with recursive under(id) as (select id from scopes where org_id = i.org_id and id = any(${scopes}::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = i.org_id) select id from under)) and ${inService('i.workspace_id')})`;
+  `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and sk.root = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) = any(${scopes}::text[])) and ${inService('i.workspace_id')})`;
 
-/** The scopes a person stewards; an automation token or an app stewards none. */
+/** The scopes a person stewards, with every scope under each; an automation token or an app stewards none. */
 async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
   if (p.token?.kind === 'automation' || p.module || p.connector) return [];
-  return once(`stewards\n${p.orgId}\n${p.userId}`, ['scopes', 'person_addresses', 'teams'], async () => [...(await stewardsOf(ctx.db, p.orgId))].filter(([, o]) => isOwner(o, p)).map(([id]) => id));
+  return once(`stewards\n${p.orgId}\n${p.userId}`, ['scopes', 'person_addresses', 'teams'], async () => {
+    const led = [...(await stewardsOf(ctx.db, p.orgId))].filter(([, o]) => isOwner(o, p)).map(([id]) => id);
+    if (!led.length) return [];
+    // The tree is walked once a request, so a read of many goals matches each against a list.
+    const under = await ctx.db.query<{ id: string }>('with recursive under(id) as (select id from scopes where org_id = $1 and id = any($2::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under', [p.orgId, led]);
+    return under.map((r) => r.id);
+  });
 }
 
 /** Whether a person manages anyone the catalog names (VAN-3094); an automation token or an app reads as no manager. */
