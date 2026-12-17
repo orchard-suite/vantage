@@ -118,7 +118,7 @@ const Verdict = z.object({ n: z.number().int(), means: z.string(), clear: z.numb
 /** Judges titles in one call, each with where it lives when known. Throws when the model answers for fewer titles than it was given. */
 export async function judgeTitles(ask: JsonAsk, model: string, titles: readonly { readonly title: string; readonly where?: string | undefined }[]): Promise<TitleJudged[]> {
   const prompt = titles.map((t, i) => `<title n="${i + 1}"${t.where ? ` where="${t.where.replace(/"/g, "'")}"` : ''}>${t.title}</title>`).join('\n');
-  const raw = await ask({ model, system: JUDGE_SYSTEM, prompt, schema: VERDICTS, maxTokens: 200 + 160 * titles.length });
+  const raw = await ask({ model, system: JUDGE_SYSTEM, prompt, schema: VERDICTS, maxTokens: 2_000 + 300 * titles.length });
   const rows = z.object({ verdicts: z.array(z.unknown()) }).safeParse(raw).data?.verdicts ?? (Array.isArray(raw) ? raw : []);
   const verdicts = rows.flatMap((r) => Verdict.safeParse(r).data ?? []);
   const out = titles.map((_, i) => verdicts.find((v) => v.n === i + 1));
