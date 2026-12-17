@@ -98,9 +98,10 @@ describe('what a run spent', () => {
     const other = await t.bearer('reader');
     const reports = [{ at: '2026-12-02T15:00:00.000Z', usage: [opus(500_000, 50_000)] }, { at: '2026-12-03T15:00:00.000Z', usage: [opus(1_000_000, 100_000)] }, { at: '2999-01-01T00:00:00.000Z', usage: [opus(9_000_000, 0)] }];
     expect(await restateSpend(t.ctx, other.principal, 'run-a', { reports })).toEqual({ restated: false });
-    expect(await restateSpend(t.ctx, me.principal, 'run-a', { reports })).toEqual({ restated: true, reports: 2, usd: 6 });
+    expect(await restateSpend(t.ctx, me.principal, 'run-a', { reports, paid: 'subscription' })).toEqual({ restated: true, reports: 2, usd: 6 });
     expect((await runSpent(t.ctx.db, me.principal.orgId, 'run-a'))?.usd).toBe(6);
     const days = await personDays(t.ctx.db, me.principal.orgId, new Date('2026-12-01T06:00:00.000Z'), new Date('2026-12-04T06:00:00.000Z'), 'America/Chicago');
-    expect(days.map((d) => [d.day, d.usd])).toEqual([['2026-12-02', 3], ['2026-12-03', 3]]);
+    // A subscription meters no token, so none of it is what a gateway counts.
+    expect(days.map((d) => [d.day, d.usd, d.metered])).toEqual([['2026-12-02', 3, 0], ['2026-12-03', 3, 0]]);
   });
 });

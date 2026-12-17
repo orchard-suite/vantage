@@ -2,7 +2,9 @@
  * The Money room as the app draws it: what was used on AI in a month and
  * how much of it reached the hub, day by day and person by person, and
  * every limit with what it counts. Used is the AI gateway's count, read
- * from Tally; reported is what agent runs sent the hub (VAN-3200). The
+ * from Tally; reported is what agent runs sent the hub (VAN-3200), and
+ * beside a gateway only what runs paid by the token sent, since a
+ * subscription's work passes no gateway. The
  * gap is what the gateway counted on the days a person reported nothing;
  * the two are never subtracted, because their counts differ. A hub that
  * reads no gateway shows what was reported, and who ran agents without

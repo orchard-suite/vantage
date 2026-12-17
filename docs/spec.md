@@ -4983,8 +4983,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with a shell and awk alone, as the rest of the hook, so every machine
   the plugin runs on reports it. Each session counts only the turns it
   ran: a resumed session's transcript starts with copies of the turns
-  before it, stamped with the session that ran them, and counting those
-  again would report a day's spend more than once. A run's own person
+  before it, stamped with the session that ran them, and a forked one's
+  copies are marked with the session they came from; counting either
+  again would report a day's spend more than once. A report says how the
+  run was paid: by the token (a key, a cloud's model service, or a
+  gateway) or by a subscription, which meters no token. Against a
+  gateway's count the Money room compares only work paid by the token;
+  every report still counts against its run's items and the house cap. A run's own person
   can replace what it reported with a recount
   (`POST /runs/<run>/spend/restate`, every report again, in order), which
   mends a history counted wrong. The hub prices it at API prices

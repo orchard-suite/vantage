@@ -319,6 +319,10 @@ case "$cmd" in
     body="$(printf '%s\n' "$out" | sed -n 1p)"
     through="$(printf '%s\n' "$out" | sed -n 2p)"
     [ -n "$body" ] || exit 0
+    # A model reached through a key, a cloud, or a gateway is paid by the token; a signed-in subscription meters none.
+    paid=subscription
+    [ -n "${CLAUDE_CODE_USE_FOUNDRY:-}${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}" ] && paid=tokens
+    body="${body%\}},\"paid\":\"$paid\"}"
     post spend "$body" 5 >/dev/null || exit 0
     [ -n "$through" ] || exit 0
     mkdir -p "$(dirname "$since")" && printf '%s' "$through" > "$since"

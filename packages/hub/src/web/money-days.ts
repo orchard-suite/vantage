@@ -124,9 +124,12 @@ export function linesOf(f: MoneyFacts, keys: readonly GatewayKey[]): Line[] {
       for (const [d, v] of k.days) l.used.set(d, (l.used.get(d) ?? 0) + v);
     } else apps.push({ name: appName(k.key), app: true, used: new Map(k.days), rep: new Map(), runs: new Map() });
   }
+  // Against a gateway's count, only work paid by the token: a subscription's passes no gateway.
+  const read = f.gateway.state === 'read';
   for (const d of f.days) {
     const l = line(d.person, byId.get(d.person)?.name ?? 'A person', d.person);
-    if (d.usd > 0) l.rep.set(d.day, d.usd);
+    const rep = read ? d.metered : d.usd;
+    if (rep > 0) l.rep.set(d.day, rep);
     if (d.runs) l.runs.set(d.day, { runs: d.runs, priced: d.priced });
   }
   const order = (a: Line, b: Line): number => usedOf(b) - usedOf(a) || repOf(b) - repOf(a) || a.name.localeCompare(b.name);
