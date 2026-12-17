@@ -39,27 +39,28 @@ function Add({ drop, where }: { readonly drop: Group['drop']; readonly where: st
   );
 }
 
-/** The properties a card shows as faces at its top right, beside its key: who holds it and who owns it. */
+/** The properties a card shows as faces at the right end of its last line, where the row shows them: who holds it and who owns it. */
 const FACES = ['holder', 'owner'];
 
+/** A card is the row folded to a column's width: its mark and key, its title and its line under it, then its properties with the faces last. */
 function Card({ r, at }: { readonly r: ListRow; readonly at?: Group }) {
   const l = useList();
   const { className, ...drag } = l.row(r, at);
-  const props = l.d.props.some((p) => !FACES.includes(p) && (r.brief?.[p] ?? r.cells[p]));
+  const has = (only: boolean) => l.d.props.some((p) => FACES.includes(p) === only && (r.brief?.[p] ?? r.cells[p]));
   return (
     <article className={`bd-card${r.quiet ? ' quiet' : ''}${className}`} {...usePeekRow(r)} {...drag}>
       <div className="bd-l1">
         {l.src.pick ? <PickBox r={r} /> : null}
         <RowMark r={r} />
         <RowKey r={r} />
-        <span className="sp" />
-        <PropCells r={r} d={l.d} only={FACES} />
       </div>
       <span className="ls-t">{r.title}</span>
       {r.sub ? <SubLine s={r.sub} /> : null}
-      {props ? (
+      {has(false) || has(true) ? (
         <div className="bd-l3">
           <PropCells r={r} d={l.d} except={FACES} />
+          <span className="sp" />
+          <PropCells r={r} d={l.d} only={FACES} />
         </div>
       ) : null}
     </article>
