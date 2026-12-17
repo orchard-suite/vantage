@@ -8142,7 +8142,8 @@ its install's space alone. Run now runs it at once.
 6. An orphan has no open line. If its Done when is all met but the hub
    holds a release it cannot see, or it has no Done when, file one
    proposal for each owner in the type whose base is `proposal`
-   (`GET /kinds`), owned by that owner: title `Close <n> shipped items`,
+   (`GET /kinds` names each type's `address`; file by that), owned by
+   that owner: title `Close <n> shipped items`,
    and a `body` whose text is a short paragraph and then a fenced
    `proposal` block (three backticks and the word `proposal`), whose
    changes are one `report` per item its title, body, runs, and commits
@@ -8175,8 +8176,8 @@ the run has:
 | Tick a line | `vantage_item` with `tick` | `POST /items/SW-12/ticks` `{"criterion": 2, "check": "..."}` |
 | Note what is left | `vantage_item` with `note` | `POST /items/SW-12/notes` `{"text": "..."}` |
 | Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
-| The proposal type | `vantage_outline` the space | `GET /kinds` |
-| File a proposal | `vantage_write` to the type, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+| The proposal type | `vantage_outline` the space | `GET /kinds`: the `address` of the one whose `base` is `proposal` |
+| File a proposal | `vantage_write` to the type, with `owner:` | `PUT /items` `{"kind": "<address>", "title": "...", "owner": "<owner>", "body": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 

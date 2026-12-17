@@ -149,6 +149,15 @@ describe('proposals', () => {
     expect((await settleAsks(t.ctx))['agent-files-alone']).toEqual({ acted: 0, told: 0 });
   });
 
+  test('the list of kinds names each kind by its address, so a job finds the type whose base is proposal and files in it', async () => {
+    const { t, ada, bot } = await seeded();
+    const kinds = (await t.json('/api/v1/kinds', { headers: ada.headers })).body['kinds'] as { address: string; base: string }[];
+    const type = kinds.find((k) => k.base === 'proposal')!;
+    const one = (await t.json(`/api/v1/kinds/${type.address.replace('/', ':')}`, { headers: ada.headers })).body['kind'] as { address: string; name: string };
+    expect(one).toMatchObject({ address: type.address, name: 'Shop proposals' });
+    expect((await put(t.ctx, bot, { kind: type.address, title: 'Move the cache work', body: proposal(CHANGES) }, 'by-address')).line).toContain('created ADA-5');
+  });
+
   test('a person declines with a note; an agent may not', async () => {
     const { t, ada, bot } = await seeded();
     await put(t.ctx, bot, { kind: 'PROP', title: 'Drop the reports', body: proposal('  - { id: c1, do: drop, item: ADA-4 }') }, 'p1');
