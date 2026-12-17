@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.64.0](https://github.com/orchard-suite/vantage/compare/v7.63.0...v7.64.0) (2026-12-17)
+
+### Features
+
+* **vantage:** my work as cards over one list ([2b7551c](https://github.com/orchard-suite/vantage/commit/2b7551c55b29609520a3bd82de27e267b8a4101e))
+
 ## [7.63.0](https://github.com/orchard-suite/vantage/compare/v7.62.0...v7.63.0) (2026-12-17)
 
 ### Features
