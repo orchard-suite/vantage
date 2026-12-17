@@ -224,8 +224,8 @@ reader's cases alone (below): for every other case a hub change is judged
 with the next input that changes, or by hand. No case picked is a pass
 with no model call. Agents load the branch `evaluated`: after a pass
 it moves, forward only, to the newest release whose eval inputs passed. A
-case that stays low holds the branch and files one work item on the
-roadmap; the next change to an eval input is judged again. The run keeps
+case that stays low holds the branch and proposes one work item to the
+roadmap, which its owner accepts in one press; the next change to an eval input is judged again. The run keeps
 its state, each run's cases, scores, time, and cost (`runs/`), its logs,
 and its reports in `~/.cache/vantage/eval-run/`. `make evals` judges a
 checkout by hand, the same way, against where it left `origin/main`, and

@@ -13,8 +13,9 @@
  * for its turn (one judge works on a machine at a time), reads which eval
  * inputs changed since the last commit that passed, and picks the cases
  * that change touches (eval-pick.ts). Nothing picked passes with no model
- * call. A pass moves `passed`. A case that stays low holds it, and files
- * one work item on the roadmap vantage.yaml names. A fault of the machinery
+ * call. A pass moves `passed`. A case that stays low holds it, and
+ * proposes one work item to the roadmap vantage.yaml names: the run works
+ * by itself, so the hub takes its work only as a proposal (VAN-3201). A fault of the machinery
  * changes nothing: the run exits 75, and the next run judges the same
  * change.
  *
@@ -84,7 +85,7 @@ export function changedInTree(root: string, base: string): string[] {
   return [...names].filter(isInput).filter((n) => n !== MANIFEST || unversioned(shown(repo, base, n)) !== unversioned(manifest));
 }
 
-/** What holds the branch: the commit a case fell at, the cases, and the work item filed for it. */
+/** What holds the branch: the commit a case fell at, the cases, and the proposal sent for it. */
 export interface Held {
   readonly commit: string;
   readonly cases: readonly string[];
@@ -148,24 +149,22 @@ export interface Deps {
   readonly home: string;
   /** Runs the picked cases in the tree, judges each, and keeps the reports in a folder; throws a Fault when the machinery stopped it. */
   readonly judge: (tree: string, picked: readonly Case[], reports: string) => Judged;
-  /** Files the work item of a held version, and answers its address where a hub took it. */
+  /** Proposes the work item of a held version, and answers the proposal's address where a hub took it. */
   readonly file: (text: string) => Promise<string | undefined>;
   readonly now?: () => Date;
 }
 
 /**
- * The held item's title: what goes wrong for agents, and what ends it, in
- * words a person new to the program reads at once. The cases' names are
- * in its body: a title made of them is refused by the hub.
+ * The held item's title: what is true when it is done, and for whom, in
+ * words a person new to the program reads at once. The cases' names and
+ * scores are in its body: a title made of them is refused by the hub.
  */
-export function heldTitle(count: number): string {
-  return `Agents keep the last good Vantage plugin until ${count} agent ${count === 1 ? 'test passes' : 'tests pass'} again`;
-}
+export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
 
 /** The work item a held version files: what fell, at which change, and what done looks like. */
 export function heldItem(commit: string, base: string | undefined, changed: readonly string[], failed: readonly Verdict[], reports: string): string {
   const names = failed.map((v) => v.name);
-  const title = heldTitle(names.length);
+  const title = HELD_TITLE;
   const listed = changed.slice(0, 20).map((p) => `- \`${p}\``);
   return [
     '---',
@@ -173,7 +172,7 @@ export function heldItem(commit: string, base: string | undefined, changed: read
     'labels:',
     '  size: S',
     `  short: Evals fell at ${short(commit)}`,
-    '  horizon: now',
+    '  horizon: next',
     '---',
     `An eval run of main found ${names.length === 1 ? 'a case' : `${names.length} cases`} below ${names.length === 1 ? 'its' : 'their'} own recent scores. Agents stay on the last plugin version that passed until this is fixed.`,
     '',
@@ -314,17 +313,37 @@ function judgeTree(tree: string, picked: readonly Case[], reports: string): Judg
   }
 }
 
-/** Files a work item on the roadmap the tree's vantage.yaml names, through the hub this machine is signed in to. */
+/**
+ * The proposal that carries an item to a roadmap: one change that creates
+ * it, with the item's title, labels, and body, which the roadmap's owner
+ * accepts in one press (guide#delegations-and-proposals).
+ */
+export function proposalOf(roadmap: string, item: string): string {
+  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(item);
+  if (!m) throw new Error('a held item opens with its front matter');
+  const head = Bun.YAML.parse(m[1]!) as { title: string; labels: Record<string, string> };
+  const body = m[2]!.trim();
+  const reason = body.split('\n\n')[0]!;
+  // JSON is YAML, and holds a body of many lines with nothing to escape by hand.
+  const block = JSON.stringify({ reason, changes: [{ id: 'a', do: 'create', kind: roadmap, title: head.title, labels: head.labels, body }] }, null, 2);
+  return ['---', `title: ${JSON.stringify(head.title)}`, '---', reason, '', '```proposal', block, '```', ''].join('\n');
+}
+
+/** Proposes a work item to the roadmap the tree's vantage.yaml names, in its space's proposals, through the hub this machine is signed in to. */
 async function fileItem(tree: string, text: string): Promise<string | undefined> {
   const { readHubLink } = await import('../packages/mcp/src/hub.ts');
   const { restOf, textApiOf } = await import('../packages/mcp/src/hub-http.ts');
-  const address = /^roadmap:\s*(\S+)/m.exec(readFileSync(join(tree, 'vantage.yaml'), 'utf8'))?.[1];
+  const { RUN_HEADER } = await import('../packages/mcp/src/bridge.ts');
+  const roadmap = /^roadmap:\s*(\S+)/m.exec(readFileSync(join(tree, 'vantage.yaml'), 'utf8'))?.[1];
   const link = readHubLink();
-  if (!address || !link) {
-    console.log('eval run: no hub is linked here, so no work item was filed');
+  if (!roadmap || !link) {
+    console.log('eval run: no hub is linked here, so no work item was proposed');
     return undefined;
   }
-  const [result] = await textApiOf(restOf(link)).write({ writes: [{ address, text }] });
+  const address = `${roadmap.split("/")[0]}/work/proposals`;
+  // A run of its own: with none, every script on this machine's sign-in shares one run, and carries whatever mark another left on it.
+  const run = { [RUN_HEADER]: `eval-run:${Date.now()}` };
+  const [result] = await textApiOf(restOf(link, globalThis.fetch, run)).write({ writes: [{ address, text: proposalOf(roadmap, text) }] });
   console.log(`eval run: ${result?.status ?? 'no answer'} ${result?.address ?? ''} ${result?.message ?? ''}`);
   return result?.status === 'created' || result?.status === 'saved' ? result.address : undefined;
 }
