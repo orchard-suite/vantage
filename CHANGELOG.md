@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.26.1](https://github.com/orchard-suite/vantage/compare/v7.26.0...v7.26.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** retry titles whose rewrite failed ([7da6685](https://github.com/orchard-suite/vantage/commit/7da6685dfc10bc04be85b83a6b0e418368fb3607))
+
 ## [7.26.0](https://github.com/orchard-suite/vantage/compare/v7.25.0...v7.26.0) (2026-12-17)
 
 ### Features
