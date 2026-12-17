@@ -111,6 +111,9 @@ async function writerOf(ctx: AppContext, orgId: string, what: Titled, id: string
   return row && (row.agent || row.surface === 'mcp') ? { kind: 'agent', name: row.agent ?? 'an agent' } : { kind: 'person', name: 'a person' };
 }
 
+/** Why the reader keeps a title it wrote itself, as passed. */
+export const MENDED_WHY = 'written by the cold reader to pass';
+
 const keep = (ctx: AppContext, orgId: string, id: string, title: string, pass: boolean, why: string): Promise<{ id: string }[]> =>
   ctx.db.query<{ id: string }>('insert into title_reads (id, org_id, target_id, title, pass, why) values ($1, $2, $3, $4, $5, $6) on conflict (target_id, title) do update set pass = true, why = excluded.why where excluded.pass and not title_reads.pass returning id', [`tread_${randomId()}`, orgId, id, title, pass, why.slice(0, WHY_MAX)]);
 
@@ -128,7 +131,9 @@ export async function keepTitleRead(ctx: AppContext, p: Principal, read: TitleRe
   const first = (await keep(ctx, p.orgId, target.id, read.title, read.pass, read.why)).length > 0;
   if (read.pass) return { done: first ? 'kept' : 'read before' };
   // A title is a miss once; a later read of the same words only brings a better rewrite.
-  if (first) await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'cold-title', writer: await writerOf(ctx, p.orgId, read.what, target.id), ...(read.what === 'item' ? { itemId: target.id } : {}) });
+  const writer = first ? await writerOf(ctx, p.orgId, read.what, target.id) : undefined;
+  // Only an agent's title is judged (VAN-0023): a person's is reworded with no miss against them.
+  if (writer?.kind === 'agent') await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'cold-title', writer, ...(read.what === 'item' ? { itemId: target.id } : {}) });
   const rewrite = read.rewrite?.trim();
   const done = first ? ('kept' as const) : ('read before' as const);
   if (!rewrite || rewrite === read.title) return { done };
@@ -141,6 +146,6 @@ export async function keepTitleRead(ctx: AppContext, p: Principal, read: TitleRe
   } else {
     await updateDecision(ctx, p, read.ref, { title: rewrite, minor: true });
   }
-  await keep(ctx, p.orgId, target.id, rewrite, true, 'written by the cold reader to pass');
+  await keep(ctx, p.orgId, target.id, rewrite, true, MENDED_WHY);
   return { done: 'mended' };
 }

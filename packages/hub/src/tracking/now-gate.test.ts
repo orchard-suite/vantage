@@ -74,7 +74,7 @@ describe('the gate into now', () => {
     expect((await put(w.t.ctx, w.session, { item, labels: { horizon: 'now' } }, 'ask-2')).line).toContain('already waits');
     // The owner's Desk holds one card for it.
     const desk = await mine(w.t.ctx, w.p);
-    const props = desk.waiting.rows.filter((r) => r.title === `Move ${item} into now`);
+    const props = desk.waiting.rows.filter((r) => r.title === `Start work on "Cache the prices" now`);
     expect(props.length).toBe(1);
     // One press accepts it, and the item is in now.
     const yes = await w.t.json(`/api/v1/items/${props[0]!.key}/move`, { method: 'POST', headers: { ...w.ada.headers, 'idempotency-key': 'yes' }, body: JSON.stringify({ accept: true }) });
@@ -88,7 +88,7 @@ describe('the gate into now', () => {
     expect(await w.horizon(filed.key)).toBe('next');
     expect(filed.line).toContain("waits for its owner's yes");
     // An agent may not accept the proposal either.
-    const prop = (await mine(w.t.ctx, w.p)).waiting.rows.find((r) => r.title === `Move ${filed.key} into now`)!;
+    const prop = (await mine(w.t.ctx, w.p)).waiting.rows.find((r) => r.title === `Start work on "Cache the prices" now`)!;
     const agentYes = await refusal(acceptProposal(w.t.ctx, w.session, await findItem(w.t.ctx, w.session, prop.key), { accept: true }, 'agent-yes'));
     expect(String(agentYes.message)).toContain('an agent never accepts');
   });
