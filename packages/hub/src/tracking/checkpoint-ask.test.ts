@@ -71,7 +71,7 @@ describe("a checkpoint asks its person once (VAN-3161)", () => {
     const [ask, ...more] = await asks('mid-year');
     expect(more).toEqual([]);
     expect(filed).toContain(ask!.key);
-    expect([ask!.title, ask!.state, ask!.labels['due'], ask!.labels['round']]).toEqual(['Mid-year review 2027: copy your goals into the review system', 'todo', '2027-06-30', '2027']);
+    expect([ask!.title, ask!.state, ask!.labels['due'], ask!.labels['round']]).toEqual(['Copy your goals into the review system for the Mid-year review 2027', 'todo', '2027-06-30', '2027']);
     // A later day files no second one.
     await fileAsks(t.ctx, org, '2027-06-17');
     expect((await asks('mid-year')).length).toBe(1);
@@ -128,7 +128,7 @@ describe("a checkpoint asks its person once (VAN-3161)", () => {
     await fileAsks(t.ctx, org, dayOf());
     const [ask, ...more] = await asks('check-in');
     expect(more).toEqual([]);
-    expect([ask!.title, ask!.labels['round']]).toEqual([`Weekly check-in, week of ${week}: 1 goal needs you`, week]);
+    expect([ask!.title, ask!.labels['round']]).toEqual([`Update your goal for the weekly check-in, week of ${week}`, week]);
     const pack = await packOf(t.ctx, a, mine, 'check-in', week);
     expect(pack.goals.map((g) => [g.key, g.unsure, g.stale])).toEqual([[never, true, 'its number was never measured']]);
     expect(pack.quiet).toBe(2);

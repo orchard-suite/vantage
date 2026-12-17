@@ -27,6 +27,7 @@ import { fingerprint, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 import { hubReword } from '../decisions/hub-wording.ts';
 import { endByRecord } from './insight.ts';
+import { namedTitle } from './named.ts';
 
 const ROOT = "k.root";
 
@@ -121,7 +122,7 @@ const unstamped = (body: string): string => body.slice(0, body.lastIndexOf('\nFo
  */
 async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Finding, by: 'event' | 'net', today: string, open: Prior | undefined): Promise<boolean> {
   if (!open) return false;
-  const title = clip(f.title, TITLE_MAX);
+  const title = clip(await namedTitle(ctx.db, orgId, f.title), TITLE_MAX);
   const body = findingBody(detector, f, by, today, open.key);
   if (open.title === title && unstamped(open.text ?? '') === unstamped(body)) return false;
   return itemTransaction(ctx.db, async (tx) => {
@@ -168,7 +169,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const at = await defaultsFor(ctx.db, orgId, kind.workspace_id, scope);
     const id = randomId();
     const start = startState(def);
-    const title = clip(f.title, TITLE_MAX);
+    const title = clip(await namedTitle(ctx.db, orgId, f.title), TITLE_MAX);
     // A fix the hub can make it makes first; the finding then tells its owner what changed and how to undo it (VAN-3195).
     const mended = f.mend ? await hubReword(ctx, orgId, f.mend, f.fix?.why ?? title) : undefined;
     const g: Finding = mended ? withoutFix(f, mended) : f;

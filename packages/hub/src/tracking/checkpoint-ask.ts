@@ -75,11 +75,12 @@ function words(c: Checkpoint, round: string, href: string, need: number): { read
   const where = c.system ?? 'your review system';
   if (c.every)
     return {
-      title: `${c.name}, week of ${round}: ${need} ${need === 1 ? 'goal needs' : 'goals need'} you`,
+      // The title says what to do and to what, first (VAN-0023).
+      title: `Update ${need === 1 ? 'your goal' : `${need} of your goals`} for the ${c.name.toLowerCase()}, week of ${round}`,
       body: `${need === 1 ? 'One of your goals needs' : `${need} of your goals need`} you this week: say how sure you are of it, and measure a number that is out of date.\n\n[Open your check-in](${href}).\n\nMark this task done when you are through.`,
     };
   return {
-    title: `${c.name} ${round}: copy your goals into ${where}`,
+    title: `Copy your goals into ${where} for the ${c.name} ${round}`,
     body: `Your ${c.name} is due ${dueOf(c, round)}. Your pack holds every goal with its fields, ready to copy into ${where}.\n\n[Open your pack](${href}).\n\nMark this task done once you sent it on. That keeps the pack as you sent it.`,
   };
 }

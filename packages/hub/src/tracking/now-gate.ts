@@ -52,6 +52,9 @@ export function landsIn(def: KindDef, labels: Record<string, LabelValue>, body: 
   return '; it lands in later: it names no cost seen in use (ORC-0072), so write its Seen in use section to move it up';
 }
 
+/** An item named in a title the hub writes, by its own title (VAN-0023). */
+const quoteTitle = (title: string): string => `"${title.length > 50 ? `${title.slice(0, 47).trimEnd()}...` : title}"`;
+
 /** Why a move of the item into now waits on the program's cap, if it does: the initiatives now holds, by key and title. Parts never count. */
 export async function nowFull(db: Db, def: KindDef, s: { readonly id: string; readonly key: string; readonly orgId: string; readonly kindId: string; readonly scope: string | null }): Promise<string | undefined> {
   const limit = def.nowLimit ?? 0;
@@ -157,7 +160,7 @@ export async function askNow(ctx: AppContext, p: Principal, f: Found, key: strin
   let last: unknown;
   for (const kind of await proposalKinds(ctx, p, f)) {
     try {
-      const made = await put(ctx, p, { kind, title: `Move ${s.key} into now`, byHub: true, owner, scope: s.scope, body }, key && `${key}:now`);
+      const made = await put(ctx, p, { kind, title: `Start work on ${quoteTitle(s.title)} now`, byHub: true, owner, scope: s.scope, body }, key && `${key}:now`);
       ctx.log.info('roadmap.now-asked', { item: s.key, proposal: made.key, full: !!full });
       return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them in their Inbox (VAN-3164)${full ? `; ${full}` : ''}` };
     } catch (err) {

@@ -24,7 +24,7 @@ export const setupWhat = (c: Pick<SetupChange, 'do'>): string => (c.do === 'kind
 
 /** The proposal's title, as its leads read it on their Desk. */
 function titleOf(c: SetupChange): string {
-  if (c.do === 'kind') return c.base ? `A change to the ${c.space}/${c.document} kind` : `A new kind, ${c.space}/${c.document}`;
+  if (c.do === 'kind') return c.base ? `Change the ${c.document} list of work in ${c.space}` : `Add a ${c.document} list of work in ${c.space}`;
   if (c.do === 'query') return `Stop sharing the saved query ${c.query} in ${c.space}`;
   if (c.do === 'dashboard') return `Remove the dashboard ${c.dashboard} from ${c.space}`;
   return `${c.remove ? 'Remove' : 'Set'} the ${c.board} board's view ${c.view} in ${c.space}`;

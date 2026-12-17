@@ -134,7 +134,7 @@ describe('insights', () => {
     await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'ADA-1'");
     const r = await runDetectors(t.ctx, a.orgId, 'net', [quietItem]);
     expect(r.raised).toEqual(['ADA-3']);
-    expect((await findItem(t.ctx, a, 'ADA-3')).item.title).toBe('ADA-1 has not changed in 20 days');
+    expect((await findItem(t.ctx, a, 'ADA-3')).item.title).toBe('"Pay page" has not changed in 20 days');
     expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
   });
 
