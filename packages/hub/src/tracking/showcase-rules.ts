@@ -53,8 +53,11 @@ export const SHOWCASE_VERSION = `((select count(distinct ip.piece_id) filter (wh
   (select count(distinct ${RELEASE}) from item_links rl where rl.rel = 'proof' and rl.target like 'release:%' and (rl.item_id = i.id or rl.item_id in (select ip.piece_id from ${PIECES} ip where ip.item_id = i.id)))::text)`;
 
 /** The newest release a proof link on the item (aliased `i`) or one of its pieces names, as `host/owner/name@tag`: the one release its card and the showcases list both name. */
-export const NEWEST_RELEASE = `(select m[1] || '@' || m[2] from item_links rl cross join lateral regexp_match(rl.target, '^release:(.+)@([^@]+)@([^@]+)@[^@]+$') as m
+/** The newest release that carries the item (aliased `i`) or one of its pieces, picked as `pick` from its repository m[1], tag m[2], and time m[3]. */
+const newestRelease = (pick: string): string => `(select ${pick} from item_links rl cross join lateral regexp_match(rl.target, '^release:(.+)@([^@]+)@([^@]+)@[^@]+$') as m
   where rl.rel = 'proof' and rl.target like 'release:%' and (rl.item_id = i.id or rl.item_id in (select ip.piece_id from ${PIECES} ip where ip.item_id = i.id)) order by m[3] desc limit 1)`;
+
+export const NEWEST_RELEASE = newestRelease("m[1] || '@' || m[2]");
 
 /** What NEWEST_RELEASE answers, as its repository and tag. */
 export function releaseUnder(release: string | null | undefined): { readonly repository: string; readonly tag: string } | null {
@@ -68,10 +71,19 @@ export async function releaseOf(db: Db, itemId: string): Promise<ReturnType<type
   return releaseUnder((await maybe<{ release: string | null }>(db, `select ${NEWEST_RELEASE} as release from items i where i.id = $1`, [itemId]))?.release);
 }
 
-/** The release that carries an item, as its card names it for another hub's connector (VAN-3155); nothing when none does. */
-export async function releaseField(db: Db, itemId: string): Promise<{ release?: { repository: string; tag: string } }> {
-  const r = await releaseOf(db, itemId);
-  return r ? { release: r } : {};
+/**
+ * The release that carries an item, as its card names it for another hub's
+ * connector (VAN-3155); nothing when none does. A request is carried by the
+ * newest release of the work that came from it, beside its own proof.
+ */
+export async function releaseField(db: Db, itemId: string, request = false): Promise<{ release?: { repository: string; tag: string } }> {
+  const r = await maybe<{ release: string | null }>(
+    db,
+    `select ${NEWEST_RELEASE} as release from items i where i.id = $1 or ($2::boolean and i.id in (select l.item_id from item_links l where l.rel = 'came-from' and l.target = $1)) order by ${newestRelease('m[3]')} desc nulls last limit 1`,
+    [itemId, request],
+  );
+  const release = releaseUnder(r?.release);
+  return release ? { release } : {};
 }
 
 /** The item (aliased `i`, its kind `k`) is owed a showcase: a done outcome with no verdict. A piece that finishes or a release that lands later makes no new edition (VAN-3178). */

@@ -251,7 +251,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(isWorked(def) && !isInsight(def) ? { proof: `${await proofLine(ctx.db, item, isRequest(def))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
-    ...(item.class === 'done' ? await releaseField(ctx.db, item.id) : {}),
+    ...(item.class === 'done' ? await releaseField(ctx.db, item.id, isRequest(def)) : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
     ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
