@@ -44,6 +44,7 @@ export const LIST_CSS = `
 .ls-row:has(.wb-pick:checked){background:var(--press)}
 .ls-say-d a{color:var(--ink2);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 .ls-say-d a:hover{color:var(--ink);text-decoration-color:var(--accent)}
+.ls-say-d .btn{margin-left:4px;vertical-align:baseline}
 .muted{color:var(--muted)}
 .ls-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:8px 14px;border-top:1px solid var(--line);color:inherit;text-decoration:none;outline-offset:-2px}
 .ls-rows>.ls-row:first-child{border-top:0}
@@ -100,6 +101,7 @@ export const LIST_CSS = `
 .cell.bad{color:var(--bad-ink)}
 .cell.tag{border:1px solid var(--line);border-radius:var(--r-pill);padding:0 8px;height:22px}
 .cell.late{color:var(--bad-ink);font-weight:var(--w-medium)}
+.cell.ask{color:var(--accent-ink);font-weight:var(--w-medium)}
 .cell.bad.tag{background:var(--bad-bg);border-color:var(--bad-line)}
 .cell.warn.tag{background:var(--warn-bg);border-color:var(--warn-line)}
 [data-drag]{cursor:grab}

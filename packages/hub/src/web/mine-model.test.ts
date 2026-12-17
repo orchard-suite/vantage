@@ -3,6 +3,7 @@ import { NO_WEIGHT } from '../desk/weight.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import type { Row } from '../tracking/read.ts';
 import { layOut, type MineInput } from './mine-model.ts';
+import { mineList } from './mine-list.ts';
 
 const item = (key: string, cls: Row['class'], extra: Partial<Row> = {}): Row => ({ key, kind: 'shop/sw', kindName: 'Shop work', title: `Item ${key}`, state: cls === 'in-progress' ? 'Building' : 'Ready', class: cls, workspace: 'shop', holders: [], labels: {}, updated: '2026-12-01', created: '2026-12-01', ...extra });
 const ask = (key: string): DeskRow => ({ id: `a-${key}`, lane: 'answer', form: 'question', key, keyHref: '/', title: `Ask ${key}`, what: 'question', who: { kind: 'hub' }, where: 'Shop', at: '2026-12-01', href: '/', weight: NO_WEIGHT });
@@ -70,5 +71,15 @@ describe('My work', () => {
     expect(cols.map((c) => c.title)).toEqual(['Shop', 'Beacon']);
     expect(cols[0]?.groups.map((g) => g.title)).toEqual(['In flight', 'Ready']);
     expect(cols[1]?.groups.map((g) => g.title)).toEqual(['Not started']);
+  });
+});
+
+describe('My work as one list', () => {
+  test('puts every row in a group under every lens, so a lens switch drops none into None', () => {
+    const l = mineList(input(), 'when');
+    const ids = (lens: string) => new Set(l.source.groupings.find((g) => g.id === lens)!.groups.map((g) => g.id));
+    for (const lens of ['when', 'move', 'program']) for (const r of l.source.rows) expect(ids(lens).has(r.groups[lens] ?? '')).toBe(true);
+    expect(l.source.rows.find((r) => r.key === 'SW-10')?.groups['when']).toBe('later');
+    expect(l.cards).toEqual({ move: 3, coming: 2, all: 10 });
   });
 });
