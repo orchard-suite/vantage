@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { needOf } from './cards.ts';
-import { turnsOf, type Day } from './read.ts';
+import { metricOf, turnsOf, type Day } from './read.ts';
 
 const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 } });
 const days = [day('2026-12-10', 30), day('2026-12-11', 30), day('2026-12-12', 30), day('2026-12-13', 30), day('2026-12-14', 60), day('2026-12-15', 60), day('2026-12-16', 1)];
@@ -23,4 +23,9 @@ describe('what a card asks', () => {
     const q = (asks?: 'ruling' | 'choice' | 'yours', step?: boolean) => needOf({ form: 'question', who: { kind: 'agent', name: 'shop-agent', live: true } }, { ...(asks ? { asks } : {}), ...(step ? { step } : {}) });
     expect([q('ruling'), q('choice'), q('yours'), q(undefined, true), q()]).toEqual(['ruling', 'choice', 'step', 'step', 'unsorted']);
   });
+});
+
+test("questions the hub asks itself stay out of the agents' rate", () => {
+  const d = { ...day('2026-12-13', 0), typed: 10, items: { yours: 2, unsorted: 1, hub: 4281, person: 3 } };
+  expect(metricOf('itemRate', d)).toBe(30);
 });

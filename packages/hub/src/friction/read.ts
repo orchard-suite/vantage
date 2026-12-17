@@ -53,7 +53,7 @@ export interface Turned {
 export const METRICS = {
   bookkeeping: { words: 'Bookkeeping cards', better: 'lower' },
   chatRate: { words: 'Questions in chat per 100 messages you typed', better: 'lower' },
-  itemRate: { words: 'Questions on items per 100 messages you typed', better: 'lower' },
+  itemRate: { words: 'Questions agents asked on items per 100 messages you typed', better: 'lower' },
   steps: { words: 'Steps asked of you', better: 'lower' },
   filed: { words: 'Items filed', better: 'lower' },
   sameDayShare: { words: 'Share of items closed the day they were filed', better: 'lower' },
@@ -87,8 +87,11 @@ export function metricOf(m: Metric, d: Day): number | null {
   }
 }
 
-/** Questions on items an agent or the hub asked: a person's own question is not friction the hub made. */
-export const agentAsked = (items: Readonly<Record<string, number>>): number => Object.entries(items).reduce((s, [k, n]) => (k === 'person' ? s : s + n), 0);
+/** The parts of questions on items an agent asked: what it named, or unsorted. A person's own question and one the hub asks itself are not an agent's. */
+const AGENT_PARTS: ReadonlySet<string> = new Set(['ruling', 'choice', 'yours', 'unsorted']);
+
+/** Questions on items agents asked. */
+export const agentAsked = (items: Readonly<Record<string, number>>): number => Object.entries(items).reduce((s, [k, n]) => (AGENT_PARTS.has(k) ? s + n : s), 0);
 
 /** The person's score: each day shown, oldest first, and the releases in it. */
 export interface Score {
