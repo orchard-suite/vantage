@@ -2389,6 +2389,8 @@ with `dryRun: true` and give the report to a person: it lists every move,
 every page and record it rewrites, and every source it cannot. A person
 applies it; every link the hub knows is rewritten, every old address
 still finds its thing, and `vantage_move` with `undo: <id>` puts it back.
+If your person granted their agents `reorganize` once
+([acts granted once](#act-grants)), you apply it yourself.
 Every thing also has a permanent address, `x/<id>`, which never changes;
 an outline ends with it and with what links to the thing.
 
@@ -6423,13 +6425,13 @@ ends at once.
 
 The acts: `fold` (apply a fold of a restricted space as an area),
 `status` (publish a status edition), `undo-run` (undo a run's changes),
-`run` (retry, refine, or withdraw a run that ended asking for you), and
-`job` (make, change, or remove a delegation job). A grant lends the hands,
+`run` (retry, refine, or withdraw a run that ended asking for you),
+`job` (make, change, or remove a delegation job), and `reorganize`
+(apply or undo a reorganization that changes addresses, VAN-3045). A grant lends the hands,
 never a role the person lacks. Without one, the refusal says so: hand
 the act to your person as a step with `needs: act` and `act`. No grant
 reaches approving, accepting a proposal, granting an exception
-(VAN-2010), applying a reorganization that changes addresses
-(VAN-3045), answering a question, granting a delegation or an act,
+(VAN-2010), answering a question, granting a delegation or an act,
 minting a token, or putting an item into now (VAN-3164). An agent never
 grants itself an act, and a job's agent is never covered.
 

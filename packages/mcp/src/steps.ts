@@ -8,7 +8,7 @@
 export const STEP_NEEDS = ['sign-in', 'act', 'hands'] as const;
 export type StepNeeds = (typeof STEP_NEEDS)[number];
 
-export const GRANT_ACTS = ['fold', 'status', 'undo-run', 'run', 'job'] as const;
+export const GRANT_ACTS = ['fold', 'status', 'undo-run', 'run', 'job', 'reorganize'] as const;
 export type GrantAct = (typeof GRANT_ACTS)[number];
 
 /** The most steps one job hands its person at once. */
