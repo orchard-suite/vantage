@@ -1069,10 +1069,15 @@ export interface IndexTarget {
   open and the records decided lately: shared documents that changed
   today, then the records accepted lately (newest decision first), then
   the rest, newest first or by name. The person's own pages sit apart in
-  one folded line, so they never bury the shared ones. Filters down the
-  side, each with its count, narrow it by kind (a form of document, or
-  Records), by space, and to starred or shared with them; on a phone they
-  are rows of chips. It replaced All
+  one folded line, so they never bury the shared ones. Across the top,
+  the views (Recent, Mine, Diagrams, Pages, Decks) are each a query, and
+  the query bar reads the item query's words (VAN-3042) as a document
+  has them: `space:`, `kind:` (a form of document, or `record`),
+  `owner: me` (what the person made), `is: starred` or `is: shared`,
+  `updated:` as the item query reads a date, `sort: key` for by name,
+  and plain words its name holds. Any other clause says what the
+  Library reads. List or Tiles draws the documents as rows or as tiles
+  with their pictures (`look=tiles`). It replaced All
   documents, Starred, and Shared with you (`/?show=all|starred|shared`)
   and each space's Documents tab (`/w/:space?tab=documents`); each old
   address is sent there. Narrowed to a space it is that space's Docs:

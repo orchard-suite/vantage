@@ -4634,7 +4634,11 @@ One short text names any set of items (VAN-3042). Every list reads it:
 `vantage_outline`, the find verb over HTTP, the Work tab's bar, a roadmap
 view, Orchestrate's find (`/orchestrate?find=<query>`), the palette, and a
 command. `/orchestrate?start=<key>` opens that item's order sheet. It compiles to the hub's one filter, so it never
-answers an item its reader may not see.
+answers an item its reader may not see. The Library's bar
+(`/library?query=<query>`) reads the same words as a document has them:
+`space:`, `kind:` (`diagram`, `pages`, `deck`, `roadmap`, `style`,
+`record`), `owner: me`, `is: starred` or `is: shared`, `updated:`,
+`sort: key`, and words its name holds.
 
 ```text
 owner: me state: open sort: age

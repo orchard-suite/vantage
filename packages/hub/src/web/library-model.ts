@@ -12,6 +12,9 @@
  */
 import type { DocumentForm } from '../documents/form-words.ts';
 import type { BundleCard } from '../bundles/cards.ts';
+import { dateRange, parseQuery, type ParsedQuery } from '../tracking/query.ts';
+import type { FilterBar } from './work-bulk.ts';
+import type { WorkViews } from './work-saved.ts';
 
 /** The forms the Library lists; a kind's definition is setup, never a document here (VAN-3068). */
 export type LibraryForm = Exclude<DocumentForm, 'kind'>;
@@ -22,35 +25,97 @@ export const FORM_WORD: Record<LibraryForm, string> = { diagram: 'Diagram', page
 export type LibraryKind = LibraryForm | 'record';
 export type LibraryShow = 'starred' | 'shared';
 export type Sort = 'recent' | 'name';
+/** How the list draws its documents: rows, or tiles with their pictures. */
+export type LibraryLook = 'list' | 'tiles';
 
-/** What the address asks the Library to show. */
+/** What the address asks the Library to show. The space is the place, as a space's Docs; the rest is the query in the bar. */
 export interface LibraryQuery {
   readonly kind?: LibraryKind;
   readonly space?: string;
   readonly show?: LibraryShow;
   readonly folder?: string;
   readonly sort: Sort;
+  /** Only documents the reader made. */
+  readonly mine?: true;
+  /** When it changed, in the item query's words: today, yesterday, -7d, a day, or a range. */
+  readonly updated?: string;
+  /** Words its name holds, each of them. */
+  readonly words: readonly string[];
+  readonly look: LibraryLook;
+  /** Why the bar's query does not read. */
+  readonly error?: string;
 }
 
-/** Reads the Library's filters from an address's query; anything it does not know is left out. */
+/** The word a `kind:` clause gives each kind, one or many. */
+const KIND_OF: Readonly<Record<string, LibraryKind>> = { diagram: 'diagram', diagrams: 'diagram', page: 'pages', pages: 'pages', deck: 'deck', decks: 'deck', roadmap: 'roadmap', roadmaps: 'roadmap', style: 'style', styles: 'style', record: 'record', records: 'record' };
+/** The word the bar writes for each kind. */
+const KIND_WORD: Record<LibraryKind, string> = { diagram: 'diagram', pages: 'pages', deck: 'deck', roadmap: 'roadmap', style: 'style', record: 'record' };
+/** What the bar reads, said when it reads something else. */
+export const LIBRARY_HINT = 'space:, kind:, owner: me, is: starred, updated: -7d';
+
+type Reading = { -readonly [K in keyof LibraryQuery]?: LibraryQuery[K] };
+
+/** The bar's query, read with the item query's own words (VAN-3042): the fields a document has, and words its name holds. */
+function readQuery(text: string): Reading {
+  let pq: ParsedQuery;
+  try {
+    pq = parseQuery(text);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'That query does not read.' };
+  }
+  const out: Reading = { words: pq.words };
+  const wrong = (why: string): Reading => ({ error: why });
+  if (pq.any?.length) return wrong('The Library reads its clauses side by side, with no or.');
+  for (const c of pq.clauses) {
+    if (c.not) return wrong(`The Library takes no - before ${c.field}:.`);
+    const v = c.value.toLowerCase();
+    if (c.field === 'workspace') out.space = c.value;
+    else if (c.field === 'kind' && KIND_OF[v]) out.kind = KIND_OF[v];
+    else if (c.field === 'owner' && v === 'me') out.mine = true;
+    else if (c.field === 'is' && (v === 'starred' || v === 'shared')) out.show = v;
+    else if (c.field === 'updated') out.updated = c.value;
+    else return wrong(`${c.field}: ${c.value} is not something a document has. The Library reads ${LIBRARY_HINT}.`);
+  }
+  if (pq.sort?.by === 'key') out.sort = 'name';
+  return out;
+}
+
+/** Reads the Library's address: the space, the folder, the look, and the bar's query; the old one-filter fields still read. */
 export function libraryQuery(q: Readonly<Record<string, string | undefined>>): LibraryQuery {
   const kind = q['kind'] === 'record' ? 'record' : LIBRARY_FORMS.find((f) => f === q['kind']);
   const show = q['show'] === 'starred' || q['show'] === 'shared' ? q['show'] : undefined;
+  const r = q['query']?.trim() ? readQuery(q['query']) : {};
+  const space = r.space ?? q['space'];
   return {
     ...(kind ? { kind } : {}),
-    ...(q['space'] ? { space: q['space'] } : {}),
     ...(show ? { show } : {}),
-    ...(q['folder'] && q['space'] ? { folder: q['folder'] } : {}),
     sort: q['sort'] === 'name' ? 'name' : 'recent',
+    ...r,
+    ...(space ? { space } : {}),
+    ...(q['folder'] && space ? { folder: q['folder'] } : {}),
+    words: r.words ?? [],
+    look: q['look'] === 'tiles' ? 'tiles' : 'list',
   };
 }
 
+/** The bar's query for these filters: every one but the space and the folder, which are the place. */
+export function libraryText(q: { readonly [K in 'kind' | 'mine' | 'show' | 'updated']?: LibraryQuery[K] | undefined } & Pick<LibraryQuery, 'words' | 'sort'>): string {
+  const quoted = (w: string): string => (/\s/.test(w) ? `"${w}"` : w);
+  return [q.kind ? `kind: ${KIND_WORD[q.kind]}` : '', q.mine ? 'owner: me' : '', q.show ? `is: ${q.show}` : '', q.updated ? `updated: ${q.updated}` : '', ...q.words.map(quoted), q.sort === 'name' ? 'sort: key' : ''].filter(Boolean).join(' ');
+}
+
 /** The Library's address with these filters; an empty value takes one away. */
-export function libraryHref(q: LibraryQuery, change: Partial<Record<keyof LibraryQuery, string | undefined>> = {}): string {
-  const next: Record<string, string | undefined> = { kind: q.kind, space: q.space, show: q.show, folder: q.folder, sort: q.sort === 'recent' ? undefined : q.sort, ...change };
-  if (!next['space']) delete next['folder'];
+export function libraryHref(q: LibraryQuery, change: { readonly [K in 'kind' | 'space' | 'show' | 'folder' | 'mine' | 'updated']?: LibraryQuery[K] | undefined } & { readonly sort?: Sort | undefined; readonly look?: LibraryLook; readonly query?: string } = {}): string {
+  const has = (k: keyof typeof change): boolean => Object.prototype.hasOwnProperty.call(change, k);
+  const space = has('space') ? change.space : q.space;
+  const folder = space && (has('folder') ? change.folder : q.folder);
+  const text = change.query ?? libraryText({ kind: has('kind') ? change.kind : q.kind, mine: has('mine') ? change.mine : q.mine, show: has('show') ? change.show : q.show, updated: has('updated') ? change.updated : q.updated, words: q.words, sort: change.sort ?? q.sort });
+  const look = change.look ?? q.look;
   const p = new URLSearchParams();
-  for (const key of ['kind', 'space', 'folder', 'show', 'sort']) if (next[key] && !(key === 'sort' && next[key] === 'recent')) p.set(key, next[key]!);
+  if (space) p.set('space', space);
+  if (folder) p.set('folder', folder);
+  if (text) p.set('query', text);
+  if (look === 'tiles') p.set('look', look);
   const s = p.toString();
   return s ? `/library?${s}` : '/library';
 }
@@ -81,6 +146,8 @@ export interface LibraryDoc {
   readonly sources: readonly string[];
   /** The reader may delete it, by its space's rule. */
   readonly deletable: boolean;
+  /** The reader made it. */
+  readonly mine: boolean;
 }
 
 /** One space the reader belongs to: the Library lists the ones that hold a document, and offers a new one in any it writes. */
@@ -140,7 +207,20 @@ export interface LibraryModel {
   readonly folders?: readonly LibraryFolder[];
   /** The bundles the reader reads, stewards, or may ask for (VAN-3049). */
   readonly bundles: readonly BundleCard[];
+  /** The query bar, which reads the item query's words (VAN-3042). */
+  readonly bar: FilterBar;
+  /** The views across the top: each is a query the bar holds. */
+  readonly views: WorkViews;
 }
+
+/** The Library's views, each a query in the bar's words. */
+export const LIBRARY_VIEWS: readonly { readonly text: string; readonly query: string }[] = [
+  { text: 'Recent', query: '' },
+  { text: 'Mine', query: 'owner: me' },
+  { text: 'Diagrams', query: 'kind: diagram' },
+  { text: 'Pages', query: 'kind: pages' },
+  { text: 'Decks', query: 'kind: deck' },
+];
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -153,6 +233,7 @@ export function narrowed(m: LibraryModel): LibraryDoc[] {
   const q = m.query;
   const spaces = new Map(m.spaces.map((s) => [s.slug, s]));
   const tree = q.folder ? (m.folders?.find((f) => f.id === q.folder)?.tree ?? [q.folder]) : undefined;
+  const changed = changedWindow(q.updated, m.todayStart);
   return m.documents.filter((d) => {
     const s = spaces.get(d.space);
     if (!s) return false;
@@ -160,8 +241,25 @@ export function narrowed(m: LibraryModel): LibraryDoc[] {
     if (tree && !(d.folderId !== null && tree.includes(d.folderId))) return false;
     if (q.show === 'starred' && !d.starred) return false;
     if (q.show === 'shared' && s.own) return false;
-    return true;
+    if (q.mine && !d.mine) return false;
+    if (changed && !(d.updatedAt >= changed.from && d.updatedAt < changed.to)) return false;
+    const name = d.name.toLowerCase();
+    return q.words.every((w) => name.includes(w.toLowerCase()));
   });
+}
+
+/** The instants a document's change must fall between, from the bar's updated: and today; none when it says none or does not read. */
+function changedWindow(updated: string | undefined, todayStart: string): { readonly from: string; readonly to: string } | undefined {
+  if (!updated) return undefined;
+  // A day starts when the hub's today starts, so a day in the bar is the hub's day, never UTC's.
+  const today = todayStart.slice(0, 10);
+  const at = (day: string): string => new Date(Date.parse(todayStart) + Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)).toISOString();
+  try {
+    const r = dateRange('updated', updated, today);
+    return { from: r.from ? at(r.from) : '', to: r.to ? at(r.to) : '9999' };
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the list shows, in its groups. */
@@ -179,8 +277,9 @@ export interface LibrarySections {
 /** The records the filters keep: none for a kind of document, starred, shared, or a folder. */
 export function keptRecords(m: LibraryModel): LibraryRecord[] {
   const q = m.query;
-  if ((q.kind && q.kind !== 'record') || q.show || q.folder) return [];
-  return m.records.filter((r) => !q.space || r.space === q.space);
+  if ((q.kind && q.kind !== 'record') || q.show || q.folder || q.mine) return [];
+  const changed = changedWindow(q.updated, m.todayStart);
+  return m.records.filter((r) => (!q.space || r.space === q.space) && (!changed || (`${r.on}T00:00:00.000Z` >= changed.from && `${r.on}T00:00:00.000Z` < changed.to)) && q.words.every((w) => r.title.toLowerCase().includes(w.toLowerCase())));
 }
 
 /** The kept documents of the chosen kind, sorted, in their groups; your own pages apart unless the list is one space's. */
@@ -189,7 +288,7 @@ export function sections(m: LibraryModel, kept: readonly LibraryDoc[]): LibraryS
   const shown = q.kind === 'record' ? [] : q.kind ? kept.filter((d) => d.form === q.kind) : kept;
   const sorted = q.sort === 'name' ? [...shown].sort((a, b) => a.name.localeCompare(b.name)) : [...shown].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const own = new Set(m.spaces.filter((s) => s.own).map((s) => s.slug));
-  const apart = !q.space && !q.show;
+  const apart = !q.space && !q.show && !q.mine;
   const shared = apart ? sorted.filter((d) => !own.has(d.space)) : sorted;
   const fresh = q.sort === 'recent' ? shared.filter((d) => d.updatedAt >= m.todayStart) : [];
   return { today: fresh, records: keptRecords(m), earlier: shared.filter((d) => !fresh.includes(d)), own: apart ? sorted.filter((d) => own.has(d.space)) : [] };

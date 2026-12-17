@@ -2,30 +2,28 @@
  * The Library (VAN-5017, VAN-5044): one list of what the organization knows
  * and decided. Shared documents that changed today, the records decided
  * lately, then the rest, newest first; the reader's own pages sit apart so
- * they never bury the shared ones. The kind, space, and show filters down
- * the side are the address; narrowed to one space it is that space's Docs,
- * with its folders.
+ * they never bury the shared ones. The views and the query bar across the
+ * top narrow it with the item query's words (VAN-3042); narrowed to one
+ * space it is that space's Docs, with its folders. Documents draw as rows
+ * or as tiles with their pictures.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryFolder, type LibraryModel, type LibraryRecord, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
+import { FORM_WORD, docUrl, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryModel, type LibraryRecord, type LibrarySpace, type LibraryFolder } from '../../../hub/src/web/library-model.ts';
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
 import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
-import { Picker } from '../kit/picker.tsx';
 import { PageHeader, SpaceTile } from '../kit/marks.tsx';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { useKeepHere } from '../lib/thing-drag.ts';
-import { DocRow } from './doc-card.tsx';
+import { DocRow, DocTile } from './doc-card.tsx';
+import { FilterBarView, ViewsStrip } from './work-bars.tsx';
 
 type Model = ViewOf<'library'>;
-
-/** Each form as the Kind filter names its documents. */
-const FORMS_WORD: Record<(typeof LIBRARY_FORMS)[number], string> = { diagram: 'Diagrams', pages: 'Pages', deck: 'Decks', roadmap: 'Roadmaps', style: 'Styles' };
 
 /** One group of the list: its heading, what it holds in a few words, and its rows. */
 function Group({ id, title, hint, children }: { readonly id: string; readonly title: string; readonly hint: string; readonly children: ReactNode }) {
@@ -39,15 +37,16 @@ function Group({ id, title, hint, children }: { readonly id: string; readonly ti
   );
 }
 
-/** Documents as rows, each naming the space that holds it. */
+/** Documents as rows or as tiles, as the look asks, each naming the space that holds it. */
 function Rows({ docs, m }: { readonly docs: readonly LibraryDoc[]; readonly m: LibraryModel }) {
   const spaces = new Map(m.spaces.map((s) => [s.slug, s]));
+  const Each = m.query.look === 'tiles' ? DocTile : DocRow;
   return (
-    <ul className="lrows">
+    <ul className={m.query.look === 'tiles' ? 'ltiles' : 'lrows'}>
       {docs.map((d) => {
         const w = spaces.get(d.space);
         const folders = w?.author ? (m.query.space === w.slug ? (m.folders ?? []) : []) : undefined;
-        return <DocRow key={d.id} d={d} spaceName={w?.name ?? d.space} folders={folders} restricted={w?.restricted ?? false} />;
+        return <Each key={d.id} d={d} spaceName={w?.name ?? d.space} folders={folders} restricted={w?.restricted ?? false} />;
       })}
     </ul>
   );
@@ -90,7 +89,7 @@ function StarredStrip({ m }: { readonly m: LibraryModel }) {
         <span className="hint hide-s">one star for any kind of thing</span>
         <span className="sp" />
         {docs.length ? (
-          <a className="link" href={libraryHref(m.query, { show: 'starred' })}>
+          <a className="link" href={libraryHref(m.query, { query: 'is: starred' })}>
             Starred documents
           </a>
         ) : null}
@@ -263,55 +262,18 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
   );
 }
 
-/** One facet down the side: its label and its choices, each with a count you can press. */
-function Facet({ label, items }: { readonly label: string; readonly items: readonly { readonly label: string; readonly href: string; readonly on: boolean; readonly n?: number }[] }) {
-  return (
-    <div className="lfacet" role="group" aria-label={label}>
-      <span className="caps">{label}</span>
-      {items.map((i) => (
-        <a key={i.href} href={i.href} {...(i.on ? { 'aria-current': 'page' as const } : {})}>
-          {i.label}
-          {i.n !== undefined ? <span>{i.n}</span> : null}
-        </a>
-      ))}
-    </div>
+/** List or Tiles: how the documents draw. */
+function LookSeg({ m }: { readonly m: LibraryModel }) {
+  const look = (to: LibraryModel['query']['look'], text: string) => (
+    <a href={libraryHref(m.query, { look: to })} {...(m.query.look === to ? { 'aria-current': 'page' as const } : {})}>
+      {text}
+    </a>
   );
-}
-
-/** The filters down the side: kind and space with their counts, and what to show. */
-function Facets({ m, kept }: { readonly m: LibraryModel; readonly kept: readonly LibraryDoc[] }) {
-  const q = m.query;
-  const { kind: _kind, ...anyKind } = q;
-  const records = keptRecords({ ...m, query: anyKind });
-  const count = (f: string): number => kept.filter((d) => d.form === f).length;
-  const holding = new Set([...m.documents.map((d) => d.space), ...m.records.map((r) => r.space)]);
-  const spaces = m.spaces.filter((s) => holding.has(s.slug)).sort((a, b) => Number(b.own) - Number(a.own) || a.name.localeCompare(b.name));
-  const inSpace = (slug: string): number => m.documents.filter((d) => d.space === slug).length + m.records.filter((r) => r.space === slug).length;
   return (
-    <aside className="lfacets" aria-label="Narrow it">
-      <Facet
-        label="Kind"
-        items={[
-          { label: 'Everything', href: libraryHref(q, { kind: undefined }), on: !q.kind, n: kept.length + records.length },
-          ...LIBRARY_FORMS.filter((f) => count(f) || q.kind === f).map((f) => ({ label: FORMS_WORD[f], href: libraryHref(q, { kind: f }), on: q.kind === f, n: count(f) })),
-          ...(records.length || q.kind === 'record' ? [{ label: 'Records', href: libraryHref(q, { kind: 'record' }), on: q.kind === 'record', n: records.length }] : []),
-        ]}
-      />
-      {spaces.length > 1 || q.space ? (
-        <div className="lfacet">
-          <Picker label="Space" options={[{ label: 'Every space', href: libraryHref(q, { space: undefined }), pressed: !q.space }, ...spaces.map((s) => ({ label: s.own && !s.restricted ? 'Your own' : s.name, href: libraryHref(q, { space: s.slug }), pressed: q.space === s.slug, count: inSpace(s.slug) }))]} />
-        </div>
-      ) : null}
-      <Facet
-        label="Show"
-        items={[
-          { label: 'Newest first', href: libraryHref(q, { show: undefined, sort: undefined }), on: !q.show && q.sort === 'recent' },
-          { label: 'By name', href: libraryHref(q, { show: undefined, sort: 'name' }), on: !q.show && q.sort === 'name' },
-          { label: 'Starred', href: libraryHref(q, { show: 'starred' }), on: q.show === 'starred' },
-          { label: 'Shared with me', href: libraryHref(q, { show: 'shared' }), on: q.show === 'shared' },
-        ]}
-      />
-    </aside>
+    <span className="seg" role="group" aria-label="How documents draw">
+      {look('list', 'List')}
+      {look('tiles', 'Tiles')}
+    </span>
   );
 }
 
@@ -323,7 +285,7 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   const here = q.space ? m.spaces.find((x) => x.slug === q.space) : undefined;
   const writable = here?.author ? here : (m.spaces.find((x) => x.author && x.mine) ?? m.spaces.find((x) => x.author));
   const inHere = here ? m.documents.filter((d) => d.space === here.slug).length : 0;
-  const filtered = Boolean(q.kind || q.space || q.show || q.folder);
+  const filtered = Boolean(q.kind || q.space || q.show || q.folder || q.mine || q.updated || q.words.length || q.error);
   const today = m.todayStart.slice(0, 10);
   const mine = m.spaces.find((x) => x.mine);
   const ownToday = s.own.filter((d) => d.updatedAt >= m.todayStart).length;
@@ -354,8 +316,9 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   return (
     <div className="libpage">
       <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} actions={actions} />
+      <ViewsStrip v={m.views} />
+      <FilterBarView f={m.bar} after={<LookSeg m={m} />} />
       <div className="libgrid">
-        <Facets m={m} kept={kept} />
         <div className="lib-main">
           {filtered ? null : <StarredStrip m={m} />}
           {filtered ? null : <BundleStrip cards={m.bundles} />}
@@ -399,8 +362,8 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
             <EmptyState spot="library" size="l" />
           ) : (
             <div className="lempty">
-              <b>{q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b>
-              <p>{q.show === 'starred' ? 'Star a document from its row and it stays here, and in Starred in the Spaces panel.' : 'Try another kind or space.'}</p>
+              <b>{q.error ? 'This query does not read.' : q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches this query.'}</b>
+              <p>{q.show === 'starred' ? 'Star a document from its row and it stays here, and in Starred in the Spaces panel.' : 'Take a filter off the bar, or try another view.'}</p>
               <a className="btn sm" href="/library">
                 Show everything
               </a>
