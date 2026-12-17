@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.2](https://github.com/orchard-suite/vantage/compare/v7.31.1...v7.31.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** room for a model that thinks first ([dca5dcc](https://github.com/orchard-suite/vantage/commit/dca5dcc4f3a14cff9e2b60613355188d3d914961))
+
 ## [7.31.1](https://github.com/orchard-suite/vantage/compare/v7.31.0...v7.31.1) (2026-12-17)
 
 ### Bug Fixes
