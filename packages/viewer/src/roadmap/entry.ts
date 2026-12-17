@@ -37,6 +37,8 @@ export interface RoadmapMountOptions {
   readonly csrf?: string;
   /** A page's own bar, which the look bar joins so the controls take one row. */
   readonly barAt?: HTMLElement;
+  /** Told when the reader switches the look, so the page can show what goes with it. */
+  readonly onLook?: (look: string) => void;
 }
 
 /** The bundle's one entry, on `window.vantageRoadmap`. */
@@ -76,7 +78,7 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     ...(o.pick && o.picks ? { picks: o.picks } : {}),
     ...(o.view ? { view: o.kind ? { kind: o.kind } : {} } : {}),
     onOutcome: (key) => keep('outcome', key),
-    onLook: (id) => keep('roadmap', id),
+    onLook: (id) => (keep('roadmap', id), o.onLook?.(id)),
     ...(place ? { place } : {}),
     ...(o.map ? { onPlace: (id: string | undefined) => keep('lane', id) } : {}),
     ...(o.barAt ? { barAt: o.barAt } : {}),

@@ -43,12 +43,19 @@ interface BarProps {
   readonly barAt?: RefObject<HTMLElement | null>;
 }
 
-export function Roadmap({ m, barAt, ...pickProps }: { readonly m: RoadmapMount } & PickProps & BarProps) {
+/** Told when the reader switches the look. */
+interface LookProps {
+  readonly onLook?: (look: string) => void;
+}
+
+export function Roadmap({ m, barAt, onLook, ...pickProps }: { readonly m: RoadmapMount } & PickProps & BarProps & LookProps) {
   const at = useRef<HTMLDivElement>(null);
   const version = useFrame().version;
   const picks = usePicks(pickProps);
   const key = JSON.stringify(m);
   const picking = picks !== undefined;
+  const looked = useRef(onLook);
+  looked.current = onLook;
   useEffect(() => {
     let stop: (() => void) | undefined;
     let gone = false;
@@ -58,7 +65,7 @@ export function Roadmap({ m, barAt, ...pickProps }: { readonly m: RoadmapMount }
         if (gone || !el) return;
         const token = csrfToken();
         const bar = barAt?.current;
-        stop = b.mount(el, { ...m, ...(token ? { csrf: token } : {}), ...(picks ? { picks } : {}), ...(bar ? { barAt: bar } : {}) });
+        stop = b.mount(el, { ...m, ...(token ? { csrf: token } : {}), ...(picks ? { picks } : {}), ...(bar ? { barAt: bar } : {}), onLook: (id) => looked.current?.(id) });
       })
       .catch((e: unknown) => {
         if (!gone && el) el.textContent = e instanceof Error ? e.message : 'The roadmap did not load.';

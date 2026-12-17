@@ -5,6 +5,9 @@ import type { GoalLane } from './order-page.ts';
 /** Whose move, in words a person reads. */
 export const MOVE_WORD: Readonly<Record<OrderMove, string>> = { run: 'an agent works it', machine: 'waits on your machine', person: 'waits on you', proof: 'waits on proof', held: 'paused by a limit' };
 
+/** Whose move, as the short chip on a row of orders in motion. */
+export const MOVE_CHIP: Readonly<Record<OrderMove, string>> = { run: 'Building', machine: 'Your machine', person: 'Asks you', proof: 'Built', held: 'Paused' };
+
 /** The tone of a move: an agent working it, or the hub reading its proof, is fine; anything that waits on the person is theirs to look at. */
 export const MOVE_TONE: Readonly<Record<OrderMove, 'ok' | 'warn'>> = { run: 'ok', machine: 'warn', person: 'warn', proof: 'ok', held: 'warn' };
 

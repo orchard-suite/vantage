@@ -84,6 +84,9 @@ a.in-carried:hover{text-decoration:underline}
 .rm-sheet .in-seq li::before{content:counter(in);min-width:18px;color:var(--faint);font:590 var(--fs-xs) var(--mono);text-align:right}
 .rm-sheet .in-seq li.live .in-seq-name{color:var(--accent-ink)}
 .in-seq-name{flex:1;min-width:0;line-height:1.35}
+.rm-sheet .in-pick{margin:0 0 12px;padding:0;list-style:none}
+.rm-sheet .in-pick button{display:flex;align-items:baseline;gap:10px;width:100%;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rm-sheet .in-pick button:hover .in-seq-name,.rm-sheet .in-pick button:focus-visible .in-seq-name{color:var(--accent-ink)}
 .in-warn{margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--bad-bg);color:var(--bad-ink);font-size:var(--fs-s);line-height:1.45}
 .in-note{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .in-foot{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:4px}

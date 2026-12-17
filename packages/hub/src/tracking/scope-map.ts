@@ -1,13 +1,14 @@
 /**
  * Orchestrate (VAN-3126, VAN-3180): the roadmap of a scope, a person's or a space's, on
- * one timeline with a lane per program. Two modes. A person's Mine is the
- * work they own, hold, or asked for, what their agents work, and what waits
- * on them, in the spaces they belong to. A team or program space's Ours is
- * the work that serves it, at every level, never its members' own work
- * elsewhere. Everything is the plan of every
- * program the person belongs to, or under the space's scope: far out it
- * draws only the initiatives, and an opened lane draws its initiatives, with
- * their parts, at every level. Each lane counts the open work it holds, so a program with
+ * one timeline with a lane per program. A person's Mine is the work they
+ * own, hold, or asked for, what their agents work, and what waits on them,
+ * in the spaces they belong to; their Ours is the plan of every program
+ * they belong to; their Everything is the plan of every program they may
+ * see. A team or program space has two: its Ours is the work that serves
+ * it, at every level, never its members' own work elsewhere, and its
+ * Everything is the plan under its scope. A plan far out draws only the
+ * initiatives, and an opened lane draws its initiatives, with their parts,
+ * at every level. Each lane counts the open work it holds, so a program with
  * work and no initiatives shows as one. It reads through the one item filter,
  * so it holds only what the reader may see.
  */
@@ -26,8 +27,14 @@ import { treeOf, type Tree } from '../steering/rules.ts';
 import { planGaps } from './map-gaps.ts';
 import type { SchedulePlace } from './schedule.ts';
 
-/** Mine draws people's work; Everything draws places' plans. */
-export type MapMode = 'mine' | 'everything';
+/** Mine draws a person's work; Ours and Everything draw places' plans. A space's Mine is its Ours. */
+export type MapMode = 'mine' | 'ours' | 'everything';
+
+/** The mode a map draws in: a space has no Mine, so its Mine is its Ours. */
+export const modeFor = (asked: MapMode, person: boolean): MapMode => (!person && asked === 'mine' ? 'ours' : asked);
+
+/** A mode asked for by name; anything else is Mine. */
+export const mapModeOf = (asked: string | undefined): MapMode => (asked === 'ours' || asked === 'everything' ? asked : 'mine');
 
 /** The kinds a far view draws: the initiatives and the dates they meet. */
 const OUTCOMES: readonly BaseKind[] = ['roadmap-item', 'milestone'];
@@ -88,10 +95,18 @@ export function laneOf(place: Place, tree: Tree, names: ReadonlyMap<string, stri
   return { id: `space:${place.slug}`, text: place.name, kind: 'space' };
 }
 
-/** Where the map's plan lives: the person's spaces, or the space's scope (else the space alone). */
-async function placeOf(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, person: boolean): Promise<FindQuery> {
-  if (person) return { workspaces: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
+/** Where the map's plan lives: a person's spaces (every space they may see, for Everything), or the space's scope (else the space alone). */
+async function placeOf(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, person: boolean, mode: MapMode): Promise<FindQuery> {
+  if (person) return mode === 'everything' ? {} : { workspaces: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
   return ws.scope ? { scope: ws.scope } : { workspaces: [ws.id] };
+}
+
+/** What a map's lanes read: a person's own work for their Mine, else the place's. */
+async function baseOf(ctx: AppContext, p: Principal, place: FindQuery, person: boolean, mode: MapMode): Promise<{ readonly base: FindQuery; readonly waits: readonly string[] }> {
+  if (!person || mode !== 'mine') return { base: place, waits: [] };
+  const waits = asksOf(await waitingOnMe(ctx, p, WAIT_SCAN));
+  // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
+  return { base: { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }, waits };
 }
 
 /** The map of a space: its owner's own map for a personal space, else the space's. */
@@ -102,23 +117,23 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const days = Math.max(0, Math.min(q.days ?? MAP_DAYS, 3650));
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const mode = modeFor(q.mode, person);
   const reach = await reachOf(ctx, p);
-  const place = await placeOf(ctx, p, ws, person);
-  const waits = person ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];
+  const place = await placeOf(ctx, p, ws, person, mode);
+  const { base, waits } = await baseOf(ctx, p, place, person, mode);
+  // What waits on a person shows in every mode, so a plan never hides their move.
+  const asks = person && mode !== 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : waits;
   const done: FindQuery = { classes: ['done'], dates: [{ field: 'moved', from: since }] };
-  // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
-  // A space's Ours is the work that serves it, at every level: its members' work elsewhere is theirs, not the space's.
-  const mine: FindQuery = person
-    ? { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }
-    : place;
+  // A person's Mine and a space's Ours draw every level; a space's Ours is the work that serves it, never its members' work elsewhere.
+  const deep = mode === 'mine' || (mode === 'ours' && !person);
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
   // The lanes come from the place's open work, so a lane with work and no initiatives still shows.
-  const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? mine : place, tree, names);
+  const lanes = await laneWork(ctx, p, reach, base, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
   if (q.open && !opened) throw badRequest(`${q.open} is not a lane of this map; its lanes are ${[...lanes.keys()].join(', ') || 'none'}`);
   // Far out only the initiatives; an opened lane draws every level with the parts under each.
-  const find: FindQuery = q.mode === 'mine' ? mine : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
+  const find: FindQuery = deep ? base : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
   // An opened lane reads its spaces; an item there that falls in another lane is left out below.
   const narrowed: FindQuery = opened ? { ...find, workspaces: [...new Set(opened.places)] } : find;
   const { where, params } = await itemWhere(ctx, p, { ...narrowed, not: [{ not: [{ any: [{ open: true }, done] }] }] }, reach);
@@ -156,9 +171,9 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     items,
     lanes: shown,
     whose: { kind: person ? 'person' : 'space', space: ws.slug, name: person ? 'you' : ws.name },
-    mode: q.mode,
+    mode,
     ...(q.open ? { open: q.open } : {}),
-    waiting: waits.filter((k) => keys.has(k)),
+    waiting: asks.filter((k) => keys.has(k)),
     ...(gaps.length ? { gaps } : {}),
   };
 }
@@ -174,9 +189,8 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's Orchestrate is their own");
   if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const reach = await reachOf(ctx, p);
-  const place = await placeOf(ctx, p, ws, person);
-  const waits = person && mode === 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];
-  const base: FindQuery = person && mode === 'mine' ? { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] } : place;
+  const place = await placeOf(ctx, p, ws, person, modeFor(mode, person));
+  const { base } = await baseOf(ctx, p, place, person, modeFor(mode, person));
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
   const lanes = await laneWork(ctx, p, reach, base, tree, names);

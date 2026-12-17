@@ -1884,7 +1884,8 @@ What a person owns, holds, or asked for, and what is coming.
 #### Orchestrate {#word-orchestrate}
 
 The page with every program's roadmap, where a person runs the work:
-its builders, its initiatives in order, and its timeline.
+its initiatives in order with the orders in motion, its builders, and
+its timeline.
 
 - **In files:** `/orchestrate`, `#orchestrate`, `/map`
 
@@ -9322,30 +9323,36 @@ A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its
 page, Orchestrate (VAN-3180), is one timeline with a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
 space's), else the program its space serves, else its
-space. It has two modes:
+space. A person's has three modes, and a space's two:
 
 - **Mine**, a person's own: the work they own, hold, or asked for,
   what their agents work now or hold to resume, and what waits on them
   to act. It reads only the spaces they belong to: an admin's reach
   over every space is never their plan.
-- **Ours**, a team or program space's: all the work that serves the
+- **Ours**. For a person, the plan of every program in every space they
+  belong to. For a team or program space, all the work that serves the
   space, at every level: everything under its owner scope (else the
   space alone). Its members' work elsewhere, their own spaces and other
-  programs, is theirs, never the space's.
-- **Everything**: the plan. For a person, every space they belong
-  to; for a space, everything under its owner scope (else the space
-  alone). Far out it draws only the initiatives (types built on
-  `roadmap-item` or `milestone`, part of nothing); opening a lane draws
-  its initiatives at every level, each with its parts.
+  programs, is theirs, never the space's. A space's Mine reads as Ours.
+- **Everything**: the plan. For a person, every program they may see,
+  as a person sees it, not only the spaces they belong to; for a space,
+  everything under its owner scope (else the space alone).
 
-Both keep finished work for 90 days behind today. Each lane counts the
+A plan (a person's Ours, and Everything) far out draws only the
+initiatives (types built on `roadmap-item` or `milestone`, part of
+nothing); opening a lane draws its initiatives at every level, each with
+its parts. What waits on a person shows in each of their modes.
+
+Each keeps finished work for 90 days behind today. Each lane counts the
 open items of any type it holds, so a lane with work and no initiative over
 it is a gap to raise. Read it as text:
 
-- `<workspace>#orchestrate`: Mine, or Ours.
+- `<workspace>#orchestrate`: Mine, or a space's Ours.
+- `<workspace>#orchestrate:ours`: a person's Ours.
 - `<workspace>#orchestrate:everything`: Everything.
 - `<workspace>#orchestrate:everything:<lane>`: one lane opened, at every
-  level; `#orchestrate:<lane>` opens one of Mine. A lane is its program
+  level; `#orchestrate:<lane>` opens one of Mine, and
+  `#orchestrate:ours:<lane>` one of Ours. A lane is its program
   scope's id (the one `program/<scope>` reads), or `space:<slug>`, as the
   page names it. `#map`, its old name, reads the same.
 
@@ -9354,13 +9361,18 @@ items it draws open work first, so the cap leaves out finished work
 before it leaves out open work, and it says how many it left out.
 
 A personal space's Orchestrate is its person's own; nobody else reads it.
-`GET /workspaces/<workspace>/map?mode=mine|everything&open=<lane>&days=<n>`
+`GET /workspaces/<workspace>/map?mode=mine|ours|everything&open=<lane>&days=<n>`
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-Orchestrate gives the timeline the whole frame: one thin bar above names
-it and switches its mode, and one thin bar below holds the navigator,
-Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
+Orchestrate opens on Initiatives, with its orders in motion above it:
+each open order that moves, with its act on the row (Answer when it
+asks the reader, Pause while an agent builds it, Open otherwise), and one
+fold for the orders that are paused or closed. Its Order act opens a sheet
+that picks an initiative and then orders it whole, as Start on a line
+does. Builders and Timeline give the roadmap the whole frame: one thin
+bar above names it and switches its mode and look, and on Timeline one
+thin bar below holds the navigator, Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
 rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces
 panel, at `/w/<space>/orchestrate`, and a space's roadmap types leave its
 Boards for that line. An old `/map` address opens the same page. Far out each lane is a place (`byPlace` in the answer), its top

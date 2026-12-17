@@ -119,6 +119,9 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
 }
 
 export function TopBar({ list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+  // A page's own primary act takes New's place: what this page makes.
+  const own = actions.find((a) => a.primary);
+  const rest = actions.filter((a) => a !== own);
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
   return (
@@ -141,9 +144,9 @@ export function TopBar({ list, close, actions, comments, creates, settings, onPa
       </div>
       <span className="sp" />
       {comments}
-      {actions.length ? (
+      {rest.length ? (
         <div className="acts">
-          {actions.slice(0, 3).map((a, i) => (
+          {rest.slice(0, 3).map((a, i) => (
             <Act key={i} a={a} onAct={onAct} />
           ))}
         </div>
@@ -153,7 +156,9 @@ export function TopBar({ list, close, actions, comments, creates, settings, onPa
         <span className="sp">Search, filter, or ask</span>
         <kbd>⌘K</kbd>
       </button>
-      {creates && !settings ? (
+      {own ? (
+        <Act a={own} onAct={onAct} />
+      ) : creates && !settings ? (
         <button type="button" className="btn newbtn" aria-label="New, C" onClick={onCreate}>
           <Icon name="plus" size={14} />
           <span>New</span>
