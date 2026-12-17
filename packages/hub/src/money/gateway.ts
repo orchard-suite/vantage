@@ -2,7 +2,7 @@
  * What the estate's AI gateway counted, read from Tally (ORC-4016), for the
  * Money room: every gateway key's month and its days, and whose key it is
  * by the estate's rule (a person's email, or none for an app's). The hub
- * reads it with TALLY_URL and TALLY_TOKEN; without them there is no
+ * reads it with TALLY_URL and TALLY_TOKEN; without TALLY_URL there is no
  * gateway, and the room shows only what runs reported.
  *
  * A read is kept a few minutes for each month. A read that fails keeps the
@@ -58,7 +58,9 @@ const held = new WeakMap<AppContext, Map<string, Held>>();
 /** What the gateway counted in a month (YYYY-MM). */
 export async function gatewayRead(ctx: AppContext, month: string, now = Date.now()): Promise<GatewayRead> {
   const { TALLY_URL: base, TALLY_TOKEN: token } = ctx.config;
-  if (!base || !token) return { state: 'off' };
+  if (!base) return { state: 'off' };
+  // A token kept in a secret that has not reached the hub yet: the gateway is there, and the room says why it cannot read it.
+  if (!token) return { state: 'failed', error: 'The hub has TALLY_URL but no TALLY_TOKEN.' };
   let months = held.get(ctx);
   if (!months) held.set(ctx, (months = new Map()));
   const h = months.get(month) ?? {};

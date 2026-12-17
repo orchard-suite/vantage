@@ -31,3 +31,8 @@ test('a gateway read that fails keeps the last good count with its error, and on
   up = true;
   expect(await gatewayRead(ctx, MONTH, t0 + 12 * 60_000)).not.toHaveProperty('error');
 });
+
+test('a gateway address with no token starts the hub and reads as failed, never as no gateway', async () => {
+  const ctx = await testContext({ env: { TALLY_URL: 'https://tally.example.com' } });
+  expect(await gatewayRead(ctx, MONTH)).toEqual({ state: 'failed', error: 'The hub has TALLY_URL but no TALLY_TOKEN.' });
+});
