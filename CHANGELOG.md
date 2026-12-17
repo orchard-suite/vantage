@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.18.4](https://github.com/orchard-suite/vantage/compare/v7.18.3...v7.18.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a panel list asks orrery in its words ([40a5772](https://github.com/orchard-suite/vantage/commit/40a577245d78618efdeefc3bc8e5d1044cf5abdf))
+
 ## [7.18.3](https://github.com/orchard-suite/vantage/compare/v7.18.2...v7.18.3) (2026-12-16)
 
 ### Bug Fixes
