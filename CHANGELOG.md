@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.28.1](https://github.com/orchard-suite/vantage/compare/v7.28.0...v7.28.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** ask again when a model refuses a forced tool ([0e5eade](https://github.com/orchard-suite/vantage/commit/0e5eadeaf5e643c024954aa2ee582e1e930010eb))
+
 ## [7.28.0](https://github.com/orchard-suite/vantage/compare/v7.27.2...v7.28.0) (2026-12-17)
 
 ### Features
