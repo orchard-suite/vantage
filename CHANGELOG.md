@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.32.2](https://github.com/orchard-suite/vantage/compare/v7.32.1...v7.32.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** count rows a twin worker moved as moved ([f37c6c5](https://github.com/orchard-suite/vantage/commit/f37c6c54c75267f7081a29c6a682c53971741911))
+
 ## [7.32.1](https://github.com/orchard-suite/vantage/compare/v7.32.0...v7.32.1) (2026-12-17)
 
 ### Bug Fixes
