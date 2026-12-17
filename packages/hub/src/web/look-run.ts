@@ -35,6 +35,6 @@ export const RUN_CSS = `
 .run-list li a{color:var(--ink);text-decoration:none}.run-list li a:hover{text-decoration:underline}
 .run-list li small,.run-list time{color:var(--muted);font-size:var(--fs-xs);white-space:nowrap}
 .run-list li.bad small{color:var(--bad-ink)}
-.run-quiet{color:var(--muted)}
+.run-quiet{color:var(--muted)}.run-next li.run-quiet{display:flex}
 @media (max-width:760px){.run-cols{grid-template-columns:minmax(0,1fr)}.run-pick{opacity:1}.run-t a,.run-list li a,.run-facts dd a{display:inline-flex;align-items:center;min-height:44px}}
 `;
