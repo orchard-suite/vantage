@@ -1408,7 +1408,9 @@ export interface IndexTarget {
   next record, and what it rests on (the records it supersedes, amends,
   inherits, and names, the documents it governs, the links and files in
   its text, and the notes left on it); Accept and Decline with a note
-  stay pinned at the foot of the pane while the case scrolls. A link on
+  stay pinned at the foot of the pane while the case scrolls. A record
+  that carries an ask (VAN-0024) is answered with its question card in
+  place of Accept and Decline. A link on
   any card opens beside the queue, drawn from that page's own model, in
   a third column where there is room and over the card where there is
   not, so the person keeps their place; j and k still move the queue.
@@ -2999,6 +3001,18 @@ the systems they decide about (VAN-3001).
   steward, following a steward that is itself a scope up to a person; a
   workspace with no scope, or a chain that ends in no person, gives none.
   The owner may read the record wherever it sits.
+- **The ask (VAN-0024).** A proposed record carries `ask`: its whole
+  question in plain words with an everyday example, two to four choices
+  that each say what they do and cost, the writer's pick with why, and
+  the choice accepting it decides. The hub refuses an agent's proposal
+  without one, and a change to a proposed record's Decision by an agent
+  sends it again. The record's page, its Inbox card, and every item that
+  waits on it lead with it as the one question card (VAN-3142), and one
+  press rules: the deciding choice accepts, any other declines with that
+  choice as the reason, and the question and answer are kept in `said`
+  (VAN-0017). An item's page opens with whether it can start: each
+  person step it cannot finish without, in order, answered in place, and
+  its start last.
 - **Ruling (VAN-3069, VAN-3073, VAN-2016).** Who rules a record is its
   ruling policy: `rulers` (`person:`, `team:`, `steward`, `owner`,
   `record-owner`, `deciders`), `needs`, `separate`, `agents`,

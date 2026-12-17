@@ -19,6 +19,7 @@ import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
+import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } from '../tracking/proposal.ts';
@@ -112,7 +113,7 @@ export type Stage = BareStage & {
 };
 
 type BareStage =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; /** What it asks its person (VAN-0024): the card is the ruling, so it has no acts of its own. */ readonly card?: AskCard }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
@@ -443,7 +444,8 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
+      const asks = d.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask }) : undefined;
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: asks ? [] : rulingActs(api, d.waitsOn?.suggested), ...(asks ? { card: asks } : {}) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));

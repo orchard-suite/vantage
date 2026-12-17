@@ -18,6 +18,7 @@ import { rebuildStanding, standingByNumber, startersOf } from './standing.ts';
 import { grantStanding, revokeStanding } from './standing-write.ts';
 import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
+import { ASK_YAML } from '../decisions/test-kit.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -130,7 +131,7 @@ describe('standing delegations', () => {
     const text = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
     const out = await write(t.ctx, bot, [{ address: 'SHOP', text }], undefined, { surface: 'mcp' });
     expect(out[0]!.message).toContain('stays with people: under delegations/1 an agent rules only where the ruling policy says agents: true and the delegation lists rule');
-    expect((await write(t.ctx, bot, [{ address: 'SHOP', text: text.replace('status: accepted', 'status: proposed') }], undefined, { surface: 'mcp' }))[0]!.status).toBe('created');
+    expect((await write(t.ctx, bot, [{ address: 'SHOP', text: text.replace('status: accepted\n', `status: proposed\n${ASK_YAML}`) }], undefined, { surface: 'mcp' }))[0]!.status).toBe('created');
   });
 
   test("an agent under its owner's delegation sorts the owner's inbox whoever runs it, as a space job does, and only as the policy lets it (VAN-3071)", async () => {

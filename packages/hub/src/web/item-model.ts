@@ -52,7 +52,7 @@ import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
-import type { PathView } from './item-path.ts';
+import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { OrderLead } from './item-order.ts';
 import type { OrderPage } from './order-page.ts';
@@ -215,8 +215,8 @@ export interface ItemModel {
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
-  /** Every step to its done, beside the forecast (item-path.ts). */
-  readonly path?: PathView;
+  /** Whether it can start, and what stops it, in the order to clear them (item-start.ts). */
+  readonly blockers?: StartView;
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
@@ -468,7 +468,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
-    ...(m.start ? { start: m.start } : {}),
+    ...(m.blockers ? { blockers: m.blockers } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,
@@ -535,7 +535,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       return t ? cap(t) : undefined;
     }),
     ...(forecast ? { forecast } : {}),
-    ...(m.path ? { path: m.path } : {}),
+    ...(m.blockers ? { blockers: m.blockers } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
 }

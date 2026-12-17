@@ -237,7 +237,7 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
             />
             <div className="iq-foot">
               <span className="iq-said">
-                {approval ? 'This box is a note that goes with your choice.' : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
+                {approval ? (card.choices.some((c) => c.note === 'needed') ? 'This box is a note that goes with your choice.' : 'A choice sends as soon as you pick it. To send a note with it, write the note here first.') : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
                 {goes ? ` ${goes}` : ''}
               </span>
               {step ? (

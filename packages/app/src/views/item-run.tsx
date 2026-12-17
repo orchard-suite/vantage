@@ -2,9 +2,10 @@
  * An initiative's run sheet (VAN-3181), the head of its page: how it
  * stands, its parts done of the total, the part at work and its builder,
  * the agent time left, what shipped and when, the parts still to run in
- * order, and what crosses other work. Order it opens one order for the
- * whole initiative; a part after the first starts from the top, with every
- * part before it (VAN-5063).
+ * order, and what crosses other work. Order it, one order for the whole
+ * initiative, is the start in the box above the sheet (item-start.tsx); a
+ * part after the first starts from the top here, with every part before
+ * it (VAN-5063).
  */
 import { useState } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
@@ -21,7 +22,7 @@ type Ask = NonNullable<Sheet['order']>;
 const Ref = ({ r }: { readonly r: RunRef }) => (r.url ? <a href={r.url}>{r.title}</a> : <span>{r.title}</span>);
 
 /** Opens an order: a new item of the orders kind that waits on each item, in the order they run, made with its items in one act. */
-function useOrder(): { readonly open: (ask: Ask) => Promise<boolean>; readonly busy: boolean; readonly error: string | null } {
+export function useOrder(): { readonly open: (ask: Ask) => Promise<boolean>; readonly busy: boolean; readonly error: string | null } {
   const w = useWrite();
   // The page reads itself again once the order lands, and its sheet names the order that carries it.
   const open = (ask: Ask): Promise<boolean> => w.run('PUT', '/api/v1/items', { kind: ask.orders, title: ask.title, waits: ask.goals });
@@ -41,19 +42,6 @@ export function RunSheet({ r }: { readonly r: Sheet }) {
             {r.word}
           </span>
         </h2>
-        <div className="run-act">
-          {r.carried ? (
-            <span className="run-carried">
-              In order <Ref r={{ ...r.carried, title: `${r.carried.key} (${r.carried.title})` }} />
-            </span>
-          ) : r.order ? (
-            <button className="btn primary" type="button" disabled={order.busy} title={`One order runs its ${r.next.length + r.more} open parts one at a time, in this order`} onClick={() => void order.open(r.order!)}>
-              Order it
-            </button>
-          ) : r.why ? (
-            <span className="run-why">{r.why}</span>
-          ) : null}
-        </div>
       </header>
       <WriteError text={order.error} />
       <dl className="run-facts">

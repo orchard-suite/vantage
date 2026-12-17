@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
-import { grant, seeded } from './test-kit.ts';
+import { ASK, RECORD, grant, seeded } from './test-kit.ts';
+import { createDecision } from './write.ts';
 import { ruleDecision } from './rule.ts';
 import type { Decision } from './types.ts';
 
@@ -61,6 +62,26 @@ describe('proposed records in the Inbox', () => {
     expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
   });
 
+  test('a choice of its ask rules it: the deciding one accepts and keeps the question and answer as said, another declines with it as the reason; an agent may not propose without an ask', async () => {
+    const s = await hub();
+    const one = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
+    const two = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
+    const bare = await s.create({ status: 'proposed', deciders: ['Bob Example'], ask: undefined });
+    const rule = (ref: string, body: unknown) => s.t.json(`/api/v1/decisions/${ref}/rule`, { method: 'POST', headers: s.bob.headers, body: JSON.stringify(body) });
+    expect((await rule(one.ref, { option: 'Maybe later' })).status).toBe(400);
+    const yes = (await rule(one.ref, { option: 'yes, one writer', text: 'Do it.', question: null })).body['decision'] as Decision;
+    expect(yes.status).toBe('accepted');
+    expect(yes.said.at(-1)).toBe(`Asked: ${ASK.question} Answered: Yes, one writer. Do it.`);
+    const no = (await rule(two.ref, { option: 'No, keep both' })).body['decision'] as Decision;
+    expect(no.status).toBe('declined');
+    const history = (await s.t.json(`/api/v1/decisions/${two.ref}/history`, { headers: s.bob.headers })).body['revisions'] as { message: string }[];
+    expect(history[0]!.message).toBe('declined: Answered: No, keep both: Nothing moves; the two writers can drift again.');
+    expect((await rule(bare.ref, { option: 'Yes, one writer' })).status).toBe(400);
+    const laptop = await createAgent(s.t.ctx.db, { orgId: s.me.principal.orgId, userId: s.me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-2' });
+    const agent: Principal = { ...s.me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-2' }, surface: 'mcp' };
+    await expect(createDecision(s.t.ctx, agent, 'SHOP', { ...RECORD, ask: undefined, status: 'proposed' })).rejects.toThrow(/send what it asks them/);
+  });
+
   test('a proposed successor supersedes only when accepted; a declined one leaves the old record standing', async () => {
     const s = await hub();
     const supersede = async (title: string) => {
@@ -84,4 +105,4 @@ describe('proposed records in the Inbox', () => {
   });
 });
 
-const RECORD_OF = (d: Decision) => ({ deciders: d.deciders, decidedOn: d.decidedOn, context: d.context, decision: d.decision, consequences: d.consequences, alternatives: d.alternatives });
+const RECORD_OF = (d: Decision) => ({ ask: ASK, deciders: d.deciders, decidedOn: d.decidedOn, context: d.context, decision: d.decision, consequences: d.consequences, alternatives: d.alternatives });

@@ -138,6 +138,14 @@ a record each.
   of step 3, and with the outline of the record you would write (its
   sections, category, and the boxes it governs). Never guess, and never
   put a role or a team where a name belongs.
+- **The ask** (VAN-0024): a proposed record carries `ask`, what it asks
+  the person it waits on, and the hub refuses your proposal without it.
+  The whole question in everyday words, with an example from their world
+  and then the question; two to four choices, each a `label` and a
+  `line` that says what it does and what it costs; `decides: true` on
+  the choice accepting the record decides; `pick: true` and `because` on
+  yours. The shape and an example are at `guide#asking-for-a-ruling`.
+  When you change a proposed record's Decision, send its ask again.
 - **A fact is not a record.** A value about one thing, such as how
   critical a workload is or what data it holds, goes on that thing in
   the catalog, where its owner confirms it. Write a record only for a

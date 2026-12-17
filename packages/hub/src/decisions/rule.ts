@@ -27,6 +27,7 @@ import { approvalCount, approvedBy, headRevision } from './approvals.ts';
 import { authorityOf, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
 import { isStale } from './revision.ts';
 import { overrides } from '../roles.ts';
+import { AskAnswerSchema, AskError, rulingFromAsk, type AskAnswer, type RecordAsk } from './ask.ts';
 
 export { waits } from './authority.ts';
 
@@ -163,13 +164,30 @@ function actingFor(a: Authority, p: Principal, rulerLabel: string | null): strin
   return [deputy && rulerLabel ? ` (by a deputy, for ${rulerLabel})` : '', p.agent ? ` (through ${p.agent.label})` : ''].join('');
 }
 
+/** The ruling a choice of the record's ask makes, and the words it keeps as said; a record with no ask, or a label it does not offer, is refused. */
+function choiceRuling(at: string, ask: RecordAsk | null, a: AskAnswer): { readonly ruling: Ruling; readonly said: string } {
+  if (!ask) throw badRequest(`${at} asks no question; send accept: true, or decline: why`);
+  try {
+    const r = rulingFromAsk(ask, a);
+    const forOwner = a.forOwner ? { forOwner: true as const } : {};
+    return { ruling: r.accept ? { accept: true, note: r.note, ...forOwner } : { decline: r.note, ...forOwner }, said: r.said };
+  } catch (err) {
+    if (err instanceof AskError) throw badRequest(err.message);
+    throw err;
+  }
+}
+
 /** Accepts a proposed record, or declines it with a note, as one of its rulers; under a policy that needs more than one, an accept is an approval until enough rulers gave one. */
 export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, input: unknown): Promise<Decision> {
-  const parsed = RulingSchema.safeParse(input);
-  if (!parsed.success) throw badRequest('send accept: true (with an optional note), or decline: why it is declined');
-  const ruling = parsed.data;
+  const answer = AskAnswerSchema.safeParse(input);
+  const parsed = answer.success ? undefined : RulingSchema.safeParse(input);
+  if (parsed && !parsed.success) throw badRequest('send accept: true (with an optional note), or decline: why it is declined, or option: one of the labels its ask offers, with text: your own words if you have any');
   const { row } = await requireDecision(ctx, p, ref, 'viewer');
   const at = refOf(row);
+  // A choice of its ask is the ruling, and the choice as it was put is what its person said (VAN-0024, VAN-0017).
+  const fromAsk = answer.success ? choiceRuling(at, row.ask, answer.data) : undefined;
+  const asked = fromAsk?.said;
+  const ruling: Ruling = fromAsk ? fromAsk.ruling : parsed!.data!;
   if (!waits(row)) throw new HttpError(409, `${at} is ${row.status}, not proposed; only a proposed record, or an accepted one whose promotion or revision waits, is accepted or declined`);
   const accept = 'accept' in ruling;
   const authority = (await authorityOf(ctx.db, p.orgId, [row])).get(row.id)!;
@@ -212,7 +230,7 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   const message = `${accept ? `accepted${ruling.note ? `: ${ruling.note}` : ''}` : `declined: ${ruling.decline}`}${helped}`;
   // The gate passed above; the write needs only to read the record, and keeps who acted.
   // An agent that rules sends what its person said as its note; it stays on the record as the words the Decision rests on (VAN-0015).
-  const said = accept && isAgent(p) && ruling.note ? { said: [...row.said, ruling.note] } : {};
+  const said = accept && asked ? { said: [...row.said, asked] } : accept && isAgent(p) && ruling.note ? { said: [...row.said, ruling.note] } : {};
   const d = await updateDecision(ctx, p, at, { status: accept ? 'accepted' : 'declined', message, ...said }, 'viewer', { ruled: true });
   ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'accepted' : 'declined', via });
   ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'accepted' : 'declined', via });

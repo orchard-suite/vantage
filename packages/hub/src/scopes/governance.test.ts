@@ -7,6 +7,7 @@ import { fold, moving, undoOf, type GovernanceEvent } from './governance.ts';
 import { parseScopesText } from './text.ts';
 import { reachText } from '../standards/reach.ts';
 import type { Scope } from './repo.ts';
+import { ASK } from '../decisions/test-kit.ts';
 
 const TREE = `source: hub
 scopes:
@@ -39,7 +40,7 @@ workspaces:
 
 function record(title: string, line: string, opts: { topic?: string; status?: string } = {}): string {
   const position = { line, binding: 'must', binds: ['people'], ...(opts.topic ? { topic: opts.topic } : {}) };
-  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], ask: ASK, position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 /** Plat, Fin, and Tech, each with a registry, under the tree; one accepted line in Plat's domain and one house line in Fin; the technology steward, a stranger, and an org reader. */

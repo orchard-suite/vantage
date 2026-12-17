@@ -36,7 +36,8 @@ import { ParentLine } from './item-lead.tsx';
 import { OrderCase } from './order-case.tsx';
 import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
-import { AtWork, atWork, ownSteps, YourSteps as PathSteps } from './item-at-work.tsx';
+import { AtWork, atWork } from './item-at-work.tsx';
+import { StartBox } from './item-start.tsx';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -322,7 +323,6 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
   // An order is not a work item: it has a page of its own (VAN-5049).
   if (m.orderPage) return <OrderCase m={m} p={m.orderPage} />;
   const runs = m.agents?.runs;
-  const own = ownSteps(m);
   const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} /> : null;
   // A parent with nothing written leads with its parts; the line that asks for words follows them.
   const bodyLast = !!m.parts && m.body?.kind !== 'insight' && !m.body?.prose;
@@ -354,8 +354,8 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       </header>
       {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
       <YourMove item={m} />
-      {/* Then what its path waits on the reader for, then the run and the order at work on it (VANW-2145). */}
-      <PathSteps steps={own} />
+      {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}
+      {m.blockers ? <StartBox s={m.blockers} run={m.run} /> : null}
       <AtWork m={m} />
       {m.run ? <RunSheet r={m.run} /> : null}
       <Band m={m} />
@@ -387,7 +387,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             </Sec>
           ) : null}
         </div>
-        <Rail m={own.length && m.path ? { ...m, path: { ...m.path, person: m.path.person.filter((s) => !s.act) } } : m} held={heldBy(m)} />
+        <Rail m={m} held={heldBy(m)} />
         {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
         <div className="ic-log">
           <Sec id="activity" title="Activity" n={m.timeline.total}>

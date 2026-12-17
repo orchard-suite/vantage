@@ -4,11 +4,14 @@ import { describe, expect, test } from 'bun:test';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { LiveRun } from '../../../hub/src/tracking/run-shape.ts';
 import { drawIn } from '../testing/frame.tsx';
+import { fireEvent } from '@testing-library/react';
+import { settle, wire, withWire } from '../testing/wire.ts';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { ItemView } from './item.tsx';
 import { api, item } from './item-fixture.ts';
 
 withDom();
+withWire();
 
 const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => undefined };
 const draw = (m: ItemModel) =>
@@ -67,20 +70,24 @@ describe('an item agents work', () => {
     expect(c.querySelector('.ic-move .btn.primary')!.textContent).toBe('Submit');
   });
 
-  test('what its path waits on its owner for leads the page, ahead of the run, and leaves the rail', () => {
-    const path = { head: '2 steps in 1 lane, after 2 person steps', time: 'Done in an hour.', lanes: [], moreLanes: 0, person: [{ html: 'approve <a href="/w/shop/work/SW-5">Show the prices</a>: it waits at a gate only a person passes', act: true }, { html: 'SW-6 waits for its start day, Friday', act: false }] };
-    const c = draw(worked({ path }));
-    const first = c.querySelector('.item-case > section')!;
-    expect(first.classList.contains('aw-yours')).toBe(true);
-    expect(first.querySelector('.ym-top')!.textContent).toBe('Waits on you first');
-    expect(first.querySelector('a')!.getAttribute('href')).toBe('/w/shop/work/SW-5');
-    expect(first.querySelector('li')!.textContent).toStartWith('Approve ');
-    // The rail keeps only what is not the reader's act.
-    expect([...c.querySelectorAll('.it-path-person li')].map((l) => l.textContent)).toEqual(['SW-6 waits for its start day, Friday']);
-    // Another reader's page leaves the steps in the rail.
-    const other = draw(worked({ path, me: 'bob@example.com' }));
-    expect(other.querySelector('.aw-yours')).toBeNull();
-    expect(other.querySelectorAll('.it-path-person li')).toHaveLength(2);
+  test('what stops it leads the page in order, a record is decided in place, and Order it waits until the last one clears', async () => {
+    const sent = wire();
+    const card = { id: null, header: 'Your decision', text: 'Prices change twice a day. Should the shop cache the price list for an hour?', choices: [{ label: 'Yes, cache it', line: 'Pages load faster; a price can be an hour old.', pick: true as const, because: 'Speed matters more here.' }, { label: 'No', line: 'Every page reads live prices.' }], multi: false, api: '/api/v1/decisions/SHOP-2001/rule', kind: 'approval' as const };
+    const blockers = { head: 'Not ready to start: 2 things first', ready: false, go: true, time: 'Done in an hour.', steps: [{ id: 'r:SHOP-2001', html: 'Decide <a href="/w/shop/decisions/SHOP-2001">Prices are cached</a>. This work waits on it.', card }, { id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
+    const run = { word: 'Not started' as const, tone: 'quiet' as const, done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5', 'SW-6', 'SW-7'] } };
+    const c = draw(worked({ blockers, run }));
+    const box = c.querySelector('.item-case > section.blk')!;
+    expect(box.querySelector('.blk-head')!.textContent).toBe('Not ready to start: 2 things first');
+    expect([...box.querySelectorAll('.blk-n')].map((n) => n.textContent)).toEqual(['1', '2']);
+    expect(box.querySelector<HTMLButtonElement>('.blk-go button')!.disabled).toBe(true);
+    fireEvent.click([...box.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Yes, cache it'))!);
+    fireEvent.submit(box.querySelector('form.iq-box')!);
+    await settle();
+    expect(sent.filter((x) => x.method === 'POST')[0]).toMatchObject({ url: '/api/v1/decisions/SHOP-2001/rule', body: { option: 'Yes, cache it' } });
+    const ready = draw(worked({ blockers: { ...blockers, head: 'Ready to start', ready: true, steps: [] }, run }));
+    fireEvent.click(ready.querySelector<HTMLButtonElement>('.blk-go button')!);
+    await settle();
+    expect(sent.filter((x) => x.method === 'PUT')).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'shop/orders', title: 'Cache the price list', waits: ['SW-5', 'SW-6', 'SW-7'] } }]);
   });
 
   test('an order nothing can start says so on its own page, with the fix', () => {

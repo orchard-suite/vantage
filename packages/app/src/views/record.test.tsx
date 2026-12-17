@@ -75,7 +75,7 @@ describe('a record on its page', () => {
       { url: '/api/v1/decisions/HBR-2001/rule', method: 'POST', body: { decline: 'Not yet', forOwner: true } },
     ]);
     const { ruling: _, ...none } = REC;
-    expect(drawIn(<RecordView view={none} />).container.querySelector('.cs-acts')).toBeNull();
+    expect(drawIn(<RecordView view={none} />).container.querySelector('[aria-label="Rule on HBR-2001"]')).toBeNull();
   });
 
   test('J opens the next record and K the one before, never while the reader types', () => {

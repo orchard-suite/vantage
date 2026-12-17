@@ -3003,6 +3003,48 @@ names the link changes it.
   finds the name, word for word, in older accepted records that still
   use it and do not name the retiring record.
 
+### Asking for a ruling
+
+A proposed record waits on a person, so it says what it asks them
+(VAN-0024). Its `ask` is the question that heads its page, its Inbox
+card, and every item that waits on it, and the person answers it with
+one press. An agent that proposes sends one; the hub refuses a proposal
+from an agent without it, and the refusal names the shape. A person who
+writes a proposal by hand may leave it out.
+
+```yaml
+ask:
+  question: Jira teams have automation rules, small jobs that run on their own, such as closing a ticket when its pull request merges. One estate has 35 of them. Should those rules come along and run as plain fixed steps, with no AI involved?
+  choices:
+    - label: Yes, bring them over as fixed steps
+      line: Each rule runs the same way it does today; about a day of work, and nothing changes for the teams.
+      decides: true
+      pick: true
+      because: The teams lean on them daily, and fixed steps cost nothing to run.
+    - label: No, leave them behind
+      line: Teams redo by hand what the rules did, until someone builds it again.
+```
+
+- **The question** says what it is about in everyday words, with an
+  example from the reader's world, then asks. A newcomer to the program
+  reads it once and knows what is asked (guide#writing-a-title: no key,
+  no code, no inside word). At most 800 characters.
+- **Two to four choices**, each a `label` as a person says the answer,
+  and a `line`: what it does and what it costs, in one line. Never a
+  free answer: the person picks.
+- **`decides: true`** on the one choice that accepting this record
+  decides. Picking it accepts the record. Picking any other declines it,
+  with that choice as the reason, and whoever wrote it rewrites it.
+- **`pick: true`** and **`because`** on your pick, why in one line.
+
+Whichever is picked, the question and the answer are kept in `said` as
+the person's words (VAN-0017). An agent that rules for its person sends
+`option` with the label, never a paraphrase: `POST
+/api/v1/decisions/<ref>/rule {"option": "Yes, bring them over as fixed
+steps", "text": "their own words, if any"}`. Change the Decision of a
+proposed record and send its ask again. `ask: null` takes it off a record
+that no longer waits.
+
 ### A record's two parts
 
 A record keeps two things apart (VAN-0015). Its **Decision** holds only
@@ -8602,7 +8644,11 @@ the lineup above across every program on the hub:
 - **Person steps first.** A line that runs nothing yet waits for its
   owner to hand it out. A question waits on its answer, a proposed record on
   its ruling, an item at an approval on that approval, and a held item on
-  the person who holds it. No lane they stand in moves until each is done.
+  the person who holds it. Only a step the item cannot finish without is
+  one: a person step on its own parts, on what they wait on, or on a
+  started item that fills its line's start limit. An item only ahead of it
+  in a line delays it and blocks nothing, so its question or its gate is
+  never a person step here; the path counts such items in one line.
 - **Lanes, side by side.** Each lane is one line of the lineup: an
   initiative and its parts, or work under no initiative. A lane takes its
   steps in the lineup, as many at once as its start limit, its started
@@ -8619,7 +8665,13 @@ the lineup above across every program on the hub:
   step sooner: place it first in its line, past the steps ahead of it.
   The path takes none; each is the owner's, through their chief of staff.
 
-The item page shows the same path under its forecast.
+The item page opens with the same answer for a person: ready to start
+or not, then each person step in the order to clear it (records to
+decide, then questions, then approvals, then what only waits), each with
+its act beside it. A record or a question that waits on the reader is
+answered right there, with the one question card. The start comes last
+in the same box: Order it, for an initiative nobody has handed out
+yet, ready once the steps above it clear.
 
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its

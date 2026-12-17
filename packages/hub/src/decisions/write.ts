@@ -20,6 +20,7 @@ import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 import { badRequest, HttpError } from '../http.ts';
+import { ASK_SHAPE, type RecordAsk } from './ask.ts';
 import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
@@ -198,6 +199,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   // Its Decision holds only what its person decided, and its line only what its Decision says (VAN-0015).
   const ref = `the new ${registry.prefix} record`;
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
+  checkAsk(p, ref, v.status, v.ask ?? null);
   checkLine(ref, v.position?.line, v.title, v.decision);
   await refuseHardTitles(ctx, p, [v.title]);
   const built = await checkBuilds(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds);
@@ -220,6 +222,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       design: v.design,
       said: v.said,
       batch: v.batch ?? null,
+      ask: v.ask ?? null,
       consequences: v.consequences,
       alternatives: v.alternatives,
       related,
@@ -310,6 +313,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     design: v.design ?? row.design,
     said: v.said ?? row.said,
     batch: v.batch === undefined ? row.batch : v.batch,
+    ask: v.ask === undefined ? row.ask : v.ask,
     consequences: v.consequences ?? row.consequences,
     alternatives: v.alternatives ?? row.alternatives,
     related: v.related ? await relatedIds(ctx.db, p.orgId, registry, v.related) : row.related,
@@ -326,6 +330,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
     await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...fields.amends, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
   }
+  // A proposal asks its person a question; a write that makes one, or changes what it decides, brings its ask (VAN-0024).
+  if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
   if (v.position !== undefined && position?.line !== row.position?.line) checkLine(refOf(row), position?.line, fields.title, fields.decision);
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
@@ -494,6 +500,11 @@ async function pendingSuperseded(db: Db, orgId: string, row: PlacedRow, status: 
   return old;
 }
 
+/** An agent that proposes sends what the record asks its person (VAN-0024); a person who writes a proposal in their own hand asks in their own words. */
+function checkAsk(p: Principal, ref: string, status: string, ask: RecordAsk | null): void {
+  if (isAgent(p) && status === 'proposed' && !ask) throw badRequest(`${ref} is proposed, so it waits on a person: send what it asks them, in plain words, with each choice's cost and your pick. ${ASK_SHAPE}`);
+}
+
 export function fieldsOf(row: PlacedRow): DecisionFields {
   return {
     title: row.title,
@@ -508,6 +519,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     design: row.design,
     said: row.said,
     batch: row.batch,
+    ask: row.ask,
     consequences: row.consequences,
     alternatives: row.alternatives,
     related: row.related,

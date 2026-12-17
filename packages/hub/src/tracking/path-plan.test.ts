@@ -26,6 +26,14 @@ describe('the path to an item', () => {
     expect(p.person).toEqual([{ kind: 'gate', id: 'c' }]);
   });
 
+  test('work only ahead of it in a line delays it and blocks nothing: its gate or question is no person step', () => {
+    // The target waits on y in another program's line; x runs ahead of y there, started and at a gate, but the line has room.
+    const items = map(item('b', { waits: [{ kind: 'item', id: 'y' }] }), item('x', { started: true, gate: true }), item('w', { asked: true, started: true }), item('y'));
+    const p = pathOf({ target: 'b', items, lines: [line('M', ['x', 'w', 'y'], { running: true, limit: 3 })] });
+    expect(p.person).toEqual([]);
+    expect(p.lanes.flatMap((l) => l.steps.filter((s) => s.need).map((s) => s.id)).sort()).toEqual(['b', 'y']);
+  });
+
   test('a wait is followed into another line, with what stands before it there, and the lanes run side by side', () => {
     const items = map(item('a'), item('b', { waits: [{ kind: 'item', id: 'y' }, { kind: 'record', name: 'SHOP-2001' }, { kind: 'outside', name: 'OPS-12' }] }), item('x', { time: T(50) }), item('y'));
     const p = pathOf({ target: 'b', items, lines: [line('L', ['a', 'b'], { running: true }), line('M', ['x', 'y'], { running: true })] });
