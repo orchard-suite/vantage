@@ -3,7 +3,8 @@
  * workspace reviews, and pool connectors are due and enqueues them, with the
  * daily due pass that tells people about their items (VAN-6001), the
  * nightly net of the detectors (VAN-3032), and
- * the net under the broker's outbox every few minutes (VAN-6002), and the
+ * the net under the broker's outbox every few minutes (VAN-6002), the net
+ * under the organization's tool switches each minute (ORC-0067), and the
  * nightly pass over the search index (VAN-3084); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
@@ -28,6 +29,7 @@ import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { switchedOrgs } from '../live/switches.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -102,6 +104,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   // The net under the catalog's event (VAN-5013): what waits on each kept person, read again where no event or act read it lately.
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await keptOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-net', payload: {}, dedupeKey: `catalog-net:${orgId}` });
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
+  // Each minute, the version the catalog offers of every switch that is on, so a newer one that serves nobody reaches the admins at once (ORC-0067).
+  if (ctx.config.CATALOG_ASK) for (const orgId of await switchedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'tool-switches', payload: {}, dedupeKey: `tool-switches:${orgId}` });
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });

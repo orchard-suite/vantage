@@ -30,6 +30,7 @@ const GAP_WORDS: Readonly<Record<SourceGap, string>> = {
   'sign-in': 'mail, meetings, and calls start once you visit a page of the hub and sign in for your tools',
   off: 'mail, meetings, and calls are off: an admin switches on a personal template with Microsoft 365 tools in Sprout\'s tools',
   unreached: 'mail, meetings, and calls are off: none of the tools switched on for you reads Microsoft 365',
+  waiting: 'mail, meetings, and calls are paused: a new version of your tools waits for an admin to turn it on, and they come back once they do',
   failed: 'mail, meetings, and calls could not be read just now',
 };
 

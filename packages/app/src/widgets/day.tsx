@@ -33,6 +33,7 @@ const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
   'sign-in': 'Sign in for your tools to see your mail, meetings, and calls here.',
   off: 'Your mail, meetings, and calls show here once an admin switches on a personal template with Microsoft 365 tools in Sprout’s tools.',
   unreached: 'Your mail, meetings, and calls show here once a tool switched on for you reads Microsoft 365. None does yet.',
+  waiting: 'Your mail, meetings, and calls are paused: a new version of your tools waits for an admin to turn it on. They come back here once they do.',
   failed: 'Your mail, meetings, and calls could not be read just now. Today tries again each minute.',
 };
 

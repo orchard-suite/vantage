@@ -7,6 +7,8 @@ import { refreshCopies } from './refresh.ts';
 import { forgetMeetings } from './sources/microsoft.ts';
 import { readTranscript } from './transcript.ts';
 import type { Db } from '../db/db.ts';
+import { personNotifications } from '../notify/notify.ts';
+import { switchNet } from '../live/switches.ts';
 
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
@@ -134,6 +136,36 @@ describe("a person's day", () => {
     const elsewhere = await world(true, [{ id: 'mail.read', tier: 'person' }, { id: 'ledger.balance', tier: 'machine' }]);
     expect((await readDay(elsewhere.t.ctx, elsewhere.ada.principal)).gaps).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
     expect(elsewhere.called).toEqual([]);
+  });
+
+  test("a switched tool's new version reaches the admin's Inbox once, Today says it waits on an admin, and turning it on brings the day back at once", async () => {
+    const { t, ada, bob, net } = await world();
+    expect((await readDay(t.ctx, bob.principal)).activity.length).toBeGreaterThan(0);
+    // The catalog offers version 4; the runtime serves version 3 to nobody, so no read of the person's reaches Graph.
+    net.templates.splice(net.templates.indexOf(template), 1, { ...template, fields: { ...template.fields, version: 4 } });
+    const answer = net.also;
+    net.also = (c) => {
+      if (c.url !== LIVE || c.method !== 'POST') return answer?.(c);
+      const { session } = JSON.parse(c.body ?? '{}') as { session: string };
+      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-31T00:00:00Z', grant: true, tools: [{ id: 'ledger.balance', tier: 'machine' }], skipped: [{ template: 'mail', why: 'Graft serves version 4, not 3' }], all_risks: false, hub_waits: [] }, { status: 201 });
+    };
+    expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 1, told: 1 });
+    expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 1, told: 0 });
+    const told = (await personNotifications(t.ctx, ada.principal.userId)).filter((n) => n.kind === 'tools');
+    expect(told.map((n) => n.title)).toEqual(['Version 4 of mail serves nobody until you turn it on']);
+    expect(told[0]!.body).toContain('/admin/sprout?tab=tools');
+    expect((await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'tools')).toEqual([]);
+    await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
+    await refreshCopies(t.ctx);
+    expect((await readDay(t.ctx, bob.principal)).gaps).toEqual([{ source: 'microsoft', gap: 'waiting' }]);
+
+    // The admin turns version 4 on: the next read of Today has the day again, with no other step.
+    net.also = (c) => answer?.(c);
+    expect((await t.json('/api/v1/switches/mail', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ on: true, version: 4 }) })).status).toBe(200);
+    const back = await readDay(t.ctx, bob.principal);
+    expect(back.gaps).toEqual([]);
+    expect(back.activity.map((a) => a.title)).toContain(SUBJECT);
+    expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 0, told: 0 });
   });
 
   test('a transcript downloads as a text file named for its meeting, read live and kept nowhere', async () => {

@@ -8,6 +8,7 @@
  * drawing's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
+import { switchNet } from '../live/switches.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
@@ -212,6 +213,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'catalog-runs') return runsNet(ctx, job.org_id);
     // The organization's forecast, kept so no request computes it (VAN-3030).
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
+    // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
+    if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).
