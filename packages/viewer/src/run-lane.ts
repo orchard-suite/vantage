@@ -4,7 +4,8 @@
  * run's page, or, where the page opens its own card, a button the page
  * binds.
  */
-import { RULES, type LaneMark, type RunLaneLayout } from '@vantage/layout/core';
+import { RULES } from '@vantage/layout/style';
+import type { LaneMark, RunLaneLayout } from '@vantage/layout/run-lane';
 import { h } from './dom.ts';
 
 export interface RunLaneDraw {
