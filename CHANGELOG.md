@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.58.0](https://github.com/orchard-suite/vantage/compare/v7.57.0...v7.58.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a person's layer holds their words ([b967c30](https://github.com/orchard-suite/vantage/commit/b967c309bc47c2ba46e466e65f07f7a105b32de9))
+
 ## [7.57.0](https://github.com/orchard-suite/vantage/compare/v7.56.0...v7.57.0) (2026-12-17)
 
 ### Features
