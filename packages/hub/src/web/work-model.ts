@@ -217,13 +217,14 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
 
   // A department's list reads the spaces under it, so its Kind facet names their kinds too.
   const others = (await Promise.all(Object.keys(kindCounts).filter((a) => !kinds.some((k) => k.address === a)).map((a) => kindNamed(ctx.dbRead, p.orgId, a)))).filter((k): k is KindRow => k !== undefined);
-  const listed = [...kinds, ...others].filter((k) => isWorkKind(k.definition));
+  const every = [...kinds, ...others];
+  const listed = every.filter((k) => isWorkKind(k.definition));
   const at = (query: string | undefined, view?: ViewId): string => viewHref(ws, undefined, view ?? display.view, { query });
   const who = await whoOf(ctx, p, current ? [current.address] : listed.map((k) => k.address));
   const today = dayOf();
   // A filer's name, in a day's sentence or on a row, narrows the list to what they filed.
   const askerHref = (asker: string): string => at(withClause(filters.query, ['asker'], `asker: ${asker === me ? 'me' : asker}`));
-  const days = dayGrouping(items.map((r) => ({ created: r.created, asker: r.asker, kind: kindWords(r.kindName, jobOf(listed.find((k) => k.address === r.kind)?.definition ?? {})), agent: r.agent })), today, me, askerHref, Boolean(valueOf(filters.query, 'asker')));
+  const days = dayGrouping(items.map((r) => ({ created: r.created, asker: r.asker, kind: kindWords(r.kindName, jobOf(every.find((k) => k.address === r.kind)?.definition ?? {})), agent: r.agent })), today, me, askerHref, Boolean(valueOf(filters.query, 'asker')));
   // A day past DAY_ROWS folds to a link to the whole day, unless the query already asks for one day.
   const oneDay = /^(today|yesterday|\d{4}-\d{2}-\d{2})$/.test(valueOf(filters.query, 'created') ?? '');
   const folded = byDay && !oneDay ? foldDays(items, days, (day) => at(withClause(filters.query, ['created'], `created: ${day}`))) : { rows: items, grouping: days };
