@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.50.0](https://github.com/orchard-suite/vantage/compare/v7.49.0...v7.50.0) (2026-12-17)
+
+### Features
+
+* **vantage:** add send to vantage in outlook ([9f6aa33](https://github.com/orchard-suite/vantage/commit/9f6aa33961bf05121e745c5890fc424c8a4879e7))
+
 ## [7.49.0](https://github.com/orchard-suite/vantage/compare/v7.48.0...v7.49.0) (2026-12-17)
 
 ### Features
