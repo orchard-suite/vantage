@@ -92,37 +92,77 @@ interface Kept {
   readonly artifacts: { file: string; title: string }[];
   /** Each attachment's link in the page, by its Confluence id. */
   readonly links: Map<string, string>;
+  /** The files left out because the version had no room for them. */
+  readonly left: readonly string[];
 }
 
-/** The page's files the document keeps, read from where its connector dropped them, within a document's limits. */
-async function keptFiles(w: WikiRun, page: WikiPage): Promise<Kept> {
-  const files: Record<string, Uint8Array> = {};
-  const artifacts: { file: string; title: string }[] = [];
-  const links = new Map<string, string>();
-  let total = 0;
+/** A file of the page the connector dropped, at its path in the document. */
+interface Held {
+  readonly id: string;
+  readonly name: string;
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
+/** The page's files the connector dropped, each within a document's limit for one file. */
+async function heldFiles(w: WikiRun, page: WikiPage): Promise<Held[]> {
+  const out: Held[] = [];
   for (const a of page.attachments) {
     const bytes = a.sha256 && (a.size ?? 0) <= ASSET_LIMITS.fileBytes ? await w.ctx.blob.get(connectorFileKey(w.m.org_id, w.source.id, a.sha256)) : undefined;
-    if (!bytes || bytes.byteLength > ASSET_LIMITS.fileBytes || total + bytes.byteLength > ASSET_LIMITS.versionBytes) {
-      links.set(a.id, a.url);
-      continue;
-    }
-    const path = filePath(a.id, a.name);
-    files[path] = bytes;
-    total += bytes.byteLength;
-    if (path.startsWith('assets/')) links.set(a.id, path);
-    else {
-      artifacts.push({ file: path, title: a.name });
-      links.set(a.id, '');
-    }
+    if (bytes && bytes.byteLength <= ASSET_LIMITS.fileBytes) out.push({ id: a.id, name: a.name, path: filePath(a.id, a.name), bytes });
   }
-  return { files, artifacts, links };
+  return out;
 }
 
-/** A file's name as a link's words: its brackets would end the words early. */
-const wordsOf = (name: string): string => name.replace(/\[/g, '(').replace(/\]/g, ')');
+/** The held files the document keeps within `budget` bytes, in the page's order; any other file is a link to Confluence. */
+function keptFiles(page: WikiPage, held: readonly Held[], budget: number): Kept {
+  const files: Record<string, Uint8Array> = {};
+  const artifacts: { file: string; title: string }[] = [];
+  const links = new Map(page.attachments.map((a) => [a.id, a.url]));
+  const left: string[] = [];
+  let total = 0;
+  for (const h of held) {
+    if (total + h.bytes.byteLength > budget) {
+      left.push(h.name);
+      continue;
+    }
+    files[h.path] = h.bytes;
+    total += h.bytes.byteLength;
+    if (h.path.startsWith('assets/')) links.set(h.id, h.path);
+    else {
+      artifacts.push({ file: h.path, title: h.name });
+      links.set(h.id, '');
+    }
+  }
+  return { files, artifacts, links, left };
+}
+
+/** A page's text and the files its version keeps, all within a version's limit: the text counts too, so a file it has no room for stays a link. */
+async function pageVersion(w: WikiRun, page: WikiPage, site: string, t: Targets): Promise<{ kept: Kept; text: string }> {
+  const held = await heldFiles(w, page);
+  const bytes = (k: Kept, text: string): number => Object.values(k.files).reduce((n, f) => n + f.byteLength, new TextEncoder().encode(text).byteLength);
+  let budget = ASSET_LIMITS.versionBytes;
+  let kept = keptFiles(page, held, budget);
+  let text = pageText(page, site, t, kept);
+  for (let over = bytes(kept, text) - ASSET_LIMITS.versionBytes; over > 0 && Object.keys(kept.files).length; over = bytes(kept, text) - ASSET_LIMITS.versionBytes) {
+    budget -= over;
+    kept = keptFiles(page, held, budget);
+    text = pageText(page, site, t, kept);
+  }
+  return { kept, text };
+}
+
+/** A file's name as a link's words: its brackets would end the words early, and a backslash would hide the bracket that ends them. */
+const wordsOf = (name: string): string => name.replace(/\\/g, '\\\\').replace(/\[/g, '(').replace(/\]/g, ')');
+
+/** A link's words, which may hold brackets in pairs: a masked secret is one, and a picture inside a link another. */
+const WORDS = String.raw`(?:[^[\]]|\[[^[\]]*\](?:\([^)\s]*\))?)*`;
+
+/** A picture or a link to one of the page's files, as Confluence's reader writes it. */
+const ATTACHED = new RegExp(String.raw`(!?)\[(${WORDS})\]\(attachment:([^)\s]+)\)`, 'g');
 
 /** A picture, a link, or a picture inside a link, as the page's Markdown writes it. */
-const REF = /(!?)\[((?:[^[\]]|!\[[^\]]*\]\([^)\s]*\))*)\]\(([^)\s]*)\)/g;
+const REF = new RegExp(String.raw`(!?)\[(${WORDS})\]\(([^)\s]*)\)`, 'g');
 
 const decoded = (s: string): string => {
   try {
@@ -162,28 +202,39 @@ function mendPage(text: string, site: string, kept: ReadonlySet<string>): string
   return mend(text);
 }
 
-/** A page's text as its document keeps it: where it came from, its body with every link pointed home, and its files, each picture shown. */
+/** A page's text as its document keeps it: where it came from, its body with every link pointed home, and its files, each kept picture shown. */
 function pageText(page: WikiPage, site: string, t: Targets, kept: Kept): string {
   const named = new Set<string>();
   const shown = (to: string | undefined): to is string => to !== undefined && to.startsWith('assets/');
-  let body = relink(page.body, page.id, site, t).replace(/(!?)\[([^\]]*)\]\(attachment:([^)\s]+)\)/g, (_all, bang: string, words: string, id: string) => {
-    named.add(id);
-    const to = kept.links.get(id);
-    const name = wordsOf(page.attachments.find((a) => a.id === id)?.name ?? words);
-    if (to === '') return `${words || name} (kept with this page)`;
-    // A picture the document does not keep is a link to Confluence, never a picture that cannot draw.
-    return `${bang && shown(to) ? '!' : ''}[${words || name}](${to ?? page.url})`;
+  const attached = (id: string): WikiPage['attachments'][number] | undefined => page.attachments.find((a) => a.id === id);
+  const body = relink(page.body, page.id, site, t)
+    .replace(ATTACHED, (_all, bang: string, words: string, id: string) => {
+      named.add(id);
+      const to = kept.links.get(id);
+      const name = wordsOf(attached(id)?.name ?? words);
+      if (to === '') return `${words || name} (kept with this page)`;
+      // A picture the document does not keep is a link to Confluence, never a picture that cannot draw.
+      return `${bang && shown(to) ? '!' : ''}[${words || name}](${to ?? page.url})`;
+    })
+    // A reference whose words no pattern reads still points where its file is, never at a path the save refuses.
+    .replace(/\]\(attachment:([^)\s]+)\)/g, (_all, id: string) => {
+      named.add(id);
+      return `](${kept.links.get(id) || attached(id)?.url || page.url})`;
+    });
+  const text = mendPage(`# ${page.title}\n\n_From [Confluence](${page.url}), version ${page.version}._\n\n${body.trim()}\n`, site, new Set(Object.keys(kept.files)));
+  // A kept picture the text names but never draws (a file inside a line, a picture Markdown cannot read) is listed with the rest, so the document names every file it keeps.
+  const drawn = new Set(renderDoc('page', text).files);
+  const rest = page.attachments.filter((a) => {
+    const to = kept.links.get(a.id);
+    return !named.has(a.id) || (shown(to) && !drawn.has(to));
   });
-  const rest = page.attachments.filter((a) => !named.has(a.id));
   const listed = (a: WikiPage['attachments'][number]): string => {
     const to = kept.links.get(a.id);
     const name = wordsOf(a.name);
     if (to === '') return `- ${name} (kept with this page)`;
     return shown(to) ? `- ![${name}](${to})` : `- [${name}](${to ?? a.url})`;
   };
-  if (rest.length) body = `${body.trimEnd()}\n\n## Files\n\n${rest.map(listed).join('\n')}`;
-  const text = `# ${page.title}\n\n_From [Confluence](${page.url}), version ${page.version}._\n\n${body.trim()}\n`;
-  return mendPage(text, site, new Set(Object.keys(kept.files)));
+  return rest.length ? `${text.trimEnd()}\n\n## Files\n\n${rest.map(listed).join('\n')}\n` : text;
 }
 
 /** A template page as a ticket, for the rule that matched it to place. */
@@ -284,8 +335,9 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
   for (const page of docs) {
     const row = rows.get(page.id)!;
     try {
-      const kept = await keptFiles(w, page);
-      const id = await savePage(w, row.document_id ?? undefined, pageYaml(page.title, kept.artifacts), { ...kept.files, ...pageFiles({ [PAGE_FILE]: pageText(page, site, t, kept) }) }, `kept from Confluence version ${page.version}`);
+      const { kept, text } = await pageVersion(w, page, site, t);
+      if (kept.left.length) warnings.push(`${page.title}: ${kept.left.length} files pass a version's limit of ${ASSET_LIMITS.versionBytes} bytes and stay links to Confluence: ${kept.left.slice(0, 10).join(', ')}${kept.left.length > 10 ? ` and ${kept.left.length - 10} more` : ''}`);
+      const id = await savePage(w, row.document_id ?? undefined, pageYaml(page.title, kept.artifacts), { ...kept.files, ...pageFiles({ [PAGE_FILE]: text }) }, `kept from Confluence version ${page.version}`);
       await ctx.db.query('update workspace_mirror_pages set document_id = $3, version = $4, masked = $5 where workspace_id = $1 and page_id = $2', [m.workspace_id, page.id, id, page.version, masksInPage(page)]);
       written++;
     } catch (err) {

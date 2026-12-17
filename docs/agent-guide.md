@@ -10518,9 +10518,11 @@ behind it, members, a sister, cutover, and a copy holds here too.
   points at its document (`view:<slug>>page`); a link to a page the
   mirror does not keep points back at Confluence. Every picture of the
   page is kept with it and shown: where the text shows it, or under
-  Files at the end when only a macro or nothing showed it. Any other
-  file up to 2 MB is kept as an artifact; a larger one stays a link to
-  Confluence. A picture by an address on the site reads from the site;
+  Files at the end when only a macro, a link inside a line, or nothing
+  showed it. Any other file up to 2 MB is kept as an artifact; a larger
+  one stays a link to Confluence. A version holds 20 MB with its text:
+  the files past that stay links to Confluence, and the run's warnings
+  name them. A picture by an address on the site reads from the site;
   one no address reaches, and a link to a heading the page does not
   hold, keep only their words, so a page never fails to save over what
   Confluence wrote. Every page gets

@@ -175,8 +175,24 @@ describe('every page a real space holds saves (VAN-3202)', () => {
     await s.ctx.db.query("update workspace_mirrors set mapping = $1 where source_id = 'cm1'", [TITLE_MAPPING]);
     const w = (await s.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.made.workspaceId]))[0]!;
     await s.ctx.blob.put(connectorFileKey(w.org_id, 'cm1', sha('c')), PNG, 'image/png');
-    const pic = (id: string, name: string, hash: string) => ({ id, name, url: `${SITE}/wiki/download/${id}`, size: PNG.byteLength, contentType: 'image/png', sha256: sha(hash) });
-    const tree: NonNullable<Wiki['tree']> = [node('2001', 'Ops'), node('2002', 'Drawing board', { parent: '2001' }), node('2003', 'Icons', { parent: '2001' }), node('2004', 'Anchors', { parent: '2001' }), node('2005', 'Q3 CAB approval for Beacon', { parent: '2001' })];
+    // A picture as large as a document keeps one, so eleven pass a version's limit.
+    const BIG = new Uint8Array(2_000_000);
+    BIG.set(PNG);
+    await s.ctx.blob.put(connectorFileKey(w.org_id, 'cm1', sha('d')), BIG, 'image/png');
+    const pic = (id: string, name: string, hash: string, size = PNG.byteLength) => ({ id, name, url: `${SITE}/wiki/download/${id}`, size, contentType: 'image/png', sha256: sha(hash) });
+    const big = Array.from({ length: 11 }, (_, i) => pic(`att6${i}`, `shot-${i}.png`, 'd', BIG.byteLength));
+    const tree: NonNullable<Wiki['tree']> = [
+      node('2001', 'Ops'),
+      ...[
+        ['2002', 'Drawing board'],
+        ['2003', 'Icons'],
+        ['2004', 'Anchors'],
+        ['2005', 'Q3 CAB approval for Beacon'],
+        ['2006', 'Masked pictures'],
+        ['2007', 'Inline file'],
+        ['2008', 'Screenshots'],
+      ].map(([id, title]) => node(id!, title!, { parent: '2001' })),
+    ];
     const pages: WikiPage[] = [
       page('2001', 'Ops', 'The ops pages.'),
       // A drawing macro's picture and a picture left attached are files of the page that its text never shows.
@@ -184,9 +200,15 @@ describe('every page a real space holds saves (VAN-3202)', () => {
       page('2003', 'Icons', 'Smile ![smile](/wiki/s/emoticons/smile.png) and ![dot](//cdn.example.com/dot.png) and ![raw](data:image/png;base64,AAAA) and ![up](../other/up.png).'),
       page('2004', 'Anchors', '## Steps\n\nBack to [the top](#) or [the end](#Anchors-TheEnd), or [the steps](#steps).'),
       page('2005', 'Q3 CAB approval for Beacon', '![board](attachment:att20)', { fields: { App: { type: 'text', value: 'Beacon' }, 'Project number': { type: 'text', value: 'PRJ-1042' } }, attachments: [pic('att20', 'board.png', 'a'), pic('att21', 'kleki.png', 'c')] }),
+      // A value masked in a picture's words puts brackets in them; one picture is kept, the other is a file the page does not hold.
+      page('2006', 'Masked pictures', '![API key rotation-2024 final.png](attachment:att40)\n\n![API key rotation-2023 final.png](attachment:att49)', { attachments: [pic('att40', 'login.png', 'a')] }),
+      // A picture placed inside a line is a link to its file, which draws nothing.
+      page('2007', 'Inline file', 'See [image-20240321-104656.png](attachment:att50) for the screen.', { attachments: [pic('att50', 'image-20240321-104656.png', 'c')] }),
+      page('2008', 'Screenshots', big.map((b) => `![${b.name}](attachment:${b.id})`).join('\n\n'), { attachments: big }),
     ];
     const warnings = await push(s, { system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '2001' }, tree, pages });
-    expect(warnings).toEqual([]);
+    // A page whose files pass a version's limit saves its text and the files that fit, and says which it left out.
+    expect(warnings).toEqual(['Screenshots: 2 files pass a version\'s limit of 20000000 bytes and stay links to Confluence: shot-9.png, shot-10.png']);
     const got = await docs(s);
     const by = (n: string): string => got.find((d) => d.name === n)!.id;
     const files = async (n: string): Promise<string[]> => (await headVersion(s.ctx.db, (await documentById(s.ctx.db, by(n)))!))!.attachments.map((a) => a.path).sort();
@@ -206,5 +228,16 @@ describe('every page a real space holds saves (VAN-3202)', () => {
     const item = (await s.ctx.db.query<{ title: string; labels: Record<string, unknown> }>("select title, labels from item_rows where workspace_id = $1 and ref = '2005'", [s.made.workspaceId]))[0];
     expect(item).toMatchObject({ title: 'Q3 CAB approval for Beacon', labels: { app: 'Beacon', project: 'PRJ-1042' } });
     expect(got.some((d) => d.name === 'Q3 CAB approval for Beacon')).toBe(false);
+    // A picture whose words hold a masked secret draws from its file, and one the page does not hold links to Confluence.
+    const masked = await text(s, by('Masked pictures'));
+    expect(masked).toContain('![API key [masked secret] final.png](assets/att40-login.png)');
+    expect(masked).toContain(`[API key [masked secret] final.png](${url('2006')})`);
+    expect(masked).not.toContain('attachment:');
+    // A kept picture the text only links to is also shown with the page's files.
+    expect(await text(s, by('Inline file'))).toContain('- ![image-20240321-104656.png](assets/att50-image-20240321-104656.png)');
+    const shots = await files('Screenshots');
+    expect(shots).toHaveLength(10);
+    expect(shots).not.toContain('assets/att69-shot-9.png');
+    expect(await text(s, by('Screenshots'))).toContain(`[shot-9.png](${SITE}/wiki/download/att69)`);
   });
 });

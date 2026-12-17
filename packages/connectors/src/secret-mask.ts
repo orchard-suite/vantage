@@ -29,9 +29,9 @@ const PREFIXED = new RegExp(
   'g',
 );
 
-/** A value a label says is secret: the label stays, the value goes. */
+/** A value a label says is secret: the label stays, the value goes. A value ends where a link's words end, so a link keeps its address. */
 const LABELLED = new RegExp(
-  String.raw`(\b(?:password|passwd|pwd|passphrase|secret|client[ _-]?secret|consumer[ _-]?(?:key|secret)|api[ _-]?(?:key|token|secret)|access[ _-]?(?:key|token)|secret[ _-]?key|auth[ _-]?token|bearer|token|license[ _-]?key|private[ _-]?key|shared[ _-]?(?:access[ _-]?)?key|account[ _-]?key|connection[ _-]?string)s?\b["']?\s*(?:[:=]|=>|\bis\b)?\s*["']?)([^\s"'<>,;]{8,})`,
+  String.raw`(\b(?:password|passwd|pwd|passphrase|secret|client[ _-]?secret|consumer[ _-]?(?:key|secret)|api[ _-]?(?:key|token|secret)|access[ _-]?(?:key|token)|secret[ _-]?key|auth[ _-]?token|bearer|token|license[ _-]?key|private[ _-]?key|shared[ _-]?(?:access[ _-]?)?key|account[ _-]?key|connection[ _-]?string)s?\b["']?\s*(?:[:=]|=>|\bis\b)?\s*["']?)((?:(?!\]\()[^\s"'<>,;]){8,})`,
   'gi',
 );
 
@@ -71,11 +71,17 @@ export function maskSecrets(text: string): Masked {
     count++;
     return MASK;
   });
-  out = out.replace(LABELLED, (all, label: string, value: string) => {
-    if (isPointer(value) || !(/\d/.test(value) || value.length >= 16)) return all;
-    count++;
-    return `${label}${MASK}`;
-  });
+  // A mask's own words are no label: the text between masks is read alone, so `secret]` never masks what follows it.
+  out = out
+    .split(MASK)
+    .map((part) =>
+      part.replace(LABELLED, (all, label: string, value: string) => {
+        if (isPointer(value) || !(/\d/.test(value) || value.length >= 16)) return all;
+        count++;
+        return `${label}${MASK}`;
+      }),
+    )
+    .join(MASK);
   out = out.replace(RANDOM, (run) => {
     if (!looksRandom(run)) return run;
     count++;
