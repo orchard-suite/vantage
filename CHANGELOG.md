@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.68.0](https://github.com/orchard-suite/vantage/compare/v7.67.0...v7.68.0) (2026-12-17)
+
+### Features
+
+* **vantage:** initiatives as chips, grouped ([3d25405](https://github.com/orchard-suite/vantage/commit/3d2540504c15036020c2bece6d97571cc184426e))
+
 ## [7.67.0](https://github.com/orchard-suite/vantage/compare/v7.66.1...v7.67.0) (2026-12-17)
 
 ### Features
