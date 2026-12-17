@@ -4606,7 +4606,7 @@ them makes alternatives, and parentheses group them:
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, or `waiting` (an open question on it, VAN-3137); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |

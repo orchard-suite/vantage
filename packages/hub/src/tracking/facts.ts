@@ -32,12 +32,15 @@
  *   waited on items now all done or parked, or runs now ended (VAN-0007),
  *   or on the day it starts, which has come (VAN-3140): free to start. It
  *   stays until someone starts it.
+ * - unclear: a newcomer could not read its title in its present words,
+ *   and no rewrite got past the title judge (VAN-0023): it waits for a
+ *   person to retitle it.
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { OPEN_WAIT, STALE, WAIT_LINKS, stepPartSql } from './sql-rules.ts';
 
-export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven'] as const;
+export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -84,6 +87,9 @@ const PROOF_MOVES_ON = "exists (select 1 from jsonb_array_elements(k.definition 
 const UNPROVEN = `(i.class = 'done' and i.grade in ('attested', 'approved') and ${PROOF_MOVES_ON} and ${NAMES_PROOF})`;
 
 const OPEN = "i.class not in ('done', 'parked')";
+
+/** A newcomer read the item's present title and failed it (VAN-0023): a title that passed or was rewritten has a passing read in its own words. */
+const UNCLEAR = '(exists (select 1 from title_reads r where r.target_id = i.id and r.title = i.title and not r.pass))';
 
 /** The item (aliased `i`) names a day it starts; false, never null, when it names none. */
 const START_DAY = "coalesce(i.labels ->> 'start' ~ '^\\d{4}-\\d{2}-\\d{2}$', false)";
@@ -151,11 +157,13 @@ export function factWhere(fact: Fact): string {
       return ORPHAN;
     case 'unproven':
       return UNPROVEN;
+    case 'unclear':
+      return UNCLEAR;
   }
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', waiting: 'Waits on a person', freed: 'Free to start', released: 'Released', orphan: 'Orphan', unproven: 'Awaits proof' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', waiting: 'Waits on a person', freed: 'Free to start', released: 'Released', orphan: 'Orphan', unproven: 'Awaits proof', unclear: 'Unclear title' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -178,6 +186,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return 'under way, nobody holds it, a release carries every commit that names it, no gate waits on anyone, and nothing names whose turn it is';
     case 'unproven':
       return 'done on a person\'s word, and the proof it names has not certified it yet';
+    case 'unclear':
+      return 'a newcomer could not read its title, and no rewrite passed the title judge; a person retitles it';
   }
 }
 
