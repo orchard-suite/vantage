@@ -60,7 +60,7 @@ function barred(p: Principal, f: Found): string | undefined {
   return undefined;
 }
 
-/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the first machine of theirs. `held` is each template they hold, as the catalog said. */
+/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the first machine of theirs. While the catalog does not answer, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each template they hold, as the catalog said. */
 async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer & { readonly held: readonly Usable[] }> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const shared = await sharedHost(ctx.db, p.orgId);
@@ -69,7 +69,7 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
   const machines: StartPick[] = (await hostsOf(ctx.db, o)).map((h) => ({ host: h.machine, title: `Your machine, ${h.machine}${h.agent ? ` (${h.agent})` : ''}` }));
   const picks = [...templates, ...machines];
   const named = f.kind.definition.template;
-  const preferred = (named ? templates.find((t) => t.template === named) : undefined) ?? machines[0] ?? templates[0];
+  const preferred = named && usable?.error ? undefined : ((named ? templates.find((t) => t.template === named) : undefined) ?? machines[0] ?? templates[0]);
   const says = usable?.error
     ? `The catalog did not answer for the agent templates: ${usable.error}`
     : !picks.length

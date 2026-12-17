@@ -108,6 +108,14 @@ describe('an item agents work', () => {
     expect([...ready.querySelectorAll('button')].filter((b) => b.textContent === 'Start on builder')).toHaveLength(1);
   });
 
+  test('when the catalog did not answer, Start says so beside it and offers no default', () => {
+    const says = 'The catalog did not answer for the agent templates: the catalog did not answer in time';
+    const c = draw(item({ blockers: { head: 'Nothing stops it', ready: true, go: false, time: 'Done in an hour.', steps: [] }, start: { picks: [{ host: 'laptop-1', title: 'Your machine, laptop-1' }], says } }));
+    const go = c.querySelector('.item-case > section.blk .blk-go')!;
+    expect(go.querySelector(':scope > .item-quiet')!.textContent).toBe(says);
+    expect([...go.querySelectorAll(':scope > button')]).toHaveLength(0);
+  });
+
   test('an order nothing can start says so on its own page, with the fix', () => {
     const c = draw(
       item({
