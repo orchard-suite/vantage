@@ -22,6 +22,9 @@ weigh its fix. Never do both at once: the door designs nothing.
 - Words in the conversation with no item: weigh them the same way and
   answer in the conversation. File a request only when your person
   asks.
+- Your own advice: a plan, a design, a mockup, or a recommendation
+  you are about to give is a fix (VAN-0026). Weigh it as Shaping's
+  before your person sees it, and answer in the conversation.
 - Not started and not yet accepted (a request in `new` or `triaged`, an
   item in `triage`): weigh the problem. In `shaping`: weigh the fix.
 

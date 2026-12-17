@@ -82,7 +82,7 @@ describe('the standard on disk', () => {
     const now = new Date('2026-11-29T12:00:00Z');
     const line = await refreshStandard(hubOf(), 'beacon', { env, now });
     const path = join(standardCacheDir(URL, 'beacon', env), 'standard', 'checkout.md');
-    expect(line).toMatch(new RegExp(`^Vantage: 1 line of standard/checkout \\(edition 1\\) binds this repository; the copy is ${path}\\. Before a write, vantage_read standard/checkout with held \\{ "standard/checkout": "1:[0-9a-f]{12}" \\}\\.$`));
+    expect(line).toMatch(new RegExp(`^Vantage: 1 line of standard/checkout \\(edition 1\\) binds this repository; the copy is ${path}\\. Before a write, a plan, or a recommendation, vantage_read standard/checkout with held \\{ "standard/checkout": "1:[0-9a-f]{12}" \\}\\.$`));
     expect(line).not.toContain('\n');
     const before = readFileSync(path, 'utf8');
     await refreshStandard(hubOf(), 'beacon', { env, now: new Date(now.getTime() + DAY) });

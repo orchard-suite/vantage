@@ -46,7 +46,7 @@ const heldArg = (c: Copy): string => `held { "${c.address}": "${c.version}" }`;
 export function staleLine(c: Copy | undefined, hub: string, why: string, now: Date): string {
   if (!c) return `Vantage: the hub at ${hub} did not answer (${why}), and no copy of the standard that binds this repository is on this machine yet.`;
   const text = readFileSync(c.path, 'utf8');
-  return `Vantage: the hub at ${hub} did not answer (${why}), so the copy of ${c.address} at ${c.path} is not confirmed current: it was fetched ${age(c.fetched, now)} (edition ${headerValue(text, 'edition') ?? 'none'}, ${counted(headerValue(text, 'lines'))}). Read it as stale, and check it with vantage_read ${heldArg(c)} before a write.`;
+  return `Vantage: the hub at ${hub} did not answer (${why}), so the copy of ${c.address} at ${c.path} is not confirmed current: it was fetched ${age(c.fetched, now)} (edition ${headerValue(text, 'edition') ?? 'none'}, ${counted(headerValue(text, 'lines'))}). Read it as stale, and check it with vantage_read ${heldArg(c)} before a write, a plan, or a recommendation.`;
 }
 
 export interface StandardHub {
@@ -72,7 +72,7 @@ export async function refreshStandard(hub: StandardHub, workspace: string, opts:
     if (!c) return `Vantage: ${address} could not be copied to ${dir}.`;
     const text = readFileSync(c.path, 'utf8');
     const lines = headerValue(text, 'lines');
-    return `Vantage: ${counted(lines)} of ${address} (edition ${headerValue(text, 'edition') ?? 'none'}) bind${lines === '1' ? 's' : ''} this repository; the copy is ${c.path}. Before a write, vantage_read ${address} with ${heldArg(c)}.`;
+    return `Vantage: ${counted(lines)} of ${address} (edition ${headerValue(text, 'edition') ?? 'none'}) bind${lines === '1' ? 's' : ''} this repository; the copy is ${c.path}. Before a write, a plan, or a recommendation, vantage_read ${address} with ${heldArg(c)}.`;
   } catch (err) {
     return staleLine(copies(dir)[0], hub.url, (err as Error).message, now);
   }

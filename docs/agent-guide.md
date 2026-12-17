@@ -8279,6 +8279,20 @@ a line is never built around it: write the alignment `against` with the
 line, and ask the owner on the item (`ask`) whether the line changes or
 the fix does.
 
+**Advice is a fix too** (VAN-0026). A plan, a design, a mockup, or a
+recommendation you give in a conversation is a fix nobody filed. Weigh
+it the same way before your person sees it, item or no item: read the
+program's lines, then check the advice against them. Code and screens
+say what exists. Only the lines say why.
+
+- Simpler means fewer ways to do one job, never fewer jobs. For each
+  thing the advice removes, merges, renames, hides, or moves, say the
+  job it does, where that job goes, and the line it follows or changes.
+- A job with nowhere to go is a cut. A cut, and a change to an accepted
+  record, opens the advice by name, as a ruling for your person. It is
+  never folded into a tidy-up.
+- Advice whose lines you did not read says so, as a guess.
+
 **The four wires** tell hard inside work from easy. Weigh the fix when
 it does any of these:
 

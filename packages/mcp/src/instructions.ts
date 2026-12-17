@@ -9,6 +9,7 @@ const LEAD =
 const REST = [
   'The language and rules are at the address guide: outline it, read the topic you need. A refusal names its topic.',
   'Before you say how a system or standard works, vantage_find it here. When a decision changes it, patch the smallest part now wrong.',
+  'Advice is a fix (guide#alignment): before you give a plan, a design, or a recommendation for a program, read its spine, its standard, and the records on what it changes. For each thing it removes, merges, or moves, say where its job goes and the record it follows or changes.',
   'Make slides here as decks, in place of PowerPoint (guide#deck-slides).',
   'Save what a person asked for before you answer (vantage_write to ~ is their own space).',
   'To a person, name a thing only as [KEY (Title)](url) or [Name](url), copied whole from its answer each time; never a key without its title, or its contents.',
