@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.34.2](https://github.com/orchard-suite/vantage/compare/v7.34.1...v7.34.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a title call sets its own answer cap ([c2159ce](https://github.com/orchard-suite/vantage/commit/c2159cef7fbdc26ea18986098c8e95aacb43ca44))
+
 ## [7.34.1](https://github.com/orchard-suite/vantage/compare/v7.34.0...v7.34.1) (2026-12-17)
 
 ### Bug Fixes
