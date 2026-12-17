@@ -1,11 +1,9 @@
 /** A conflict between records: its page (conflict-page.ts) and its fix, which the Desk's stage shows too (conflict-fix.ts). */
 export const CONFLICT_CSS = `
 .cf-page{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
-.cf-head{display:flex;flex-direction:column;gap:8px}
 .cf-eyebrow{margin:0;font:510 var(--fs-xs) var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.cf-lead{margin:0;font:400 30px/36px var(--display);letter-spacing:-.01em;text-wrap:balance}
-.cf-lead a.key{font-size:.8em;color:var(--ink);vertical-align:baseline;min-height:0}
-.cf-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px;color:var(--muted)}
+.cf-page .phead h1{text-wrap:balance}
+.cf-page .phead h1 a.key{font-size:.8em;color:var(--ink);vertical-align:baseline;min-height:0}
 .cf-sure{display:inline-flex;align-items:center;gap:6px}
 .cf-steps{display:inline-flex;gap:2px}
 .cf-steps i{width:6px;height:10px;border-radius:var(--r-xs);background:var(--line2)}
@@ -53,7 +51,6 @@ export const CONFLICT_CSS = `
 .cf-waits{font-size:14px;color:var(--ink2)}
 .cf-dock .alert{margin:0}
 @media (max-width:640px){
-.cf-lead{font-size:21px;line-height:28px}
 .cf-dock{bottom:calc(61px + env(safe-area-inset-bottom));margin:0 -16px;border-width:1px 0 0;border-radius:0;box-shadow:none}
 .cf-acts .btn{flex:1}
 .cf-other{margin-left:0;width:100%}

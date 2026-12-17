@@ -35,9 +35,6 @@ export const ROWS_CSS = `
 .dec-decline[open]>summary{display:none}
 .dec-decline>form{display:flex;flex:1 1 260px;gap:6px;min-width:0}
 .dec-decline .field{flex:1 1 auto;min-width:0;width:auto;height:28px}
-.ap-head{display:flex;flex-direction:column;gap:4px}
-.ap-head h1{overflow-wrap:anywhere;margin:0;font:var(--w-strong) var(--fs-2xl)/1.25 var(--font);letter-spacing:var(--tight)}
-.ap-out{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--accent-ink);text-decoration:none}
 .ap-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:0;font-size:var(--fs-s)}
 .ap-facts dt{color:var(--muted)}
 .ap-facts dd{margin:0;color:var(--ink2);overflow-wrap:anywhere}

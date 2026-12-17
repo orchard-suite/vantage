@@ -5,6 +5,7 @@
  * time system is connected, and where Orrery keeps the same numbers. A
  * space's Analytics tab wears the work head; /analytics/<zoom> its own.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Fragment, useState } from 'react';
 import type { AnalyticsModel, AnTable, AnTile, HoursRow, SegLink } from '../../../hub/src/web/analytics-page.ts';
@@ -303,9 +304,7 @@ export function AnalyticsView({ view: v }: { readonly view: ViewOf<'analytics'> 
       {v.work ? (
         <WorkHeader h={v.work} />
       ) : (
-        <header className="part-head">
-          <h1>{v.title ?? 'Analytics'}</h1>
-        </header>
+        <PageHeader tile={{ form: 'icon', icon: 'chart' }} title={v.title ?? 'Analytics'} />
       )}
       {v.analytics ? <AnalyticsBody a={v.analytics} /> : null}
     </>

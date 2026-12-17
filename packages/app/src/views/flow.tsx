@@ -6,6 +6,7 @@
  * reads who they are. A new kind of work starts from a template or on
  * another kind, on its own page; nothing copies one.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -127,10 +128,11 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
   };
   return (
     <div className="fl-page">
-      <header className="dec-head">
-        <h1>A new kind of work</h1>
-        <p className="fl-summary">Pick how its work reaches people, or build on a kind another team keeps so a fix to it reaches you too. You can change any stage after it is made.</p>
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'flow' }}
+        title="A new kind of work"
+        help="Pick how its work reaches people, or build on a kind another team keeps so a fix to it reaches you too. You can change any stage after it is made."
+      />
       <form className="fl-new" onSubmit={make}>
         <div className="fl-picks" role="radiogroup" aria-label="Template">
           {TEMPLATES.map((t) => (

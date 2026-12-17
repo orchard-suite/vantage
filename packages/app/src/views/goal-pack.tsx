@@ -6,6 +6,7 @@
  * page and changes nothing. A weekly check-in lists only the goals that
  * need their owner, each with the one click that says how sure they are.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -157,20 +158,23 @@ function Round({ m }: { readonly m: Pack }) {
 export function GoalPackView({ view: m }: { readonly view: Pack }) {
   return (
     <div className="dec-page gp">
-      <header className="dec-head">
-        <span className="ref">{m.name} · goals</span>
-        <h1>{m.title}</h1>
-        <div className="ws-meta">
-          {m.rounds.map((r) => (
-            <a key={r.href} className={r.current ? 'btn sm' : 'btn ghost sm'} href={r.href} aria-current={r.current ? 'page' : undefined}>
-              {r.name}
+      <PageHeader
+        tile={{ form: 'icon', icon: 'target' }}
+        above={
+          <>
+            <span className="ref">{m.name} · goals</span>
+            <a className="link" href={m.goalsHref}>
+              All goals
             </a>
-          ))}
-          <a className="link" href={m.goalsHref}>
-            All goals
+          </>
+        }
+        title={m.title}
+        actions={m.rounds.map((r) => (
+          <a key={r.href} className={r.current ? 'btn sm' : 'btn ghost sm'} href={r.href} aria-current={r.current ? 'page' : undefined}>
+            {r.name}
           </a>
-        </div>
-      </header>
+        ))}
+      />
       <Round m={m} />
       {m.goals.map((g) => (
         <Goal key={g.key} g={g} m={m} />

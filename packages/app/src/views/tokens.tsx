@@ -277,7 +277,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
   const frame = useFrame();
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" sub={['What can act as you in Vantage, and the apps you let in.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" help="What can act as you in Vantage, and the apps you let in." />
       <Agents m={m} />
       <Grants m={m} />
       <Delegations m={m} />

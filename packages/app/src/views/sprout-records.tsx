@@ -82,7 +82,7 @@ function Reader({ whyMax }: { readonly whyMax: number }) {
 export function SproutRecords({ view }: { readonly view: Model }) {
   return (
     <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Kept conversations" sub={[view.mode === 'records' ? 'This organization keeps Sprout conversations as records.' : 'Conversations are private. Only those kept while records were on can be read here.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Kept conversations" help={view.mode === 'records' ? 'This organization keeps Sprout conversations as records.' : 'Conversations are private. Only those kept while records were on can be read here.'} />
       {view.reader ? <Reader whyMax={view.whyMax} /> : <p className="sec-note">You are not a compliance reader, so you see only who looked and why.</p>}
       <AdmSec title="Who looked" count={view.looks.length} note="Each search and read, newest first.">
         <GovTable head={['When', 'Who', 'What', 'Why']} none="Nobody has looked." rows={view.looks.map((l) => [when(l.at), l.reader, l.conversation ?? `search: ${l.query ?? ''}`, l.why])} />

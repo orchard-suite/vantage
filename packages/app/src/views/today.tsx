@@ -14,6 +14,7 @@
  * person may close for good, so the top of the page stays the day's
  * (VAN-5067).
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -36,9 +37,11 @@ function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>;
   const day = new Date(m.at).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const { asks, shipped, behind, stopped, risk } = m.counts;
   return (
-    <header className="td-line">
-      <h1 className="td-date">{day}</h1>
-      <p className="td-facts">
+    <PageHeader
+      tile={{ form: 'icon', icon: 'sun' }}
+      title={day}
+      sub={[
+        <span key="f" className="td-facts">
         {asks ? (
           <a href={shows('asks') ? '#asks' : deskHref('needs')}>
             <b>{asks}</b>
@@ -74,13 +77,18 @@ function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>;
             {risk === 1 ? 'program needs a look' : 'programs need a look'}
           </a>
         ) : null}
-      </p>
-      {tools}
-      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={flip}>
-        <Icon name="sliders" size={13} />
-        {editing ? 'Done' : 'Customize'}
-      </button>
-    </header>
+        </span>,
+      ]}
+      actions={
+        <>
+          {tools}
+          <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={flip}>
+            <Icon name="sliders" size={13} />
+            {editing ? 'Done' : 'Customize'}
+          </button>
+        </>
+      }
+    />
   );
 }
 

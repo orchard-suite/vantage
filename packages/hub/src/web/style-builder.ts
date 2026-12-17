@@ -17,10 +17,6 @@ export interface StyleBuilderModel {
 
 export const STYLE_BUILDER_CSS = `
 .sb{display:flex;flex-direction:column;gap:20px;min-width:0}
-.sb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
-.sb-head h1{margin:2px 0 0;font-size:var(--fs-3xl);line-height:1.15;font-weight:590;letter-spacing:var(--tight)}
-.sb-head .crumbs{font-size:var(--fs-s);color:var(--muted);display:flex;gap:6px}
-.sb-meta{margin:6px 0 0;color:var(--muted);font-size:var(--fs-m);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sb-acts{display:flex;gap:10px;align-items:center}
 .sb-say{font-size:var(--fs-s);color:var(--muted)}
 .sb-say.bad{color:var(--bad-ink);font-weight:590}

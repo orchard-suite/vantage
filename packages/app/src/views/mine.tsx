@@ -8,6 +8,7 @@
  * reader keeps: by when, by whose move, or by program. Work in review
  * rises as one sentence with one act; Later says what its pile lacks.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
@@ -116,9 +117,10 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
   if (!m.orders.rows.length && !m.list.source.rows.length && !m.filter.query) return <EmptyState spot="mine" size="l" />;
   return (
     <div className="mw-page">
+      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="My work" actions={<Segmented label="Lay out by, kept for you" options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />} />
       <Cards c={m.list.cards} orders={m.orders} />
       <GoalLine g={m.goals} />
-      <FilterBarView key={m.filter.query} f={m.filter} after={<Segmented label="Lay out by, kept for you" options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />} />
+      <FilterBarView key={m.filter.query} f={m.filter} />
       {said ? <Alert live>{said}</Alert> : null}
       <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />
     </div>

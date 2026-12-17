@@ -6,6 +6,7 @@
  * and publishes an edition with a note. A reader who is not a steward sees
  * it read only. The hub draws every picture.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Refused, send } from '../lib/api.ts';
@@ -229,22 +230,21 @@ export function StyleBuilder({ view: m }: { readonly view: ViewOf<'style'> }) {
 
   return (
     <div className="sb">
-      <header className="sb-head">
-        <div>
-          <h1>{m.title}</h1>
-          <p className="sb-meta">
-            <code>{m.address}</code> <span>{loaded ? (editions[0] ? `Edition ${editions[0].edition} published` : 'Never published') : ''}</span> {loaded ? <span className="pill">{edit ? 'Steward' : 'Read only'}</span> : null}
-          </p>
-        </div>
-        <div className="sb-acts">
-          <span className={said.bad ? 'sb-say bad' : 'sb-say'} role="status">
-            {said.text}
-          </span>
-          <button className="btn" type="button" disabled={!edit || !dirty || busy} onClick={() => void save()}>
-            Save draft
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'deck' }}
+        title={m.title}
+        sub={[<code key="a">{m.address}</code>, loaded ? (editions[0] ? `Edition ${editions[0].edition} published` : 'Never published') : null, loaded ? <span key="p" className="pill">{edit ? 'Steward' : 'Read only'}</span> : null]}
+        actions={
+          <>
+            <span className={said.bad ? 'sb-say bad' : 'sb-say'} role="status">
+              {said.text}
+            </span>
+            <button className="btn" type="button" disabled={!edit || !dirty || busy} onClick={() => void save()}>
+              Save draft
+            </button>
+          </>
+        }
+      />
       <div className="sb-grid">
         <form className="sb-form" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <fieldset>

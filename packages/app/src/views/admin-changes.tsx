@@ -106,7 +106,7 @@ export function AdminChanges({ view: m }: { readonly view: Changes }) {
   const n = m.people.reduce((s, d) => s + d.rows.length, 0);
   return (
     <div className="adm cg">
-      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Changes" sub={['What people did across the hub, and apart from it what machines did. An act with an inverse can be undone.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="Changes" help="What people did across the hub, and apart from it what machines did. An act with an inverse can be undone." />
       <Filters m={m} />
       <div className="cg-cols">
         <section aria-labelledby="cg-people">

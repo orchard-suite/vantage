@@ -25,7 +25,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
+import { KeyChip, PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
 import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
@@ -384,10 +384,11 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
       .catch((e: Error) => say(e.message || 'That did not work.'));
   };
   return (
-    <header className="ib-head">
-      <h1>Inbox</h1>
-      <Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />
-    </header>
+    <PageHeader
+      tile={{ form: 'desk' }}
+      title="Inbox"
+      actions={<Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />}
+    />
   );
 }
 

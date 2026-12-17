@@ -7,6 +7,7 @@
  * week's changes by people, each with an Undo where one exists. On a phone
  * the columns stack, the wires go, and the drawer opens under its box.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { COLUMN_WORD, type BoxId, type Column, type MapBox, type Wire } from '../../../hub/src/web/hub-map-shape.ts';
@@ -242,24 +243,29 @@ export function HubView({ view: m }: { readonly view: Hub }) {
       ));
   return (
     <div className="hb-page">
-      <header className="hb-mast">
-        <h1>Control room</h1>
-        <span className="hb-at">
-          as of{' '}
-          <Time at={m.at}>
-            {new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-          </Time>
-        </span>
-        {m.head.length ? (
-          <nav className="hb-head-rooms" aria-label="Hub rooms">
-            {m.head.map((r) => (
-              <a key={r.href} className="btn sm" href={r.href}>
-                {r.label}
-              </a>
-            ))}
-          </nav>
-        ) : null}
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'overview' }}
+        title="Control room"
+        sub={[
+          <>
+            as of{' '}
+            <Time at={m.at}>{new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</Time>
+          </>,
+        ]}
+        {...(m.head.length
+          ? {
+              actions: (
+                <nav className="hb-head-rooms" aria-label="Hub rooms">
+                  {m.head.map((r) => (
+                    <a key={r.href} className="btn sm" href={r.href}>
+                      {r.label}
+                    </a>
+                  ))}
+                </nav>
+              ),
+            }
+          : {})}
+      />
       <Headline m={m} pick={pick} />
       <div className="hb-room">
         <div className="hb-map" ref={map}>

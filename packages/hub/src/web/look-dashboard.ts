@@ -23,11 +23,8 @@ export const DASHBOARD_CSS = `
 .hb-hid p{margin:0;font-size:var(--fs-xs);color:var(--muted)}
 .db-page{display:flex;flex-direction:column;gap:18px;width:100%;padding:6px 0 48px}
 .db-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.db-title{flex:1 1 auto;min-width:0;margin:0;font:400 var(--fs-3xl)/1.05 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
 .db-name{flex:1 1 260px;min-width:0}
-.db-name .field{width:100%;max-width:none;font:400 var(--fs-2xl)/1.2 var(--display)}
-.db-from{order:3;flex-basis:100%;margin:0;font-size:var(--fs-s);color:var(--muted)}
-.db-acts{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.db-name .field{width:100%;max-width:none}
 .db-grid{--db-gap:16px;--db-unit:4px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--db-gap);align-items:start}
 /* Packed (board-pack.ts): thin rows, each cell as tall as its widget, so nothing is stretched and no hole sits under a short one. */
 .db-grid.packed{grid-auto-rows:var(--db-unit);grid-auto-flow:row dense;row-gap:0}
@@ -161,9 +158,7 @@ export const DASHBOARD_CSS = `
 @container main (max-width:639px){
 .db-grid{grid-template-columns:minmax(0,1fr)}
 .db-cell.s3,.db-cell.s4,.db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:auto}
-.db-title{font-size:var(--fs-2xl)}
-.db-acts{margin-left:0}
-.db-acts .btn{min-height:40px}
+.db-page .pacts .btn{min-height:40px}
 .wg-mv .btn{min-height:44px;min-width:44px}
 .wgal-h .btn.sm,.pin-sheet>header .btn.sm{min-width:44px}
 .pin-new .btn,.pin-new .field{height:44px}

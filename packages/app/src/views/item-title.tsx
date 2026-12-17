@@ -5,16 +5,18 @@
  * takes only for a closed item, so an open one is parked by its moves
  * first.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { PageHeader } from '../kit/marks.tsx';
 
 /** Where a removed item's reader goes: its space's work. */
 const workOf = (href: string | undefined): string | undefined => (href?.includes('/work/') ? `${href.split('/work/')[0]}?tab=work` : undefined);
 
-export function ItemTitle({ m }: { readonly m: ItemModel }) {
+/** The item's page header: its ring, its title, the lines given over and under it, and Rename and Remove for a reader who may. */
+export function ItemTitle({ m, above, sub }: { readonly m: ItemModel; readonly above?: ReactNode; readonly sub?: readonly ReactNode[] }) {
   const w = useWrite();
   const [editing, setEditing] = useState(false);
   const may = m.days.edit;
@@ -32,36 +34,35 @@ export function ItemTitle({ m }: { readonly m: ItemModel }) {
       if (to) window.location.assign(to);
     });
   };
-  if (editing)
-    return (
-      <form className="ic-rename" onSubmit={rename}>
-        <input className="field ic-title" name="title" defaultValue={m.title} aria-label="Title" maxLength={300} autoFocus onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} />
-        <button className="btn sm primary" disabled={w.busy}>
-          Save
+  const editor = editing ? (
+    <form onSubmit={rename}>
+      <input className="field" name="title" defaultValue={m.title} aria-label="Title" maxLength={300} autoFocus onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} />
+      <button className="btn sm primary" disabled={w.busy}>
+        Save
+      </button>
+      <button type="button" className="btn sm ghost" onClick={() => setEditing(false)}>
+        Cancel
+      </button>
+    </form>
+  ) : undefined;
+  const actions =
+    may && !editing ? (
+      <>
+        <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}>
+          <Icon name="pencil" size={14} />
+          Rename
         </button>
-        <button type="button" className="btn sm ghost" onClick={() => setEditing(false)}>
-          Cancel
-        </button>
-        <WriteError text={w.error} />
-      </form>
-    );
+        {closed ? (
+          <button type="button" className="btn sm ghost" disabled={w.busy} onClick={remove}>
+            Remove
+          </button>
+        ) : null}
+      </>
+    ) : undefined;
   return (
     <>
-      <h1 className="ic-title">{m.title}</h1>
-      {may ? (
-        <div className="ic-title-acts">
-          <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}>
-            <Icon name="pencil" size={14} />
-            Rename
-          </button>
-          {closed ? (
-            <button type="button" className="btn sm ghost" disabled={w.busy} onClick={remove}>
-              Remove
-            </button>
-          ) : null}
-          <WriteError text={w.error} />
-        </div>
-      ) : null}
+      <PageHeader tile={{ form: 'item', ring: m.cls }} title={m.title} {...(above ? { above } : {})} {...(sub ? { sub } : {})} {...(editor ? { editor } : {})} {...(actions ? { actions } : {})} />
+      <WriteError text={w.error} />
     </>
   );
 }

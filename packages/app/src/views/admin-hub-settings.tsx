@@ -255,7 +255,7 @@ function DefaultsForm({ m }: { readonly m: Model }) {
 export function AdminHub({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm hs">
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" sub={["The hub's approvals and limits, what everyone starts with, and how work is written."]} />
+      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" help="The hub's approvals and limits, what everyone starts with, and how work is written." />
       <ViewTabs label="Hub settings" tabs={m.tabs} />
       {m.tab === 'policy' ? <PolicyForm m={m} /> : null}
       {m.tab === 'pins' ? <FavoritesForm m={m} /> : null}

@@ -240,7 +240,6 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-wrapped{padding-top:14px}
 .st-wrapped .lib,.st-wrapped section{margin:0}
 .st-wrapped .acct-sec{border:0;padding:0;background:none;border-radius:0;max-width:none}
-.st-wrapped .lib-head h2{font:var(--w-strong) var(--fs-l)/1.3 var(--font)}
 .st-mlab{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;color:var(--muted);font-size:var(--fs-xs);text-align:center}
 .st-wel{max-width:1040px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:28px}
 .st-jf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;padding:4px 16px 14px}

@@ -5,6 +5,7 @@
  * canvas. The switches, segments, chips, tabs, and steps work; nothing is
  * saved.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useState, type ReactNode } from 'react';
 import { markSvg } from '../../../render/src/kit.ts';
@@ -257,19 +258,20 @@ const SWATCHES = ['k-c-bg', 'k-c-panel', 'k-c-ink', 'k-c-accent', 'k-c-soft'];
 export function KitView() {
   return (
     <main className="k-page" id="kit">
-      <header className="k-head">
-        <div>
-          <span className="caps">Vantage interface kit</span>
-          <h1>The parts every screen is built from</h1>
-          <p>Calm paper, a friendly pen, one bright blue for the thing that matters right now.</p>
-        </div>
+      <div className="k-head">
+        <PageHeader
+          tile={{ form: 'icon', icon: 'grid' }}
+          above={<span className="caps">Vantage interface kit</span>}
+          title="The parts every screen is built from"
+          help="Calm paper, a friendly pen, one bright blue for the thing that matters right now."
+        />
         <div className="k-chips" aria-hidden="true">
           <span className="k-mark" dangerouslySetInnerHTML={{ __html: MARK }} />
           {SWATCHES.map((c) => (
             <span key={c} className={c} />
           ))}
         </div>
-      </header>
+      </div>
       <div className="k-grid">
         <Panel id="btn" title="Buttons" hint="One primary per surface"><Buttons /></Panel>
         <Panel id="in" title="Fields" hint="Sunken paused, raised on focus"><Fields /></Panel>

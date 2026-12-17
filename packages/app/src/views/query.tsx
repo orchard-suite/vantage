@@ -4,6 +4,7 @@
  * kinds, as the timeline or the flow of waits, or as a list a page at a
  * time (VAN-3068).
  */
+import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Roadmap } from '../kit/roadmap.tsx';
 import { nameOf } from '../lib/people.ts';
@@ -36,12 +37,7 @@ export function QueryView({ view: m }: { readonly view: ViewOf<'query'> }) {
     ) : null;
   return (
     <section className="lib" aria-labelledby="q-head">
-      <div className="lib-head">
-        <h1 id="q-head">{m.name}</h1>
-        <span>
-          {m.owner ? `By ${nameOf(m.owner)}` : 'Your query'} · {m.total} item{m.total === 1 ? '' : 's'}
-        </span>
-      </div>
+      <PageHeader tile={{ form: 'search' }} title={m.name} titleId="q-head" sub={[m.owner ? `By ${nameOf(m.owner)}` : 'Your query', `${m.total} item${m.total === 1 ? '' : 's'}`]} />
       <p className="none-here">
         <code>{m.text}</code> · read as you: you see only the items you may open. Agents read it as <code>queries/{m.slug}</code>.
       </p>

@@ -9,6 +9,7 @@
  * bar, so they cost one row. A person's own Orchestrate that cannot hold
  * anything yet says what it holds.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
@@ -39,7 +40,7 @@ function useToday(on: boolean) {
 const lookAt = (): string => new URL(location.href).searchParams.get('roadmap') ?? 'initiatives';
 
 export function MapView({ view: m }: { readonly view: ViewOf<'map'> }) {
-  const bar = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState(lookAt);
   const today = useToday(look === 'schedule');
   const { facts } = useFrame().shell;
@@ -47,16 +48,22 @@ export function MapView({ view: m }: { readonly view: ViewOf<'map'> }) {
   const fresh = m.whose === 'person' && !facts.programs && !facts.agents && m.modes.some((o) => o.id === 'mine' && o.on);
   return (
     <div className="fills map-page">
-      <header className="map-bar" ref={bar}>
-        <h1 title={m.about}>{m.title}</h1>
-        <div className="seg" role="group" aria-label="What Orchestrate draws">
-          {m.modes.map((o) => (
-            <a key={o.id} href={o.href} {...(o.on ? { 'aria-current': 'page' as const } : {})}>
-              {o.text}
-            </a>
-          ))}
-        </div>
-      </header>
+      <div className="map-bar" ref={bar}>
+        <PageHeader
+          tile={{ form: 'icon', icon: 'road' }}
+          title={m.title}
+          help={m.about}
+          actions={
+            <div className="seg" role="group" aria-label="What Orchestrate draws">
+              {m.modes.map((o) => (
+                <a key={o.id} href={o.href} {...(o.on ? { 'aria-current': 'page' as const } : {})}>
+                  {o.text}
+                </a>
+              ))}
+            </div>
+          }
+        />
+      </div>
       {fresh ? null : look === 'initiatives' ? <InMotion v={m.orders} /> : look === 'schedule' && today.data ? <BuildersToday m={today.data} /> : null}
       {fresh ? <EmptyState spot="orchestrate" size="l" /> : <Roadmap m={m.mount} barAt={bar} onLook={setLook} />}
     </div>

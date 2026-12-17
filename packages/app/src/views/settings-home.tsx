@@ -34,7 +34,7 @@ const tile = (icon: IconName): ReactNode => <MarkTile tile={{ form: 'icon', icon
 export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-home'> }) {
   return (
     <>
-      <PageHeader tile={{ form: 'settings' }} title="Preferences" sub={['Your account and the spaces you own.']} />
+      <PageHeader tile={{ form: 'settings' }} title="Preferences" help="Your account and the spaces you own." />
       <h2 className="st-hsec">Your account</h2>
       <div className="st-mg">
         {ACCOUNT_LINKS.map(([page, label, icon, href]) => (
@@ -70,7 +70,7 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
   const pick = (kind: string, value: string): void => void w.run('PUT', '/api/v1/me/notifications', { channels: { [kind]: value } }).then((ok) => ok && say('Saved.'));
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'bell' }} title="Notifications" sub={['The Inbox holds everything. This says what else reaches you.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'bell' }} title="Notifications" help="The Inbox holds everything. This says what else reaches you." />
       <WriteError text={w.error} />
       {m.groups.map((g) => (
         <Sec key={g.start} id={`n-${g.start}`} title={g.title} count={g.kinds.length} lead={g.line}>

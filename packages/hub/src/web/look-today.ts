@@ -11,8 +11,6 @@
  */
 export const TODAY_CSS = `
 .td-page{display:flex;flex-direction:column;gap:20px;width:100%;padding:6px 0 48px}
-.td-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 22px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.td-date{margin:0;font:400 var(--fs-3xl)/1.05 var(--display);letter-spacing:-.01em;color:var(--ink)}
 .td-facts{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0;font-size:var(--fs-m);color:var(--muted)}
 .td-facts a,.td-facts span{display:inline-flex;align-items:baseline;gap:6px;min-height:24px;color:var(--muted);text-decoration:none}
 .td-facts a:hover{color:var(--ink)}
@@ -245,8 +243,6 @@ export const TODAY_CSS = `
 .ak-rq{grid-row:3}
 .td-eda{margin-left:0}
 .td-page{gap:16px}
-.td-date{font-size:var(--fs-2xl)}
-.td-line{gap:6px 16px}
 .td-line>.btn{margin-left:auto}
 .td-facts{order:2;flex-basis:100%}
 .dw-wide{display:none}

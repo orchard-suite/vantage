@@ -91,8 +91,8 @@ export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
 }
 
 /** A space's header: its tile, name, and the lines under it. */
-export function SpaceHeader({ h, sub, actions }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode }) {
-  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} large sub={sub} {...(actions ? { actions } : {})} />;
+export function SpaceHeader({ h, sub, actions, help }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly help?: string }) {
+  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} sub={sub} {...(actions ? { actions } : {})} {...(help ? { help } : {})} />;
 }
 
 function Scope({ s }: { readonly s: ScopeCard }) {

@@ -166,6 +166,24 @@ export function DisplayPop({ label = 'Display', icon = 'sliders', children }: { 
   );
 }
 
+/** A help button: a small "i" that opens the words that explain what it sits on. */
+export function HelpPop({ label = 'About this page', children }: { readonly label?: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="pop-at help-at" ref={at}>
+      <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name="info" size={15} />
+      </button>
+      <span className={`pop help-pop${open ? ' open' : ''}`} id={id} role="dialog" aria-label={label}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
 /** A button that copies text, and says it did for a moment. */
 export function CopyButton({ text, label, className = 'ib', children }: { readonly text: string; readonly label: string; readonly className?: string; readonly children?: ReactNode }) {
   const [done, setDone] = useState(false);

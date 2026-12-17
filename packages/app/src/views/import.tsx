@@ -4,6 +4,7 @@
  * then import. The bytes go to the drawings API twice: once to preview,
  * once to save, so nothing is kept until the reader says.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useRef, useState, type DragEvent } from 'react';
@@ -192,12 +193,12 @@ export function ImportView({ view: m }: { readonly view: ViewOf<'import'> }) {
 
   return (
     <section className="imp dialog" aria-labelledby="imp-title">
-      <header>
-        <div className="imp-words">
-          <h1 id="imp-title">Import a drawing</h1>
-          <p>{`Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${m.name}.`}</p>
-        </div>
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'import' }}
+        title="Import a drawing"
+        titleId="imp-title"
+        help={`Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${m.name}.`}
+      />
       <ol className="imp-steps" aria-label="Steps">
         {['Choose a file', 'Review', 'Done'].map((label, j) => (
           <li key={label} data-state={j < step ? 'done' : j === step ? 'now' : 'todo'} {...(j === step ? { 'aria-current': 'step' as const } : {})}>

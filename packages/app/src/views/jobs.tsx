@@ -23,9 +23,7 @@ export function JobsView({ view: m }: { readonly view: ViewOf<"jobs"> }) {
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Your jobs"
-        sub={[
-          "Agent jobs an admin installed for you or in a space you own. Nothing runs until you turn it on.",
-        ]}
+        help="Agent jobs an admin installed for you or in a space you own. Nothing runs until you turn it on."
       />
       <MeterError {...(m.error ? { error: m.error } : {})} />
       <Sec
@@ -78,10 +76,8 @@ export function SpaceJobsView({
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
-        sub={[
-          `Agents that work in ${m.name}. Each has its own switch, budget, and cost.`,
-          m.summary,
-        ]}
+        help={`Agents that work in ${m.name}. Each has its own switch, budget, and cost.`}
+        sub={[m.summary]}
       />
       <MeterError {...(m.error ? { error: m.error } : {})} />
       <Sec
@@ -326,10 +322,8 @@ export function AdminJobsView({
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
-        sub={[
-          "Agent templates the runtime runs, installed into one space or into every space of a kind. Nothing is installed by default, and an install starts off.",
-          m.summary,
-        ]}
+        help="Agent templates the runtime runs, installed into one space or into every space of a kind. Nothing is installed by default, and an install starts off."
+        sub={[m.summary]}
       />
       <ViewTabs label="Jobs" tabs={m.tabs} />
       <MeterError {...(m.error ? { error: m.error } : {})} />

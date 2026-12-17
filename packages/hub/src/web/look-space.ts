@@ -38,9 +38,6 @@ export const SPACE_CSS = `
 .sp-about{display:flex;flex-direction:column;gap:10px;font-size:var(--fs-s)}
 .sp-about .ws-scopes{grid-template-columns:minmax(0,1fr)}
 .sp-about .ws-scope{padding:0;border:0;background:none}
-.part-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.part-head h1{margin:0;font:var(--w-strong) var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight)}
-.part-head .ws-acts{margin-left:auto}
 .src-mark{display:inline-flex;align-items:center;color:var(--blue-stroke);vertical-align:-2px}
 .ws-setup{margin-top:4px;font-size:var(--fs-s);color:var(--ink2)}
 .ws-setup summary{cursor:pointer}

@@ -1,7 +1,6 @@
 /** One item's page (item-page.ts): the track of its states, the band of moves, its facts, its warning, its parts, its history, and the folds at its foot. */
 export const ITEM_CSS = `
 .item-case{max-width:1360px;gap:20px}
-.ic-head{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ic-up{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-s);color:var(--muted)}
 .ic-up-l{font:var(--w-strong) var(--fs-s)/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 .ic-up-step{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--faint)}
@@ -15,15 +14,11 @@ export const ITEM_CSS = `
 .ic-parent .t{min-width:0;overflow-wrap:anywhere}
 .ic-up-st{flex:none;padding-left:8px;border-left:1px solid var(--line2);color:var(--ink2);font-size:var(--fs-s);white-space:nowrap}
 .ic-flag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border:1px solid var(--warn-line);border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s);font-weight:var(--w-medium);white-space:nowrap}
-.ic-title{margin:0;font:400 var(--fs-3xl)/1.15 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
-.ic-title-acts{display:flex;flex-wrap:wrap;gap:6px;margin:0}
-.ic-rename{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.ic-rename .ic-title{flex:1 1 320px;min-width:0}
 .it-choice{min-width:9em}
-.ic-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
-.ic-meta a{display:inline-flex;align-items:center;min-height:24px;color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
-.ic-meta a:hover{color:var(--ink);text-decoration-color:currentColor}
-.ic-meta .key-chip,.ic-meta a.key{color:var(--muted);text-decoration:none}
+.case .psub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
+.case .psub a{display:inline-flex;align-items:center;min-height:24px;color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
+.case .psub a:hover{color:var(--ink);text-decoration-color:currentColor}
+.case .psub .key-chip,.case .psub a.key{color:var(--muted);text-decoration:none}
 .ic-src{display:inline-flex;align-items:center;gap:6px}
 .ic-label{margin:0;font:var(--w-strong) var(--fs-m)/1.3 var(--font);color:var(--ink)}
 .ic-label span{margin-left:4px;color:var(--muted);font-weight:400}
@@ -187,10 +182,8 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .item-case .ic-fact>dt,.item-case .ic-fact>dd{min-height:48px;padding-block:2px}
 .item-case .ic-move.up .it-moves .btn,.item-case .ic-move.up .it-moves>details>summary.btn{min-height:44px}
 .item-case .ic-links a.key{display:inline-flex;align-items:center;min-height:44px;min-width:44px;margin-block:-12px}
-.item-case .item-parts li>a.k,.item-case .ic-meta>a.key{min-height:44px;min-width:44px}
+.item-case .item-parts li>a.k,.item-case .case .psub>a.key{min-height:44px;min-width:44px}
 .item-case .ic-says-up,.item-case .tl-h a.key{display:inline-block;min-width:44px;padding-block:14px;margin-block:-14px}
-.ic-meta{margin:-10px 0}
-.ic-title{font-size:var(--fs-2xl)}
 .ic-now{padding:16px}
 .ic-move.quiet .ic-now{grid-template-columns:minmax(0,1fr)}
 .ic-move.quiet .ic-now>.it-moves{grid-column:1;grid-row:auto}
@@ -202,7 +195,7 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .ic-tools .btn,.ic-tools>.ic-menu>summary{min-height:44px;min-width:44px}
 
 .it-moves>#stamp>summary{min-height:44px;width:100%}
-.it-fact-btn,.ic-more,.ic-up-step a,.ic-meta a{min-height:44px}
+.it-fact-btn,.ic-more,.ic-up-step a,.case .psub a{min-height:44px}
 .ic-parent{min-height:44px;flex-wrap:wrap;row-gap:0}
 .ic-parent .t{flex:1 1 calc(100% - 96px)}
 .ic-parent .ic-up-st{flex:0 1 auto;padding:0;border-left:0}

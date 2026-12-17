@@ -14,6 +14,7 @@
  * it the hub's layout back. A member of a space reads the space's
  * dashboards, keeps one off their home, or copies it to make it their own.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DashboardBoard } from '../../../hub/src/web/dashboard-model.ts';
@@ -62,7 +63,12 @@ export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) 
  * once it is deleted; `hidden`, on a space's page, is what the reader
  * keeps off their home.
  */
-export function DashboardView({ board: b, bar, gone, hidden }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden?: readonly string[] }) {
+/**
+ * A dashboard and its controls. `head` draws the page's header with them on
+ * its title line, where the dashboard is a tab of a page that has its own
+ * header, such as a space's; else the dashboard's name is the header.
+ */
+export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden?: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
   const { refresh, say } = useActs();
   const overview = b.overview === true;
   const inSpace = hidden !== undefined;
@@ -157,55 +163,59 @@ export function DashboardView({ board: b, bar, gone, hidden }: { readonly board:
       setDropping(false);
     },
   });
+  const name = editing && !overview ? (
+    <form className="db-name" onSubmit={rename} onBlur={(e) => e.currentTarget.requestSubmit()}>
+      <input className="field" name="name" defaultValue={b.name} maxLength={120} aria-label="Dashboard name" required />
+    </form>
+  ) : undefined;
+  const actions = (
+    <>
+    {b.canEdit && editing ? (
+      <>
+        {overview && b.hub ? null : (
+          <button type="button" className="btn ghost db-del" onClick={remove}>
+            <Icon name={overview ? 'undo' : 'trash'} size={13} />
+            {overview ? "Use the hub's layout" : 'Delete'}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={13} />
+          Add a widget
+        </button>
+      </>
+    ) : null}
+    {b.canEdit ? (
+      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
+        <Icon name={editing ? 'check' : 'pencil'} size={13} />
+        {editing ? 'Done' : 'Customize'}
+      </button>
+    ) : (
+      <>
+        <button type="button" className="btn" onClick={copy}>
+          <Icon name="copy" size={13} />
+          Copy to mine
+        </button>
+        {inSpace && !overview ? (
+          <button type="button" className="btn ghost" aria-pressed={off} onClick={hide}>
+            <Icon name={off ? 'eye' : 'eyeoff'} size={13} />
+            {off ? 'Show beside Today' : 'Keep off my home'}
+          </button>
+        ) : null}
+      </>
+    )}
+    </>
+  );
   return (
     <div className={`db-page${editing ? ' editing' : ''}${dropping ? ' dropping' : ''}${inSpace ? ' in-space' : ''}`}>
+      {head ? head(actions, from) : null}
       {bar}
-      <header className="db-head">
-        {editing && !overview ? (
-          <form className="db-name" onSubmit={rename} onBlur={(e) => e.currentTarget.requestSubmit()}>
-            <input className="field" name="name" defaultValue={b.name} maxLength={120} aria-label="Dashboard name" required />
-          </form>
-        ) : inSpace ? null : (
-          <h1 className="db-title">{b.name}</h1>
-        )}
-        {from ? <p className="db-from">{from}</p> : null}
-        {b.filters ? <FilterBar f={b.filters} editing={editing && b.canEdit} keep={(filters) => put(kept(slots), { reread: true, filters })} /> : null}
-        <span className="db-acts">
-          {b.canEdit && editing ? (
-            <>
-              {overview && b.hub ? null : (
-                <button type="button" className="btn ghost db-del" onClick={remove}>
-                  <Icon name={overview ? 'undo' : 'trash'} size={13} />
-                  {overview ? "Use the hub's layout" : 'Delete'}
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setAdding(true)}>
-                <Icon name="plus" size={13} />
-                Add a widget
-              </button>
-            </>
-          ) : null}
-          {b.canEdit ? (
-            <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
-              <Icon name={editing ? 'check' : 'pencil'} size={13} />
-              {editing ? 'Done' : 'Customize'}
-            </button>
-          ) : (
-            <>
-              <button type="button" className="btn" onClick={copy}>
-                <Icon name="copy" size={13} />
-                Copy to mine
-              </button>
-              {inSpace && !overview ? (
-                <button type="button" className="btn ghost" aria-pressed={off} onClick={hide}>
-                  <Icon name={off ? 'eye' : 'eyeoff'} size={13} />
-                  {off ? 'Show beside Today' : 'Keep off my home'}
-                </button>
-              ) : null}
-            </>
-          )}
-        </span>
-      </header>
+      {head ? null : <PageHeader tile={{ form: 'icon', icon: 'grid' }} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
+      {(head && name) || b.filters ? (
+        <div className="db-head">
+          {head ? name : null}
+          {b.filters ? <FilterBar f={b.filters} editing={editing && b.canEdit} keep={(filters) => put(kept(slots), { reread: true, filters })} /> : null}
+        </div>
+      ) : null}
       {adding ? <Gallery has={(p) => slots.some((w) => same(w, p))} {...(inSpace ? { here: b.workspace } : {})} add={add} close={() => setAdding(false)} /> : null}
       {building ? (
         <PanelBuilder

@@ -28,8 +28,8 @@ export const DECISIONS_CSS = `
 .rec-kick>span+span:not(.ib-key)::before{content:"·";margin-right:10px;color:var(--faint)}
 .rec-kick>.ib-key+span::before{content:none!important}
 .rec-kick>.seal,.rec-kick>.ring{transform:scale(1.35);margin-right:4px}
-.rec-head h1,.ib-head h1,.sp-words h1,.part-head h1,.item-head h1,.tab-intro>h2:first-child{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
-.ib-head h1,.sp-words h1,.part-head h1,.tab-intro>h2:first-child{font-size:28px;line-height:1.2}
+.rec-head h1,.sp-words h1,.item-head h1,.tab-intro>h2:first-child{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
+.sp-words h1,.tab-intro>h2:first-child{font-size:28px;line-height:1.2}
 .rec-head h1{margin:0;font-size:30px;line-height:1.18}
 .rec-jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .rec-jumps a{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s) var(--font);color:var(--ink2);text-decoration:none}
@@ -87,7 +87,6 @@ export const DECISIONS_CSS = `
 .rl-more[open]>summary{display:none}
 .rl-hidden,.rl-none{margin:4px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .peek-b .rec-head>.crumbs{display:none}
-
 @media (max-width:1080px){.rec{display:flex;flex-direction:column;gap:22px}.rec>:not(.rec-rail){margin:0}}
 @media (max-width:1080px){.rec-rail{display:contents}.rec>*,.rec-rail>*{order:3}.rec>.rec-head{order:0}.rec>.alert,.rec>.rec-rule{order:1}.rec-rail>.item-acts,.rec-rail>.item-when{order:2}.rec-rail>.rec-props{order:2}.rec-props{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-l)}.rec-links{order:5!important;padding-top:18px;border-top:1px solid var(--line)}.rec-around{order:6!important}}
 .peek-b .rec{display:flex;flex-direction:column;gap:22px}.peek-b .rec>:not(.rec-rail){margin:0}
@@ -153,9 +152,6 @@ export const DECISIONS_CSS = `
 @container main (max-width:900px){.rc-body{grid-template-columns:minmax(0,1fr)}}
 @container main (max-width:720px){.rm-pic,.rm-all{display:none!important}.rm-list{display:flex}.rc-lead{font-size:19px}.rc-owes a{min-height:48px}}
 .dec-page{display:flex;flex-direction:column;gap:18px;max-width:860px}
-.dec-head{display:flex;flex-direction:column;gap:10px}
-.dec-head h1{margin:0;font-size:22px;line-height:28px;letter-spacing:var(--tight)}
-.dec-head .ref{font:590 var(--fs-s) var(--mono);color:var(--muted)}
 .dec-meta{display:flex;flex-wrap:wrap;gap:1px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--line);overflow:hidden}
 .dec-meta div{flex:1 1 190px;display:flex;flex-direction:column;gap:3px;padding:10px 14px;background:var(--panel)}
 .dec-meta .caps{color:var(--faint)}

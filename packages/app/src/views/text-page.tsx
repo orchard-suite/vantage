@@ -4,15 +4,13 @@
  * part of it. Its body is the Markdown the hub rendered; every call an
  * agent would make to read more is a link in it.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 
 export function TextPageView({ view: m }: { readonly view: ViewOf<'text'> }) {
   return (
     <div className="dec-page">
-      <header className="dec-head">
-        <span className="ref">{m.ref}</span>
-        <h1>{m.title}</h1>
-      </header>
+      <PageHeader tile={{ form: 'icon', icon: 'page' }} above={<span className="ref">{m.ref}</span>} title={m.title} />
       {m.facts.length ? (
         <div className="dec-meta">
           {m.facts.map((f) => (

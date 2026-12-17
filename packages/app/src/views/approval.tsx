@@ -4,6 +4,7 @@
  * reader. An act runs the record's own action for them; the Desk opens
  * after. A refusal stays on the form, in the system's own words.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Fragment, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -55,16 +56,21 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
     );
   return (
     <div className="pane ap-page">
-      <header className="ap-head">
-        <span className="ref">{m.source}</span>
-        <h1>{m.title}</h1>
-        {m.url ? (
-          <a className="ap-out" href={m.url} target="_blank" rel="noopener">
-            Open in {m.source}
-            <Icon name="out" size={12} />
-          </a>
-        ) : null}
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'check' }}
+        above={<span className="ref">{m.source}</span>}
+        title={m.title}
+        {...(m.url
+          ? {
+              actions: (
+                <a className="btn sm" href={m.url} target="_blank" rel="noopener">
+                  Open in {m.source}
+                  <Icon name="out" size={12} />
+                </a>
+              ),
+            }
+          : {})}
+      />
       {m.facts.length || m.asked ? (
         <dl className="ap-facts">
           {m.facts.map(([term, value]) => (

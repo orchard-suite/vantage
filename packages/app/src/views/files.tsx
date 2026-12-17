@@ -64,7 +64,7 @@ export function FilesView({ view: m }: { readonly view: ViewOf<'files'> }) {
   };
   return (
     <div className="st-body">
-      <PageHeader tile={{ form: 'icon', icon: 'page' }} title="Your files" sub={['Find a file in your own store by its name or its words. Drag one into the chat to ask Sprout about it.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'page' }} title="Your files" help="Find a file in your own store by its name or its words. Drag one into the chat to ask Sprout about it." />
       <form className="fl-find" role="search" onSubmit={ask}>
         <Icon name="search" />
         <input type="search" aria-label="Find a file" placeholder="A word of its name or its text" value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} />

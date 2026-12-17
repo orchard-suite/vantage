@@ -15,8 +15,7 @@ export const APP_CSS = `
 .main:has(>.wrap>.fills){height:100vh;height:100dvh}
 .wrap:has(>.fills){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .fills{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column}
-.map-bar{flex:none;position:relative;z-index:7;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px;padding:4px 12px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--panel)}
-.map-bar h1{margin:0;font-size:var(--fs-m);font-weight:650;line-height:1;white-space:nowrap}
+.map-bar{flex:none;position:relative;z-index:7;padding:14px 16px 12px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--panel)}
 .map-bar .seg{flex-wrap:nowrap;padding:1px}.map-bar .seg>a{height:24px;padding:0 8px}
 .map-page>.rm-mount{flex:1 1 0;height:auto;min-height:0;margin:0;border-top:0}
 /* On a phone Orchestrate scrolls as one page, and an order's sheet rises over the screen's foot, above the tab bar. */
@@ -69,12 +68,7 @@ export const APP_CSS = `
 .tk-when{grid-column:1;font-size:var(--fs-s);color:var(--faint)}
 .tk-list .btn{grid-column:2;grid-row:1/span 2}
 .tk-list .btn.bad{color:var(--bad-ink)}
-.hello h1{margin:0;font:590 32px/36px var(--font);letter-spacing:var(--tight)}
-.hello p{margin:6px 0 0;font-size:var(--fs-l);line-height:21px;color:var(--muted)}
 .lib{display:flex;flex-direction:column;gap:16px}
-.lib-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.lib-head h2{margin:0;font-size:16px;line-height:22px;font-weight:590;letter-spacing:var(--tight)}
-.lib-head .tools{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:16px}
 .doc-card .thumb img{padding:10px;object-fit:contain}
 .doc-card .thumb.none{display:flex;align-items:center;justify-content:center;color:var(--faint)}
@@ -159,8 +153,6 @@ export const APP_CSS = `
 .toast-float[hidden]{display:none}
 .imp{max-width:860px;width:100%;margin:0 auto;animation:none}
 .imp>header{display:flex;gap:16px;padding:22px 24px 18px}
-.imp-words h1{margin:0;font:590 26px/30px var(--font);letter-spacing:var(--tight)}
-.imp-words p{margin:6px 0 0;font-size:var(--fs-m);line-height:20px;color:var(--muted);max-width:600px}
 .imp-steps{list-style:none;margin:0;padding:10px 24px;display:flex;gap:28px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .imp-steps li{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:510;color:var(--muted)}
 .imp-steps i{font-style:normal;width:22px;height:22px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;font:590 11px var(--mono);background:var(--raise);border:1px solid var(--line2);color:var(--muted)}

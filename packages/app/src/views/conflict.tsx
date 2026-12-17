@@ -12,7 +12,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { SURE_STEPS, SURE_WORDS } from '../../../hub/src/conflicts/sure.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { PersonLine } from '../kit/marks.tsx';
+import { PersonLine, PageHeader } from '../kit/marks.tsx';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { FixCards, FixHeadline } from './conflict-fix.tsx';
@@ -126,22 +126,25 @@ function Outcome({ o }: { readonly o: NonNullable<Conflict['outcome']> }) {
 export function ConflictView({ view: m }: { readonly view: Conflict }) {
   return (
     <article className="cf-page">
-      <header className="cf-head">
-        <p className="cf-eyebrow">{m.eyebrow}</p>
-        <h1 className="cf-lead">
-          <FixHeadline parts={m.headline} />
-        </h1>
-        <div className="cf-meta">
-          {m.sure ? <SureMeter sure={m.sure} /> : null}
-          <span>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'warn' }}
+        above={<span className="cf-eyebrow">{m.eyebrow}</span>}
+        title={<FixHeadline parts={m.headline} />}
+        sub={[
+          m.sure ? <SureMeter key="s" sure={m.sure} /> : null,
+          <>
             Filed {m.filed.day}
             {m.filed.by ? ' by' : ''}
-          </span>
-          {m.filed.by ? <PersonLine who={toWho(m.filed.by)} /> : null}
-          {m.more ? <a href={m.more.href}>{m.more.text}</a> : null}
-        </div>
-        {m.outcome ? <Outcome o={m.outcome} /> : null}
-      </header>
+            {m.filed.by ? <PersonLine who={toWho(m.filed.by)} /> : null}
+          </>,
+          m.more ? (
+            <a key="m" href={m.more.href}>
+              {m.more.text}
+            </a>
+          ) : null,
+        ]}
+      />
+      {m.outcome ? <Outcome o={m.outcome} /> : null}
       <section className="cf-sec">
         <h2>{m.fixTitle}</h2>
         <div className="cf-fix">

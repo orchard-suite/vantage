@@ -5,6 +5,7 @@
  * and rolls back to one; a rollback is a new version. Every write goes
  * through the journal routes under /api/v1.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { JournalLine, JournalModel } from '../../../hub/src/web/journal-page.ts';
@@ -243,9 +244,7 @@ export function JournalView({ view: v }: { readonly view: Journal }) {
   return (
     <>
       <SpaceAbove h={v.head} />
-      <header className="part-head">
-        <h1>Journal</h1>
-      </header>
+      <PageHeader tile={{ form: 'icon', icon: 'pen' }} title="Journal" />
       <section className="jr" aria-labelledby="t-head">
         <div className="jr-nav">
           <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, -1) })} aria-label="The day before">

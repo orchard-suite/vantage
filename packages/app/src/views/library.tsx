@@ -312,10 +312,10 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
       ) : null}
     </>
   );
-  const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : ['What the organization knows and decided, newest first.'];
+  const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : [];
   return (
     <div className="libpage">
-      <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} actions={actions} />
+      <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} {...(here ? {} : { help: 'What the organization knows and decided, newest first.' })} actions={actions} />
       <ViewsStrip v={m.views} />
       <FilterBarView f={m.bar} after={<LookSeg m={m} />} />
       <div className="libgrid">
