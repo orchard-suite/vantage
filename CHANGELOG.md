@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.36.3](https://github.com/orchard-suite/vantage/compare/v7.36.2...v7.36.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** keep start on the kind's template ([8786f0c](https://github.com/orchard-suite/vantage/commit/8786f0c038f62d47fe4a7509bb82eaf5bae82738))
+
 ## [7.36.2](https://github.com/orchard-suite/vantage/compare/v7.36.1...v7.36.2) (2026-12-17)
 
 ### Bug Fixes
