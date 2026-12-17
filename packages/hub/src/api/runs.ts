@@ -21,7 +21,7 @@ import { HttpError } from '../http.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
 import { pickUp } from '../floor/pick-up.ts';
 import { runOnFloor } from '../floor/agents.ts';
-import { reportSpend, SpendSchema } from '../tracking/spend.ts';
+import { reportSpend, SpendSchema, restateSpend, RestateSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
 import { badRequest } from '../http.ts';
 import { nameStanding } from '../tracking/standing-run.ts';
@@ -74,6 +74,8 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.post('/runs/:id/turn', async (c) => c.json(await setTurn(ctx, principal(c), c.req.param('id'), (await body(c, TurnBody)).turn)));
   reg.add({ method: 'post', path: '/runs/:id/spend', summary: "What one of your runs spent so far (VAN-3065), in the one shape every runtime sends (ORC-4007): its tokens by kind for each model, and its peak, the most context one of its turns read since its report before. Totals only, never words. The hub prices it at API prices and keeps it when it adds to the report before; an item's activity counts it against the items the run worked", tag: 'floor', params: ['id'], body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, auth: 'user', responses: { '200': '{ kept, usd? }' } });
   app.post('/runs/:id/spend', async (c) => c.json(await reportSpend(ctx, principal(c), c.req.param('id'), await body(c, SpendSchema))));
+  reg.add({ method: 'post', path: '/runs/:id/spend/restate', summary: "Puts one of your runs' spend reports in place of the ones it sent, when its runtime finds it counted wrong: each report its tokens so far by kind for each model, at the time it stood. Totals only. The hub prices them again and keeps each that adds to the one before; every read of the run's spend reads them from then on", tag: 'floor', params: ['id'], body: { reports: '[{ at, usage: [{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }], peak? }]' }, auth: 'user', responses: { '200': '{ restated, reports?, usd? }' } });
+  app.post('/runs/:id/spend/restate', async (c) => c.json(await restateSpend(ctx, principal(c), c.req.param('id'), await body(c, RestateSchema))));
   reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORC-1027): the listener the plugin set up on its person's machine is awake. Answers whether it listens (only an admin turns it off, for the hub or for one person, ORC-0076), the seconds to its next beat, and the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in. A call that accepts text/plain gets plain lines a shell reads: on|off <seconds>, then wake, its id, app, thread or session, folder, item, and words, split by tabs. Its bearer is a token, or the listener key its machine sent over its signed-in connection, as Bearer vlk_<key>, which opens the listener's routes alone", tag: 'floor', auth: 'none', body: { machine: 'its name', apps: '["t3", "claude"]' }, responses: { '200': '{ on, every, wakes }, or plain lines', '401': 'no token and no listener key the hub keeps' } });
   app.post('/listeners/beat', async (c) => {
     const p = await listenerPerson(ctx, c);

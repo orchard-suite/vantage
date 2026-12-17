@@ -22,7 +22,7 @@
 #           goes on (VAN-3131); a finish that keeps the conversation open
 #           while no card holds its person's step goes back once to give
 #           the step a card; otherwise the turn is its person's.
-#   spend   Stop: what the session spent so far, totals only (VAN-3065).
+#   spend   Stop: what the run spent so far, each of its sessions once, totals only (VAN-3065).
 #   meter   PreToolUse on the item call: where no bridge runs, a finish
 #           that names no cost or seconds carries what the estate's meter
 #           (VANTAGE_RUN_COST) says, counted from this session's claim
@@ -310,8 +310,12 @@ case "$cmd" in
     session="$(printf '%s' "$input" | vantage_field session_id)"
     transcript="$(printf '%s' "$input" | vantage_field transcript_path)"
     [ -n "$session" ] && [ -f "$transcript" ] || exit 0
-    since="${XDG_CACHE_HOME:-$HOME/.cache}/vantage/spend/$(printf '%s' "$session" | tr -c 'A-Za-z0-9._-' _)"
-    out="$(sh "$here/spend.sh" "$transcript" "$(cat "$since" 2>/dev/null)" 2>/dev/null)" || exit 0
+    # Every session the run has had counts: a cleared conversation goes on in the same run.
+    grep -qxF "$transcript" "$dir/transcripts" 2>/dev/null || printf '%s\n' "$transcript" >> "$dir/transcripts"
+    since="${XDG_CACHE_HOME:-$HOME/.cache}/vantage/spend/$(tr -c 'A-Za-z0-9._-' _ < "$dir/run")"
+    set -- "$(cat "$since" 2>/dev/null)"
+    while IFS= read -r t; do set -- "$@" "$t"; done < "$dir/transcripts"
+    out="$(sh "$here/spend.sh" "$@" 2>/dev/null)" || exit 0
     body="$(printf '%s\n' "$out" | sed -n 1p)"
     through="$(printf '%s\n' "$out" | sed -n 2p)"
     [ -n "$body" ] || exit 0

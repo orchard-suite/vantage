@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const said = (id: string, at: string, model: string, u: Record<string, unknown>, sidechain = false, content: unknown[] = [{ type: 'text', text: 'words that never leave' }]): string =>
-  JSON.stringify({ type: 'assistant', timestamp: at, isSidechain: sidechain, message: { id, model, role: 'assistant', content, usage: u } });
+const said = (id: string, at: string, model: string, u: Record<string, unknown>, sidechain = false, content: unknown[] = [{ type: 'text', text: 'words that never leave' }], session = 'abc'): string =>
+  JSON.stringify({ isSidechain: sidechain, sessionId: session, message: { id, model, role: 'assistant', content, usage: u }, type: 'assistant', timestamp: at });
 
 const usage = (input: number, read: number, write: number, output: number, hour = 0) => ({ input_tokens: input, cache_read_input_tokens: read, cache_creation_input_tokens: write, output_tokens: output, cache_creation: { ephemeral_1h_input_tokens: hour, ephemeral_5m_input_tokens: write - hour } });
 
@@ -13,6 +13,8 @@ const OPUS = { model: 'claude-opus-5-5', input: 15, cacheWrite: 600, cacheWrite1
 
 const main = [
   JSON.stringify({ type: 'user', timestamp: '2026-12-01T10:00:00.000Z', message: { role: 'user', content: 'Cache the prices' } }),
+  // A resumed session's transcript starts with the turns before it, stamped with the session that ran them and counted there.
+  said('old', '2026-11-30T10:00:00.000Z', 'claude-opus-5-5', usage(999, 999_999, 0, 999), false, undefined, 'earlier'),
   // One message written over two lines carries its usage on each: counted once.
   said('m1', '2026-12-01T10:01:00.000Z', 'claude-opus-5-5', usage(10, 1000, 500, 50, 500)),
   said('m1', '2026-12-01T10:01:01.000Z', 'claude-opus-5-5', usage(10, 1000, 500, 50, 500)),
@@ -25,7 +27,7 @@ const main = [
 ].join('\n');
 const helper = said('h1', '2026-12-01T10:03:00.000Z', 'claude-haiku-5-5', usage(100, 90_000, 0, 10), true);
 
-function spend(since = '', withHelper = false): { body: unknown; through: string } {
+function spend(since = '', withHelper = false, more: Record<string, string> = {}): { body: unknown; through: string } {
   const dir = mkdtempSync(join(tmpdir(), 'spend-'));
   const file = join(dir, 'abc.jsonl');
   writeFileSync(file, main);
@@ -33,12 +35,13 @@ function spend(since = '', withHelper = false): { body: unknown; through: string
     mkdirSync(join(dir, 'abc', 'subagents'), { recursive: true });
     writeFileSync(join(dir, 'abc', 'subagents', 'agent-1.jsonl'), helper);
   }
-  const out = Bun.spawnSync(['sh', join(import.meta.dir, 'spend.sh'), file, since]).stdout.toString().split('\n');
+  const files = [file, ...Object.entries(more).map(([name, text]) => (writeFileSync(join(dir, `${name}.jsonl`), text), join(dir, `${name}.jsonl`)))];
+  const out = Bun.spawnSync(['sh', join(import.meta.dir, 'spend.sh'), since, ...files]).stdout.toString().split('\n');
   return { body: JSON.parse(out[0]!), through: out[1]! };
 }
 
 describe('what a session spent', () => {
-  test("sums each model's messages once, its own and its helpers' beside it, and never a tool's words", () => {
+  test("sums each model's messages once, its own and its helpers' beside it, never a tool's words or a turn a session before it ran", () => {
     expect(spend('', true)).toEqual({
       body: { usage: [{ model: 'claude-haiku-5-5', input: 100, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 90_000, output: 10 }, OPUS], peak: 4105 },
       // The peak is the session's own context, never a helper's.
@@ -49,5 +52,10 @@ describe('what a session spent', () => {
   test('the peak counts only turns after the report before', () => {
     expect(spend('2026-12-01T10:02:00.000Z').body).toEqual({ usage: [OPUS], peak: 4105 });
     expect(spend('2026-12-01T10:05:00.000Z').body).toEqual({ usage: [OPUS] });
+  });
+
+  test("a run that went on in a cleared conversation counts every session's own turns", () => {
+    const next = [said('abc-copy', '2026-12-01T10:01:00.000Z', 'claude-opus-5-5', usage(10, 1000, 500, 50, 500)), said('n1', '2026-12-01T11:00:00.000Z', 'claude-opus-5-5', usage(1, 0, 0, 1), false, undefined, 'next')].join('\n');
+    expect(spend('', false, { next })).toEqual({ body: { usage: [{ ...OPUS, input: 16, output: 71 }], peak: 4105 }, through: '2026-12-01T11:00:00.000Z' });
   });
 });
