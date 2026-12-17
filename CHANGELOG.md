@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.79.0](https://github.com/orchard-suite/vantage/compare/v7.78.0...v7.79.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one alert draws every notice ([091bd65](https://github.com/orchard-suite/vantage/commit/091bd653dfb317f1754e09b77d11012ac4e8fee2))
+* **vantage:** every page draws one page header ([d1226e8](https://github.com/orchard-suite/vantage/commit/d1226e8a3e63b181678a815f980582b445b4baad))
+* **vantage:** pages open on their data ([16f43e6](https://github.com/orchard-suite/vantage/commit/16f43e6b52f8da91f9f179813e0a8297b0340872))
+* **vantage:** checks hold pages to one look ([e2ce5e9](https://github.com/orchard-suite/vantage/commit/e2ce5e9d7496413c0804ffc6d6a31194a45ed8c1))
+* **vantage:** your day shows your agents' pulse ([0836cfc](https://github.com/orchard-suite/vantage/commit/0836cfcb5e5e55d64fa275cac314f088562d8173))
+* **vantage:** a space shares a dashboard outside it ([03e369b](https://github.com/orchard-suite/vantage/commit/03e369b8f4af19b52919a038d092a3117bea6cfe))
+
+### Bug Fixes
+
+* **vantage:** sprout's runner keeps to its size ([79f99d4](https://github.com/orchard-suite/vantage/commit/79f99d419c630c335f8f3981cea1100b8dddc8d3))
+
 ## [7.78.0](https://github.com/orchard-suite/vantage/compare/v7.77.0...v7.78.0) (2026-12-17)
 
 ### Features
