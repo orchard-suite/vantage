@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.3](https://github.com/orchard-suite/vantage/compare/v7.31.2...v7.31.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the backlog reads 20 titles a turn ([d53fc45](https://github.com/orchard-suite/vantage/commit/d53fc453470499e6d7013745070b162d6431357f))
+
 ## [7.31.2](https://github.com/orchard-suite/vantage/compare/v7.31.1...v7.31.2) (2026-12-17)
 
 ### Bug Fixes
