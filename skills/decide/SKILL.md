@@ -224,13 +224,19 @@ a record each.
   by naming goes to `conflicts` (step 6, below). A record that replaces a name
   says so in `retires:` (`guide#decision-records-in-a-hub`).
 - **What it shakes.** A change to what a record decides, or its
-  acceptance, can make approved work that rests on it stale. The hub
-  refuses the write with those items, each with its link, and the read
-  that lists every one (`?rests-on: SHOP-2001 state: open`). Read each
-  one's card and body. Mark it in the header of the same write:
-  `touches: { SW-12: holds }` when it still holds as approved, or
+  acceptance, can make work that rests on it wrong: approved work, and
+  planned work when an accepted record amends or supersedes the record
+  it rests on. The hub refuses the write with those items, each with its
+  link, and the read that lists every one (`?rests-on: SHOP-2001 state:
+  open`). Read each one's card and body. Mark it in the header of the
+  same write: `touches: { SW-12: holds }` when it still holds, or
   `reshape` to send it back to be shaped. Tell your person what you
   marked, each item as its link.
+- **What it holds.** A proposed record holds the open work that rests on
+  what it would change until it is ruled, and the write's answer lists
+  it (guide#a-decision-holds-its-ground). Read each; one that stands
+  however it is ruled leaves the hold with the item tool's `holds`
+  action, naming the record.
 - **Cite it where it applies.** Add the record to the `decisions:` list of
   each box it is about, and cite it in the pages that explain those parts
   (`[[decision:SHOP-2001]]`). The hub indexes these citations: they are
@@ -476,6 +482,10 @@ commit.
   rulers). Where your person rules it and decided it with you, write it
   `accepted` at once, in a session whatever delegation you hold: that
   records their decision, and a later record amends or supersedes it.
+  A change of mind is ruled where it is made: put the change to them in
+  plain words with your pick, then write it accepted with their words,
+  `amends` or `supersedes`, and `touches`. Never write it proposed and
+  send them to the hub to rule it again.
   Write only what your person decided in the conversation; never a
   decision they did not make. Where they do not rule it, or
   the policy needs more than one ruler, write it `proposed` and tell your
