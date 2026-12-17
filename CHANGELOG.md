@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.27.0](https://github.com/orchard-suite/vantage/compare/v7.26.4...v7.27.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a small model judges agents' titles ([a88775c](https://github.com/orchard-suite/vantage/commit/a88775cc134bc1e0fe7cdda94bf9217f32d9a125))
+
+### Bug Fixes
+
+* **vantage:** prune skips a file another run took ([e9b00ad](https://github.com/orchard-suite/vantage/commit/e9b00ad7c6cf73df1676a6eecffc2b0f319ceab3))
+* **vantage:** the hub names things by title ([4ec9d8d](https://github.com/orchard-suite/vantage/commit/4ec9d8d01d8e5bbade50bf8f1773d1c2504b8aed))
+
 ## [7.26.4](https://github.com/orchard-suite/vantage/compare/v7.26.3...v7.26.4) (2026-12-17)
 
 ### Bug Fixes
