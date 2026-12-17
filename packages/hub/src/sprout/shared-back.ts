@@ -21,6 +21,7 @@ import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
 import { personStack } from './stack.ts';
+import { pickModel } from './model-pick.ts';
 
 /** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
 export interface SharedJob {
@@ -72,12 +73,14 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
+  // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
+  const model = person ? (await pickModel(ctx, person, { pick: r.model, template: true })).model : r.model;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),
     open: r.host === SHARED_HOST,
     budget_usd: usd,
-    model: r.model,
+    model,
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
   };
