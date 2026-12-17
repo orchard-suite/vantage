@@ -4189,11 +4189,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that fails is a `cold-title` miss against its writer, and its rewrite
   takes its place, with a note that keeps the old title. With the
   backlog on (`backlog: true`), a copy that runs Sprout rewords every work
-  item, open or closed, and every record that waits on a ruling, outside
-  a mirror's spaces (`desk/title-backlog.ts`): the judge reads each, the
+  item whose title an agent or the hub last set, open or closed, and every
+  record an agent last wrote that waits on a ruling, outside a mirror's
+  spaces (`desk/title-backlog.ts`): the judge reads each, the
   hub's writing model rewrites one under the bar, the judge reads the
   rewrite, and it is mended as the admin who turned the backlog on. A
-  person's title is reworded with no miss against them. The backlog turns
+  person's own title is never touched. The backlog turns
   itself off when nothing is left; `GET /admin/title-judge` says how many
   were reworded and how many are left.
 - **Reshaping.** Work changes shape in one act each, through the gate
