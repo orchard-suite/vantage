@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.69.0](https://github.com/orchard-suite/vantage/compare/v7.68.0...v7.69.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one item layout, start on parts ([63fa903](https://github.com/orchard-suite/vantage/commit/63fa90383f2278fbb0e630721586c207cf2f9d4c))
+
 ## [7.68.0](https://github.com/orchard-suite/vantage/compare/v7.67.0...v7.68.0) (2026-12-17)
 
 ### Features
