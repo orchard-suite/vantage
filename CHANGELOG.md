@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.77.0](https://github.com/orchard-suite/vantage/compare/v7.76.0...v7.77.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a query's numbers wear their light ([14fc1e9](https://github.com/orchard-suite/vantage/commit/14fc1e94f0889f5e6dddec4fb787b0902a83d3ed))
+* **vantage:** a cost chart shows its budget ([6c2488d](https://github.com/orchard-suite/vantage/commit/6c2488d95a02d7834defffd1b447f4765d8087d2))
+* **vantage:** pin an Orrery report to a dashboard ([1ed425f](https://github.com/orchard-suite/vantage/commit/1ed425fa0396bbcbba4be14528c2b84c24f2707e))
+* **vantage:** pin an Analytics number ([db62461](https://github.com/orchard-suite/vantage/commit/db624610b7285a285ba195f29b4ec132426ee1c1))
+
+### Bug Fixes
+
+* **vantage:** prove a trend panel draws each pick ([4068fc0](https://github.com/orchard-suite/vantage/commit/4068fc01ba4819e53d74df3f9c758dc3569c448f))
+
 ## [7.76.0](https://github.com/orchard-suite/vantage/compare/v7.75.1...v7.76.0) (2026-12-17)
 
 ### Features
