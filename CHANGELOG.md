@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.30.0](https://github.com/orchard-suite/vantage/compare/v7.29.1...v7.30.0) (2026-12-17)
+
+### Features
+
+* **vantage:** the backlog can take open items alone ([7281e3f](https://github.com/orchard-suite/vantage/commit/7281e3f9612fe05fa58ec4034da8f1d80c1da72e))
+
 ## [7.29.1](https://github.com/orchard-suite/vantage/compare/v7.29.0...v7.29.1) (2026-12-17)
 
 ### Bug Fixes
