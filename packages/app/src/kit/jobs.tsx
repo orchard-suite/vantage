@@ -97,7 +97,7 @@ function Pills({ r, p }: { readonly r: JobRow; readonly p: JobPills }) {
   );
 }
 
-/** How a workspace job acts, as its owner changes it. */
+/** How a job acts, as its space's owner or an admin changes it. */
 function HowItActs({ r }: { readonly r: JobRow }) {
   const w = useWrite();
   const s = r.settings!;
@@ -112,6 +112,7 @@ function HowItActs({ r }: { readonly r: JobRow }) {
     <details className="st-jm">
       <summary>How it acts</summary>
       <form className="st-jf" onSubmit={submit}>
+        {s.shared ? <small>{s.shared}</small> : null}
         <label>
           <span>Acts</span>
           <select className="field" name="acts" defaultValue={s.acts}>

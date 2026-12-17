@@ -146,9 +146,10 @@ const TAB_WORDS: Readonly<Record<JobsTab, string>> = { installs: 'Installs', add
 
 export const jobsHref = (tab: JobsTab, into?: string): string => `/admin/jobs${tab === 'installs' && !into ? '' : `?tab=${tab}`}${into ? `&workspace=${encodeURIComponent(into)}` : ''}`;
 
-/** One install as the admin's rows: a workspace job once, a personal job once for each person it serves; the first carries Remove. */
+/** One install as the admin's rows: a workspace job once, a personal job once for each person it serves; the first carries Remove and, for a personal job, how it acts and its budget. */
 function rowsOf(i: MeteredInstall, d: AdminJobsData, scale: number): JobRow[] {
-  const rows = i.mode === 'workspace' ? [workspaceRow(i, { holds: true, models: pickable(d.settings), catalog: d.catalog, scale, last: d.last.get(i.id) })] : i.people.map((x) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address))));
+  const models = pickable(d.settings);
+  const rows = i.mode === 'workspace' ? [workspaceRow(i, { holds: true, models, catalog: d.catalog, scale, last: d.last.get(i.id) })] : i.people.map((x, n) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address)), n === 0 ? models : undefined));
   const all = i.mode === 'personal' && i.people.length > 1 ? `, for all ${i.people.length} people it serves` : '';
   return rows.map((r, n) => (n === 0 ? { ...r, remove: { url: `/api/v1/installs/${encodeURIComponent(i.id)}`, confirm: `Remove ${i.template} from ${i.workspace}${all}? It fires no more.` } } : r));
 }
