@@ -157,3 +157,54 @@ describe('a Confluence space mirrors into a space (VAN-3202)', () => {
     expect(rotate).not.toContain('The old token');
   });
 });
+
+/** Title rules that share one labels anchor, as a real space's mapping writes them. */
+const TITLE_MAPPING = `
+items:
+  - match: { title: "*CAB approval*" }
+    labels: &cab
+      App: { label: app }
+      Project number: { label: project }
+  - match: { title: "Change board: *" }
+    labels: *cab
+`;
+
+describe('every page a real space holds saves (VAN-3202)', () => {
+  test('pictures not shown in the text, pictures from outside, and links to missing headings never cost a page; a title rule makes an item', async () => {
+    const s = await payments();
+    await s.ctx.db.query("update workspace_mirrors set mapping = $1 where source_id = 'cm1'", [TITLE_MAPPING]);
+    const w = (await s.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.made.workspaceId]))[0]!;
+    await s.ctx.blob.put(connectorFileKey(w.org_id, 'cm1', sha('c')), PNG, 'image/png');
+    const pic = (id: string, name: string, hash: string) => ({ id, name, url: `${SITE}/wiki/download/${id}`, size: PNG.byteLength, contentType: 'image/png', sha256: sha(hash) });
+    const tree: NonNullable<Wiki['tree']> = [node('2001', 'Ops'), node('2002', 'Drawing board', { parent: '2001' }), node('2003', 'Icons', { parent: '2001' }), node('2004', 'Anchors', { parent: '2001' }), node('2005', 'Q3 CAB approval for Beacon', { parent: '2001' })];
+    const pages: WikiPage[] = [
+      page('2001', 'Ops', 'The ops pages.'),
+      // A drawing macro's picture and a picture left attached are files of the page that its text never shows.
+      page('2002', 'Drawing board', '![first](attachment:att10)\n\n_A Confluence kleki is not carried here._', { attachments: [pic('att10', 'image-20220316-202449.png', 'a'), pic('att11', '2022-04-04-0kx-kleki.png', 'c')] }),
+      page('2003', 'Icons', 'Smile ![smile](/wiki/s/emoticons/smile.png) and ![dot](//cdn.example.com/dot.png) and ![raw](data:image/png;base64,AAAA) and ![up](../other/up.png).'),
+      page('2004', 'Anchors', '## Steps\n\nBack to [the top](#) or [the end](#Anchors-TheEnd), or [the steps](#steps).'),
+      page('2005', 'Q3 CAB approval for Beacon', '![board](attachment:att20)', { fields: { App: { type: 'text', value: 'Beacon' }, 'Project number': { type: 'text', value: 'PRJ-1042' } }, attachments: [pic('att20', 'board.png', 'a'), pic('att21', 'kleki.png', 'c')] }),
+    ];
+    const warnings = await push(s, { system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '2001' }, tree, pages });
+    expect(warnings).toEqual([]);
+    const got = await docs(s);
+    const by = (n: string): string => got.find((d) => d.name === n)!.id;
+    const files = async (n: string): Promise<string[]> => (await headVersion(s.ctx.db, (await documentById(s.ctx.db, by(n)))!))!.attachments.map((a) => a.path).sort();
+    // Every picture is kept and shown in the page, the ones its text never showed too.
+    expect(await files('Drawing board')).toEqual(['assets/att10-image-20220316-202449.png', 'assets/att11-2022-04-04-0kx-kleki.png', 'pages/page.md']);
+    expect(await text(s, by('Drawing board'))).toContain('![2022-04-04-0kx-kleki.png](assets/att11-2022-04-04-0kx-kleki.png)');
+    // A picture by an address on the site is kept as one; one no address reaches reads as its words.
+    const icons = await text(s, by('Icons'));
+    expect(icons).toContain(`![smile](${SITE}/wiki/s/emoticons/smile.png)`);
+    expect(icons).toContain('![dot](https://cdn.example.com/dot.png)');
+    expect(icons).not.toContain('data:image');
+    expect(icons).not.toContain('../other');
+    // A link to a heading the page does not hold keeps its words; one to a heading it holds stays a link.
+    const anchors = await text(s, by('Anchors'));
+    expect(anchors).toContain('Back to the top or the end, or [the steps](#steps).');
+    // The title rule made the page an item, with its labels, and no document.
+    const item = (await s.ctx.db.query<{ title: string; labels: Record<string, unknown> }>("select title, labels from item_rows where workspace_id = $1 and ref = '2005'", [s.made.workspaceId]))[0];
+    expect(item).toMatchObject({ title: 'Q3 CAB approval for Beacon', labels: { app: 'Beacon', project: 'PRJ-1042' } });
+    expect(got.some((d) => d.name === 'Q3 CAB approval for Beacon')).toBe(false);
+  });
+});

@@ -12,6 +12,7 @@
  * and related to every item of the organization whose key the page names.
  */
 import { masksInPage, type Ticket, type Wiki, type WikiPage } from '@vantage/connectors';
+import { renderDoc } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { ASSET_LIMITS } from '../documents/assets.ts';
@@ -117,19 +118,72 @@ async function keptFiles(w: WikiRun, page: WikiPage): Promise<Kept> {
   return { files, artifacts, links };
 }
 
-/** A page's text as its document keeps it: where it came from, its body with every link pointed home, and its files. */
+/** A file's name as a link's words: its brackets would end the words early. */
+const wordsOf = (name: string): string => name.replace(/\[/g, '(').replace(/\]/g, ')');
+
+/** A picture, a link, or a picture inside a link, as the page's Markdown writes it. */
+const REF = /(!?)\[((?:[^[\]]|!\[[^\]]*\]\([^)\s]*\))*)\]\(([^)\s]*)\)/g;
+
+const decoded = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** Where a picture is read from: a web address, an address on the site, or a file the document keeps; undefined when nothing reaches it. */
+function pictureSrc(to: string, site: string, kept: ReadonlySet<string>): string | undefined {
+  if (/^https?:\/\//i.test(to)) return to;
+  if (to.startsWith('//')) return `https:${to}`;
+  if (to.startsWith('/')) return `${site}${to}`;
+  const path = decoded(to).replace(/^(\.\/)+/, '');
+  return kept.has(path) ? path : undefined;
+}
+
+/**
+ * The page with every reference a save refuses made safe, so a page never
+ * fails over what Confluence wrote: a picture no address reaches reads as
+ * its words, and a link to a heading the page does not hold keeps only its
+ * words. Confluence writes both: pictures by a path on the site, and links
+ * to anchors by names of its own.
+ */
+function mendPage(text: string, site: string, kept: ReadonlySet<string>): string {
+  const headings = new Set(renderDoc('page', text).headings.map((h) => h.id));
+  const mend = (s: string): string =>
+    s.replace(REF, (_all, bang: string, words: string, to: string) => {
+      const inner = mend(words);
+      if (bang) {
+        const src = pictureSrc(to, site, kept);
+        return src === undefined ? inner : `![${inner}](${src})`;
+      }
+      return to.startsWith('#') && !headings.has(decoded(to.slice(1))) ? inner : `[${inner}](${to})`;
+    });
+  return mend(text);
+}
+
+/** A page's text as its document keeps it: where it came from, its body with every link pointed home, and its files, each picture shown. */
 function pageText(page: WikiPage, site: string, t: Targets, kept: Kept): string {
   const named = new Set<string>();
+  const shown = (to: string | undefined): to is string => to !== undefined && to.startsWith('assets/');
   let body = relink(page.body, page.id, site, t).replace(/(!?)\[([^\]]*)\]\(attachment:([^)\s]+)\)/g, (_all, bang: string, words: string, id: string) => {
     named.add(id);
     const to = kept.links.get(id);
-    const name = page.attachments.find((a) => a.id === id)?.name ?? words;
+    const name = wordsOf(page.attachments.find((a) => a.id === id)?.name ?? words);
     if (to === '') return `${words || name} (kept with this page)`;
-    return `${bang}[${words || name}](${to ?? page.url})`;
+    // A picture the document does not keep is a link to Confluence, never a picture that cannot draw.
+    return `${bang && shown(to) ? '!' : ''}[${words || name}](${to ?? page.url})`;
   });
   const rest = page.attachments.filter((a) => !named.has(a.id));
-  if (rest.length) body = `${body.trimEnd()}\n\n## Files\n\n${rest.map((a) => (kept.links.get(a.id) === '' ? `- ${a.name} (kept with this page)` : `- [${a.name}](${kept.links.get(a.id) ?? a.url})`)).join('\n')}`;
-  return `# ${page.title}\n\n_From [Confluence](${page.url}), version ${page.version}._\n\n${body.trim()}\n`;
+  const listed = (a: WikiPage['attachments'][number]): string => {
+    const to = kept.links.get(a.id);
+    const name = wordsOf(a.name);
+    if (to === '') return `- ${name} (kept with this page)`;
+    return shown(to) ? `- ![${name}](${to})` : `- [${name}](${to ?? a.url})`;
+  };
+  if (rest.length) body = `${body.trimEnd()}\n\n## Files\n\n${rest.map(listed).join('\n')}`;
+  const text = `# ${page.title}\n\n_From [Confluence](${page.url}), version ${page.version}._\n\n${body.trim()}\n`;
+  return mendPage(text, site, new Set(Object.keys(kept.files)));
 }
 
 /** A template page as a ticket, for the rule that matched it to place. */
@@ -182,7 +236,9 @@ async function writeItems(w: WikiRun, pages: readonly { page: WikiPage; rule: Wi
     const mine = pages.filter((x) => x.rule === rule);
     if (!mine.length) continue;
     const r = await mirrorTickets(w.ctx, w.source, mine.map((x) => ticketOf(x.page, site, t)), observed, rule.mapping);
-    warnings.push(...r.warnings, ...Object.entries(r.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
+    // A rule that names no state places none, so a page without one is no miss.
+    const unmapped = Object.entries(r.unmapped).filter(([what]) => rule.stated || !what.startsWith('state '));
+    warnings.push(...r.warnings, ...unmapped.map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
     items += r.created + r.changed;
     const made = await w.ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [w.m.workspace_id, mine.map((x) => x.page.id)]);
     for (const { id, ref } of made) {

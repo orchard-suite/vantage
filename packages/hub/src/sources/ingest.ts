@@ -63,10 +63,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     warnings.push(...mirrored.warnings, ...Object.entries(mirrored.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
     log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked, missed: mirrored.missed.length });
   }
+  let wrote: Pick<RunCounts, 'pagesWritten' | 'pagesAsItems'> = {};
   if (input.batch.wiki) {
     // A Confluence mirror's tree and pages are written into its workspace (VAN-3202); a page that failed is this run's warning.
     const wiki = await mirrorWiki(ctx, source, input.batch.wiki, input.batch.observed);
     warnings.push(...wiki.warnings);
+    wrote = { pagesWritten: wiki.written, pagesAsItems: wiki.items };
     log.info('ingest.wiki', { folders: wiki.folders, made: wiki.made, written: wiki.written, items: wiki.items, restricted: wiki.restricted });
   }
   if (input.batch.changes?.length) {
@@ -120,7 +122,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   if (merged.stale !== undefined) {
     warnings.push(`batch is stale and changed nothing: ${merged.stale}`);
     const runId = randomId();
-    const counts: RunCounts = { entities: batch.entities.length, relations: batch.relations.length, appeared: 0, vanished: 0, returned: 0, factChanges: 0, documentsOverlaid: 0 };
+    const counts: RunCounts = { entities: batch.entities.length, relations: batch.relations.length, appeared: 0, vanished: 0, returned: 0, factChanges: 0, documentsOverlaid: 0, ...wrote };
     await recordRun(ctx.db, { id: runId, orgId: source.org_id, source_id: source.id, job_id: input.jobId, trigger: input.trigger, status: 'ok', started_at: input.startedAt, finished_at: new Date(), counts, warnings, error: null });
     log.warn('ingest.stale', { runId, reason: merged.stale });
     return { runId, counts, warnings, modelVersion: 0, overlayJobs: [] };
@@ -151,6 +153,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     itemsOpened: merged.changes.items.opened.length,
     itemsClosed: merged.changes.items.closed.length,
     documentsOverlaid: bound.length,
+    ...wrote,
   };
   const runId = randomId();
   await recordRun(ctx.db, { id: runId, orgId: source.org_id, source_id: source.id, job_id: input.jobId, trigger: input.trigger, status: 'ok', started_at: input.startedAt, finished_at: new Date(), counts, warnings, error: null });

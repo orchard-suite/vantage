@@ -27,6 +27,8 @@ export type WikiMatch = z.output<typeof MatchSchema>;
 export interface WikiRule {
   readonly match: WikiMatch;
   readonly mapping: Mapping;
+  /** Whether the rule names the field its state is read from. */
+  readonly stated: boolean;
 }
 
 export interface WikiMapping {
@@ -49,7 +51,7 @@ export function parseWikiMapping(text: string): WikiMapping {
   }
   const got = WikiMappingSchema.safeParse(raw ?? {});
   if (!got.success) throw new HttpError(400, `the mapping does not fit: ${got.error.issues.map((i) => `${i.path.join('.') || 'mapping'}: ${i.message}`).join('; ')}`);
-  return { items: got.data.items.map(({ match, ...rest }) => ({ match, mapping: ruleMapping(rest) })) };
+  return { items: got.data.items.map(({ match, ...rest }) => ({ match, mapping: ruleMapping(rest), stated: 'state' in rest })) };
 }
 
 /** A title pattern as a test: case and spacing aside, * stands for anything. */
