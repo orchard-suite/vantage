@@ -23,7 +23,7 @@ import { ASK_RULES, ruleById, proposalDoes, type AskRule } from './ask-rules.ts'
 import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { itemTurn } from './item-turn.ts';
-import { classOf, kindById, stateOf, type KindDef } from './kinds.ts';
+import { classOf, kindById, rootOf, stateOf, type KindDef } from './kinds.ts';
 import { parseProposal, resolveProposal, type Resolved } from './proposal.ts';
 import { eventsOf } from './proposal-accept.ts';
 import { bodyOf } from './read.ts';
@@ -48,9 +48,9 @@ async function tell(tx: Db, s: ItemState, def: KindDef, rule: AskRule, ask: stri
   return true;
 }
 
-/** Hands started work to its owner's agents, where nothing of it is open under it and it is not theirs already. */
+/** Hands started work to its owner's agents, where it is no goal, nothing of it is open under it, and it is not theirs already. */
 async function delegate(tx: Db, s: ItemState, def: KindDef): Promise<string | undefined> {
-  if (s.delegate || s.owner?.kind !== 'user' || s.heldBack) return undefined;
+  if (rootOf(def) === 'goal' || s.delegate || s.owner?.kind !== 'user' || s.heldBack) return undefined;
   const parts = await tx.query<{ n: number }>("select count(*)::int as n from item_links l join items c on c.id = l.item_id where l.rel = 'part-of' and l.target = $1 and c.class not in ('done', 'parked')", [s.id]);
   if ((parts[0]?.n ?? 0) > 0) return undefined;
   const members = await membersOf(tx, s.orgId, def);
@@ -134,9 +134,36 @@ async function settleOne(ctx: AppContext, s0: ItemState, ruleId: string, ask: st
   });
 }
 
+/**
+ * Takes back from agents each open goal the hub handed them for a rule: a
+ * goal goes on by the work toward it, and an agent never picks one up.
+ * Answers how many it took back.
+ */
+async function takeBackGoals(ctx: AppContext): Promise<number> {
+  const rows = await ctx.db.query<{ id: string }>(
+    `select i.id from items i join item_kinds k on k.id = i.kind_id
+      where i.class in ('not-started', 'in-progress') and i.delegated_by is not null and k.root = 'goal'
+        and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'delegated' and e.actor_kind = 'system' and e.answer like '%handed to its owner''s agents')`,
+  );
+  let n = 0;
+  for (const { id } of rows) {
+    await itemTransaction(ctx.db, async (tx) => {
+      const s = await stateById(tx, id, true);
+      const def = s ? (await kindById(tx, s.kindId))?.definition : undefined;
+      if (!s || !def || !s.delegate || rootOf(def) !== 'goal') return;
+      const members = await membersOf(tx, s.orgId, def);
+      await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'delegated', to: null }, actor: HUB, key: undefined, answer: `${s.key}: taken back from agents; a goal goes on by its work`, named: named(def, members) });
+      n++;
+    });
+  }
+  return n;
+}
+
 /** Runs the pass over every open item nobody works now. Answers, for each rule, what it settled and told. */
 export async function settleAsks(ctx: AppContext): Promise<Settled> {
   const out: Record<string, { acted: number; told: number }> = Object.fromEntries(ASK_RULES.map((r) => [r.id, { acted: 0, told: 0 }]));
+  const back = await takeBackGoals(ctx);
+  if (back) out['goals-taken-back'] = { acted: back, told: 0 };
   const rows = await ctx.db.query<{ id: string }>("select id from items where class in ('not-started', 'in-progress') and (claim_until is null or claim_until < now()) order by org_id, id");
   const kinds = new Map<string, KindDef | undefined>();
   for (let at = 0; at < rows.length; at += BATCH) {

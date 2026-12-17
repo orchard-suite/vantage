@@ -97,7 +97,7 @@ export const ASK_RULES: readonly AskRule[] = [
     id: 'started-goes-on',
     record: 'VAN-3188',
     since: DEC_16,
-    why: 'Started work goes on until it is finished, so the hub handed it to your agents instead of asking you to carry it on.',
+    why: 'Started work goes on until it is finished, so the hub no longer asks you to carry it on. A goal goes on by the work toward it.',
     back: 'To take it back, hold it back from agents on its page.',
     refuses: (t, i) => t.guess === 'rest' && started(i.item) && !i.item.heldBack && rootOf(i.def) !== 'follow-up',
     instead: (_t, i) =>
