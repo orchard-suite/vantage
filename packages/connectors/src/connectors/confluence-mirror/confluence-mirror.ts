@@ -15,12 +15,17 @@
  * asks (`readAll`), the runs read every page again until one reads the
  * last page and says so (`full`): a page the hub could not save does not
  * hold the pass, for the hub names it (`again`) and every run reads it
- * first until it saves. The connector never writes to Confluence.
+ * first until it saves. Each page read names who made it and who wrote its
+ * version, as Atlassian accounts with the names Confluence's bulk lookup
+ * gives, the shape the Jira mirror sends. The connector never writes to
+ * Confluence.
  */
 import { z } from 'zod';
 import type { Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { mediaType } from '../../media-type.ts';
+import type { TicketPerson } from '../../trackers/ticket.ts';
+import { atlassianPerson } from '../../trackers/jira.ts';
 import type { WikiNode, WikiPage } from '../../wiki/page.ts';
 import { readAdf } from './adf.ts';
 import { BODIES_AT_ONCE, confluence, each, type Confluence, type ConfluenceFolder, type ConfluencePage } from './client.ts';
@@ -120,13 +125,39 @@ async function readTree(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Conflu
     const url = `${site}/wiki${n._links?.webui ?? `/pages/viewpage.action?pageId=${n.id}`}`;
     if (restricted.has(n.id)) return { id: n.id, kind, title: '', ...(parent ? { parent } : {}), url: `${site}/wiki/pages/viewpage.action?pageId=${n.id}`, restricted: true };
     const version = 'version' in n ? n.version?.number : undefined;
-    return { id: n.id, kind, title: n.title, ...(parent ? { parent } : {}), ...(typeof n.position === 'number' ? { place: n.position } : {}), ...(version ? { version } : {}), url };
+    const created = 'createdAt' in n ? n.createdAt : undefined;
+    return { id: n.id, kind, title: n.title, ...(parent ? { parent } : {}), ...(typeof n.position === 'number' ? { place: n.position } : {}), ...(version ? { version } : {}), ...(created ? { created } : {}), url };
   };
   return { nodes: [...[...folders.values()].map((f) => node(f, 'folder')), ...pages.map((p) => node(p, 'page'))], pages, restricted };
 }
 
+/** The person an account id names, as the Jira mirror sends one; undefined for no id. */
+type People = (accountId: string | undefined) => TicketPerson | undefined;
+
+/**
+ * Looks up every account the pages name that this run has not met, by
+ * Confluence's bulk lookup, so each person comes with their name and, where
+ * Confluence shows it, their email. An account the lookup does not answer
+ * is sent by its id alone, as the hub matches any account.
+ */
+async function peopleOf(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Confluence, pages: readonly ConfluencePage[], met: Map<string, TicketPerson>): Promise<People> {
+  const ids = [...new Set(pages.flatMap((p) => [p.authorId, p.version?.authorId]).filter((id): id is string => !!id && !met.has(id)))];
+  if (ids.length) {
+    const found = await c.users(ids).catch((err: unknown) => {
+      if (ctx.signal.aborted) throw err;
+      ctx.log.warn('confluence mirror people not looked up', { accounts: ids.length, error: (err as Error).message });
+      return [];
+    });
+    for (const u of found) {
+      const person = atlassianPerson({ accountId: u.accountId, ...(u.email ? { emailAddress: u.email } : {}), ...((u.displayName ?? u.publicName) ? { displayName: u.displayName ?? u.publicName } : {}), ...(u.accountType ? { accountType: u.accountType } : {}) });
+      if (person) met.set(u.accountId, person);
+    }
+  }
+  return (id) => (id ? (met.get(id) ?? { login: id }) : undefined);
+}
+
 /** One page with its text read out and each of its files sent, by the hash kept or sent now; a file not sent leaves the page owing. */
-async function pageOf(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Confluence, p: ConfluencePage, known: ReadonlyMap<string, string>, sent: Record<string, string>): Promise<{ page: WikiPage; owes: boolean }> {
+async function pageOf(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Confluence, p: ConfluencePage, known: ReadonlyMap<string, string>, sent: Record<string, string>, who: People): Promise<{ page: WikiPage; owes: boolean }> {
   const attachments = await c.attachments(p.id);
   const byFile = new Map(attachments.filter((a) => a.fileId).map((a) => [a.fileId!, { id: a.id, name: a.title }]));
   let doc: unknown;
@@ -155,8 +186,9 @@ async function pageOf(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Confluen
     } else if (!sha) owes = true;
     files.push({ id: a.id, name: a.title, url: `${c.site}/wiki${a.downloadLink ?? ''}`, ...(a.fileSize !== undefined ? { size: a.fileSize } : {}), ...(a.mediaType ? { contentType: a.mediaType } : {}), ...(sha ? { sha256: sha } : {}) });
   }
-  const author = p.authorId ? { login: p.authorId } : undefined;
-  const page: WikiPage = { id: p.id, title: p.title, url: `${c.site}/wiki${p._links?.webui ?? `/pages/viewpage.action?pageId=${p.id}`}`, version: p.version?.number ?? 1, created: p.createdAt ?? p.version?.createdAt ?? new Date(0).toISOString(), updated: p.version?.createdAt ?? p.createdAt ?? new Date(0).toISOString(), ...(author ? { author } : {}), body: read.body, fields: read.fields, keys: read.keys.slice(0, 500), attachments: files.slice(0, 500) };
+  const author = who(p.authorId);
+  const editor = who(p.version?.authorId);
+  const page: WikiPage = { id: p.id, title: p.title, url: `${c.site}/wiki${p._links?.webui ?? `/pages/viewpage.action?pageId=${p.id}`}`, version: p.version?.number ?? 1, created: p.createdAt ?? p.version?.createdAt ?? new Date(0).toISOString(), updated: p.version?.createdAt ?? p.createdAt ?? new Date(0).toISOString(), ...(author ? { author } : {}), ...(editor ? { editor } : {}), body: read.body, fields: read.fields, keys: read.keys.slice(0, 500), attachments: files.slice(0, 500) };
   return { page, owes };
 }
 
@@ -192,12 +224,14 @@ export const confluenceMirrorConnector: Connector<ConfluenceMirrorConfig> = {
     const sent = readKept(ctx, FILES, Files, {});
     const read: WikiPage[] = [];
     const owes = new Set<string>();
+    const met = new Map<string, TicketPerson>();
     const listed = new Map(now.map((p) => [p.id, p.version?.number ?? 1]));
     for (let i = 0; i < now.length; i += BODIES_AT_ONCE) {
       const ask = now.slice(i, i + BODIES_AT_ONCE).map((p) => p.id);
       // Only the pages asked for are kept: a page the run did not clear is never carried, whatever an answer holds.
       const bodies = (await c.bodies(ask)).filter((p) => ask.includes(p.id));
-      const got = await each(bodies, AT_ONCE, (p) => pageOf(ctx, c, p, known, sent));
+      const who = await peopleOf(ctx, c, bodies, met);
+      const got = await each(bodies, AT_ONCE, (p) => pageOf(ctx, c, p, known, sent, who));
       for (const g of got) {
         read.push(g.page);
         // Kept by the version the list named, so an edit made while the run read is read again next time.

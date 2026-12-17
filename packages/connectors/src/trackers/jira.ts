@@ -68,7 +68,8 @@ export function adfText(doc: unknown): string {
   return doc && typeof doc === 'object' ? walk(doc as AdfNode).trim() : '';
 }
 
-interface JiraUser {
+/** An Atlassian account as Jira and Confluence answer it. */
+export interface AtlassianUser {
   accountId?: string;
   emailAddress?: string;
   displayName?: string;
@@ -76,7 +77,8 @@ interface JiraUser {
   accountType?: string;
 }
 
-const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
+/** An Atlassian account as a ticket's person: the one shape every Atlassian mirror sends, so the hub matches it the same way. */
+export const atlassianPerson = (u: AtlassianUser | null | undefined): TicketPerson | undefined =>
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}), ...(u.accountType === 'app' ? { system: true as const } : {}) } : undefined;
 
 const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'fixVersions', 'versions', 'timeoriginalestimate', 'timeestimate', 'timespent'];
@@ -115,7 +117,7 @@ interface IssueLink {
 
 interface JiraComment {
   id: string;
-  author?: JiraUser;
+  author?: AtlassianUser;
   body?: unknown;
   created: string;
 }
@@ -129,7 +131,7 @@ function fieldsOf(f: JiraIssue['fields'], extra: ExtraFields): Record<string, Ti
   if (type) out['Issue Type'] = { type: 'choice', values: [type] };
   const priority = name(f['priority']);
   if (priority) out['Priority'] = { type: 'choice', values: [priority] };
-  const assignee = person(f['assignee'] as JiraUser | null);
+  const assignee = atlassianPerson(f['assignee'] as AtlassianUser | null);
   if (assignee) out['Assignee'] = { type: 'people', people: [assignee] };
   if (f.labels?.length) out['Labels'] = { type: 'choice', values: f.labels };
   for (const [field, key] of Object.entries(NAMED)) {
@@ -175,7 +177,7 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
 
 interface JiraHistory {
   id: string;
-  author?: JiraUser;
+  author?: AtlassianUser;
   /** An ISO time, or milliseconds since the epoch from the bulk read. */
   created: string | number;
   /** Jira's own words for each value; not always a string, so each is checked. */
@@ -202,7 +204,7 @@ const HISTORY_FIELDS: Readonly<Record<string, string>> = {
 
 /** One change log entry as a ticket keeps it. */
 function historyOf(c: JiraHistory): TicketHistory {
-  const by = person(c.author);
+  const by = atlassianPerson(c.author);
   return {
     id: c.id,
     ...(by ? { by } : {}),
@@ -255,7 +257,7 @@ async function ticketsOf(ctx: Ctx, h: Record<string, string>, issues: readonly J
 
 async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra: ExtraFields, history: readonly TicketHistory[] | undefined): Promise<Ticket> {
   const f = i.fields;
-  const reporter = person(f['reporter'] as JiraUser | null);
+  const reporter = atlassianPerson(f['reporter'] as AtlassianUser | null);
   // A status in the done category is closed even when the workflow sets no resolution.
   const resolved = [f['resolutiondate'], ...(f.status?.statusCategory?.key === 'done' ? [f['statuscategorychangedate'], f.updated] : [])].find((v) => typeof v === 'string');
   return {
@@ -270,7 +272,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra
     fields: fieldsOf(f, extra),
     links: linksOf(f),
     comments: (await commentsOf(ctx, h, i)).map((c) => {
-      const author = person(c.author);
+      const author = atlassianPerson(c.author);
       return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };
     }).filter((c) => c.text.trim()),
     attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),

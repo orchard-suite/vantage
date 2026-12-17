@@ -28,6 +28,7 @@ export const WikiNodeSchema = z
     parent: z.string().min(1).max(40).optional().describe('The page or folder it sits under; absent at the top of the space'),
     place: z.number().int().optional().describe('Its place among its siblings, as the wiki orders them'),
     version: z.number().int().min(1).optional().describe("A page's version, which moves on every edit"),
+    created: z.string().optional().describe('ISO time a page was made'),
     url: z.string().max(2000),
     restricted: z.literal(true).optional().describe('The wiki restricts who views it, itself or by a page above it: the hub carries nothing of it'),
   })
@@ -42,7 +43,8 @@ export const WikiPageSchema = z
     version: z.number().int().min(1),
     created: z.string().describe('ISO time'),
     updated: z.string().describe('ISO time of its version'),
-    author: TicketPersonSchema.optional(),
+    author: TicketPersonSchema.optional().describe('Who made the page'),
+    editor: TicketPersonSchema.optional().describe('Who wrote this version, at `updated`'),
     body: z.string().describe('Markdown; a link to a page of the space is wiki:<id>, a link to one of its files attachment:<id>'),
     fields: z.record(z.string(), TicketValueSchema).describe('What a template page holds, by heading: each section under a heading, and each row of a two-column table or each column of a one-row table'),
     keys: z.array(z.string().min(1).max(40)).max(500).describe('Every tracker key the page names, such as SHOP-7'),

@@ -11,7 +11,13 @@
  * mirror's type instead, written as a tracker's ticket is (`mirror.ts`),
  * and related to every item of the organization whose key the page names.
  * A page kept as a document before a rule matched it becomes its item: the
- * links to its document point at the item, and the document goes.
+ * links to its document point at the item, and the document goes. People
+ * are found as the Jira mirror finds them (VAN-3090): a page's document is
+ * owned by the page's maker and made when the page was, each version it
+ * writes is credited to whoever wrote that Confluence version, at its time,
+ * and a template page's item asks as its maker and is owned by whoever its
+ * owner field names, else its maker. A read of a page the head was written
+ * from credits the head again in place, never as a second version.
  */
 import { masksInPage, type Ticket, type Wiki, type WikiPage } from '@vantage/connectors';
 import { renderDoc } from '@vantage/render';
@@ -28,7 +34,8 @@ import { stateById } from '../tracking/store.ts';
 import type { EventData } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { liveMirrorBySource, mirrorTickets, writerOf } from './mirror.ts';
-import { parseWikiMapping, ruleFor, type WikiRule } from './wiki-map.ts';
+import { parseWikiMapping, plainMapping, ruleFor, type WikiRule } from './wiki-map.ts';
+import { trackerPeople } from '../tracking/tracker-people.ts';
 import { keepTree, nodesOf, pageRows, pageYaml, PAGE_FILE, savePage, type PageRow, type WikiRun } from './wiki-tree.ts';
 
 /** What one batch did to a Confluence mirror's workspace. */
@@ -297,7 +304,7 @@ async function pointAtItems(w: WikiRun, site: string, made: ReadonlyMap<string, 
       const key = id ? made.get(id) : to.startsWith('view:') ? bySlug.get(to.slice(5).replace(/>page$/, '')) : undefined;
       return key ? `${words} (${key})` : all;
     });
-    if (now !== was) await savePage(w, doc.id, head.yaml, pageFiles({ [PAGE_FILE]: now }), 'links to template pages point at their items');
+    if (now !== was) await savePage(w, doc.id, head.yaml, pageFiles({ [PAGE_FILE]: now }), 'links to template pages point at their items', 'carry');
   }
 }
 
@@ -343,6 +350,18 @@ async function writeItems(w: WikiRun, pages: readonly { page: WikiPage; rule: Wi
   return items;
 }
 
+/** The hub person a page names, as the Jira mirror finds one; null for nobody, or for an account that is no person. */
+async function userOf(w: WikiRun, who: WikiPage['author'], url: string): Promise<string | null> {
+  const o = await w.people(who, url);
+  return o?.kind === 'user' ? o.id : null;
+}
+
+/** A page's document is owned by the page's creator and made when the page was. */
+async function ownDocument(w: WikiRun, documentId: string, creator: string | null, created: string): Promise<void> {
+  const at = Number.isNaN(Date.parse(created)) || Date.parse(created) <= 0 ? null : created;
+  await w.ctx.db.query('update documents set created_by = $2, created_at = coalesce($3::timestamptz, created_at) where id = $1 and (created_by is distinct from $2 or ($3::timestamptz is not null and created_at is distinct from $3::timestamptz))', [documentId, creator, at]);
+}
+
 /** The most owed pages a run is asked to read again; more wait for the runs after. */
 const OWED_AT_ONCE = 200;
 
@@ -378,7 +397,7 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
   const empty = { folders: 0, made: 0, written: 0, items: 0, restricted: 0 };
   const m = await liveMirrorBySource(ctx.db, source.id);
   if (!m || m.tracker !== 'confluence') return { ...empty, warnings: [`${source.slug} sent a Confluence space, but it writes no live Confluence mirror; nothing was written`] };
-  const w: WikiRun = { ctx, m, source, rules: parseWikiMapping(m.mapping).items };
+  const w: WikiRun = { ctx, m, source, rules: parseWikiMapping(m.mapping).items, people: trackerPeople(ctx, writerOf(source, m), plainMapping(), {}, { make: true }) };
   const tree = wiki.tree ? await keepTree(w, wiki) : { folders: 0, made: 0, restricted: 0, lines: [] };
   warnings.push(...tree.lines);
   const rows = await pageRows(ctx.db, m.workspace_id);
@@ -412,7 +431,9 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
       const { kept, text, unshown } = await pageVersion(w, page, site, t);
       if (unshown.length) warnings.push(`${page.title}: ${unshown.length} pictures its text cannot show stay links to Confluence: ${unshown.slice(0, 10).join(', ')}${unshown.length > 10 ? ` and ${unshown.length - 10} more` : ''}`);
       if (kept.left.length) warnings.push(`${page.title}: ${kept.left.length} files pass a version's limit of ${ASSET_LIMITS.versionBytes} bytes and stay links to Confluence: ${kept.left.slice(0, 10).join(', ')}${kept.left.length > 10 ? ` and ${kept.left.length - 10} more` : ''}`);
-      const id = await savePage(w, row.document_id ?? undefined, pageYaml(page.title, kept.artifacts), { ...kept.files, ...pageFiles({ [PAGE_FILE]: text }) }, `kept from Confluence version ${page.version}`);
+      const editor = await userOf(w, page.editor ?? page.author, page.url);
+      const id = await savePage(w, row.document_id ?? undefined, pageYaml(page.title, kept.artifacts), { ...kept.files, ...pageFiles({ [PAGE_FILE]: text }) }, `kept from Confluence version ${page.version}`, { userId: editor, at: page.updated });
+      await ownDocument(w, id, await userOf(w, page.author, page.url), page.created);
       await ctx.db.query('update workspace_mirror_pages set document_id = $3, version = $4, masked = $5 where workspace_id = $1 and page_id = $2', [m.workspace_id, page.id, id, page.version, masksInPage(page)]);
       written++;
     } catch (err) {
