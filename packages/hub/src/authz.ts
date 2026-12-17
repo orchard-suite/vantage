@@ -1,12 +1,12 @@
 /**
  * Authorization: a Platform admin reaches everything (VAN-2034); otherwise a workspace role
  * comes from ownership or a grant to the person, one of their teams, or
- * the organization. An org reader (VAN-3081) reaches every workspace too,
- * as a viewer wherever their own grants give them nothing more, so the
- * role itself changes nothing. What a person reaches and what is theirs
- * differ only for Platform admins and org readers: their library (sidebar, home,
- * search, lists) holds the workspaces they own or were shared, and the
- * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
+ * the organization. An org reader (VAN-3081) reaches every workspace but
+ * other people's own spaces and areas (VAN-3203), as a viewer wherever their
+ * own grants give them nothing more, so the role itself changes nothing.
+ * What a person reaches and what is theirs differ only for Platform admins
+ * and org readers: their library (home, search, lists) holds the workspaces
+ * they own or were shared, and the Spaces panel lists the rest apart. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
  * (VAN-2014). A triage run also reads, as a viewer, the spaces its
  * requests' askers may open (VAN-3189).
@@ -28,6 +28,7 @@ import { liveWorkspace } from './in-service.ts';
 import { auditRow } from './audit.ts';
 import { trackerName } from './tracking/mirrored.ts';
 import { randomId } from './crypto.ts';
+import { ownSpace } from './areas/area.ts';
 import { can, overrides } from './roles.ts';
 
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
@@ -148,6 +149,18 @@ export async function memberWorkspaces(db: Db, p: Principal): Promise<Accessible
   return once(`workspaces:member\n${JSON.stringify(p)}`, WORKSPACE_TABLES, () => listWorkspaces(db, p, { reach: false, listing: true })).then((all) => [...all]);
 }
 
+/**
+ * The spaces estate reach opens beyond the principal's own library (VAN-3203): every space a Platform admin
+ * or an org reader may open that they own no grant in, but never another person's space or area, nor an area
+ * that protects what it holds. Empty for anyone without estate reach. The Spaces panel lists these apart.
+ */
+export async function beyondWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
+  if (!readsEstate(p)) return [];
+  const [all, own] = await Promise.all([accessibleWorkspaces(db, p), memberWorkspaces(db, p)]);
+  const mine = new Set(own.map((w) => w.id));
+  return all.filter((w) => !mine.has(w.id) && !ownSpace(w) && !protects(w));
+}
+
 /** A job template's agent, which reaches the workspaces its template is installed in and holds its token's role there (VAN-3106). */
 export const installsReach = (p: Principal): boolean => p.token?.kind === 'automation' && p.token.scope.reach === 'installs';
 
@@ -208,6 +221,8 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
       if (reads?.has(r.id)) out.push({ ...r, granted: 'viewer', role: 'viewer' });
       continue;
     }
+    // An org reader reads every space but other people's own (VAN-3203): a person's space and areas open to them only by a grant.
+    if (Number(rank) === 0 && ownSpace(r) && !overrides(p) && !installsReach(p)) continue;
     // An agent finds an area that protects only by its name, never in a list or a search, so every read of it marks its run (VAN-2023, VAN-2033).
     if (protects(r) && opts.listing && marks(p)) continue;
     // A Platform admin who views the hub as its person never sees an area that protects (VAN-2023).

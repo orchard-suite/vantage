@@ -66,6 +66,10 @@ export const FRAME_CSS = `
 .spx-filter input{border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-s);min-width:0;flex:1}
 .spx-sec{font-size:var(--fs-xs);font-weight:var(--w-medium);color:var(--muted);padding:12px 8px 4px}
 .spx-sec.rule{border-top:1px solid var(--line);margin-top:8px}
+.spx-beyond>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none}
+.spx-beyond>summary::-webkit-details-marker{display:none}
+.spx-beyond>summary .t{flex:1}
+.spx-beyond>summary .ct{font-variant-numeric:tabular-nums}
 .spx-list{display:flex;flex-direction:column;gap:1px}
 .spaces .nv{display:flex;align-items:flex-start;gap:7px;min-height:28px;width:100%;padding:5px 8px;border:0;border-radius:var(--r-s);background:none;color:var(--ink2);font:400 var(--fs-m)/1.35 var(--font);text-align:left;text-decoration:none;cursor:pointer;list-style:none}
 .spaces .nv::-webkit-details-marker{display:none}

@@ -10777,16 +10777,20 @@ holds their own work, as anyone's: their own spaces, their teams', the
 organization's, and the items that name them. To read work in a space
 they do not belong to, name the space.
 
-An org reader (VAN-3081) opens every space as a viewer and changes
-nothing there. What their own grants give them stays as it was: their
+An org reader (VAN-3081) opens every space but another person's own
+as a viewer, and changes nothing there (VAN-3203). A person's own space
+and their areas open to a reader only by a grant, and an area that
+protects what it holds never opens by the role (VAN-2023). What their own grants give them stays as it was: their
 own space is still theirs to write. Everywhere else they read, and
 every write they try is refused. Their tokens carry the role, and a
 token never reaches past the person who made it, so a reader's token is
 a viewer wherever only the role lets it in. A Platform admin grants the role
 and takes it away, on the person's admin page or with
 `PATCH /api/v1/admin/users/<user>` and `{"reader": true}`. A reader's
-library stays what they own or were shared; the estate is a zoom
-(`runs/estate`), not their Spaces panel.
+library stays what they own or were shared. Their Spaces panel lists it
+first, then every other space the role opens, mirrors too, under Across
+the org (VAN-3203). A Platform admin's panel does the same, leaving
+people's own spaces out.
 
 A Platform admin can check what a person sees by viewing the hub as them in
 the browser (VAN-2019). It is for a person at the hub's pages only: a
