@@ -15,6 +15,8 @@
  * draws the card one of them opens.
  */
 import type { CSSProperties, ReactNode } from 'react';
+import { runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/core';
+import { RunLane } from '../kit/run-lane.tsx';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { Icon } from '../kit/icon.tsx';
 import { initials } from '../lib/people.ts';
@@ -61,8 +63,6 @@ const ASK_DONE_W = 92;
 /** A pin's room, so pins step aside instead of covering each other. */
 const PIN_ROOM = 26;
 /** The agents' lane: a run's row, and the rows it holds at most. */
-const RUN_ROW = 18;
-export const RUN_ROWS = 3;
 
 const px = (n: number): string => `${Math.round(n)}px`;
 
@@ -251,29 +251,30 @@ export function madeLane({ made, l }: { readonly made: readonly Activity[]; read
 }
 
 /** The runs the agents' lane draws, a few rows at most: one that needs the person takes a row before one that finished. */
-export function runsOf(runs: readonly Activity[], l: Pick<LaneIn, 'x' | 'min' | 'nowAt'>): { drawn: { a: Activity; left: number; right: number; row: number }[]; rows: number; more: number } {
-  const done = (a: Activity): number => (a.run === 'finished' ? 1 : 0);
-  const spans = [...runs]
-    .sort((p, q) => done(p) - done(q) || l.min(p.at) - l.min(q.at))
-    .map((a) => {
-      const left = l.x(l.min(a.at));
-      return { a, left, right: Math.max(left + 6, l.x(l.min(a.end ?? a.at))) };
-    });
-  const placed = rowsByPixels(spans.map((s) => ({ l: s.left, r: s.right })), 2);
-  const all = spans.map((s, i) => ({ ...s, row: placed.rows[i]! }));
-  const drawn = all.filter((s) => s.row < RUN_ROWS);
-  return { drawn, rows: Math.min(placed.count, RUN_ROWS), more: all.length - drawn.length };
+/** A run of the day as the one lane reads it (VAN-5059 point 8). */
+const laneRunOf = (a: Activity): LaneRun => ({ id: a.id, title: a.title, ...(a.key ? { key: a.key } : {}), ...(a.href ? { href: a.href } : {}), state: a.run ?? 'finished', start: a.at, end: a.end ?? a.at });
+
+/** The day's runs placed on the one lane, on the day's own axis. */
+export function runsOf(runs: readonly Activity[], l: Pick<LaneIn, 'x' | 'min'>): RunLaneLayout {
+  return runLane(runs.map(laneRunOf), (at) => l.x(l.min(at)));
 }
 
-export function agentsLane({ runs, l }: { readonly runs: ReturnType<typeof runsOf>; readonly l: LaneIn }): ReactNode {
+/** Gives a bar the drawer made the props a mark hands a button: its attributes, and its handlers, each called with the bar as its target. */
+function bindMark(el: HTMLElement, props: Record<string, unknown>): void {
+  for (const [name, v] of Object.entries(props)) {
+    if (typeof v === 'function') el.addEventListener(name.slice(2).toLowerCase(), () => (v as (e: { currentTarget: HTMLElement }) => void)({ currentTarget: el }));
+    else if (v !== undefined && v !== null) el.setAttribute(name, String(v));
+  }
+}
+
+export function agentsLane({ runs, of, l }: { readonly runs: RunLaneLayout; readonly of: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  const byId = new Map(of.map((a) => [a.id, a]));
+  // Each bar says what it opens now, while the ribbon is drawn, so the card it opens knows it.
+  const props = new Map(runs.marks.map((m) => [m.run.id, l.mark(m.run.id, [byId.get(m.run.id)!], m.label)]));
+  const bind = (el: HTMLElement, m: LaneMark): void => bindMark(el, props.get(m.run.id) ?? {});
   return (
-    <div className="rb-track rb-runs" style={{ width: px(l.width), height: Math.max(1, runs.rows) * RUN_ROW + 8 }}>
-      {runs.drawn.map(({ a, left, right, row }) => (
-        <button key={a.id} type="button" className={`rb-run dr-${a.run ?? 'finished'}${a.run === 'waiting' ? ' r-waits' : ''}`} style={{ left: px(left), width: px(right - left), top: 4 + row * RUN_ROW } as CSSProperties} {...l.mark(a.id, [a], `${a.title}${a.key ? ` on ${a.key}` : ''}, ${a.run ?? 'finished'}`)}>
-          <i />
-          <span aria-hidden="true">{right - left > 70 ? a.title : ''}</span>
-        </button>
-      ))}
+    <div className="rb-track rb-runs" style={{ width: px(l.width) }}>
+      <RunLane lane={runs} width={l.width} bind={bind} />
     </div>
   );
 }

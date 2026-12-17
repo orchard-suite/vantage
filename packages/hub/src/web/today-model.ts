@@ -6,6 +6,7 @@
  * upkeep, shipped, programs). Each widget carries the data its kind and
  * size draw (`WidgetData`). Pure, so the page in the browser draws it.
  */
+import type { LaneRun } from '@vantage/layout';
 import type { SpaceFacts, SpaceRef } from './space-facts.ts';
 import type { FormField } from '../catalog/form.ts';
 import { isAsk } from '../desk/words.ts';
@@ -186,6 +187,8 @@ export interface WidgetData {
   readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
   readonly sprout: { readonly questions: readonly string[] };
   readonly agents: TodayAgents;
+  /** The reader's agents' runs today on the one lane of runs (VAN-5059 point 8), from the day's start to now. */
+  readonly runs: { readonly runs: readonly LaneRun[]; readonly from: string; readonly to: string };
   /** What the reader's jobs delivered today, newest first, one row for each thing however many runs made it, and how many things in all. */
   readonly delivered: { readonly rows: readonly TodayDelivery[]; readonly total: number };
   readonly goals: TodayGoals;

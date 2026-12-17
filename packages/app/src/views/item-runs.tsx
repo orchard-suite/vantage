@@ -5,6 +5,7 @@
  * the menu that hands the item to an agent template, and its delegation.
  * Every button calls the same item verbs the API and the agents call.
  */
+import { RunLaneFit } from '../kit/run-lane.tsx';
 import type { FormEvent, ReactNode } from 'react';
 import type { RunResult, ShownRound } from '../../../hub/src/web/run-result.ts';
 import type { FloorRun } from '../../../hub/src/floor/read.ts';
@@ -240,12 +241,13 @@ function RoundView({ r, working }: { readonly r: ShownRound; readonly working: b
 
 /** The runs panel: the newest try open, earlier ones folded below; nothing when nothing ran and nothing asks. */
 export function Runs({ p }: { readonly p: RunsShown }) {
-  if (!p.rounds.length && !p.question) return null;
+  if (!p.rounds.length && !p.question && !p.lane) return null;
   const [newest, ...earlier] = p.rounds;
   const works = p.live?.outcome === null && !p.question;
   return (
     <section className="item-runs" id="runs" aria-labelledby="w-runs">
       <h2 id="w-runs">Agent work</h2>
+      {p.lane ? <RunLaneFit runs={p.lane.runs} from={p.lane.from} to={p.lane.to} /> : null}
       {newest ? <RoundView r={newest} working={works} /> : null}
       {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}
       {earlier.length ? (

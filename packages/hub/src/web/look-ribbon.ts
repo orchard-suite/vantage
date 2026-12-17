@@ -105,12 +105,8 @@ export const RIBBON_CSS = `
 .rb-pin{position:absolute;z-index:2;width:22px;height:22px;margin-left:-11px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-s);background:color-mix(in srgb,var(--k) 20%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent);color:var(--k);cursor:pointer}
 .rb-pin:hover,.rb-pin[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--k),0 0 0 2px var(--k)}
 .rb-made{height:36px}
-.rb-run{position:absolute;z-index:2;display:flex;align-items:center;height:16px;min-width:6px;padding:0;border:0;background:none;cursor:pointer}
-.rb-run i{position:absolute;inset:1px 0;border-radius:var(--r-xs);background:color-mix(in srgb,var(--k) 24%,var(--panel));box-shadow:inset 3px 0 0 var(--k)}
-.rb-run.r-waits i{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--run-wait) 30%,var(--panel)) 0 4px,color-mix(in srgb,var(--run-wait-deep) 30%,var(--panel)) 4px 8px)}
-.rb-run span{position:sticky;left:calc(var(--name) + 6px);padding:0 8px 0 9px;font:var(--w-medium) var(--fs-xs)/16px var(--font);color:var(--ink);white-space:nowrap}
-.rb-run:hover i,.rb-run[aria-expanded=true] i{box-shadow:inset 3px 0 0 var(--k),0 0 0 2px var(--ink)}
-.rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-ask:focus-visible,.rb-pin:focus-visible,.rb-run:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rb-runs .rl-run span{position:sticky;left:calc(var(--name) + 6px)}
+.rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-ask:focus-visible,.rb-pin:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rb-key{position:absolute;right:12px;bottom:8px;z-index:7;max-width:min(560px,calc(100% - 24px));display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:var(--fs-s)}
 .rb-key summary{padding:3px 10px;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);list-style:none;cursor:pointer}
 .rb-key summary::-webkit-details-marker{display:none}

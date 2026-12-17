@@ -392,6 +392,8 @@ export const RULES = {
      * the room each rail takes.
      */
     schedule: { head: 260, perMinute: 3, cardMin: 220, card: 76, cardPad: 10, cardGap: 8, lanePad: 8, laneGap: 6, axis: 30, program: 40, line: 20, row: 34, rowGap: 4, rail: 8, railsMax: 12 },
+    /** One lane of runs (VAN-5059 point 8), the same on Today, Builders, and an item: a row, the most rows before the rest are counted, a bar's least width, the gap two bars on one row keep, the lane's padding, and the least width that shows a bar's title. */
+    runLane: { row: 18, rows: 3, min: 6, gap: 2, pad: 4, title: 70 },
     quietDays: 7,
   },
   /**

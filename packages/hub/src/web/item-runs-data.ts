@@ -7,7 +7,9 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
+import type { LaneRun } from '@vantage/layout';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
+import { laneRunOf } from '../floor/lane.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import { approvalCards } from '../desk/approval-card.ts';
@@ -32,6 +34,8 @@ export interface RunsPanel {
   readonly approvals?: readonly AskCard[] | undefined;
   /** The states those cards move the item to: the page offers these moves on the cards alone. */
   readonly decides?: readonly string[] | undefined;
+  /** The runs that worked it, newest five, on the one lane of runs (VAN-5059 point 8), from the first of them to now. */
+  readonly lane?: { readonly runs: readonly LaneRun[]; readonly from: string; readonly to: string } | undefined;
 }
 
 /** What an item's delegation lets its agent do: alone, never, and the rest it asks first. */
@@ -72,9 +76,18 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
     delegationOf(ctx, f),
   ]);
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
+  const lane = laneOf(floor);
   return {
-    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}) },
+    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
     ...(working ? { floor: working } : {}),
     ...(delegation ? { delegation } : {}),
   };
+}
+
+/** The runs on the one lane, from the first to start to now. */
+function laneOf(floor: readonly FloorRun[], now: number = Date.now()): RunsPanel['lane'] {
+  if (!floor.length) return undefined;
+  const start = Math.min(...floor.map((r) => Date.parse(r.started)));
+  const runs = floor.flatMap((r) => laneRunOf(r, { start, end: now }, now) ?? []);
+  return runs.length ? { runs, from: new Date(start).toISOString(), to: new Date(now).toISOString() } : undefined;
 }

@@ -1376,7 +1376,9 @@ forecast, and a link to its page. Its looks:
   end after them. Left of now a strip shows what the lane shipped today,
   and what builders that finished shipped sits on its program's row. The
   column is a thin strip of counts until the reader opens it; open, each
-  item is a chip that names its title and release on hover, and the page
+  row's runs today sit on the one lane of runs that Today's day and an
+  item draw too (VAN-5059 point 8), from the first run today to now, and
+  each item is a chip that names its title and release on hover; the page
   remembers the choice. A tray docked beside the schedule
   holds each program's lines no builder carries, in view while the page
   scrolls: their count, likely time, first ready item, and what blocks
@@ -2503,7 +2505,8 @@ widgets:
 
 The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
 `upkeep`, `shipped`, `programs`), each read as the person who opens the
-dashboard, four that point at one thing in `ref`: `item` (a key),
+dashboard, `runs` (the person's agents' runs today on the one lane of
+runs that Today's day, Builders, and an item draw, VAN-5059 point 8), four that point at one thing in `ref`: `item` (a key),
 `program` (a program's scope id), `orrery` (an Orrery saved query's id),
 and `action` (an Orrery self-service action's id), and `actions`, the
 list of every Orrery action the person may run. A space's parts are

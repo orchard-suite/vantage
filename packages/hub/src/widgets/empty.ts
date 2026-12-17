@@ -39,6 +39,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   asks: { what: 'Anything that waits on your answer or your yes.', start: 'When someone needs you, it shows here first.', failed: again('What waits on you') },
   sprout: { what: 'Sprout, the assistant that knows your work.', start: 'Ask it anything about your day.', act: ask('Ask Sprout', 'What should I look at today?'), failed: again('Sprout') },
   agents: { what: 'The agents that work for you, and what each did since yesterday.', start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Your agents') },
+  runs: { what: "Each run of your agents today, one bar from its start to its end, colored by how it stands.", start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Runs today') },
   delivered: { what: 'What your jobs made for you today, such as a briefing, each one tap away.', start: 'Shows once a job you turned on makes something.', failed: again('What your jobs made') },
   goals: { what: 'Goals for the year, each against where it should be by now.', start: 'Shows once you, or someone in your part of the company, sets a goal.', act: ask('Set a goal with Sprout', 'Help me set my first goal for this year.'), failed: again('Goals') },
   upkeep: { what: 'Small clean-up jobs on the work you look after, done in batches.', start: 'Shows once you look after work in Vantage.', failed: again('Clean-up jobs') },

@@ -27,7 +27,7 @@ export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'delivered', 'goa
 /** The parts of a space's Overview, in the order the hub lays them out. */
 export const SPACE_KINDS = ['space-health', 'space-work', 'space-goals', 'space-decided', 'space-next', 'space-agents', 'space-orders', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
-export const WIDGET_KINDS = [...TODAY_KINDS, 'panel', 'section', 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
+export const WIDGET_KINDS = [...TODAY_KINDS, 'runs', 'panel', 'section', 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type TodayKind = (typeof TODAY_KINDS)[number];
 export type SpaceKind = (typeof SPACE_KINDS)[number];
@@ -97,6 +97,7 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   upkeep: { name: 'Tidy up', need: 'work', icon: 'wrench', sizes: ['s', 'm'], shows: { s: 'How much, in how many batches', m: 'Each batch, with its act' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
   shipped: { name: 'Shipped today', need: 'work', icon: 'check', sizes: ['s', 'm'], shows: { s: 'How many, hour by hour', m: 'Each thing that shipped' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
   programs: { name: 'Your programs', need: 'programs', icon: 'program', sizes: ['s', 'm'], shows: { s: 'How many, and the one that needs you most', m: 'Each program with its health and its work' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
+  runs: { name: 'Runs today', need: 'agents', icon: 'bot', sizes: ['m', 'l'], shows: { m: "Your agents' runs today on one lane, as Today and Builders draw them", l: "Your agents' runs today on one lane, across the page" }, spans: { m: 6, l: 12 }, shelf: 'today' },
   panel: { name: 'Panel', need: 'always', icon: 'chart', sizes: ['m'], shows: { m: 'Any source, drawn as a chart, a grid, a table, or a number' }, spans: { m: 6 }, shelf: 'build' },
   section: { name: 'Section', need: 'always', icon: 'list', sizes: ['l'], shows: { l: 'A heading over the widgets under it, which folds them away' }, spans: { l: 12 }, shelf: 'build' },
   item: { name: 'Item', need: 'always', icon: 'flag', sizes: ['s', 'm'], shows: { s: 'Where it stands and whose move it is', m: 'Its Done when, line by line' }, spans: { s: 3, m: 6 }, ref: 'item', shelf: 'one' },

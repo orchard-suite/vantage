@@ -1245,7 +1245,9 @@ export interface IndexTarget {
   delivery of a job that ran for them or for a space they are an admin
   of, one mark per run that opens what it made (VAN-5071), and each
   showcase on an item they own. An Agents lane of each run that worked for the person, three rows
-  at most with the live ones first. Each kind keeps its color, and a
+  at most with the live ones first: the one lane of runs (VAN-5059 point 8, VANW-1517) that
+  Builders' open shipped column, an item's runs, and the `runs` widget kind draw too, from one
+  layout (`runLane`), one drawer, and one reading of a run's span (`laneRunOf`). Each kind keeps its color, and a
   lane shows only while a source fills it; a lane of a source read
   through the person's tools shows only once a read found that source
   reaches them, which the hub keeps for each person. A mark names itself
@@ -5012,7 +5014,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refines, or withdraws it. Each is an item event, so the broker carries
   it to the runtime. An agent reads the rounds at `<key>#runs`. The item
   page draws the run working it with its newest step, a runs panel with
-  earlier rounds folded, the question in the chat's question card, retry,
+  the runs that worked it on the one lane of runs (VAN-5059 point 8,
+  the lane Today's day and Builders draw), earlier rounds folded, the question in the chat's question card, retry,
   refine, and withdraw, and what its agent's delegation lets it do alone
   and never. Every runtime reports what a run spent in
   one shape (ORC-4007), a laptop session too: `POST /runs/<run>/spend`

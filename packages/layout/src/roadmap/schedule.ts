@@ -6,6 +6,7 @@
  * that waits on the reader. The hub fills it; the looks only place it.
  * Times are minutes of agent time from the size forecasts (VAN-3058).
  */
+import type { LaneRun } from './run-lane.ts';
 import type { StateClass } from '@vantage/model';
 
 /** A builder looks stuck when it has been quiet this many minutes and is past its size (VAN-3166). */
@@ -111,6 +112,8 @@ export interface ScheduleLane {
   readonly cards: readonly string[];
   /** What it shipped today. */
   readonly done: readonly ScheduleShipped[];
+  /** Its builder's run today, on the one lane of runs (VAN-5059 point 8). */
+  readonly today?: readonly LaneRun[];
   /** Minutes from now its cards likely end, and end at the latest. */
   readonly likely: number;
   readonly late: number;
@@ -192,6 +195,8 @@ export interface ScheduleProgram {
   readonly streams: readonly ScheduleStream[];
   /** What it finished today that no lane carried. */
   readonly shipped: readonly ScheduleShipped[];
+  /** Today's runs that shipped its work and hold no lane, on the one lane of runs (VAN-5059 point 8). */
+  readonly today?: readonly LaneRun[];
   /** No builder works it: it folds to one row. */
   readonly folded: boolean;
   /** Its open items in its lineup, by key. */
