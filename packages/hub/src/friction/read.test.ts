@@ -1,0 +1,26 @@
+import { describe, expect, test } from 'bun:test';
+import { needOf } from './cards.ts';
+import { turnsOf, type Day } from './read.ts';
+
+const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 } });
+const days = [day('2026-12-10', 30), day('2026-12-11', 30), day('2026-12-12', 30), day('2026-12-13', 30), day('2026-12-14', 60), day('2026-12-15', 60), day('2026-12-16', 1)];
+
+describe('a number that turns the wrong way after a release', () => {
+  test('names the release when the days after are worse by more than a fifth', () => {
+    const t = turnsOf(days, [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-16');
+    expect(t.map((x) => [x.metric, x.versions, x.before, x.after])).toEqual([['filed', ['7.19.0'], 30, 60]]);
+  });
+  test('never judges today, which is not over', () => {
+    expect(turnsOf(days, [{ version: '7.19.1', at: '', day: '2026-12-15' }], '2026-12-16')).toEqual([]);
+  });
+  test('a number that got better is no turn', () => {
+    expect(turnsOf([...days].reverse().map((d, i) => ({ ...d, day: days[i]!.day })), [{ version: '7.19.0', at: '', day: '2026-12-13' }], '2026-12-17').filter((x) => x.metric === 'filed')).toEqual([]);
+  });
+});
+
+describe('what a card asks', () => {
+  test('a question follows the asks its agent named, and an old one from an agent is unsorted, never bookkeeping', () => {
+    const q = (asks?: 'ruling' | 'choice' | 'yours', step?: boolean) => needOf({ form: 'question', who: { kind: 'agent', name: 'shop-agent', live: true } }, { ...(asks ? { asks } : {}), ...(step ? { step } : {}) });
+    expect([q('ruling'), q('choice'), q('yours'), q(undefined, true), q()]).toEqual(['ruling', 'choice', 'step', 'step', 'unsorted']);
+  });
+});

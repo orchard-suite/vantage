@@ -20,6 +20,7 @@ import { dayStart } from '../day.ts';
 import { deskParts } from '../desk/read.ts';
 import { MENTION_DAYS } from '../desk/read.ts';
 import { deskQueue } from '../desk/queue.ts';
+import { keepCards } from '../friction/cards.ts';
 import { CONCERNS } from '../tracking/concerns.ts';
 import { heldJson } from '../desk/held.ts';
 import { positionOf, type Model } from './model.ts';
@@ -141,6 +142,8 @@ async function buildOne(ctx: AppContext, userId: string, started: string): Promi
        where desk_rows.built_at <= excluded.built_at`,
     [p.userId, p.orgId, JSON.stringify(heldJson(parts)), JSON.stringify(mine), desk.counts.all, floor[0]?.n ?? 0, reads, position, until, marks, started],
   );
+  // The day's cards are the person's friction score's first part (VAN-3196).
+  await keepCards(ctx.db, p, desk, new Date(started));
 }
 
 /**

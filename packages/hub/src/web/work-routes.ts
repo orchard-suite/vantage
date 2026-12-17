@@ -27,6 +27,9 @@ import { HttpError, unauthorized } from '../http.ts';
 import { spaceName } from './library.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
+import { scoreOf } from '../friction/read.ts';
+import { findersOf } from '../friction/finders.ts';
+import { frictionModel } from './friction-page.ts';
 import { lastWord } from '../tracking/queue.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
@@ -200,6 +203,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const v = await analyticsView(ctx, p, id, c.req.query('p') || undefined);
     const title = `Analytics: ${v.answer.zoom.name}`;
     return sendPage(ctx, c, { title: `analytics/${id}`, place: { kind: 'analytics' }, crumbs: [{ label: title }], view: { kind: 'analytics', title, analytics: analyticsModel(v, analyticsHref()) } });
+  });
+
+  // A person's friction score (VAN-3196), as friction answers it, drawn.
+  app.get('/friction', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const friction = frictionModel(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p));
+    return sendPage(ctx, c, { title: 'friction', place: { kind: 'analytics' }, crumbs: [{ label: 'Friction' }], view: { kind: 'friction', friction } });
   });
 
   // A timesheet (VAN-3095): the week or month timesheet/<period> answers, drawn; ?person= reads another person's, for whoever may.

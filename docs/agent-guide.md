@@ -8981,6 +8981,36 @@ thread or session marks that a turn ran.
   you write says so too when nothing can wake the conversation that
   wrote it.
 
+#### Your friction score
+
+The hub keeps each person's friction score by day, for 90 days
+(VAN-3196): what the hub and its agents cost them in attention. A
+person reads their own, at `/friction` or `vantage_read friction`.
+
+- Cards: the cards on their Inbox at its last build each day, sorted
+  by what each asks. A question takes the `asks` its agent named; a
+  task is a step only they can do; a proposed record or a clash of
+  records is a ruling; a mention a person wrote is a person's ask;
+  the rest is bookkeeping. A question with no `asks` from an agent is
+  unsorted.
+- Questions: questions asked of them per 100 messages they typed, in
+  chat and on items. A turn a hub wake started is not typed. In chat
+  a turn counts once the journal plugin says how many questions the
+  agent asked in it (`asked` on the turn); until then the chat rate
+  reads not counted, never none.
+- Steps asked of them, by the step's kind; items filed each day, by
+  them or their agents, and how many closed that same day; each
+  upkeep finder's made, acted, dismissed, and ignored counts; and
+  how their runs ended: finished, stopped, sent back, restarted.
+- A number turns the wrong way when the days after a release are
+  worse than the three days before it by more than a fifth. The
+  score names the release under that number.
+
+Fewer bookkeeping cards, fewer questions, fewer steps, fewer items
+filed and closed the same day, and fewer stopped runs are better.
+Read `friction` before you change how agents ask, file, or run, and
+again after it ships.
+
 ### Orchestrate
 
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its

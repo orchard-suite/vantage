@@ -3,6 +3,7 @@
  * its frame, and what the app draws it with. A new page is one more member
  * here, one route that sends it, and one view in the app.
  */
+import type { FrictionModel } from './friction-page.ts';
 import type { SearchModel } from './search-model.ts';
 import type { LibraryModel } from './library-model.ts';
 import type { BundleView } from '../bundles/view.ts';
@@ -83,6 +84,7 @@ export type View =
   | ({ readonly kind: 'room' } & RoomView)
   | ({ readonly kind: 'space-empty' } & EmptySpaceView)
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
+  | { readonly kind: 'friction'; readonly friction: FrictionModel }
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
   | { readonly kind: 'item'; readonly item: ItemModel }
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }

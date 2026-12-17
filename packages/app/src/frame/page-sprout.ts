@@ -68,6 +68,7 @@ export const DECLARATIONS: Declarations = {
   'space-empty': page('workspace'),
   journal: page('journal'),
   analytics: page('analytics'),
+  friction: page('friction'),
   query: page('query'),
   request: page('request'),
   approval: page('approval'),

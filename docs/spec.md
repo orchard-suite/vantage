@@ -4523,6 +4523,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `changed` event (`PATCH /api/v1/delegations/<n>`); the editor holds
   ruling at Ask first where the ruling policy keeps agents from ruling.
   Activity lines show who wrote them: a person, an agent, or proof.
+- **Friction.** Each person's friction score (VAN-3196), kept by day in
+  their time zone for 90 days in `person_days`: the cards on their Inbox
+  at its last build each day, by what each asks (a ruling, a choice, a
+  step only they can do, a person's ask, unsorted, or bookkeeping), which
+  the Inbox builder writes; and, from history, which a worker pass keeps
+  every five minutes, the messages they typed (a turn a hub wake started
+  is not typed), the questions asked of them in chat (the `asked` count a
+  journal turn carries) and on items, the steps asked of them by kind,
+  the items they and their agents filed with how many closed that day,
+  and how their runs ended (finished, stopped, sent back, restarted). The
+  hub keeps each release as its first process runs it (`hub_releases`),
+  and a number whose days after a release are worse than the three days
+  before by more than a fifth names it. Each upkeep finder's made, acted,
+  dismissed, and ignored counts come from the finders' own score
+  (VAN-3195). A person reads their own at `friction` and `/friction`; the
+  top of the page holds its six numbers and nothing else (VAN-5067). A
+  number nothing counted reads not counted, never none.
 - **Analytics.** One set of counted facts (`work_facts`), each on its day
   in the estate's time zone with its workspace, scope, person, and agent:
   runs and the items they worked, items shipped with the time from the
