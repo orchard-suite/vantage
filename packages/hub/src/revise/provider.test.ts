@@ -50,6 +50,17 @@ describe('the model provider', () => {
     expect(call.body).toMatchObject({ model: 'gpt-test', instructions: 'sys', input: 'do it', max_output_tokens: 100, tool_choice: { type: 'function', name: 'revise' } });
   });
 
+  test('a Claude model that refuses a forced tool is asked again to pick it itself, and never forced again', async () => {
+    const refused = () => ({ status: 400, json: { error: { message: 'tool_choice: type "tool" and "any" are not supported for this model.' } } });
+    const used = () => ({ json: { content: [{ type: 'tool_use', name: 'revise', input: { operations: [], summary: 'x', addressed: [] } }], usage: { input_tokens: 1, output_tokens: 1 } } });
+    const api = modelApi([refused, used, used]);
+    const ai = providerFromConfig(loadConfig({ ...TEST_ENV, ...AI_ENV }), api.fetch, silentLogger)!;
+    const ask = () => ai.ask({ model: 'claude-unforced', system: 's', prompt: 'p', tool: TOOL, maxTokens: 100 });
+    expect((await ask()).input).toEqual({ operations: [], summary: 'x', addressed: [] });
+    expect(await ask()).toBeTruthy();
+    expect(api.calls.map((c) => (c.body['tool_choice'] as { type: string }).type)).toEqual(['tool', 'auto', 'auto']);
+  });
+
   test('a cut-off answer is an error that still counts its tokens', async () => {
     const api = modelApi([() => ({ json: { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 9, output_tokens: 100 } } })]);
     const ai = providerFromConfig(loadConfig({ ...TEST_ENV, ...AI_ENV }), api.fetch, silentLogger)!;
