@@ -118,6 +118,11 @@ describe('the item query', () => {
     expect(await keys('kind: SW created: @today owner: @me')).toEqual(['AUTH-1']);
     expect(await keys('kind: SW created: yesterday')).toEqual([]);
     expect(parseQuery('space: shop').clauses[0]?.field).toBe('workspace');
+    // The key an item keeps from the tracker it came from: exact, or every key that starts the same.
+    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'ref' }, body: JSON.stringify({ kind: 'SW', ref: 'OPS-12', title: 'Charge the card' }) })).status).toBe(201);
+    expect(await keys('ref: OPS-12')).toEqual(['AUTH-4']);
+    expect(await keys('ref: OPS-1')).toEqual([]);
+    expect(await keys('ref: OPS-*')).toEqual(['AUTH-4']);
   });
 
   test('answers a page with its total and the query that reads the next, and the columns it asks for', async () => {

@@ -32,16 +32,16 @@ export interface QueryAnswer {
   readonly counts?: Readonly<Record<string, number>>;
 }
 
-const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates' };
+const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates', duplicates: 'duplicates' };
 
 /** The columns asked for, by key, for the rows of one page. */
 async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
   const out = new Map<string, Record<string, string>>(keys.map((k) => [k, {}]));
   if (!keys.length || !columns.length) return out;
-  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; scope: string | null; asker: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
+  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; scope: string | null; asker: string | null; ref: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
     `select i.id, i.key, coalesce((select jsonb_agg(jsonb_build_object('rel', l.rel, 'target', l.target)) from item_links l where l.item_id = i.id), '[]'::jsonb) as links,
             i.parent_id as parent, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
-            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.created_at, i.state_since,
+            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, i.created_at, i.state_since,
             (select count(*)::int from items c where c.parent_id = i.id and c.class = 'done') as parts_done, (select count(*)::int from items c where c.parent_id = i.id) as parts
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, [...keys]],
@@ -62,6 +62,7 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
       else if (col === 'proof') c[col] = await proofLine(ctx.dbRead, { id: i.id, links: i.links.map((l) => ({ rel: l.rel as LinkRel, target: l.target })) });
       else if (col === 'scope') c[col] = i.scope ?? 'none';
       else if (col === 'asker') c[col] = i.asker ?? 'nobody';
+      else if (col === 'ref') c[col] = i.ref ?? 'none';
       else if (col === 'created') c[col] = dayOf(i.created_at);
       else if (col === 'moved') c[col] = dayOf(i.state_since);
       else if (col === 'forecast') {
