@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.36.1](https://github.com/orchard-suite/vantage/compare/v7.36.0...v7.36.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** start an item from its page again ([2492852](https://github.com/orchard-suite/vantage/commit/2492852337306e7a3a6548d05cdef5f019fc3da2))
+
 ## [7.36.0](https://github.com/orchard-suite/vantage/compare/v7.35.4...v7.36.0) (2026-12-17)
 
 ### Features
