@@ -71,9 +71,9 @@ export function addedFrame(answer: unknown, add: AddUp, v: PanelView): { readonl
   const numbers = counted ? [ROWS] : sums.map(col);
   const pick = (count: number, totals: Group['totals']): unknown[] => (counted ? [count] : sums.map((s) => totals?.[s] ?? null));
   if (!add.group.length) {
-    // One number: what Orrery added up over every row, shown as it stands.
+    // One number: what Orrery added up over every row; its one value adds up to itself under the view's own total, which names it.
     const { total: _added, x: _x, ...rest } = v;
-    return { frame: { columns: numbers, rows: [{ key: 'all', values: pick(a.kept, a.totals) }], kept: a.kept }, view: { ...rest, y: numbers[0]!.id, ...(counted ? {} : { total: 'sum' as const }) } };
+    return { frame: { columns: numbers, rows: [{ key: 'all', values: pick(a.kept, a.totals) }], kept: a.kept }, view: { ...rest, y: numbers[0]!.id, ...(counted || !v.total ? {} : { total: v.total }) } };
   }
   const rows: Frame['rows'][number][] = [];
   const walk = (groups: readonly Group[], path: readonly (string | null)[]): void => {

@@ -1,8 +1,10 @@
 /**
- * A panel that adds rows up reads Orrery's own totals over every row (VAN-5072).
+ * A panel that adds rows up reads Orrery's own totals over every row, and a
+ * list asks Orrery in the words its query takes (VAN-5072).
  */
 import { expect, test } from 'bun:test';
 import { addedFrame, addUpOf } from './added.ts';
+import { listQuery, type Reader } from './orrery.ts';
 import { shapeFrame } from './shape.ts';
 import type { PanelView } from './spec.ts';
 
@@ -41,4 +43,23 @@ test('a count and a chart of names show what Orrery added up over every row, nev
   const s = addedFrame({ columns: [{ id: 'cost', title: 'Cost' }], rows: [], kept: 418, totals: { cost: 155.41 } }, addUpOf(spend, dated)!, spend);
   expect(shapeFrame(s.frame, s.view, O).stat?.value).toBe(155.41);
   expect(addUpOf({ show: 'bars', x: 'deployed_at', total: 'count' }, dated)).toBeUndefined();
+});
+
+test('a list asks Orrery in its own words: every condition value as text, and every column it sorts or draws by read', async () => {
+  const asked: Record<string, unknown>[] = [];
+  const r: Reader = {
+    setting: { url: 'https://catalog.example.com', token: 'catalog-ask' },
+    page: () => undefined,
+    call: async (_method, path, body) => {
+      if (path.startsWith('/v1/blueprints/')) return { id: 'incident', title: 'Incident', fields: { severity: { type: 'enum' }, status: { type: 'enum' }, started_at: { type: 'datetime' }, hours: { type: 'number' } } };
+      asked.push(body as Record<string, unknown>);
+      return { columns: [], rows: [], kept: 0 };
+    },
+  };
+  await listQuery(r, { blueprints: ['incident'], where: [{ field: 'status', op: 'in', value: ['open', 'acknowledged'] }, { field: 'hours', op: 'gt', value: 0 }], sort: [{ field: 'started_at', desc: true }], fields: ['severity'] }, 6, undefined, { show: 'table', y: 'hours' });
+  expect(asked[0]).toMatchObject({
+    sources: [{ clauses: [{ field: 'status', op: 'in', value: '["open","acknowledged"]' }, { field: 'hours', op: 'gt', value: '0' }] }],
+    columns: ['title', 'severity', 'hours', 'started_at'],
+    view: { sort: [{ column: 'started_at', desc: true }] },
+  });
 });
