@@ -27,7 +27,7 @@ import { clockOf } from '../day.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
-import { conflictAsk, conflictsSettledAlone, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
+import { conflictAsk, conflictsSettledAlone, conflictsWaitingOn, NEWS_DAYS, type WaitingConflict } from '../conflicts/waiting.ts';
 import { isInsight } from '../insights/insight.ts';
 import { loadOf, loadsOf, loadText, type Load } from '../people/load.ts';
 
@@ -46,7 +46,7 @@ export interface Mine {
   /** Orders of theirs whose move is their machine's: a worker there must be opened or woken, and only it can (VAN-5049 point 13). */
   readonly machine: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[] };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[]; /** Cards the hub took off this week by a rule of what may wait on a person: news, never an ask. */ readonly unasked?: readonly Unasked[] };
   /** Items the person moves next only by starting them, or handing them to agents: nobody holds them and none is delegated (ORC-4026). */
   readonly start: MineList;
   /** What the person owns or asked for that someone else moves next, the longest wait first, each with who holds it (ORC-4026 point 6). */
@@ -76,6 +76,33 @@ export interface InsightGroup {
   readonly first: Row;
   /** Every item of the group, by key, the first one first. */
   readonly keys: readonly string[];
+}
+
+/** A card the hub took off the person's Inbox by a standing rule (ask-rules.ts): the item, the rule, and what the hub did and how to go back. */
+export interface Unasked {
+  readonly key: string;
+  readonly title: string;
+  readonly workspace: string;
+  readonly rule: string;
+  readonly note: string;
+  readonly at: string;
+}
+
+/** The cards the hub took off a person's Inbox this week, newest first: their own items, as the item rows show them. */
+export async function unaskedOf(ctx: AppContext, p: Principal, limit: number): Promise<Unasked[]> {
+  const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; rule: string; note: string; at: Date }>(
+    // From the person's items the hub wrote to this week, each read by its own history (VAN-3122).
+    `select i.key, i.title, w.slug as workspace, e.data ->> 'rule' as rule, e.data ->> 'note' as note, e.at
+       from items i join workspaces w on w.id = i.workspace_id
+       cross join lateral (select x.data, x.at, x.position from item_events x where x.item_id = i.id and x.type = 'unasked' and x.at > now() - interval '${NEWS_DAYS} days' order by x.position desc limit 1) e
+      where i.org_id = $1 and i.updated_at > now() - interval '${NEWS_DAYS} days'
+        and ((i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])))
+      order by e.at desc limit ${limit}`,
+    [p.orgId, p.userId, [...p.teamIds]],
+  );
+  // A key the person may no longer see is left out, as every list leaves it out.
+  const seen = new Set((await find(ctx, p, { keys: rows.map((r) => r.key), limit: Math.max(1, rows.length) })).rows.map((r) => r.key));
+  return rows.filter((r) => seen.has(r.key)).map((r) => ({ key: r.key, title: r.title, workspace: r.workspace, rule: r.rule, note: r.note, at: new Date(r.at).toISOString() }));
 }
 
 /** The most rows each list answers; its total says how many more there are. */
@@ -177,10 +204,12 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     if (!turn) continue;
     const mover = turn.mover;
     if (moverIsReader(mover, p)) {
-      const labels = moves.length ? moves : [askOfTurn(item, turn)];
-      (labels[0] === START_IT && !moves.length ? start : asks).push(item.key);
+      // A turn a standing rule made is not the moves the kind draws for the reader (ask-rules.ts): it asks only what the rule says.
+      const own = turn.ruled ? [] : moves;
+      const labels = own.length ? own : [askOfTurn(item, turn)];
+      (labels[0] === START_IT && !own.length ? start : asks).push(item.key);
       why[item.key] = labels;
-      if (approves) approvals.push(item.key);
+      if (approves && !turn.ruled) approvals.push(item.key);
     } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || item.askerId === p.userId)) {
       held.push({ key: item.key, mover, line: turn.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
     }
@@ -234,7 +263,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const waits = { ...(await inOrder(heldPage.map((h) => h.key), WAITS_PAGE)), total: w.held.length, holders: await holdersOf(ctx, p.userId, heldPage) };
   const records = await recordsWaitingOn(ctx, p, limit);
   const conflicts = { ...(await conflictsWaitingOn(ctx, p, limit)), news: await conflictsSettledAlone(ctx, p) };
-  const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights) };
+  const unasked = await unaskedOf(ctx, p, WAIT_SCAN);
+  const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights), ...(unasked.length ? { unasked } : {}) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];

@@ -30,6 +30,7 @@ import { ownerKey } from './owner.ts';
 import type { Owner } from './state.ts';
 import { isOrder, orderMoveOf } from './order.ts';
 import { moverOf, type Mover } from './mover.ts';
+import { bodyNeeded, ruled, type Guess } from './ask-rules.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
@@ -82,6 +83,12 @@ export interface Turn {
   readonly plan?: true;
   /** Who moves next and since when, by the one fold (ORC-4026). */
   readonly mover: Mover;
+  /** Why the hub named the owner when nothing else moves it, before the rules read it. */
+  readonly guess?: Guess;
+  /** The standing rule of what may wait on a person that made this the turn, by id (ask-rules.ts); absent when none refused it. */
+  readonly ruled?: string;
+  /** The turn as it stood before the rule, in its words. */
+  readonly asked?: string;
 }
 
 /**
@@ -141,7 +148,7 @@ async function planTurn(r: TurnReads, t: TurnInput, owner: string): Promise<Whos
   if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
   if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner', who: item.owner }, plan: true };
   if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation`, plan: true };
-  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true };
+  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true, guess: 'plan' };
 }
 
 /**
@@ -171,7 +178,7 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
 function orderTurn(t: TurnInput): Whose_ | undefined {
   const move = orderMoveOf(t.item);
   const owner = t.owner ?? 'its owner';
-  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its goals wait on`, person: { as: 'owner', who: t.item.owner } };
+  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its goals wait on`, person: { as: 'owner', who: t.item.owner }, guess: 'order' };
   if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its goals` };
   if (move === 'run') return { whose: 'agents', text: 'the runs that work its goals' };
   if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof its goals wait on arrives: no person or agent moves it on' };
@@ -225,14 +232,18 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (started && (await r.orphan(item))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
   if (item.class === 'not-started' && item.delegate && !item.heldBack) return { whose: 'agents', text: `the agents it is delegated to, to start it` };
   const theirs = t.owner ? { person: mine } : {};
-  return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or hand it to agents: nobody holds it and it is not delegated` : owner, ...theirs };
+  return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or hand it to agents: nobody holds it and it is not delegated` : owner, ...theirs, guess: 'rest' };
 }
 
 /** The item's next turn and who moves next by the one fold; none for an item done, or parked with no question open. */
 export async function turnOf(ctx: AppContext, t: TurnInput, r: TurnReads = oneByOne(ctx)): Promise<Turn | undefined> {
-  const turn = await whoseTurn(r, t);
-  if (!turn) return undefined;
+  const raw = await whoseTurn(r, t);
+  if (!raw) return undefined;
   const { item } = t;
+  // What may wait on a person is the rules' to say (ask-rules.ts): a turn one refuses is never a person's.
+  const body = bodyNeeded(item, t.def) ? await r.body(item) : undefined;
+  const by = ruled(raw, { item, def: t.def, owner: t.owner ?? 'its owner', ...(body !== undefined ? { body } : {}) });
+  const turn: Whose_ = by.rule ? { ...by.turn, ruled: by.rule.id, asked: raw.text } : raw;
   const claimedAt = t.claim ? ((await r.newest(item, 'claim')) ?? item.updatedAt) : undefined;
   const move = isOrder(t.def) ? orderMoveOf(item) : undefined;
   const order = move ? { move, at: (await r.newest(item, 'move')) ?? item.stateSince } : undefined;

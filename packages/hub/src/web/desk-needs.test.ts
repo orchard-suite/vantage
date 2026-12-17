@@ -66,7 +66,7 @@ describe('a card that asks for what its act needs, so no button can only fail', 
     await s.call('PUT', '/items', { kind: 'SB', title: 'Cache the prices', owner: 'me', body: 'Prices load from one cache.\n\nDone when the cache answers.' });
     await s.call('POST', '/items/ADA-1/move', { to: 'shaping' });
     const st = await s.stage('item:ADA-1');
-    expect(st.acts.map((a) => [a.label, a.body['to']])).toEqual([['Approve', 'ready'], ['Decline', 'declined']]);
+    expect(st.acts.map((a) => [a.label, a.body['to']])).toEqual([['Approve', 'ready']]);
     const approve = st.acts[0]!;
     expect([approve.needs?.inputs.map((i) => i.need), approve.needs?.elsewhere]).toEqual([['criteria', 'label:size'], []]);
     // The list starts from what its body says done is.

@@ -116,6 +116,7 @@ export const VERB: Record<RowForm, string> = {
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',
   due: 'has work coming due',
+  unasked: 'took this off your Inbox',
 };
 
 export const PLACEHOLDER: Record<StageView['form'], string> = {

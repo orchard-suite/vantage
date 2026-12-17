@@ -4002,6 +4002,18 @@ the least friction to the most (VAN-3134, VAN-3135):
   approved. An approval or a review is never a task: when
   your move is refused because it is a person's, name the item in your
   reply as waiting on them, with its link; the Stop hook lets go of it.
+- What may wait on a person is one set of standing rules (VAN-3186,
+  VAN-3188), read by every turn, so no hub keeps a card they refuse. An
+  order never asks its person to hold or stop it. Started work nobody
+  holds goes to its owner's agents and never asks to be carried on; a
+  goal goes on by the work toward it. A plan whose space names no person
+  for it is approved by the agent that starts the work. A follow-up
+  someone else owes waits on them until its due date. A proposal an
+  agent files only to set labels, horizons, order, or links is applied
+  by the hub within minutes; one that moves work into `now` waits on
+  its owner. The hub
+  tells the person once, under Updates on their Inbox, with the way
+  back. Never ask your person for any of these.
 - When the hub started passing the check on proof, it judged every item
   that waited at the check: one whose every line was ticked passed on its
   proof, and one with a line short of evidence went back to `building`
@@ -8273,7 +8285,10 @@ policy, and no person approves one (VAN-3186).
    propose it, never retry it another way. Its body must hold the
    changes in a `proposal` block, or the hub refuses it; a label is a
    `label` change, a horizon its own change (guide#delegations-and-proposals
-   lists every `do`):
+   lists every `do`). A proposal whose every change sets a label, a
+   horizon, an order, or a link waits on nobody: the hub applies it within
+   minutes and keeps a label someone set since. One that moves work into
+   `now` waits on its owner, who alone moves work there:
 
    ````markdown
    One new roadmap item needs a clearer title and one waits in the wrong horizon.

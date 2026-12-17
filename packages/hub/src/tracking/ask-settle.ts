@@ -1,0 +1,167 @@
+/**
+ * The pass that brings every Inbox in line with what may wait on a person
+ * (ask-rules.ts). It reads the turn of every open item nobody works now,
+ * the way the Inbox reads it, and for each card a rule refuses:
+ *
+ * - a rule that settles by a write makes it as the hub: started work goes
+ *   to its owner's agents, and an agent's proposal to file, size, or place
+ *   work is applied and closed;
+ * - the person it waited on is told once, by an `unasked` event on the
+ *   item: why it left their Inbox and how they go back. A card the rule
+ *   took off with no write is told only when it stood before the rule's
+ *   `since`, so work made after a rule was never a card and tells nothing.
+ *
+ * The hub runs it with its migrations, so a release that changes the rules
+ * clears both hubs' piles as it starts, and the worker runs it on a timer,
+ * so work an agent let go and a proposal it filed settle within minutes.
+ * A second run finds nothing to do.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { ASK_RULES, ruleById, proposalDoes, type AskRule } from './ask-rules.ts';
+import { itemTransaction, lockItems } from './feed.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { itemTurn } from './item-turn.ts';
+import { classOf, kindById, stateOf, type KindDef } from './kinds.ts';
+import { parseProposal, resolveProposal, type Resolved } from './proposal.ts';
+import { eventsOf } from './proposal-accept.ts';
+import { bodyOf } from './read.ts';
+import type { ItemState, LabelValue } from './state.ts';
+import { append, HUB, stateById, statesByIds } from './store.ts';
+import { allAtOnce } from './turn-reads.ts';
+
+/** The most items one batch reads the turns of. */
+const BATCH = 400;
+
+/** What one pass did, for each rule: cards it settled by a write, and cards it told of. */
+export type Settled = Record<string, { readonly acted: number; readonly told: number }>;
+
+const named = (def: KindDef, members: Awaited<ReturnType<typeof membersOf>>) => (x: ItemState) => namedBy(def, x, members);
+
+/** Tells the item's person once that a rule took its card off their Inbox, with what the hub did. Answers whether it wrote. */
+async function tell(tx: Db, s: ItemState, def: KindDef, rule: AskRule, ask: string, did?: string): Promise<boolean> {
+  const told = await tx.query<{ n: number }>("select count(*)::int as n from item_events where item_id = $1 and type = 'unasked' and data ->> 'rule' = $2 and data ->> 'since' = $3", [s.id, rule.id, rule.since]);
+  if (!did && (told[0]?.n ?? 0) > 0) return false;
+  const members = await membersOf(tx, s.orgId, def);
+  await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'unasked', rule: rule.id, since: rule.since, ask, note: [did, rule.why, rule.back].filter(Boolean).join(' ') }, actor: HUB, key: undefined, answer: `${s.key}: taken off its person's Inbox (${rule.id})`, named: named(def, members) });
+  return true;
+}
+
+/** Hands started work to its owner's agents, where nothing of it is open under it and it is not theirs already. */
+async function delegate(tx: Db, s: ItemState, def: KindDef): Promise<string | undefined> {
+  if (s.delegate || s.owner?.kind !== 'user' || s.heldBack) return undefined;
+  const parts = await tx.query<{ n: number }>("select count(*)::int as n from item_links l join items c on c.id = l.item_id where l.rel = 'part-of' and l.target = $1 and c.class not in ('done', 'parked')", [s.id]);
+  if ((parts[0]?.n ?? 0) > 0) return undefined;
+  const members = await membersOf(tx, s.orgId, def);
+  await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'delegated', to: { agentId: null, userId: null, by: s.owner.id } }, actor: HUB, key: undefined, answer: `${s.key}: handed to its owner's agents`, named: named(def, members) });
+  return 'The hub handed it to your agents.';
+}
+
+/** What an agent's proposal would apply, read before its transaction: each change that reads against the plan, and what is left out. */
+interface Plan {
+  readonly resolved: readonly Resolved[];
+  readonly left: readonly string[];
+}
+
+/** Reads an agent's proposal as its owner would accept it, leaving out what no longer reads against the plan. */
+async function planOf(ctx: AppContext, s: ItemState): Promise<Plan | undefined> {
+  if (!s.owner || s.owner.kind !== 'user') return undefined;
+  const p = await personPrincipal(ctx.db, s.owner.id);
+  if (!p) return undefined;
+  const body = await bodyOf(ctx, s);
+  if (!proposalDoes(body)) return undefined;
+  const block = parseProposal(body);
+  const left: string[] = [];
+  const resolved: Resolved[] = [];
+  for (const c of block.changes) {
+    // A change that no longer reads against the plan (its item closed or gone) is left out, and the rest go on.
+    const r = await resolveProposal(ctx, p, { ...block, changes: [c] }).catch(() => undefined);
+    if (r?.[0]?.target) resolved.push(r[0]);
+    else left.push(`${c.id}, which no longer reads against the plan`);
+  }
+  return { resolved, left };
+}
+
+/** Applies a proposal's plan as the hub, change by change, and closes it. */
+async function apply(tx: Db, s: ItemState, def: KindDef, plan: Plan): Promise<string | undefined> {
+  const to = def.moves.find((m) => m.from === s.state && stateOf(def, m.to)?.class === 'done')?.to;
+  if (!to) return undefined;
+  const applied: string[] = [];
+  const left = [...plan.left];
+  await lockItems(tx, [s.id, ...plan.resolved.map((r) => r.target!.item.id)]);
+  for (const r of plan.resolved) {
+    const target = await stateById(tx, r.target!.item.id, true);
+    if (!target || target.discarded) {
+      left.push(`${r.change.id}, which no longer reads against the plan`);
+      continue;
+    }
+    const tdef = r.target!.kind.definition;
+    const members = await membersOf(tx, s.orgId, tdef);
+    // A label set since it was proposed stands: the hub fills a value, never overrides one.
+    if (r.change.do === 'label' && (target.labels[r.change.label] ?? null) !== null) {
+      left.push(`${r.change.id}, since ${target.key} has its ${r.change.label} already`);
+      continue;
+    }
+    const labels: Record<string, LabelValue> = { ...target.labels };
+    const events = await eventsOf(tx, r, target, labels, members, s.id);
+    let before = target;
+    for (const e of events) before = await append(tx, { orgId: s.orgId, itemId: e.id, before, data: e.data, actor: HUB, key: undefined, answer: `${target.key}: changed as ${s.key} proposed`, proposal: s.id, named: e.named ?? named(tdef, members) });
+    if (events.length) applied.push(r.change.id);
+  }
+  const now = (await stateById(tx, s.id, true))!;
+  const members = await membersOf(tx, s.orgId, def);
+  const did = `The hub applied ${applied.length ? applied.join(', ') : 'nothing'}${left.length ? `, and left out ${left.join('; ')}` : ''}.`;
+  await append(tx, { orgId: s.orgId, itemId: s.id, before: now, data: { type: 'moved', from: now.state, to, class: classOf(def, to)!, note: did, accepted: applied }, actor: HUB, key: undefined, answer: `${s.key}: applied by the hub`, named: named(def, members) });
+  return did;
+}
+
+/** Settles one card a rule refused, in its own transaction. Answers what it did. */
+async function settleOne(ctx: AppContext, s0: ItemState, ruleId: string, ask: string): Promise<{ acted: boolean; told: boolean }> {
+  const rule = ruleById(ruleId)!;
+  const itemId = s0.id;
+  // The plan reads through the hub's own pool, so it is read before the transaction holds a connection.
+  const plan = rule.settle === 'apply' ? await planOf(ctx, s0) : undefined;
+  return itemTransaction(ctx.db, async (tx) => {
+    const s = await stateById(tx, itemId, true);
+    const def = s ? (await kindById(tx, s.kindId))?.definition : undefined;
+    if (!s || !def || s.discarded || s.class === 'done' || s.class === 'parked') return { acted: false, told: false };
+    const did = rule.settle === 'delegate' ? await delegate(tx, s, def) : rule.settle === 'apply' && plan ? await apply(tx, s, def, plan) : undefined;
+    // A card the rule took off with no write is told once, and only when it stood before the rule.
+    if (!did && s.stateSince >= rule.since) return { acted: false, told: false };
+    const fresh = did ? (await stateById(tx, s.id, true))! : s;
+    return { acted: !!did, told: await tell(tx, fresh, def, rule, ask, did) };
+  });
+}
+
+/** Runs the pass over every open item nobody works now. Answers, for each rule, what it settled and told. */
+export async function settleAsks(ctx: AppContext): Promise<Settled> {
+  const out: Record<string, { acted: number; told: number }> = Object.fromEntries(ASK_RULES.map((r) => [r.id, { acted: 0, told: 0 }]));
+  const rows = await ctx.db.query<{ id: string }>("select id from items where class in ('not-started', 'in-progress') and (claim_until is null or claim_until < now()) order by org_id, id");
+  const kinds = new Map<string, KindDef | undefined>();
+  for (let at = 0; at < rows.length; at += BATCH) {
+    const states = await statesByIds(ctx.db, rows.slice(at, at + BATCH).map((r) => r.id));
+    for (const org of new Set(states.map((s) => s.orgId))) {
+      const here = states.filter((s) => s.orgId === org);
+      const reads = await allAtOnce({ ...ctx, dbRead: ctx.db }, here);
+      for (const s of here) {
+        if (!kinds.has(s.kindId)) kinds.set(s.kindId, (await kindById(ctx.db, s.kindId))?.definition);
+        const def = kinds.get(s.kindId);
+        if (!def) continue;
+        const { turn } = await itemTurn({ ...ctx, dbRead: ctx.db }, s, def, reads);
+        if (!turn?.ruled) continue;
+        const r = await settleOne(ctx, s, turn.ruled, turn.asked ?? turn.text);
+        if (r.acted) out[turn.ruled]!.acted++;
+        if (r.told) out[turn.ruled]!.told++;
+      }
+    }
+  }
+  return out;
+}
+
+/** The pass's answer in one line: each rule that did anything. */
+export const settledText = (s: Settled): string =>
+  Object.entries(s)
+    .filter(([, v]) => v.acted || v.told)
+    .map(([id, v]) => `${id} ${v.acted} settled, ${v.told} told`)
+    .join('; ') || 'nothing';

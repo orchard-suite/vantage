@@ -162,6 +162,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':
       return `removed the link to ${relWords(d.rel)}`;
+    case 'unasked':
+      return `took it off its person's Inbox (${d.rule}): ${line(d.note)}`;
     case 'told':
       return d.quiet ? `carried the order: ${line(d.news)}` : `told the conversation that wrote it: ${line(d.news)}`;
     case 'woke':
