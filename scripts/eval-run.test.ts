@@ -163,7 +163,7 @@ describe('an eval run of main', () => {
     expect(promote(repo, before)).toBeUndefined();
     expect(evaluated()).toBe(held);
     expect(m.filed.length).toBe(1);
-    expect(m.filed[0]).toContain('title: "Eval cases fell on main: decide-asks-who"');
+    expect(m.filed[0]).toContain('title: "Agents keep the last good Vantage plugin until 1 agent test passes again"');
     expect(m.filed[0]).toContain('- `decide-asks-who` scored 0.30 over 3 runs. Its bar is 0.70.');
     expect(m.filed[0]).toContain('- `skills/decide/SKILL.md`');
     // No dash a person would read as a pause: the item is text for people.
@@ -199,13 +199,11 @@ describe('an eval run of main', () => {
     expect(m.filed).toEqual([]);
   });
 
-  test('the item of a held version names many cases shortly', () => {
+  test('the item of a held version has a title the hub takes, and names its cases in its body', () => {
     const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
     const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
-    expect(text).toContain('title: "Eval cases fell on main: a, b, c, and 2 more"');
-    // A title the hub would refuse names fewer cases.
-    expect(heldTitle(['orchestrate-catches-up', 'orchestrate-catches-up-own-work', 'program-finds-the-parent'])).toBe('Eval cases fell on main: orchestrate-catches-up, and 2 more');
-    expect(heldTitle(['an-eval-case-whose-name-alone-runs-past-the-longest-title-the-hub-takes'])).toBe('1 eval case fell on main');
+    expect(text).toContain('title: "Agents keep the last good Vantage plugin until 5 agent tests pass again"');
+    expect(heldTitle(1)).toBe('Agents keep the last good Vantage plugin until 1 agent test passes again');
     expect(text).toContain('found 5 cases below their own recent scores');
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
