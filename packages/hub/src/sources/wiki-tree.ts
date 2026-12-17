@@ -10,7 +10,9 @@
  * arrives. A page a rule makes an item gets no document. A restricted page
  * gets nothing (VAN-2033), and one that was carried before it was
  * restricted has its text taken out. A page gone from Confluence stays as
- * it was.
+ * it was. A page no rule makes an item any more, such as one that pages
+ * came to sit under, gets its document; the item it was stays, for a
+ * person to discard (VAN-3109), and the run says so.
  */
 import { parse, stringify } from 'yaml';
 import type { Wiki, WikiNode } from '@vantage/connectors';
@@ -127,6 +129,8 @@ export interface TreeKept {
   readonly folders: number;
   readonly made: number;
   readonly restricted: number;
+  /** What a person should know: the items of pages that are pages again. */
+  readonly lines: readonly string[];
 }
 
 /** Makes the workspace's folders and documents match the space's tree, and keeps each node's row. */
@@ -145,6 +149,7 @@ export async function keepTree(w: WikiRun, wiki: Wiki): Promise<TreeKept> {
   const folderOf = new Map<string, string>();
   let folders = 0;
   let made = 0;
+  const unruled: string[] = [];
   for (const n of [...tree].sort((a, b) => depthOf(a, byId) - depthOf(b, byId))) {
     const row = rows.get(n.id);
     const parentFolder = atTop(n) ? null : (folderOf.get(n.parent!) ?? null);
@@ -162,6 +167,7 @@ export async function keepTree(w: WikiRun, wiki: Wiki): Promise<TreeKept> {
         folders++;
       }
       if (n.kind === 'page' && !ruleFor(w.rules, n, byId)) {
+        if (row?.item_id) unruled.push(n.id);
         const doc = documentId ? await documentById(db, documentId) : undefined;
         if (!doc) {
           documentId = await savePage(w, undefined, pageYaml(n.title || n.id), pageFiles({ [PAGE_FILE]: waiting(n) }), `kept from Confluence page ${n.id}`);
@@ -186,5 +192,8 @@ export async function keepTree(w: WikiRun, wiki: Wiki): Promise<TreeKept> {
       [ws, n.id, n.kind, n.parent ?? null, n.place ?? null, n.title, n.url, n.restricted === true, documentId, folderId],
     );
   }
-  return { folders, made, restricted: tree.length - open.length };
+  // A page that is a page again lets go of its item, so links to it reach its document.
+  const left = unruled.length ? await db.query<{ key: string; title: string }>('update workspace_mirror_pages p set item_id = null from item_rows i where p.workspace_id = $1 and p.page_id = any($2::text[]) and i.id = p.item_id returning i.key, p.title', [ws, unruled]) : [];
+  const lines = left.map((l) => `${l.title}: no rule makes it an item now, so it is a page again; its item ${l.key} stays until a person discards it`);
+  return { folders, made, restricted: tree.length - open.length, lines };
 }

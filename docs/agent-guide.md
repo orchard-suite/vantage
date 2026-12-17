@@ -10578,15 +10578,26 @@ behind it, members, a sister, cutover, and a copy holds here too.
   type instead of a page, so its values can be searched and counted. A
   rule matches pages by a title pattern (`*` stands for any words), by
   the page or folder they sit under at any depth, or both, and places
-  what the page holds as the import mapping places a ticket. A page's
-  fields are its headings (the text under each) and the cells of its
-  tables of two columns (each row a name and its value), or of a table
-  with one row under its heading row; a date reads as a date and a
-  status as a choice. The first rule that matches wins.
+  what the page holds as the import mapping places a ticket. `under`
+  takes a title pattern too, or an id: `under: "*CAB and Release
+  Management*"` catches every page below any folder whose title holds
+  those words, this year's and next year's alike. Only a leaf page is an
+  item: a page with pages under it is part of the tree and stays a
+  folder, even when its own title matches. A page's fields are its
+  headings (the text under each) and the cells of its tables of two
+  columns (each row a name and its value), or of a table with one row
+  under its heading row. A field's name is its words alone: a heading or
+  bold in the cell is not part of it, and a two-column table's first row
+  of header cells (Field, Details) is its heading row, not a field. A
+  date reads as a date and a status as a choice. The first rule that
+  matches wins. A page an item now that was kept as a page before has
+  its document taken away; links to it point at its item. A page no rule
+  makes an item any more becomes a page again, and the run names the
+  item it was, for a person to discard.
 
   ```yaml
   items:
-    - match: { under: Release approvals }      # or title: "Release approval: *"
+    - match: { under: "*Release approvals*" }  # or title: "Release approval: *"
       state: Approved
       states:
         REL: { APPROVED: done, PENDING: open, REJECTED: dropped }

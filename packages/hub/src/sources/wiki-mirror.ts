@@ -10,6 +10,8 @@
  * Confluence. A page a rule of the mapping matches becomes an item of the
  * mirror's type instead, written as a tracker's ticket is (`mirror.ts`),
  * and related to every item of the organization whose key the page names.
+ * A page kept as a document before a rule matched it becomes its item: the
+ * links to its document point at the item, and the document goes.
  */
 import { masksInPage, type Ticket, type Wiki, type WikiPage } from '@vantage/connectors';
 import { renderDoc } from '@vantage/render';
@@ -17,6 +19,7 @@ import type { AppContext } from '../context.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { ASSET_LIMITS } from '../documents/assets.ts';
 import { pageFiles, readPage } from '../documents/pages.ts';
+import { deleteDocument } from '../documents/delete.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { kindById } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
@@ -258,22 +261,34 @@ async function relateKeys(w: WikiRun, itemId: string, keys: readonly string[]): 
   return events.length;
 }
 
-/** Points every kept page's link to a template page that just became an item at that item, in place of Confluence. */
-async function pointAtItems(w: WikiRun, site: string, made: ReadonlyMap<string, string>): Promise<void> {
+/** Points every kept page's link to a template page that just became an item at that item, in place of Confluence or the document it was kept as. */
+async function pointAtItems(w: WikiRun, site: string, made: ReadonlyMap<string, string>, docs: ReadonlyMap<string, string>): Promise<void> {
   if (!made.size) return;
   const rows = await pageRows(w.ctx.db, w.m.workspace_id);
+  const slugs = new Map((await w.ctx.db.query<{ id: string; slug: string }>('select id, slug from documents where id = any($1::text[])', [[...docs.values()]])).map((d) => [d.id, d.slug]));
+  const bySlug = new Map([...docs].flatMap(([page, doc]) => (slugs.has(doc) && made.has(page) ? [[slugs.get(doc)!, made.get(page)!] as const] : [])));
+  const gone = new Set(docs.values());
   for (const r of rows.values()) {
-    if (r.restricted || !r.document_id || r.version === null) continue;
+    if (r.restricted || !r.document_id || r.version === null || gone.has(r.document_id)) continue;
     const doc = await documentById(w.ctx.db, r.document_id);
     const head = doc ? await headVersion(w.ctx.db, doc) : undefined;
     const was = head ? await readPage(w.ctx, head, PAGE_FILE) : undefined;
     if (!doc || !head || was === undefined) continue;
     const now = was.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (all, words: string, to: string) => {
       const id = to.startsWith(`${site}/wiki/pages/viewpage.action?pageId=`) ? to.slice(to.indexOf('=') + 1) : undefined;
-      const key = id ? made.get(id) : undefined;
+      const key = id ? made.get(id) : to.startsWith('view:') ? bySlug.get(to.slice(5).replace(/>page$/, '')) : undefined;
       return key ? `${words} (${key})` : all;
     });
     if (now !== was) await savePage(w, doc.id, head.yaml, pageFiles({ [PAGE_FILE]: now }), 'links to template pages point at their items');
+  }
+}
+
+/** Takes away the documents of pages that are items now; the item holds what the page holds. */
+async function dropDocuments(w: WikiRun, docs: ReadonlyMap<string, string>): Promise<void> {
+  for (const [page, id] of docs) {
+    const doc = await documentById(w.ctx.db, id);
+    if (doc) await deleteDocument(w.ctx, { orgId: w.m.org_id, userId: w.m.started_by ?? `connector:${w.source.id}`, who: `connector:${w.source.id}`, surface: 'worker' }, doc);
+    await w.ctx.db.query('update workspace_mirror_pages set document_id = null where workspace_id = $1 and page_id = $2', [w.m.workspace_id, page]);
   }
 }
 
@@ -283,6 +298,8 @@ async function writeItems(w: WikiRun, pages: readonly { page: WikiPage; rule: Wi
   const before = await pageRows(w.ctx.db, w.m.workspace_id);
   const t = await targetsOf(w, before);
   const fresh = new Map<string, string>();
+  // The documents of pages kept as pages before a rule matched them, by page.
+  const docs = new Map<string, string>();
   for (const rule of w.rules) {
     const mine = pages.filter((x) => x.rule === rule);
     if (!mine.length) continue;
@@ -295,12 +312,16 @@ async function writeItems(w: WikiRun, pages: readonly { page: WikiPage; rule: Wi
     for (const { id, ref } of made) {
       const page = mine.find((x) => x.page.id === ref)!.page;
       await w.ctx.db.query('update workspace_mirror_pages set item_id = $3, version = $4, masked = $5 where workspace_id = $1 and page_id = $2', [w.m.workspace_id, ref, id, page.version, masksInPage(page)]);
-      if (!before.get(ref)?.item_id) fresh.set(ref, id);
+      const doc = before.get(ref)?.document_id;
+      if (doc) docs.set(ref, doc);
+      if (!before.get(ref)?.item_id || doc) fresh.set(ref, id);
       await relateKeys(w, id, page.keys).catch((err: unknown) => warnings.push(`${page.title}: its keys were not related: ${(err as Error).message}`));
     }
   }
   const keys = new Map((await w.ctx.db.query<{ id: string; key: string }>('select id, key from item_rows where id = any($1::text[])', [[...fresh.values()]])).map((i) => [i.id, i.key]));
-  await pointAtItems(w, site, new Map([...fresh].flatMap(([page, id]) => (keys.has(id) ? [[page, keys.get(id)!] as const] : []))));
+  const made = new Map([...fresh].flatMap(([page, id]) => (keys.has(id) ? [[page, keys.get(id)!] as const] : [])));
+  await pointAtItems(w, site, made, docs);
+  await dropDocuments(w, docs);
   return items;
 }
 
@@ -311,7 +332,8 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
   const m = await liveMirrorBySource(ctx.db, source.id);
   if (!m || m.tracker !== 'confluence') return { ...empty, warnings: [`${source.slug} sent a Confluence space, but it writes no live Confluence mirror; nothing was written`] };
   const w: WikiRun = { ctx, m, source, rules: parseWikiMapping(m.mapping).items };
-  const tree = wiki.tree ? await keepTree(w, wiki) : { folders: 0, made: 0, restricted: 0 };
+  const tree = wiki.tree ? await keepTree(w, wiki) : { folders: 0, made: 0, restricted: 0, lines: [] };
+  warnings.push(...tree.lines);
   const rows = await pageRows(ctx.db, m.workspace_id);
   const nodes = nodesOf(rows);
   const site = wiki.site.replace(/\/$/, '');
@@ -344,7 +366,7 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
       warnings.push(`${page.title}: ${(err as Error).message}`);
     }
   }
-  ctx.log.info('mirror.wiki.written', { workspaceId: m.workspace_id, sourceId: source.id, ...tree, written, items: itemCount, failed: warnings.length });
+  ctx.log.info('mirror.wiki.written', { workspaceId: m.workspace_id, sourceId: source.id, folders: tree.folders, made: tree.made, restricted: tree.restricted, written, items: itemCount, failed: warnings.length });
   return { folders: tree.folders, made: tree.made, written, items: itemCount, restricted: tree.restricted, warnings };
 }
 
