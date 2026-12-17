@@ -41,6 +41,8 @@ export interface PageRow {
   readonly folder_id: string | null;
   readonly item_id: string | null;
   readonly masked: number;
+  /** Why the hub could not save the page's last text, which its connector reads again; null when it owes nothing. */
+  readonly unsaved: string | null;
 }
 
 /** One run of a Confluence mirror's writer. */

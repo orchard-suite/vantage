@@ -24,15 +24,19 @@ import type { Batch } from '@vantage/connectors';
 /** Seconds between checks while earlier pushes are still being written. */
 const WAIT_SECONDS = 20;
 
-/** Queues the finish of a copy whose connector read every ticket, or settles a live mirror's owed full read; `after` is when the push that said so arrived, and `batch` that push. */
-export async function copyRead(ctx: AppContext, orgId: string, sourceId: string, after: Date, batch: Pick<Batch, 'observed' | 'full'>): Promise<void> {
+/**
+ * Settles a mirror's owed full read on a push that read every ticket or page
+ * (`full`), and queues the finish of a copy whose connector read them all
+ * and owes nothing (`complete`); `after` is when the push arrived, and
+ * `batch` that push. A full read is paid by the run that read the last one,
+ * whatever it still owes: what it owes, a file or a page the hub could not
+ * save, is read again on its own, so it never makes every page read again.
+ */
+export async function copyRead(ctx: AppContext, orgId: string, sourceId: string, after: Date, batch: Pick<Batch, 'observed' | 'full' | 'complete'>): Promise<void> {
   const m = await liveMirrorBySource(ctx.db, sourceId);
   if (!m) return;
-  // A mirror that stays live owes a full read only once: the first run that read every ticket pays it.
-  if (!m.once) {
-    if (m.read_all && batch.full) await ctx.db.query('update workspace_mirrors set read_all = false where workspace_id = $1', [m.workspace_id]);
-    return;
-  }
+  if (m.read_all && batch.full) await ctx.db.query('update workspace_mirrors set read_all = false where workspace_id = $1', [m.workspace_id]);
+  if (!m.once || !batch.complete) return;
   await enqueue(ctx.db, { orgId, kind: 'mirror-once', payload: { sourceId, after: after.toISOString(), observed: batch.observed, full: batch.full === true } });
 }
 

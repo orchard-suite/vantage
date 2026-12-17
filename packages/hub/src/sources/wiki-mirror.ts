@@ -141,8 +141,7 @@ function keptFiles(page: WikiPage, held: readonly Held[], budget: number): Kept 
 }
 
 /** A page's text and the files its version keeps, all within a version's limit: the text counts too, so a file it has no room for stays a link. */
-async function pageVersion(w: WikiRun, page: WikiPage, site: string, t: Targets): Promise<{ kept: Kept; text: string }> {
-  const held = await heldFiles(w, page);
+function fitted(page: WikiPage, held: readonly Held[], site: string, t: Targets): { kept: Kept; text: string } {
   const bytes = (k: Kept, text: string): number => Object.values(k.files).reduce((n, f) => n + f.byteLength, new TextEncoder().encode(text).byteLength);
   let budget = ASSET_LIMITS.versionBytes;
   let kept = keptFiles(page, held, budget);
@@ -153,6 +152,25 @@ async function pageVersion(w: WikiRun, page: WikiPage, site: string, t: Targets)
     text = pageText(page, site, t, kept);
   }
   return { kept, text };
+}
+
+/**
+ * The page's version, with every picture it keeps drawn by its text: a kept
+ * picture the finished page does not draw (its Files list swallowed by what
+ * Confluence wrote above it) would refuse the save, so it stays a link to
+ * Confluence instead, and `unshown` names it.
+ */
+async function pageVersion(w: WikiRun, page: WikiPage, site: string, t: Targets): Promise<{ kept: Kept; text: string; unshown: string[] }> {
+  let held = await heldFiles(w, page);
+  const unshown: string[] = [];
+  for (;;) {
+    const v = fitted(page, held, site, t);
+    const drawn = new Set(renderDoc('page', v.text).files);
+    const lost = held.filter((h) => h.path.startsWith('assets/') && h.path in v.kept.files && !drawn.has(h.path));
+    if (!lost.length) return { ...v, unshown };
+    unshown.push(...lost.map((h) => h.name));
+    held = held.filter((h) => !lost.includes(h));
+  }
 }
 
 /** A file's name as a link's words: its brackets would end the words early, and a backslash would hide the bracket that ends them. */
@@ -325,6 +343,35 @@ async function writeItems(w: WikiRun, pages: readonly { page: WikiPage; rule: Wi
   return items;
 }
 
+/** The most owed pages a run is asked to read again; more wait for the runs after. */
+const OWED_AT_ONCE = 200;
+
+/**
+ * Keeps which pages the hub owes: a page this batch carried that it could
+ * not save is owed, with why, and one it saved owes nothing; a page gone
+ * from the tree owes nothing either. Its connector reads every owed page
+ * again first on each run until it saves (`unsavedPages`), so one page
+ * never holds back the rest, and each run's warnings name it.
+ */
+async function keepOwed(w: WikiRun, carried: readonly WikiPage[], failed: ReadonlyMap<string, string>, tree: readonly string[] | undefined): Promise<string[]> {
+  const db = w.ctx.db;
+  const ws = w.m.workspace_id;
+  const saved = carried.filter((p) => !failed.has(p.id)).map((p) => p.id);
+  if (saved.length) await db.query('update workspace_mirror_pages set unsaved = null where workspace_id = $1 and page_id = any($2::text[]) and unsaved is not null', [ws, saved]);
+  for (const [id, why] of failed) await db.query('update workspace_mirror_pages set unsaved = $3 where workspace_id = $1 and page_id = $2', [ws, id, why.slice(0, 500)]);
+  if (tree) await db.query('update workspace_mirror_pages set unsaved = null where workspace_id = $1 and unsaved is not null and not (page_id = any($2::text[]))', [ws, [...tree]]);
+  return carried.filter((p) => failed.has(p.id)).map((p) => `${p.title}: not saved, and read again each run until it saves: ${failed.get(p.id)}`);
+}
+
+/** The pages a Confluence mirror's source owes the hub, for its next run to read again. */
+export async function unsavedPages(db: AppContext['db'], sourceId: string): Promise<string[]> {
+  const rows = await db.query<{ page_id: string }>(
+    `select p.page_id from workspace_mirror_pages p join workspace_mirrors m on m.workspace_id = p.workspace_id where m.source_id = $1 and m.live and m.tracker = 'confluence' and p.unsaved is not null and not p.restricted order by p.page_id limit ${OWED_AT_ONCE}`,
+    [sourceId],
+  );
+  return rows.map((r) => r.page_id);
+}
+
 /** Writes one batch of a Confluence mirror into its workspace. */
 export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki, observed?: string): Promise<WikiResult> {
   const warnings: string[] = [];
@@ -352,21 +399,29 @@ export async function mirrorWiki(ctx: AppContext, source: SourceRow, wiki: Wiki,
   }
   // Items first, so a page that links to a template page links to its item.
   const itemCount = items.length ? await writeItems(w, items, site, observed, warnings) : 0;
+  const failed = new Map<string, string>();
+  if (items.length) {
+    const after = await pageRows(ctx.db, m.workspace_id);
+    for (const { page } of items) if (after.get(page.id)?.version !== page.version) failed.set(page.id, 'its item was not written');
+  }
   const t = docs.length ? await targetsOf(w, await pageRows(ctx.db, m.workspace_id)) : { docs: new Map(), items: new Map() };
   let written = 0;
   for (const page of docs) {
     const row = rows.get(page.id)!;
     try {
-      const { kept, text } = await pageVersion(w, page, site, t);
+      const { kept, text, unshown } = await pageVersion(w, page, site, t);
+      if (unshown.length) warnings.push(`${page.title}: ${unshown.length} pictures its text cannot show stay links to Confluence: ${unshown.slice(0, 10).join(', ')}${unshown.length > 10 ? ` and ${unshown.length - 10} more` : ''}`);
       if (kept.left.length) warnings.push(`${page.title}: ${kept.left.length} files pass a version's limit of ${ASSET_LIMITS.versionBytes} bytes and stay links to Confluence: ${kept.left.slice(0, 10).join(', ')}${kept.left.length > 10 ? ` and ${kept.left.length - 10} more` : ''}`);
       const id = await savePage(w, row.document_id ?? undefined, pageYaml(page.title, kept.artifacts), { ...kept.files, ...pageFiles({ [PAGE_FILE]: text }) }, `kept from Confluence version ${page.version}`);
       await ctx.db.query('update workspace_mirror_pages set document_id = $3, version = $4, masked = $5 where workspace_id = $1 and page_id = $2', [m.workspace_id, page.id, id, page.version, masksInPage(page)]);
       written++;
     } catch (err) {
-      warnings.push(`${page.title}: ${(err as Error).message}`);
+      failed.set(page.id, (err as Error).message);
     }
   }
-  ctx.log.info('mirror.wiki.written', { workspaceId: m.workspace_id, sourceId: source.id, folders: tree.folders, made: tree.made, restricted: tree.restricted, written, items: itemCount, failed: warnings.length });
+  const owed = await keepOwed(w, [...items.map((x) => x.page), ...docs], failed, wiki.tree?.map((n) => n.id));
+  warnings.push(...owed);
+  ctx.log.info('mirror.wiki.written', { workspaceId: m.workspace_id, sourceId: source.id, folders: tree.folders, made: tree.made, restricted: tree.restricted, written, items: itemCount, failed: failed.size, owed: owed.length, warned: warnings.length });
   return { folders: tree.folders, made: tree.made, written, items: itemCount, restricted: tree.restricted, warnings };
 }
 

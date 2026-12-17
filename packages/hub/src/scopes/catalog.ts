@@ -20,6 +20,7 @@ import { namedTickets } from '../tracking/tickets.ts';
 import { deliveryFor } from '../tracking/deployments.ts';
 import { checksFor } from '../tracking/commit-check.ts';
 import { owesFullRead } from '../sources/mirror-once.ts';
+import { unsavedPages } from '../sources/wiki-mirror.ts';
 import { heardRead } from '../sources/mirror-heard.ts';
 import { mirrorFields } from '../sources/mirror.ts';
 import { addressesIn } from '../auth/people.ts';
@@ -127,6 +128,7 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * find the branches and deployments that carry its commits, where the
  * organization's kinds name them as evidence (VAN-3059), and to read
  * every ticket again when it writes a copy that owes a full read (VAN-3078),
+ * to read again each page of a wiki its mirror could not save,
  * to read every tracker field its mirror's mapping names, and to read the
  * tickets its tracker's events named, alone or with the net (mirror-heard.ts),
  * and to call the named checks due on the items that wait on them (VAN-3063).
@@ -138,12 +140,13 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const checks = connector?.checkCommits ? await checksFor(ctx.db, source.id) : { commits: [], verify: [] };
   const commits = checks.commits;
   const all = connector?.readAll ? await owesFullRead(ctx.db, source.id) : false;
+  const again = connector?.readAgain ? await unsavedPages(ctx.db, source.id) : [];
   const named = connector?.readFields ? await mirrorFields(ctx.db, source.id) : [];
   const heard = connector?.readKeys ? await heardRead(ctx.db, source.id) : undefined;
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
   const calls = connector?.withChecks ? await dueChecks(ctx.db, source) : [];
-  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !named.length && !heard && !calls.length)) return source.config;
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !again.length && !named.length && !heard && !calls.length)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
@@ -152,7 +155,8 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const fielded = named.length && connector.readFields ? connector.readFields(delivered, named) : delivered;
   const keyed = heard && connector.readKeys ? connector.readKeys(fielded, heard.keys, heard.net) : fielded;
   const called = calls.length && connector.withChecks ? connector.withChecks(keyed, calls) : keyed;
-  return all && connector.readAll ? connector.readAll(called) : called;
+  const owed = again.length && connector.readAgain ? connector.readAgain(called, again) : called;
+  return all && connector.readAll ? connector.readAll(owed) : owed;
 }
 
 /** The connector a catalog setting names, when it is there. */

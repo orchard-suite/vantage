@@ -6,7 +6,8 @@ import { checkPush } from '../render/push-task.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { readPage } from '../documents/pages.ts';
 import { sourceById } from './repo.ts';
-import { mirrorWiki, wikiFacts } from './wiki-mirror.ts';
+import { mirrorWiki, unsavedPages, wikiFacts } from './wiki-mirror.ts';
+import { copyRead } from './mirror-once.ts';
 
 const REL = `title: Rel
 kind:
@@ -295,5 +296,42 @@ describe('a pattern under a rule catches every folder that shares a phrase (VAN-
     expect(await push(s, grown)).toEqual([`Beacon 2.4: no rule makes it an item now, so it is a page again; its item ${got[0]!.key} stays until a person discards it`]);
     expect((await docs(s)).map((d) => d.name)).toContain('Beacon 2.4');
     expect(await items()).toHaveLength(3);
+  });
+});
+
+describe('a page the mirror cannot save never holds the space (VAN-3202)', () => {
+  test('pictures a page never shows, under text that swallows its Files list, stay links and the page saves', async () => {
+    const s = await payments();
+    const w = (await s.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.made.workspaceId]))[0]!;
+    await s.ctx.blob.put(connectorFileKey(w.org_id, 'cm1', sha('c')), PNG, 'image/png');
+    const pic = (id: string, name: string) => ({ id, name, url: `${SITE}/wiki/download/${id}`, size: PNG.byteLength, contentType: 'image/png', sha256: sha('c') });
+    const tree: NonNullable<Wiki['tree']> = [node('5001', 'Ops'), node('5002', 'Deploy notes', { parent: '5001' })];
+    // Two screenshots its text never shows, under a code block whose text held a fence, as a reader once wrote it: the last fence never closes.
+    const notes = page('5002', 'Deploy notes', 'Run it:\n\n```\nmake ship\n```\nthen\n```', { attachments: [pic('att21659706', 'image-20220607-182747.png'), pic('att21659712', 'image-20220607-184332.png')] });
+    const warnings = await push(s, { system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '5001' }, tree, pages: [page('5001', 'Ops', 'The ops pages.'), notes] });
+    expect(warnings).toEqual(['Deploy notes: 2 pictures its text cannot show stay links to Confluence: image-20220607-182747.png, image-20220607-184332.png']);
+    const doc = (await docs(s)).find((d) => d.name === 'Deploy notes')!;
+    expect(await text(s, doc.id)).toContain(`${SITE}/wiki/download/att21659706`);
+    expect((await headVersion(s.ctx.db, (await documentById(s.ctx.db, doc.id))!))!.attachments.map((a) => a.path)).toEqual(['pages/page.md']);
+    expect(await unsavedPages(s.ctx.db, 'cm1')).toEqual([]);
+  });
+
+  test('a page that fails to save is owed and named on every run until it saves, and a full read is paid by the run that read the last page', async () => {
+    const s = await payments();
+    const tree: NonNullable<Wiki['tree']> = [node('6001', 'Ops'), node('6002', 'Broken', { parent: '6001' })];
+    const wiki = (body: string): Wiki => ({ system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '6001' }, tree, pages: [page('6001', 'Ops', 'The ops pages.'), page('6002', 'Broken', body)] });
+    const first = await push(s, wiki('See [the board](view:no-such-view).'));
+    expect(first).toHaveLength(1);
+    expect(first[0]).toStartWith('Broken: not saved, and read again each run until it saves: ');
+    expect(await unsavedPages(s.ctx.db, 'cm1')).toEqual(['6002']);
+    // Read again and still failing, it is named again; the page beside it saved and owes nothing.
+    expect(await push(s, wiki('See [the board](view:no-such-view).'))).toEqual(first);
+    // The run that read the last page pays the full read, though a page is owed.
+    await s.ctx.db.query("update workspace_mirrors set read_all = true where source_id = 'cm1'");
+    await copyRead(s.ctx, 'default', 'cm1', new Date(), { observed: '2027-01-02T00:00:00.000Z', full: true });
+    expect((await s.ctx.db.query<{ read_all: boolean }>("select read_all from workspace_mirrors where source_id = 'cm1'"))[0]!.read_all).toBe(false);
+    // Read again, it saves, and nothing is owed.
+    expect(await push(s, wiki('Fixed.'))).toEqual([]);
+    expect(await unsavedPages(s.ctx.db, 'cm1')).toEqual([]);
   });
 });
