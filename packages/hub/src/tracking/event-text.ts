@@ -160,6 +160,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `explained its card: ${plainText(line(d.text))}`;
     case 'checked':
       return `${d.pass ? 'passed' : 'failed'} check ${d.check}${d.error ? `: ${line(d.error)}` : d.read !== undefined ? `, reading ${line(d.read)}` : ''}`;
+    case 'switched':
+      return `heard that switch ${d.name} is ${d.on ? 'on' : 'off'} for ${d.tier}`;
     case 'waited':
       return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':

@@ -16,6 +16,7 @@ import { reworkSource } from '../tracking/worked.ts';
 import { measureFromSource } from '../tracking/measure.ts';
 import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/deployments.ts';
 import { orgTiers, unmapped } from '../tracking/tiers.ts';
+import { keepSwitches } from '../tracking/switches.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory, readHistory } from './history.ts';
@@ -106,6 +107,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const checked = await keepChecks(ctx, source, input.batch.checks);
     warnings.push(...checked.warnings);
     log.info('ingest.checks.kept', { answers: input.batch.checks.length, kept: checked.kept, moved: checked.moved.length });
+  }
+  if (input.batch.switches?.length) {
+    // A switch store's switches are evidence on the items they name (VAN-3171): each change kept as an event, and each item worked out again.
+    const switched = await keepSwitches(ctx, source, input.batch.switches);
+    warnings.push(...switched.warnings);
+    log.info('ingest.switches.kept', { switches: input.batch.switches.length, kept: switched.kept, moved: switched.moved.length });
   }
   if (input.batch.time) {
     // A time system's whole periods replace what the source held for them (VAN-3097).

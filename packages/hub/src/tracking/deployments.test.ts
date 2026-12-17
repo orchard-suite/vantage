@@ -55,6 +55,7 @@ describe('deployments as delivery evidence', () => {
       ],
       // Every code a key may carry: the space's own, and the name an older kind file gave its kind (VAN-3144).
       kinds: ['AUTH', 'SHOP'],
+      tests: [],
     });
   });
 

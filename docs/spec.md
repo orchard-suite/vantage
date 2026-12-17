@@ -428,7 +428,7 @@ batch's `time` (VAN-3097). NetSuite is the first, through SuiteQL.
 
 ```ts
 export interface Connector {
-  readonly id: string;                       // orrery, azure-resource-graph, kubectl, cloudflare, http
+  readonly id: string;                       // orrery, azure-resource-graph, azure-app-configuration, kubectl, cloudflare, http
   readonly configSchema: ZodType;            // validated per instance; secrets referenced, not inlined
   keepFields?(config, fields): config;       // the config that also keeps these fields of these kinds
   discover(ctx: ConnectorContext): AsyncIterable<Batch>;   // pull; push connectors are the HTTP endpoint
@@ -1822,8 +1822,10 @@ export interface IndexTarget {
     A tier a kind's path names cannot be dropped, and a kind is refused
     when its path names a tier the organization does not hold. Each
     catalog binding maps the environment names it reads to tiers once
-    (`deployments.tiers` on an `orrery` connector); a name that is a tier
-    needs no entry, and a name that reaches no tier is listed on the run.
+    (`deployments.tiers` on an `orrery` connector), and each switch store
+    binding its labels (`tiers` on an `azure-app-configuration`
+    connector); a name that is a tier needs no entry, and a name that
+    reaches no tier is listed on the run.
     An apply the catalog records as a deployment reads as one, and who
     approved its run in the catalog meets a gate whose role they hold.
     What only the deployment sets is listed under them, read only.
@@ -5841,7 +5843,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub links it to each item of a known kind as proof, once (VAN-3026,
   VAN-3059); a closing word reports the item done. Work its commits
   show live in production, with every Done when line met, is done from
-  wherever it stands, and the move names the steps it skipped (VAN-3184). A person or agent may name a commit as proof by hand,
+  wherever it stands, and the move names the steps it skipped (VAN-3184).
+  Where a kind names a pipeline's tests as evidence and the forge keeps
+  test runs (Azure DevOps), the run reads the project's test runs by when
+  they changed, joins each to its build, and links the first version per
+  pipeline whose runs all passed and that carries the commit as
+  `tested:<host/owner/name>@<pipeline>@<at>@<sha>` (VAN-3171). A person or agent may name a commit as proof by hand,
   `commit:<host/owner/name>@<sha>` with no time; the hub holds no forge
   credential, so it hands the commit to the git connector that reads the
   repository, whose next run checks the commit exists and is on its

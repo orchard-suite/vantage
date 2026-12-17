@@ -1,8 +1,8 @@
 /**
  * What a delivery path reads as proof (VAN-3059): the kinds of evidence a
- * stage names, the tiers a deployment goes to (VAN-3171), and the named
- * checks a kind declares, each a call to an estate's own service whose
- * answer passes or fails it (VAN-3063).
+ * stage names, the tiers a deployment or a feature switch goes to
+ * (VAN-3171), and the named checks a kind declares, each a call to an
+ * estate's own service whose answer passes or fails it (VAN-3063).
  */
 import { z } from 'zod';
 
@@ -32,11 +32,12 @@ export const KindChecksSchema = z.record(CheckNameSchema, KindCheckSchema);
 /**
  * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
  * key on an evidence entry, whose value says which one of its kind: a branch
- * or a tag by glob, a deployment by tier, a check by its name. The hub reads each kind
- * through its own reader, so a new kind is one more name here and one more
- * reader in the hub.
+ * or a tag by glob, a deployment by tier, a check by its name, a pipeline's
+ * passed tests by the pipeline's glob, and a feature switch by the tier it
+ * is on for (VAN-3171). The hub reads each kind through its own reader, so
+ * a new kind is one more name here and one more reader in the hub.
  */
-export const EVIDENCE_KINDS = ['branch', 'release', 'deployment', 'check'] as const;
+export const EVIDENCE_KINDS = ['branch', 'release', 'deployment', 'check', 'test', 'switch'] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
 /**
@@ -54,6 +55,8 @@ export const EvidenceEntrySchema = z
     release: z.string().min(1).max(200).optional().describe('A release tag that carries every commit, by glob: v*'),
     deployment: TierSchema.optional().describe("The tier a deployment that carries every commit went to, one the organization holds: production, test. Each catalog binding maps its environments' names to tiers"),
     check: CheckNameSchema.optional().describe('A check the kind declares, by name (VAN-3063): its newest answer on the item passed'),
+    test: z.string().min(1).max(200).optional().describe("A pipeline whose test runs all passed on a version that carries every commit, by the pipeline's name as a glob: *, shop-ci (VAN-3171). The forge that ran it keeps the runs"),
+    switch: TierSchema.optional().describe('The tier a feature switch that names the item is on for, one the organization holds: production (VAN-3171). The switch store keeps it, and the switch names the item in its work tag'),
     undeployed: z.literal(true).optional().describe('Applies only to a repository the catalog shows no deployment for, such as a library that ships on its tag'),
   })
   .strict()

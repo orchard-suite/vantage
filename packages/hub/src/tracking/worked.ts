@@ -36,14 +36,14 @@ import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { GRADES, weakest, type Grade } from './grade.ts';
-import { commitPrefix, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
+import { commitPrefix, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CarrierKind, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import { partsLines } from './parts-lines.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
-import type { CheckResult, EvidenceContext } from './evidence.ts';
+import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
 import { sendBack } from './failure.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketState } from './tickets.ts';
@@ -97,10 +97,14 @@ export interface Proof {
   readonly branches: readonly CarriedProof[];
   /** The deployments that carried those commits, the first per environment and commit (VAN-3059). */
   readonly deployments: readonly CarriedProof[];
+  /** The passed tests that carried those commits, the first per pipeline and commit (VAN-3171). */
+  readonly tests: readonly CarriedProof[];
   /** The pipelines that passed release-damnit verify for a commit named as a pipeline (VAN-3070); each is done proof. */
   readonly verified: readonly VerifiedProof[];
   /** Each named check's newest answer on the item (VAN-3063). */
   readonly checks: readonly CheckResult[];
+  /** Each feature switch's newest state per tier on the item (VAN-3171). */
+  readonly switches: readonly SwitchState[];
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
@@ -137,13 +141,24 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
   }
   const commits = named.flatMap((l) => parseCommitTarget(l.target) ?? []).sort((a, b) => a.at.localeCompare(b.at));
   const releases = named.flatMap((l) => parseReleaseTarget(l.target) ?? []).map((r) => ({ ...r, at: iso(r.at) })).sort((a, b) => a.at.localeCompare(b.at));
-  const carried = (kind: 'branch' | 'deployed'): CarriedProof[] => named.flatMap((l) => parseCarrierTarget(kind, l.target) ?? []).map((c) => ({ ...c, at: iso(c.at) })).sort((a, b) => a.at.localeCompare(b.at));
+  const carried = (kind: CarrierKind): CarriedProof[] => named.flatMap((l) => parseCarrierTarget(kind, l.target) ?? []).map((c) => ({ ...c, at: iso(c.at) })).sort((a, b) => a.at.localeCompare(b.at));
   const branches = carried('branch');
   const deployments = carried('deployed');
+  const tests = carried('tested');
   const verified = named.flatMap((l) => parseVerifiedTarget(l.target) ?? []).map((v) => ({ ...v, at: iso(v.at) })).sort((a, b) => a.at.localeCompare(b.at));
   const checks = await checkResults(db, item.id);
-  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...verified.map((v) => v.at), ...checks.map((c) => c.at)].sort();
-  return { items, boxes, commits, releases, branches, deployments, verified, checks, at: times[times.length - 1] ?? null };
+  const switches = await switchStates(db, item.id);
+  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...tests.map((t) => t.at), ...verified.map((v) => v.at), ...checks.map((c) => c.at), ...switches.map((s) => s.at)].sort();
+  return { items, boxes, commits, releases, branches, deployments, tests, verified, checks, switches, at: times[times.length - 1] ?? null };
+}
+
+/** Each feature switch's newest state per tier on an item, from the events that keep its changes (VAN-3171). */
+export async function switchStates(db: Db, itemId: string): Promise<SwitchState[]> {
+  const rows = await db.query<{ name: string; tier: string; on: boolean; at: Date }>(
+    "select distinct on (data ->> 'switch') data ->> 'name' as name, data ->> 'tier' as tier, (data ->> 'on')::boolean as on, at from item_events where item_id = $1 and type = 'switched' order by data ->> 'switch', position desc",
+    [itemId],
+  );
+  return rows.map((r) => ({ name: r.name, tier: r.tier, on: r.on, at: iso(r.at) }));
 }
 
 /** Each named check's newest answer on an item, from the events that keep them (VAN-3063). */

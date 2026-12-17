@@ -53,28 +53,30 @@ export async function reworkFailed(ctx: AppContext, orgId: string, repositories:
   return moved;
 }
 
-/** The branch globs and tiers the organization's kinds name as evidence. */
-export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: string[]; environments: string[] }> {
+/** The branch globs, tiers, and pipeline globs the organization's kinds name as evidence. */
+export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: string[]; environments: string[]; tests: string[] }> {
   const kinds = await db.query<{ definition: KindDef }>('select definition from item_kinds where org_id = $1', [orgId]);
   const branches = new Set<string>();
   const environments = new Set<string>();
+  const tests = new Set<string>();
   for (const k of kinds) {
     for (const s of k.definition.states) {
       for (const e of s.evidence ?? []) {
         if (e.branch !== undefined) branches.add(e.branch);
         if (e.deployment !== undefined) environments.add(e.deployment.toLowerCase());
+        if (e.test !== undefined) tests.add(e.test);
       }
     }
   }
-  return { branches: [...branches].sort(), environments: [...environments].sort() };
+  return { branches: [...branches].sort(), environments: [...environments].sort(), tests: [...tests].sort() };
 }
 
-/** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those tiers, each as its tier. */
+/** What a code reader is served: the evidence the kinds name, the deployments of the repositories it reads to those tiers, each as its tier, and the pipelines whose tests the forge reads. */
 export async function deliveryFor(db: Db, source: SourceRow, reads: (repository: string) => boolean): Promise<Delivery | undefined> {
   const named = await namedEvidence(db, source.org_id);
   // Every code a key carries or carried (VAN-3144), so a code reader spends nothing on a key that names no item (a record's citation, SHA-256), and a commit that names a key an item gave up still finds it.
   const kinds = (await db.query<{ code: string }>('select code from key_codes where org_id = $1 order by code', [source.org_id])).map((r) => r.code);
-  if (!kinds.length && !named.branches.length && !named.environments.length) return undefined;
+  if (!kinds.length && !named.branches.length && !named.environments.length && !named.tests.length) return undefined;
   const rows = named.environments.length
     ? await db.query<{ repository: string; environment: string; sha: string; at: Date }>(
         "select repository, tier as environment, sha, at from (select repository, coalesce(tier, environment) as tier, sha, at, row_number() over (partition by repository, coalesce(tier, environment) order by at desc) as n from deployments where org_id = $1 and coalesce(tier, environment) = any($2::text[]) and status = 'succeeded') d where n <= $3 order by repository, tier, at",
@@ -82,7 +84,7 @@ export async function deliveryFor(db: Db, source: SourceRow, reads: (repository:
       )
     : [];
   const deployments = rows.filter((r) => reads(r.repository)).map((r) => ({ repository: r.repository, environment: r.environment, sha: r.sha, at: new Date(r.at).toISOString() }));
-  return { branches: named.branches, environments: named.environments, deployments, kinds: kinds.slice(0, 500) };
+  return { branches: named.branches, environments: named.environments, deployments, tests: named.tests.slice(0, 50), kinds: kinds.slice(0, 500) };
 }
 
 /** Queues a run of each code reader that reads a repository with a deployment new to the hub, so its evidence is read now. */

@@ -105,7 +105,7 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
         }
         const v = a.pipeline ? k.verify : undefined;
         const verified = v?.state === 'verified' && v.pipeline && v.at ? { pipeline: v.pipeline, at: v.at } : undefined;
-        proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full!, at: k.at!, release: k.release, branches: k.branches, deployed: k.deployed, verified }]);
+        proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full!, at: k.at!, release: k.release, branches: k.branches, deployed: k.deployed, tested: k.tested, verified }]);
         if (a.pipeline && v?.state === 'refused') notes.push({ itemId: a.item_id, text: `The pipeline of commit ${short}${await asker(a.asked_by)} is not linked as proof: ${v.refused ?? 'the connector did not say why'}.` });
       }
     }
