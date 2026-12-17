@@ -108,7 +108,7 @@ export interface DeskInput {
   readonly tasks?: ReadonlySet<string>;
   /** Keys among them of orders whose every step for the reader is a row of its own here: the steps stand for the order, which asks nothing itself, held or stopped. */
   readonly stepped?: ReadonlySet<string>;
-  /** Keys among the reader's stopped items that an open order carries as a goal: the order starts each again or asks on itself, so the goal is no card of its own. */
+  /** Keys among the reader's stopped items that an open order carries as one of its items: the order starts each again or asks on itself, so the item is no card of its own. */
   readonly carried?: ReadonlySet<string>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];

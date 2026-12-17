@@ -1,5 +1,5 @@
 /**
- * A roadmap as the flow of what waits on what: a lane per outcome, and
+ * A roadmap as the flow of what waits on what: a lane per initiative, and
  * every item in a column after each item it waits on, so the chain of
  * waits reads left to right, across lanes too. No date places anything:
  * work with no forecast stands where its waits put it. The item that
@@ -17,7 +17,7 @@ const R = RULES.roadmap;
 const F = R.flow;
 const T = R.text;
 
-/** One lane of the flow: an outcome and the work under it, or the work under no outcome. */
+/** One lane of the flow: an initiative and the work under it, or the work under no initiative. */
 export interface FlowLane {
   readonly item?: RoadmapItem;
   readonly name: string;

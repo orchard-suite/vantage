@@ -8,7 +8,7 @@
  * A mover is one of four, with the time it took the thing:
  *
  * - run: an agent run works it now, by its claim or as a runtime reported.
- * - machine: a person's machine runs it, for an order that runs its goals there.
+ * - machine: a person's machine runs it, for an order that runs its items there.
  * - person: a person moves next: to answer, approve, check, start, or do it.
  * - queue: a queue moves it on: the agents acting for its owner, a team,
  *   or the hub itself (proof, a job, a wait on another thing or a day).

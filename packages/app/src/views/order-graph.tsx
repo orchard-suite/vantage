@@ -1,6 +1,6 @@
 /**
- * The graph that heads an order's page: how many agents worked its goals
- * over time, from when it was written to now, with a mark where each goal
+ * The graph that heads an order's page: how many agents worked its items
+ * over time, from when it was written to now, with a mark where each item
  * reached the state it stands in, and the quiet stretch since the last run
  * named for what it waits on. An open order's line runs on past now,
  * dashed. Drawn from the page model's spans alone (order-activity.ts).
@@ -75,7 +75,7 @@ export function OrderGraph({ p, waiting }: { readonly p: OrderPage; readonly wai
   for (let t = new Date(t0).setHours(24, 0, 0, 0); t < t1; t += 24 * HOUR) days.push({ x: x(t), text: dayWord.format(t) });
   return (
     <div className="oc-graph" ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Agents at work on its goals, from ${startWord.format(t0)} to now`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Agents at work on its items, from ${startWord.format(t0)} to now`}>
         <defs>
           <linearGradient id="oc-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" className="oc-fill-top" />
@@ -105,7 +105,7 @@ export function OrderGraph({ p, waiting }: { readonly p: OrderPage; readonly wai
           return (
             <g key={`${m.n}-${m.at}`} className="oc-mark">
               <circle cx={mx} cy={my} r="6" />
-              <text x={anchor === 'start' ? mx - 6 : anchor === 'end' ? mx - 10 : mx} y={Math.max(14, my - lift)} textAnchor={anchor}>{`Goal ${m.n} ${m.to.toLowerCase()}`}</text>
+              <text x={anchor === 'start' ? mx - 6 : anchor === 'end' ? mx - 10 : mx} y={Math.max(14, my - lift)} textAnchor={anchor}>{`Item ${m.n} ${m.to.toLowerCase()}`}</text>
             </g>
           );
         })}

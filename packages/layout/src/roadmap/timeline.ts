@@ -1,6 +1,6 @@
 /**
- * The roadmap as one timeline of its outcomes (VAN-3125), for an export:
- * a lane per outcome, its name, parts done, and landing day at the left,
+ * The roadmap as one timeline of its initiatives (VAN-3125), for an export:
+ * a lane per initiative, its name, parts done, and landing day at the left,
  * and its parts as bars on one scale of days. A bar is solid to the day it
  * finished, or to today while it is under way; its landing window, the
  * median to the 85th percentile forecast, is striped; a bar not yet started
@@ -23,7 +23,7 @@ const WEEKLY_MAX_DAYS = 120;
 export function roadmapWindow(data: RoadmapData): { start: number; end: number } {
   const today = dayNumber(data.today);
   const recent = today - TL.history;
-  // Only what stands as a bar sets the scale: a part of a drawn item, or an item with no drawn parts. An outcome's own span is its lane's.
+  // Only what stands as a bar sets the scale: a part of a drawn item, or an item with no drawn parts. An initiative's own span is its lane's.
   const keys = new Set(data.items.map((i) => i.key));
   const parents = new Set(data.items.flatMap((i) => (i.parent && keys.has(i.parent) ? [i.parent] : [])));
   const bars = data.items.filter((i) => (i.parent && keys.has(i.parent)) || !parents.has(i.key));

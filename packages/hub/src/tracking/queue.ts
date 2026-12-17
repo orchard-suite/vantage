@@ -46,7 +46,7 @@ export interface QueueAnswer {
   readonly budget?: string;
   /** Items held back because every step that starts their work leads into a state at its limit (VAN-3043). */
   readonly limited?: number;
-  /** Items that wait their turn in the one order: their stream is at its start limit, or their open parts are the work (VAN-3165). */
+  /** Items that wait their turn in the lineup: their stream is at its start limit, or their open parts are the work (VAN-3165). */
   readonly turn?: number;
   /** Approved items left out because they are in the backlog: no horizon and no milestone yet (VAN-3060). */
   readonly backlog?: number;
@@ -144,7 +144,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const OWNED = "((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))";
   // An answer goes back to whoever asked (VAN-3146): the agent that asked, any agent of its person, or, when the hub asked, the owner's agents.
   const ANSWERED = `(i.answer is not null and ((i.answer ->> 'agentId') = $2 or (i.answer ->> 'userId') = $3 or ((i.answer ->> 'userId') is null and ${OWNED})))`;
-  // An order is the hub's to carry (VAN-5049): its goals are offered, never the order.
+  // An order is the hub's to carry (VAN-5049): its items are offered, never the order.
   const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and coalesce(k.root, '') <> 'order' and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (case when i.resume_woke then not ${WAKE_HELD} else (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2) end) and i.waiter is null
@@ -169,7 +169,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
        from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, ${OWNER_ORDER} limit ${CANDIDATES}`,
     params,
   );
-  // A program's items come in its one order, and one that may not start now waits (VAN-3164, VAN-3165).
+  // A program's items come in its lineup, and one that may not start now waits (VAN-3164, VAN-3165).
   const places = await placesIn(ctx.db, p.orgId, await streamKinds(ctx.db, p.orgId));
   const may = found.filter((r) => !places.get(r.id)?.skip);
   const skipped = found.length - may.length;

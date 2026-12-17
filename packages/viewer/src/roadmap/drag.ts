@@ -2,7 +2,7 @@
  * A drag on the Schedule steers real work (VAN-3166 point 8, VAN-5055).
  * Along a lane it writes the card's place, and its horizon when it lands
  * among another horizon's cards. Onto any other lane, an order or a
- * walk-in, it moves the goal to that lane's order. Onto a free slot, a
+ * walk-in, it moves the item to that lane's order. Onto a free slot, a
  * card or a line from the tray opens an order, when the program's limit
  * allows (VAN-3172 point 6); a part in the middle of an initiative opens
  * the start from the top instead (VAN-5063). A card at work stays where it is. Before the drop a note says what

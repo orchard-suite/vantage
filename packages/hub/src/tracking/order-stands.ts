@@ -1,7 +1,7 @@
 /**
- * Where each open goal of an order stands: who moves it next, or, for a
- * goal that waits on items, who moves each item that holds it. It follows
- * a goal's waits down to the items whose next turn is not a wait on other
+ * Where each open item of an order stands: who moves it next, or, for a
+ * item that waits on items, who moves each item that holds it. It follows
+ * an item's waits down to the items whose next turn is not a wait on other
  * items, and reads each one's mover from the one fold (ORC-4026), never a
  * rule of its own, so the order's wake and every card say the same mover.
  */
@@ -14,9 +14,9 @@ import { moversOf, type ItemMover } from './movers.ts';
 /** How far down a chain of waits the walk goes; past it, the item it reached stands for the rest. */
 const DEPTH = 6;
 
-/** Who moves one item that holds a goal, in the words its wake says. */
+/** Who moves one item that holds an item, in the words its wake says. */
 export interface Stand {
-  /** It is the goal itself, not an item it waits on. */
+  /** It is the item itself, not an item it waits on. */
   readonly self: boolean;
   /** The item as a link with its title. */
   readonly link: string;
@@ -30,14 +30,14 @@ export interface Stand {
   readonly working: boolean;
   /** The hub moves it on its own, once its proof arrives: no worker has anything to do on it. */
   readonly hub: boolean;
-  /** What follows the goal's name when it is the goal itself (`waits on you`), and what follows an item it waits on (`which is yours to move`). */
+  /** What follows the item's name when it is the item itself (`waits on you`), and what follows an item it waits on (`which is yours to move`). */
   readonly said: { readonly self: string; readonly item: string };
 }
 
 /** The open items an item waits on, by id. */
 const waitIds = (m: ItemMover): string[] => m.item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
 
-/** Each open goal's stands, by goal id: the goal itself when nothing holds it, else each item at the end of its waits. */
+/** Each open item's stands, by item id: the item itself when nothing holds it, else each item at the end of its waits. */
 export async function standsOf(ctx: AppContext, orgId: string, person: string | null, goals: readonly string[]): Promise<Map<string, Stand[]>> {
   const read = new Map<string, ItemMover>();
   const load = async (ids: readonly string[]): Promise<void> => {
@@ -45,7 +45,7 @@ export async function standsOf(ctx: AppContext, orgId: string, person: string | 
     for (const m of await moversOf(ctx, orgId, want)) read.set(m.item.id, m);
   };
   await load(goals);
-  // Each goal walks its waits a level at a time; every level reads all goals' next items at once.
+  // Each item walks its waits a level at a time; every level reads all items' next items at once.
   const ends = new Map<string, ItemMover[]>();
   let level = goals.flatMap((g) => (read.has(g) ? [{ goal: g, id: g, seen: new Set([g]) }] : []));
   for (let depth = 0; level.length; depth++) {

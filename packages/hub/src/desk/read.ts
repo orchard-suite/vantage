@@ -70,9 +70,9 @@ async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'user
 }
 
 /**
- * The stopped items among these that an open order carries as a goal. The
- * order starts such a goal again itself, or asks its person on the order
- * (VAN-3191), so the goal is no second card.
+ * The stopped items among these that an open order carries as an item. The
+ * order starts such an item again itself, or asks its person on the order
+ * (VAN-3191), so the item is no second card.
  */
 async function carriedGoals(ctx: AppContext, p: Pick<Principal, 'orgId'>, rows: readonly Row[]): Promise<Set<string>> {
   if (!rows.length) return new Set();
@@ -121,8 +121,8 @@ export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 
 
 /**
  * What is free for the reader to start: items of theirs whose waits all
- * closed, except that an item in a stream is free only when it is that
- * stream's next item in the one order (VAN-3164, VAN-3165); every next
+ * closed, except that an item in an initiative is free only when it is that
+ * initiative's next item in the lineup (VAN-3164, VAN-3165); every next
  * item of theirs is.
  */
 async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {

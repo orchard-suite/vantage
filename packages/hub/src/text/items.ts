@@ -244,10 +244,10 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ]
       : []),
   ];
-  // Started work comes first, by stream, where the kind counts it (VAN-3164).
+  // Started work comes first, by initiative, where the kind counts it (VAN-3164).
   if (part === undefined && (def.startLimit || restOf(def))) {
     lines.push('', ...(await inFlightLines(ctx.dbRead, ctx, p.orgId, [kind.id])));
-    // What is next comes from the one order every reader asks (VAN-3164, VAN-3165).
+    // What is next comes from the lineup every reader asks (VAN-3164, VAN-3165).
     lines.push(`next, by running initiative (the lineup; ${at}#next-up reads it alone):`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now'));
   }
   if (part === undefined) {
@@ -267,7 +267,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   const c = await cardOf(ctx, p, f);
   const body = await bodyOf(ctx, f.item);
   const hs = c.hasBody ? headingOutline(body) : [];
-  // An outcome being charted has a frontier before it has parts: the unknowns it waits on.
+  // An initiative being charted has a frontier before it has parts: the unknowns it waits on.
   const frontier = c.related.partsTotal > 0 || f.item.links.some((l) => l.rel === 'waits-on');
   return [
     `${c.key}: ${c.title}  version ${c.version}  ${c.kind} ${c.kindName}`,

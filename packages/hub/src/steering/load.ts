@@ -12,7 +12,7 @@ import { acts } from '../models/agent-acts.ts';
 /** Kinds whose items never count as work in flight: outcomes move from their parts, and the rest are not work. */
 const NOT_FLIGHT = [...NOT_WORK, 'roadmap-item'];
 const ROOT = "coalesce(k.root, '')";
-/** The item (aliased `i`) is the goal of a running walk-in order: it counts against `walkins`, never the cap (VAN-3172 point 4). */
+/** The item (aliased `i`) is an item of a running walk-in order: it counts against `walkins`, never the cap (VAN-3172 point 4). */
 const IN_WALK_IN = `exists (select 1 from item_links wl join items wo on wo.id = wl.item_id where wl.target = i.id and wl.rel = 'waits-on' and wo.class = 'in-progress' and wo.labels ->> 'walk_in' = 'yes')`;
 const SCOPE = '(coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)))';
 /** How deep a lineup reaches below a lined-up item. */

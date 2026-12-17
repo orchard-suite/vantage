@@ -1,6 +1,6 @@
 /**
  * Draws a placed roadmap (VAN-3036, VAN-3125). Every color comes from the
- * picture's theme: an outcome takes one hue of a fixed cycle, so its lane,
+ * picture's theme: an initiative takes one hue of a fixed cycle, so its lane,
  * its bars, and its path wear the same color everywhere; a warning takes
  * red. Runs in a browser too, so a page can draw a roadmap from live items
  * with the same code an export uses.
@@ -26,7 +26,7 @@ function mark(m: Mark, theme: Theme): string {
     case 'outcome': {
       const f = hueOf(theme, m.hue);
       const meter = m.meter ? `<rect x="${n(m.meter.x)}" y="${n(m.meter.y)}" width="${n(m.meter.w)}" height="${n(m.meter.h)}" rx="${n(m.meter.h / 2)}" fill="${theme.laneAlt}"/><rect x="${n(m.meter.x)}" y="${n(m.meter.y)}" width="${n(Math.max(m.meter.h, m.meter.w * m.meter.share))}" height="${n(m.meter.h)}" rx="${n(m.meter.h / 2)}" fill="${f.stroke}"/>` : '';
-      // The outcome's own plan, and its forecast band hatched, behind its parts.
+      // The initiative's own plan, and its forecast band hatched, behind its parts.
       const plan = m.plan && m.plan.w > 0 ? `<rect x="${n(m.plan.x)}" y="${n(m.y + 2)}" width="${n(m.plan.w)}" height="${n(m.h - 4)}" fill="${f.soft}" opacity="0.7"/>` : '';
       const band = m.band && m.band.w > 0 ? `<rect x="${n(m.band.x)}" y="${n(m.y + 2)}" width="${n(m.band.w)}" height="${n(m.h - 4)}" fill="url(#v-rm-hatch-${m.hue < 0 ? 's' : m.hue % OUTCOME_HUES.length})" opacity="0.5"/>` : '';
       return `<g class="v-rm-outcome"${m.key ? ` data-id="${esc(m.key)}"` : ''}><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="8" fill="${theme.lane}"/>${plan}${band}<rect x="${n(m.x)}" y="${n(m.y + 8)}" width="3" height="${n(m.h - 16)}" rx="1.5" fill="${f.stroke}"/>${link(m.url, text(m.name, T.head, theme.ink, 650))}${text(m.facts, T.small, theme.muted)}${meter}</g>`;
@@ -42,7 +42,7 @@ function mark(m: Mark, theme: Theme): string {
       return `<g class="v-rm-span" data-id="${esc(m.key)}">${base}${solid}${window}${wait}${link(m.url, text(m.label, T.small, theme.ink, m.opens ? 650 : 500))}</g>`;
     }
     case 'card': {
-      // The work first, in ink; its key under it in the outcome's color, after a red dot when it waits.
+      // The work first, in ink; its key under it in the initiative's color, after a red dot when it waits.
       const f = hueOf(theme, m.hue);
       const dashed = m.kind === 'planned' ? ' stroke-dasharray="4 3"' : '';
       const base = `<rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="7" fill="${m.kind === 'planned' ? theme.canvas : f.soft}" stroke="${f.softStroke}"${dashed}/>`;

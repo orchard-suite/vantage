@@ -1,7 +1,7 @@
 /**
  * An order's own page (VAN-5049), in place of a work item's: one sentence
  * on where it stands and whose move it is, the graph of when agents worked
- * it, three tiles on what it holds, its goals in the order they run with
+ * it, three tiles on what it holds, its items in the order they run with
  * who moves each, and the two ways to change course, each saying what it
  * does before it does it. What the hub did sits folded at the foot.
  */
@@ -46,7 +46,7 @@ function Tiles({ p }: { readonly p: OrderPage }) {
   return (
     <div className="oc-tiles">
       <section className="oc-card oc-tile">
-        <p className="oc-lab">Goals</p>
+        <p className="oc-lab">Items</p>
         <p className="oc-num">{p.goals.length}</p>
         <Split parts={(['done', 'yours', 'working', 'proof', 'others'] as const).map((lane) => ({ lane, n: l[lane], text: `${l[lane]} ${LANE_WORD[lane]}` })).filter((x) => x.n)} />
       </section>
@@ -66,7 +66,7 @@ function Tiles({ p }: { readonly p: OrderPage }) {
 
 function Flow({ p }: { readonly p: OrderPage }) {
   return (
-    <section className="oc-card oc-flow" aria-label="Its goals, in the order they run">
+    <section className="oc-card oc-flow" aria-label="Its items, in the order they run">
       <span className="oc-end">You asked</span>
       {p.goals.map((g) => (
         <a key={g.key} className="oc-goal" data-lane={g.lane} href={g.url}>
@@ -177,14 +177,14 @@ export function OrderCase({ m, p }: { readonly m: ItemModel; readonly p: OrderPa
             </div>
           ) : null}
           <div>
-            <dt>Goals</dt>
+            <dt>Items</dt>
             <dd>{left ? `${p.goals.length - left} of ${p.goals.length} done` : `All ${p.goals.length} done`}</dd>
           </div>
         </dl>
         {p.spans.length ? <OrderGraph p={p} waiting={p.at === 'open' ? quietWords : undefined} /> : <p className="oc-none">No agent has worked on it yet. The graph fills in as they do.</p>}
       </section>
       <Tiles p={p} />
-      <h3 className="oc-h">{p.together ? 'Its goals, all at once' : 'How it runs, one goal at a time'}</h3>
+      <h3 className="oc-h">{p.together ? 'Its items, all at once' : 'How it runs, one item at a time'}</h3>
       <Flow p={p} />
       <Steer m={m} p={p} />
       <details className="oc-log">

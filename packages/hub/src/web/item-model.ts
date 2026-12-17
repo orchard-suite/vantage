@@ -152,7 +152,7 @@ export interface ItemModel {
   readonly sendBack?: string;
   /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
   readonly track?: readonly TrackStep[];
-  /** The head of the page in its look: a certificate, building, at rest, on someone's word, or dropped; none for a planned item. */
+  /** The head of the page in its look: a certificate, building, paused, on someone's word, or dropped; none for a planned item. */
   readonly hero?: Hero;
   readonly owner: string | null;
   /** Who works on it now. */

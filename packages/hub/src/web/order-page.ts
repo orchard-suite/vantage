@@ -2,8 +2,8 @@
  * An order's own page (VAN-5049): what a person asked for, read as the
  * hub carries it. It leads with where the order stands and whose move it
  * is in one sentence, then when agents worked it, what it holds, and its
- * goals in the order they run, each with who moves it next. Who moves a
- * goal comes from the one fold through the order's stands (ORC-4026), so
+ * items in the order they run, each with who moves it next. Who moves a
+ * item comes from the one fold through the order's stands (ORC-4026), so
  * the page, the wake, and every card say the same mover.
  */
 import type { AppContext } from '../context.ts';
@@ -20,7 +20,7 @@ import { itemUrl } from './work-page.ts';
 import { dayOf, dayText } from '../day.ts';
 import { marksOf, quietMs, spansOf, workedMs, type OrderMark, type OrderSpan } from './order-activity.ts';
 
-/** Who moves a goal next, as the page sorts it: done, the reader's, the hub's once its proof arrives, an agent's now, or someone else's. */
+/** Who moves an item next, as the page sorts it: done, the reader's, the hub's once its proof arrives, an agent's now, or someone else's. */
 export type GoalLane = 'done' | 'yours' | 'proof' | 'working' | 'others';
 export const LANES: readonly GoalLane[] = ['done', 'yours', 'proof', 'working', 'others'];
 
@@ -61,16 +61,16 @@ export interface OrderPage {
   readonly now: string;
   readonly spans: readonly OrderSpan[];
   readonly marks: readonly OrderMark[];
-  /** Agent time on its goals, in milliseconds. */
+  /** Agent time on its items, in milliseconds. */
   readonly worked: number;
   /** How long nothing ran, in milliseconds; none while a run is on it. */
   readonly quiet?: number;
   readonly goals: readonly OrderGoal[];
-  /** How many goals stand in each lane. */
+  /** How many items stand in each lane. */
   readonly lanes: Readonly<Record<GoalLane, number>>;
   readonly lines: { readonly met: number; readonly total: number };
   readonly commits: { readonly landed: number; readonly released: number };
-  /** Its goals run at once, not one at a time. */
+  /** Its items run at once, not one at a time. */
   readonly together: boolean;
 }
 
@@ -89,7 +89,7 @@ function laneOf(cls: string, stands: readonly Stand[]): GoalLane {
   return 'others';
 }
 
-/** Where a goal stands: done, built and waiting on the releases its commits lack, or who moves it next. */
+/** Where an item stands: done, built and waiting on the releases its commits lack, or who moves it next. */
 function lineOf(lane: GoalLane, since: string, stands: readonly Stand[], unreleased: readonly string[]): string {
   if (lane === 'done') return `Done ${on(since)}.`;
   if (lane === 'proof') return unreleased.length ? `Built. Waits on a release of ${list(unreleased)}.` : 'Built. It finishes on its own when its proof arrives.';
@@ -102,32 +102,32 @@ function headlineOf(f: Found, goals: readonly OrderGoal[], stuck: string | undef
   const { item } = f;
   const open = goals.filter((g) => g.lane !== 'done');
   const one = goals.length === 1;
-  if (item.class === 'done') return { tone: 'done', head: one ? 'Done. Its goal finished.' : 'Done. Every goal finished.', line: `Finished ${on(item.stateSince)}.` };
+  if (item.class === 'done') return { tone: 'done', head: one ? 'Done. Its item finished.' : 'Done. Every item finished.', line: `Finished ${on(item.stateSince)}.` };
   if (item.class === 'parked') return { tone: 'warn', head: 'Stopped.', line: note ? `Why: ${note}` : 'Finished work stays as it is.' };
   if (item.state === 'held') {
     return isWalkIn(item.labels)
       ? { tone: 'wait', head: 'Waiting for room.', line: 'Its program runs as many walk-ins as it allows. It starts once its owner lets it through.' }
       : { tone: 'warn', head: 'Paused.', line: 'Nothing new starts until it is let through. Work already under way keeps going.' };
   }
-  if (stuck) return { tone: 'warn', head: "It can't start its goals.", line: stuck };
-  if (!goals.length) return { tone: 'wait', head: 'Getting ready.', line: 'It has no goals yet. They start as soon as they are added.' };
+  if (stuck) return { tone: 'warn', head: "It can't start its items.", line: stuck };
+  if (!goals.length) return { tone: 'wait', head: 'Getting ready.', line: 'It has no items yet. They start as soon as they are added.' };
   const yours = open.find((g) => g.lane === 'yours');
-  if (yours) return { tone: 'yours', head: 'It waits on you.', line: `Goal ${yours.n}: ${yours.line}` };
+  if (yours) return { tone: 'yours', head: 'It waits on you.', line: `Item ${yours.n}: ${yours.line}` };
   const working = open.filter((g) => g.lane === 'working');
-  if (working.length) return { tone: 'ok', head: 'Under way.', line: working.length === 1 ? `An agent is working on goal ${working[0]!.n}, ${working[0]!.title}.` : `Agents are working on ${working.length} goals.` };
+  if (working.length) return { tone: 'ok', head: 'Under way.', line: working.length === 1 ? `An agent is working on item ${working[0]!.n}, ${working[0]!.title}.` : `Agents are working on ${working.length} items.` };
   if (open.length && open.every((g) => g.lane === 'proof')) {
-    return { tone: 'wait', head: open.length === goals.length ? (one ? 'Almost there. Its goal is built.' : 'Almost there. Every goal is built.') : 'Almost there.', line: `${open.length === 1 ? 'It finishes' : 'They finish'} on ${open.length === 1 ? 'its' : 'their'} own once the hub sees ${open.length === 1 ? 'it' : 'them'} released. There's nothing for you to do.` };
+    return { tone: 'wait', head: open.length === goals.length ? (one ? 'Almost there. Its item is built.' : 'Almost there. Every item is built.') : 'Almost there.', line: `${open.length === 1 ? 'It finishes' : 'They finish'} on ${open.length === 1 ? 'its' : 'their'} own once the hub sees ${open.length === 1 ? 'it' : 'them'} released. There's nothing for you to do.` };
   }
   const others = open.find((g) => g.lane === 'others');
-  if (others) return { tone: 'wait', head: 'Waiting on someone else.', line: `Goal ${others.n}: ${others.line}` };
-  return { tone: 'ok', head: 'About to start.', line: `Goal ${open[0]?.n ?? 1} starts next.` };
+  if (others) return { tone: 'wait', head: 'Waiting on someone else.', line: `Item ${others.n}: ${others.line}` };
+  return { tone: 'ok', head: 'About to start.', line: `Item ${open[0]?.n ?? 1} starts next.` };
 }
 
 /** The order's page model, for an item of the order kind. */
 export async function orderPageOf(ctx: AppContext, p: Principal, f: Found, now: string = new Date().toISOString()): Promise<OrderPage> {
   const { item } = f;
   const links = item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':'));
-  // A goal is linked by its id; each is read by its key, so the reader's reach decides what shows.
+  // An item is linked by its id; each is read by its key, so the reader's reach decides what shows.
   const keys = new Map((await ctx.dbRead.query<{ id: string; key: string }>('select id, key from item_rows where id = any($1)', [links.map((l) => l.target)])).map((r) => [r.id, r.key]));
   const found: Found[] = [];
   for (const l of links) {

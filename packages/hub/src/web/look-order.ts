@@ -1,4 +1,4 @@
-/** An order's own page (order-case.tsx): its sentence, its graph, its tiles, the flow of its goals, and how to change its course. Each lane keeps one color everywhere it shows. */
+/** An order's own page (order-case.tsx): its sentence, its graph, its tiles, the flow of its items, and how to change its course. Each lane keeps one color everywhere it shows. */
 export const ORDER_CASE_CSS = `
 .order-case{max-width:1120px;gap:18px;--oc-done:var(--path-emerald);--oc-met:var(--path-emerald);--oc-yours:var(--accent);--oc-working:var(--path-violet);--oc-proof:var(--path-blue);--oc-others:var(--path-amber);--oc-left:var(--line2)}
 .oc-head{display:flex;flex-direction:column;gap:8px;min-width:0}

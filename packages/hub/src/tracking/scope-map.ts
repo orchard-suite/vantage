@@ -6,9 +6,9 @@
  * the work that serves it, at every level, never its members' own work
  * elsewhere. Everything is the plan of every
  * program the person belongs to, or under the space's scope: far out it
- * draws only the top outcomes, and an opened lane draws its outcomes, with
+ * draws only the initiatives, and an opened lane draws its initiatives, with
  * their parts, at every level. Each lane counts the open work it holds, so a program with
- * work and no outcomes shows as one. It reads through the one item filter,
+ * work and no initiatives shows as one. It reads through the one item filter,
  * so it holds only what the reader may see.
  */
 import type { RoadmapData } from '@vantage/layout';
@@ -29,7 +29,7 @@ import type { SchedulePlace } from './schedule.ts';
 /** Mine draws people's work; Everything draws places' plans. */
 export type MapMode = 'mine' | 'everything';
 
-/** The kinds a far view draws: the outcomes and the dates they meet. */
+/** The kinds a far view draws: the initiatives and the dates they meet. */
 const OUTCOMES: readonly BaseKind[] = ['roadmap-item', 'milestone'];
 
 /** Days of finished work a map keeps behind today. */
@@ -40,7 +40,7 @@ const WAIT_SCAN = 200;
 
 export interface MapQuery {
   readonly mode: MapMode;
-  /** A lane to open, by its id: its outcomes at every level. */
+  /** A lane to open, by its id: its initiatives at every level. */
   readonly open?: string;
   /** Days of finished work kept behind today. */
   readonly days?: number;
@@ -113,11 +113,11 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     : place;
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
-  // The lanes come from the place's open work, so a lane with work and no outcomes still shows.
+  // The lanes come from the place's open work, so a lane with work and no initiatives still shows.
   const lanes = await laneWork(ctx, p, reach, q.mode === 'mine' ? mine : place, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
   if (q.open && !opened) throw badRequest(`${q.open} is not a lane of this map; its lanes are ${[...lanes.keys()].join(', ') || 'none'}`);
-  // Far out only the top outcomes; an opened lane draws every level with the parts under each.
+  // Far out only the initiatives; an opened lane draws every level with the parts under each.
   const find: FindQuery = q.mode === 'mine' ? mine : { ...place, ...(opened ? {} : { bases: OUTCOMES, parent: 'none' }) };
   // An opened lane reads its spaces; an item there that falls in another lane is left out below.
   const narrowed: FindQuery = opened ? { ...find, workspaces: [...new Set(opened.places)] } : find;
@@ -151,7 +151,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     ...data,
     author: false,
     byHorizon: false,
-    // Far out each lane is a place, its top items as bars; an opened lane draws its outcomes.
+    // Far out each lane is a place, its top items as bars; an opened lane draws its initiatives.
     ...(opened ? {} : { byPlace: true }),
     items,
     lanes: shown,

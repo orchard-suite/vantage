@@ -1,6 +1,6 @@
 /**
  * A session's own report on its run (VAN-3167): its beat, whose turn it is
- * on, its name, when it opened, the commits it made, what it spent, what is left of its hand-out as its turn
+ * on, its name, when it opened, the commits it made, what it spent, what is left of its order as its turn
  * ends, and its end. The plugin's hooks call these, the same in both
  * editions. A caller names its run in the run header, and its bearer is
  * an agent's token or the key its session registered over its signed-in

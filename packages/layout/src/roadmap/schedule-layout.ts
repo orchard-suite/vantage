@@ -2,7 +2,7 @@
  * The Schedule and Ranked looks as a picture, for an export (VAN-3166):
  * the same rows the page draws, placed once so an SVG and a PNG agree.
  * Schedule: each program's builder slots as lanes, every card placed from
- * now by its likely time in the program's one order, with each lane's
+ * now by its likely time in the program's lineup, with each lane's
  * likely and late end, its tray and its folded programs as lines under it.
  * Ranked: each program's open work as one list in its order, with rails
  * at the left from an item to what it waits on, red where it is ranked

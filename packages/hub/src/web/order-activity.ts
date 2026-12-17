@@ -1,12 +1,12 @@
 /**
- * When agents worked an order's goals: each run's claim on a goal or a
+ * When agents worked an order's items: each run's claim on an item or a
  * part of one, from its claim to its release, for the graph that heads the
  * order's page. A claim still held runs to now. Read from the item events
  * alone, so the graph says what the history says.
  */
 import type { Db } from '../db/db.ts';
 
-/** One run on one goal or part: when it claimed the item and when it let go. */
+/** One run on one item or part: when it claimed the item and when it let go. */
 export interface OrderSpan {
   readonly from: string;
   readonly to: string;
@@ -14,10 +14,10 @@ export interface OrderSpan {
   readonly live: boolean;
 }
 
-/** A goal reaching the state it stands in, for a mark on the graph. */
+/** An item reaching the state it stands in, for a mark on the graph. */
 export interface OrderMark {
   readonly at: string;
-  /** The goal's place in the order, from 1. */
+  /** The item's place in the order, from 1. */
   readonly n: number;
   /** The state it moved to: its id as read, its words once the page names it. */
   readonly to: string;
@@ -25,7 +25,7 @@ export interface OrderMark {
 
 const CLOSES = new Set(['released', 'run-ended']);
 
-/** Each run's span on the goals and their parts, oldest first. */
+/** Each run's span on the items and their parts, oldest first. */
 export async function spansOf(db: Db, goals: readonly string[], now: string): Promise<OrderSpan[]> {
   if (!goals.length) return [];
   const rows = await db.query<{ item_id: string; type: string; at: Date }>(
@@ -51,7 +51,7 @@ export async function spansOf(db: Db, goals: readonly string[], now: string): Pr
   return out.sort((a, b) => a.from.localeCompare(b.from));
 }
 
-/** Each goal's newest move, the state it stands in now. */
+/** Each item's newest move, the state it stands in now. */
 export async function marksOf(db: Db, goals: readonly string[]): Promise<OrderMark[]> {
   if (!goals.length) return [];
   const rows = await db.query<{ item_id: string; at: Date; to: string }>(

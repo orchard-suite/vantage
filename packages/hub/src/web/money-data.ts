@@ -3,7 +3,7 @@
  * use, each from the store that keeps it: the hub model's cost split from
  * Sprout's (ai_use), what job runs cost (the catalog's meter), every
  * budget an admin or a steward set with what is used of it now (model
- * limits, agent and house caps, install budgets, load budgets, outcome
+ * limits, agent and house caps, install budgets, load budgets, initiative
  * budgets), and the agent runs that ended with no cost, by agent.
  */
 import type { AppContext } from '../context.ts';
@@ -67,7 +67,7 @@ export interface MoneyFacts {
   readonly limits: { readonly org: OrgLimits; readonly own: readonly PersonLimits[]; readonly total: number; readonly people: readonly { readonly id: string; readonly name: string; readonly usd: number }[] };
 }
 
-/** The most outcome budgets read, each a forecast of its own. */
+/** The most initiative budgets read, each a forecast of its own. */
 const OUTCOMES = 40;
 
 export async function moneyFacts(ctx: AppContext, config: Config, p: Principal, month: Date): Promise<MoneyFacts> {

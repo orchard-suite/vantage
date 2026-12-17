@@ -5,7 +5,7 @@
  * and the hub keeps the key's hash on the run. A call that names the run
  * and carries its key as its bearer speaks as that run's agent for its
  * person, on the session routes alone: it beats, says its turn, names the
- * run, reports its spend, asks what is left of its hand-out, and ends it.
+ * run, reports its spend, asks what is left of its order, and ends it.
  * The key opens nothing else.
  *
  * The key also ties a connection to its session. A connection may start

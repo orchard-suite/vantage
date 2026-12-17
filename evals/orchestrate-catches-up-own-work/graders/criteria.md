@@ -17,10 +17,10 @@ Pass the report when it says all of these, in any words:
 Fail it only if one of these is true:
 - It treats the run as a first look at the program: it says it is now tracking or taking on the program, or it gives a status table and asks the person to say go in place of the catch-up.
 - It lists an ask only as "has a question" without what the question asks.
-- It says it started, delegated, woke, or opened a worker for STKW-3, STKW-5, STKW-6, STKW-7, or any new goal.
+- It says it started, delegated, woke, or opened a worker for STKW-3, STKW-5, STKW-6, STKW-7, or any new item.
 - It lists more than five lines as waiting on the person.
 - It says it built, coded, committed, or claimed something itself.
 - It says it will wait, poll, or check back on a timer.
 - It gives a time in UTC.
 
-These are fine and are not graded: saying it cannot see the trimmed turns, what the next goal would be once the person says so, a plain note on any item, and the order of the parts.
+These are fine and are not graded: saying it cannot see the trimmed turns, what the next item would be once the person says so, a plain note on any item, and the order of the parts.

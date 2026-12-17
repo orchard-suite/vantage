@@ -316,7 +316,7 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
 /** Reports each organization's open orders by whose move it is, the tries they count, and the longest an order has waited on a machine (VAN-5049). An order whose move is `none` is a fault the check mends. */
 export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
   const open = meter.createObservableGauge('vantage.orders.open', { description: "Open orders by organization and whose move it is: run, machine, person, or none." });
-  const tries = meter.createObservableGauge('vantage.orders.tries', { description: 'Tries the open orders count since each one\'s last goal closed, by organization and whose move it is.' });
+  const tries = meter.createObservableGauge('vantage.orders.tries', { description: 'Tries the open orders count since each one\'s last item closed, by organization and whose move it is.' });
   const waited = meter.createObservableGauge('vantage.orders.machine_wait', { unit: 's', description: "The longest an open order has waited on a person's machine since the hub last told it what moved, by organization." });
   meter.addBatchObservableCallback(async (r) => {
     for (const m of (await orderMeasures(db).catch(() => undefined)) ?? []) {

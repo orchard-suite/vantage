@@ -1,6 +1,6 @@
 /**
- * A roadmap as its outcomes (VAN-3125): each item with parts on the scale
- * is a lane, its parts are bars on one calendar, and one outcome reads as
+ * A roadmap as its initiatives (VAN-3125): each item with parts on the scale
+ * is a lane, its parts are bars on one calendar, and one initiative reads as
  * a line of stops. The export's layout and the page's surface both place
  * from here, so the picture is the same wherever it draws.
  */
@@ -66,16 +66,16 @@ export interface OutcomeBar {
   readonly span: Span;
   /** It waits on open work. */
   readonly blocked: boolean;
-  /** It is an outcome with a lane of its own. */
+  /** It is an initiative with a lane of its own. */
   readonly opens: boolean;
   /** The row of its lane it sits on, from 0. */
   readonly track: number;
 }
 
 export interface OutcomeLane {
-  /** The outcome; none for the lane of work under no outcome, or of a place. */
+  /** The initiative; none for the lane of work under no initiative, or of a place. */
   readonly item?: RoadmapItem;
-  /** The place a map's lane stands for, which opens to its outcomes. */
+  /** The place a map's lane stands for, which opens to its initiatives. */
   readonly place?: string;
   /** A place's open items of any kind, drawn or not. */
   readonly work?: number;
@@ -92,9 +92,9 @@ export interface OutcomeLane {
   readonly tracks: number;
   /** Parts finished before the scale begins, on the list. */
   readonly earlier: number;
-  /** The outcome's own plan, in day numbers, shaded behind its parts (VAN-3053). */
+  /** The initiative's own plan, in day numbers, shaded behind its parts (VAN-3053). */
   readonly plan?: { readonly from: number; readonly to: number };
-  /** The outcome's forecast band, its 50% to its 85% day. */
+  /** The initiative's forecast band, its 50% to its 85% day. */
   readonly band?: { readonly from: number; readonly to: number };
 }
 
@@ -105,10 +105,10 @@ const shows = (i: RoadmapItem, start: number, today: number): boolean => {
 };
 
 /**
- * The lanes, outcome by outcome: each item whose parts show is a lane, in
- * the kind's order with an outcome's own outcomes after it. Bars pack into
+ * The lanes, initiative by initiative: each item whose parts show is a lane, in
+ * the kind's order with an initiative's own initiatives after it. Bars pack into
  * rows, each bar's name kept clear of the next, at `perDay` pixels a day.
- * Work under no outcome is one lane; with no outcome at all, a lane per
+ * Work under no initiative is one lane; with no initiative at all, a lane per
  * horizon.
  */
 export function outcomeLanes(data: RoadmapData, start: number, perDay: number): OutcomeLane[] {
@@ -130,7 +130,7 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   const roots = data.items.filter((i) => !i.parent || !drawn.has(i.parent));
   for (const r of roots) walk(r, 0);
   const loose = roots.filter((r) => !isLane(r) && shows(r, start, today));
-  // Beside outcomes, loose work is one lane. A roadmap with no outcome at all is laid out by when instead: a lane per horizon.
+  // Beside initiatives, loose work is one lane. A roadmap with no initiative at all is laid out by when instead: a lane per horizon.
   const groups = lanes.length || !data.byHorizon ? [{ name: 'Not under an outcome', hue: -1, items: loose }] : [...data.lanes.map((l) => ({ name: l.text, hue: hueOf(l.id), items: loose.filter((i) => i.lane === l.id) })), { name: 'No horizon', hue: -1, items: loose.filter((i) => !data.lanes.some((l) => l.id === i.lane)) }];
   for (const g of groups) {
     if (!g.items.length) continue;
@@ -141,20 +141,20 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   return lanes;
 }
 
-/** A map's place as a lane: its top items as bars, each outcome among them opening to its parts. */
+/** A map's place as a lane: its top items as bars, each initiative among them opening to its parts. */
 function placeLane(l: RoadmapData['lanes'][number], items: readonly RoadmapItem[], start: number, today: number, perDay: number, opens: (i: RoadmapItem) => boolean): OutcomeLane {
   const bars = pack(items.filter((i) => shows(i, start, today)), today, perDay, opens);
   const lands = items.filter(isOpen).map((i) => i.forecast?.p85).filter((d): d is string => d !== undefined).sort().at(-1);
   return { place: l.id, ...(l.work !== undefined ? { work: l.work } : {}), name: l.text, depth: 0, done: items.filter((i) => i.class === 'done').length, total: items.length, ...(lands ? { lands } : {}), landed: false, hue: hueOf(l.id), bars, tracks: tracksOf(bars), earlier: items.filter((i) => i.class === 'done' && !shows(i, start, today)).length };
 }
 
-/** Words for when an outcome lands: the day it did, or its 85% day. */
+/** Words for when an initiative lands: the day it did, or its 85% day. */
 export const landsWords = (l: { readonly lands?: string; readonly landed: boolean }): string => (l.lands ? `${l.landed ? 'landed' : 'lands'} ${shortDay(l.lands)}` : 'no forecast yet');
 
 /** A lane's facts in one line: for a place, its open work; then its parts done and when it lands. */
 export const laneFacts = (l: OutcomeLane): string => `${l.place !== undefined ? `${l.work ?? 0} open · ` : ''}${l.done} of ${l.total} done · ${landsWords(l)}`;
 
-/** An outcome's own plan and, while it is open, its forecast band, in day numbers with exclusive ends. */
+/** An initiative's own plan and, while it is open, its forecast band, in day numbers with exclusive ends. */
 function windowsOf(i: RoadmapItem): Pick<OutcomeLane, 'plan' | 'band'> {
   const p = i.planned;
   const from = p?.start ?? p?.end;
@@ -165,11 +165,11 @@ function windowsOf(i: RoadmapItem): Pick<OutcomeLane, 'plan' | 'band'> {
 
 const tracksOf = (bars: readonly OutcomeBar[]): number => bars.reduce((n, b) => Math.max(n, b.track + 1), 0);
 
-/** The color families outcomes cycle through, by name; a theme gives each its colors. Work under no outcome is slate. */
+/** The color families initiatives cycle through, by name; a theme gives each its colors. Work under no initiative is slate. */
 export const OUTCOME_HUES = ['blue', 'violet', 'emerald', 'amber', 'teal', 'pink'] as const;
 export const hueName = (hue: number): (typeof OUTCOME_HUES)[number] | 'slate' => (hue < 0 ? 'slate' : OUTCOME_HUES[hue % OUTCOME_HUES.length]!);
 
-/** A stable hue for an outcome, so its color stays put as items move. */
+/** A stable hue for an initiative, so its color stays put as items move. */
 export function hueOf(key: string): number {
   let n = 0;
   for (const c of key) n = (n * 31 + c.charCodeAt(0)) >>> 0;
@@ -220,7 +220,7 @@ export interface OutcomePath {
   readonly landed: boolean;
 }
 
-/** One outcome as a line of stops: the one named, else the milestone's, else the first outcome with parts. */
+/** One initiative as a line of stops: the one named, else the milestone's, else the first initiative with parts. */
 export function outcomePath(data: RoadmapData, key?: string): OutcomePath | undefined {
   const drawn = new Set(data.items.map((i) => i.key));
   const hasKids = (k: string): boolean => data.items.some((i) => i.parent === k);

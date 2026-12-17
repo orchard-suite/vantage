@@ -11,7 +11,7 @@
  *    exists and needs no naming.
  *
  * A session that works an order itself (a walk-in, or the order the hub
- * wrote for that run's hand-out) is a builder: the news is its own work,
+ * wrote for that run's order) is a builder: the news is its own work,
  * so nothing is woken with it.
  */
 import type { AppContext } from '../context.ts';

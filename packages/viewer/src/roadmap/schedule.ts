@@ -1,6 +1,6 @@
 /**
  * The Schedule look (VAN-3166): a program's builders as lanes, each card
- * placed from now by its likely time in the program's one order, with
+ * placed from now by its likely time in the program's lineup, with
  * each lane's likely and late end; left of now a strip of what each lane
  * shipped today, and what finished builders shipped on its program's row,
  * in a column that stays a thin strip of counts until the reader opens it
@@ -168,7 +168,7 @@ const linesOf = (host: ScheduleHost, p: ScheduleProgram): ScheduleLine[] => p.tr
 /** The program's first free slot the limit leaves open. */
 const openSlot = (p: ScheduleProgram): ScheduleLane | undefined => p.lanes.find((l) => l.kind === 'free' && !l.held);
 
-/** A line's hand-out onto a slot, when the reader may make it. */
+/** A line's order onto a slot, when the reader may make it. */
 function handOutOf(host: ScheduleHost, p: ScheduleProgram, t: ScheduleLine, slot: ScheduleLane | undefined): HandOut | undefined {
   if (!host.hand || !p.steer || !slot) return undefined;
   const d = dropLine(p, t, slot);
@@ -248,7 +248,7 @@ export function renderDock(host: ScheduleHost): HTMLElement | undefined {
   return el;
 }
 
-/** One line in a tray: its outcome, how much is in it, its first ready item, and what keeps it waiting; with Hand out when a free slot takes it. */
+/** One line in a tray: its initiative, how much is in it, its first ready item, and what keeps it waiting; with Hand out when a free slot takes it. */
 export function lineCard(host: Pick<ScheduleHost, 'open' | 'hand'>, t: ScheduleLine, out?: HandOut): HTMLElement {
   const el = h('article', 'sc-line-card');
   if (t.key) el.dataset['line'] = t.key;

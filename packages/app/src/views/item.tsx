@@ -124,7 +124,7 @@ function ParentAsk({ up }: { readonly up: NonNullable<ItemModel['partOf']>['pare
   );
 }
 
-/** The steps an order's goals wait on the reader for: each one named, with the way to it, where they do it. */
+/** The steps an order's items wait on the reader for: each one named, with the way to it, where they do it. */
 function YourSteps({ rows }: { readonly rows: NonNullable<ItemModel['state']['steps']> }) {
   return (
     <>
@@ -188,7 +188,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
   const leadSprout = !asking && !up && !!m.sprout?.lead;
-  // An order its person moves sends them to the steps its goals wait on: the move is there.
+  // An order its person moves sends them to the steps its items wait on: the move is there.
   const steps = !asking && !up ? m.state.steps : undefined;
   // A move that takes it by hand, where agents can work it, is the last choice, in the menu (VANW-2145).
   const hand = shown.filter((o) => o.byHand);

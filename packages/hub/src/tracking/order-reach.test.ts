@@ -45,7 +45,7 @@ describe('an order nothing can start', () => {
     const w = await seeded();
     const key = await w.order(w.p);
     const stuck = await orderReach(w.t.ctx.db, await w.item(key));
-    expect(stuck?.why).toBe('Nothing can start its goals. It runs on your machine, but you named no machine as a host, and no conversation stands for its program.');
+    expect(stuck?.why).toBe('Nothing can start its items. It runs on your machine, but you named no machine as a host, and no conversation stands for its program.');
     // Where the estate lets nobody name a host, the one fix is a standing conversation.
     expect(stuck?.fixes).toEqual(['In the conversation that runs its program on that machine, say it stands for its program. An order then wakes it, and it opens the worker.']);
     // Named for another person, the words name them.
@@ -79,7 +79,7 @@ describe("the order an item's page leads with", () => {
     const key = await w.order(w.p);
     const lead = await orderLeadOf(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, w.goal));
     expect(lead).toMatchObject({ key, title: 'Ship the price cache', self: false, url: `/w/${w.own.slug}/work/${key}` });
-    expect(lead?.says).toStartWith('Nothing can start its goals.');
+    expect(lead?.says).toStartWith('Nothing can start its items.');
     expect((await orderLeadOf(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, key)))?.self).toBe(true);
   });
 });

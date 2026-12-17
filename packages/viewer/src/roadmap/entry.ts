@@ -2,7 +2,7 @@
  * The roadmap bundle (VAN-3036): it mounts the roadmap surface on an
  * element, reads the kind's items through the page's own session, narrowed
  * by the tab's filters, and keeps them live from the kind's document
- * stream and the reader's own. Opening an outcome's path keeps it in the
+ * initiative and the reader's own. Opening an initiative's path keeps it in the
  * page's address as `outcome`, and the look the reader switched to as
  * `roadmap`, so a link opens on them (VAN-3125, VAN-3166). The app mounts it with
  * `vantageRoadmap.mount`, which hands back the teardown; a page the hub
@@ -15,12 +15,12 @@ import { hubSource, mapSource, type MapOf } from './source.ts';
 import type { Picks } from './pick.ts';
 import { RoadmapSurface } from './surface.ts';
 
-/** What a mount is of: the kind, what it draws, the filters, and the live stream. */
+/** What a mount is of: the kind, what it draws, the filters, and the live initiative. */
 export interface RoadmapMountOptions {
   readonly kind: string;
   readonly title?: string;
   readonly look: string;
-  /** The outcome a path follows. */
+  /** The initiative a path follows. */
   readonly toward?: string;
   readonly query: Readonly<Record<string, string>>;
   readonly events?: string;

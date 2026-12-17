@@ -32,7 +32,7 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
   if (!f) return undefined;
   const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
   const who = turn?.person?.who;
-  // An order's move is on the goals it waits on, never on the order: a part of one keeps its own move.
+  // An order's move is on the items it waits on, never on the order: a part of one keeps its own move.
   const asks = f.item.class !== 'done' && !isOrder(f.kind.definition) && turn && who?.kind === 'user' && who.id === p.userId ? doing(turn.text) : undefined;
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
@@ -41,7 +41,7 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
 }
 
 /**
- * For an open order whose move is its person's: each item its goals wait
+ * For an open order whose move is its person's: each item its items wait
  * on that the reader moves next, so the order's page sends them to the
  * step and never only says it waits. Only items the reader may read.
  */

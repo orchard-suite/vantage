@@ -156,7 +156,7 @@ export async function floor(hub: CaseHub, ada: Caller): Promise<Floor> {
   }
   const [cache, shown, history, keep, pick, remove, suggest, charge] = keys as [string, string, string, string, string, string, string, string];
 
-  // The price cache has a run of its own. The checkout goal was handed to the builder whole: its run builds the checkout page, and the export is next.
+  // The price cache has a run of its own. The checkout item was handed to the builder whole: its run builds the checkout page, and the export is next.
   await act(ada, { item: cache, delegate: BUILDER }, { item: checkout, delegate: BUILDER }, { item: shown, delegate: BUILDER }, { item: history, delegate: BUILDER });
   await act(builder('run-4e9'), { item: cache, claim: true, handout: { words: 'Work it.', items: [cache] } }, { item: cache, move: 'building' });
   await act(builder('run-7f2'), { item: shown, claim: true, handout: { words: 'Work it.', items: [checkout] } }, { item: shown, move: 'building' });

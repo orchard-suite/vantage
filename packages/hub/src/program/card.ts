@@ -54,7 +54,7 @@ interface Section {
 
 const pageHead = <T,>(p: Page<T>, what: string, many?: string): string => (p.total ? plural(p.total, what, many) : 'none');
 
-/** The one order's answer, then the open work no stream reaches, so a reader that asks what is next sees all the program holds (VAN-5041). */
+/** The lineup's answer, then the open work no initiative reaches, so a reader that asks what is next sees all the program holds (VAN-5041). */
 function nextSection(f: ProgramFacts, goal: ProgramFacts['goal']): Section {
   const streams = f.next.length ? `${plural(f.next.length, 'initiative')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}` : 'nothing on the roadmap may start now';
   const loose = f.stray.total ? `${plural(f.stray.total, 'open item')} off the roadmap, which no initiative reaches: sort each under an initiative, or close it` : '';
@@ -74,7 +74,7 @@ function sections(v: ProgramView): Section[] {
   const paths = f.milestones.rows.filter((m) => m.path.length).sort((a, b) => minSlack(a) - minSlack(b));
   const roadTotal = f.roadmap.reduce((s, h) => s + h.total, 0);
   const late = [...f.overdue.rows, ...f.aging.rows];
-  // A goal the streams already list as the first that may start is not said twice.
+  // An item the initiatives already list as the first that may start is not said twice.
   const goal = f.goal && !f.next.some((x) => x.stream.startsWith(`${f.goal!.key} `)) ? f.goal : undefined;
   const spend = f.agents.spend.map((s) => `${s.amount.toFixed(2)} ${s.currency} over ${plural(s.runs, 'run')}`).join(', ');
   const out: Section[] = [

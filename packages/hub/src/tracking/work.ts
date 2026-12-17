@@ -53,7 +53,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   requirePerson(p, 'a claim');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  // The run's hand-out rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
+  // The run's order rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
   const given = handout ? await handoutOf(ctx, p, handout) : undefined;
   const actor = actorOf(p);
   if (given && !actor.run) throw badRequest("an order belongs to an agent's run; a person's own claim has none");
@@ -120,12 +120,12 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     });
     return order ? { ...answer, line: `${answer.line}; it runs as the walk-in order ${order}, outside the program's planned work` } : answer;
   }
-  // The hand-out's items run as an order (VAN-3172 point 2), written once the claim that carried it holds.
+  // The order's items run as an order (VAN-3172 point 2), written once the claim that carried it holds.
   if (!given) return answer;
   const order = await orderHandout(ctx, p, given, `handout:${actor.run}:${given.at}`);
   if (!order) return answer;
   await keepOrder(ctx.db, p.orgId, actor.run, order);
-  return { ...answer, line: `${answer.line}; its items run as the order ${order}, and a reorder of its goals changes what you take next` };
+  return { ...answer, line: `${answer.line}; its items run as the order ${order}, and a reorder of its items changes what you take next` };
 }
 
 /**

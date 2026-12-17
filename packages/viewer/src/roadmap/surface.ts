@@ -4,7 +4,7 @@
  * shrinks to fit, under a bar pinned on top with the look switch, the
  * filters, and how fresh it is. It opens on Builders, the schedule of the
  * builders, with Initiatives and Timeline beside it (VAN-3180); on the
- * timeline a lane opens its outcome as a path, and Back returns. The same surface stands on a
+ * timeline a lane opens its initiative as a path, and Back returns. The same surface stands on a
  * document, in place of the diagram canvas, and on the Work tab; a lineup
  * mounts it as lanes to put items in order. It reads from a source, draws
  * again when told something moved, opens an item in a sheet, and on
@@ -38,19 +38,19 @@ import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 export interface SurfaceOptions {
   /** The title in the bar: the view's, or the kind's name. */
   readonly title?: string;
-  /** What it opens on: the schedule, the ranked list, the timeline, one outcome's path, the flow of waits, or a lineup's lanes. */
+  /** What it opens on: the schedule, the ranked list, the timeline, one initiative's path, the flow of waits, or a lineup's lanes. */
   readonly look: RoadmapLook;
   /** Told when the reader switches the look, so a page can keep it in its address. */
   readonly onLook?: (look: BarLook) => void;
-  /** The outcome a path follows, or the one the timeline opens on. */
+  /** The initiative a path follows, or the one the timeline opens on. */
   readonly outcome?: string;
   /** The page's picks: each open card, row, and bar carries a box for its acts on many items. */
   readonly picks?: Picks;
   /** A view of a list (VAN-3168): the list's tabs switch the look, so the bar shows no switch, and Ranked shows only this kind's items. */
   readonly view?: { readonly kind?: string };
-  /** Told when the reader opens an outcome's path or goes back, so a page can keep it in its address. */
+  /** Told when the reader opens an initiative's path or goes back, so a page can keep it in its address. */
   readonly onOutcome?: (key: string | undefined) => void;
-  /** On a map, the place opened to its outcomes (VAN-3126). */
+  /** On a map, the place opened to its initiatives (VAN-3126). */
   readonly place?: string;
   /** Told when the reader opens a place or goes back to every place. */
   readonly onPlace?: (id: string | undefined) => void;
@@ -90,9 +90,9 @@ export class RoadmapSurface {
   private phone = false;
   private readonly bar: LookBar | undefined;
   private scale: Scale | undefined;
-  /** The outcome whose path is open, over the timeline. */
+  /** The initiative whose path is open, over the timeline. */
   private outcome: string | undefined;
-  /** On a map, the place opened to its outcomes. */
+  /** On a map, the place opened to its initiatives. */
   private opened: string | undefined;
   private readonly shelves = new Set<string>();
   private reading = 0;
@@ -172,7 +172,7 @@ export class RoadmapSurface {
     return (this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives') && this.source.schedule !== undefined;
   }
 
-  /** The look the switch marks: a path is the timeline opened on one outcome. */
+  /** The look the switch marks: a path is the timeline opened on one initiative. */
   private barLook(): BarLook {
     return this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives' ? this.look : 'timeline';
   }
@@ -239,7 +239,7 @@ export class RoadmapSurface {
         : timeline
           ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
-    // An opened place keeps its way back to every place above its outcomes.
+    // An opened place keeps its way back to every place above its initiatives.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
     this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
@@ -364,7 +364,7 @@ export class RoadmapSurface {
     if (p) this.order(p.id, stream, key);
   }
 
-  /** Opens an outcome's path over the timeline, or goes back to the timeline. */
+  /** Opens an initiative's path over the timeline, or goes back to the timeline. */
   private follow(key: string | undefined): void {
     this.outcome = key;
     this.opts.onOutcome?.(key);
@@ -388,7 +388,7 @@ export class RoadmapSurface {
     await this.load();
   }
 
-  /** Opens a place of a map to its outcomes, or goes back to every place. */
+  /** Opens a place of a map to its initiatives, or goes back to every place. */
   private async openPlace(id: string | undefined): Promise<void> {
     this.opened = id;
     this.outcome = undefined;

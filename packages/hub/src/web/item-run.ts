@@ -53,7 +53,7 @@ export interface RunSheet {
   readonly more: number;
   readonly waits: readonly RunCrossing[];
   readonly waitedBy: readonly RunCrossing[];
-  /** Order it: the order whose goal is the initiative. */
+  /** Order it: the order whose item is the initiative. */
   readonly order?: OrderAsk;
   /** The order that carries it, when one does. */
   readonly carried?: RunRef;

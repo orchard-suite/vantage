@@ -1,6 +1,6 @@
 /**
  * The Initiatives look (VAN-3180): each program is a band of its
- * initiatives, numbered in its one order (VAN-5055). An initiative is one
+ * initiatives, numbered in its lineup (VAN-5055). An initiative is one
  * line: a meter of the parts that shipped, then a stop for each open part
  * in the order they run, marked at work, next, planned, started and at
  * rest, or waiting on work outside. The line says how it stands in a

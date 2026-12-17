@@ -382,7 +382,7 @@ const progressed = (p: Proof): boolean => p.commits.length > 0 || p.verified.len
 
 /**
  * Where a kind with a rest state takes started work (VAN-3164): an item
- * under way that nobody is on rests; one at rest that someone is on again
+ * under way that nobody is on rests; one paused that someone is on again
  * resumes; one never started whose work landed, or that began and went
  * back under an older rule, rests. Undefined when the rest rule says
  * nothing and the class rule decides.

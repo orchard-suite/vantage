@@ -217,7 +217,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
-    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, or one look at a goal a run let go of.
+    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, or one look at an item a run let go of.
     if (job.kind === 'order-pass') {
       const order = job.payload['order'];
       if (typeof order !== 'string') return orderPass(ctx, job.org_id);

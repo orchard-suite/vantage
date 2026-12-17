@@ -1,8 +1,8 @@
 /**
  * Keeps a roadmap live (VAN-3036, VAN-3166): it reads again a moment after
- * the kind's stream says its items moved or the reader's own stream says
+ * the kind's initiative says its items moved or the reader's own initiative says
  * something of theirs did, and every minute while the page is in view, so
- * a builder's quiet time and the freshness stay true. Each stream only
+ * a builder's quiet time and the freshness stay true. Each initiative only
  * says that something moved; the page reads again as its reader.
  */
 import { PERSON_EVENTS_PATH } from '../../../hub/src/web/app-paths.ts';
@@ -16,7 +16,7 @@ export interface Reloads {
   load(): Promise<void>;
 }
 
-/** Starts the streams and the minute; the answer stops them. */
+/** Starts the initiatives and the minute; the answer stops them. */
 export function keepLive(surface: Reloads, opts: { readonly events?: string; readonly person: boolean }): () => void {
   let settle: ReturnType<typeof setTimeout> | undefined;
   const soon = (): void => {

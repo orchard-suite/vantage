@@ -23,11 +23,11 @@ export interface RoadmapSource {
   steer?: Steering;
 }
 
-/** The writes that steer running work from the schedule (VAN-5055): a goal from one order to another, a line handed out, a builder nudged. */
+/** The writes that steer running work from the schedule (VAN-5055): an item from one order to another, a line handed out, a builder nudged. */
 export interface Steering {
-  /** Moves a goal off one order and onto another; with no `from`, onto the order alone. */
+  /** Moves an item off one order and onto another; with no `from`, onto the order alone. */
   moveGoal(key: string, from: string | undefined, to: string): Promise<string | undefined>;
-  /** Hands work out: a new order in `kind` that waits on each goal in turn, the first taken off the order `from` when it was another's goal (VAN-5063). */
+  /** Hands work out: a new order in `kind` that waits on each item in turn, the first taken off the order `from` when it was another's item (VAN-5063). */
   handOut(kind: string, title: string, goals: readonly string[], from?: string): Promise<string | undefined>;
   /** Tells a builder a line, as its person would. */
   nudge(run: string, text: string): Promise<string | undefined>;
@@ -60,7 +60,7 @@ function steeringOf(api: string, csrf: string | undefined): Steering {
     async handOut(kind, title, goals, from) {
       const off = from && goals[0] ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goals[0], remove: true }) : undefined;
       if (off) return off;
-      // The order and its goals, in the order they run, land in one act or not at all.
+      // The order and its items, in the order they run, land in one act or not at all.
       return send(api, csrf, 'PUT', '/items', { kind, title, waits: goals });
     },
     nudge: (run, text) => send(api, csrf, 'POST', `/runs/${encodeURIComponent(run)}/steer`, { text }),

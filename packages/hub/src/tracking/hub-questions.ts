@@ -52,22 +52,22 @@ export function personLineQuestion(key: string, words: string): HubQuestion {
 }
 
 /**
- * Whether to try again a goal of an order whose run stopped more than once (VAN-5049). `goal` names it as a link.
- * `ends` says how each run ended, and `host` whether the hub has a machine to start the goal on itself (VAN-3191).
+ * Whether to try again an item of an order whose run stopped more than once (VAN-5049). `goal` names it as a link.
+ * `ends` says how each run ended, and `host` whether the hub has a machine to start the item on itself (VAN-3191).
  */
 export function stoppedQuestion(order: string, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
   const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
-  const again = host ? 'An agent starts on the goal once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (make one a host under Your machines, on Tokens and connections).';
+  const again = host ? 'An agent starts on the item once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (make one a host under Your machines, on Tokens and connections).';
   return {
     text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {
       header: 'Try again, or let it go?',
-      why: `${order} cannot move past this goal until you say.`,
-      before: `${order} is a larger piece of work that includes this goal. Agents started on the goal ${tries} times and stopped each time, so the hub stopped starting it.`,
-      silent: `With no answer, the goal is not started again, and ${order} waits on it.`,
+      why: `${order} cannot move past this item until you say.`,
+      before: `${order} is a larger piece of work that includes this item. Agents started on the item ${tries} times and stopped each time, so the hub stopped starting it.`,
+      silent: `With no answer, the item is not started again, and ${order} waits on it.`,
       choices: [
-        { label: 'Try it again', line: again, then: `The agent that runs ${order} reads your answer and starts the goal again.` },
-        { label: 'Let it go', line: `The goal is dropped, and ${order} is finished without it.`, then: `The agent that runs ${order} reads your answer and goes on with the rest.` },
+        { label: 'Try it again', line: again, then: `The agent that runs ${order} reads your answer and starts the item again.` },
+        { label: 'Let it go', line: `The item is dropped, and ${order} is finished without it.`, then: `The agent that runs ${order} reads your answer and goes on with the rest.` },
       ],
     },
   };

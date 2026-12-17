@@ -1,7 +1,7 @@
 /**
  * One log of orders at three heights (VAN-5049 points 16 and 17). The
  * order's own page reads its events whole; a space and a person read the
- * same events, one row per order: whose move it is, its goals so far, and
+ * same events, one row per order: whose move it is, its items so far, and
  * the newest line its log holds. No second log is kept.
  */
 import type { AppContext } from '../context.ts';
@@ -23,7 +23,7 @@ export interface OrderRow {
   /** Whose move it is while it is open. */
   readonly move: OrderMove | null;
   readonly class: Row['class'];
-  /** Its goals, and how many of them closed. */
+  /** Its items, and how many of them closed. */
   readonly goals: { readonly done: number; readonly total: number };
   /** The newest line of its log, and when it was written. */
   readonly line: { readonly text: string; readonly at: string } | null;

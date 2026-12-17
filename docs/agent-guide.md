@@ -1933,7 +1933,7 @@ roadmap. Each initiative builds one item at a time. Work under no
 initiative shares one line of its own. A drawing gives each initiative a
 row, its lane; a lane is never a thing that holds work.
 
-- **In files:** `roadmap-item`
+- **In files:** `roadmap-item`; in code also `stream` and `outcome`
 - **Replaces:** outcome, stream, workstream
 
 #### Item {#word-item}
@@ -1987,6 +1987,9 @@ The order of what is next: a program's, horizon first and then place,
 and a department's across its programs. Every reader that names a next
 item follows it.
 
+- **In files:** `guide#the-one-order`
+- **Replaces:** the one order
+
 #### Paused {#word-paused}
 
 Started work nobody is on now. It keeps its progress, and the next person
@@ -2016,7 +2019,7 @@ One working session of one agent, from its start to its end.
 What a person asked agents to do: the items to work, in the order given.
 The hub starts each in turn. A run's order is what it was asked to do.
 
-- **In files:** `handout`
+- **In files:** `handout`; in code its items are `goals`
 - **Replaces:** hand-out
 
 #### Job {#word-job}
@@ -5225,7 +5228,7 @@ note you may change has Edit or retract under it.
   choice, and one choice sends at once. The hub's own questions (who
   should own an item no rule gives an owner, whether shipped work is
   done, a run in the catalog that did not end well on an item no agent
-  works, a goal of an order that stopped twice) say what led to them,
+  works, an item of an order that stopped twice) say what led to them,
   what each choice starts, and what stays stuck with no answer, in the
   hub's own words; one where the hub has no view marks no pick.
 
@@ -9612,14 +9615,14 @@ from `program/<scope>#next` and `program/<scope>#asks`, never from this
 conversation:
 
 - **The initiatives:** each one running, its run, and its next item.
-- **Side by side:** the goals that may start beside them, which share no
+- **Side by side:** the items that may start beside them, which share no
   item with a running initiative.
 - **Off the roadmap:** each item `#next` lists there. Sort or close it in
   the same turn when the hub shows how: a duplicate of another item, work
   a later release already covers, or a task that belongs under an open
   initiative. Bring the rest as a question on its item, with your pick.
 - **Waiting on them:** each step only they can take, as its link.
-- **Your pick:** the one goal to hand out next, and why it comes first.
+- **Your pick:** the one item to hand out next, and why it comes first.
   Handing it out still waits on their word.
 
 When the roadmap and the work off it are both empty, say so in one line.
@@ -9695,7 +9698,7 @@ the hub carries.
 3. **Do what an order left to you.** An order whose move is `machine`
    waits on a worker on this machine: open or wake it. An order whose
    move is the person's goes in the report with what it waits on. An
-   order whose move is `proof` waits on the hub alone: its goals are
+   order whose move is `proof` waits on the hub alone: its items are
    built and finish once a release carries their commits, so nobody
    opens a worker on it. Never
    open a worker on an item a run at work holds, on one that waits, or on
@@ -9781,16 +9784,16 @@ scopes:
   person lifts it.
 - A walk-in is an order of its own (VAN-3172). A session that claims an
   item outside any order, with no order that names items, opens a
-  walk-in order: one goal, the item it claimed, owned by the person the
+  walk-in order: one item, the one it claimed, owned by the person the
   session acts for, labelled `walk_in: yes`, and the claim's answer names
   it. A claim on an item an open order holds, itself or an item above it,
   opens none. A session walks in once: its next item outside any order
-  joins its walk-in order as another goal. The hub files the order for
+  joins its walk-in order as another item. The hub files the order for
   the person, so it is never the run's own work, spend, or filing; agents
-  are offered its goals, never the order. The hub never starts a walk-in's
-  goals for its person: once nobody holds any of them, the session has
+  are offered its items, never the order. The hub never starts a walk-in's
+  items for its person: once nobody holds any of them, the session has
   left it, and it stops, freeing its place under `walkins`. `walkins` counts a program's running walk-in orders, each
-  once; its goals never count toward `cap`. A program with no `walkins`
+  once; its items never count toward `cap`. A program with no `walkins`
   has no walk-in limit. A walk-in past it waits: its order is filed in
   the state Held, with why, and the claim is refused with the reason and
   the order's key. Its owner lets it through by moving it to Working (`let

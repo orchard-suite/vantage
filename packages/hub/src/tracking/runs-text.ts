@@ -6,7 +6,7 @@
  * caller's own runs;
  * `runs/<run>` answers one run whole, and `runs/<run>#events@<position>`
  * reads its events on. The Runs tab draws the same answers.
- * `runs/<run>#left` says what is left of the run's hand-out (VAN-3131),
+ * `runs/<run>#left` says what is left of the run's order (VAN-3131),
  * and `runs/this` is the reader's own run, so a session reads what is
  * left before it replies without knowing what its run is called.
  */
@@ -123,7 +123,7 @@ export function runText(ctx: Pick<AppContext, 'config'>, r: RunWhole, after?: nu
 /** The reader's own run, for a session that does not know what its run is called. */
 export const THIS_RUN = 'this';
 
-/** What is left of a run's hand-out as text: whose turn each open piece is, and whether the run may write its closing reply. */
+/** What is left of a run's order as text: whose turn each open piece is, and whether the run may write its closing reply. */
 export function leftText(id: string, left: Left): string {
   const lines = (pieces: readonly LeftItem[]): string[] => pieces.map((x) => `- [${x.key} (${x.title})](${x.url}): ${x.why}`);
   const head = `runs/${id}#left: what is left of ${left.handout ? `"${left.handout}"` : 'this run\'s order'}`;

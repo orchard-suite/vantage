@@ -36,7 +36,7 @@ const worked = (o: Partial<ItemModel> = {}): ItemModel =>
     me: 'user@example.com',
     stops: 'user@example.com',
     agents: { runs: { api, rounds: [], total: 0, live: LIVE, author: true } },
-    order: { key: 'SW-90', title: 'Build Cache the price list', url: '/w/shop/work/SW-90', self: false, says: 'Its goals run on your machine.' },
+    order: { key: 'SW-90', title: 'Build Cache the price list', url: '/w/shop/work/SW-90', self: false, says: 'Its items run on your machine.' },
     ...o,
   });
 
@@ -87,18 +87,18 @@ describe('an item agents work', () => {
     const c = draw(
       item({
         state: { text: 'Working', yours: false, says: 'Working since today.', moves: [{ to: 'stopped', label: 'Stop, to Stopped', button: 'Stop', note: 'required', way: 'aside' }] },
-        order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Nothing can start its goals.', stuck: { why: 'Nothing can start its goals.', fixes: ['On the machine it should run on, run `vantage host on`.'] } },
+        order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Nothing can start its items.', stuck: { why: 'Nothing can start its items.', fixes: ['On the machine it should run on, run `vantage host on`.'] } },
       }),
     );
     const aw = c.querySelector('.aw.stuck')!;
     expect(aw.querySelector('.aw-top')!.textContent).toBe('Nobody can start it');
-    expect(aw.querySelector('.aw-says')!.textContent).toBe('Nothing can start its goals.');
+    expect(aw.querySelector('.aw-says')!.textContent).toBe('Nothing can start its items.');
     expect(aw.querySelector('.aw-fixes code')!.textContent).toBe('vantage host on');
     expect(aw.querySelector('.aw-acts')).toBeNull();
   });
 
   test('an order that can start leads nothing on its own page', () => {
-    const c = draw(item({ order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Agents work its goals.' } }));
+    const c = draw(item({ order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Agents work its items.' } }));
     expect(c.querySelector('.aw')).toBeNull();
   });
 });

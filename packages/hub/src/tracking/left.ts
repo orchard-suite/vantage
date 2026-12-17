@@ -1,12 +1,12 @@
 /**
- * What is left of a run's hand-out (VAN-3131): the whole of what a person
+ * What is left of a run's order (VAN-3131): the whole of what a person
  * handed one agent session, and whose turn each open piece is. A run
- * works its hand-out to the end; it stops only where the turn is a
+ * works its order to the end; it stops only where the turn is a
  * person's (VAN-3129). The plugin's Stop hook reads this and sends the
  * session back to work while any piece is still the agent's.
  *
- * The goals of the order the run works are the seed, then the hand-out's
- * items (or its query's); the run takes them in their program's one order. A parent brings its
+ * The items of the order the run works are the seed, then the order's
+ * items (or its query's); the run takes them in their program's lineup. A parent brings its
  * open parts, and an item brings the open items it waits on, so handing
  * out an outcome hands out the work under it and the work it needs. A
  * part or a wait that answers to another owner stays out: it is that
@@ -28,10 +28,10 @@ import { turnOf, type Turn } from './turn.ts';
 import { runOrder } from './run-order.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 
-/** The most items one hand-out's closure reads: its seed with the parts and waits it brings. */
+/** The most items one order's closure reads: its seed with the parts and waits it brings. */
 export const LEFT_MAX = 60;
 
-/** An open piece of the hand-out, with why it stands where it does. */
+/** An open piece of the order, with why it stands where it does. */
 export interface LeftItem {
   readonly key: string;
   readonly title: string;
@@ -40,11 +40,11 @@ export interface LeftItem {
 }
 
 export interface Left {
-  /** What the run was handed, by name or in its words; absent when the run has no hand-out. */
+  /** What the run was handed, by name or in its words; absent when the run has no order. */
   readonly handout?: string;
   /** Open pieces whose turn is this run's: build them, one after another. */
   readonly next: readonly LeftItem[];
-  /** Open pieces that wait on other pieces of the same hand-out: they come after. */
+  /** Open pieces that wait on other pieces of the same order: they come after. */
   readonly after: readonly LeftItem[];
   /** Open pieces whose turn is a person's, or another run's: the run names them to its person. */
   readonly person: readonly LeftItem[];
@@ -64,10 +64,10 @@ interface Piece {
   readonly elsewhere?: string;
 }
 
-/** Whether a part or a wait joins the hand-out: it answers to nobody, or to the person who handed the work out. */
+/** Whether a part or a wait joins the order: it answers to nobody, or to the person who handed the work out. */
 const theirs = (owner: Owner | null, by: string): boolean => !owner || (owner.kind === 'user' && owner.id === by);
 
-/** The seed keys: the goals of the order the run works (VAN-3172 point 2), then the items the hand-out names, then its query's. */
+/** The seed keys: the items of the order the run works (VAN-3172 point 2), then the items the order names, then its query's. */
 async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): Promise<string[]> {
   const order = await runOrder(ctx.dbRead, p.orgId, run, h);
   const goals = order
@@ -78,7 +78,7 @@ async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): P
   return [...new Set(keys)];
 }
 
-/** What is left of a run's hand-out, read as the run's own person. */
+/** What is left of a run's order, read as the run's own person. */
 export async function leftOf(ctx: AppContext, p: Principal, run: string): Promise<Left> {
   const row = await maybe<{ handout: HandOut | null; user_id: string | null }>(ctx.dbRead, 'select handout, user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
   if (!row?.handout || row.user_id !== p.userId) return NONE;
@@ -130,7 +130,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
   const after: LeftItem[] = [];
   const person: LeftItem[] = [];
   for (const x of pieces) {
-    // A parent whose open parts are in the hand-out is carried by them; it comes back once they are done.
+    // A parent whose open parts are in the order is carried by them; it comes back once they are done.
     if (parents.has(x.item.id)) continue;
     const one = (why: string): LeftItem => ({ key: x.item.key, title: x.item.title, url: x.url, why });
     if (x.elsewhere) person.push(one(x.elsewhere));
@@ -144,7 +144,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
       marks.push(`${x.item.key}:${x.item.events}`);
     }
   }
-  // The run takes its pieces in their program's one order, so a reorder on the Schedule changes what it takes next (VAN-5055).
+  // The run takes its pieces in their program's lineup, so a reorder on the Schedule changes what it takes next (VAN-5055).
   const ids = new Map(pieces.map((x) => [x.item.key, x.item.id]));
   const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)) : new Map<string, Place>();
   return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more, mark: marks.sort().join(' ') };
