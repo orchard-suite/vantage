@@ -138,3 +138,11 @@ export async function pulseNow(ctx: Pick<AppContext, 'db' | 'log'>, who: { reado
   await keepPulse(db, who, from, new Map([[m, events]]));
   pulseTeller(ctx).touch(who.userId, [m]);
 }
+
+/** A Sprout conversation's write, with `also` and then the pulse its events make, in one transaction: the hub's own sessions run no hooks, so the hub counts their events as it keeps them. */
+export const withPulse =
+  (ctx: Pick<AppContext, 'db' | 'log'>, row: { readonly org_id: string; readonly user_id: string }, conversation: string, bodies: readonly EventBody[], also?: (tx: Db) => Promise<void>) =>
+  async (tx: Db): Promise<void> => {
+    await also?.(tx);
+    await pulseNow(ctx, { orgId: row.org_id, userId: row.user_id }, { conversation }, sproutEvents(bodies), tx);
+  };
