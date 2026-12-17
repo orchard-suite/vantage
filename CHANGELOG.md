@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.47.0](https://github.com/orchard-suite/vantage/compare/v7.46.4...v7.47.0) (2026-12-17)
+
+### Features
+
+* **vantage:** run sprout on a default template ([25c7ec2](https://github.com/orchard-suite/vantage/commit/25c7ec25752131a15a9301723fc28e38911cf3ac))
+
 ## [7.46.4](https://github.com/orchard-suite/vantage/compare/v7.46.3...v7.46.4) (2026-12-17)
 
 ### Bug Fixes
