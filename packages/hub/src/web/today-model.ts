@@ -18,7 +18,7 @@ import type { HomeTabs } from './dashboard-model.ts';
 import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 import type { StateClass } from '@vantage/model';
-import type { PanelData } from '../widgets/panel/frame.ts';
+import type { PanelData, PanelStat } from '../widgets/panel/frame.ts';
 import type { PanelSpec } from '../widgets/panel/spec.ts';
 import type { Width } from '../widgets/panel/names.ts';
 
@@ -146,6 +146,28 @@ export interface OrreryAction {
   readonly href?: string;
 }
 
+/** One edition of an Orrery report: when it was published, what it said in a line, and its headline numbers. */
+export interface ReportEdition {
+  readonly number: number;
+  readonly at: string;
+  readonly summary: string;
+  /** The period it covers, by key, when it was published for one. */
+  readonly period?: string;
+  /** Where it opens in Orrery. */
+  readonly href?: string;
+  readonly numbers: readonly PanelStat[];
+}
+
+/** An Orrery report a person may read (VAN-5064 point 3), its newest editions first. */
+export interface OrreryReport {
+  readonly key: string;
+  readonly title: string;
+  readonly href?: string;
+  readonly editions: readonly ReportEdition[];
+  /** Orrery's page that compares the two editions shown, at the large size. */
+  readonly compare?: string;
+}
+
 /** The Orrery actions a person may run, the first of them, and how many there are. */
 export interface OrreryActions {
   readonly actions: readonly OrreryAction[];
@@ -203,6 +225,7 @@ export interface WidgetData {
   readonly program: TodayProgram | Unread;
   readonly orrery: PanelData | Unread;
   readonly action: OrreryAction | Unread;
+  readonly report: OrreryReport | Unread;
   readonly actions: OrreryActions | Unread;
   readonly 'space-health': SpacePart<'health'> | Unread;
   readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review' | 'moving'> | Unread;

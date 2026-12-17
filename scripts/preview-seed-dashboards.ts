@@ -130,14 +130,47 @@ function actionAnswer(url: URL, init: RequestInit | undefined): Response | undef
   return Response.json({ ...a, canRun: true });
 }
 
-/** A stand-in for the catalog's saved queries and self-service actions; anything else goes to the next stand-in. */
+/** The monthly cloud cost report Ada may read, its editions newest first, each with the headline numbers it kept. */
+const COST_REPORT = (() => {
+  const now = new Date();
+  const month = (back: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
+  const said = ['Spend passed its budget in the last two weeks; storage grew fastest.', 'Spend held under budget; two idle clusters were retired.', 'The new region doubled egress for a week, then settled.', 'A quiet month, under budget everywhere.'];
+  const spend = [6_420_000, 5_310_000, 5_870_000, 4_990_000];
+  const budget = [6_000_000, 5_500_000, 5_500_000, 5_000_000];
+  const services = [48, 46, 46, 41];
+  return {
+    report: { key: 'cloud-cost', title: 'Monthly cloud cost' },
+    editions: said.map((summary, i) => ({
+      number: 24 - i,
+      publishedAt: new Date(month(i).getTime() + 2 * 86_400_000 + 15 * 3_600_000).toISOString(),
+      summary,
+      period: month(i + 1).toISOString().slice(0, 7),
+      headline: { spend: spend[i]!, budget: budget[i]!, services: services[i]!, share: Math.round((spend[i]! / budget[i]!) * 1000) / 10 },
+    })),
+    stats: [
+      { name: 'spend', title: 'Spend', format: USD },
+      { name: 'budget', title: 'Budget', format: USD },
+      { name: 'share', title: 'Of budget', unit: '%', decimals: 1 },
+      { name: 'services', title: 'Services billed' },
+    ],
+  };
+})();
+
+function reportAnswer(url: URL): Response | undefined {
+  if (url.pathname === '/v1/reports') return Response.json({ reports: [{ key: COST_REPORT.report.key, title: COST_REPORT.report.title, home: { title: 'Platform' } }], total: 1 });
+  const m = /^\/v1\/reports\/([^/]+)$/.exec(url.pathname);
+  if (!m) return undefined;
+  return decodeURIComponent(m[1]!) === COST_REPORT.report.key ? Response.json(COST_REPORT) : Response.json({ error: 'not found' }, { status: 404 });
+}
+
+/** A stand-in for the catalog's saved queries, reports, and self-service actions; anything else goes to the next stand-in. */
 export function dashboardsEndpoint(next: typeof fetch): typeof fetch {
   return Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
       if (url.origin !== CATALOG) return next(input, init);
       if (url.pathname === '/v1/queries') return Response.json({ queries: QUERIES });
-      const acted = actionAnswer(url, init);
+      const acted = actionAnswer(url, init) ?? reportAnswer(url);
       if (acted) return acted;
       const run = /^\/v1\/queries\/([^/]+)\/run$/.exec(url.pathname);
       if (!run) return next(input, init);
@@ -162,6 +195,9 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
       { kind: 'orrery', size: 's', ref: 'q-cost' },
       { kind: 'orrery', size: 'm', ref: 'q-cost' },
       { kind: 'orrery', size: 'l', ref: 'q-spend' },
+      { kind: 'report', size: 's', ref: 'cloud-cost' },
+      { kind: 'report', size: 'm', ref: 'cloud-cost' },
+      { kind: 'report', size: 'l', ref: 'cloud-cost' },
       { kind: 'item', size: 'm', ref: launch.key },
       { kind: 'program', size: 'm', ref: 'beacon' },
       { kind: 'orrery', size: 'l', ref: 'q-alerts' },

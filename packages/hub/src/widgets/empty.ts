@@ -48,6 +48,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   item: { what: 'One piece of work you pinned, and whose move it is.', start: 'Pin an item from its own page.', failed: again('This item') },
   program: { what: 'One program you pinned, and how it is going.', start: 'Pin a program from its own page.', failed: again('This program') },
   orrery: { what: 'A saved query from Orrery, as Orrery shows it to you.', start: 'Pick one of your saved queries.', failed: again('This query') },
+  report: { what: "An Orrery report's editions, as Orrery lets you read them.", start: 'Pick a report Orrery lets you read.', failed: again('This report') },
   action: { what: 'One self-service action you can run from here.', start: 'Pick an action Orrery lets you run.', failed: again('This action') },
   actions: { what: 'Every self-service action you may run.', start: 'Shows once Orrery offers you an action.', failed: again('Your actions') },
   'space-health': { what: 'How this space is going, in a word and a few lines.', start: 'Its owner writes it, or the hub drafts it from the work.', failed: again('How it is going') },

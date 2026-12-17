@@ -86,7 +86,7 @@ function Gauge({ stat }: { readonly stat: PanelStat }) {
 }
 
 /** The first row's numbers, each large with its light and the word for it, side by side. */
-function Headline({ stats }: { readonly stats: readonly PanelStat[] }) {
+export function Headline({ stats }: { readonly stats: readonly PanelStat[] }) {
   return (
     <div className="pn-head-n">
       {stats.map((s, i) => (

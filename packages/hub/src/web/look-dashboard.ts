@@ -140,6 +140,17 @@ export const DASHBOARD_CSS = `
 .db-del{margin-right:8px}
 .oa-ran a{display:inline-flex;align-items:center;gap:4px;min-height:24px;color:var(--accent-ink)}
 .pin>.menu{width:300px}
+.rp-of{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
+.rp-of a,.rp-name a,.rp-side a{color:var(--accent-ink);text-underline-offset:3px}
+.rp-row{font-size:var(--fs-s);color:var(--muted)}
+.rp-name{font-size:var(--fs-m);color:var(--ink)}
+.rp-said{flex:1 1 100%;color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
+.rp-wrap{overflow-x:auto;margin-top:8px}
+.rp-side{width:100%;border-collapse:collapse;font-size:var(--fs-m)}
+.rp-side th,.rp-side td{padding:8px 12px 8px 0;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp-side thead th,.rp-side thead td{border-top:0;font:var(--w-medium) var(--fs-xs) var(--font);letter-spacing:var(--caps-track);text-transform:uppercase}
+.rp-side th[scope=row]{text-align:left;font-weight:400;color:var(--muted);white-space:normal}
+.rp-side td:last-child{color:var(--ink);font-weight:var(--w-medium)}
 @container main (max-width:1099px){
 .db-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 .db-cell.s3,.db-cell.s4{grid-column:span 3}

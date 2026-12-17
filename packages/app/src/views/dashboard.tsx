@@ -41,7 +41,7 @@ const built = (k: Pick['kind']): k is 'panel' | 'section' => k === 'panel' || k 
 function thing(w: WidgetSlot): string | undefined {
   if (!w.ref || 'failed' in w) return w.ref;
   if (w.kind === 'program' || w.kind === 'orrery') return isUnread(w.data) ? w.ref : w.data.name;
-  if (w.kind === 'action') return isUnread(w.data) ? w.ref : w.data.title;
+  if (w.kind === 'action' || w.kind === 'report') return isUnread(w.data) ? w.ref : w.data.title;
   if (w.kind === 'item') return w.ref;
   return !w.data || isUnread(w.data) || !('space' in w.data) ? w.ref : w.data.space.name;
 }

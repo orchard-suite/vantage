@@ -2518,9 +2518,12 @@ widgets:
 The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
 `upkeep`, `shipped`, `programs`), each read as the person who opens the
 dashboard, `runs` (the person's agents' runs today on the one lane of
-runs that Today's day, Builders, and an item draw, VAN-5059 point 8), four that point at one thing in `ref`: `item` (a key),
+runs that Today's day, Builders, and an item draw, VAN-5059 point 8), five that point at one thing in `ref`: `item` (a key),
 `program` (a program's scope id), `orrery` (an Orrery saved query's id),
-and `action` (an Orrery self-service action's id), and `actions`, the
+`report` (an Orrery report's key: small, its newest edition's headline
+numbers; medium, its newest editions; large, its two newest side by
+side; each edition opens in Orrery, read as the person by name), and
+`action` (an Orrery self-service action's id), and `actions`, the
 list of every Orrery action the person may run. A space's parts are
 kinds too, the parts of its Overview: `space-health`, `space-work`
 (small, Moving: what is in progress, split by state), `space-orders`

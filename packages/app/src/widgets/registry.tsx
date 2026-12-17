@@ -16,6 +16,7 @@ import { AgentsWidget, DeliveredWidget, GoalsWidget, ProgramsWidget, RunsWidget,
 import { SproutWidget } from './sprout.tsx';
 import { ItemWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
+import { ReportWidget } from './orrery-report.tsx';
 import { AgentsPart, DecidedWidget, DocsWidget, IncomingWidget, LeadWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
 
 type Draw<K extends WidgetKind> = (p: { readonly data: WidgetData[K]; readonly size: WidgetSize }) => ReactNode;
@@ -35,6 +36,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   program: (p) => <ProgramWidget {...p} />,
   orrery: (p) => <PanelWidget {...p} />,
   action: (p) => <ActionWidget {...p} />,
+  report: (p) => <ReportWidget {...p} />,
   actions: (p) => <ActionsWidget {...p} />,
   'space-health': (p) => <HealthWidget {...p} />,
   'space-work': (p) => <WorkWidget {...p} />,

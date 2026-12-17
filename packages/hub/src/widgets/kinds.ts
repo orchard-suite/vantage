@@ -27,19 +27,20 @@ export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'delivered', 'goa
 /** The parts of a space's Overview, in the order the hub lays them out. */
 export const SPACE_KINDS = ['space-health', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-agents', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
-export const WIDGET_KINDS = [...TODAY_KINDS, 'runs', 'panel', 'section', 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
+export const WIDGET_KINDS = [...TODAY_KINDS, 'runs', 'panel', 'section', 'item', 'program', 'orrery', 'report', 'action', 'actions', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type TodayKind = (typeof TODAY_KINDS)[number];
 export type SpaceKind = (typeof SPACE_KINDS)[number];
 
 /** What a kind that points at one thing names in its `ref`: an item's key, a program's scope id, an Orrery saved query's id, an Orrery action's id, or a space's slug. */
-export type WidgetRef = 'item' | 'program' | 'orrery' | 'action' | 'space';
+export type WidgetRef = 'item' | 'program' | 'orrery' | 'report' | 'action' | 'space';
 
 /** How the gallery asks which thing a pointing kind shows, and what it says when there is none to pick. */
 export const REF_WORDS: Readonly<Record<WidgetRef, { readonly ask: string; readonly none: string }>> = {
   item: { ask: 'Its key', none: '' },
   program: { ask: 'Which program', none: 'This hub has no program yet.' },
   orrery: { ask: 'Which saved query', none: 'You have no saved query in Orrery you may open.' },
+  report: { ask: 'Which report', none: 'Orrery has no report you may read.' },
   action: { ask: 'Which action', none: 'Orrery has no action you may run.' },
   space: { ask: 'Which space', none: 'You belong to no space yet.' },
 };
@@ -103,6 +104,7 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   item: { name: 'Item', need: 'always', icon: 'flag', sizes: ['s', 'm'], shows: { s: 'Where it stands and whose move it is', m: 'Its Done when, line by line' }, spans: { s: 3, m: 6 }, ref: 'item', shelf: 'one' },
   program: { name: 'Program', need: 'always', icon: 'program', sizes: ['s', 'm'], shows: { s: 'Its health and why', m: 'Its health and its work' }, spans: { s: 3, m: 6 }, ref: 'program', shelf: 'one' },
   orrery: { name: 'Orrery query', need: 'always', icon: 'table', sizes: ['s', 'm', 'l'], shows: { s: "Its first row's numbers, large, each with its light", m: 'Its first 8 rows, as Orrery shows them to you', l: 'A line over time with its budget, where it has dates; else its first 25 rows' }, spans: { s: 4, m: 6, l: 12 }, today: 'm', ref: 'orrery', shelf: 'orrery' },
+  report: { name: 'Orrery report', need: 'always', icon: 'page', sizes: ['s', 'm', 'l'], shows: { s: "Its newest edition's headline numbers", m: 'Its newest editions, each opening in Orrery', l: 'Its two newest editions side by side' }, spans: { s: 4, m: 6, l: 12 }, ref: 'report', shelf: 'orrery' },
   action: { name: 'Orrery action', need: 'always', icon: 'play', sizes: ['s', 'm'], shows: { s: 'Its name, its last run, and Run', m: 'What it does, its last run, and Run' }, spans: { s: 3, m: 6 }, ref: 'action', shelf: 'orrery' },
   actions: { name: 'Orrery actions', need: 'always', icon: 'grid', sizes: ['m', 'l'], shows: { m: 'The first 6 actions you may run, each with Run', l: 'Every action you may run, by group, each with Run' }, spans: { m: 6, l: 12 }, shelf: 'orrery' },
   'space-health': { name: 'How it is going', need: 'always', icon: 'chart', sizes: ['m', 'l'], shows: { m: 'Its health word and story', l: 'Its health word and story, who said so, and the owner\'s change' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },

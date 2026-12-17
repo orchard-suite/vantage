@@ -19,6 +19,7 @@ import { dashboardsIn } from '../dashboards/repo.ts';
 import { ownWorkspace } from '../dashboards/tabs.ts';
 import { copyDashboard, dashboardHref, mayChangeDashboards, newDashboard, pinWidget, saveDashboard } from '../dashboards/write.ts';
 import { orreryQueries } from '../widgets/pinned.ts';
+import { orreryReports } from '../widgets/orrery-report.ts';
 import { orreryActions } from '../widgets/orrery-actions.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -80,14 +81,15 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json(await copyDashboard(ctx, principal(c), c.req.param('ws'), c.req.param('slug')));
   });
 
-  reg.add({ method: 'get', path: '/dashboards/choices/{ref}', summary: 'What a widget that points at one thing may name, as the caller sees it: the programs, the Orrery saved queries they may open, the Orrery actions they may run, or the spaces they belong to', tag: 'dashboards', auth: 'user', responses: { '200': '{ choices: [{ id, title }] }', '400': 'a ref other than program, orrery, action, or space' } });
+  reg.add({ method: 'get', path: '/dashboards/choices/{ref}', summary: 'What a widget that points at one thing may name, as the caller sees it: the programs, the Orrery saved queries they may open, the Orrery reports they may read, the Orrery actions they may run, or the spaces they belong to', tag: 'dashboards', auth: 'user', responses: { '200': '{ choices: [{ id, title }] }', '400': 'a ref other than program, orrery, report, action, or space' } });
   app.get('/dashboards/choices/:ref', async (c) => {
     const p = principal(c);
     const ref = c.req.param('ref');
     if (ref === 'orrery') return c.json({ choices: await orreryQueries(ctx, p) });
     if (ref === 'action') return c.json({ choices: await orreryActions(ctx, p) });
+    if (ref === 'report') return c.json({ choices: await orreryReports(ctx, p) });
     if (ref === 'space') return c.json({ choices: (await memberWorkspaces(ctx.db, p)).filter((w) => !w.disabled_at).map((w) => ({ id: w.slug, title: spaceName(w, p.userId) })) });
-    if (ref !== 'program') throw badRequest('a choice list is for program, orrery, action, or space; an item is named by its key');
+    if (ref !== 'program') throw badRequest('a choice list is for program, orrery, report, action, or space; an item is named by its key');
     const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
     return c.json({ choices: scopes.filter((s) => s.kind === 'program').map((s) => ({ id: s.id, title: s.name })) });
   });

@@ -67,7 +67,7 @@ export function overviewLayout(holds: { readonly goals: boolean; readonly work: 
   return [w('space-health', 'l'), ...goals('m'), w('space-decided', 'm'), w('space-docs', 'l')];
 }
 
-const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", action: "an Orrery action's id", space: "a space's slug" } as const;
+const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", report: "an Orrery report's key", action: "an Orrery action's id", space: "a space's slug" } as const;
 
 export interface DashboardText extends DashboardFilters {
   readonly name: string;
