@@ -1,21 +1,20 @@
 /**
- * The Goals place (VAN-5054): goals across every workspace the reader may
- * see, cut by a switch. The switch lists Mine, then each scope on the
- * reader's own chain in the scope tree, nearest first, by that scope's own
- * name, up to everyone. A reader's chain starts at each scope whose
- * identity groups hold a team of theirs and each scope they steward, and
- * climbs to the root. The hub names no level of its own: a tree with one
- * root the chain reaches says everyone by that root's name. The page and
- * the text address `goals` read the same cut.
+ * The Goals place (VAN-5054, VAN-5078): goals across every workspace the reader may
+ * see, cut by a switch. The switch lists everyone first, then each scope on
+ * the reader's own chain in the scope tree, from the top down, by that
+ * scope's own name, then Mine; it lists only a cut that holds a goal the
+ * reader may see that year, so no choice opens on an empty page. A reader's
+ * chain starts at each scope whose identity groups hold a team of theirs
+ * and each scope they steward, and climbs to the root. The hub names no
+ * level of its own: a tree with one root the chain reaches says everyone by
+ * that root's name. The page and the text address `goals` read the same cut.
  */
-import { factsOf } from '../widgets/applies.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
-import { findItem, reachOf, type Reach } from './access.ts';
-import { maybe } from '../db/db.ts';
+import { findItem, reachOf } from './access.ts';
 import { goalOf, type GoalView } from './goal.ts';
 import { sightOf, type SightGoal, type SightStep } from './goal-sight.ts';
 import type { ItemState } from './state.ts';
@@ -55,9 +54,10 @@ export interface Cuts {
 }
 
 /**
- * The switch for a reader: `homes` are the scopes they belong to and
- * `stewarded` the scopes they answer for. Pure, so a tree of any shape is
- * tested without a hub.
+ * The switch for a reader, before it knows which cuts hold goals: `homes`
+ * are the scopes they belong to and `stewarded` the scopes they answer for.
+ * Everyone first, then their chain from the top down, then Mine. Pure, so a
+ * tree of any shape is tested without a hub.
  */
 export function cutsOf(tree: readonly Scope[], homes: readonly string[], stewarded: readonly string[]): Cuts {
   const byId = new Map(tree.map((s) => [s.id, s]));
@@ -67,50 +67,80 @@ export function cutsOf(tree: readonly Scope[], homes: readonly string[], steward
     return out;
   };
   const depth = (s: Scope): number => up(s.id).length;
-  const chain = [...new Set([...homes, ...stewarded].flatMap((id) => up(id)))].sort((a, b) => depth(b) - depth(a) || a.name.localeCompare(b.name));
+  const chain = [...new Set([...homes, ...stewarded].flatMap((id) => up(id)))].sort((a, b) => depth(a) - depth(b) || a.name.localeCompare(b.name));
   const roots = tree.filter((s) => !s.parent || !byId.has(s.parent));
   // One root the chain reaches is the whole organization, said by its own name.
   const whole = roots.length === 1 && chain.includes(roots[0]!) ? roots[0] : undefined;
   const idOf = (s: Scope): string => (s === whole ? EVERYONE_CUT : s.id);
   const cuts: Cut[] = [
-    { id: MINE_CUT, name: 'Mine', kind: 'mine' },
-    ...chain.filter((s) => s !== whole).map((s): Cut => ({ id: s.id, name: s.name, kind: 'scope', scope: s.id, level: s.kind })),
     whole ? { id: EVERYONE_CUT, name: whole.name, kind: 'everyone', level: whole.kind } : { id: EVERYONE_CUT, name: 'Everyone', kind: 'everyone' },
+    ...chain.filter((s) => s !== whole).map((s): Cut => ({ id: s.id, name: s.name, kind: 'scope', scope: s.id, level: s.kind })),
+    { id: MINE_CUT, name: 'Mine', kind: 'mine' },
   ];
   const top = stewarded.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])).sort((a, b) => depth(a) - depth(b) || a.name.localeCompare(b.name))[0];
   return { cuts, opens: top ? idOf(top) : MINE_CUT };
 }
 
-/** Whether a cut holds a goal this year that the reader may see. */
-export async function holdsGoals(ctx: AppContext, p: Principal, cut: Cut, year: number, reach: Reach): Promise<boolean> {
-  const { where, params } = await itemWhere(ctx, p, cutQuery(cut, year), reach);
-  return !!(await maybe(ctx.dbRead, `select 1 as x from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} limit 1`, params));
+/**
+ * The cuts of a switch that hold a goal for `year` the reader may see, given
+ * the scopes that hold one (`holding`): a scope cut holds one when a scope at
+ * or under it does. Pure, so a tree of any shape is tested without a hub.
+ */
+export function cutsHolding(tree: readonly Scope[], cuts: readonly Cut[], holding: ReadonlySet<string>, mine: boolean, everyone: boolean): Set<string> {
+  const kids = new Map<string, string[]>();
+  for (const s of tree) if (s.parent) kids.set(s.parent, [...(kids.get(s.parent) ?? []), s.id]);
+  const holds = (id: string, seen = new Set<string>()): boolean => !seen.has(id) && (seen.add(id), holding.has(id) || (kids.get(id) ?? []).some((k) => holds(k, seen)));
+  return new Set(cuts.filter((c) => (c.kind === 'mine' ? mine : c.kind === 'everyone' ? everyone : holds(c.scope!))).map((c) => c.id));
 }
 
 /**
- * Where the place opens when the reader stewards no scope (VAN-5066 point 3):
- * on Mine when they own a goal this year, else on the nearest cut up their
- * chain that holds one, so a person whose team or organization has goals
- * never opens on an empty page. A steward opens on their own scope.
+ * The switch with only the cuts that hold goals (VAN-5078), and where it
+ * opens: a steward's own scope, else Mine, else the nearest cut up the
+ * reader's chain that holds goals (VAN-5066 point 3), else everyone. A cut
+ * an address names stays, so another year of it still opens; a switch with
+ * nothing to show keeps everyone, so the page says why it is empty.
  */
-export async function opening(ctx: AppContext, p: Principal, cs: Cuts, year: number): Promise<Cuts> {
-  // A reader who may see no goal this year looks no further.
-  if (cs.opens !== MINE_CUT || !(await factsOf(ctx, p, year)).goals) return cs;
+export function narrowed(cs: Cuts, held: ReadonlySet<string>, named?: string): Cuts {
+  const cuts = cs.cuts.filter((c) => held.has(c.id) || c.id === named);
+  const nearest = [...cs.cuts].reverse().find((c) => c.kind === 'scope' && held.has(c.id));
+  const opens = held.has(cs.opens) ? cs.opens : held.has(MINE_CUT) ? MINE_CUT : (nearest?.id ?? EVERYONE_CUT);
+  return { cuts: cuts.length ? cuts : cs.cuts.filter((c) => c.kind === 'everyone'), opens };
+}
+
+/** The scopes under each root the reader's switch reaches that hold a goal for `year` the reader may see, each goal by its own scope or its space's. */
+async function goalScopes(ctx: AppContext, p: Principal, roots: readonly string[], year: number): Promise<Set<string>> {
   const reach = await reachOf(ctx, p);
-  for (const cut of cs.cuts) if (await holdsGoals(ctx, p, cut, year, reach)) return { ...cs, opens: cut.id };
-  return cs;
+  const found = await Promise.all(
+    roots.map(async (scope) => {
+      const { where, params } = await itemWhere(ctx, p, { bases: ['goal'], year, scope }, reach);
+      return ctx.dbRead.query<{ s: string }>(`select distinct coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as s from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}`, params);
+    }),
+  );
+  return new Set(found.flat().map((r) => r.s));
 }
 
-/** The switch for the caller, read from the scope tree, their teams, and the tree's stewards, opening where the reader's goals are for `year`; an address that names its cut skips the look. */
+/** Whether a cut that names no scope holds a goal this year the reader may see. */
+async function holdsGoals(ctx: AppContext, p: Principal, cut: Cut, year: number): Promise<boolean> {
+  const { where, params } = await itemWhere(ctx, p, cutQuery(cut, year), await reachOf(ctx, p));
+  return (await ctx.dbRead.query(`select 1 as x from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} limit 1`, params)).length > 0;
+}
+
+/** The switch for the caller, read from the scope tree, their teams, and the tree's stewards, with only the cuts that hold goals for `year`; a cut an address names stays. */
 export async function cutsFor(ctx: AppContext, p: Principal, year: number, named?: string): Promise<Cuts> {
-  const cs = await switchFor(ctx, p);
-  return named ? cs : opening(ctx, p, cs, year);
+  const { cs, tree } = await switchFor(ctx, p);
+  const byId = new Map(tree.map((s) => [s.id, s]));
+  const scoped = cs.cuts.filter((c) => c.kind === 'scope');
+  const roots = [...new Set(scoped.map((c) => { let at = byId.get(c.scope!)!; while (at.parent && byId.has(at.parent)) at = byId.get(at.parent)!; return at.id; }))];
+  const mine = cs.cuts.find((c) => c.kind === 'mine')!;
+  const everyone = cs.cuts.find((c) => c.kind === 'everyone')!;
+  const [holding, ownsOne, seesOne] = await Promise.all([goalScopes(ctx, p, roots, year), holdsGoals(ctx, p, mine, year), holdsGoals(ctx, p, everyone, year)]);
+  return narrowed(cs, cutsHolding(tree, cs.cuts, holding, ownsOne, seesOne), named);
 }
 
-/** The switch for the caller before it knows where it opens. */
-async function switchFor(ctx: AppContext, p: Principal): Promise<Cuts> {
+/** The switch for the caller before it knows which cuts hold goals, with the scope tree it was read from. */
+async function switchFor(ctx: AppContext, p: Principal): Promise<{ cs: Cuts; tree: readonly Scope[] }> {
   const tree = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
-  if (!tree.length) return cutsOf([], [], []);
+  if (!tree.length) return { cs: cutsOf([], [], []), tree };
   const [groups, stewards] = await Promise.all([
     p.teamIds.length ? ctx.dbRead.query<{ g: string }>('select external_group as g from teams where org_id = $1 and id = any($2::text[]) and external_group is not null', [p.orgId, [...p.teamIds]]) : Promise.resolve([]),
     stewardsOf(ctx.dbRead, p.orgId, tree.map((s) => s.id)),
@@ -118,7 +148,7 @@ async function switchFor(ctx: AppContext, p: Principal): Promise<Cuts> {
   const mine = new Set(groups.map((r) => r.g));
   const homes = tree.filter((s) => (s.groups ?? []).some((g) => mine.has(g))).map((s) => s.id);
   const stewarded = tree.filter((s) => isOwner(stewards.get(s.id) ?? null, p)).map((s) => s.id);
-  return cutsOf(tree, homes, stewarded);
+  return { cs: cutsOf(tree, homes, stewarded), tree };
 }
 
 /** The cut an address names, or the one the place opens on; a name the switch does not hold is refused with the ones it does. */

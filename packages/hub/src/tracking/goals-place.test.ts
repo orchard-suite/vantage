@@ -6,7 +6,7 @@ import { replaceScopes, type Scope } from '../scopes/repo.ts';
 import { read as readText } from '../text/read.ts';
 import { goalsPlaceModel } from '../web/goals-place-model.ts';
 import { measure } from './measure.ts';
-import { cutNamed, cutsFor, cutsOf, placeGoals, shapeOf } from './goals-place.ts';
+import { cutNamed, cutsFor, cutsHolding, cutsOf, narrowed, placeGoals, shapeOf } from './goals-place.ts';
 import { goalTree, pictureReach } from './goals-tree.ts';
 import { link, put } from './write.ts';
 
@@ -23,25 +23,37 @@ const TREE: readonly Scope[] = [
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 describe('the switch of the Goals place', () => {
-  test('the switch lists Mine, then each scope on the reader chain nearest first, up to everyone; a steward opens on the highest scope they answer for', () => {
+  test('the switch lists everyone, then each scope on the reader chain from the top down, then Mine; a steward opens on the highest scope they answer for', () => {
     const { cuts, opens } = cutsOf(TREE, ['checkout'], []);
     expect(cuts.map((c) => [c.id, c.kind, c.scope])).toEqual([
-      ['mine', 'mine', undefined],
-      ['checkout', 'scope', 'checkout'],
-      ['payments', 'scope', 'payments'],
       ['everyone', 'everyone', undefined],
+      ['payments', 'scope', 'payments'],
+      ['checkout', 'scope', 'checkout'],
+      ['mine', 'mine', undefined],
     ]);
     expect(opens).toBe('mine');
     // A scope beside the reader's own is no cut of theirs.
     expect(cuts.some((c) => c.id === 'ledger')).toBe(false);
     // A reader the tree does not place gets Mine and Everyone.
-    expect(cutsOf(TREE, ['gone'], []).cuts.map((c) => c.id)).toEqual(['mine', 'everyone']);
+    expect(cutsOf(TREE, ['gone'], []).cuts.map((c) => c.id)).toEqual(['everyone', 'mine']);
     expect(cutsOf(TREE, ['checkout'], ['payments']).opens).toBe('payments');
     expect(cutsOf(TREE, [], ['checkout', 'payments']).opens).toBe('payments');
     expect(cutsOf(TREE, [], ['shop']).opens).toBe('everyone');
     // A tree with two roots names no one of them everyone.
     const two = cutsOf([...TREE, scope('studio', 'Studio', 'organization')], ['checkout'], []);
-    expect(two.cuts.map((c) => c.kind)).toEqual(['mine', 'scope', 'scope', 'scope', 'everyone']);
+    expect(two.cuts.map((c) => c.kind)).toEqual(['everyone', 'scope', 'scope', 'scope', 'mine']);
+  });
+
+  test('the switch offers no cut that would open on an empty page, and opens on one that holds goals', () => {
+    const cs = cutsOf(TREE, ['checkout'], []);
+    // Payments holds a goal of its own and the checkout team none: the team and Mine leave the switch.
+    const held = cutsHolding(TREE, cs.cuts, new Set(['payments']), false, true);
+    expect(narrowed(cs, held)).toEqual({ cuts: cs.cuts.filter((c) => ['everyone', 'payments'].includes(c.id)), opens: 'payments' });
+    // A goal in a team counts for every scope above it.
+    expect([...cutsHolding(TREE, cs.cuts, new Set(['checkout']), true, true)].sort()).toEqual(['checkout', 'everyone', 'mine', 'payments']);
+    // A cut an address names stays, so another year of it still opens; with nothing held, everyone is left to say why.
+    expect(narrowed(cs, new Set(), 'checkout').cuts.map((c) => c.id)).toEqual(['checkout']);
+    expect(narrowed(cs, new Set())).toEqual({ cuts: [cs.cuts[0]!], opens: 'everyone' });
   });
 
   test('a goal reads by its shape: one with child goals, one with a measure and none, or neither', () => {
@@ -111,10 +123,12 @@ describe('the Goals place', () => {
   test('a cut reads its goals for a year, the line above them closed to a reader who may not open them, and refuses a cut that is not theirs', async () => {
     const { t, ada, bob, cy, dee } = await seeded();
     const cs = await cutsFor(t.ctx, bob.principal, 2026);
-    expect([cs.cuts.map((c) => c.id), cs.opens]).toEqual([['mine', 'checkout', 'payments', 'everyone'], 'mine']);
+    expect([cs.cuts.map((c) => c.id), cs.opens]).toEqual([['everyone', 'payments', 'checkout', 'mine'], 'mine']);
     expect((await cutsFor(t.ctx, ada.principal, 2026)).opens).toBe('payments');
     // A reader who owns no goal opens on the nearest goals up their line, never on an empty page (VAN-5066).
-    expect([(await cutsFor(t.ctx, cy.principal, 2026)).opens, (await cutsFor(t.ctx, cy.principal, 2024)).opens]).toEqual(['checkout', 'mine']);
+    expect([(await cutsFor(t.ctx, cy.principal, 2026)).opens, (await cutsFor(t.ctx, cy.principal, 2024)).opens]).toEqual(['checkout', 'everyone']);
+    // A year with no goal leaves only everyone, to say so.
+    expect((await cutsFor(t.ctx, bob.principal, 2024)).cuts.map((c) => c.id)).toEqual(['everyone']);
     // The shop's steward holds no grant and reads every goal under the shop, short of a restricted space (VAN-5066).
     const top = await cutsFor(t.ctx, dee.principal, 2026);
     expect(top.opens).toBe('everyone');
