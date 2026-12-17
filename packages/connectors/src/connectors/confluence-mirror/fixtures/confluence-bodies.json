@@ -1,0 +1,147 @@
+{
+  "results": [
+    {
+      "id": "1001",
+      "status": "current",
+      "title": "Payments",
+      "spaceId": "4242",
+      "parentId": null,
+      "parentType": null,
+      "position": null,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-04T09:00:00.000Z",
+        "message": "",
+        "number": 3,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1001/Payments"
+      },
+      "body": {
+        "atlas_doc_format": {
+          "representation": "atlas_doc_format",
+          "value": "{\"type\": \"doc\", \"version\": 1, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Welcome to the Payments space. Start with \"}, {\"type\": \"text\", \"text\": \"the runbooks\", \"marks\": [{\"type\": \"link\", \"attrs\": {\"href\": \"https://example.atlassian.net/wiki/spaces/PAY/pages/1002/Runbooks\"}}]}, {\"type\": \"text\", \"text\": \".\"}]}, {\"type\": \"extension\", \"attrs\": {\"extensionType\": \"com.atlassian.confluence.macro.core\", \"extensionKey\": \"children\", \"parameters\": {\"macroParams\": {}}}}]}"
+        }
+      }
+    },
+    {
+      "id": "1002",
+      "status": "current",
+      "title": "Runbooks",
+      "spaceId": "4242",
+      "parentId": "1001",
+      "parentType": "page",
+      "position": 10,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-03T09:00:00.000Z",
+        "message": "",
+        "number": 2,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1002/Runbooks"
+      },
+      "body": {
+        "atlas_doc_format": {
+          "representation": "atlas_doc_format",
+          "value": "{\"type\": \"doc\", \"version\": 1, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"How we run payments.\"}]}, {\"type\": \"bulletList\", \"content\": [{\"type\": \"listItem\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Refund a charge\", \"marks\": [{\"type\": \"link\", \"attrs\": {\"href\": \"/wiki/spaces/PAY/pages/1003\"}}]}]}]}, {\"type\": \"listItem\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Rotate keys\", \"marks\": [{\"type\": \"link\", \"attrs\": {\"href\": \"https://example.atlassian.net/wiki/pages/viewpage.action?pageId=1004\"}}]}]}]}]}]}"
+        }
+      }
+    },
+    {
+      "id": "1004",
+      "status": "current",
+      "title": "Rotate keys",
+      "spaceId": "4242",
+      "parentId": "1002",
+      "parentType": "page",
+      "position": 1,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-02T09:00:00.000Z",
+        "message": "",
+        "number": 1,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1004/Rotate+keys"
+      },
+      "body": {
+        "atlas_doc_format": {
+          "representation": "atlas_doc_format",
+          "value": "{\"type\": \"doc\", \"version\": 1, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"The service account password: hunter2Secret99 lives in the vault now.\"}]}, {\"type\": \"codeBlock\", \"attrs\": {\"language\": \"bash\"}, \"content\": [{\"type\": \"text\", \"text\": \"vault kv get payments/keys\"}]}]}"
+        }
+      }
+    },
+    {
+      "id": "1003",
+      "status": "current",
+      "title": "Refund a charge",
+      "spaceId": "4242",
+      "parentId": "1002",
+      "parentType": "page",
+      "position": 2,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-05T09:00:00.000Z",
+        "message": "",
+        "number": 4,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1003/Refund+a+charge"
+      },
+      "body": {
+        "atlas_doc_format": {
+          "representation": "atlas_doc_format",
+          "value": "{\"type\": \"doc\", \"version\": 1, \"content\": [{\"type\": \"heading\", \"attrs\": {\"level\": 2}, \"content\": [{\"type\": \"text\", \"text\": \"Steps\"}]}, {\"type\": \"orderedList\", \"content\": [{\"type\": \"listItem\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Find the charge in \"}, {\"type\": \"text\", \"text\": \"Ember\", \"marks\": [{\"type\": \"strong\"}]}, {\"type\": \"text\", \"text\": \".\"}]}]}, {\"type\": \"listItem\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Refund it, then rotate keys if asked: \"}, {\"type\": \"inlineCard\", \"attrs\": {\"url\": \"https://example.atlassian.net/wiki/spaces/PAY/pages/1004/Rotate+keys\"}}]}]}]}, {\"type\": \"mediaSingle\", \"attrs\": {\"layout\": \"center\"}, \"content\": [{\"type\": \"media\", \"attrs\": {\"type\": \"file\", \"id\": \"file-aaa\", \"collection\": \"contentId-1003\", \"alt\": \"refund screen\"}}]}, {\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Tracked in \"}, {\"type\": \"inlineCard\", \"attrs\": {\"url\": \"https://example.atlassian.net/browse/PAY-7\"}}, {\"type\": \"text\", \"text\": \" and \"}, {\"type\": \"extension\", \"attrs\": {\"extensionType\": \"com.atlassian.confluence.macro.core\", \"extensionKey\": \"jira\", \"parameters\": {\"macroParams\": {\"key\": {\"value\": \"PAY-9\"}}}}}]}, {\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"See the \"}, {\"type\": \"text\", \"text\": \"status page\", \"marks\": [{\"type\": \"link\", \"attrs\": {\"href\": \"https://status.example.com\"}}]}, {\"type\": \"text\", \"text\": \" and a salary page \"}, {\"type\": \"text\", \"text\": \"here\", \"marks\": [{\"type\": \"link\", \"attrs\": {\"href\": \"https://example.atlassian.net/wiki/spaces/PAY/pages/1008\"}}]}, {\"type\": \"text\", \"text\": \".\"}]}]}"
+        }
+      }
+    },
+    {
+      "id": "1005",
+      "status": "current",
+      "title": "Release approval: Beacon 2.4",
+      "spaceId": "4242",
+      "parentId": "1006",
+      "parentType": "folder",
+      "position": 0,
+      "authorId": "acct-bob",
+      "ownerId": "acct-bob",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-03T09:00:00.000Z",
+        "message": "",
+        "number": 2,
+        "minorEdit": false,
+        "authorId": "acct-bob"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1005/Release+approval+Beacon+2.4"
+      },
+      "body": {
+        "atlas_doc_format": {
+          "representation": "atlas_doc_format",
+          "value": "{\"type\": \"doc\", \"version\": 1, \"content\": [{\"type\": \"heading\", \"attrs\": {\"level\": 2}, \"content\": [{\"type\": \"text\", \"text\": \"Project details\"}]}, {\"type\": \"table\", \"attrs\": {}, \"content\": [{\"type\": \"tableRow\", \"content\": [{\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Project number\"}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"4242\"}]}]}]}, {\"type\": \"tableRow\", \"content\": [{\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"App\"}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Beacon\"}]}]}]}, {\"type\": \"tableRow\", \"content\": [{\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Release date\"}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"date\", \"attrs\": {\"timestamp\": \"1798761600000\"}}]}]}]}]}, {\"type\": \"heading\", \"attrs\": {\"level\": 2}, \"content\": [{\"type\": \"text\", \"text\": \"Release notes\"}]}, {\"type\": \"table\", \"attrs\": {}, \"content\": [{\"type\": \"tableRow\", \"content\": [{\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Ticket\"}]}]}, {\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"QA status\"}]}]}]}, {\"type\": \"tableRow\", \"content\": [{\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"inlineCard\", \"attrs\": {\"url\": \"https://example.atlassian.net/browse/PAY-7\"}}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"status\", \"attrs\": {\"text\": \"PASSED\", \"color\": \"green\"}}]}]}]}, {\"type\": \"tableRow\", \"content\": [{\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"PAY-9\"}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"status\", \"attrs\": {\"text\": \"FAILED\", \"color\": \"red\"}}]}]}]}]}, {\"type\": \"heading\", \"attrs\": {\"level\": 2}, \"content\": [{\"type\": \"text\", \"text\": \"Approval\"}]}, {\"type\": \"table\", \"attrs\": {}, \"content\": [{\"type\": \"tableRow\", \"content\": [{\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Approver\"}]}]}, {\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Date\"}]}]}, {\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Approved\"}]}]}, {\"type\": \"tableHeader\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Comments\"}]}]}]}, {\"type\": \"tableRow\", \"content\": [{\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"mention\", \"attrs\": {\"id\": \"acct-ada\", \"text\": \"@Ada Example\"}}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"date\", \"attrs\": {\"timestamp\": \"1798675200000\"}}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"status\", \"attrs\": {\"text\": \"APPROVED\", \"color\": \"green\"}}]}]}, {\"type\": \"tableCell\", \"attrs\": {}, \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Looks good to ship\"}]}]}]}]}]}"
+        }
+      }
+    }
+  ],
+  "_links": {
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

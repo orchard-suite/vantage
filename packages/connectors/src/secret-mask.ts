@@ -10,6 +10,7 @@
  */
 import type { Batch } from './batch.ts';
 import type { Ticket } from './trackers/ticket.ts';
+import type { Wiki, WikiPage } from './wiki/page.ts';
 
 export const MASK = '[masked secret]';
 
@@ -87,6 +88,8 @@ export function maskSecrets(text: string): Masked {
 export interface MaskTally {
   count: number;
   readonly tickets: Map<string, number>;
+  /** How many in each wiki page, by its id (VAN-3202). */
+  readonly pages: Map<string, number>;
 }
 
 function maskTicket(t: Ticket, tally: MaskTally): Ticket {
@@ -114,7 +117,7 @@ function maskTicket(t: Ticket, tally: MaskTally): Ticket {
 
 /** A set of tickets with every text masked, for a tracker import that reads them outside a batch. */
 export function maskTickets(tickets: readonly Ticket[]): { readonly tickets: Ticket[]; readonly tally: MaskTally } {
-  const tally: MaskTally = { count: 0, tickets: new Map() };
+  const tally: MaskTally = { count: 0, tickets: new Map(), pages: new Map() };
   return { tickets: tickets.map((t) => maskTicket(t, tally)), tally };
 }
 
@@ -135,7 +138,7 @@ function maskFact(v: Fact, m: (s: string) => string): Fact {
  * things, and a secret is never one.
  */
 export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally: MaskTally } {
-  const tally: MaskTally = { count: 0, tickets: new Map() };
+  const tally: MaskTally = { count: 0, tickets: new Map(), pages: new Map() };
   const m = (s: string): string => {
     const r = maskSecrets(s);
     tally.count += r.count;
@@ -157,8 +160,38 @@ export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally
     ...(batch.items ? { items: batch.items.map(item) } : {}),
     ...(batch.changes ? { changes: batch.changes.map((c) => ({ ...c, commits: c.commits.map((k) => ({ ...k, ...(k.title !== undefined ? { title: opt(k.title) } : {}), files: k.files.map((f) => ({ ...f, ...(f.patch !== undefined ? { patch: opt(f.patch) } : {}) })) })) })) } : {}),
     ...(batch.tickets ? { tickets: batch.tickets.map((t) => maskTicket(t, tally)) } : {}),
+    ...(batch.wiki ? { wiki: maskWiki(batch.wiki, tally) } : {}),
   };
   return { batch: out, tally };
+}
+
+/** A wiki's pages with every text masked: each page's title, Markdown, and text fields, counted by page (VAN-3202). */
+function maskWiki(wiki: Wiki, tally: MaskTally): Wiki {
+  const pages = wiki.pages?.map((p) => {
+    let n = 0;
+    const m = (s: string): string => {
+      const r = maskSecrets(s);
+      n += r.count;
+      return r.text;
+    };
+    const out: WikiPage = { ...p, title: m(p.title), body: m(p.body), fields: Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, v.type === 'text' ? { ...v, value: m(v.value) } : v])) };
+    if (n) {
+      tally.count += n;
+      tally.pages.set(p.id, n);
+    }
+    return out;
+  });
+  const tree = wiki.tree?.map((t) => {
+    const r = maskSecrets(t.title);
+    tally.count += r.count;
+    return r.count ? { ...t, title: r.text } : t;
+  });
+  return { ...wiki, ...(tree ? { tree } : {}), ...(pages ? { pages } : {}) };
+}
+
+/** How many masked values a wiki page's text holds, after maskBatch. */
+export function masksInPage(p: WikiPage): number {
+  return [p.title, p.body, ...Object.values(p.fields).flatMap((v) => (v.type === 'text' ? [v.value] : []))].reduce((n, s) => n + s.split(MASK).length - 1, 0);
 }
 
 /** How many masked values a ticket's text holds, after maskBatch. */

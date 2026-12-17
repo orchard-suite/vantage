@@ -1,0 +1,73 @@
+{
+  "results": [
+    {
+      "id": "1005",
+      "status": "current",
+      "title": "Release approval: Beacon 2.4",
+      "spaceId": "4242",
+      "parentId": "1006",
+      "parentType": "folder",
+      "position": 0,
+      "authorId": "acct-bob",
+      "ownerId": "acct-bob",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-03T09:00:00.000Z",
+        "message": "",
+        "number": 2,
+        "minorEdit": false,
+        "authorId": "acct-bob"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1005/Release+approval+Beacon+2.4"
+      }
+    },
+    {
+      "id": "1007",
+      "status": "current",
+      "title": "Salaries",
+      "spaceId": "4242",
+      "parentId": "1001",
+      "parentType": "page",
+      "position": 30,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-02T09:00:00.000Z",
+        "message": "",
+        "number": 1,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1007/Salaries"
+      }
+    },
+    {
+      "id": "1008",
+      "status": "current",
+      "title": "Salary bands",
+      "spaceId": "4242",
+      "parentId": "1007",
+      "parentType": "page",
+      "position": 0,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-02T09:00:00.000Z",
+        "message": "",
+        "number": 1,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1008/Salary+bands"
+      }
+    }
+  ],
+  "_links": {
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

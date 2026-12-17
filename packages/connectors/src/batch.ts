@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
 import { TicketSchema, type Ticket } from './trackers/ticket.ts';
 import { TrackerSetupSchema } from './trackers/setup.ts';
+import { PAGES_MAX, WikiSchema, type Wiki, type WikiPage } from './wiki/page.ts';
 import { TimeSchema } from './time-schema.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
@@ -246,6 +247,7 @@ export const BatchSchema = z
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
+    wiki: WikiSchema.optional().describe("A wiki mirror's space (VAN-3202): its whole tree on every run, and the text of the pages that changed; the hub writes them into the mirror's space"),
     setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
@@ -310,7 +312,13 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const deployments = new Map<string, Deployment>();
   const tickets = new Map<string, Ticket>();
   const checks: CheckAnswer[] = [];
+  const pages = new Map<string, WikiPage>();
+  let wiki: Wiki | undefined;
   for (const b of batches) {
+    if (b.wiki) {
+      for (const p of b.wiki.pages ?? []) pages.set(p.id, p);
+      wiki = { ...b.wiki, ...(b.wiki.tree ? { tree: b.wiki.tree } : wiki?.tree ? { tree: wiki.tree } : {}) };
+    }
     checks.push(...(b.checks ?? []));
     for (const t of b.tickets ?? []) tickets.set(t.key, t);
     for (const d of b.deployments ?? []) deployments.set(d.id, d);
@@ -324,7 +332,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const warned = batchWarnings(batches.flatMap((b) => b.warnings ?? []));
   // The newest setup a slice carried is the run's.
   const setup = batches.findLast((b) => b.setup)?.setup;
-  const said = { ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
+  const said = { ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}) };
 }
 
@@ -342,12 +350,34 @@ const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
  * see is still marked missing.
  */
 export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
-  if ((!batch.changes?.length && !batch.tickets?.length) || (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX)) return [batch];
-  const { changes, tickets, setup, ...rest } = batch;
+  if ((!batch.changes?.length && !batch.tickets?.length && !batch.wiki?.pages?.length) || (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX && (batch.wiki?.pages?.length ?? 0) <= PAGES_MAX)) return [batch];
+  const { changes, tickets, setup, wiki, ...rest } = batch;
   const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
-  // A tracker's setup goes first, so the hub writes every ticket of the run by the mapping it makes.
-  const out = [...(setup ? [{ ...empty, setup }] : []), ...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max)];
+  // A tracker's setup goes first, so the hub writes every ticket of the run by the mapping it makes; a wiki's tree goes first too, so every page has its place before its text lands.
+  const shell = wiki ? { system: wiki.system, site: wiki.site, space: wiki.space } : undefined;
+  const pages = shell ? packedPages(empty, shell, wiki?.pages ?? [], max) : [];
+  const out = [...(setup ? [{ ...empty, setup }] : []), ...(shell && wiki?.tree ? [{ ...empty, wiki: { ...shell, tree: wiki.tree } }] : []), ...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max), ...pages];
   out.push(rest);
+  return out;
+}
+
+/** A wiki's pages packed into partial slices of at most `max` bytes and PAGES_MAX pages each, where each page allows. */
+function packedPages(empty: Batch, shell: Omit<Wiki, 'tree' | 'pages'>, parts: readonly WikiPage[], max: number): Batch[] {
+  const base = bytesOf({ ...empty, wiki: { ...shell, pages: [] } });
+  const out: Batch[] = [];
+  let pack: WikiPage[] = [];
+  let size = base;
+  for (const p of parts) {
+    const s = bytesOf(p) + 1;
+    if (pack.length && (size + s > max || pack.length >= PAGES_MAX)) {
+      out.push({ ...empty, wiki: { ...shell, pages: pack } });
+      pack = [];
+      size = base;
+    }
+    pack.push(p);
+    size += s;
+  }
+  if (pack.length) out.push({ ...empty, wiki: { ...shell, pages: pack } });
   return out;
 }
 
