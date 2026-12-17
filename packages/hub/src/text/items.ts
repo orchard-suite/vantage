@@ -306,7 +306,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
-    `reads: ${c.key}#parts ${c.related.partsTotal}${frontier ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
+    `reads: ${c.key}#parts ${c.related.partsTotal}${frontier ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}, #stage${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
   ].join('\n');
 }
 

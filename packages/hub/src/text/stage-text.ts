@@ -1,0 +1,37 @@
+/**
+ * `<key>#stage` and `<record>#stage`: what a thing is and where it stands,
+ * in one line a list of records and work items copies whole, so a finished
+ * job tells its person what it touched without a second read.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { people } from '../tracking/item-turn.ts';
+import { itemStanding, recordStanding, standingText } from '../tracking/stages.ts';
+import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
+import { recordAt } from './things.ts';
+
+/** The part name, on an item and on a record. */
+export const STAGE = 'stage';
+
+const emailOf = async (ctx: AppContext, userId: string): Promise<string | undefined> => (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [userId]))[0]?.email ?? undefined;
+
+/** An item's stage line: its link, `Work item`, and where it stands on its kind's path. */
+export async function itemStage(ctx: AppContext, p: Principal, key: string): Promise<string> {
+  const { item, kind } = await findItem(ctx, p, key);
+  const claim = item.claim && Date.parse(item.claim.until) > Date.now() ? item.claim : null;
+  const other = item.holders.find((h) => h !== p.userId);
+  const named = other ? (await people(ctx, [other])).get(other) : undefined;
+  const holding = { agent: !!claim?.agentId, you: item.holders.includes(p.userId), ...(named ? { person: named } : {}) };
+  const standing = itemStanding(kind.definition, { state: item.state, class: item.class, worked: item.workedBy.length > 0 }, holding);
+  const link = itemLink(ctx, await workspaceSlug(ctx, item.workspaceId), item.key);
+  return `${titledLink(item.key, item.title, link)} · Work item · ${standingText(standing)}`;
+}
+
+/** A record's stage line: its link, `Decision record`, and where it stands: proposed, then accepted, its last stage. */
+export async function recordStage(ctx: AppContext, p: Principal, ref: string): Promise<string> {
+  const { decision: d } = await recordAt(ctx, p, ref);
+  const you = d.owner !== null && d.owner === (await emailOf(ctx, p.userId));
+  const standing = recordStanding(d.status, you ? 'you' : (d.owner ?? 'its owner'), d.revision !== null || d.promotion !== null);
+  return `${titledLink(d.ref, d.title, recordLink(ctx, d.workspace, d.ref))} · Decision record · ${standingText(standing)}`;
+}

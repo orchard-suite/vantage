@@ -4287,6 +4287,15 @@ the item that replaced it.
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
+  `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
+  where it stands in one line: its link, `Work item` or `Decision
+  record`, its state, whose move it is, and its stages in order, each
+  done (✓), current (●), or closed off the path (✕): `Shipped,
+  complete. Planned ✓ → Building ✓ → Shipped ✓`. An item's stages are
+  where its type starts a new one, then the state a drawn move takes it
+  to for each later class, one that needs no note first. A record's are
+  Proposed, then Accepted, its last. Read many in one call, and copy each
+  line whole into a list of what your work touched.
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An initiative still being
