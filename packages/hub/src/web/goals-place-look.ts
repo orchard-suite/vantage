@@ -28,4 +28,7 @@ export const GOALS_PLACE_CSS = `
 .gpl-heat [data-mark=behind]{background:var(--bad-bg);color:var(--bad-ink);box-shadow:inset 0 0 0 1px var(--bad-line)}
 .gpl-key{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:10px 0 0;font-size:12px;color:var(--muted)}
 .gpl-key [data-mark]{padding:2px 8px;border-radius:var(--r-s)}
+.gpl-review{margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);font-size:var(--fs-s);color:var(--muted)}
+.gpl-review>p{margin:0}
+.gpl-review b{color:var(--ink)}
 `;

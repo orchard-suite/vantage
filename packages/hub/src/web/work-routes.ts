@@ -22,6 +22,8 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
+import { placeHref } from './goals-place-model.ts';
+import { MINE_CUT, SPACE_CUT } from '../tracking/goals-place.ts';
 
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
@@ -341,10 +343,16 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendPage(ctx, c, { title: view.title, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, view: { kind: 'goal-pack', ...view } });
   });
 
-  // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).
+  // A space's goals are the Goals place cut to the space, and the reader's own personal space's are its Mine cut, so there is one Goals page (the approved site plan).
+  // A report's personal workspace stays here: their manager reads their goals for the year, read only (VAN-3108).
   app.get('/w/:workspace/goals', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
+    const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === c.req.param('workspace'));
+    if (own && (own.kind !== 'personal' || own.owner_user_id === p.userId)) {
+      const year = c.req.query('year');
+      return c.redirect(placeHref({ cut: own.kind === 'personal' ? MINE_CUT : `${SPACE_CUT}${own.slug}`, ...(year && /^\d{4}$/.test(year) ? { year: Number(year) } : {}) }));
+    }
     const asked = Number(c.req.query('year') ?? dayOf().slice(0, 4));
     const view = await goalsView(ctx, p, c.req.param('workspace'), Number.isInteger(asked) ? asked : Number(dayOf().slice(0, 4)));
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === view.workspace);

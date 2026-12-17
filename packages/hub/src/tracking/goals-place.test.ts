@@ -149,6 +149,11 @@ describe('the Goals place', () => {
     expect([bad.goals.length, typeof bad.error]).toEqual([4, 'string']);
     expect((await refusal(placeGoals(t.ctx, bob.principal, cutNamed(cs, 'mine'), 26))).message).toContain('a year is four digits');
     expect((await t.app.request('/goals?cut=ledger', { headers: bob.headers })).status).toBe(400);
+    // A space's Goals line opens the place cut to the space: the goals kept there, and a space the reader may not open is refused.
+    const slugOf = async (name: string): Promise<string> => (await t.ctx.db.query<{ slug: string }>('select slug from workspaces where name = $1', [name]))[0]!.slug;
+    const kept = `space:${await slugOf('Checkout Team')}`;
+    expect((await placeGoals(t.ctx, cy.principal, cutNamed(await cutsFor(t.ctx, cy.principal, 2026, kept), kept), 2026)).goals.map((g) => g.row.key).sort()).toEqual(['TEAM-1', 'TEAM-2', 'TEAM-3', 'TEAM-4']);
+    expect((await refusal(cutsFor(t.ctx, bob.principal, 2026, `space:${await slugOf('Ledger Team')}`))).status).toBeGreaterThanOrEqual(400);
   });
 
   test('the table nests goals under the line above them and sets a goal that is part of nothing apart', async () => {

@@ -11,6 +11,7 @@
  * with child goals, one with a measure and none.
  */
 import type { AppContext } from '../context.ts';
+import { reviewOf, type GoalsReview } from './goals-review.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { GOALS_PLACE, mineAt } from '../prefs/display.ts';
@@ -133,6 +134,8 @@ export interface GoalsPlaceModel {
   readonly remember?: ViewId;
   /** The line above the tree: how many of its rows stand at each status, at risk first, and how much of the year has passed. */
   readonly tally?: Tally;
+  /** On Mine: the reader's review weights, checkpoints with their packs, and reports. */
+  readonly review?: GoalsReview;
 }
 
 export interface Tally {
@@ -314,7 +317,7 @@ const countWords = (n: number): string => `${n} goal${n === 1 ? '' : 's'}`;
 function emptyText(cut: Cut, year: number, filtered: boolean): string {
   if (filtered) return 'No goal you may see matches the filter.';
   if (cut.kind === 'mine') return `You own no goal for ${year}.`;
-  return cut.kind === 'scope' ? `${cut.name} has no goal for ${year} that you may see.` : `No goal for ${year} that you may see.`;
+  return cut.kind === 'scope' || cut.kind === 'space' ? `${cut.name} has no goal for ${year} that you may see.` : `No goal for ${year} that you may see.`;
 }
 
 export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceAsk): Promise<GoalsPlaceModel> {
@@ -328,7 +331,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const display = resolveDisplay(OPTIONS, { view: ask.view, mine });
   // The picture and the heat map lay out no rows: the picture is drawn at its own address, for the page's width, and the map from each goal's history.
   const drawn = display.view === PICTURE || display.view === HEAT;
-  const read = await placeGoals(ctx, p, cut, year, query);
+  const [read, review] = await Promise.all([placeGoals(ctx, p, cut, year, query), cut.kind === 'mine' ? reviewOf(ctx, p, year) : undefined]);
   const remember = isView(ask.view) && VIEWS.includes(ask.view) && ask.view !== (mine.view ?? OPTIONS.fallback.view) ? ask.view : undefined;
 
   const defs = new Map<string, KindDef | undefined>();
@@ -347,7 +350,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
 
   const keep = { cut: cut.id === cs.opens ? undefined : cut.id, year: year === now ? undefined : year };
   const at = (q: string | undefined, view: string | undefined = ask.view): string => placeHref({ ...keep, view, query: q });
-  const cutWords = cut.kind === 'mine' ? 'yours' : cut.kind === 'scope' ? `in ${cut.name}` : cut.level ? `across ${cut.name}` : 'everyone may see';
+  const cutWords = cut.kind === 'mine' ? 'yours' : cut.kind === 'scope' || cut.kind === 'space' ? `in ${cut.name}` : cut.level ? `across ${cut.name}` : 'everyone may see';
   const words = `${query ? `${countWords(read.total)} match the filter` : countWords(read.total)} for ${year}, ${cutWords}${read.total > inCut ? `; the first ${inCut} shown` : ''}${lineAbove.length ? `, with the ${lineAbove.length} above them` : ''}`;
   const source: ListSource = {
     label: 'Views of the goals',
@@ -379,5 +382,6 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     ...(display.view === HEAT ? { heat: await goalsHeat(ctx, p, read.goals, year, (scope) => placeHref({ cut: keep.cut, year: keep.year, view: 'table', query: `scope: ${scope}` })) } : {}),
     ...(remember ? { remember } : {}),
     ...(tally ? { tally } : {}),
+    ...(review ? { review } : {}),
   };
 }
