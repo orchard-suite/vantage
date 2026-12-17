@@ -121,7 +121,7 @@ export function ViewsAside({ v }: { readonly v: WorkViews }) {
     </ul>
   );
   return (
-    <nav className="wv" aria-label="Views">
+    <nav className="wk-views" aria-label="Views">
       <div>
         <h3>Views</h3>
         {list(v.built)}
