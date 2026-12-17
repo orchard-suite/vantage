@@ -28,9 +28,11 @@ const EVERY_MS = 15_000;
 const BATCH = 20;
 /** How long one copy holds an organization's backlog before another may take it. */
 const LEASE_MS = 5 * 60_000;
-/** Reads of one title before a copy leaves it for a person. */
-const TRIES = 3;
+/** Turns a title gets before a copy leaves it for a person. */
+const TRIES = 2;
 const OPENING_MAX = 500;
+/** Rounds the writer gets in one turn. */
+const ROUNDS = 3;
 
 interface Waiting {
   readonly what: Titled;
@@ -130,25 +132,34 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
   const failed = batch.map((w, i) => ({ w, j: judged[i]!, refused: memory.get(w.id)?.refused })).filter((x) => x.j.clear < bar);
   for (const [i, w] of batch.entries()) if (judged[i]!.clear >= bar) await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: true, why: `clear ${judged[i]!.clear} of 5: ${judged[i]!.means}` }).catch((err: unknown) => ctx.log.warn('title.backlog.keep', { ref: w.ref, error: (err as Error).message }));
   if (!failed.length) return { read: batch.length, mended: 0, done: false };
-  const rewrites = await rewrite(ask, writer, failed);
   const w8 = await writingSetting(ctx.db, p.orgId);
-  // A rewrite is taken only when it holds no fault and the judge passes it too.
-  const fit = rewrites.map((r) => (r && r.length <= WRITTEN_TITLE_MAX && !titleFaults(w8, r).length ? r : undefined));
-  const checks = fit.flatMap((r, i) => (r ? [{ i, title: r, where: failed[i]!.w.where }] : []));
-  const again = checks.length ? await judgeTitles(ask, judge, checks) : [];
+  // The writer gets a few rounds in one turn, each told why its last rewrite was not taken.
+  const taken = new Map<number, string>();
+  const refusals = new Map<number, string>(failed.map((x, i) => [i, x.refused ?? ''] as const).filter(([, r]) => r));
+  for (let round = 0; round < ROUNDS && taken.size < failed.length; round++) {
+    const open = failed.map((x, i) => ({ ...x, i, refused: refusals.get(i) })).filter((x) => !taken.has(x.i));
+    const rewrites = await rewrite(ask, writer, open);
+    // A rewrite is taken only when it holds no fault and the judge passes it too.
+    const fit = rewrites.map((r) => (r && r.length <= WRITTEN_TITLE_MAX && !titleFaults(w8, r).length ? r : undefined));
+    const checks = fit.flatMap((r, k) => (r ? [{ k, title: r, where: open[k]!.w.where }] : []));
+    const again = checks.length ? await judgeTitles(ask, judge, checks) : [];
+    for (const [k, x] of open.entries()) {
+      const r = rewrites[k];
+      const c = checks.findIndex((y) => y.k === k);
+      if (c >= 0 && again[c]!.clear >= bar) taken.set(x.i, fit[k]!);
+      else refusals.set(x.i, !r ? 'you wrote no title' : !fit[k] ? `"${r}": ${r.length > WRITTEN_TITLE_MAX ? `it is ${r.length} characters` : titleFaults(w8, r).join('; ')}` : `"${r}": a newcomer read it as "${again[c]!.means}", clear ${again[c]!.clear} of 5`);
+    }
+  }
   let mended = 0;
   for (const [i, { w, j }] of failed.entries()) {
-    const c = checks.findIndex((x) => x.i === i);
-    const passes = c >= 0 && again[c]!.clear >= bar;
-    const r = rewrites[i];
     const why = `${j.means}${j.unclear.length ? `; a newcomer would not know ${j.unclear.join(', ')}` : ''}`;
+    const rewrite = taken.get(i);
     try {
-      const kept = await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: false, why, ...(passes ? { rewrite: fit[i]! } : {}) });
+      const kept = await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: false, why, ...(rewrite ? { rewrite } : {}) });
       if (kept.done === 'mended') mended++;
       else {
-        const refused = !r ? 'you wrote no title' : !fit[i] ? `"${r}": ${r.length > WRITTEN_TITLE_MAX ? `it is ${r.length} characters` : titleFaults(w8, r).join('; ')}` : `"${r}": a newcomer read it as "${again[c]!.means}", clear ${again[c]!.clear} of 5`;
-        memory.set(w.id, { tries: memory.get(w.id)!.tries, refused });
-        ctx.log.info('title.backlog.kept', { ref: w.ref, tries: memory.get(w.id)!.tries, refused });
+        memory.set(w.id, { tries: memory.get(w.id)!.tries, refused: refusals.get(i) ?? '' });
+        ctx.log.info('title.backlog.kept', { ref: w.ref, tries: memory.get(w.id)!.tries, refused: refusals.get(i) });
       }
     } catch (err) {
       ctx.log.warn('title.backlog.keep', { ref: w.ref, error: (err as Error).message });
@@ -193,6 +204,8 @@ export function titleBacklog(ctx: AppContext, me = `copy-${process.pid}-${Math.r
     async stop() {
       if (timer) clearInterval(timer);
       await busy;
+      // A copy that stops lets go of what it held, so the next copy takes it at once.
+      await ctx.db.query("update orgs set settings = settings - 'title-backlog-lease' where settings #>> '{title-backlog-lease,by}' = $1", [me]).catch(() => undefined);
     },
   };
 }
