@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.80.1](https://github.com/orchard-suite/vantage/compare/v7.80.0...v7.80.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** say a page's title once ([507d9d4](https://github.com/orchard-suite/vantage/commit/507d9d40ff2770fcf57aedce21232113a4272a57))
+
 ## [7.80.0](https://github.com/orchard-suite/vantage/compare/v7.79.0...v7.80.0) (2026-12-17)
 
 ### Features
