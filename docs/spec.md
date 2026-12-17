@@ -2655,8 +2655,11 @@ export interface IndexTarget {
 - One front door for acts that start outside the hub (VAN-5076):
   `/go/<act>?<inputs>`, with the acts `tell` (the person's conversation
   of the day), `ask` (a new conversation), and `file` (a new item). The
-  page fills in a draft or the create form and the person's press acts;
-  inputs point at things, and the act names are a contract.
+  conversation asks, as a question card, whether to send what the link
+  points at, or the create form opens filled in, and the person's yes or
+  press acts; inputs point at things, and the act names are a contract.
+  A message sent on that yes carries them as `points`, shown as a card in
+  the person's message and read by Sprout as lines after their words.
   `packages/hub/src/go/acts.ts` holds the list and the one helper every
   door builds its address with. The Outlook add-in's Send to Vantage
   button is the first door: on a message read it opens `/go/tell` for the

@@ -67,13 +67,13 @@ const editLabel = (mac: boolean): string => (mac ? '⌥↑' : 'Alt+Up');
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** Drawn again only when the queue or what acts on it changes, not on every word of an answer. */
-/** A waiting message's words, with how many files go with it. */
+/** A waiting message's words, with how many files go with it and what it points at. */
 function withFiles(q: Queued): string {
   const files = q.attachments ?? [];
   const first = files[0];
-  if (!first) return q.text;
-  const label = files.length === 1 ? `1 file: ${first.name}` : `${files.length} files`;
-  return q.text ? `${q.text}\n${label}` : label;
+  const p = q.points;
+  const labels = [first ? (files.length === 1 ? `1 file: ${first.name}` : `${files.length} files`) : '', p?.mail ? `Email: ${p.subject ?? 'from your mailbox'}` : '', p?.url ? `Page: ${p.url}` : '', p?.item ? `Item: ${p.item}` : ''];
+  return [q.text, ...labels].filter((x) => x).join('\n');
 }
 
 export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, saving, editingId, onSendNow, onRemove, onEdit, onCancelEdit }: QueuedRunsControlProps) {

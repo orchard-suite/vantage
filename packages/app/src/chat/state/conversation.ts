@@ -4,6 +4,7 @@
  * leaves the last one whole, so a reader holding one never sees it change.
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
@@ -16,7 +17,7 @@ interface Placed {
 /** One row of the conversation, in the order it happened. */
 export type Entry =
   /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly back?: true; readonly hub?: true })
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
@@ -55,6 +56,8 @@ export interface Queued {
   readonly fresh?: true;
   /** The files sent with it. */
   readonly attachments?: readonly SproutAttachment[];
+  /** What a door outside the hub handed in with it. */
+  readonly points?: GoPoints;
   /** The hub said it waits for a turn to start: every slot is taken, its person runs as many turns as one may, or holds as many conversations open on the shared host as one may. */
   readonly waits?: QueueWait;
 }
@@ -161,12 +164,12 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       // A message after `/clear` begins a session: the turns before it ran in one that is gone.
       const turns = e.fresh ? pointless(c.turns) : c.turns;
       const back = !e.fresh && !e.resumes && c.session !== null;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}) }] };
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}) }] };
     }
     case 'queued':
       // What the hub sends on its own waits unseen: the person never wrote it.
       if (e.hub) return { ...c, ...at };
-      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
+      return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}) }] };
     case 'queue.edited':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
     case 'queue.dropped':

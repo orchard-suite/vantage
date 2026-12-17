@@ -37,6 +37,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.dock', name: 'A dock beside every page, and a pill that opens it', record: 'VAN-5042 points 1 to 3', ours: ['packages/app/src/frame/dock.tsx', 'packages/app/src/frame/dock-store.ts'] },
   { id: 'own.chief', name: 'One conversation a day, where Sprout is the chief of staff', record: 'VAN-5042 point 5', ours: ['packages/app/src/frame/dock-store.ts'] },
   { id: 'own.hand-over', name: 'Ask on a card hands its thing to the open conversation', record: 'VAN-5042 point 7', ours: ['packages/app/src/frame/sprout-start.tsx'] },
+  { id: 'own.hand-in', name: 'A link from another app asks, as a question card, whether to send the email, page, or item it points at; the message shows it as a card', record: 'VAN-5076', ours: ['packages/app/src/chat/hand-in/hand-in.ts', 'packages/app/src/chat/hand-in/point-tiles.tsx', 'packages/hub/src/go/acts.ts'] },
   { id: 'own.page-acts', name: 'Sprout reads the page beside it and marks, scrolls, or filters it', record: 'VAN-5042 point 10', ours: ['packages/app/src/frame/page-acts.ts', 'packages/app/src/frame/page-sprout.ts'] },
   { id: 'own.ask-passage', name: 'Select a passage of a page and ask Sprout about it', record: 'VAN-5021', ours: ['packages/app/src/frame/page-cite.tsx'] },
   { id: 'own.about', name: 'A conversation opened from a card shows the card it came from', record: 'VAN-5039', ours: ['packages/app/src/chat/timeline/about-row.tsx'] },

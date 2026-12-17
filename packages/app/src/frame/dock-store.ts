@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+import type { HandIn } from '../chat/hand-in/hand-in.ts';
 
 /** The dock's new one-off conversation, apart from today's. */
 export const NEW_CHAT = 'new';
@@ -51,6 +52,9 @@ export class DockStore {
   private readonly heard = new Set<() => void>();
   /** Words handed to Sprout from the page, waiting for the dock to put them in its draft. */
   private handed: string[] = [];
+  /** What a door outside the hub handed in, waiting for the person's yes or no (VAN-5076). */
+  private offered: HandIn | null = null;
+  private offers = 0;
   constructor(private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage) {
     this.state = read(storage);
   }
@@ -95,6 +99,23 @@ export class DockStore {
     if (this.state.open) for (const fn of this.heard) fn();
     else this.open();
   }
+  /**
+   * Opens the dock on the conversation a door outside the hub names, which
+   * asks the person whether to send what the door handed in. Nothing goes
+   * until they say yes; a second hand-in replaces one not yet answered.
+   */
+  offer(handIn: Omit<HandIn, 'id'>): void {
+    this.offered = { ...handIn, id: String(++this.offers) };
+    this.set({ open: true, conversation: handIn.to === 'today' ? null : NEW_CHAT });
+    for (const fn of this.heard) fn();
+  }
+  offeredNow = (): HandIn | null => this.offered;
+  /** The person answered the hand-in: it is asked no more. */
+  answered(id: string): void {
+    if (this.offered?.id !== id) return;
+    this.offered = null;
+    for (const fn of this.heard) fn();
+  }
   /** The words handed over since the dock last took them. */
   takeHanded(): readonly string[] {
     const out = this.handed;
@@ -111,4 +132,9 @@ export const dock = new DockStore();
 
 export function useDock(from: DockStore = dock): DockState {
   return useSyncExternalStore(from.subscribe, from.get, from.get);
+}
+
+/** What a door outside the hub handed in, until the person answers it. */
+export function useHandIn(from: DockStore = dock): HandIn | null {
+  return useSyncExternalStore(from.subscribe, from.offeredNow, from.offeredNow);
 }

@@ -1,9 +1,9 @@
 /**
  * The front door's page (VAN-5076): an act from outside the hub, carried
- * out once as the page opens. Words go into the draft of the conversation
- * the act names, in the dock, or the create form opens filled in; then the
- * page steps aside for the Inbox, so Back never runs it twice. Nothing is
- * sent or made until the person presses Send or Create.
+ * out once as the page opens. The conversation the act names asks, in the
+ * dock, whether to send what the link points at, or the create form opens
+ * filled in; then the page steps aside for the Inbox, so Back never runs it
+ * twice. Nothing is sent or made until the person says yes or presses Create.
  */
 import { useEffect, useRef } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -19,8 +19,8 @@ export function GoView({ view }: { readonly view: ViewOf<'go'> }) {
     if (!plan || done.current) return;
     done.current = true;
     if (plan.to === 'chat') {
-      dock.show(plan.chat === 'today' ? null : NEW_CHAT);
-      dock.handOver(plan.words);
+      if (plan.say || plan.points) dock.offer({ to: plan.chat, say: plan.say, points: plan.points });
+      else dock.open(plan.chat === 'today' ? null : NEW_CHAT);
     } else acts.create({ form: 'item', ...(plan.space ? { space: plan.space } : {}), ...(plan.kind ? { kind: plan.kind } : {}), title: plan.title, desc: plan.desc });
     navigate('/', { replace: true });
   }, [plan, acts]);

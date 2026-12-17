@@ -6,6 +6,7 @@
  */
 import type { ShownFile } from '../composer/attachment-strip.tsx';
 import type { Conversation } from '../state/conversation.ts';
+import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 
 /**
  * Whether the page shows the new chat: the heading over a message box in
@@ -29,6 +30,8 @@ export interface PendingSend {
   readonly id?: string;
   /** Sent while Sprout answered: it joins the queue, and the queue shows it. */
   readonly queued?: boolean;
+  /** What a door outside the hub handed in with it. */
+  readonly points?: GoPoints;
   /** The files sent with it, shown from this page until the hub has them. */
   readonly files?: readonly ShownFile[];
 }

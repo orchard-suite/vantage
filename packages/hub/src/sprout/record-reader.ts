@@ -13,6 +13,7 @@ import { HttpError, notFound } from '../http.ts';
 import type { EventBody } from './contract.ts';
 import { recordsSettings } from './records.ts';
 import { overrides } from '../roles.ts';
+import { withPoints } from '../go/acts.ts';
 
 export const WHY_MAX = 300;
 
@@ -97,7 +98,7 @@ export async function readRecord(db: Db, p: Principal, id: string, said: string 
   const lines: { at: string; who: 'person' | 'sprout' | 'tool' | 'act'; text: string }[] = [];
   for (const { at, body: e } of events) {
     const when = at.toISOString();
-    if (e.kind === 'sent') lines.push({ at: when, who: 'person', text: e.text });
+    if (e.kind === 'sent') lines.push({ at: when, who: 'person', text: withPoints(e.text, e.points) });
     else if (e.kind === 'text') {
       // An answer streams in parts; the reader reads it whole.
       const last = lines.at(-1);

@@ -53,6 +53,7 @@ import { NOTE_MAX_LENGTH } from '../page-comments/contract.ts';
 import { sendComments } from '../page-comments/send.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
+import { readPoints } from '../go/acts.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -70,13 +71,20 @@ const Page = z.object({
 }) satisfies z.ZodType<PageRef>;
 const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
 const Attachment = z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), mimeType: z.string().min(1).max(100), size: z.number().int().positive() }) satisfies z.ZodType<SproutAttachment>;
-/** A message's words, which may be empty when files go with them. */
+/** What a door outside the hub handed in, read as a link's inputs are (VAN-5076). */
+const Points = z.unknown().transform((v, c) => {
+  const read = readPoints(v);
+  if (read.ok) return read.points;
+  c.addIssue({ code: 'custom', message: read.why });
+  return z.NEVER;
+});
+/** A message's words, which may be empty when files or points go with them. */
 const SendText = z.string().transform(trimMessageText).pipe(z.string().max(MESSAGE_MAX_CHARS));
 
 export const SendSchema = z.discriminatedUnion('type', [
   z
-    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), background: z.object({ usd: z.number().positive(), steps: z.number().int().positive() }).optional() })
-    .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0, { message: 'a message needs words or a file', path: ['text'] }),
+    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), points: Points.optional(), background: z.object({ usd: z.number().positive(), steps: z.number().int().positive() }).optional() })
+    .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0 || s.points !== undefined, { message: 'a message needs words, a file, or a thing it points at', path: ['text'] }),
   z.object({ type: z.literal('comments'), page: z.string().min(1).max(2000).regex(/^\/(?!\/)/), note: z.string().max(NOTE_MAX_LENGTH).optional(), zone: z.string().max(64).optional() }).strict(),
   z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
@@ -325,9 +333,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (!sends.allow(p.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     const s = await body(c, SendSchema);
     // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
-    if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
+    if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     if (row.host !== null) {
-      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, answers, and a stop`);
+      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.points || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, answers, and a stop`);
       // Its agent's question is answered while it waits; a secret is only ever asked by Sprout's own.
       if (s.type === 'answer') {
         const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;
@@ -349,7 +357,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         if (s.background && (s.background.usd > caps.SPROUT_BACKGROUND_USD || s.background.steps > caps.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(caps.SPROUT_BACKGROUND_USD)} and take up to ${caps.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, background: s.background });
+        const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, points: s.points, background: s.background });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);

@@ -1,15 +1,14 @@
 /**
- * One conversation running on this copy of the hub, while it holds the
- * conversation's lease. It takes one waiting message at a time into a
- * Claude Code session it keeps open between turns, writes what the turn
- * does as events, and answers the tools a person answers (a question, a
- * plan) by waiting for them. Every other tool runs without asking
- * (ORC-0063 point 10), until the turn reaches its limit of steps or money
- * (meter.ts). Text streams in small batches; every other event is
- * written at once and in order. It writes only while it holds the lease:
- * once another copy has the conversation it lets its session go and writes
- * nothing more. A turn outlives the copy (takeover.ts): a copy that stops
- * hands its turn over, and a turn another copy began is taken up here.
+ * One conversation running on this copy of the hub, while it holds the conversation's
+ * lease. It takes one waiting message at a time into a Claude Code session it keeps
+ * open between turns, writes what the turn does as events, and answers the tools a
+ * person answers (a question, a plan) by waiting for them. Every other tool runs
+ * without asking (ORC-0063 point 10), until the turn reaches its limit of steps or
+ * money (meter.ts). Text streams in small batches; every other event is written at
+ * once and in order. It writes only while it holds the lease: once another copy has
+ * the conversation it lets its session go and writes nothing more. A turn outlives
+ * the copy (takeover.ts): a copy that stops hands its turn over, and a turn another
+ * copy began is taken up here.
  */
 import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
@@ -36,6 +35,7 @@ import { keepTurn } from './usage.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { ToolTally } from './tool-tally.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
+import { withPoints } from '../go/acts.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
 export const FLUSH_MS = 150;
@@ -155,10 +155,10 @@ export class ConversationRun {
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) });
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}), ...(next.points ? { points: next.points } : {}), ...(next.background ? { background: next.background } : {}) });
         if (!this.titled) {
           this.titled = true;
-          head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.attachments.map((a) => a.name).join(', ')) });
+          head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments.map((a) => a.name).join(', ')) });
         }
         head.push({ kind: 'turn.started', turn, model: this.model || this.ran });
       } else if (!next.handed) {
@@ -204,9 +204,9 @@ export class ConversationRun {
         await this.letGo();
         return true;
       }
-      // How the acts that waited ended goes to Sprout with the person's own words, once; a quote of an answer goes as reference material bound to its comment.
+      // How the acts that waited ended goes to Sprout with the person's own words, once; a quote of an answer goes as reference material bound to its comment; what a door handed in follows the words.
       const told = await untoldActs(ctx.db, this.id);
-      const words = expandQuotesForModel(next.text);
+      const words = withPoints(expandQuotesForModel(next.text), next.points);
       const text = moved ? resumeText(words, next.handed, moved) : cut ? resumeText(words, false, cut) : words;
       const said = [about ? aboutText(about) : '', told ?? '', text].filter((x) => x).join('\n\n');
       // A turn handed over goes on in Sprout's own memory of it, files and all; any other message says where it was written from.
