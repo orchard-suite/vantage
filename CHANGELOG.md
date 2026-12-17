@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.70.0](https://github.com/orchard-suite/vantage/compare/v7.69.1...v7.70.0) (2026-12-17)
+
+### Features
+
+* **vantage:** board card drawn as the row ([78684eb](https://github.com/orchard-suite/vantage/commit/78684ebfb93042c7ac44c43bc8224a79856c73eb))
+
 ## [7.69.1](https://github.com/orchard-suite/vantage/compare/v7.69.0...v7.69.1) (2026-12-17)
 
 ### Bug Fixes
