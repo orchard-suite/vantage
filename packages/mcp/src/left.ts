@@ -1,6 +1,6 @@
 /**
  * A session works all it was handed (VAN-3131). When an agent ends its
- * turn, the Stop hook asks the hub what is left of its run's hand-out.
+ * turn, the Stop hook asks the hub what is left of its run's order.
  * While any open piece is the run's own turn, the turn does not end: the
  * hook sends the session back with the next pieces, once for each place
  * they stand. It ends when what

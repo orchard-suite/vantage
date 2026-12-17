@@ -27,7 +27,7 @@ export interface HeldJson {
   readonly tasks?: readonly string[];
   /** Absent in a row built before an order's steps stood for it. */
   readonly stepped?: readonly string[];
-  /** Absent in a row built before an order stood for its stopped goals. */
+  /** Absent in a row built before an order stood for its stopped items. */
   readonly carried?: readonly string[];
   readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
   readonly orphan: DeskParts['orphan'];

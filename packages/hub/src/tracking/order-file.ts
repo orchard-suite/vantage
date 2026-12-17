@@ -5,7 +5,7 @@ import { badRequest } from '../http.ts';
 import { put } from './write.ts';
 
 /** A new order the hub writes for a person: in the space it is about when that space keeps orders, else in the person's own. Answers its key. */
-export async function fileOrder(ctx: AppContext, p: Principal, workspaceId: string, order: { readonly title: string; readonly scope: string | null; readonly body?: string; readonly labels?: Readonly<Record<string, string>>; /** Its goals, in the order they run, linked as it is made. */ readonly waits?: readonly string[] }, key: string): Promise<string> {
+export async function fileOrder(ctx: AppContext, p: Principal, workspaceId: string, order: { readonly title: string; readonly scope: string | null; readonly body?: string; readonly labels?: Readonly<Record<string, string>>; /** Its items, in the order they run, linked as it is made. */ readonly waits?: readonly string[] }, key: string): Promise<string> {
   const spaces = await ctx.db.query<{ slug: string }>(
     `select slug from workspaces where disabled_at is null and ((id = $1 and kind in ('personal', 'team')) or (org_id = $2 and kind = 'personal' and owner_user_id = $3)) order by (id = $1) desc`,
     [workspaceId, p.orgId, p.userId],

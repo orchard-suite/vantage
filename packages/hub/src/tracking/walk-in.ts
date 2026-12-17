@@ -1,6 +1,6 @@
 /**
  * A walk-in is an order of its own (VAN-3172 points 3 to 5). A session
- * that claims work outside any order opens one: one goal, the item it
+ * that claims work outside any order opens one: one item, the one it
  * claimed, given by the person the session acts for, marked `walk-in`.
  * A program's steering may set `walkins`, the most walk-in orders it runs
  * at once, counted apart from `cap`. A walk-in past it waits: its order is
@@ -32,7 +32,7 @@ export const HELD = 'held';
 /** Kinds whose items are no builder's work: claiming one opens no order. */
 const NOT_BUILT = new Set(['order', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk']);
 
-/** An item (aliased `i`) is a goal of an order open or held: itself, or an item above it. */
+/** An item (aliased `i`) is an item of an open or held order: itself, or an item above it. */
 const ORDERED = `with recursive up(id, parent_id) as (
     select i.id, i.parent_id from items i where i.id = $1
     union all select p.id, p.parent_id from items p join up on p.id = up.parent_id)
@@ -82,7 +82,7 @@ export async function runningWalkIns(db: Db, orgId: string, program: string, tre
 /**
  * What the walk-in rule makes of a claim, read before it lands. Only an
  * agent's session that takes work it does not hold, outside any order and
- * with no hand-out, is a walk-in; one past its program's limit waits.
+ * with no order, is a walk-in; one past its program's limit waits.
  */
 export async function walkInOf(ctx: AppContext, p: Principal, f: Found, handedOut: boolean): Promise<WalkIn> {
   const s = f.item;
@@ -132,8 +132,8 @@ async function hold(ctx: AppContext, orgId: string, key: string, why: string): P
 const STOPPED = 'stopped';
 
 /**
- * Carries a walk-in order with goals still open (VAN-3172). A walk-in is
- * its session's own work, so the check never starts its goals; once nobody
+ * Carries a walk-in order with items still open (VAN-3172). A walk-in is
+ * its session's own work, so the check never starts its items; once nobody
  * holds any of them, its session has left it, and it stops, so it no
  * longer counts against the walk-in limit. A session that takes the work
  * again walks in anew.

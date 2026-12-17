@@ -82,7 +82,7 @@ export interface ListRow {
   readonly href: string;
   /** Its ring. */
   readonly cls: RowClass;
-  /** What its ring adds to its class: building or at rest, certified or on someone's word (tracking/look.ts). */
+  /** What its ring adds to its class: building or paused, certified or on someone's word (tracking/look.ts). */
   readonly look?: Look;
   /** A badge drawn in place of its ring. */
   readonly badge?: RowBadge;
@@ -142,11 +142,11 @@ export interface Prop extends Choice {
 export interface RoadmapMount {
   readonly kind: string;
   readonly title: string;
-  /** What it opens on: the Schedule, Ranked, the timeline of outcomes, one outcome's path, the flow of waits, or a lineup's lanes. */
+  /** What it opens on: the Schedule, Ranked, the timeline of initiatives, one initiative's path, the flow of waits, or a lineup's lanes. */
   readonly look: RoadmapLook;
   /** With no kind, the space whose programs the Schedule draws (VAN-3166). */
   readonly space?: string;
-  /** The outcome a path follows. */
+  /** The initiative a path follows. */
   readonly toward?: string;
   readonly query: Readonly<Record<string, string>>;
   readonly events?: string;

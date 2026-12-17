@@ -1,6 +1,6 @@
 /**
  * How an initiative reads on Orchestrate and on its own page (VAN-3180,
- * VAN-5063, VAN-3181): its open parts in the one order they run, the parts
+ * VAN-5063, VAN-3181): its open parts in the lineup they run, the parts
  * a start from the top takes, what it waits on outside itself and what
  * waits on it, how it stands in a word, and the agent work it has left.
  * Every look and sheet reads these, so they agree.
@@ -127,7 +127,7 @@ export function partsOf(s: ScheduleStream, run: readonly ScheduleCard[]): { read
 /** An order's title, cut to fit a written title. */
 const titled = (t: string): string => (t.length > WRITTEN_TITLE_MAX ? `${t.slice(0, WRITTEN_TITLE_MAX - 1).trimEnd()}…` : t);
 
-/** The order a sheet would open: its kind, its title, and its goals in the order they run. */
+/** The order a sheet would open: its kind, its title, and its items in the order they run. */
 export interface OrderAsk {
   readonly orders: string;
   readonly title: string;

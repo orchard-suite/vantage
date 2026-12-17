@@ -1,8 +1,8 @@
 /**
  * An order (VAN-5049): what a person asked to have done, kept on the hub
- * as an item of the shipped kind `order`. Its goals are the items it
+ * as an item of the shipped kind `order`. Its items are the ones it
  * waits on, in the order the links were made. The hub stamps where it was
- * written, and keeps whose move it is and how often its goal was tried;
+ * written, and keeps whose move it is and how often its item was tried;
  * the check in order-check.ts carries it.
  */
 import type { Principal } from '../auth/principal.ts';
@@ -13,7 +13,7 @@ export function isOrder(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'order';
 }
 
-/** Whose move an open order is: a run's, the person's machine's, the person's, or the hub's, while every open goal waits only on proof the hub reads (a release, a deploy). */
+/** Whose move an open order is: a run's, the person's machine's, the person's, or the hub's, while every open item waits only on proof the hub reads (a release, a deploy). */
 export const MOVES = ['run', 'machine', 'person', 'proof'] as const;
 export type OrderMove = (typeof MOVES)[number];
 
@@ -22,11 +22,11 @@ export function orderMoveOf(item: { readonly class: string; readonly labels: Rea
   return item.class === 'in-progress' ? MOVES.find((m) => m === item.labels['move']) : undefined;
 }
 
-/** Where an order runs its goals when it names no agent template. */
+/** Where an order runs its items when it names no agent template. */
 export const MACHINE = 'machine';
-/** Where an order runs its goals: the agent template its seat names, or its person's machine. */
+/** Where an order runs its items: the agent template its seat names, or its person's machine. */
 export const seatOf = (o: { readonly labels: Readonly<Record<string, LabelValue>> }): string => (typeof o.labels['seat'] === 'string' && o.labels['seat'].trim() ? o.labels['seat'].trim() : MACHINE);
-/** The value of `together` that runs every ready goal at once. */
+/** The value of `together` that runs every ready item at once. */
 export const TOGETHER = 'together';
 
 /** Where an order was written: a Sprout conversation in the hub, or an agent run on a person's machine. */
@@ -91,6 +91,6 @@ export function wakeWords(s: { readonly key: string; readonly title: string }, n
     part('Shipped', news.shipped, 'nothing new.'),
     part('Next', news.next, 'nothing starts now.'),
     part('Waits on you', news.waits, 'nothing.'),
-    `Read ${s.key} and its goals on the hub, and act on what is yours. Then tell your person in a few lines what shipped and what waits on them. The Next line is for you alone, to act on: say nothing to them about what runs next or what else is open, because they steer that on the hub. When nothing shipped and nothing waits on them, tell them nothing.`,
+    `Read ${s.key} and its items on the hub, and act on what is yours. Then tell your person in a few lines what shipped and what waits on them. The Next line is for you alone, to act on: say nothing to them about what runs next or what else is open, because they steer that on the hub. When nothing shipped and nothing waits on them, tell them nothing.`,
   ].join('\n');
 }

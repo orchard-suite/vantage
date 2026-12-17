@@ -21,7 +21,7 @@ export interface RoadmapPart {
 /** What the hub knows of an open or finished item (VAN-3071), as a timeline shows it. */
 export type ItemFact = 'stale' | 'quiet' | 'blocked' | 'unproven';
 
-/** A hole in an item's plan (VAN-3126): an outcome with no parts, open work with no day at all, or a wait on work nobody holds. */
+/** A hole in an item's plan (VAN-3126): an initiative with no parts, open work with no day at all, or a wait on work nobody holds. */
 export type ItemGap = 'no-parts' | 'undated' | 'wait-unheld';
 
 /** A hole in a whole plan (VAN-3126): a milestone its path passes, a decision that owes work no roadmap holds, a program gone quiet, or a goal no work moves. */
@@ -52,7 +52,7 @@ export interface RoadmapItem {
   readonly lane: string;
   /** Its item page. */
   readonly url?: string;
-  /** One line under the title: the question it asks, or the first line of its outcome. */
+  /** One line under the title: the question it asks, or the first line of its initiative. */
   readonly note?: string;
   readonly parts: { readonly done: number; readonly total: number };
   /** Its parts, first the open ones, for the card opened in place. */
@@ -126,9 +126,9 @@ export interface RoadmapData {
   readonly waiting?: readonly string[];
   /** Every open milestone the items work toward, soonest first (VAN-3053); the first is `milestone`. */
   readonly milestones?: readonly RoadmapMilestone[];
-  /** What is in flight, by stream (VAN-3164, VAN-3165): each stream's outcome, none for work under no outcome, and its started items with who holds each. Absent where no kind drawn counts started work. */
+  /** What is in flight, by initiative (VAN-3164, VAN-3165): each initiative's initiative, none for work under no initiative, and its started items with who holds each. Absent where no kind drawn counts started work. */
   readonly inFlight?: readonly FlightStream[];
-  /** What is next, from the one order every reader asks (VAN-3164, VAN-3165): each running stream's next item, and what it passed over and why. */
+  /** What is next, from the lineup every reader asks (VAN-3164, VAN-3165): each running initiative's next item, and what it passed over and why. */
   readonly next?: readonly NextStream[];
   /** How fast it fills and empties, in the hub's own words (VAN-3186). */
   readonly pulse?: RoadmapPulse & { readonly words: string };
@@ -145,20 +145,20 @@ export interface RoadmapPulse {
   readonly lifeDays?: number;
 }
 
-/** One stream's next item in the one order, or none, with each item it skipped and why. */
+/** One initiative's next item in the lineup, or none, with each item it skipped and why. */
 export interface NextStream {
   readonly stream?: { readonly key: string; readonly title: string; readonly url?: string };
   readonly item?: { readonly key: string; readonly title: string; readonly url?: string };
   readonly skipped: readonly { readonly key: string; readonly title: string; readonly why: string; readonly url?: string }[];
 }
 
-/** One stream's started items: under way, or at rest with nobody on them. */
+/** One initiative's started items: under way, or paused with nobody on them. */
 export interface FlightStream {
   readonly stream?: { readonly key: string; readonly title: string; readonly url?: string };
   readonly items: readonly { readonly key: string; readonly title: string; readonly stateText: string; readonly url?: string; readonly holder?: string }[];
 }
 
-/** The reader's choices: the look, for a path the outcome it follows, and for the Schedule and Ranked the builders' schedule (VAN-3166). */
+/** The reader's choices: the look, for a path the initiative it follows, and for the Schedule and Ranked the builders' schedule (VAN-3166). */
 export interface RoadmapOptions {
   readonly look: RoadmapLook;
   readonly toward?: string | undefined;
@@ -186,17 +186,17 @@ interface Linked {
 }
 
 export type Mark =
-  /** An outcome's lane: its band across the scale, and at the left its name, its parts done, when it lands, and a meter. Hue -1 is the lane of work under no outcome. */
-  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number }; /** The outcome's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
+  /** An initiative's lane: its band across the scale, and at the left its name, its parts done, when it lands, and a meter. Hue -1 is the lane of work under no initiative. */
+  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number }; /** The initiative's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
   /** One part on the scale: solid to `solid`, its landing window striped, dashed when not started, and its name on it. */
   | ({ readonly t: 'span'; readonly hue: number; readonly kind: SpanKind; readonly solid?: number; readonly window?: { readonly x: number; readonly w: number }; readonly blocked: boolean; readonly opens: boolean; readonly label: Label } & Linked & Rect)
-  /** One item in the flow of waits: its title, the work, on up to two lines, and its key under it in its outcome's color. */
+  /** One item in the flow of waits: its title, the work, on up to two lines, and its key under it in its initiative's color. */
   | ({ readonly t: 'card'; readonly hue: number; readonly kind: SpanKind; readonly blocked: boolean; readonly opens: boolean; readonly lines: readonly Label[]; readonly id: Label } & Linked & Rect)
-  /** A stop on an outcome's path; the first not finished is marked here. */
+  /** A stop on an initiative's path; the first not finished is marked here. */
   | ({ readonly t: 'stop'; readonly hue: number; readonly kind: SpanKind; readonly here: boolean; readonly blocked: boolean; readonly x: number; readonly y: number; readonly r: number; readonly name: Label; readonly date: Label } & Linked)
   /** The line between two stops, travelled up to where the path stands. */
   | { readonly t: 'rail'; readonly hue: number; readonly x1: number; readonly x2: number; readonly y: number; readonly travelled: boolean }
-  /** Where a path ends: the outcome landing, and when. */
+  /** Where a path ends: the initiative landing, and when. */
   | { readonly t: 'terminus'; readonly hue: number; readonly x: number; readonly y: number; readonly r: number; readonly landed: boolean; readonly label: Label; readonly date: Label }
   | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
   | { readonly t: 'today'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }

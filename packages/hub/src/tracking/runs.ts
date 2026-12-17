@@ -2,7 +2,7 @@
  * Runs, read (VAN-3074). A run is one working session of one agent
  * (VAN-2009). Every item event an agent makes names its run, and the runs
  * table the append keeps says who it acted for, its agent, and its
- * hand-out. Two answers come from here, and the text space and the Runs
+ * order. Two answers come from here, and the text space and the Runs
  * tab both draw them, so a person and an agent read the same answer:
  * runs in a window of a day or a week, and one run whole. Runs read at
  * three zooms (VAN-3081): a scope or a workspace, every workspace the
@@ -185,7 +185,7 @@ interface RunRow {
 const iso = (d: Date | string): string => new Date(d).toISOString();
 const short = (run: string): string => run.replace(/^(user|agent):/, '').slice(0, 8);
 
-/** A run's name: what its hand-out calls it, else the first words it was handed, else what its person first asked of its session (given only to that person), else its agent and its id. */
+/** A run's name: what its order calls it, else the first words it was handed, else what its person first asked of its session (given only to that person), else its agent and its id. */
 export function runName(id: string, h: HandOut | null, agent: string | null, title?: string | null): string {
   if (h?.name) return h.name;
   if (h?.words) {

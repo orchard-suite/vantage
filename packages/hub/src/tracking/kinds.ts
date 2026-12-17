@@ -44,9 +44,9 @@ export interface KindDef {
   readonly free?: true;
   /** An open item with no event for this many days is stale (VAN-3071). */
   readonly staleDays?: number;
-  /** Items one stream starts at a time (VAN-3165); absent or 0, no limit. */
+  /** Items one initiative starts at a time (VAN-3165); absent or 0, no limit. */
   readonly startLimit?: number;
-  /** Top level outcomes a program holds in now at a time (VAN-3164 point 5); absent or 0, no cap. */
+  /** Initiatives a program holds in now at a time (VAN-3164 point 5); absent or 0, no cap. */
   readonly nowLimit?: number;
   /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
   readonly restate?: Readonly<Record<string, string>>;

@@ -1,10 +1,10 @@
 /**
- * The roadmap as one timeline of its outcomes, as a page (VAN-3125): a lane
- * per outcome, its name, parts done, and landing day pinned at the left,
+ * The roadmap as one timeline of its initiatives, as a page (VAN-3125): a lane
+ * per initiative, its name, parts done, and landing day pinned at the left,
  * and its parts as bars on one scale that scrolls beneath the pinned dates.
  * A bar is solid to the day it finished, or to today while it is under way;
  * its landing window is striped; a bar not yet started is dashed; a red dot
- * says it waits on open work. A lane opens its outcome as a path; a bar
+ * says it waits on open work. A lane opens its initiative as a path; a bar
  * opens its item. The lanes and bars are placed by the same code an export
  * uses, so the page and the picture agree.
  */
@@ -44,9 +44,9 @@ export interface TimelineHost {
   /** Where the track was scrolled, for a newer copy of the same timeline; none opens it on today. */
   readonly at?: number;
   item(key: string): void;
-  /** Opens an outcome as its path. */
+  /** Opens an initiative as its path. */
   open(key: string): void;
-  /** Opens a map's place to its outcomes. */
+  /** Opens a map's place to its initiatives. */
   openPlace?(id: string): void;
   /** The scale's switch, set in the corner above the lane names. */
   readonly scales: HTMLElement;
@@ -65,7 +65,7 @@ function at(el: HTMLElement, left: number, width?: number): HTMLElement {
   return el;
 }
 
-/** An outcome's color, as the kit's family variables. */
+/** An initiative's color, as the kit's family variables. */
 export function hued(el: HTMLElement, hue: number): HTMLElement {
   const f = hueName(hue);
   el.style.setProperty('--hue', `var(--${f}-stroke)`);
@@ -109,7 +109,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     const el = hued(h('div', 'rm-tl-track'), lane.hue);
     el.style.height = `${Math.max(lane.tracks, 1) * ROW + 2 * PAD}px`;
     for (const t of ticks) el.appendChild(at(h('span', 'rm-tl-line'), t.at));
-    // The outcome's own plan, and its forecast band, behind its parts (VAN-3053).
+    // The initiative's own plan, and its forecast band, behind its parts (VAN-3053).
     if (lane.plan) el.appendChild(at(h('span', 'rm-tl-plan'), x(lane.plan.from), x(lane.plan.to) - x(lane.plan.from)));
     if (lane.band) el.appendChild(at(h('span', 'rm-tl-band'), x(lane.band.from), x(lane.band.to) - x(lane.band.from)));
     el.appendChild(at(h('span', 'rm-tl-today'), x(today) + day / 2));
@@ -223,7 +223,7 @@ function drawWaits(grid: HTMLElement, lanes: readonly OutcomeLane[]): void {
   grid.appendChild(svg);
 }
 
-/** A lane's head: its name, its parts done and when it lands, and a meter. An outcome's head opens its path; a place's opens its outcomes. */
+/** A lane's head: its name, its parts done and when it lands, and a meter. An initiative's head opens its path; a place's opens its initiatives. */
 function head(lane: OutcomeLane, host: TimelineHost): HTMLElement {
   const place = lane.place !== undefined && host.openPlace ? lane.place : undefined;
   const el = hued(h(lane.item || place !== undefined ? 'button' : 'div', 'rm-tl-head'), lane.hue);

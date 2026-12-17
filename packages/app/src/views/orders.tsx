@@ -1,6 +1,6 @@
 /**
  * The orders a space or a person reads (VAN-5049 point 17; orders-model.ts
- * reads them): one row per order, whose move it is, its goals so far, and
+ * reads them): one row per order, whose move it is, its items so far, and
  * the newest line of its log. The order's own page holds the whole log.
  * Titles and lines wrap and never cut, so a phone reads every word.
  */

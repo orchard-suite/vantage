@@ -1,10 +1,10 @@
 /**
- * Streams (VAN-3165): a stream is a top level outcome and its parts, and
- * work under no outcome is one stream of its own, per kind. A stream
- * starts at most its kind's `start_limit` items at a time; an item at
- * rest counts until it ships, drops, or its owner sets it aside
- * (VAN-3164). A started item is one under way or at rest with no open
- * part: an outcome with open parts is never the item, its parts are.
+ * Initiatives (VAN-3165): an initiative counts with its parts, and
+ * work under no initiative shares one line of its own, per kind. An initiative
+ * starts at most its kind's `start_limit` items at a time; a paused item
+ * counts until it ships, drops, or its owner sets it aside
+ * (VAN-3164). A started item is one under way or paused with no open
+ * part: an initiative with open parts is never the item, its parts are.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -15,10 +15,10 @@ import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 
-/** An item (aliased `i`) is started: under way or at rest, and no part of it is open. */
+/** An item (aliased `i`) is started: under way or paused, and no part of it is open. */
 const STARTED_LEAF = "(i.class = 'in-progress' and not exists (select 1 from items c where c.parent_id = i.id and c.class in ('not-started', 'in-progress')))";
 
-/** A stream's top: its outcome, or none for work under no outcome. */
+/** An initiative's top: its initiative, or none for work under no initiative. */
 export interface StreamTop {
   readonly id: string;
   readonly key: string;
@@ -37,7 +37,7 @@ export interface Started {
   readonly holder?: string;
 }
 
-/** The outcome at the top of an item's stream, or null when it is work under no outcome: no parent and no part. */
+/** The initiative at the top of an item's initiative, or null when it is work under no initiative: no parent and no part. */
 export async function streamTop(db: Db, itemId: string): Promise<StreamTop | null> {
   const top = await maybe<StreamTop & { parts: boolean }>(
     db,
@@ -77,7 +77,7 @@ async function withHolders(db: Db, rows: readonly StartedRow[]): Promise<Started
 const STARTED_COLUMNS = `i.key, i.title, i.state, i.kind_id, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.holders,
   case when i.claim_until > now() then i.claim_agent end as claim_agent`;
 
-/** The started items of a stream other than `beside`: under its outcome, or of its kind under no outcome. */
+/** The started items of an initiative other than `beside`: under its initiative, or of its kind under no initiative. */
 export async function startedIn(db: Db, orgId: string, top: StreamTop | null, kindId: string, beside: string): Promise<Started[]> {
   const rows = top
     ? await db.query<StartedRow>(
@@ -95,9 +95,9 @@ export async function startedIn(db: Db, orgId: string, top: StreamTop | null, ki
 }
 
 /**
- * Why taking this item would start one past its stream's limit, or
- * undefined when it may start: it is not yet started, it is no outcome
- * with open parts, its kind sets a limit, and its stream already has that
+ * Why taking this item would start one past its initiative's limit, or
+ * undefined when it may start: it is not yet started, it is no initiative
+ * with open parts, its kind sets a limit, and its initiative already has that
  * many started items.
  */
 export async function startWait(db: Db, ctx: Pick<AppContext, 'config'>, def: Pick<KindDef, 'startLimit'>, s: Pick<ItemState, 'id' | 'orgId' | 'kindId' | 'key' | 'class'>): Promise<string | undefined> {
@@ -113,7 +113,7 @@ export async function startWait(db: Db, ctx: Pick<AppContext, 'config'>, def: Pi
   return `${s.key} waits: ${stream} starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${items} ${started.length === 1 ? 'is' : 'are'} started (VAN-3165). Finish ${started.length === 1 ? 'it' : 'one'}, or its owner sets it aside, and ${s.key} may start`;
 }
 
-/** Every started item of these kinds' streams, by stream: each outcome in key order, then work under no outcome. */
+/** Every started item of these kinds' initiatives, by initiative: each initiative in key order, then work under no initiative. */
 export async function inFlight(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly top: StreamTop | null; readonly items: readonly Started[] }[]> {
   if (!kindIds.length) return [];
   const rows = await db.query<StartedRow>(
@@ -135,7 +135,7 @@ export async function inFlight(db: Db, orgId: string, kindIds: readonly string[]
   return [...groups.values()];
 }
 
-/** The board's first lines (VAN-3164): what is in flight, by stream, each with who holds it or that nobody does. */
+/** The board's first lines (VAN-3164): what is in flight, by initiative, each with who holds it or that nobody does. */
 export async function inFlightLines(db: Db, ctx: Pick<AppContext, 'config'>, orgId: string, kindIds: readonly string[]): Promise<string[]> {
   const streams = await inFlight(db, orgId, kindIds);
   const link = (x: Pick<Started, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));

@@ -1,7 +1,7 @@
 /**
  * The hub fires routines (VAN-3054); the agent's runtime runs them. A job
  * reads the item events since its bookmark, matches each to the routines
- * in force, and for each run the routine's hand-out rule makes, keeps a
+ * in force, and for each run the routine's order rule makes, keeps a
  * fire and puts one event on the broker naming the routine, its items,
  * and the run id the runtime works them under (VAN-6002). A schedule fires
  * on its minute. A routine whose agent, or itself, is at its budget holds
@@ -147,7 +147,7 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, items: read
       data: { routine: r.number, name: r.name, delegation: s.number, agent: `agent:${s.agentId}`, for: `user:${s.agentUser}`, run, runKind: `routine:${r.number}`, items: items.map((i) => i.key), trigger: { ...r.trigger }, handout: r.handout, cause: { ...cause } },
     });
   });
-  // The run's items are an order's goals, as a hand-out's are (VAN-3172 point 2): its run is steered like any order.
+  // A job run's items become an order's items, as a `handout`'s do (VAN-3172 point 2): its run is steered like any order.
   if (!held && !r.stamp && items.length) {
     try {
       const as = { ...(await asAgentPerson(ctx.db, s, agent)), run, background: { kind: 'routine' as const, ref: String(r.number) } };

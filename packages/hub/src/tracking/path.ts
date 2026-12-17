@@ -1,6 +1,6 @@
 /**
  * The `#path` part of an item (VAN-3182): every step to its done, read
- * from the one order's lines (next.ts) and its waits, across every program
+ * from the lineup's lines (next.ts) and its waits, across every program
  * on the hub, each step timed by its size as the Schedule times it
  * (schedule.ts). It reads the facts and leaves the plan to path-plan.ts.
  * An item the reader may not see is named only as one they may not see,

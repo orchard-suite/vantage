@@ -1,7 +1,7 @@
 /**
  * What the roadmap health detectors read (VAN-3067), gathered once per run
  * for one organization: each kind with a horizon and its open items, with
- * their order, size, outcome, parts, last event, and what they wait on;
+ * their order, size, initiative, parts, last event, and what they wait on;
  * and the records filed
  * since a registry's spine that sit on none of its seams. The detectors
  * judge; this file only gathers.
@@ -54,7 +54,7 @@ export interface Roadmap {
   readonly horizons: readonly string[];
   /** Whether the kind has a size label. */
   readonly sized: boolean;
-  /** Whether any item of the kind sits under an outcome, so each of its items should. */
+  /** Whether any item of the kind sits under an initiative, so each of its items should. */
   readonly outcomes: boolean;
   readonly items: readonly RoadItem[];
 }
@@ -135,7 +135,7 @@ const RECORD_SCOPE = '(select w.scope from workspaces w where w.id = r.workspace
  * The records, proposed or accepted, decided on or after the day their
  * workspace's spine was written, that its spine cites on no seam. Only an
  * idea that adds or changes a seam needs a record; any other is an item
- * under an outcome.
+ * under an initiative.
  */
 export async function seamlessRecords(db: Db, orgId: string): Promise<SeamlessRecord[]> {
   const rows = await db.query<{ prefix: string; number: number; title: string; status: string; scope: string | null; decided_on: string; slug: string }>(

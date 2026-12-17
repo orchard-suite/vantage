@@ -1,7 +1,7 @@
 /**
- * One outcome as its path, as a page (VAN-3125): its parts as stops on one
+ * One initiative as its path, as a page (VAN-3125): its parts as stops on one
  * line, in the order they land, the line travelled up to the first stop not
- * finished, marked "You are here", and the outcome at the end with the day
+ * finished, marked "You are here", and the initiative at the end with the day
  * it lands. A row on a wide screen, a column on a phone. A stop opens its
  * item; Back returns to the timeline.
  */
@@ -11,7 +11,7 @@ import { hued } from './timeline.ts';
 
 export interface PathHost {
   readonly data: RoadmapData;
-  /** The outcome it follows; the first with parts when none is named. */
+  /** The initiative it follows; the first with parts when none is named. */
   readonly outcome?: string;
   item(key: string): void;
   /** Back to the timeline; none when the page opened on the path alone. */
@@ -66,7 +66,7 @@ export function renderPath(host: PathHost): HTMLElement {
   end.appendChild(endInner);
   line.appendChild(end);
   wrap.appendChild(line);
-  // Open where the outcome stands: the stop marked here, in the middle of the line's view.
+  // Open where the initiative stands: the stop marked here, in the middle of the line's view.
   // Sideways only, so the head with its way back stays in view.
   requestAnimationFrame(() => {
     const here = line.querySelector('.rm-stop.here, .rm-terminus');

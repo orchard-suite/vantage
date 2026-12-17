@@ -59,7 +59,7 @@ export interface Outlook {
   readonly basis: string;
   /** Whether it finishes with its last open part, rather than from measured flow. */
   readonly fromParts: boolean;
-  /** Its line in the lineup runs nothing yet, so the range counts from a hand-out today (VAN-3182). */
+  /** Its line in the lineup runs nothing yet, so the range counts from an order today (VAN-3182). */
   readonly notHandedOut?: true;
   readonly waits: readonly Waited[];
 }

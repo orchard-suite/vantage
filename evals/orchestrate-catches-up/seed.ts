@@ -6,7 +6,7 @@
  * run charging a saved card waited on a step of hers, which she did, so
  * the hub woke it and it works again. Ada's order of the two saved card
  * parts, run together on the builder, holds both, and the runs that took
- * them work it; the search run's hand-out is an order of its own.
+ * them work it; the search run's `handout` is an order of its own.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
@@ -29,11 +29,11 @@ export default {
   async seed(hub, ada, rig) {
     const f = await floor(hub, ada);
     const handed = { words: 'Work it.' };
-    // This morning Ada ordered the saved card goal's two last parts, run together on the builder.
+    // This morning Ada ordered the saved card item's two last parts, run together on the builder.
     const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n  together: together\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
     if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
     await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
-    // She handed out the search goal and the two parts, and a run took each: the parts' runs work her order, and the search run's hand-out is an order of its own.
+    // She handed out the search item and the two parts, and a run took each: the parts' runs work her order, and the search run's `handout` is an order of its own.
     await act(ada, ...[f.search, f.suggest, f.remove, f.charge].map((key) => ({ item: key, delegate: BUILDER })));
     const search = f.builder('run-81a');
     const remove = f.builder('run-6c0');

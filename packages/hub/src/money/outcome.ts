@@ -1,5 +1,5 @@
 /**
- * An outcome's money (VAN-0007): a budget on a roadmap item, beside what
+ * An initiative's money (VAN-0007): a budget on a roadmap item, beside what
  * was spent on it. Spend is read from the hub's own records, never typed:
  * the hours logged on the item and every part under it, priced at the
  * organization's rate (the `rate` of the time settings), and what its
@@ -32,7 +32,7 @@ export interface Money {
 
 export interface MoneyView {
   readonly currency: string;
-  /** The outcome's own budget. */
+  /** The initiative's own budget. */
   readonly budget: number | null;
   /** What its parts carry together, each its own budget or, with none, its parts'. */
   readonly parts: number | null;
@@ -53,10 +53,10 @@ export interface MoneyView {
   readonly over: boolean;
 }
 
-/** The outcome's budget is its own, else what its parts carry. */
+/** The initiative's budget is its own, else what its parts carry. */
 export const budgetOf = (v: Pick<MoneyView, 'budget' | 'parts'>): number | null => v.budget ?? v.parts;
 
-/** Whether a kind takes a budget: an outcome, a kind built on roadmap-item. */
+/** Whether a kind takes a budget: an initiative, a kind built on roadmap-item. */
 export const takesBudget = (def: Pick<KindDef, 'base' | 'root'>): boolean => rootOf(def) === 'roadmap-item';
 
 /** Whether the reader may read numbers about people in the workspace (VAN-3094). */
@@ -69,7 +69,7 @@ export async function budgetOn(db: Db, itemId: string): Promise<Money | undefine
   return r ? { amount: Number(r.amount), currency: r.currency } : undefined;
 }
 
-/** Sets an outcome's budget, or lifts it with null. */
+/** Sets an initiative's budget, or lifts it with null. */
 export async function putOutcomeBudget(db: Db, orgId: string, itemId: string, m: Money | null, by: string): Promise<void> {
   if (!m) await db.query('delete from outcome_budgets where org_id = $1 and item_id = $2', [orgId, itemId]);
   else await db.query('insert into outcome_budgets (org_id, item_id, amount, currency, set_by) values ($1, $2, $3, $4, $5) on conflict (org_id, item_id) do update set amount = excluded.amount, currency = excluded.currency, set_by = excluded.set_by, set_at = now()', [orgId, itemId, m.amount, m.currency, by]);
@@ -125,9 +125,9 @@ function carried(tree: readonly { id: string; parent: string | null }[], own: Re
 }
 
 /**
- * An outcome's money as the reader may see it: undefined for a kind that
+ * An initiative's money as the reader may see it: undefined for a kind that
  * takes no budget, a reader who may not read numbers about people there,
- * and an outcome with no budget on it or under it.
+ * and an initiative with no budget on it or under it.
  */
 export async function moneyOf(ctx: AppContext, p: Principal, item: Pick<ItemState, 'id' | 'orgId' | 'workspaceId'>, def: Pick<KindDef, 'base' | 'root'>, now = new Date()): Promise<MoneyView | undefined> {
   if (!takesBudget(def)) return undefined;

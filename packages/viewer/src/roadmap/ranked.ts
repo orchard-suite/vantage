@@ -1,6 +1,6 @@
 /**
  * The Ranked look (VAN-3166 point 9): each program's open work as one list
- * in its one order, for sorting a long backlog, grouped by horizon. Each
+ * in its lineup, for sorting a long backlog, grouped by horizon. Each
  * row says its size, its time, what it waits on, how many it frees, and
  * when it likely starts; rails at the left join an item to what it waits
  * on, red where the item is ranked ahead of what it waits on. It is a work
@@ -54,7 +54,7 @@ export function railsOf(rows: readonly ScheduleCard[]): { readonly from: number;
   return out;
 }
 
-/** A program's rows in its one order: the reader's words, and on a kind's tab only that kind. */
+/** A program's rows in its lineup: the reader's words, and on a kind's tab only that kind. */
 const rowsOf = (host: RankedHost, p: ScheduleProgram): ScheduleCard[] =>
   p.order.map((k) => p.cards[k]).filter((c): c is ScheduleCard => c !== undefined && (!host.kind || c.kind === host.kind) && matches(host.words, c.key, c.title));
 

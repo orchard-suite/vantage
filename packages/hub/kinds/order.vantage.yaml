@@ -1,13 +1,13 @@
 vantage: 1
 title: Order
-description: The kind of order the hub ships (VAN-5049). An order is what a person asked to have done, kept on the hub so nothing they asked for is lost. Its goals are the items it waits on, worked in their roadmap order, one at a time unless together says otherwise. Its seat says where a goal runs, an agent template's name or machine. The hub stamps from, the conversation that wrote it, and keeps move, whose move it is now. A plain check carries it, and the hub moves it to done when its last goal closes. A session that claims an item outside any order opens a walk-in order for it (VAN-3172), held while its program runs as many walk-ins as its steering allows, until its owner lets it through. A space keeps one Orders list, made with its first order.
+description: The kind of order the hub ships (VAN-5049). An order is what a person asked to have done, kept on the hub so nothing they asked for is lost. Its items are the ones it waits on, worked in their roadmap order, one at a time unless together says otherwise. Its seat says where an item runs, an agent template's name or machine. The hub stamps from, the conversation that wrote it, and keeps move, whose move it is now. A plain check carries it, and the hub moves it to done when its last item closes. A session that claims an item outside any order opens a walk-in order for it (VAN-3172), held while its program runs as many walk-ins as its steering allows, until its owner lets it through. A space keeps one Orders list, made with its first order.
 kind:
   prefix: ORDER
   name: Order
   labels:
     - { name: move, type: choice, title: Whose move, choices: [run, machine, person, proof] }
     - { name: seat, type: text, title: Runs on }
-    - { name: together, type: choice, title: Goals run, choices: [one at a time, together] }
+    - { name: together, type: choice, title: Items run, choices: [one at a time, together] }
     - { name: from, type: text, title: Written in }
     - { name: tries, type: number, title: Tries }
     - { name: walk_in, type: choice, title: Walk-in, choices: [yes] }
@@ -21,7 +21,7 @@ views:
     states:
       - { id: open, text: Working, class: in-progress, description: "The hub is carrying it; whose move it is says who acts next" }
       - { id: held, text: Held, class: not-started, description: "A walk-in past its program's walk-in limit; its owner lets it through" }
-      - { id: done, text: Done, class: done, description: "Every goal it waits on closed" }
+      - { id: done, text: Done, class: done, description: "Every item it waits on closed" }
       - { id: stopped, text: Stopped, class: parked, description: "Its person stopped it; its note says why" }
     moves:
       - { from: open, to: done, label: finish, who: [proof] }

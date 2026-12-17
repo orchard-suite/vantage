@@ -364,7 +364,7 @@ export const RULES = {
   badges: { labelClear: 6, step: 14, discPad: 3, clearance: 6 },
   /** Timeline text and arrows: a lane title's inset, tick marks and labels, an item's label room, and where an arrow leaves and enters. */
   timelineText: { titleInset: 20, titleX: 12, tickRise: 6, tickLabelTop: 10, labelRoom: 20, labelInset: 16, exitMax: 12, entryClear: 6, entryInset: 10, near: 6 },
-  /** Roadmap views (VAN-3036, VAN-3125): type sizes, the outcome timeline's lanes and scale, and an outcome's path of stops. Days are spans, not pixels. */
+  /** Roadmap views (VAN-3036, VAN-3125): type sizes, the initiative timeline's lanes and scale, and an initiative's path of stops. Days are spans, not pixels. */
   roadmap: {
     pad: 24,
     /** A label's small step off its line, and the gap under a marker. */
@@ -372,7 +372,7 @@ export const RULES = {
     gap: 8,
     text: { title: 13, body: 12, small: 11, head: 13, line: 16 },
     /**
-     * How outcomes place, the same on a page and in an export: the widest a
+     * How initiatives place, the same on a page and in an export: the widest a
      * name runs before it is cut, the days a bar not yet started leads its
      * median by, the room round a bar's name, the room a waiting mark takes,
      * and the gap between bars on one row.

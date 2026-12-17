@@ -1,11 +1,11 @@
 /**
- * A hand-out's items are an order's goals (VAN-3172 point 2). When a run
- * takes a hand-out that names items, the hub writes an order for it: its
- * goals are the items, in the order given, so the run can be steered like
- * any order. The hand-out keeps its words and who gave it; the order is
- * where the list lives. Items that are already goals of an open order of
+ * The items a run was handed (its `handout`) become an order item (VAN-3172
+ * point 2). When a run takes a `handout` that names items, the hub writes an
+ * order for it, with those items in the order given, so the run can be
+ * steered like any order. The `handout` keeps the words and who gave them;
+ * the order item is where the list lives. Items that are already items of an open order of
  * the same person bind the run to that order instead, so no item is the
- * goal of two. A routine's run gets its order the same way, as it fires.
+ * item of two. A routine's run gets its order the same way, as it fires.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -17,12 +17,12 @@ import { fileOrder } from './order-file.ts';
 import { runQuery } from './query-read.ts';
 import type { HandOut } from './handout.ts';
 
-/** The most goals a hand-out's order takes, as many as a hand-out names. */
+/** The most items the order written from a `handout` takes, as many as a `handout` names. */
 export const HANDOUT_GOALS = 50;
-/** The longest title an order takes from a hand-out's words. */
+/** The longest title an order takes from a `handout`'s words. */
 const TITLE = 120;
 
-/** A hand-out's words as an order's title: its name, else its first line, cut at a word. */
+/** A `handout`'s words as an order's title: its name, else its first line, cut at a word. */
 function titleOf(h: Pick<HandOut, 'name' | 'words'>): string {
   const line = (h.name ?? h.words).split('\n')[0]!.trim();
   if (line.length <= TITLE) return line;
@@ -30,14 +30,14 @@ function titleOf(h: Pick<HandOut, 'name' | 'words'>): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).trimEnd()}…`;
 }
 
-/** The keys a hand-out hands: the items it names, then its query's. */
+/** The keys a `handout` hands: the items it names, then its query's. */
 async function keysOf(ctx: AppContext, p: Principal, h: Pick<HandOut, 'items' | 'query'>): Promise<string[]> {
   const keys = [...(h.items ?? [])];
   if (h.query) keys.push(...(await runQuery(ctx, p, h.query, { limit: HANDOUT_GOALS })).rows.map((r) => r.key));
   return [...new Set(keys.map((k) => k.toUpperCase()))].slice(0, HANDOUT_GOALS);
 }
 
-/** Each key's open order, of any person, that already holds it as a goal. */
+/** Each key's open order, of any person, that already holds it as an item. */
 async function inOrders(db: Db, orgId: string, keys: readonly string[]): Promise<Map<string, { key: string; owner: string | null }>> {
   const rows = await db.query<{ goal: string; key: string; owner: string | null }>(
     `select t.key as goal, o.key, case when o.owner_kind = 'user' then o.owner_id end as owner
@@ -52,10 +52,10 @@ async function inOrders(db: Db, orgId: string, keys: readonly string[]): Promise
 }
 
 /**
- * Writes the order a run's hand-out runs as, or binds the run to the open
+ * Writes the order a run's `handout` runs as, or binds the run to the open
  * order of its person that already holds its first item. `p` is the run's
  * principal, so the order is stamped as written from that run. Answers the
- * order's key; none when the hand-out names no item. Sent twice with one
+ * order's key; none when the `handout` names no item. Sent twice with one
  * key, it lands once.
  */
 export async function orderHandout(ctx: AppContext, p: Principal, h: Pick<HandOut, 'name' | 'words' | 'items' | 'query'>, key: string): Promise<string | undefined> {
@@ -71,7 +71,7 @@ export async function orderHandout(ctx: AppContext, p: Principal, h: Pick<HandOu
   return order;
 }
 
-/** Keeps the order on the run's hand-out, once it is written. */
+/** Keeps the order on the run's `handout`, once it is written. */
 export async function keepOrder(db: Db, orgId: string, run: string, order: string): Promise<void> {
   await db.query(`update runs set handout = handout || jsonb_build_object('order', $3::text) where org_id = $1 and id = $2 and handout is not null`, [orgId, run, order]);
 }

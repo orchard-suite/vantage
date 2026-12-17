@@ -175,7 +175,7 @@ async function seed(t: TestApp): Promise<void> {
   const vantage = await agentFor(t, ada.id, 'beacon', 'studio-mac');
   const comets = await agentFor(t, ada.id, 'comet', 'build-box');
   const triage = await agentFor(t, sam.id, 'triage', 'node-1');
-  // The Map's lanes (VAN-3172): run-live works a hand-out, so an order; run-walk took an item outside any order, so a walk-in.
+  // The Map's lanes (VAN-3172): run-live works an order, so an order; run-walk took an item outside any order, so a walk-in.
   await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/hold`, { claim: 120, handout: { name: 'The first queue read', words: 'Take the next open Beacon item.', items: [keys[0], keys[15]] } });
   await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/move`, { to: 'doing' });
   await call(t, vantage('run-live'), 'POST', '/runs/beat', {});

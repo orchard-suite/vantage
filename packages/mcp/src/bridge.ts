@@ -58,10 +58,10 @@ export interface BridgeOptions {
   readonly runKind?: string;
 }
 
-/** A run's hand-out as the item tool takes it. */
+/** A run's order as the item tool takes it. */
 export type HandOut = NonNullable<z.infer<typeof ITEM.shape.actions>[number]['handout']>;
 
-/** The hand-out VANTAGE_HANDOUT gives: a JSON object of the item tool's handout, or plain words; none when it is unset or blank. */
+/** The order VANTAGE_HANDOUT gives: a JSON object of the item tool's handout, or plain words; none when it is unset or blank. */
 export function handoutFrom(env: string | undefined): HandOut | undefined {
   const raw = env?.trim();
   if (!raw) return undefined;
@@ -276,7 +276,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       .catch((err: unknown) => log(`vantage: ending the run did not reach the hub: ${(err as Error).message}`));
     return ended;
   };
-  // The session's hand-out rides on its first claim that carries none, until one lands.
+  // The session's order rides on its first claim that carries none, until one lands.
   let handout = opts.handout;
   // When this session claimed each item it holds: a finish asks the meter how long the run worked since then.
   const claimedAt = new Map<string, string>();

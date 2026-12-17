@@ -4,7 +4,7 @@ import type { RoadmapData, RoadmapItem } from './types.ts';
 
 const item = (key: string, extra: Partial<RoadmapItem> = {}): RoadmapItem => ({ key, title: `Item ${key}`, state: 'planned', stateText: 'Planned', class: 'not-started', lane: 'now', parts: { done: 0, total: 0 }, waitsOn: [], ...extra });
 
-/** An outcome SW-1 with parts SW-2, SW-3 (waits on SW-2), and SW-4 (done); SW-5 is loose work that waits on SW-3; SW-6 is loose and waits on nothing. */
+/** An initiative SW-1 with parts SW-2, SW-3 (waits on SW-2), and SW-4 (done); SW-5 is loose work that waits on SW-3; SW-6 is loose and waits on nothing. */
 const DATA: RoadmapData = {
   kind: { prefix: 'SW', name: 'Shop work' },
   lanes: [{ id: 'now', text: 'Now' }],

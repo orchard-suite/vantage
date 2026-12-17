@@ -1,10 +1,10 @@
 /**
- * A run's hand-out (VAN-3074): what one agent session was handed, by whom,
+ * A run's order (VAN-3074): what one agent session was handed, by whom,
  * in what words, and the items or the query it named. It is a field of the
  * run, never a kind of thing: it has no states, and each item it names
  * still ships alone. A run takes it with its first claim; a later one
  * replaces it. The items it names run as an order (handout-order.ts):
- * the hand-out keeps the words and who gave them, the order the list.
+ * the `handout` keeps the words and who gave them, the order item the list.
  */
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -15,11 +15,11 @@ import { HttpError, badRequest } from '../http.ts';
 import { userByEmail } from '../library/invites.ts';
 import type { Actor } from './store.ts';
 
-/** The longest hand-out's words; a longer brief stays where it was written. */
+/** The longest `handout`'s words; a longer brief stays where it was written. */
 export const HANDOUT_WORDS_MAX = 2_000;
-/** The longest name a hand-out gives its run. */
+/** The longest name an order gives its run. */
 export const HANDOUT_NAME_MAX = 80;
-/** The most items one hand-out names. */
+/** The most items one order names. */
 export const HANDOUT_ITEMS_MAX = 50;
 
 /** What a caller sends: `by` is me or a person's email, `from` the run that handed it out. */
@@ -32,7 +32,7 @@ export interface HandOutInput {
   readonly from?: string | undefined;
 }
 
-/** A hand-out as the run keeps it: `by` is the person who handed it out, by id. */
+/** A `handout` as the run keeps it: `by` is the person who handed it out, by id. */
 export interface HandOut {
   readonly name?: string;
   readonly words: string;
@@ -47,7 +47,7 @@ export interface HandOut {
 
 const KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 
-/** Checks a hand-out and names who gave it; refuses one no run could carry. */
+/** Checks a `handout` and names who gave it; refuses one no run could carry. */
 export async function handoutOf(ctx: AppContext, p: Principal, input: HandOutInput, now = new Date()): Promise<HandOut> {
   const words = input.words.trim();
   if (!words) throw badRequest('an order says in words what the run was handed');
@@ -72,7 +72,7 @@ export async function handoutOf(ctx: AppContext, p: Principal, input: HandOutInp
 }
 
 /**
- * Keeps the hand-out on the run, in the transaction of the claim that
+ * Keeps the `handout` on the run, in the transaction of the claim that
  * carried it. The run's row starts here when the claim is its first act.
  * A run belongs to the person it first acted for; another's is refused.
  */

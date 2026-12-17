@@ -1,4 +1,4 @@
-/** A roadmap view's picture, placed from what the hub answers (VAN-3036, VAN-3166): its builders' schedule, its work ranked, one timeline of its outcomes, one outcome as its path (VAN-3125), or the flow of what waits on what. */
+/** A roadmap view's picture, placed from what the hub answers (VAN-3036, VAN-3166): its builders' schedule, its work ranked, one timeline of its initiatives, one initiative as its path (VAN-3125), or the flow of what waits on what. */
 import { layoutFlow } from './flow.ts';
 import { layoutPath } from './path.ts';
 import { layoutSchedule } from './schedule-layout.ts';
@@ -15,7 +15,7 @@ export { layoutPath, stopWords } from './path.ts';
 export { flowKind, flowPlan, layoutFlow, type FlowCard, type FlowLane, type FlowPlan } from './flow.ts';
 export { roadmapWindow } from './timeline.ts';
 
-/** The path when the reader follows one outcome, the flow of waits, or else the timeline. A view that still names lanes draws the timeline. */
+/** The path when the reader follows one initiative, the flow of waits, or else the timeline. A view that still names lanes draws the timeline. */
 export function layoutRoadmap(data: RoadmapData, opts: RoadmapOptions): RoadmapLayout {
   // The Schedule and Ranked draw the builders' schedule when it was read; with none they draw the timeline.
   if ((opts.look === 'schedule' || opts.look === 'ranked') && opts.schedule) return layoutSchedule(opts.schedule, opts.look);

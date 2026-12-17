@@ -1,8 +1,8 @@
 /**
- * What is in flight, first on the board (VAN-3164): each stream, its
- * outcome or work under no outcome, and its started items with who holds
+ * What is in flight, first on the board (VAN-3164): each initiative, its
+ * initiative or work under no initiative, and its started items with who holds
  * each or that nobody does (VAN-3165). Below it, what is next in each
- * running stream, from the one order every reader asks, with what it
+ * running initiative, from the lineup every reader asks, with what it
  * skipped and why.
  */
 import type { FlightStream, NextStream, RoadmapPulse } from '@vantage/layout/core';

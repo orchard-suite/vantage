@@ -85,7 +85,7 @@ export interface Departure {
   readonly line: string;
 }
 
-/** One stream's line in the one order (VAN-3164, VAN-3165): its outcome, its next item, and what it skipped and why. */
+/** One initiative's line in the lineup (VAN-3164, VAN-3165): its initiative, its next item, and what it skipped and why. */
 export interface NextLine {
   readonly stream: string;
   readonly running: boolean;
@@ -95,11 +95,11 @@ export interface NextLine {
 
 export interface ProgramFacts {
   readonly today: string;
-  /** The next item of each running stream, from the one order every reader asks. */
+  /** The next item of each running initiative, from the lineup every reader asks. */
   readonly next: readonly NextLine[];
-  /** The next goal to hand out: the first stream that runs nothing yet, its outcome or its item, and the item it starts at. */
+  /** The next item to hand out: the first initiative that runs nothing yet, or its item where it is under none, and the item it starts at. */
   readonly goal?: { readonly key: string; readonly title: string; readonly first: ItemLine };
-  /** Open work no stream reaches: under no open roadmap item and in no kind the one order reads, so no next answer names it (VAN-5041). */
+  /** Open work no initiative reaches: under no open roadmap item and in no kind the lineup reads, so no next answer names it (VAN-5041). */
   readonly stray: Page<ItemLine>;
   readonly roadmap: readonly RoadmapHorizon[];
   readonly milestones: Page<MilestoneLine>;
@@ -108,7 +108,7 @@ export interface ProgramFacts {
   readonly aging: Page<ItemLine>;
   /** Open work that took more than one run, the most first (VAN-0007): a size promises one sitting. */
   readonly overruns: Page<ItemLine>;
-  /** Outcomes spent past their budget or forecast to pass it, to a reader of numbers about people in their workspace (VAN-0007, VAN-3094). */
+  /** Initiatives spent past their budget or forecast to pass it, to a reader of numbers about people in their workspace (VAN-0007, VAN-3094). */
   readonly budgets: Page<ItemLine>;
   /** Shipped work with no next turn, which nothing will move (VAN-3129). */
   readonly orphan: Page<ItemLine>;
@@ -225,7 +225,7 @@ async function overruns(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   return { rows: r.rows.map((x) => line(x, `${Number(x['runs'])} runs${x['size'] ? `, sized ${String(x['size'])}` : ', no size'}`)), total: r.total };
 }
 
-/** The most budgeted outcomes one read prices. */
+/** The most budgeted initiatives one read prices. */
 const BUDGETED_MAX = 200;
 
 async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Page<ItemLine>> {
@@ -322,7 +322,7 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
   return { load: live.map((l) => ({ agent: names.get(l.agent) ?? 'an agent', items: l.keys })), delegated, spend: spend.map((s) => ({ currency: s.currency, amount: Number(s.amount), runs: Number(s.runs) })) };
 }
 
-/** The one order's answer for the scope's roadmaps: each running stream's next item. Items the reader may not see are left out. */
+/** The lineup's answer for the scope's roadmaps: each running initiative's next item. Items the reader may not see are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'next' | 'goal'>> {
   const kinds = (await ctx.dbRead.query<{ id: string }>(`select distinct i.kind_id as id from ${ITEMS} where ${w.sql} and coalesce((k.definition ->> 'startLimit')::int, 0) > 0`, w.params)).map((r) => r.id);
   const all = await streamsNext(ctx.dbRead, w.params[0] as string, kinds);
@@ -342,20 +342,20 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'ne
   return { next, ...shown };
 }
 
-/** Every open item in a stream of the organization: each open top of a kind with a start limit, and every open part under one, as `next.ts` lays them out. `$1` is the organization. */
+/** Every open item in an initiative of the organization: each open top of a kind with a start limit, and every open part under one, as `next.ts` lays them out. `$1` is the organization. */
 const IN_STREAM = `with recursive t(id) as (
     select x.id from items x join item_kinds xk on xk.id = x.kind_id where x.org_id = $1 and coalesce((xk.definition ->> 'startLimit')::int, 0) > 0 and x.parent_id is null and x.class in ('not-started', 'in-progress')
     union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
   select id from t`;
 
-/** Open work in the scope that no stream reaches, oldest first, each with what it sits under. */
+/** Open work in the scope that no initiative reaches, oldest first, each with what it sits under. */
 async function stray(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   const under = "(select u.key || ' ' || u.title || case when u.class in ('done', 'parked') then ', which is closed' else '' end from items u where u.id = i.parent_id)";
   const r = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and i.id not in (${IN_STREAM})`, 'i.created_at, i.key', `${BASIC}, ${under} as under`);
   return { rows: r.rows.map((x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no initiative')), total: r.total };
 }
 
-/** What a program holds past an order's own goals: the next goal to hand out, and the open work no stream reaches. An order that closes says both (VAN-5049 point 15). */
+/** What a program holds past an order's own items: the next item to hand out, and the open work no initiative reaches. An order that closes says both (VAN-5049 point 15). */
 export async function programAhead(ctx: AppContext, p: Principal, scope: string): Promise<Pick<ProgramFacts, 'goal' | 'stray'>> {
   const w = await inScope(ctx, p, scope);
   const [up, loose] = await Promise.all([nextUp(ctx, w), stray(ctx, w)]);

@@ -1,7 +1,7 @@
 /**
  * The Schedule's plan of one program (VAN-3166), worked out with no read:
- * each builder a lane, carrying an order's goals or a hand-out's items in
- * the program's one order (VAN-5055), each card as long as its size's
+ * each builder a lane, carrying an order's items in
+ * the program's lineup (VAN-5055), each card as long as its size's
  * likely time from now; free slots for the room the program's limit
  * leaves, one held at the limit; the lines no builder carries in a tray; each
  * initiative with what it shipped and the order that carries it; and a
@@ -31,7 +31,7 @@ export interface PlanItem {
   readonly size?: string;
   readonly horizon?: string;
   readonly parentId?: string;
-  /** Its place in the program's one order; none for an item in no stream. */
+  /** Its place in the program's lineup; none for an item in no initiative. */
   readonly at?: number;
   /** The open items it waits on, by key. */
   readonly waits: readonly string[];
@@ -60,11 +60,11 @@ export interface PlanRun {
   /** What it was handed, by key. */
   readonly handout: readonly string[];
   readonly handoutName?: string;
-  /** The order it works (VAN-3172 point 2), by key: its hand-out's, or the one written from it. */
+  /** The order it works (VAN-3172 point 2), by key: its order's, or the one written from it. */
   readonly order?: string;
 }
 
-/** An open order and its goals, by key, in the order they were linked. */
+/** An open order and its items, by key, in the order they were linked. */
 export interface PlanOrder {
   readonly id: string;
   readonly key: string;
@@ -107,13 +107,13 @@ const sentence = (s: string): string => {
 
 const minutes = (ms: number): number => Math.max(0, Math.round(ms / 60_000));
 
-/** The program's open items in its one order: each stream's place first, then the rest by key. */
+/** The program's open items in its lineup: each initiative's place first, then the rest by key. */
 function ordered(items: readonly PlanItem[]): PlanItem[] {
   const num = (k: string): number => Number(k.slice(k.lastIndexOf('-') + 1)) || 0;
   return [...items].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || num(a.key) - num(b.key));
 }
 
-/** The outermost open ancestor of each item: its stream (VAN-3165), or `top` for the items under it. An item with no parent and no parts is work under no outcome. */
+/** The outermost open ancestor of each item: its initiative (VAN-3165), or `top` for the items under it. An item with no parent and no parts is work under no initiative. */
 function streamsOf(items: readonly PlanItem[], stop?: string): Map<string, string | undefined> {
   const byId = new Map(items.map((i) => [i.id, i]));
   const parents = new Set(items.flatMap((i) => (i.parentId && byId.has(i.parentId) ? [i.parentId] : [])));
@@ -148,12 +148,12 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const rank = new Map(all.map((i, n) => [i.key, n + 1]));
   const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byKey, l, key));
 
-  // Each builder at work is a lane (VAN-3172 point 1): the order it runs, planned or a walk-in. A builder with no order on file still shows: a hand-out as planned work, one claimed item as a walk-in.
+  // Each builder at work is a lane (VAN-3172 point 1): the order it runs, planned or a walk-in. A builder with no order on file still shows: an order as planned work, one claimed item as a walk-in.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
   const carried = new Set<string>();
   for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.orders.some((o) => o.key === x.order)))) {
     const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
-    // A run works the order its hand-out runs as; else the order whose goal it claims.
+    // A run works the order its `handout` runs as; else the order whose item it claims.
     const order = input.orders.find((o) => o.key === r.order) ?? (claimed ? input.orders.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined);
     const take = (keys: readonly string[]): string[] => {
       const picked = [...new Set(keys)].filter((k) => byKey.has(k) && !carried.has(k)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
@@ -165,7 +165,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     const builder = { run: r.id, name: r.name, heard: r.heard, live: r.live };
     if (order) {
       const goals = order.goals.filter((g) => byKey.has(g));
-      // The goal under way stands for the item its builder claims.
+      // The item under way stands for the item its builder claims.
       const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
       lanes.push({ lane: { id: `run:${r.id}`, kind: order.walkIn ? 'walk-in' : 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id }, run: r });
     } else if (r.handout.some((k) => byKey.has(k))) {
@@ -337,7 +337,7 @@ function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, stri
   });
 }
 
-/** Each stream no builder carries, in the order its first item stands, with what it holds and what keeps it waiting. */
+/** Each initiative no builder carries, in the order its first item stands, with what it holds and what keeps it waiting. */
 function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, inLane: ReadonlyMap<string, string>, rank: ReadonlyMap<string, number>): ScheduleLine[] {
   const lines = new Map<string, PlanItem[]>();
   const carried = new Set<string>();

@@ -3,7 +3,7 @@
  * entities (ORC-1001): every run it tracks, wherever it ran, its teams, the
  * machines that listen for it, its tokens, saved queries, guest links,
  * bundles, status editions, mirrors, and the scopes it keeps itself. A row
- * carries counts, states, and links. It never carries content: no hand-out's
+ * carries counts, states, and links. It never carries content: no order's
  * words, no query's text, no status's words, and never a token's value.
  */
 import type { Db } from '../db/db.ts';

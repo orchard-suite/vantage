@@ -1,7 +1,7 @@
 /**
  * The orders list (the app's orders.tsx), in Survey (VAN-5045): a row per
  * order under a hairline, its key and title on one line with whose move it
- * is as a quiet pill, then its goals and the newest log line in the muted
+ * is as a quiet pill, then its items and the newest log line in the muted
  * ink. Lines wrap and never cut.
  */
 export const ORDERS_CSS = `

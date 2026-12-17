@@ -4,7 +4,7 @@
  * that pulls it. A move into `now` is its owner's yes: a person who owns
  * the item makes it, and anyone else's move (an agent's always) waits as
  * a proposal on the owner's Desk, which one press accepts. `now` holds at
- * most the kind's `now_limit` top level outcomes for a program, and a yes
+ * most the kind's `now_limit` initiatives for a program, and a yes
  * past it waits and says why. A move out of `now` asks nobody.
  *
  * Every write passes `judgeNow` as it appends, so no door skips the gate;
@@ -45,14 +45,14 @@ export function seenInUse(body: string): string {
 /** Who says yes to a move into now: a person who owns the item, never an agent or an app. */
 export const saysYes = (p: Principal, owner: Owner | null): boolean => !p.module && !isAgent(p) && isOwner(owner, p);
 
-/** A new outcome's horizon (ORC-0072 point 4): `later` unless its body names a cost seen in use. A part carries its outcome's cost, and lands where it is put. Sets it in `labels`, and answers the words the write adds. */
+/** A new initiative's horizon (ORC-0072 point 4): `later` unless its body names a cost seen in use. A part carries its initiative's cost, and lands where it is put. Sets it in `labels`, and answers the words the write adds. */
 export function landsIn(def: KindDef, labels: Record<string, LabelValue>, body: string | undefined, part: boolean): string {
   if (part || !gatesNow(def) || labels['horizon'] === LATER || seenInUse(body ?? '')) return '';
   labels['horizon'] = LATER;
   return '; it lands in later: it names no cost seen in use (ORC-0072), so write its Seen in use section to move it up';
 }
 
-/** Why a move of the item into now waits on the program's cap, if it does: the outcomes now holds, by key and title. Parts never count. */
+/** Why a move of the item into now waits on the program's cap, if it does: the initiatives now holds, by key and title. Parts never count. */
 export async function nowFull(db: Db, def: KindDef, s: { readonly id: string; readonly key: string; readonly orgId: string; readonly kindId: string; readonly scope: string | null }): Promise<string | undefined> {
   const limit = def.nowLimit ?? 0;
   if (!limit) return undefined;
@@ -69,8 +69,8 @@ export async function nowFull(db: Db, def: KindDef, s: { readonly id: string; re
 /**
  * The gate, as each event of a write is appended: an event that puts an
  * item of a gated kind into now passes only as its owner's yes. An
- * outcome needs a cost seen in use and a place under the cap; a part
- * carries its outcome's cost and holds no place. An import or a mirror
+ * initiative needs a cost seen in use and a place under the cap; a part
+ * carries its initiative's cost and holds no place. An import or a mirror
  * brings what already happened, and passes.
  */
 export async function judgeNow(tx: Db, p: Principal, prior: ItemState | undefined, e: { readonly id: string; readonly data: EventData }, all: readonly { readonly id: string; readonly data: EventData }[], quiet: boolean | undefined): Promise<void> {

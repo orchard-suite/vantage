@@ -210,7 +210,7 @@ export interface PutInput {
   readonly copied?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
-  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's goals come this way. */
+  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's items come this way. */
   readonly waits?: readonly string[] | undefined;
 }
 

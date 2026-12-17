@@ -120,7 +120,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     await w.pass();
     expect((await w.item(next)).delegate).toBeFalsy();
     const parts = (await w.told(key)).at(-1)!;
-    expect(parts.next).toEqual([`No new goal starts until ${next} (Read prices through the cache) ships.`]);
+    expect(parts.next).toEqual([`No new item starts until ${next} (Read prices through the cache) ships.`]);
     expect(parts.waits).toEqual([expect.stringContaining(`${next} waits: the initiative of [${outcome} (Prices answer from a cache)]`)]);
     expect(parts.waits[0]).toContain(`[${filling} (Cache the price list)]`);
     expect(parts.waits[0]).toContain('nobody holds it');

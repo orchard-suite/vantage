@@ -1,6 +1,6 @@
 /**
  * The Schedule's answer (VAN-3166): for each program a reader opens, its
- * open work in the one order (VAN-3164, VAN-3165), its builders and what
+ * open work in the lineup (VAN-3164, VAN-3165), its builders and what
  * each carries, what shipped today with its release, its limit and why,
  * and every gate that waits on the reader. It reads the facts here and
  * leaves the plan to schedule-plan.ts. It reads only what the reader may

@@ -5,7 +5,7 @@ import { fromLabel } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import type { HandOut } from './handout.ts';
 
-/** The order a run works: the one its hand-out names, else the open one written from the run. */
+/** The order a run works: the one its order names, else the open one written from the run. */
 export async function runOrder(db: Db, orgId: string, run: string, handout: Pick<HandOut, 'order'> | null | undefined): Promise<string | undefined> {
   if (handout?.order) return handout.order;
   const from = fromLabel({ run });

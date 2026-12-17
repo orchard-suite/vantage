@@ -1,8 +1,8 @@
 /**
  * The order an item's page leads with (VANW-2145): the item itself when it
- * is an open order, else the open order that holds it, as a goal or as a
+ * is an open order, else the open order that holds it, as an item or as a
  * part under one. It says whose move the order is, and, when nothing can
- * start its goals, why and how its person mends it (order-reach.ts).
+ * start its items, why and how its person mends it (order-reach.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -24,7 +24,7 @@ export interface OrderLead {
   readonly self: boolean;
   /** Whose move the order is, in a sentence. */
   readonly says: string;
-  /** Nothing can start its goals: why, and the fix. */
+  /** Nothing can start its items: why, and the fix. */
   readonly stuck?: Unreached;
 }
 
@@ -64,12 +64,12 @@ export async function orderLeadOf(ctx: AppContext, p: Principal, f: Found): Prom
     : move === 'person'
       ? `It waits on ${n.who}.`
       : move === 'machine'
-        ? `Its goals run on ${n.whose} machine.`
+        ? `Its items run on ${n.whose} machine.`
         : move === 'run'
-          ? 'Agents work its goals.'
+          ? 'Agents work its items.'
           : move === 'proof'
-            ? 'Its goals are built. Each finishes on its own once the hub sees it released.'
-            : 'It is about to start its first goal.';
+            ? 'Its items are built. Each finishes on its own once the hub sees it released.'
+            : 'It is about to start its first item.';
   const slug = (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [o.item.workspaceId]))[0]?.slug ?? '';
   return { key: o.item.key, title: o.item.title, url: itemUrl(slug, o.item.key), self, says, ...(stuck ? { stuck } : {}) };
 }

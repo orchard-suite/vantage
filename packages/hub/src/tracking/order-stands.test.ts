@@ -107,7 +107,7 @@ describe("an order's wake says where each open goal stands", () => {
     await w.pass();
     const wake = await w.wake(key);
     expect(wake.waits).toMatch(new RegExp(`^Waits on you: ${show} \\(Show the prices\\) waits on \\[${theirs} .*, which \\S*bob\\S* moves next\\.$`, 'i'));
-    expect(wake.next).toBe(`Next: No new goal starts until ${show} (Show the prices) ships.`);
+    expect(wake.next).toBe(`Next: No new item starts until ${show} (Show the prices) ships.`);
     await w.agree(key);
   });
 
@@ -127,7 +127,7 @@ describe("an order's wake says where each open goal stands", () => {
     await w.pass();
     const wake = await w.wake(key);
     expect(wake.shipped).toBe(`Shipped: ${first} (Pick the price source) is done.`);
-    expect(wake.next).toBe(`Next: No new goal starts until ${last} (Cache the prices) ships.`);
+    expect(wake.next).toBe(`Next: No new item starts until ${last} (Cache the prices) ships.`);
     expect(wake.waits).toBe(`Waits on you: ${last} (Cache the prices) waits on you.`);
     await w.agree(key);
   });

@@ -20,7 +20,7 @@ type Ask = NonNullable<Sheet['order']>;
 
 const Ref = ({ r }: { readonly r: RunRef }) => (r.url ? <a href={r.url}>{r.title}</a> : <span>{r.title}</span>);
 
-/** Opens an order: a new item of the orders kind that waits on each goal, in the order they run, made with its goals in one act. */
+/** Opens an order: a new item of the orders kind that waits on each item, in the order they run, made with its items in one act. */
 function useOrder(): { readonly open: (ask: Ask) => Promise<boolean>; readonly busy: boolean; readonly error: string | null } {
   const w = useWrite();
   // The page reads itself again once the order lands, and its sheet names the order that carries it.

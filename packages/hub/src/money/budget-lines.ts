@@ -1,9 +1,9 @@
 /**
- * Outcome budgets in the `budgets` text (VAN-0007, VAN-5002): one line an
+ * Initiative budgets in the `budgets` text (VAN-0007, VAN-5002): one line an
  * initiative, `- initiative PLAN-4: 40000 USD` (`- outcome`, its older word, still reads), with what was spent read past.
- * A reader sees the lines of the outcomes they may see in workspaces where
+ * A reader sees the lines of the initiatives they may see in workspaces where
  * they read numbers about people (VAN-3094); they set one where they also
- * write the outcome's workspace. A line left out is lifted.
+ * write the initiative's workspace. A line left out is lifted.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -23,7 +23,7 @@ interface Held {
   readonly sets: boolean;
 }
 
-/** The outcome budgets the caller may read. */
+/** The initiative budgets the caller may read. */
 async function held(ctx: AppContext, p: Principal): Promise<Held[]> {
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 2);
@@ -39,7 +39,7 @@ async function held(ctx: AppContext, p: Principal): Promise<Held[]> {
   return out;
 }
 
-/** One line for each outcome budget the caller may read, with what was spent and the forecast. */
+/** One line for each initiative budget the caller may read, with what was spent and the forecast. */
 export async function outcomeLines(ctx: AppContext, p: Principal): Promise<string[]> {
   const out: string[] = [];
   for (const h of await held(ctx, p)) {
@@ -52,7 +52,7 @@ export async function outcomeLines(ctx: AppContext, p: Principal): Promise<strin
   return out;
 }
 
-/** Sets the outcome budgets the lines name and lifts the ones the caller may set that they leave out. Answers how many were set and lifted. */
+/** Sets the initiative budgets the lines name and lifts the ones the caller may set that they leave out. Answers how many were set and lifted. */
 export async function writeOutcomeLines(ctx: AppContext, p: Principal, lines: readonly string[]): Promise<{ set: number; lifted: number }> {
   const want = new Map<string, { id: string; money: Money }>();
   for (const raw of lines) {

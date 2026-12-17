@@ -136,7 +136,7 @@ describe('the one order', () => {
     expect(board.indexOf(`[${list} (Cache the price list)]`, nextAt)).toBeGreaterThan(nextAt);
     expect(board.indexOf(`[${pick} (Pick orders by aisle)]`, nextAt)).toBeGreaterThan(nextAt);
     expect((await roadmapOf(w.t.ctx, w.p, 'PLAN')).next?.map((s) => `${s.stream?.key}:${s.item?.key}`)).toEqual(expected);
-    // The queue: each stream's next item, in the one order; the rest wait on their stream.
+    // The queue: each initiative's next item, in the lineup; the rest wait on their initiative.
     const q = await queue(w.t.ctx, w.session, { kinds: ['PLAN'] });
     expect(q.cards.map((c) => c.key).slice(0, 2)).toEqual([list, pick]);
     expect(q.cards.map((c) => c.key)).not.toContain(read);
@@ -145,7 +145,7 @@ describe('the one order', () => {
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
     expect(program).toContain(`Prices answer from a cache: [${list}]`);
     expect(program).toContain(`Orders ship the same day: [${pick}]`);
-    // The outcome that runs nothing yet is the next goal to hand out; the running streams' next items are their runs'.
+    // The initiative that runs nothing yet is the next item to hand out; the running initiatives' next items are their runs'.
     expect(program).toContain('the next item to hand out is');
     expect(program).toContain('Retire the old API');
     // The Desk's free to start.
@@ -208,6 +208,6 @@ describe('the one order', () => {
     expect(said).toContain(`One open item sits off the roadmap, where no initiative reaches: ${loose} (Try the board on two phones).`);
     expect(said).not.toContain('nothing starts now');
     // A program that holds nothing says so, never a list of ideas.
-    expect(aheadLines({ stray: { rows: [], total: 0 } })).toEqual(['The roadmap holds no open goal, and no open work sits off it.']);
+    expect(aheadLines({ stray: { rows: [], total: 0 } })).toEqual(['The roadmap holds no open item, and no open work sits off it.']);
   });
 });

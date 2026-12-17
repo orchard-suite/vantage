@@ -1,7 +1,7 @@
 /**
- * One outcome as its path (VAN-3125), for an export: its parts as stops on
+ * One initiative as its path (VAN-3125), for an export: its parts as stops on
  * one line, in the order they land, the line travelled up to the first stop
- * not finished, which is marked here, and the outcome itself at the end
+ * not finished, which is marked here, and the initiative itself at the end
  * with the day it lands. Stops stand an even step apart, so a name never
  * runs into the next; the dates are in the words under each stop.
  */
@@ -27,7 +27,7 @@ export function layoutPath(data: RoadmapData, toward?: string): RoadmapLayout {
   const marks: Mark[] = [];
   const boxes: RoadmapLayout['boxes'][number][] = [];
   if (!path) {
-    marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.title, text: 'No outcome here has parts to follow yet.' }, tone: 'muted' });
+    marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.title, text: 'No initiative here has parts to follow yet.' }, tone: 'muted' });
     return { look: 'path', width: R.pad * 2 + P.step * 2, height: R.pad * 2 + T.line * 2, marks, boxes };
   }
   const lineY = R.pad + P.top;

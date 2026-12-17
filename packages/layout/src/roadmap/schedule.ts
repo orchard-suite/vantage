@@ -49,7 +49,7 @@ export interface ScheduleCard {
   readonly url?: string;
   /** Its kind, by address: a Work tab's Ranked shows only its own kind's cards (VAN-3168). */
   readonly kind?: string;
-  /** Its place in the program's one order, from 1. */
+  /** Its place in the program's lineup, from 1. */
   readonly rank: number;
   readonly size?: string;
   readonly time: ScheduleTime;
@@ -57,7 +57,7 @@ export interface ScheduleCard {
   readonly stateText: string;
   readonly class: StateClass;
   readonly horizon?: string;
-  /** The stream it runs in: its top outcome, none for work under no outcome. */
+  /** The initiative it runs in: its initiative, none for work under no initiative. */
   readonly stream?: string;
   /** The open items it waits on, by key. */
   readonly waitsOn: readonly string[];
@@ -69,7 +69,7 @@ export interface ScheduleCard {
   readonly start: number;
   readonly end: number;
   readonly lateEnd: number;
-  /** What a label would only say in a pill, as plain words: at rest, asks a question. */
+  /** What a label would only say in a pill, as plain words: paused, asks a question. */
   readonly says?: readonly string[];
   /** The lane that carries it. */
   readonly lane?: string;
@@ -116,13 +116,13 @@ export interface ScheduleLane {
   readonly late: number;
   /** A free slot the program's limit holds, in words. */
   readonly held?: string;
-  /** The order's id, for a drag that moves a goal to it. */
+  /** The order's id, for a drag that moves an item to it. */
   readonly order?: string;
 }
 
-/** A line no builder carries: a stream of the program waiting in its tray. */
+/** A line no builder carries: an initiative of the program waiting in its tray. */
 export interface ScheduleLine {
-  /** Its top outcome; none for work under no outcome. */
+  /** Its initiative; none for work under no initiative. */
   readonly key?: string;
   readonly title: string;
   readonly url?: string;
@@ -148,9 +148,9 @@ export interface ScheduleShippedPart {
 }
 
 /**
- * One initiative (VAN-3180): a stream's top item, what it shipped, and the
+ * One initiative (VAN-3180): an initiative's top item, what it shipped, and the
  * order that carries it. Its open parts are the program's cards whose
- * stream it is, in the order initiatives.ts reads them.
+ * initiative it is, in the order initiatives.ts reads them.
  */
 export interface ScheduleStream {
   readonly key: string;
@@ -194,14 +194,14 @@ export interface ScheduleProgram {
   readonly shipped: readonly ScheduleShipped[];
   /** No builder works it: it folds to one row. */
   readonly folded: boolean;
-  /** Its open items in its one order, by key. */
+  /** Its open items in its lineup, by key. */
   readonly order: readonly string[];
   readonly cards: Readonly<Record<string, ScheduleCard>>;
   /** What its cards wait on that is no card here (a top item, a record, another space's item), by key, with its title, where the reader may see it. */
   readonly names?: Readonly<Record<string, { readonly title: string; readonly url?: string }>>;
   /** Open items past what the answer holds. */
   readonly more: number;
-  /** Whether the reader may steer it: place, move a goal, and hand a line out. */
+  /** Whether the reader may steer it: place, move an item, and hand a line out. */
   readonly steer: boolean;
   /** The kind an order is filed in, to hand a line out; none where the program keeps no orders. */
   readonly orders?: string;

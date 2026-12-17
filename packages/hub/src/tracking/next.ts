@@ -1,20 +1,20 @@
 /**
- * The one order (VAN-3164 point 3, VAN-3165 point 6): what is next, for a
- * stream and for a program. Every reader that names a next item calls
+ * The lineup (VAN-3164 point 3, VAN-3165 point 6): what is next, for an
+ * initiative and for a program. Every reader that names a next item calls
  * this: the board, the queue, the program read the chief of staff and the
- * roadmap skill read, the Desk, and an order's check (VAN-5055).
+ * roadmap skill read, the Inbox, and an order's check (VAN-5055).
  *
- * A program's outcomes go horizon first, then place; work under no
- * outcome is a stream of its own, last. Inside an outcome, place orders
+ * A program's initiatives go horizon first, then place; work under no
+ * initiative shares one line of its own, last. Inside an initiative, place orders
  * the parts, at every depth, and a place is horizon, then rank, as every
  * list shows it. An item with open parts is never next; its
  * first open part is. An item that is held, blocked, asks a question, or
- * would start one past its stream's limit is skipped, and the answer says
+ * would start one past its initiative's limit is skipped, and the answer says
  * why. Asked for a program, the answer is the next item of each running
- * stream (one with an item started or held), in the streams' order; with
- * none running, the first stream that has a next item. The next goal to
- * hand out is the first stream not running that has a next item: its
- * outcome, or that item where it is under no outcome.
+ * initiative (one with an item started or held), in the initiatives' order; with
+ * none running, the first initiative that has a next item. The next goal to
+ * hand out is the first initiative not running that has a next item: its
+ * initiative, or that item where it is under no initiative.
  */
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
@@ -27,10 +27,10 @@ import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import type { StreamTop } from './streams.ts';
 
-/** The most skipped items an answer names for one stream; it counts the rest. */
+/** The most skipped items an answer names for one initiative; it counts the rest. */
 export const SKIPPED_MAX = 5;
 
-/** An item as the one order names it. */
+/** An item as the lineup names it. */
 export interface NextItem {
   readonly id: string;
   readonly key: string;
@@ -44,13 +44,13 @@ export interface Skipped extends NextItem {
   readonly why: string;
 }
 
-/** What one stream answers. */
+/** What one initiative answers. */
 export interface StreamNext {
-  /** Its outcome, or null for work under no outcome. */
+  /** Its initiative, or null for work under no initiative. */
   readonly top: StreamTop | null;
-  /** The kind of a stream under no outcome, which is one per kind. */
+  /** The kind of a line of work under no initiative, which is one per kind. */
   readonly kindId: string;
-  /** It has an item started: under way or at rest. */
+  /** It has an item started: under way or paused. */
   readonly running: boolean;
   readonly next?: NextItem;
   /** What it passed over before its next item, at most `SKIPPED_MAX`. */
@@ -59,7 +59,7 @@ export interface StreamNext {
   readonly more: number;
 }
 
-/** An open item as the one order lays it out. */
+/** An open item as the lineup lays it out. */
 export interface Node {
   readonly id: string;
   readonly parent_id: string | null;
@@ -96,16 +96,16 @@ function byPlace(a: Node, b: Node): number {
   return b.updated_at.getTime() - a.updated_at.getTime() || a.key.localeCompare(b.key, 'en', { numeric: true });
 }
 
-/** One stream laid out in the one order: its top, and its items with no open part, first to last. */
+/** One initiative laid out in the lineup: its top, and its items with no open part, first to last. */
 export interface Laid {
   readonly top: Node | null;
   readonly kindId: string;
   readonly leaves: readonly Node[];
-  /** Every item of the stream, parents before their parts, in the one order. */
+  /** Every item of the initiative, parents before their parts, in the lineup. */
   readonly all: readonly Node[];
 }
 
-/** The streams of these kinds, in the one order, each with its items laid out; the path to an item reads the same lines. */
+/** The initiatives of these kinds, in the lineup, each with its items laid out; the path to an item reads the same lines. */
 export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[] }> {
   const nodes = kindIds.length ? await db.query<Node>(TREE, [orgId, [...kindIds]]) : [];
   const defs = new Map<string, KindDef | undefined>();
@@ -148,7 +148,7 @@ export async function laidOut(db: Db, orgId: string, kindIds: readonly string[])
 
 const item = (n: Node): NextItem => ({ id: n.id, key: n.key, title: n.title, state: n.state, workspace: n.workspace });
 
-/** Each stream of these kinds and its next item, in the one order. */
+/** Each initiative of these kinds and its next item, in the lineup. */
 export async function streamsNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
   const { streams, defs, nodes } = await laidOut(db, orgId, kindIds);
   const people = await personLabels(db, nodes.flatMap((n) => n.holders));
@@ -182,12 +182,12 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
   });
 }
 
-/** A program's answer: the next item of each running stream, in the streams' order; with none running, the first stream that has a next item. */
+/** A program's answer: the next item of each running initiative, in the initiatives' order; with none running, the first initiative that has a next item. */
 export async function programNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
   return programOf(await streamsNext(db, orgId, kindIds));
 }
 
-/** A program's answer, from its streams. */
+/** A program's answer, from its initiatives. */
 export function programOf(all: readonly StreamNext[]): StreamNext[] {
   const running = all.filter((s) => s.running);
   if (running.length) return running;
@@ -195,14 +195,14 @@ export function programOf(all: readonly StreamNext[]): StreamNext[] {
   return first ? [first] : [];
 }
 
-/** The next goal to hand out, from a program's streams: the first stream, in the one order, that runs nothing yet, and its next item; its outcome is the goal, or the item itself where it is under no outcome. */
+/** The next item to hand out, from a program's initiatives: the first initiative, in the lineup, that runs nothing yet, and its next item; that initiative is the item, or the item itself where it is under no initiative. */
 export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextItem, 'key' | 'title' | 'workspace'>; readonly first: NextItem } | undefined {
   const s = all.find((x) => !x.running && x.next);
   return s?.next ? { goal: s.top ?? s.next, first: s.next } : undefined;
 }
 
 /**
- * Where each item stands in its program's one order, by id: the program
+ * Where each item stands in its program's lineup, by id: the program
  * (its top's kind) and its place in it, parents before their parts. An
  * item in no roadmap tree of these kinds is left out.
  */
@@ -222,7 +222,7 @@ export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]
   return out;
 }
 
-/** Where an item stands in its program's one order, and why it may not start now, when it may not. */
+/** Where an item stands in its program's lineup, and why it may not start now, when it may not. */
 export interface Place {
   readonly key: string;
   readonly program: string;
@@ -230,13 +230,13 @@ export interface Place {
   readonly skip?: string;
 }
 
-/** The kinds of an organization whose items count in streams: each kind with a start limit (VAN-3165). */
+/** The kinds of an organization whose items count in initiatives: each kind with a start limit (VAN-3165). */
 export async function streamKinds(db: Db, orgId: string): Promise<string[]> {
   return (await db.query<{ id: string }>("select id from item_kinds where org_id = $1 and coalesce((definition ->> 'startLimit')::int, 0) > 0 order by address", [orgId])).map((r) => r.id);
 }
 
 /**
- * Puts the items each program holds in its one order, in the slots they
+ * Puts the items each program holds in its lineup, in the slots they
  * hold: an item of no program keeps its slot, and one program's items
  * take the slots its items held, first to last. Two programs never mix
  * their orders, which have nothing to compare.
@@ -258,7 +258,7 @@ export function inOneOrder<T>(xs: readonly T[], place: (x: T) => { readonly prog
   });
 }
 
-/** The answer as lines, each item a titled link: a stream, its next item, and what it passed over. */
+/** The answer as lines, each item a titled link: an initiative, its next item, and what it passed over. */
 export function nextLines(ctx: Pick<AppContext, 'config'>, streams: readonly StreamNext[], none: string): string[] {
   if (!streams.length) return [none];
   const link = (x: Pick<NextItem, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));

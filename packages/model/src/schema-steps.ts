@@ -48,8 +48,8 @@ export const STEP_WORK = {
   guide: z.string().regex(/^guide#[a-z0-9-]+$/, 'a guide topic: guide#<topic>').optional().describe("The guide's topic that says how this step's work is done (VAN-5043), as guide#<topic>; Sprout reads it when it opens on the step"),
 };
 
-/** Where work nobody moves sits: started work at rest, and work its owner set aside. */
+/** Where work nobody moves sits: started work paused, and work its owner set aside. */
 export const STATE_REST = {
   rest: z.boolean().optional().describe('Started work nobody is on now (VAN-3164): an in-progress state the hub\'s `work stops` move lands in, so the item reads as started and at rest, never as not started. Proof moves it on once someone is on it again. At most one state rests'),
-  aside: z.boolean().optional().describe('Work its owner set aside: a not-started state an item keeps its progress in while it counts in no stream, and no roadmap health finding asks anything of it. At most one state is aside'),
+  aside: z.boolean().optional().describe('Work its owner set aside: a not-started state an item keeps its progress in while it counts against no initiative, and no roadmap health finding asks anything of it. At most one state is aside'),
 };

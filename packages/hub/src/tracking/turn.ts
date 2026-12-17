@@ -174,14 +174,14 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
   return item.class === 'not-started' && item.began === null && typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : undefined;
 }
 
-/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', their machine's, or the hub's while only proof moves its goals. */
+/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', their machine's, or the hub's while only proof moves its items. */
 function orderTurn(t: TurnInput): Whose_ | undefined {
   const move = orderMoveOf(t.item);
   const owner = t.owner ?? 'its owner';
-  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its goals wait on`, person: { as: 'owner', who: t.item.owner }, guess: 'order' };
-  if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its goals` };
-  if (move === 'run') return { whose: 'agents', text: 'the runs that work its goals' };
-  if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof its goals wait on arrives: no person or agent moves it on' };
+  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its items wait on`, person: { as: 'owner', who: t.item.owner }, guess: 'order' };
+  if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its items` };
+  if (move === 'run') return { whose: 'agents', text: 'the runs that work its items' };
+  if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof its items wait on arrives: no person or agent moves it on' };
   return undefined;
 }
 

@@ -1,6 +1,6 @@
 /**
  * The path to an item's done (VAN-3182), worked out with no read: every
- * step that must finish first, in the lines the one order lays out
+ * step that must finish first, in the lines the lineup lays out
  * (VAN-3165). A line takes its steps in the lineup, as many at once as its
  * start limit, and its started items first; lines run side by side. An item
  * ahead in the line that is skipped now (blocked, held, or asked) does not
@@ -21,7 +21,7 @@ export interface PathItem {
   readonly workspace: string;
   readonly state: string;
   readonly open: boolean;
-  /** Under way or at rest: it holds a place in its line's limit. */
+  /** Under way or paused: it holds a place in its line's limit. */
   readonly started: boolean;
   readonly size?: string;
   readonly time: ScheduleTime;
@@ -38,7 +38,7 @@ export interface PathItem {
   readonly visible: boolean;
 }
 
-/** One line of work in the one order: an initiative and its parts, or the work of a kind under none. */
+/** One line of work in the lineup: an initiative and its parts, or the work of a kind under none. */
 export interface PathLine {
   readonly id: string;
   readonly top?: { readonly key: string; readonly title: string; readonly workspace: string };
@@ -72,7 +72,7 @@ export interface PathStep {
 }
 
 export interface PathLane {
-  /** None for an item in no line of the one order. */
+  /** None for an item in no line of the lineup. */
   readonly line?: PathLine;
   readonly steps: readonly PathStep[];
   /** Items ahead of a step in the line that the lineup passes over now, and why. */
