@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.4](https://github.com/orchard-suite/vantage/compare/v7.24.3...v7.24.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** an order's check keeps no ruled ask ([61060e0](https://github.com/orchard-suite/vantage/commit/61060e026d036864a1b402d34f47b904e50d3eb5))
+
 ## [7.24.3](https://github.com/orchard-suite/vantage/compare/v7.24.2...v7.24.3) (2026-12-17)
 
 ### Bug Fixes
