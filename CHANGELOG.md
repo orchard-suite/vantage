@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.6](https://github.com/orchard-suite/vantage/compare/v7.31.5...v7.31.6) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** an inbox ruling row names what it holds ([2f762a3](https://github.com/orchard-suite/vantage/commit/2f762a340e3e025f2727a079c73531058ebf4e0b))
+
 ## [7.31.5](https://github.com/orchard-suite/vantage/compare/v7.31.4...v7.31.5) (2026-12-17)
 
 ### Bug Fixes
