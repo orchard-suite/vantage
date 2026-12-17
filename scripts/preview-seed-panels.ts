@@ -68,8 +68,37 @@ const spanMs = (v: string | undefined): number => {
 interface Asked {
   readonly sources: readonly { readonly blueprint: string; readonly search?: string }[];
   readonly columns?: readonly string[];
-  readonly view?: { readonly sort?: readonly { readonly column: string; readonly desc?: boolean }[] };
+  readonly view?: {
+    readonly sort?: readonly { readonly column: string; readonly desc?: boolean }[];
+    readonly group?: readonly string[];
+    readonly totals?: Readonly<Record<string, string>>;
+  };
   readonly range?: { readonly from?: string };
+}
+
+type Service = (typeof SERVICES)[number];
+
+/** Each total Orrery adds a column up by, over the services it covers. */
+function totalsOf(list: readonly Service[], totals: Readonly<Record<string, string>>): Record<string, number | null> {
+  return Object.fromEntries(
+    Object.entries(totals).map(([id, how]) => {
+      const ns = list.map((s) => Number(valueOf(s, id))).filter((n) => Number.isFinite(n));
+      if (!ns.length) return [id, null];
+      const sum = ns.reduce((a, b) => a + b, 0);
+      return [id, how === 'avg' ? sum / ns.length : how === 'min' ? Math.min(...ns) : how === 'max' ? Math.max(...ns) : how === 'count' ? ns.length : sum];
+    }),
+  );
+}
+
+/** Orrery's nested groups: one for each value of the first column, its count and totals, and the next column's groups inside it. */
+function groupsOf(list: readonly Service[], by: readonly string[], totals: Readonly<Record<string, string>>): unknown[] {
+  const [column, ...rest] = by;
+  if (!column) return [];
+  const values = [...new Set(list.map((s) => valueOf(s, column)))];
+  return values.map((v) => {
+    const inside = list.filter((s) => valueOf(s, column) === v);
+    return { column, value: v === null ? null : String(v), count: inside.length, totals: totalsOf(inside, totals), ...(rest.length ? { groups: groupsOf(inside, rest, totals) } : {}) };
+  });
 }
 
 function query(a: Asked, limit: number): Response {
@@ -83,7 +112,9 @@ function query(a: Asked, limit: number): Response {
   let list = SERVICES.filter((s) => !src.search || s.key.includes(src.search));
   const sort = a.view?.sort?.[0];
   if (sort) list = [...list].sort((x, y) => (Number(valueOf(x, sort.column)) - Number(valueOf(y, sort.column))) * (sort.desc ? -1 : 1));
-  return Response.json({ columns: cols.map((c) => ({ id: c.id, title: c.title, from: 'service', ...(KIND[c.type] ? { kind: KIND[c.type] } : {}) })), rows: list.slice(0, limit).map((s) => ({ blueprint: 'service', key: s.key, values: ids.map((id) => valueOf(s, id)) })), kept: list.length, shown: Math.min(limit, list.length), counts: { service: list.length }, truncated: false });
+  const totals = a.view?.totals ?? {};
+  const added = a.view?.group?.length || Object.keys(totals).length ? { groups: groupsOf(list, a.view?.group ?? [], totals), totals: totalsOf(list, totals) } : {};
+  return Response.json({ columns: cols.map((c) => ({ id: c.id, title: c.title, from: 'service', ...(KIND[c.type] ? { kind: KIND[c.type] } : {}) })), rows: list.slice(0, limit).map((s) => ({ blueprint: 'service', key: s.key, values: ids.map((id) => valueOf(s, id)) })), kept: list.length, shown: Math.min(limit, list.length), counts: { service: list.length }, truncated: false, ...added });
 }
 
 /** A stand-in for the reads a panel makes of the catalog as the person; anything else goes to the next stand-in. */
