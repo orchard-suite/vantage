@@ -1511,7 +1511,11 @@ part at work and its builder, the agent time left, what shipped and
 when, the parts still to run in order, and the work it crosses. It holds
 Order it, or names the order that carries it, and each part after the
 first offers Start here, which starts the initiative from the top up to
-that part.
+that part. Its Parts list offers the same start on each part that is
+ready: Start on the first orders the initiative whole, and on a later
+one starts it from the top up to that part. The page is one layout for
+every kind: everything in one column beside the rail of its facts, from
+the top.
 
 ### Goals view
 

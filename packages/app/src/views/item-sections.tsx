@@ -21,6 +21,10 @@ import { Time } from '../kit/time.tsx';
 import { Nobody, PersonLine, Ring } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { NoBody } from './item-write-body.tsx';
+import { useOrder } from './item-run.tsx';
+import type { RunSheet } from '../../../hub/src/web/item-run.ts';
+
+type OrderAsk = NonNullable<RunSheet['order']>;
 
 type Of<K extends keyof ItemModel> = NonNullable<ItemModel[K]>;
 
@@ -348,7 +352,21 @@ function AddPart({ parent, placeholder }: { readonly parent: string; readonly pl
 }
 
 /** Its parts: a bar of done of total, a row per part, and for a person who writes it, a field to add one. */
-export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of<'parts'>; readonly author: boolean; readonly me?: string | undefined }) {
+/** Start on a part that is ready: the order from the initiative's top up to it, the one its run sheet opens (VAN-5063). */
+function PartStart({ k, ask }: { readonly k: string; readonly ask: OrderAsk }) {
+  const order = useOrder();
+  const before = ask.goals.length - 1;
+  return (
+    <span className="part-go">
+      <button type="button" className="btn sm primary" disabled={order.busy} title={before ? `Starts from the top, with the ${before} part${before === 1 ? '' : 's'} before ${k}` : `Starts the initiative with ${k}`} onClick={() => void order.open(ask)}>
+        Start
+      </button>
+      <WriteError text={order.error} />
+    </span>
+  );
+}
+
+export function Parts({ k, p, author, me, starts }: { readonly k: string; readonly p: Of<'parts'>; readonly author: boolean; readonly me?: string | undefined; readonly starts?: ReadonlyMap<string, OrderAsk> | undefined }) {
   const add = p.add ? <AddPart parent={k} placeholder={p.add} /> : null;
   // With no parts yet, adding one is a quiet line, not a section.
   if (!p.total && !p.hidden && !p.sealed.length)
@@ -391,6 +409,7 @@ export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of
                 {x.setsDate && x.when ? ', sets the date' : ''}
               </span>
               {x.away ? <span className="pill">{x.away}</span> : null}
+              {starts?.get(x.key) ? <PartStart k={x.key} ask={starts.get(x.key)!} /> : null}
               {author ? <ActButton url={`/api/v1/items/${encodeURIComponent(x.key)}/links`} body={{ rel: 'part-of', target: k, remove: true }} label="Detach" title={`Detach ${x.key} from ${k}`} /> : null}
             </li>
           ))}
