@@ -1,11 +1,10 @@
 /**
- * Where an item's events and its current state are written, in one
- * transaction (VAN-3006, VAN-3007). An append marks where its write
- * starts, so a feed reader stops before it until it commits (VAN-3120);
- * answers a write sent twice with the line it answered the first
- * time; folds the event into the state; and writes the state, its links, and
- * who it names, with the event's copy for the estate's broker. Nothing
- * else writes these tables.
+ * Where an item's events and its current state are written, in one transaction
+ * (VAN-3006, VAN-3007). An append marks where its write starts, so a feed reader
+ * stops before it until it commits (VAN-3120); answers a write sent twice with
+ * the line it answered the first time; folds the event into the state; and writes
+ * the state, its links, and who it names, with the event's copy for the estate's
+ * broker. Nothing else writes these tables.
  */
 import type { Failed } from './failed-shape.ts';
 import { wrote, wroteAt } from '../load/work.ts';
@@ -31,14 +30,14 @@ import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
 import { keepAsked } from './card-misses.ts';
+import { refuseAgentFiling } from './filing.ts';
 
 /**
- * Who made a change, as far as the credential proves it. A person is a
- * person's own sign-in; an agent is a token or grant that names one, or the
- * MCP door; a token is a key with no agent behind it, which a script or an
- * agent may hold as well as a person; an import brings history that
- * already happened; an app is a connector or a module; the system is the
- * hub itself.
+ * Who made a change, as far as the credential proves it. A person is a person's
+ * own sign-in; an agent is a token or grant that names one, or the MCP door; a
+ * token is a key with no agent behind it, which a script or an agent may hold
+ * as well as a person; an import brings history that already happened; an app
+ * is a connector or a module; the system is the hub itself.
  */
 export type ActorKind = 'person' | 'agent' | 'token' | 'import' | 'app' | 'system';
 
@@ -240,8 +239,8 @@ export interface AppendInput {
   readonly named: (after: ItemState) => readonly Named[];
   /** The standing delegation an agent made the event under (VAN-2010), when one gave it the item. */
   readonly under?: string | undefined;
-  /** The proposal whose accepted change the event is (VAN-3028). */
-  readonly proposal?: string | undefined;
+  /** The proposal whose accepted change the event is (VAN-3028). */ readonly proposal?: string | undefined;
+  /** A copy of a plan a person made, which an agent may stamp (VAN-3201). */ readonly copy?: true;
 }
 
 /** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). The feed's teller sends it (notices.ts). */
@@ -282,6 +281,7 @@ export class PendingStates {
 export async function append(tx: Db, input: AppendInput, pending?: PendingStates): Promise<ItemState> {
   // Counted against its source, and a new item against its workspace; past a limit this refuses, before anything is written (VAN-3107).
   wrote(input.data.type === 'created' ? input.data.workspaceId : undefined);
+  if (input.data.type === 'created' && input.actor.kind === 'agent' && !input.copy) await refuseAgentFiling(tx, input.data.kindId, input.actor); // VAN-3201: every way an item is made passes here
   await openWrite(tx);
   const data = stamped(input.before, input.data, input.actor);
   const id = ulid();

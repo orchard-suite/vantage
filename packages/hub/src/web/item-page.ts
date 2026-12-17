@@ -10,7 +10,7 @@ import type { Card } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
 import type { GoalPage } from './goal-view.ts';
 import type { Barred, EvidenceRow } from './work-evidence.ts';
-import type { UnknownKind } from './item-tree.ts';
+import type { QuestionKind } from './item-tree.ts';
 import type { Frontier } from '../tracking/frontier.ts';
 import type { Steps } from '../forecast/steps.ts';
 import type { InsightActs } from './insight-view.ts';
@@ -77,8 +77,8 @@ export interface ItemPageModel {
   readonly order?: OrderLead | undefined;
   /** For an order: its own page, in place of a work item's (VAN-5049). */
   readonly orderPage?: OrderPage | undefined;
-  /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
-  readonly unknownKind?: UnknownKind | undefined;
+  /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
+  readonly questionKind?: QuestionKind | undefined;
   /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
   readonly chart?: number | undefined;
   /** Its owner handed it to their agents to chart, and no run has taken it since: the page says it waits, in place of Plan this. */

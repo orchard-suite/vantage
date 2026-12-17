@@ -69,8 +69,8 @@ describe('a choice per act', () => {
   test('never refuses the act, offers no proposal, and refuses a proposal that carries it', async () => {
     const { t, ada, bot, agentId } = await seeded();
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], never: ['link', 'split'], ends: nextYear });
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created ADA-1');
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created ADA-2');
+    expect((await put(t.ctx, ada.principal, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created ADA-1');
+    expect((await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created ADA-2');
     const refused = await refusal(link(t.ctx, bot, 'ADA-2', { rel: 'relates', target: 'ADA-1' }, 'l1'));
     expect(refused.message).toContain('says you never link items, not even in a proposal');
     expect(refused.message).not.toContain('you may propose it');

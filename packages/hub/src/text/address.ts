@@ -166,7 +166,7 @@ export const MAP_PART = /^(?:orchestrate|map)(?::(mine|ours|everything))?(?::(.+
 const PERMANENT = /^x\/[A-Za-z0-9_-]{8,64}$/;
 
 /** A record's citation or an item's key: they share one namespace of prefixes, and the hub tells them apart by the prefix. */
-const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
+export const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 
 export function parseAddress(text: string | undefined): Address {
   const raw = (text ?? '').trim();

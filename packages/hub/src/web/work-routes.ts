@@ -42,7 +42,8 @@ import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
 import { removableFiles } from '../tracking/detach.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, planModel } from './item-tree.ts';
-import { classOf, jobKindOf, kindNamed, kindSlug, rootOf, type KindRow } from '../tracking/kinds.ts';
+import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
+import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
@@ -74,7 +75,7 @@ import { runQuery } from '../tracking/query-read.ts';
 import { savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
 import { queryModel, type QueryLook } from './query-model.ts';
-import type { UnknownKind } from './item-tree.ts';
+import type { QuestionKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { runSheetOf } from './item-run.ts';
@@ -86,11 +87,11 @@ import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
-/** The space's unknown kind as the item page offers it: its address, and the choices of its by label. */
-const unknownOffer = (k: KindRow | undefined): UnknownKind | undefined => {
+/** The space's task list as the item page offers it for a question: its address, and the move from its first state to done. */
+const questionOffer = (k: KindRow | undefined): QuestionKind | undefined => {
   if (!k) return undefined;
-  const answer = k.definition.moves.find((m) => m.from === k.definition.states[0]?.id && m.label === 'answer');
-  return { address: k.address, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [], ...(answer ? { answer: { from: answer.from, to: answer.to } } : {}) };
+  const answer = k.definition.moves.find((m) => m.from === k.definition.states[0]?.id && classOf(k.definition, m.to) === 'done');
+  return { address: k.address, ...(answer ? { answer: { from: answer.from, to: answer.to } } : {}) };
 };
 
 const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Promise<string | undefined> => {
@@ -295,7 +296,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
       order: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await orderLeadOf(ctx, p, f),
       orderPage: isOrder(f.kind.definition) ? await orderPageOf(ctx, p, f) : undefined,
-      unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
+      questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

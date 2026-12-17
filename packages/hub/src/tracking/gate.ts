@@ -176,7 +176,7 @@ export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, 
 function needWords(n: string, ground: Ground): { readonly why: string; readonly say: string } {
   if (n.startsWith('label:')) return { why: `label ${n.slice(6)} set first`, say: `Set ${n.slice(6)} first.` };
   if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
-  if (n === 'answered') return { why: `every unknown it waits on answered or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
+  if (n === 'answered') return { why: `everything it waits on answered, done, or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
   if (n === 'aligned' && ground.alignment) return { why: "its alignment to change first: it was weighed against its program's lines and goes against one (VAN-3151, read <key>#alignment), so its owner rules, then it is weighed again as it then reads", say: 'It goes against a line. Its owner rules first.' };
   const words: Readonly<Record<string, { why: string; say: string }>> = {
     note: { why: 'a note', say: 'Add a note first.' },

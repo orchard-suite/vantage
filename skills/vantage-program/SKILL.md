@@ -53,9 +53,11 @@ it would reopen, each reopening a challenge on its record
 4. **Do the jobs below** that the change calls for, in that order. A
    state, a link, a note, an ask, and a delegate are actions:
    `vantage_tool` with tool `vantage_item`, several in one call. A label,
-   an owner, a scope, or a body is text: `vantage_patch`. A new item (work,
-   a risk, a proposal, an insight) is a `vantage_write` to its type's
-   list, such as `shop/work/proposals`; link it in the next call.
+   an owner, a scope, or a body is text: `vantage_patch`. A proposal or an
+   insight is a `vantage_write` to its type's list, such as
+   `shop/work/proposals`; link it in the next call. New work or a risk is
+   a `create` change in a proposal: a program run works by itself, and the
+   hub refuses its new work item (VAN-3201).
 5. **End the run** with a note on what you did and what waits on people.
 
 ## The jobs

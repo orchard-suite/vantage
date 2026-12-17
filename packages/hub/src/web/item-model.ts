@@ -44,7 +44,7 @@ import { escapeHtml } from './html.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
-import { CHART_NOTE, planHref, type UnknownKind } from './item-tree.ts';
+import { CHART_NOTE, planHref, type QuestionKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
 import type { Alignment } from '../tracking/align.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
@@ -116,7 +116,7 @@ export interface FrontRow {
   readonly href: string;
   readonly title: string;
   readonly aside?: string;
-  /** For an open unknown the reader may answer: the state its answer takes it to. */
+  /** For an open question the reader may answer: the state its answer takes it to. */
   readonly answer?: string;
 }
 
@@ -208,7 +208,7 @@ export interface ItemModel {
   readonly orderPage?: OrderPage;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
-  readonly unknown?: UnknownKind;
+  readonly question?: QuestionKind;
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
   /** Each file, and for the reader who may remove it, the address its remove control sends DELETE to. */
   readonly files: readonly { readonly name: string; readonly href: string; readonly size: string; readonly remove?: string }[];
@@ -427,7 +427,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const sealed = c.goal ? [] : r.partsSealed;
   const add = m.author && m.partKinds.length ? `Add a part by its key, like ${m.partKinds[0]!}-12` : undefined;
   const f = m.frontier;
-  const unknown = m.author ? m.unknownKind : undefined;
+  const question = m.author ? m.questionKind : undefined;
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   // Moves barred for one reason share one line: approve and send back are usually barred together.
   // The Done when list is drawn on its own, so the body leaves it out.
@@ -517,7 +517,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ? {
           frontier: {
             groups: [
-              { title: 'Can be worked now', rows: f.now.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, ...(x.frees ? { aside: `frees ${x.frees}` } : {}), ...(unknown?.answer && x.row.kind === unknown.address && x.row.state === unknown.answer.from ? { answer: unknown.answer.to } : {}) })) },
+              { title: 'Can be worked now', rows: f.now.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, ...(x.frees ? { aside: `frees ${x.frees}` } : {}), ...(question?.answer && x.row.kind === question.address && x.row.state === question.answer.from ? { answer: question.answer.to } : {}) })) },
               { title: 'Waits', rows: f.waits.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: `on ${x.on.join(', ')}` })) },
               { title: 'Not shaped yet', rows: f.fog.map((x) => ({ key: x.row.key, href: itemUrl(x.row.workspace, x.row.key), title: x.row.title, aside: x.row.state })) },
             ].filter((g) => g.rows.length),
@@ -526,7 +526,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           },
         }
       : {}),
-    ...(unknown ? { unknown } : {}),
+    ...(question ? { question } : {}),
     ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
     // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
     files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: `${api}/files/${encodeURIComponent(x.id)}` } : {}) })),

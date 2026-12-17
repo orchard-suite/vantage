@@ -67,7 +67,7 @@ export interface ActNeeds {
 
 const PAGE: Readonly<Record<PageNeedName, Omit<PageNeed, 'need'>>> = {
   ticked: { words: 'every line of its Done when ticked with its evidence', short: 'every line ticked', fix: 'Tick its Done when', section: 'criteria' },
-  answered: { words: 'every unknown it waits on answered or dropped', short: 'its unknowns answered', fix: 'Answer what it waits on', section: 'unknowns' },
+  answered: { words: 'everything it waits on answered, done, or dropped', short: 'what it waits on answered', fix: 'Answer what it waits on', section: 'frontier' },
   revision: { words: 'the version of the content it is about', short: 'its version', fix: 'Name the version' },
   aligned: { words: 'an alignment: it is weighed against what the program wrote down first', short: 'an alignment', fix: 'Weigh it against the program', section: 'alignment' },
   cited: { words: 'the line it goes against, quoted', short: 'the line quoted', fix: 'Quote the line it goes against', section: 'alignment' },

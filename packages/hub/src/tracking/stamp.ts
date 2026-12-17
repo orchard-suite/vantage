@@ -125,7 +125,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
   const members = new Map<string, Members>();
   for (const n of nodes) if (!members.has(n.f.kind.id)) members.set(n.f.kind.id, await membersOf(ctx.db, p.orgId, n.f.kind.definition));
   const ids = new Map(nodes.map((n) => [n.f.item.id, randomId()]));
-  return commit({ ctx, p, key }, undefined, async (tx) => {
+  return commit({ ctx, p, key, copy: true }, undefined, async (tx) => {
     const events: Pending[] = [];
     const keys: string[] = [];
     for (const { f, parent } of nodes) {

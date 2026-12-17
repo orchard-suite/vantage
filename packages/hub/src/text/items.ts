@@ -35,7 +35,8 @@ import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
-import { listAddress, type Address } from './address.ts';
+import { listAddress, RECORD, WORK, type Address } from './address.ts';
+import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
@@ -74,6 +75,13 @@ async function refuseSpaceCode(ctx: AppContext, p: Principal, code: string): Pro
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
   if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
+  if (a.kind === 'kind') {
+    const [space, tail] = [a.prefix.slice(0, a.prefix.indexOf('/')), a.prefix.slice(a.prefix.indexOf('/') + 1)];
+    // An item's key under a list, as its page's link reads (`<space>/work/SW-12`), is the item.
+    if (RECORD.test(tail)) return placeAddress(ctx, p, { kind: 'record', ref: tail, ...(a.part !== undefined ? { part: a.part } : {}) });
+    // `~/work/<list>` is a list in the caller's own space.
+    if (space === PERSONAL) return { ...a, prefix: `${(await personalWorkspace(ctx, p, 'viewer')).slug}/${tail}` };
+  }
   if (a.kind === 'registry') {
     if (await kindNamed(ctx.db, p.orgId, a.prefix)) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
     await refuseSpaceCode(ctx, p, a.prefix);
@@ -83,6 +91,15 @@ export async function placeAddress(ctx: AppContext, p: Principal, a: Address): P
     if (await codeRow(ctx.db, p.orgId, prefix)) return { kind: 'item', key: a.ref, ...(a.part !== undefined ? { part: a.part } : {}) };
   }
   return a;
+}
+
+/** A write's text for a document, refused when it is an item written at a list's own document: the refusal names the list address that adds one. */
+export async function notAnItem(ctx: AppContext, p: Principal, a: Extract<Address, { kind: 'document' }>, text: string): Promise<string> {
+  if (!/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.test(text.trimStart())) return text;
+  const space = a.workspace === PERSONAL ? (await personalWorkspace(ctx, p, 'viewer')).slug : a.workspace;
+  const kind = await kindNamed(ctx.db, p.orgId, `${space}/${a.document}`);
+  if (kind) throw badRequest(`${space}/${a.document} is the ${kind.definition.name} list's kind document; to add an item, write ${space}/${WORK}/${a.document}`);
+  return text;
 }
 
 /** An item's whole text, with its position as its version. */

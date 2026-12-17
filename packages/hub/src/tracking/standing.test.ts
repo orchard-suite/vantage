@@ -72,8 +72,8 @@ describe('standing delegations', () => {
   test('the policy gate: a listed act passes and names the delegation, any other is refused with the way to propose, and the grantor hears of it', async () => {
     const { t, ada, bot, agentId } = await seeded();
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file', 'link'], ends: nextYear });
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created ADA-1');
-    expect((await put(t.ctx, bot, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created ADA-2');
+    expect((await put(t.ctx, ada.principal, { kind: 'SW', title: 'Settle the payouts' }, 'p1')).line).toContain('created ADA-1');
+    expect((await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read the ledger' }, 'p2')).line).toContain('created ADA-2');
     expect((await link(t.ctx, bot, 'ADA-2', { rel: 'relates', target: 'ADA-1' }, 'l1')).line).toBe('ADA-2 relates ADA-1');
     const refused = await refusal(note(t.ctx, bot, 'ADA-1', 'Halfway there.', 'n1'));
     expect(refused.status).toBe(403);
@@ -90,7 +90,7 @@ describe('standing delegations', () => {
     const lines = (await history(t.ctx, await findItem(t.ctx, ada.principal, 'ADA-2'))).lines;
     expect(lines.some((l) => l.includes('vantage on laptop-1 for ada@example.com under delegations/1 from ada@example.com: linked relates'))).toBe(true);
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where under_delegation is not null and type in ('created', 'linked')");
-    expect(under[0]!.n).toBe(3);
+    expect(under[0]!.n).toBe(1);
     // The person's own act is never judged by a policy.
     expect((await note(t.ctx, ada.principal, 'ADA-1', 'Halfway there.', 'n2')).line).toBe('noted on ADA-1');
   });

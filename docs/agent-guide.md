@@ -3778,7 +3778,7 @@ views:
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
   body), `ticked` (every line of that list ticked with its evidence; a
   refusal names the lines still open),
-  `answered` (no open unknown it waits on), `aligned` (an alignment
+  `answered` (nothing it waits on is still open), `aligned` (an alignment
   that fits stands on it, or it was asked from inside the team and none
   stands against it), or `cited` (the alignment that stands goes
   against a quoted line). The hub adds `aligned` itself to every move
@@ -3851,7 +3851,7 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`); an ask from outside the team is aligned first |
-| `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, no open unknown it waits on, and no line against it |
+| `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, nothing open it waits on, and no line against it |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
@@ -3902,7 +3902,7 @@ its proof:
   fix against the program's lines when it was asked from outside the
   team or trips one of the four wires, and write that with `align`.
 - The hub knows when a plan is ready (VAN-5043): its body has a Done
-  when list, it has a `size`, no unknown it waits on is open, and its
+  when list, it has a `size`, nothing it waits on is open, and its
   fix goes against no line (weighed and it fits, where the ask came
   from outside the team). An
   item read in `shaping` says `plan: ready`, or `plan: not ready: it
@@ -4266,14 +4266,14 @@ the item that replaced it.
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An initiative still being
-  charted has one before it has a part: the unknowns it waits on. Now: what can be decided or
+  charted has one before it has a part: the items it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
   it is the last open blocker of). Waits: what is blocked, with what it
   waits on. Not shaped yet: parts short of the approval their type
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
-  the same, under its parts, and its owner answers an open unknown there
+  the same, under its parts, and its owner answers an open question there
   in one move. An open initiative whose type takes parts has Plan this on
   its owner's view of its page: it delegates the initiative to the owner's agents with a
   note to the next round to chart it (guide#unknowns). Until a run ends
@@ -4316,6 +4316,7 @@ the item that replaced it.
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the type's list (`shop/work/shop-work`),
+  when your person tells you to (guide#delegations-and-proposals),
   written as `guide#writing-an-item` says: its top for any person, the
   worker's detail last. The type's outline ends with a blank one that
   holds the type's labels.
@@ -6272,8 +6273,18 @@ A delegation binds only a background run: one whose bridge sets
 Journal). In a session your person started, you act as them: their
 space role and the lifecycle decide, no policy judges you, nothing
 names the delegation, and the queue offers only what was handed to you.
+
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
+
+**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). The hub
+tells the two apart by your run: one that holds an order or names a
+background kind is working by itself, whatever its policy lists. It
+cannot read the conversation, so "when your person tells you to" is
+yours to keep. Work your person told you to build you build, and file
+nothing for it. Any agent still writes what is not work: a request, a
+proposal, an order, an insight, a goal, an entry on the agent
+watchlist, and a task on its person's own to-do.
 
 A background run under a delegation that the item's owner granted holds
 the owner's role on that item, whoever the run signs in as (a job's
@@ -6297,8 +6308,10 @@ never an approval.
   Run the payments roadmap.
   ```
 
-- The acts a policy lists: `file` (a new item), `split` (a new part of
-  an item, or a `part-of` link), `link`, `order` (a place inside a
+- The acts a policy lists: `file` and `split` (a new item, or a new
+  part: a background run makes neither, under any policy, so each is a
+  proposal; `split` still covers a `part-of` link between items that
+  stand), `link`, `order` (a place inside a
   horizon), `dates` (date labels), `horizon`, `triage` (any change to a
   request), `risk` (filing or changing a risk), `status` (a note), `ask`,
   `delegate` (hand an item to an agent), and `close` (move an item you do
@@ -6959,7 +6972,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in types
 built on the shipped `risk` and `request`. A space keeps one type for
-each of request, risk, insight, proposal, goal, unknown, follow-up, and order: before you add one,
+each of request, risk, insight, proposal, goal, follow-up, and order: before you add one,
 outline the space, and add your labels to the type it has. The hub
 refuses a second and names the first.
 
@@ -7034,48 +7047,41 @@ kind: { name: Payments risks, base: risk }
 ### Unknowns
 
 An unknown is a thing a plan cannot answer yet (VAN-0007): which queue,
-whether finance accepts a batch, what a vendor charges. It is not work,
-and it has no building state, so nobody builds the product on one. A
-space keeps one type for it, built on the shipped `unknown`:
+whether finance accepts a batch, what a vendor charges. It is kept in
+the normal work or to-do of whoever must answer it, never in a list of
+its own (VAN-3201): a space keeps no Unknowns type, and the hub refuses
+a new type on the shipped `unknown`.
 
-```yaml
-kind: { name: Shop unknowns, base: unknown }
-```
-
-- Its label `by` says how it gets answered: `talk` (a person asks
-  someone), `research` (reading, by a person or an agent), `prototype`
-  (something small is built to find out), or `errand` (someone goes and
-  gets the fact).
-- Its lifecycle: `open`, `answered` (done), and `dropped` (parked: the
-  plan no longer needs the answer). `answer` needs the answer as a
-  note, or a `decision` link to the record it became. Where `by` is
-  `talk` or `prototype`, only a person answers it; you may still drop
-  one with a note, and answer research or an errand yourself.
-- Any item waits on one with a `waits-on` link, and reads blocked
-  (`?is: blocked`) until it is answered or dropped. Name the unknown
-  before you build on a guess: `{"item": "SW-12", "link": {"rel":
-  "waits-on", "target": "SHOPU-3"}}` after you write it to the type.
-- A person names one from an item's page (Add an unknown it waits on):
-  it files the unknown and links the item to it in one go, and answers
-  one there, on the item's frontier. You write one to the type's
-  list, with a title that is the question and `by`.
+- A question someone answers by talking or an errand is a task on their
+  to-do; one answered by research or a prototype is work on the work
+  list. An item waits on it with a `waits-on` link, as it waits on any
+  item, and reads blocked (`?is: blocked`) until it is done or dropped.
+  An approval that needs `answered` waits for everything the item waits
+  on.
+- A person adds one from an item's page (Add a question it waits on): it
+  files a task on the space's task list and links the item to it in one
+  go, and answers it there, on the item's frontier, by finishing it with
+  the answer as its note.
+- Name an unknown you meet in the item's body or a note, with who must
+  answer it. File it as a task or as work when your person tells you to,
+  and propose it when you work by yourself
+  (guide#delegations-and-proposals).
 - Chart an initiative too big to plan in one session before anyone builds
-  it: name where it ends, file each unknown you can state now and link
-  the initiative to it (`waits-on`), link the unknowns that wait on one
-  another, and write what nobody can state yet into its body as not yet
-  known. Build nothing. Its `#frontier` then says what to find out
-  first. A card whose `for the next run:` says to plan it asks for this.
-- Work one unknown as one session: claim it, find the answer (or bring
-  it to the person who can), answer it with a note or a decision link,
-  and file the unknowns and parts the answer made clear.
-- A forecast neither measures nor forecasts an unknown.
+  it: name where it ends, write each unknown you can state now into its
+  body with who must answer it, file the parts that are clear now when
+  your person tells you to (a run by itself proposes them), and write what nobody can state yet as not yet known.
+  Build nothing. A card whose `for the next run:` says to plan it asks
+  for this.
+- Each hub moved the unknowns an older release kept once, by their
+  keys, with their history and what waits on them, and removed the
+  emptied Unknowns types.
 
 ### Follow-ups
 
-A follow-up is a promise with a person and a date, kept in a person's
-own space (VAN-3116): something they owe, or something owed to them. It
-is not work. A space keeps one type for it, built on the shipped
-`follow-up`, made the first time one is filed there:
+A follow-up is a wait the person's agents keep for them, with a person
+and a date, in the person's own space (VAN-3116): something someone else
+owes the person. It is not work. A space keeps one type for it, built on
+the shipped `follow-up`, made the first time one is filed there:
 
 ```yaml
 kind: { name: Agent watchlist, base: follow-up }
@@ -7086,19 +7092,22 @@ kind: { name: Agent watchlist, base: follow-up }
   shows it on a line of its own, below the space's boards, and its page
   is titled Agent watchlist whatever the type is named. Say "your agent
   watchlist" to a person, never "your follow-ups".
-
-- Its labels: `way` (`owe`: the person owes it; `waiting`: someone owes
-  the person), `who` (the other side, in words), `due` (a date), and
-  `from` (where it came from: a journal day, a thread, a mail, a
-  meeting).
+- Its entries never count in the person's My work, due list, or Inbox
+  (VAN-3201). You read the watchlist and act on it; the person does not.
+- Its labels: `way` (`waiting`: someone owes the person), `who` (the
+  other side, in words), `due` (the day to check), and `from` (where it
+  came from: a journal day, a thread, a mail, a meeting).
+- What the person owes is a task on their to-do, never a watch: the
+  hub refuses `way: owe`, and file it at `~/work/tasks` instead
+  (guide#tasks).
 - Its lifecycle: `open`, `done`, and `dropped` (needs a note). Either
   comes back to `open` with a note.
-- The hub reads its `due` like any due date: `?due: overdue` and `?due:
-  soon` find the late and the near ones, and a late one shows on its
-  own. Never keep a table of follow-ups on a page.
-- When a person promises something, or is promised something, file it
-  with a `vantage_write` to the type's list, and link the journal
-  day's line to its key. A follow-up can be restricted on its own.
+- A watch whose check day passed with nothing moving since leaves by
+  itself: the hub drops it with a note, and a reopen brings it back.
+  Move one you still watch: a note or a new `due`.
+- When someone promises your person something, file it with a
+  `vantage_write` to the type's list, and link the journal day's line
+  to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
 
 ### Orders
@@ -7188,7 +7197,11 @@ and `done`, any move by the type's authors or the task's owner, with a
   Spaces made before get one too; a restricted area keeps none of its
   own. When your person asks you to note a thing they or their team must
   do, file it in that space's list with a `vantage_write` to
-  `<space>/work/tasks`, with `due` when they gave a date. Code a person or an agent builds goes in the space's work
+  `<space>/work/tasks`, with `due` when they gave a date, `who` for the
+  other side (who asked, or who it is for), and `from` for where it came
+  from. A key reads bare (`ADA-12`) or
+  under its list (`ada/work/ADA-12`); an item written at a list's own
+  document (`ada/tasks`) is refused with the address that adds one. Code a person or an agent builds goes in the space's work
   list instead (guide#the-base-for-agentic-work). A project started in a
   new space brings its own types and gets no second list.
 - A space may keep several task lists, one for each project; a task
@@ -7196,8 +7209,7 @@ and `done`, any move by the type's authors or the task's owner, with a
 - A person starts a project in one act, from the Inbox, a space, or
   create (C, then Project): a name, and a starter. Blank is one task
   list named for the project; a plan is initiatives (a type on
-  `roadmap-item`) with a task list as their parts, and the space's
-  unknowns. From the Inbox it makes a new space named for the project
+  `roadmap-item`) with a task list as their parts. From the Inbox it makes a new space named for the project
   when the person may make team spaces; anyone else starts it in a
   space they write, and a call with no `space` is refused for them.
   The hub writes the types; nobody writes a file. `POST

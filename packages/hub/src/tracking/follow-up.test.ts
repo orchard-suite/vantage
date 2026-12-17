@@ -1,4 +1,4 @@
-/** Follow-ups (VAN-3116): a person's promises as items in their own space, read late by their due date, kept one kind to a space, and not work. */
+/** The agent watchlist (VAN-3116, VAN-3201): what a person waits on, as items in their own space, read late by their due date, kept one kind to a space, and not work. */
 import { describe, expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
 import { forecastsWork } from '../forecast/read.ts';
@@ -16,7 +16,7 @@ describe('the follow-up kind', () => {
     const def = shippedDef('follow-up');
     expect(def.states.map((s) => `${s.id}:${s.class}`)).toEqual(['open:not-started', 'done:done', 'dropped:parked']);
     expect(def.labels.map((l) => `${l.name}:${l.type}`)).toEqual(['way:choice', 'who:text', 'due:date', 'from:text', 'start:date']);
-    expect(def.labels.find((l) => l.name === 'way')?.choices).toEqual(['owe', 'waiting']);
+    expect(def.labels.find((l) => l.name === 'way')?.choices).toEqual(['waiting']);
     expect(forecastsWork({ base: 'follow-up' })).toBe(false);
   });
 
@@ -28,7 +28,7 @@ describe('the follow-up kind', () => {
     const post = (yaml: string) => t.json(`/api/v1/workspaces/${home.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) });
     expect((await post(KIND)).status).toBe(201);
     const today = dayOf();
-    await put(t.ctx, p, { kind: 'FUP', title: 'Send the budget split', labels: { way: 'owe', who: 'bob', due: addDays(today, -2), from: 'journal 2026-12-02' } }, 'f1');
+    await put(t.ctx, p, { kind: 'FUP', title: 'Hear back on the budget split', labels: { way: 'waiting', who: 'bob', due: addDays(today, -2), from: 'journal 2026-12-02' } }, 'f1');
     await put(t.ctx, p, { kind: 'FUP', title: 'The vendor quote', labels: { way: 'waiting', who: 'cy', due: addDays(today, 30) } }, 'f2');
     const late = async () => (await find(t.ctx, p, { kinds: ['FUP'], due: 'overdue' })).rows.map((r) => r.key);
     expect(await late()).toEqual(['ADA-1']);

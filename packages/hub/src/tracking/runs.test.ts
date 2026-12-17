@@ -108,7 +108,6 @@ describe('runs', () => {
     await claim(t.ctx, a, 'AUTH-1', undefined, 'c1', { name: 'Cache bundle', words: 'AUTH-1 first.' });
     for (const k of ['r1', 'r2', 'r3']) await renew(t.ctx, a, 'AUTH-1', k);
     await move(t.ctx, a, 'AUTH-1', { to: 'doing' }, 'm1');
-    await put(t.ctx, a, { kind: 'SW', title: 'Warm the cache on deploy' }, 'f0');
     await finish(t.ctx, a, 'AUTH-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['commit abc1234', '12 tests'] } }, 'f1');
     // A start kept to the microsecond, as the migration wrote older runs, still never places a run beside itself.
     await t.ctx.db.query("update runs set started_at = started_at + interval '1 microsecond' where id = 'run-aaaa1111'");
@@ -116,8 +115,8 @@ describe('runs', () => {
     expect(r.name).toBe('Cache bundle');
     expect([r.agent, r.client, r.machine, r.person]).toEqual(['claude-code', 'claude-code', 'laptop-1', 'author@example.com']);
     expect(r.items.map((i) => [i.key, i.size, i.proof, !!i.shipped])).toEqual([['AUTH-1', 'medium', ['commit abc1234', '12 tests'], true]]);
-    // AUTH-4 and AUTH-5 are the walk-in orders its claims opened, the hub's and never the run's own filing.
-    expect(r.filed.map((f) => f.key)).toEqual(['AUTH-6']);
+    // AUTH-4 and AUTH-5 are the walk-in orders its claims opened, the hub's and never the run's own filing; a run that holds an order files no work item (VAN-3201).
+    expect(r.filed.map((f) => f.key)).toEqual([]);
     expect(r.before?.id).toBe('run-bbbb2222');
     expect(r.after).toBeNull();
     const text = await runsThing(t.ctx, me.principal, 'run-aaaa1111', undefined);
@@ -126,7 +125,7 @@ describe('runs', () => {
     expect(text).toContain('earlier run: runs/run-bbbb2222');
     expect(text).toContain('Handed out by author@example.com');
     expect(text).toMatch(/- AUTH-1 Cache the prices \(size medium\): took (under a minute|\d+ m), shipped .* checked: commit abc1234; 12 tests/);
-    expect(text).toContain('## Items filed (1)\n\n- AUTH-6 Warm the cache on deploy');
+    expect(text).toContain('## Items filed (0)\n\nNone.');
     // Renewals move the claim's end and leave no line of their own; the claim's line says it was extended (VAN-3121).
     expect(text).toMatch(/AUTH-1: started working on it, until [^,\n]*, extended\n/);
     expect(text).not.toContain('kept working on it');

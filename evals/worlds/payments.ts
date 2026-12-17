@@ -69,7 +69,6 @@ const KINDS: readonly (readonly [string, string])[] = [
   ['payments/risks', kind('Payments risks', 'risk')],
   ['payments/insights', kind('Payments insights', 'insight')],
   ['payments/proposals', kind('Payments proposals', 'proposal')],
-  ['payments/unknowns', kind('Payments unknowns', 'unknown')],
 ];
 
 /** What the payments hub starts with: the tracker connector its outside tickets are read through. */

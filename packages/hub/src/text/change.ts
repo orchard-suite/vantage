@@ -25,7 +25,7 @@ import { changedFields, createInput, parseRecordText, recordText } from './recor
 import { documentAt, pagePaths, readThing, recordAt, type DocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { pathLines } from '../documents/edit.ts';
-import { commitItem, itemThing, placeAddress } from './items.ts';
+import { commitItem, itemThing, notAnItem, placeAddress } from './items.ts';
 import { mixedLine, notSaved, pageSentAsDocument, taught, topicOf, type Topic } from './teach.ts';
 import { documentLink, recordLink } from './links.ts';
 import { writeScopes } from '../scopes/write.ts';
@@ -275,7 +275,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix }, text: x.text, base: undefined, address: x.address });
       else if (a.kind === 'item') items.push({ target: { create: false, key: a.key }, text: x.text, base: x.base, address: x.address });
       else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined, x.as), { yaml: x.text });
-      else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document, x.as), { yaml: x.text, base: x.base });
+      else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document, x.as), { yaml: await notAnItem(ctx, p, a, x.text), base: x.base });
       else if (a.kind === 'page') {
         if (a.document === OPS) refuseOpsJournal(a.workspace, a.page);
         const w = docWork(a.workspace, a.document, x.as);
