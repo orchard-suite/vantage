@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.27.2](https://github.com/orchard-suite/vantage/compare/v7.27.1...v7.27.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a failed judge call costs no try ([0f5fdf2](https://github.com/orchard-suite/vantage/commit/0f5fdf23eb5781fadad767382e22c14c36e43ba0))
+
 ## [7.27.1](https://github.com/orchard-suite/vantage/compare/v7.27.0...v7.27.1) (2026-12-17)
 
 ### Bug Fixes
