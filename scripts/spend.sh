@@ -1,13 +1,16 @@
 #!/bin/sh
-# What a session spent so far (VAN-3065), read from its own transcript and
-# its helper agents' transcripts beside it: tokens by kind for each model,
-# in the one shape every runtime sends (ORC-4007), and the peak, the most
-# context one of the session's own turns read since the report before.
-# Totals only: no words of the session leave this file. It prints the
-# report's body on one line and the newest message it counted on the next;
-# nothing when the session used no tokens. A shell and awk alone, as the
-# rest of the session hook, so every machine the plugin runs on reports.
-#   sh spend.sh <transcript> [since]
+# What a run spent so far (VAN-3065), read from the transcript of each
+# session it has had (a cleared conversation goes on in the same run) and
+# their helper agents' transcripts beside them: tokens by kind for each
+# model, in the one shape every runtime sends (ORC-4007), and the peak, the
+# most context one of its own turns read since the report before. Each
+# session counts only the turns it ran: a resumed session's transcript
+# starts with copies of the turns before it, still stamped with the session
+# that ran them. Totals only: no words of a session leave this file. It
+# prints the report's body on one line and the newest message it counted on
+# the next; nothing when the run used no tokens. A shell and awk alone, as
+# the rest of the session hook, so every machine the plugin runs on reports.
+#   sh spend.sh <since> <transcript>...
 #
 # Each transcript line is one JSON object. A key outside a string is never
 # escaped and one inside a string always is, so a plain search for `"key":`
@@ -16,21 +19,24 @@
 # input inside the content is real JSON too, so the model is the first one
 # after `message`, and the usage the last in the line.
 set -u
-transcript="${1:-}"
-since="${2:-}"
-[ -f "$transcript" ] || exit 0
-helpers="${transcript%.jsonl}/subagents"
-set -- "$transcript"
-if [ -d "$helpers" ]; then
-  for f in "$helpers"/*.jsonl; do
-    [ -f "$f" ] && set -- "$@" "$f"
-  done
-fi
+since="${1:-}"
+[ "$#" -gt 1 ] || exit 0
+shift
 # grep hands awk only the lines that carry a usage, each file after a line
-# no JSON line can be, since a slow awk pays for every byte it reads.
-for f in "$@"; do
-  echo '-- file'
-  grep -F '"usage":{' "$f"
+# no JSON line can be that names its session and whether it is a helper's,
+# since a slow awk pays for every byte it reads.
+for transcript in "$@"; do
+  [ -f "$transcript" ] || continue
+  session="$(basename "$transcript" .jsonl)"
+  echo "-- file $session main"
+  grep -F '"usage":{' "$transcript"
+  helpers="${transcript%.jsonl}/subagents"
+  [ -d "$helpers" ] || continue
+  for f in "$helpers"/*.jsonl; do
+    [ -f "$f" ] || continue
+    echo "-- file $session helper"
+    grep -F '"usage":{' "$f"
+  done
 done | awk -v since="$since" '
 function at(s, key) { return index(s, "\"" key "\":") }
 function num(s, key,   i, rest) {
@@ -50,11 +56,15 @@ function last(s, key,   i, j) {
   while ((i = index(substr(s, j + 1), "\"" key "\":")) > 0) j += i
   return j
 }
-$0 == "-- file" { file++; next }
+substr($0, 1, 8) == "-- file " { file++; split($0, w, " "); session = w[3]; main = w[4] == "main"; next }
 {
   m = at($0, "message")
   if (!m) next
   msg = substr($0, m)
+  # A resumed session copies the turns before it, each still stamped with the session that ran it, which counted them.
+  sid = str(substr($0, 1, m), "sessionId")
+  if (sid == "") sid = str(substr($0, last($0, "usage")), "sessionId")
+  if (sid != "" && sid != session) next
   if (str(msg, "role") == "user") next
   model = str(msg, "model")
   if (model == "" || substr(model, 1, 1) == "<") next
@@ -69,7 +79,7 @@ $0 == "-- file" { file++; next }
     if (!(model in tin)) names[++count] = model
     tin[model] += input; twrite[model] += write; thour[model] += hour; tread[model] += read; tout[model] += num(u, "output_tokens")
   }
-  if (file == 1 && !index($0, "\"isSidechain\":true")) {
+  if (main && !index($0, "\"isSidechain\":true")) {
     ts = substr($0, last($0, "timestamp"))
     ts = str(ts, "timestamp")
     if (ts != "") {
