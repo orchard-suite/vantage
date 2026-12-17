@@ -111,7 +111,9 @@ function engineVersion(): string {
 export function pruneKept(dir: string, now: number = Date.now()): void {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).mtimeMs < now - KEPT_FOR_MS) rmSync(path, { force: true });
+    // Another process may finish or drop a half-written one between the listing and this look.
+    const at = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+    if (at !== undefined && at < now - KEPT_FOR_MS) rmSync(path, { force: true });
   }
 }
 
