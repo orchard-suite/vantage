@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.54.0](https://github.com/orchard-suite/vantage/compare/v7.53.0...v7.54.0) (2026-12-17)
+
+### Features
+
+* **vantage:** size meetings to their length ([cd6dd22](https://github.com/orchard-suite/vantage/commit/cd6dd2250946980dee53532227e676409094d0b5))
+
 ## [7.53.0](https://github.com/orchard-suite/vantage/compare/v7.52.0...v7.53.0) (2026-12-17)
 
 ### Features
