@@ -6495,7 +6495,7 @@ policy.
   changes:
     - { id: c1, do: horizon, item: PLAN-2, to: now }
     - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
-    - { id: c3, do: create, type: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
+    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
     - { id: c4, do: order, item: PLAN-2, place: first }
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
@@ -6507,7 +6507,7 @@ policy.
   ```
   ````
 
-  `do` is `create` (a new item: type, title, labels, parent, body),
+  `do` is `create` (a new item: kind, title, labels, parent, body),
   `label` (a label or a date; `to: null` takes it away), `horizon`,
   `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
   one away), `drop` (to the parked state its lifecycle's drop
