@@ -130,12 +130,22 @@ a record each.
 
 ## 4. Write it
 
-- **Decision makers**: the real people who decided, by name, in
-  `deciders`. If you do not know who decided, ask before you write
-  anything: after the search of step 3, and with the outline of the
-  record you would write (its sections, category, and the boxes it
-  governs). Never guess, and never put a role or a team where a name
-  belongs.
+- **Decision makers**: the real people who decide it, by name, in
+  `deciders`. A proposed record waits on them, so name the person who
+  holds the choice, never your own person by reflex: for a choice about
+  one thing (a program, a workload), its owner in the catalog. If you do
+  not know who decides, ask before you write anything: after the search
+  of step 3, and with the outline of the record you would write (its
+  sections, category, and the boxes it governs). Never guess, and never
+  put a role or a team where a name belongs.
+- **A fact is not a record.** A value about one thing, such as how
+  critical a workload is or what data it holds, goes on that thing in
+  the catalog, where its owner confirms it. Write a record only for a
+  choice that departs from the standard for it.
+- **A batch**: records drafted together, such as one per program from
+  one template, each name the same `batch:` (a short name for the
+  set). Their decider rules them on one page, ticking rows, and each is
+  still its own record.
 - **Authors and owner**: leave both out. The hub names the person you
   act for as author, and gives the record its scope's steward as
   `owner`, the one person whose approval accepts it. Write `owner:` only

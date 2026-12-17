@@ -2750,7 +2750,8 @@ discarded by its writer gives its number back.
 A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
 Superseded), the decision date, Last updated, its authors (who drafted
 it), its owner (the one person whose authority it needs), the people who
-decided (`deciders`: ask when you were not told; never guess),
+decide it (`deciders`: ask when you were not told; never guess), the
+`batch` it was drafted in, when it was one of several,
 Context, Decision (what its person decided, with `said`, their words),
 Design (what the writing agent worked out; see A record's two parts
 below), Consequences (benefits and costs), Alternatives
@@ -2780,6 +2781,7 @@ decided: 2026-11-01
 authors: [avery@example.com]
 owner: blake@example.com
 deciders: [avery@example.com, Blake Example]
+batch: Order paths
 said:
   - "one writer for orders, and it is the Shop API"
 related: [SHOP-2002]
@@ -2847,16 +2849,34 @@ names the link changes it.
   names). `authors` defaults to you. Write `owner:` only when the
   authority is someone else; the author and the owner may differ.
 - Who rules a record is its ruling policy (see Ruling policies below).
-  With none, a proposed record with an owner waits on its owner alone,
-  also before they have signed in; the owner may open it even where they
-  cannot open its space. One with no owner waits on the people named
-  in `deciders` who are on the hub (else its space's owner). It shows
+  With none, a proposed record waits on the people it names in
+  `deciders` who are on the hub, never on its writer. One that names
+  nobody there waits on its owner, also before they have signed in; the
+  owner may open it even where they cannot open its space. Name the
+  person who really decides it: for a fact about one thing (a program,
+  a workload), its owner in the catalog. A ruler who is not the one to
+  decide sends it on: a write that changes `deciders` is theirs to make,
+  and the record then waits on the people it names. It shows
   in their `@me` under Waits on you, with its link, and its text carries
   a read-only `waits_on:` naming its rulers, how many must accept, and
   who approved. A ruler accepts it or declines it with a note, on its page
   or with `POST /api/v1/decisions/<ref>/rule`. Tell your person it waits.
   A declined record keeps its body and number. Without `governs`, the new
   record governs what the old one did.
+- Records drafted together, such as one per program from one template,
+  name the same `batch:`. Those of one batch that wait on one person are
+  one card in their Inbox: a table of the records, each with what
+  accepting it binds and who decides it, ruled in one sitting. They
+  tick the rows and accept, decline with why, or send them to the person
+  who decides them; each row is still its own record through its own
+  gate. `POST /api/v1/registries/<prefix>/batch/rule` with `batch`,
+  `refs` (true, or the keys), and `accept: true`, `decline: <why>`, or
+  `send: <person>` does the same.
+- A fact about one thing (how critical a workload is, what data it
+  holds) is not a record. It lives on the thing in the catalog, where
+  its owner confirms it. Only a choice that departs from the standard
+  for that thing is a record. Before you draft one record per thing,
+  look for the field on the thing.
 - To rule is to accept, decline, supersede, or deprecate a record, set the
   owner of a proposed one, or change an accepted record's Decision,
   Consequences, or position. The hub refuses each to anyone who does not
@@ -3323,8 +3343,9 @@ deputies:
   `estate`. The nearest layer that sets a field wins, field by field. A
   `locked` layer holds for everything under it, and a write to a layer
   under it is refused. Where no layer names `rulers`, the default chain
-  holds: the record's owner, else its decision makers, else the
-  space's owner, else the admins.
+  holds: the people the record names to decide it who are on the hub,
+  else its owner, else the space's owner, else the admins. A move to
+  another scope waits on its new owner.
 - `rulers`: `person:<address>`, `team:<name>` (its members, read when they
   rule; a team may be an identity group), `steward` (of the space's
   owner scope), `owner` (the space's), `record-owner`, and `deciders`.

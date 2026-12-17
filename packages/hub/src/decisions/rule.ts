@@ -58,6 +58,11 @@ export interface WaitingRecord {
   readonly lead: string;
   /** Who wrote it, by the first author it names, so a row says who wants the ruling; null when it names none. */
   readonly by: string | null;
+  /** The registry it sits in, and the batch it was drafted in: records of one batch in one registry are one card. */
+  readonly registry: string;
+  readonly batch: string | null;
+  /** The people it names to decide it. */
+  readonly deciders: readonly string[];
 }
 
 /** The most proposed records read to find those that wait on a person. */
@@ -66,12 +71,12 @@ const RECORD_SCAN = 500;
 /** The proposed records that wait on the person, in workspaces they can open, newest first. */
 export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: number): Promise<{ rows: WaitingRecord[]; total: number }> {
   const open = (await accessibleWorkspaces(ctx.dbRead, p)).map((w) => w.id);
-  // A record its owner holds waits on them wherever it sits (VAN-3073).
+  // A record waits on the people it names to decide it, and on its owner, wherever it sits (VAN-3073).
   const addresses = await addressesOf(ctx.dbRead, p.userId);
   const candidates = await ctx.dbRead.query<Ruled>(
     `select ${RULED} from decisions d join decision_registries r on r.id = d.registry_id
       where d.org_id = $1 and ${WAITING_SQL}
-        and (r.workspace_id = any($2::text[]) or ((lower(d.owner) = any($3::text[]) or lower(d.promotion->>'owner') = any($3::text[])) and ${openToNamed('r.workspace_id')})) order by d.updated_at desc limit ${RECORD_SCAN}`,
+        and (r.workspace_id = any($2::text[]) or ((lower(d.owner) = any($3::text[]) or lower(d.promotion->>'owner') = any($3::text[]) or exists (select 1 from jsonb_array_elements_text(d.deciders) x where lower(x) = any($3::text[]))) and ${openToNamed('r.workspace_id')})) order by d.updated_at desc limit ${RECORD_SCAN}`,
     [p.orgId, open, addresses],
   );
   const waiting = await waitingOn(ctx.dbRead, p, candidates);
@@ -91,6 +96,9 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields } : null,
     lead: leadOf(d.decision),
     by: d.authors[0] ?? null,
+    registry: d.registry,
+    batch: d.batch,
+    deciders: d.deciders,
   }));
   return { rows, total: mine.length };
 }

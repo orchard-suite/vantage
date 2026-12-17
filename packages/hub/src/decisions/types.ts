@@ -163,6 +163,8 @@ const fields = {
   design: Markdown,
   /** The words of its person the Decision rests on, as its writer heard them (VAN-0015). */
   said: z.array(z.string().trim().min(1).max(SAID_MAX)).max(50),
+  /** The batch it was drafted in with like records, such as one per program from one template: the Inbox shows a batch as one card. */
+  batch: z.string().trim().min(1).max(120),
   consequences: Markdown,
   alternatives: z.array(AlternativeSchema).max(30),
   related: z.array(z.string().trim().min(1)).max(50),
@@ -182,7 +184,7 @@ export const DecisionCreateSchema = z
     ...fields,
     category: z.number().int().min(0).max(9),
     status: z.enum(['proposed', 'accepted']).default('accepted'),
-    /** The people who took part; the owner holds the authority (VAN-3073). */
+    /** The people who decide it: a proposal waits on them, and on its owner when it names none. */
     deciders: fields.deciders.default([]),
     /** Who drafted it; the writer when absent. */
     authors: fields.authors.optional(),
@@ -193,6 +195,7 @@ export const DecisionCreateSchema = z
     updatedOn: Day.optional(),
     design: fields.design.default(''),
     said: fields.said.default([]),
+    batch: fields.batch.optional(),
     alternatives: fields.alternatives.default([]),
     related: fields.related.default([]),
     position: fields.position.optional(),
@@ -218,6 +221,8 @@ export const DecisionPatchSchema = z
     decision: Markdown.optional(),
     design: Markdown.optional(),
     said: fields.said.optional(),
+    /** null takes the record out of its batch. */
+    batch: fields.batch.nullable().optional(),
     consequences: Markdown.optional(),
     alternatives: fields.alternatives.optional(),
     related: fields.related.optional(),
@@ -320,6 +325,8 @@ export interface Decision {
   readonly design: string;
   /** The words of its person the Decision rests on, as its writer heard them. */
   readonly said: readonly string[];
+  /** The batch it was drafted in with like records; null for a record drafted alone. */
+  readonly batch: string | null;
   /** Why nobody has run its Design yet, in words; null once work that follows it is done, or when it has no Design. */
   readonly unproven: string | null;
   /** The open challenges to its Decision, oldest first: each a better way an agent found, waiting on its rulers. */

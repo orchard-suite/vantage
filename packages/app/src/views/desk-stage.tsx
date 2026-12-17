@@ -39,7 +39,7 @@ import { Compare, RepeatLine } from './desk-compare.tsx';
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 
 /** The cards a proposal's tick may keep. */
-const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : []);
+const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : s.form === 'batch' ? s.rows.map((r) => r.ref) : []);
 
 /** The line under the question that names what it is about, where the card's body does not already. */
 function leadOf(s: StageView): string | null {
@@ -223,7 +223,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {picked ? null : <SuggestionLines acts={s.acts} />}
           {next.first ? <FixStrip s={s} first={next.first} /> : null}
           {/* A record's verdicts and their note stay pinned at the foot of the pane while its case scrolls (VANW-1179). */}
-          <div className={s.form === 'record' ? 'sg-pin' : 'sg-acts'}>
+          <div className={s.form === 'record' || s.form === 'batch' ? 'sg-pin' : 'sg-acts'}>
           <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} choose={choose} />
           <WaitLines acts={s.acts} lead={next.first?.act} />
           {picked ? (
@@ -234,8 +234,8 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           ) : null}
           {showNote && box ? (
             <label className="sg-note">
-              <span className="sg-nl">{picked?.needsNote ? 'Why? (needed)' : box.label}</span>
-              <textarea ref={noteRef} className="field" rows={3} maxLength={4000} placeholder={picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} autoFocus={Boolean(picked)} />
+              <span className="sg-nl">{picked?.noteAsk ? picked.noteAsk.label : picked?.needsNote ? 'Why? (needed)' : box.label}</span>
+              <textarea ref={noteRef} className="field" rows={picked?.noteAsk ? 1 : 3} maxLength={4000} placeholder={picked?.noteAsk ? picked.noteAsk.placeholder : picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} autoFocus={Boolean(picked)} />
             </label>
           ) : null}
           {picked ? (

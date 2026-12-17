@@ -2,10 +2,10 @@
  * Who rules a record, and the one gate every ruling passes (VAN-2016).
  *
  * A record's rulers come from the ruling policy its workspace's chain gives
- * (policy.ts). Where no layer names `rulers`, a record waits as VAN-3073
- * says: on its owner, else its decision makers who are people, else its
- * workspace's owner, else the admins. A pending promotion waits on its new
- * owner alone. To the rulers the hub adds each one's deputy while the
+ * (policy.ts). Where no layer names `rulers`, a record waits on the people
+ * it names to decide it who are on the hub, never on its writer by default
+ * (VAN-3197): else on its owner, else its workspace's owner,
+ * else the admins. A pending promotion waits on its new owner alone. To the rulers the hub adds each one's deputy while the
  * deputy's date holds, and, once a proposal has waited past the policy's
  * `escalate_days`, the rulers of the layer above. Where the policy says
  * `separate`, nobody who wrote a revision of the proposal counts.
@@ -139,10 +139,16 @@ class Names {
 }
 
 /**
- * The rulers when no layer names any (VAN-3073): the owner alone, also before they sign in;
- * else each decision maker who is a person; else the workspace's owner; else the admins.
+ * The rulers when no layer names any (VAN-3197): each person on the hub the record names to decide it;
+ * else its owner alone, also before they sign in; else the workspace's owner; else the admins.
+ * A pending promotion waits on its new owner alone, whoever decided the record.
  */
 async function standing(db: Db, orgId: string, names: Names, r: Ruled, may: (id: string) => boolean): Promise<string[]> {
+  const promotion = r.status === 'accepted' && r.promotion !== null;
+  if (!promotion) {
+    const deciders = (await names.rulers(['deciders'], r)).filter(may);
+    if (deciders.length) return deciders;
+  }
   const owner = ownerOf(r)?.trim().toLowerCase();
   if (owner) {
     const byAddress = await peopleByAddress(db, orgId, [owner]);
@@ -152,8 +158,6 @@ async function standing(db: Db, orgId: string, names: Names, r: Ruled, may: (id:
       : (await db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and lower(coalesce(display_name, subject)) = $2', [orgId, owner])).map((u) => u.id);
     if (!them.length || them.some(may)) return them.filter(may);
   }
-  const named = (await names.rulers(['deciders'], r)).filter(may);
-  if (named.length) return named;
   const keeper = (await names.owner(r.workspace_id)).filter(may);
   if (keeper.length) return keeper;
   return (await names.admins()).filter(may);
@@ -224,7 +228,7 @@ export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): P
 }
 
 /** What a ruling does, for the refusal's words. */
-export type RulingAct = 'accept' | 'decline' | 'retire' | 'amend' | 'owner';
+export type RulingAct = 'accept' | 'decline' | 'retire' | 'amend' | 'owner' | 'send';
 
 const DOING: Readonly<Record<RulingAct, string>> = {
   accept: 'accepting',
@@ -232,6 +236,7 @@ const DOING: Readonly<Record<RulingAct, string>> = {
   retire: 'superseding or deprecating',
   amend: 'changing the decision of',
   owner: 'setting the owner of',
+  send: 'changing who decides',
 };
 
 /** How the act reaches the hub: the rule act on a proposal, or a write that sets a status or a field. */
@@ -246,7 +251,7 @@ export async function labels(db: Db, ids: readonly string[]): Promise<string> {
 }
 
 /** The layer that set a policy's rulers, in words. */
-export const layerWords = (l: Layer | undefined): string => (l ? (l === 'estate' ? "the estate's policy" : `the policy at ${l}`) : 'the default, VAN-3073');
+export const layerWords = (l: Layer | undefined): string => (l ? (l === 'estate' ? "the estate's policy" : `the policy at ${l}`) : 'the people it names to decide it, else its owner: VAN-3197');
 
 /**
  * The gate. Refuses anyone who may not rule the record, and an agent where the policy keeps agents out.
@@ -262,7 +267,8 @@ export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act:
   if (!a.rulers.includes(p.userId)) {
     const kept = a.writers.has(p.userId) ? '; the policy keeps whoever wrote the proposal out of its ruling (separate)' : '';
     const owner = !a.policy?.rulers ? ownerOf(r) : null;
-    const who = owner ? `${ref} waits on its owner, ${owner}, and only they rule on it` : `${ref} is ruled by ${await labels(db, a.rulers)} (${layerWords(a.policy?.from.rulers)})`;
+    const on = a.rulers.length ? await labels(db, a.rulers) : owner ? `its owner, ${owner}, once they sign in` : 'nobody yet';
+    const who = `${ref} waits on ${on}, and only they rule on it (${layerWords(a.policy?.from.rulers)})`;
     throw forbidden(`${what} is refused: ${who}${kept}; write it as proposed and they rule on it`);
   }
   if (isAgent(p)) {

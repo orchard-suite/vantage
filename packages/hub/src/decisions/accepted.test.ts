@@ -57,7 +57,7 @@ describe('who accepted a record', () => {
     // Taking it out of Accepted is a ruling (VAN-2016): an author who does not rule it may not, its decision maker may.
     const cy = await s.t.bearer('cy');
     await grant(s.t, s.ws.id, cy.principal.userId, 'author');
-    await expect(updateDecision(s.t.ctx, cy.principal, proposed.ref, { status: 'proposed' })).rejects.toThrow(/is ruled by bob@example.com/);
+    await expect(updateDecision(s.t.ctx, cy.principal, proposed.ref, { status: 'proposed' })).rejects.toThrow(/waits on bob@example.com, and only they rule on it/);
     await updateDecision(s.t.ctx, s.bob.principal, proposed.ref, { status: 'proposed' });
     expect((await s.read(proposed.ref)).accepted).toBeNull();
   });

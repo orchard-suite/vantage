@@ -106,7 +106,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     const ref = await write('APP', record('Laptops encrypt their disks'));
     expect((await readDecision(t.ctx, ada.principal, ref)).owner).toBe('carol@example.com');
     expect(await waitingOn(ada.principal)).not.toContain(ref);
-    await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/waits on its owner, carol@example.com/);
+    await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/waits on carol@example.com/);
     const carol = await t.bearer('carol');
     expect(await waitingOn(carol.principal)).toContain(ref);
     expect((await ruleDecision(t.ctx, carol.principal, ref, { accept: true })).accepted?.by).toBeTruthy();
@@ -140,7 +140,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(await admin.call('vantage_read', { addresses: [ref] })).toContain('promotion:\n  to: APP\n  owner: carol@example.com');
     expect(await waitingOn(carol.principal)).toContain(ref);
     expect((await mine(t.ctx, carol.principal)).waiting.records.rows.find((r) => r.ref === ref)?.promotion).toBe('APP');
-    await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/waits on its owner, carol@example.com/);
+    await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/waits on carol@example.com/);
     // The new owner rules from a space she cannot open, and never through an agent.
     const agentFor: Principal = { ...carol.principal, agent: { id: 'a1', label: 'claude-code on laptop' }, surface: 'mcp' };
     await expect(ruleDecision(t.ctx, agentFor, ref, { accept: true })).rejects.toThrow(/stays with people/);

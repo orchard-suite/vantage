@@ -10,6 +10,7 @@ import { type Policy } from './policy-schema.ts';
 import { createDecision, supersedeDecision, updateDecision } from './write.ts';
 import { readDecision } from './read.ts';
 import { RECORD } from './test-kit.ts';
+import { readDesk } from '../desk/read.ts';
 
 async function hub() {
   const s = await seeded();
@@ -39,7 +40,7 @@ describe('the gate on a write', () => {
     const patch = (body: unknown, who = s.bob) => s.t.json(`/api/v1/decisions/${p.ref}`, { method: 'PATCH', headers: who.headers, body: JSON.stringify(body) });
     const refused = await patch({ status: 'accepted' });
     expect(refused.status).toBe(403);
-    expect(String(refused.body['error'])).toContain('is ruled by cara@example.com, dan@example.com (the policy at workspace:');
+    expect(String(refused.body['error'])).toContain('waits on cara@example.com, dan@example.com, and only they rule on it (the policy at workspace:');
     // A new record born accepted is refused the same way.
     const born = await s.t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: s.bob.headers, body: JSON.stringify({ ...RECORD, status: 'accepted' }) });
     expect(born.status).toBe(403);
@@ -51,13 +52,44 @@ describe('the gate on a write', () => {
     expect((await patch({ status: 'deprecated' })).status).toBe(403);
   });
 
-  test('with no policy, the default chain holds the write too: only the owner, else the decision makers, else the space owner', async () => {
+  test('with no policy, a proposal waits on the person it names to decide it, never its writer or its owner, and only they send it on', async () => {
     const s = await hub();
-    const p = await s.create({ status: 'proposed', deciders: ['bob'] });
-    expect((await s.t.json(`/api/v1/decisions/${p.ref}`, { method: 'PATCH', headers: s.cara.headers, body: JSON.stringify({ status: 'accepted' }) })).status).toBe(403);
-    // Naming yourself the owner is a ruling: only someone who rules it now may move it.
-    expect((await s.t.json(`/api/v1/decisions/${p.ref}`, { method: 'PATCH', headers: s.cara.headers, body: JSON.stringify({ owner: 'cara@example.com' }) })).status).toBe(403);
-    expect((await s.t.json(`/api/v1/decisions/${p.ref}`, { method: 'PATCH', headers: s.bob.headers, body: JSON.stringify({ status: 'accepted' }) })).status).toBe(200);
+    const patch = (ref: string, body: unknown, who: { headers: Record<string, string> }) => s.t.json(`/api/v1/decisions/${ref}`, { method: 'PATCH', headers: who.headers, body: JSON.stringify(body) });
+    const p = await s.create({ status: 'proposed', deciders: ['bob'], owner: 'author@example.com' });
+    // Its writer, who also owns it, does not rule it while it names someone else to decide it.
+    expect(await s.waiting(s.me.principal)).not.toContain(p.ref);
+    expect(await s.waiting(s.bob.principal)).toContain(p.ref);
+    expect((await patch(p.ref, { status: 'accepted' }, s.cara)).status).toBe(403);
+    // Naming yourself the owner, or naming who decides it, is a ruling: only someone who rules it now may move it.
+    expect((await patch(p.ref, { owner: 'cara@example.com' }, s.cara)).status).toBe(403);
+    expect((await patch(p.ref, { deciders: ['cara@example.com'] }, s.cara)).status).toBe(403);
+    // The person it waits on sends it to the one who decides it, and it waits on them alone.
+    expect((await patch(p.ref, { deciders: ['cara@example.com'] }, s.bob)).status).toBe(200);
+    expect(await s.waiting(s.bob.principal)).not.toContain(p.ref);
+    expect((await patch(p.ref, { status: 'accepted' }, s.cara)).status).toBe(200);
+    // A record that names nobody to decide it waits on its owner, as before.
+    const q = await s.create({ status: 'proposed', owner: 'bob@example.com' });
+    expect(await s.waiting(s.bob.principal)).toContain(q.ref);
+  });
+
+  test('a batch that waits on one person is one Inbox row, and one act rules each ticked record through its own gate', async () => {
+    const s = await hub();
+    const batch = 'Criticality per program';
+    const a = await s.create({ status: 'proposed', deciders: ['bob'], batch });
+    const b = await s.create({ status: 'proposed', deciders: ['bob'], batch });
+    const c = await s.create({ status: 'proposed', deciders: ['bob'], batch });
+    const elsewhere = await s.create({ status: 'proposed', deciders: ['cara'], batch });
+    const desk = (await readDesk(s.t.ctx, s.bob.principal, (x) => x)).desk;
+    expect(desk.rows.filter((r) => r.form === 'batch' || r.form === 'record').map((r) => [r.form, r.records])).toEqual([['batch', [a.ref, b.ref, c.ref]]]);
+    // One press sends two ticked rows on; a row that waits on someone else is never the reader's to rule.
+    const sent = await s.t.json('/api/v1/registries/SHOP/batch/rule', { method: 'POST', headers: s.bob.headers, body: JSON.stringify({ batch, refs: [a.ref, b.ref, elsewhere.ref], send: 'dan@example.com' }) });
+    expect(sent.body).toMatchObject({ state: 'done', done: [a.ref, b.ref], refused: [] });
+    expect(await s.waiting(s.dan.principal)).toEqual(expect.arrayContaining([a.ref, b.ref]));
+    // Accept takes every row that still waits on the reader, each as its own ruling.
+    const ruled = await s.t.json('/api/v1/registries/SHOP/batch/rule', { method: 'POST', headers: s.bob.headers, body: JSON.stringify({ batch, accept: true }) });
+    expect(ruled.body).toMatchObject({ state: 'done', done: [c.ref] });
+    expect((await readDecision(s.t.ctx, s.me.principal, c.ref)).status).toBe('accepted');
+    expect((await readDecision(s.t.ctx, s.me.principal, elsewhere.ref)).status).toBe('proposed');
   });
 
   test('an admin who does not rule writes it ruled for its rulers, and the history says so; never through an agent', async () => {
@@ -70,7 +102,7 @@ describe('the gate on a write', () => {
     const rev = await s.t.ctx.db.query<{ message: string }>('select message from decision_revisions where decision_id = $1', [id]);
     expect(rev[0]!.message).toBe('created (by an admin, for cara@example.com, dan@example.com)');
     const p = await s.create({ status: 'proposed' });
-    await expect(updateDecision(s.t.ctx, await s.agentOf(admin), p.ref, { status: 'accepted' })).rejects.toThrow(/is ruled by/);
+    await expect(updateDecision(s.t.ctx, await s.agentOf(admin), p.ref, { status: 'accepted' })).rejects.toThrow(/and only they rule on it/);
   });
 
   test('a successor written accepted supersedes only for a ruler', async () => {
@@ -78,7 +110,7 @@ describe('the gate on a write', () => {
     await s.policy({ rulers: ['team:leads'] });
     const base = await s.create({ status: 'proposed' });
     await updateDecision(s.t.ctx, s.cara.principal, base.ref, { status: 'accepted' });
-    await expect(supersedeDecision(s.t.ctx, s.bob.principal, base.ref, { ...RECORD, status: 'accepted' })).rejects.toThrow(/is ruled by/);
+    await expect(supersedeDecision(s.t.ctx, s.bob.principal, base.ref, { ...RECORD, status: 'accepted' })).rejects.toThrow(/and only they rule on it/);
     const { old } = await supersedeDecision(s.t.ctx, s.dan.principal, base.ref, { ...RECORD, status: 'accepted' });
     expect(old.status).toBe('superseded');
   });
@@ -192,7 +224,7 @@ describe('agents', () => {
     expect((await updateDecision(s.t.ctx, agent, q.ref, { status: 'accepted' })).status).toBe('accepted');
     // An agent never rules for someone who does not rule.
     const r = await s.create({ status: 'proposed' });
-    await expect(updateDecision(s.t.ctx, await s.agentOf(s.cara), r.ref, { status: 'accepted' })).rejects.toThrow(/is ruled by bob@example.com/);
+    await expect(updateDecision(s.t.ctx, await s.agentOf(s.cara), r.ref, { status: 'accepted' })).rejects.toThrow(/waits on bob@example.com, and only they rule on it/);
   });
 
   test('in a background run under a standing delegation an agent rules only with agents: true and rule in its policy; in a session it records its person\'s decision', async () => {

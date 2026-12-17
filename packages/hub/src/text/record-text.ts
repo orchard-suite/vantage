@@ -24,6 +24,8 @@ export interface RecordFields {
   readonly deciders: readonly string[];
   readonly authors: readonly string[];
   readonly owner: string | undefined;
+  /** The batch it was drafted in with like records. */
+  readonly batch: string | undefined;
   readonly position: Position | null;
   readonly related: readonly string[];
   readonly governs: readonly GovernsInput[];
@@ -98,6 +100,7 @@ export function recordText(d: Decision, url?: string): string {
     ...(d.authors.length ? { authors: [...d.authors] } : {}),
     ...(d.owner ? { owner: d.owner } : {}),
     deciders: [...d.deciders],
+    ...(d.batch ? { batch: d.batch } : {}),
     // Kept by the hub while the new owner rules on a move to another scope (VAN-3073); a write ignores it.
     ...(d.promotion ? { promotion: { to: d.promotion.to, owner: d.promotion.owner, ...(d.promotion.by ? { asked_by: d.promotion.by } : {}), at: d.promotion.at } } : {}),
     // A change its writer may not make alone, waiting on the record's rulers (VAN-3087); a write ignores it.
@@ -149,8 +152,8 @@ status: accepted
 category: 3
 decided: 2026-01-31
 authors: [Who drafted it; you when left out]
-owner: The one person whose approval accepts it; the scope's steward when left out
-deciders: [The people who took part]
+owner: The one person who holds its authority; the scope's steward when left out
+deciders: [The people who decide it; a proposal waits on them, else on its owner]
 said: ["What its person said, in their own words, or the choice they picked as it was put to them"]
 related: []
 governs: []
@@ -237,6 +240,12 @@ const ownerOf = (value: unknown): string | undefined => {
   return value.trim();
 };
 
+const batchOf = (value: unknown): string | undefined => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') throw badRequest('batch names the batch in words, the same for every record drafted in it: batch: Criticality per program, 2026-12');
+  return value.trim();
+};
+
 const day = (value: unknown): string | undefined => (value === undefined || value === null || value === '' ? undefined : value instanceof Date ? value.toISOString().slice(0, 10) : String(value));
 
 /** Reads a record's text form. Throws 400 with what is wrong when it is not one. */
@@ -280,6 +289,7 @@ export function parseRecordText(text: string): RecordFields {
     deciders: strings(header['deciders'], 'deciders'),
     authors: strings(header['authors'], 'authors'),
     owner: ownerOf(header['owner']),
+    batch: batchOf(header['batch']),
     position: positionOf(header['position']),
     related: strings(header['related'], 'related'),
     governs: governsOf(header['governs']),
@@ -323,6 +333,7 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.deciders, current.deciders)) patch['deciders'] = next.deciders;
   if (!same(next.authors, current.authors)) patch['authors'] = next.authors;
   if (next.owner !== current.owner) patch['owner'] = next.owner ?? null;
+  if (next.batch !== current.batch) patch['batch'] = next.batch ?? null;
   if (!same(next.position, current.position)) patch['position'] = next.position;
   if (!same(next.related, current.related)) patch['related'] = next.related;
   if (!same(next.governs, current.governs)) patch['governs'] = next.governs;
@@ -359,6 +370,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     deciders: [...f.deciders],
     ...(f.authors.length ? { authors: [...f.authors] } : {}),
     ...(f.owner ? { owner: f.owner } : {}),
+    ...(f.batch ? { batch: f.batch } : {}),
     context: f.context,
     decision: f.decision,
     design: f.design,

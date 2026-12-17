@@ -16,6 +16,7 @@ import { decisionCitations } from '../decisions/backlinks.ts';
 import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
+import { ruleBatch } from '../decisions/batch.ts';
 import { ruleDecision } from '../decisions/rule.ts';
 import { suggestRuling } from '../decisions/suggest.ts';
 import { settleConflict } from '../conflicts/settle.ts';
@@ -24,14 +25,15 @@ import { parseStaleAct, settleStale } from '../insights/settle.ts';
 /** A suggested ruling, as the REST door takes it (VAN-3158). */
 const SuggestBody = z.object({ ruling: z.enum(['accept', 'decline']), note: z.string() });
 
-const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, design, said [what its person said], consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none, builds {REF: decision}';
+const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, batch, authors, owner, context, decision, design, said [what its person said], consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none, builds {REF: decision}';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
 const PATCH_FIELDS: Record<string, string> = {
   title: 'optional',
   status: 'optional: proposed, accepted, declined, or deprecated; superseded only with supersededBy',
   decidedOn: 'optional: YYYY-MM-DD',
   updatedOn: 'optional: YYYY-MM-DD',
-  deciders: 'optional: names of the people who took part',
+  deciders: 'optional: the people who decide it; a proposal waits on them, else on its owner, and a change to them sends it on',
+  batch: 'optional: the name of the batch it was drafted in, such as one record per program from one template; a batch that waits on one person is one Inbox card; null takes it off',
   authors: 'optional: who drafted it, by email or name',
   owner: 'optional: the one person whose approval accepts it, by email; null takes it off',
   context: 'optional: Markdown',
@@ -105,6 +107,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record or a pending promotion, or decline it with a note, in one act (VAN-3069, VAN-3073). Only a person it waits on rules: its owner, else a decision maker on the hub, else its space owner; an admin may rule for them with forOwner: true, and the history says so; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', forOwner: 'optional: true when an admin rules for the person it waits on', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
   app.post('/decisions/:ref/rule', async (c) => c.json({ decision: await ruleDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
+  reg.add({ method: 'post', path: '/registries/:prefix/batch/rule', summary: 'Rule the records of one batch that wait on you in one act: accept, decline with why, or send them to the person who decides them. Each record is ruled through its own gate, so one you may not rule is refused alone and the rest go through', tag: 'decisions', params: ['prefix'], body: { batch: 'the batch the records name', refs: 'true for every row (the default), or the keys of the rows', accept: 'true to accept', note: 'optional with accept: for the history', decline: 'or: why they are declined', send: 'or: the person who decides them, by address or the name the hub shows' }, auth: 'viewer', responses: { '200': 'what it did: the records done, and each refused with why', '409': 'no record of the batch that you named waits on you' } });
+  app.post('/registries/:prefix/batch/rule', async (c) => c.json(await ruleBatch(ctx, principal(c), c.req.param('prefix'), await c.req.json())));
   reg.add({ method: 'post', path: '/decisions/:ref/suggest', summary: 'Suggest a ruling for the rulers of a record that waits (VAN-3158): accept or decline, with the analysis and the pick as a note. It changes nothing on the record; its rulers see it filled in until the record is ruled or revised, and a newer suggestion replaces it', tag: 'decisions', params: ['ref'], body: { ruling: 'accept or decline', note: 'the analysis and the pick, at most 4000 characters' }, auth: 'author', responses: { '409': 'the record waits on no ruling' } });
   app.post('/decisions/:ref/suggest', async (c) => {
     const b = SuggestBody.safeParse(await c.req.json().catch(() => ({})));

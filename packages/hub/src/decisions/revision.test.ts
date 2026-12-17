@@ -69,7 +69,7 @@ describe('proposing a revision', () => {
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: { ...POSITION, binding: 'should' }, message: 'Soften it' })).rejects.toThrow(/position.binding: that changes the rule itself.*vantage_decision_supersede/);
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: null, message: 'Drop it' })).rejects.toThrow(/takes the position away/);
     // A ruling is never part of a revision: it is refused as before.
-    await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { status: 'deprecated', message: 'Old' })).rejects.toThrow(/is ruled by/);
+    await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { status: 'deprecated', message: 'Old' })).rejects.toThrow(/and only they rule on it/);
   });
 
   test('one revision waits at a time: its proposer, or their agent named on it, replaces it; another writer is refused', async () => {
@@ -92,7 +92,7 @@ describe('ruling on a revision', () => {
     const d = await s.accepted();
     await updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: { ...POSITION, checked_by: ['orders/one-writer'] }, message: 'The judge now checks the line' });
     // Someone who does not rule it cannot accept it.
-    await expect(ruleDecision(s.t.ctx, s.eve.principal, d.ref, { accept: true })).rejects.toThrow(/is ruled by/);
+    await expect(ruleDecision(s.t.ctx, s.eve.principal, d.ref, { accept: true })).rejects.toThrow(/and only they rule on it/);
     const out = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { accept: true, note: 'Yes' });
     expect(out.ref).toBe(d.ref);
     expect(out.id).toBe(d.id);

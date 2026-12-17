@@ -46,6 +46,8 @@ function bareView(s: Stage): StageCore {
   switch (s.form) {
     case 'record':
       return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts };
+    case 'batch':
+      return { form: 'batch', row: s.row, batch: s.batch, rows: s.rows, acts: s.acts };
     case 'conflict': {
       const v = s.view;
       const p = v.c.pick;

@@ -17,6 +17,9 @@ import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
 import type { CaseNote, Rests } from '../desk/record-case.ts';
+import type { BatchRow } from '../decisions/batch.ts';
+
+export type { BatchRow };
 
 export type { Act, ChangeCard, Ends, Repeat, SproutPick };
 
@@ -74,6 +77,7 @@ export type StageView = StageCore & {
 /** A stage without its question: what each kind of row draws. */
 export type StageCore =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
@@ -96,6 +100,7 @@ export interface DeskCard {
 /** What the asker did, after their name. */
 export const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',
+  batch: 'drafted these records together for you to rule on',
   conflict: 'found two records that clash',
   proposal: 'suggests a plan change',
   insight: 'noticed something',
@@ -115,6 +120,7 @@ export const VERB: Record<RowForm, string> = {
 
 export const PLACEHOLDER: Record<StageView['form'], string> = {
   record: 'Why you decline it, or a note for the history',
+  batch: 'A note for the history of each record you accept',
   conflict: 'Why they do not clash, or what is wrong with the pick',
   question: 'Your answer; Enter in the bar sends it',
   proposal: 'What to change before it comes back',
@@ -143,7 +149,7 @@ export function noteLabel(s: StageView): { readonly label: string; readonly plac
 
 /** What Open says: Open alone for a thing with no key of its own to name. */
 export function openWord(r: DeskRow): string {
-  return r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
+  return r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
 }
 
 /** Sets a dotted path in a body, copying each object on the way so the act's own body never changes. */
@@ -233,6 +239,8 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
 
 /** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3, with what the act's own label adds (as it reads now). */
 export function tickLabel(on: number, all: number, label = 'Approve'): string {
+  // A batch's acts count the records they rule: Accept all 18, Send 3 of 18.
+  if (!label.startsWith('Approve')) return on === all ? (all === 1 ? label : `${label} all ${all}`) : `${label} ${on} of ${all}`;
   const rest = label.replace(/^Approve/, '');
   return `${on === all ? (all === 1 ? 'Approve' : `Approve all ${all} parts`) : `Approve ${on} of ${all}`}${rest}`;
 }

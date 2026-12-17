@@ -30,7 +30,8 @@ import { conflictView } from '../web/conflict-view.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { BY_AGENT } from '../conflicts/settle.ts';
 import { workspaceSlug } from '../text/links.ts';
-import type { Asker, DeskRow } from './queue.ts';
+import { batchOf, type Asker, type DeskRow } from './queue.ts';
+import { batchWaitingOn, type BatchRow } from '../decisions/batch.ts';
 import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
@@ -63,6 +64,8 @@ export interface Act {
   readonly needs?: ActNeeds;
   /** Where it is done instead of pressed here: the owning system's page, for an act only the person's own sign-in there makes. */
   readonly href?: string;
+  /** What the note box asks for when this act is picked, where the words it needs are not a reason: a person, say. */
+  readonly noteAsk?: { readonly label: string; readonly placeholder: string };
 }
 
 /** Who is on the other end of an item's card, and the moves the reader may expect and may not make (VAN-5039). */
@@ -111,6 +114,7 @@ export type Stage = BareStage & {
 type BareStage =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
+  | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
@@ -415,8 +419,23 @@ function rulingActs(api: string, g: RulingSuggestion | undefined): Act[] {
   return g?.ruling === 'decline' ? [decline, accept] : [accept, decline];
 }
 
+/** A batch's three acts, each on the rows the reader ticks: accept, decline with why, or send to the person who decides them. */
+function batchActs(api: string, batch: string): Act[] {
+  return [
+    { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { batch, accept: true }, note: 'note', ticks: 'refs', primary: true, result: 'each binds from now on' },
+    { label: 'Decline', key: 'd', icon: 'close', method: 'POST', api, body: { batch }, note: 'decline', needsNote: true, ticks: 'refs', result: 'back to their writer' },
+    { label: 'Send', key: 'n', icon: 'enter', method: 'POST', api, body: { batch }, note: 'send', needsNote: true, ticks: 'refs', noteAsk: { label: 'Who decides them?', placeholder: 'Their address, or the name the hub shows for them' }, result: 'they wait on that person' },
+  ];
+}
+
 async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[], x: Extras): Promise<BareStage> {
   switch (row.form) {
+    case 'batch': {
+      const at = batchOf(row.id);
+      if (!at) throw new Error(`not a batch: ${row.id}`);
+      const api = `/api/v1/registries/${encodeURIComponent(at.registry)}/batch/rule`;
+      return { form: 'batch', row, batch: at.batch, rows: await batchWaitingOn(ctx, p, at.registry, at.batch), acts: batchActs(api, at.batch) };
+    }
     case 'record': {
       const d = await readDecision(ctx, p, row.key);
       const parts = splitDecision(d.decision);
@@ -480,6 +499,8 @@ export function askOf(s: BareStage): string {
   switch (s.form) {
     case 'record':
       return recordAsk(s.case.title, s.row.what === 'revision');
+    case 'batch':
+      return `${s.rows.length} records drafted together wait on you. Accept them?`;
     case 'conflict':
       return s.row.title;
     case 'question':

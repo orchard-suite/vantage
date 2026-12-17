@@ -44,6 +44,8 @@ export interface DecisionRow {
   readonly design: string;
   /** The words of its person the Decision rests on. */
   readonly said: string[];
+  /** The batch it was drafted in with like records, ruled together; null for a record drafted alone. */
+  readonly batch: string | null;
   readonly consequences: string;
   readonly alternatives: Alternative[];
   readonly related: string[];
@@ -239,6 +241,7 @@ export interface NewDecisionRow {
   /** Absent on rows that keep no Design (an import). */
   readonly design?: string;
   readonly said?: readonly string[];
+  readonly batch?: string | null;
   readonly consequences: string;
   readonly alternatives: readonly Alternative[];
   readonly related: readonly string[];
@@ -253,13 +256,13 @@ export interface NewDecisionRow {
 
 export async function insertDecision(db: Db, r: NewDecisionRow): Promise<void> {
   await db.query(
-    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, amends, inherits, created_by, authors, owner, retires, design, said, substance)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, decision_substance($6, $7, $12, $13, $16::jsonb, null))`,
-    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.amends), JSON.stringify(r.inherits), r.created_by, JSON.stringify(r.authors), r.owner, JSON.stringify(r.retires ?? []), r.design ?? '', JSON.stringify(r.said ?? [])],
+    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, amends, inherits, created_by, authors, owner, retires, design, said, batch, substance)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, decision_substance($6, $7, $12, $13, $16::jsonb, null))`,
+    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.amends), JSON.stringify(r.inherits), r.created_by, JSON.stringify(r.authors), r.owner, JSON.stringify(r.retires ?? []), r.design ?? '', JSON.stringify(r.said ?? []), r.batch ?? null],
   );
 }
 
-export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'authors' | 'owner' | 'context' | 'decision' | 'design' | 'said' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'amends' | 'inherits' | 'retires'>;
+export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'authors' | 'owner' | 'context' | 'decision' | 'design' | 'said' | 'batch' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'amends' | 'inherits' | 'retires'>;
 
 /**
  * Writes a record's fields. Its substance, what an approved item pins
@@ -268,9 +271,9 @@ export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on'
  */
 export async function updateDecisionRow(db: Db, id: string, f: DecisionFields, minor = false): Promise<void> {
   await db.query(
-    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, amends = $15, inherits = $16, authors = $17, owner = $18, retires = $19, design = $21, said = $22,
+    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, amends = $15, inherits = $16, authors = $17, owner = $18, retires = $19, design = $21, said = $22, batch = $23,
        substance = case when $20::boolean then substance else decision_substance($2, $3, $8, $9, $12::jsonb, $13) end, updated_at = now() where id = $1`,
-    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.amends), JSON.stringify(f.inherits), JSON.stringify(f.authors), f.owner, JSON.stringify(f.retires), minor, f.design, JSON.stringify(f.said)],
+    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.amends), JSON.stringify(f.inherits), JSON.stringify(f.authors), f.owner, JSON.stringify(f.retires), minor, f.design, JSON.stringify(f.said), f.batch],
   );
 }
 
