@@ -2515,9 +2515,14 @@ runs that Today's day, Builders, and an item draw, VAN-5059 point 8), four that 
 `program` (a program's scope id), `orrery` (an Orrery saved query's id),
 and `action` (an Orrery self-service action's id), and `actions`, the
 list of every Orrery action the person may run. A space's parts are
-kinds too, the parts of its Overview: `space-health`, `space-work`,
-`space-goals`, `space-decided`, `space-next`, `space-agents`,
-`space-orders`, and `space-docs`. Each shows the space its `ref` names by
+kinds too, the parts of its Overview: `space-health`, `space-work`
+(small, Moving: what is in progress, split by state), `space-orders`
+(In motion), `space-goals`, `space-incoming` (what was filed this week,
+and who filed it), `space-decided` (Decided lately; small, it lists what
+waits on the reader's ruling first), `space-lead` (How long work takes:
+the middle days from filed to shipped over the last 30 days, against the
+30 before), `space-next`, `space-agents`, and `space-docs`. Each small
+card reads the page it links to. Each shows the space its `ref` names by
 slug, or with no `ref` the space whose dashboard holds it. Orrery is read as the
 person through the catalog. Only a person runs an action, from its Run
 on the page: `GET /orrery/actions/<id>` answers its form and what it

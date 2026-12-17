@@ -2,7 +2,9 @@
  * A space's page and its parts as widgets (the app's room.tsx and
  * widgets/space.tsx), in Survey (VAN-5045): the health word in the display
  * serif beside its story, the work by where it is as four counts with
- * bars, and each list of the space as rows. Titles wrap and never cut.
+ * bars, each list of the space as rows, and each small card as a number
+ * with a split bar, or a few rows each with one word. Titles wrap and
+ * never cut.
  */
 export const ROOM_CSS = `
 .room{display:flex;flex-direction:column;gap:22px;width:100%;padding-bottom:48px}
@@ -35,6 +37,25 @@ export const ROOM_CSS = `
 .ov-shape [data-class=in-progress] i{background:var(--warn-ink)}
 .ov-shape [data-class=done] i{background:var(--ok-ink)}
 .ov-shape [data-class=parked] i{background:var(--faint)}
+.ov-big{margin:10px 0 0;font:400 var(--fs-3xl)/1 var(--display);font-variant-numeric:tabular-nums lining-nums;color:var(--ink)}
+.ov-split{display:flex;gap:2px;height:6px;margin-top:12px;border-radius:var(--r-pill);overflow:hidden;background:var(--sunken)}
+.ov-split i{display:block;height:100%;min-width:3px}
+.ov-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--muted)}
+.ov-leg li{display:inline-flex;align-items:center;gap:6px}
+.ov-leg i{width:8px;height:8px;border-radius:var(--r-pill)}
+.ov-split [data-i="0"],.ov-leg [data-i="0"]{background:var(--ink2)}
+.ov-split [data-i="1"],.ov-leg [data-i="1"]{background:var(--faint)}
+.ov-split [data-i="2"],.ov-leg [data-i="2"]{background:var(--line2)}
+.ov-split [data-review],.ov-leg [data-review]{background:var(--accent)}
+.ov-line{margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
+.ov-mini{list-style:none;margin:6px 0 0;padding:0}
+.ov-mini li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:8px 0;font-size:var(--fs-s)}
+.ov-mini li+li{border-top:1px solid var(--line)}
+.ov-mini a{min-width:0;min-height:24px;line-height:24px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.ov-mini a:hover{text-decoration:underline;text-underline-offset:3px}
+.ov-mini .ov-w{color:var(--muted);white-space:nowrap}
+.ov-mini .ov-w[data-tone=ask]{color:var(--accent-ink)}
+.ov-mini .ov-w[data-tone=late]{color:var(--warn-ink)}
 .ov-none{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .wg-sp .ov-next li:last-child,.wg-sp .ov-dec li:last-child,.wg-sp .ov-runs li:last-child,.wg-sp .ov-docs.one li:last-child{border-bottom:0}
 .ov-docs.one{grid-template-columns:minmax(0,1fr)}

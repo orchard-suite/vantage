@@ -54,7 +54,7 @@ export interface SpaceRef {
 }
 
 export interface SpaceFacts {
-  readonly room: Omit<RoomModel, 'decided'> & { readonly decided: readonly RoomRecord[] };
+  readonly room: Omit<RoomModel, 'decided' | 'ruling'> & { readonly decided: readonly RoomRecord[]; readonly ruling: readonly RoomRecord[] };
   /** The year's goals, when the space keeps a goal kind or is a personal space (VAN-3085, VAN-3108). */
   readonly goals?: GoalsView;
   /** Those goals against the year's pace, the furthest behind first. */
@@ -96,7 +96,8 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const goals = spaceHolds(ws, kinds).goals ? await roomGoals(ctx, p, ws.slug) : undefined;
   const [room, orders] = await Promise.all([roomModel(ctx, p, ws, work, registries), ordersView(ctx, p, { workspace: ws.id })]);
   const pace = goals ? paceGoals(goals, dayOf()) : undefined;
-  const decided = room.decided.map((d) => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) }));
+  const record = (d: RoomModel['decided'][number]): RoomRecord => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
+  const decided = room.decided.map(record);
   const base = `/w/${encodeURIComponent(ws.slug)}`;
   // The owner's word wins; else the program the space serves grades it.
   const set = statusOf(ws.settings);
@@ -117,7 +118,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const by = set ? await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [set.by]) : undefined;
   const health: OverviewHealth = { ...(word ? { word } : {}), story, ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
   return {
-    room: { ...room, decided },
+    room: { ...room, decided, ruling: room.ruling.map(record) },
     ...(goals ? { goals } : {}),
     ...(pace ? { pace } : {}),
     health,

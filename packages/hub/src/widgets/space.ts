@@ -1,7 +1,7 @@
 /**
  * A space's widgets (VAN-5059 point 12): the parts of its Overview, each
  * a slice of one read of the space's facts (`web/space-facts.ts`), so a
- * page that holds all eight reads the space once. A widget names its space
+ * page that holds them all reads the space once. A widget names its space
  * by slug, or with none shows the space whose dashboard holds it. A space
  * the reader may not open says so in place, and the dashboard still draws.
  */
@@ -60,9 +60,11 @@ function part<K extends SpaceKind>(slice: (r: SpaceRead) => Exclude<WidgetData[K
 
 export const SPACE_READS: { readonly [K in SpaceKind]: Read<K> } = {
   'space-health': part(({ space, facts }) => ({ space, health: facts.health })),
-  'space-work': part(({ space, facts: { room } }) => ({ space, room: { counts: room.counts, total: room.total, ...(room.review ? { review: room.review } : {}) } })),
+  'space-work': part(({ space, facts: { room } }) => ({ space, room: { counts: room.counts, total: room.total, moving: room.moving, ...(room.review ? { review: room.review } : {}) } })),
   'space-goals': part(({ space, facts }) => ({ space, ...(facts.pace ? { pace: facts.pace } : {}) })),
-  'space-decided': part(({ space, facts: { room } }) => ({ space, room: { decided: room.decided, decidedTotal: room.decidedTotal, accepted: room.accepted, proposed: room.proposed } })),
+  'space-decided': part(({ space, facts: { room } }) => ({ space, room: { decided: room.decided, decidedTotal: room.decidedTotal, accepted: room.accepted, proposed: room.proposed, ruling: room.ruling } })),
+  'space-incoming': part(({ space, facts: { room } }) => ({ space, room: { incoming: room.incoming, incomingTotal: room.incomingTotal } })),
+  'space-lead': part(({ space, facts: { room } }) => ({ space, room: room.lead ? { lead: room.lead } : {} })),
   'space-next': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
   'space-agents': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { agents: room.agents } })),
   'space-orders': part(({ space, facts }) => ({ space, orders: facts.orders })),

@@ -54,6 +54,8 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   'space-work': { what: 'The work in this space, by where it stands.', start: 'Shows once someone adds work here.', failed: again('Its work') },
   'space-goals': { what: "This space's goals for the year, each against its pace.", start: 'Shows once someone sets a goal here.', failed: again('Its goals') },
   'space-decided': { what: 'Decisions this space accepted this week.', start: 'Shows once a decision is written down here.', failed: again('Its decisions') },
+  'space-incoming': { what: 'Work filed in this space this week, and who filed it.', start: 'Shows once someone files work here.', failed: again('Incoming') },
+  'space-lead': { what: 'How many days work here takes from filed to shipped.', start: 'Shows once work here ships.', failed: again('How long work takes') },
   'space-next': { what: 'What waits to be picked up next, in order.', start: 'Shows once work here is ready to start.', failed: again('What is next') },
   'space-agents': { what: 'Agents that worked on this space since last night.', start: 'Shows once an agent works here.', failed: again('Its agents') },
   'space-orders': { what: 'Work handed out here, and whose move it is.', start: 'Shows once someone hands work out here.', failed: again('Its orders') },

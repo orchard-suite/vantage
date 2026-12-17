@@ -33,7 +33,7 @@ describe("a space's goals", () => {
     expect([pace?.year, pace?.rows.map((g) => g.key).sort()]).toEqual([YEAR, ['BCN-3', 'BCN-4']]);
     const work = partOf(b, 'space-work').room;
     expect([work.total, work.counts]).toEqual([2, { 'not-started': 2 }]);
-    expect(partOf(b, 'space-next').room.next.map((r) => r.key)).not.toContain('BCN-4');
+    expect(partOf(b, 'space-incoming').room.incoming.map((r) => r.key)).not.toContain('BCN-4');
     const next = partOf((await pageModel(t, '/w/harbor', t.made.ada, 'room')).view.board, 'space-goals').pace;
     expect([next?.year, next?.rows.map((g) => g.key)]).toEqual([YEAR + 1, ['HGL-1']]);
   });

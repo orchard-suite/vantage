@@ -15,6 +15,8 @@ export const CLASS_WORD: Record<RoomClass, string> = { 'not-started': 'not start
 export const DECIDED_DAYS = 7;
 /** How far back the story counts what shipped. */
 export const SHIPPED_DAYS = 14;
+/** How far back How long work takes looks, and then as far again to compare. */
+export const LEAD_DAYS = 30;
 /** How many rows Next, Decided, and Agents on it show. */
 export const LANE = 6;
 
