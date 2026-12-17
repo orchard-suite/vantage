@@ -13,6 +13,7 @@ import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background } from './contract.ts';
 import type { Spent } from './meter.ts';
+import type { GoPoints } from '../go/acts.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
@@ -272,6 +273,8 @@ export interface Waiting {
   readonly resumes: string | null;
   /** The files sent with it. */
   readonly attachments: readonly SproutAttachment[];
+  /** What a door outside the hub handed in with it. */
+  readonly points: GoPoints | null;
   /** The hub sent it, not its person: a quiet conversation's `/compact`. */
   readonly scheduled: boolean;
   /** The person sent it to the background, on this budget. */
@@ -297,6 +300,8 @@ export interface Enqueue {
   readonly fresh?: boolean;
   /** The files sent with it, already kept under the conversation. */
   readonly attachments?: readonly SproutAttachment[] | undefined;
+  /** What a door outside the hub handed in with it, which the person said yes to. */
+  readonly points?: GoPoints | undefined;
   /** The person sent it to the background, on this budget. */
   readonly background?: Background | undefined;
 }
@@ -305,8 +310,9 @@ export async function enqueue(db: Db, conversationId: string, text: string, o: E
   const id = `msg_${randomId()}`;
   const { page, scheduled = false, zone, ahead = false, fresh = false, background } = o;
   const files = o.attachments?.length ? o.attachments : undefined;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, background) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, background ? JSON.stringify(background) : null]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(background ? { background } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  const points = o.points;
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, background, points) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10, $11)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, background ? JSON.stringify(background) : null, points ? JSON.stringify(points) : null]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(points ? { points } : {}), ...(background ? { background } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -330,7 +336,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.scheduled, q.background`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.points, q.scheduled, q.background`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }
@@ -421,10 +427,10 @@ export async function resumeTurn(db: Db, conversationId: string): Promise<string
     if (!last?.resumable) return undefined;
     const waiting = await tx.query("select 1 from sprout_queue where conversation_id = $1 and state in ('queued', 'taken')", [conversationId]);
     if (waiting.length > 0) return undefined;
-    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null; attachments: readonly SproutAttachment[] | null }>('select text, page, zone, attachments from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
+    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null; attachments: readonly SproutAttachment[] | null; points: GoPoints | null }>('select text, page, zone, attachments, points from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
     if (!m) return undefined;
     const id = `msg_${randomId()}`;
-    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments) values ($1, $2, $3, $4, $5, now(), $6, $7)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn, m.attachments ? JSON.stringify(m.attachments) : null]);
+    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments, points) values ($1, $2, $3, $4, $5, now(), $6, $7, $8)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn, m.attachments ? JSON.stringify(m.attachments) : null, m.points ? JSON.stringify(m.points) : null]);
     await tx.notify(SPROUT_WORK_CHANNEL, conversationId);
     return id;
   });

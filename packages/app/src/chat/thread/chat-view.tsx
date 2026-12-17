@@ -67,6 +67,8 @@ import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side
 import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
 import { useConversationActs } from './use-conversation-acts.ts';
 import { useThreadDetails } from '../details/use-thread-details.tsx';
+import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in/hand-in.ts';
+import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
@@ -128,6 +130,9 @@ export interface ChatViewProps {
   readonly page?: (() => PageRef | undefined) | undefined;
   /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
   readonly today?: boolean;
+  /** What a door outside the hub handed in (VAN-5076): asked as a card, sent only on the person's yes, and then done. */
+  readonly handIn?: HandIn | undefined;
+  readonly onHandedIn?: ((id: string) => void) | undefined;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -152,7 +157,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -273,23 +278,30 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   // What Sprout waits on: questions the box answers, or a plan that waits for a yes.
   const waitingOn = openAsk(conversation);
-  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : undefined), [waitingOn]);
+  // Sprout's own question comes first; a hand-in waits behind any ask.
+  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : !waitingOn && handIn ? handInQuestion(handIn) : undefined), [waitingOn, handIn]);
   const planAsk = waitingOn?.body.kind === 'plan' ? waitingOn.id : undefined;
   const [approving, setApproving] = useState<string | null>(null);
-  const answer = useStableCallback((ask: string, given: Answer): Promise<unknown> =>
-    shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'Sprout did not get the answer', description: words(error) })),
-  );
+  const answer = useStableCallback((ask: string, given: Answer): Promise<unknown> => {
+    if (handIn && ask === handInAsk(handIn)) {
+      const said = handInAnswer(handIn, given);
+      onHandedIn?.(handIn.id);
+      if (said.send) send(said.say, false, 'foreground', handIn.points);
+      return Promise.resolve();
+    }
+    return shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'Sprout did not get the answer', description: words(error) }));
+  });
   const approvePlan = useStableCallback((): void => {
     if (planAsk === undefined) return;
     setApproving(planAsk);
     void answer(planAsk, { allow: true }).finally(() => setApproving((a) => (a === planAsk ? null : a)));
   });
 
-  const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
+  const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground', points?: GoPoints): boolean => {
     if (!talks) return false;
     // Files go only with a new message, never as an answer or over a queued one.
     const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
-    if (!said && !withFiles) return false;
+    if (!said && !withFiles && !points) return false;
     // `/side` beats an open question and a plan's change, which would send the words here.
     const side = queued.editingId === null ? parseSideChatCommand(said) : null;
     if (side) return sendToSideChat(side.prompt);
@@ -317,14 +329,15 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     // Read once: an arm made while this send is on its way belongs to the next message.
     const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
-    const sending = files.take(key);
+    // A hand-in goes as it was asked, without the files that wait in the box.
+    const sending = points ? [] : files.take(key);
     const from0 = shown;
     const wasNew = isNewChatState;
     captureComposerRect();
     // The box docks and the words show at once; the hub's answer follows.
     void runMobileComposerTransition(
       () => {
-        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}), ...(sending.length ? { files: shownDraftFiles(sending) } : {}) }]);
+        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}), ...(sending.length ? { files: shownDraftFiles(sending) } : {}), ...(points ? { points } : {}) }]);
         drafts.clear(key);
         if (wasNew) setDockedFor(key);
       },
@@ -366,7 +379,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         // Each file goes up first, and the message names what the hub kept.
         const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
         const at = page?.();
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}), ...(points ? { points } : {}) });
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));

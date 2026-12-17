@@ -6,6 +6,7 @@
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
+import { readPoints, type GoPoints } from '../go/acts.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
 export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
@@ -157,11 +158,11 @@ export type EventBody =
   /**
    * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
+   * `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). `points`: what a door outside the hub handed in with it (VAN-5076).
    */
-  /** `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true; readonly background?: Background }
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true; readonly background?: Background }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true; readonly background?: Background }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true; readonly background?: Background }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -244,12 +245,11 @@ export interface Background {
 export type Send =
   /**
    * A message, with the page it was written on and the device's time zone, so Sprout knows the day where the person is.
-   * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken.
-   * With `fresh`, its turn begins a new session: Sprout no longer sees what was said before it, which stays on the page.
-   * `attachments` are files uploaded to the conversation first; with them the words may be empty.
+   * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken. With `fresh`, its turn begins a new session: Sprout no longer sees what was said before it, which stays on the page.
+   * `attachments` are files uploaded first, and `points` what a door outside the hub handed in (VAN-5076); with either the words may be empty.
    * With `background`, its turn runs on the budget the person set on its card, in a seat of its own held to it.
    */
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined; readonly background?: Background | undefined }
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined; readonly points?: GoPoints | undefined; readonly background?: Background | undefined }
   /** Every comment the person holds on a page (VAN-5068), as one message with their pictures; `note` goes before them. */
   | { readonly type: 'comments'; readonly page: string; readonly note?: string | undefined; readonly zone?: string | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
@@ -521,7 +521,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']) && isBackground(o['background']);
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']) && (o['points'] === undefined || readPoints(o['points']).ok) && isBackground(o['background']);
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':

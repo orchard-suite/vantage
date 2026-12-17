@@ -28,7 +28,7 @@ import { Icon } from '../kit/icon.tsx';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
-import { dock, NEW_CHAT, todayOf, useDock, type DockStore } from './dock-store.ts';
+import { dock, NEW_CHAT, todayOf, useDock, useHandIn, type DockStore } from './dock-store.ts';
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { PageDecl } from './page-sprout.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
@@ -188,6 +188,7 @@ function useSummary(id: string | null, listed: readonly ConversationSummary[]): 
 
 export function SproutDock({ configured, page, from = dock, inPane = false }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean }) {
   const state = useDock(from);
+  const handIn = useHandIn(from);
   const { conversations, loading } = useConversationList();
   const forToday = state.conversation === null;
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
@@ -227,7 +228,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider>
-          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </aside>

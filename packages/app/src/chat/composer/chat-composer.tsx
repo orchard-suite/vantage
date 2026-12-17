@@ -506,8 +506,9 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
           </div>
           <ComposerPromptLengthValidation message={lengthMessage} />
           {collapse.collapsed ? null : (
-            <div className="flex items-center gap-2" data-chat-composer-footer="true">
-              <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-1 items-center gap-0.5">
+            // Where the controls and the actions do not fit on one line, the actions move under them rather than over them.
+            <div className="flex flex-wrap items-center gap-2" data-chat-composer-footer="true">
+              <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-auto items-center gap-0.5">
                 <input {...intake.pickerProps} />
                 <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={noFiles} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
                   <PaperclipIcon />
@@ -520,7 +521,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
                   <Kbd dir="ltr">Tab</Kbd>
                 </button>
               ) : null}
-              <div data-chat-composer-transition-actions="true" className="flex shrink-0 items-center gap-2">{primaryActions}</div>
+              <div data-chat-composer-transition-actions="true" className="ms-auto flex shrink-0 items-center gap-2">{primaryActions}</div>
             </div>
           )}
         </ComposerSurface.Host>

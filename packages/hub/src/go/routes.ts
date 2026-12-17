@@ -3,18 +3,18 @@
  * inputs, and answers what the app fills in for the person to send. A
  * browser that is not signed in goes through the hub's sign-in and comes
  * back to the same address, so a door outside never holds a credential.
- * The page writes nothing: the person's press on the page it opens does.
+ * The page writes nothing: the person's yes on the card it opens does.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import { unauthorized } from '../http.ts';
 import type { HubEnv } from '../web/env.ts';
 import { sendPage, type PageModel } from '../web/app-page.ts';
-import { GO_PATH, goActLines, isGoAct, pointerLines, readGo, type GoInputs } from './acts.ts';
+import { GO_PATH, goActLines, isGoAct, pointerLines, pointsOf, readGo, type GoInputs, type GoPoints } from './acts.ts';
 
-/** What the app does with an act: hands words to a conversation's draft, or opens the create form filled in. */
+/** What the app does with an act: asks in a conversation whether to send what the link points at, or opens the create form filled in. */
 export type GoPlan =
-  | { readonly to: 'chat'; readonly chat: 'today' | 'new'; readonly words: string }
+  | { readonly to: 'chat'; readonly chat: 'today' | 'new'; readonly say?: string; readonly points?: GoPoints }
   | { readonly to: 'create'; readonly kind?: string; readonly space?: string; readonly title: string; readonly desc: string };
 
 /** The page: the plan the app carries out at once, or why the address is no act, with every act it could be. */
@@ -24,7 +24,7 @@ export interface GoView {
   readonly acts: ReturnType<typeof goActLines>;
 }
 
-/** The draft's words: the person's own first, then a line for each thing the inputs point at. */
+/** A new item's description: the person's own words first, then a line for each thing the inputs point at. */
 const draftOf = (inputs: GoInputs): string => [inputs.say?.trim(), ...pointerLines(inputs)].filter(Boolean).join('\n\n');
 
 export function planOf(act: 'tell' | 'ask' | 'file', inputs: GoInputs): GoPlan {
@@ -32,7 +32,9 @@ export function planOf(act: 'tell' | 'ask' | 'file', inputs: GoInputs): GoPlan {
     const kind = inputs.kind;
     return { to: 'create', ...(kind ? { kind, space: kind.split('/')[0]! } : {}), title: inputs.title ?? inputs.subject ?? '', desc: draftOf(inputs) };
   }
-  return { to: 'chat', chat: act === 'tell' ? 'today' : 'new', words: draftOf(inputs) };
+  const say = inputs.say?.trim();
+  const points = pointsOf(inputs);
+  return { to: 'chat', chat: act === 'tell' ? 'today' : 'new', ...(say ? { say } : {}), ...(points ? { points } : {}) };
 }
 
 export function goRoutes(ctx: AppContext): Hono<HubEnv> {

@@ -69,6 +69,19 @@ describe('a conversation running a turn', () => {
     await r.ctx.db.close();
   });
 
+  test('an email handed in from outside reaches Claude Code as the line that reads it, and the conversation is named for its subject', async () => {
+    const r = await rig([async ({ say }) => say(done(0.01))]);
+    const points = { mail: '<CAB1x@mail.example.com>', subject: 'Checkout errors', from: 'A user' };
+    await enqueue(r.ctx.db, r.row.id, '', { points });
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.find((e) => e.kind === 'sent')).toMatchObject({ text: '', points });
+    expect(es.find((e) => e.kind === 'titled')).toMatchObject({ title: 'Checkout errors' });
+    expect(JSON.stringify(r.claude.messages[0]!.message.content)).toContain("internetMessageId eq '<CAB1x@mail.example.com>'");
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
   test("a quote of an answer reaches Claude Code as reference material bound to its comment, and the conversation is named by its words", async () => {
     const r = await rig([async ({ say }) => say(done(0.01))]);
     const quote = serializeQuote({ version: 1, conversationId: r.row.id, messageId: 'turn-1', text: 'Ship it on Friday.', start: 0, end: 18, prefix: '', suffix: '', comment: 'Why Friday?' });

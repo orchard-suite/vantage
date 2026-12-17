@@ -20,6 +20,7 @@ import { EditFromHereButton } from './rewind-controls.tsx';
 import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
 import type { Delivery, UserMessageRow as UserMessageRowData } from './rows.ts';
 import { useTallEnoughToFold } from './use-tall-enough-to-fold.ts';
+import { PointTiles } from '../hand-in/point-tiles.tsx';
 
 const ACTIONS_REVEAL = 'items-center text-s tabular-nums opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100';
 
@@ -88,7 +89,8 @@ export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly r
     <div className="group @container flex flex-col items-end gap-1">
       <div className={cn('relative min-w-0 max-w-[80%] rounded-xl bg-message p-3 text-ink', row.groupedWithPrevious && 'rounded-tr-s', row.groupedWithNext && 'rounded-br-s')} data-user-message-bubble="">
         <MessageAuthorHeading>You</MessageAuthorHeading>
-        {row.files ? <AttachmentTiles files={row.files} className={row.text.trim() ? 'mb-2' : undefined} /> : null}
+        {row.files ? <AttachmentTiles files={row.files} className={row.text.trim() || row.points ? 'mb-2' : undefined} /> : null}
+        {row.points ? <PointTiles points={row.points} className={row.text.trim() ? 'mb-2' : undefined} /> : null}
         <MessageBody text={row.text} />
         {floatActions ? <div className={cn('absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 pointer-fine:@min-[37rem]:flex', ACTIONS_REVEAL)}>{actions}</div> : null}
       </div>

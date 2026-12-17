@@ -11,6 +11,7 @@ import type { Answer, Ask } from '../../../../hub/src/sprout/contract.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
+import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
@@ -33,6 +34,8 @@ export type TimelineRow =
       readonly delivery: Delivery;
       /** The files sent with it. */
       readonly files?: readonly ShownFile[];
+      /** What a door outside the hub handed in with it (VAN-5076). */
+      readonly points?: GoPoints;
       /** The person's own message sits right before or after: the two read as one group. */
       readonly groupedWithPrevious: boolean;
       readonly groupedWithNext: boolean;
@@ -118,7 +121,7 @@ export interface TimelineRowsInput {
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
 
-const userRow = (id: string, text: string, at: string | null, delivery: Delivery, files?: readonly ShownFile[]): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, ...(files?.length ? { files } : {}), groupedWithPrevious: false, groupedWithNext: false });
+const userRow = (id: string, text: string, at: string | null, delivery: Delivery, files?: readonly ShownFile[], points?: GoPoints): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, ...(files?.length ? { files } : {}), ...(points ? { points } : {}), groupedWithPrevious: false, groupedWithNext: false });
 
 // One list of shown files per message's files, so a row that did not change keeps the same list.
 const shownOf = new WeakMap<readonly SproutAttachment[], readonly ShownFile[]>();
@@ -160,7 +163,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           // The hub's own /compact is no message of the person's: the compaction under it says what happened.
           if (entry.hub) return null;
           if (entry.resumes) return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } };
-          return { ...userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments)), ...(entry.back && !working ? { back: true } : {}) };
+          return { ...userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments), entry.points), ...(entry.back && !working ? { back: true } : {}) };
         case 'text': {
           const ended = turns.get(entry.turn)?.ended;
           // A reply that ended with nothing in it says nothing.
@@ -260,7 +263,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const failure = lastFailure(conversation);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
   }
-  for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files));
+  for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files, send.points));
 
   const laid = metaAfterTrailingWork(rows);
   return laid.map((row, index) => {

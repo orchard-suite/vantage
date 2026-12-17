@@ -27,7 +27,7 @@ interface InputDef {
 }
 
 const INPUTS = {
-  say: { kind: 'words', says: 'your own words, which start the draft' },
+  say: { kind: 'words', says: 'your own words, sent with what the link points at' },
   mail: { kind: 'mail', says: "an email, by its Internet message id (Outlook's internetMessageId)" },
   subject: { kind: 'label', says: "the email's subject, as its door read it, so the draft names it" },
   from: { kind: 'label', says: "who sent the email, as its door read it" },
@@ -41,8 +41,8 @@ export type GoInput = keyof typeof INPUTS;
 
 /** Every act, what it does, and the inputs it takes. */
 export const GO_ACTS = {
-  tell: { says: 'Hands the inputs to your chief of staff: they go into the draft of your conversation of the day, and you press Send.', inputs: ['say', 'mail', 'subject', 'from', 'url', 'item'] },
-  ask: { says: 'Starts a new conversation with Sprout: the inputs go into its draft, and you press Send.', inputs: ['say', 'mail', 'subject', 'from', 'url', 'item'] },
+  tell: { says: 'Hands the inputs to your chief of staff: your conversation of the day asks whether to send them, and you say yes.', inputs: ['say', 'mail', 'subject', 'from', 'url', 'item'] },
+  ask: { says: 'Starts a new conversation with Sprout: it asks whether to send the inputs, and you say yes.', inputs: ['say', 'mail', 'subject', 'from', 'url', 'item'] },
   file: { says: 'Opens a new work item, filled in from the inputs, and you press Create.', inputs: ['kind', 'title', 'say', 'mail', 'subject', 'from', 'url'] },
 } as const satisfies Record<string, { readonly says: string; readonly inputs: readonly GoInput[] }>;
 
@@ -99,6 +99,32 @@ export function readGo(act: string, query: URLSearchParams): GoRead {
   return { ok: true, act, inputs };
 }
 
+/** What a message may point at: the inputs that name a thing, never the person's words. */
+export type GoPoints = Pick<GoInputs, 'mail' | 'subject' | 'from' | 'url' | 'item'>;
+const POINTS = ['mail', 'subject', 'from', 'url', 'item'] as const satisfies readonly (keyof GoPoints)[];
+
+/** The inputs that point at things, or none when they point at nothing. */
+export function pointsOf(inputs: GoInputs): GoPoints | undefined {
+  const points: GoPoints = {};
+  for (const name of POINTS) if (inputs[name]) points[name] = inputs[name];
+  return Object.keys(points).length ? points : undefined;
+}
+
+/** What a message sent to the hub says it points at, read as a link's inputs are; why not, when it cannot be. */
+export function readPoints(v: unknown): { readonly ok: true; readonly points: GoPoints } | { readonly ok: false; readonly why: string } {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return { ok: false, why: 'points are an object' };
+  const points: GoPoints = {};
+  for (const [name, value] of Object.entries(v)) {
+    if (!(POINTS as readonly string[]).includes(name)) return { ok: false, why: `a message points at no ${name}` };
+    const input = name as keyof GoPoints;
+    if (typeof value !== 'string' || !fits(INPUTS[input].kind, value)) return { ok: false, why: `${name} is not ${INPUTS[input].says}` };
+    points[input] = value;
+  }
+  if (!points.mail && !points.url && !points.item) return { ok: false, why: 'points name an email, a page, or an item' };
+  if ((points.subject || points.from) && !points.mail) return { ok: false, why: 'subject and from name an email, so they come with mail' };
+  return { ok: true, points };
+}
+
 /** Each act and its inputs in words, for the page that lists them. */
 export function goActLines(): readonly { readonly act: GoAct; readonly says: string; readonly inputs: readonly { readonly name: GoInput; readonly says: string }[] }[] {
   return (Object.keys(GO_ACTS) as GoAct[]).map((act) => ({ act, says: GO_ACTS[act].says, inputs: GO_ACTS[act].inputs.map((name) => ({ name, says: INPUTS[name].says })) }));
@@ -108,9 +134,10 @@ export function goActLines(): readonly { readonly act: GoAct; readonly says: str
 const quoted = (v: string): string => `"${v.replace(/["\r\n]+/g, ' ').trim()}"`;
 
 /**
- * The lines that point at what the inputs name, for a draft: each thing by
- * its reference, and for an email, how to read it as the person, since the
- * hub keeps no copy of their mail (VAN-3157).
+ * The lines that point at what the inputs name, as Sprout reads them, or an
+ * item's description holds them: each thing by its reference, and for an
+ * email, how to read it as the person, since the hub keeps no copy of their
+ * mail (VAN-3157). A person sees the things themselves, as a card.
  */
 export function pointerLines(inputs: GoInputs): string[] {
   const lines: string[] = [];
@@ -121,4 +148,9 @@ export function pointerLines(inputs: GoInputs): string[] {
   if (inputs.url) lines.push(`A page: ${inputs.url}`);
   if (inputs.item) lines.push(`The item @${inputs.item}`);
   return lines;
+}
+
+/** A person's words with what a door handed in after them, as Sprout and every reader of the conversation read it. */
+export function withPoints(words: string, points: GoPoints | null | undefined): string {
+  return [words, ...pointerLines(points ?? {})].filter((x) => x.trim()).join('\n\n');
 }

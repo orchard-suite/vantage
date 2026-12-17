@@ -2454,23 +2454,28 @@ them.
 
 A door outside the hub (the Outlook button, a bookmark, a message you
 write a person) starts an act with one address: `/go/<act>?<inputs>`
-(VAN-5076). The link only fills in a page; the person presses Send or
-Create, so a link never acts as them, and it never carries a credential:
-their browser signs them in. `/go` with no act lists every act.
+(VAN-5076). The link only opens a page: a conversation asks the person,
+as a question card, whether to send what the link points at, and the
+create form waits for Create. Only their yes or press acts, so a link
+never acts as them, and it never carries a credential: their browser
+signs them in. `/go` with no act lists every act.
 
 | Act | What it opens | Inputs |
 |---|---|---|
-| `tell` | Their conversation of the day, their chief of staff, with the inputs in its draft | `say`, `mail`, `subject`, `from`, `url`, `item` |
-| `ask` | A new conversation with Sprout, with the inputs in its draft | the same |
+| `tell` | Their conversation of the day, their chief of staff, asking whether to send the inputs | `say`, `mail`, `subject`, `from`, `url`, `item` |
+| `ask` | A new conversation with Sprout, asking the same | the same |
 | `file` | The create form for a new item, filled in | `kind`, `title`, `say`, `mail`, `subject`, `from`, `url` |
 
 - Inputs point at things: `mail` is an email's Internet message id
   (`<...@...>`), `url` a page, `item` a key, `kind` a work type's address
   (`shop/work/bugs`). `say` is the person's own words. `subject` and
   `from` only name an email, so they come with `mail`.
-- An email's draft line says how to read it as the person, with their
-  Microsoft tools at the gate: `GET /me/messages?$filter=internetMessageId
-  eq '<id>'`. The hub keeps no copy of their mail.
+- On a yes, the message carries what the link points at as `points`, apart
+  from its words. The person sees each thing as a card in their message;
+  you read it as lines after their words, and an email's line says how to
+  read it as them, with their Microsoft tools at the gate: `GET
+  /me/messages?$filter=internetMessageId eq '<id>'`. The hub keeps no copy
+  of their mail. A new item's description holds the same lines.
 - An input an act does not take, or one that is not what it says, opens
   a page that says why and lists the acts. Build the address with
   `goLink` (`packages/hub/src/go/acts.ts`); never by hand.
