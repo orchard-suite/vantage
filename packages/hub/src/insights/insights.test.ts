@@ -12,6 +12,7 @@ import { grantStanding } from '../tracking/standing-write.ts';
 import { bodyOf } from '../tracking/read.ts';
 import type { Detector, Finding } from './detector.ts';
 import { runDetectors } from './run.ts';
+import { finderScores } from './score.ts';
 import { openInsights } from './insight.ts';
 import { quietItem } from './detectors/quiet-item.ts';
 
@@ -58,6 +59,8 @@ describe('insights', () => {
     const note = (await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [card.item.id]))[0]!.note;
     expect(note).toContain('Turned off: Vantage stopped looking for when what the test says is wrong. Of its last 10 findings, people acted on 0 and dismissed or left 10');
     expect((await t.ctx.db.query<{ title: string }>("select title from notifications where user_id = $1 and kind = 'insight' and title like 'Vantage stopped%'", [a.userId])).map((r) => r.title)).toEqual(['Vantage stopped looking for when what the test says is wrong']);
+    // What the hub closed when it turned the finder off still counts as left, never as the hub's own ending.
+    expect((await finderScores(t.ctx.db, a.orgId, [many], {}, { now: later }))[0]).toMatchObject({ made: 10, ignored: 10, ended: 0 });
     const scores = (await t.json('/api/v1/insights/finders', { headers: ada.headers })).body['finders'] as { id: string; off: { reason: string } | null }[];
     expect(scores.find((s) => s.id === 'owed-work')!.off!.reason).toContain('Retired:');
     expect((await t.json('/api/v1/admin/finders/test-detector/on', { method: 'POST', headers: ada.headers })).status).toBe(200);
