@@ -8,6 +8,8 @@ import { maybe } from '../db/db.ts';
 import { receiveTurn } from '../journal/turns.ts';
 import { turnsSaved } from '../jobs/fire.ts';
 import { quotesToPlainText } from './quotes.ts';
+import { hubSession } from '../auth/principal.ts';
+import { SPROUT_AGENT } from './principal.ts';
 
 export interface SproutTurn {
   readonly orgId: string;
@@ -53,7 +55,7 @@ export async function journalSproutTurn(ctx: AppContext, t: SproutTurn): Promise
     const home = await maybe<{ id: string }>(ctx.db, "select id from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' and disabled_at is null limit 1", [t.orgId, t.userId]);
     if (!home) return;
     const messages = await answerParts(ctx, t.conversationId, t.turn);
-    const id = await receiveTurn(ctx.db, t.orgId, t.userId, home.id, { source: 'sprout', conversation: t.conversationId, startedAt: ask.startedAt.toISOString(), endedAt: new Date().toISOString(), prompt: ask.prompt, messages });
+    const id = await receiveTurn(ctx.db, t.orgId, t.userId, home.id, { source: 'sprout', conversation: t.conversationId, startedAt: ask.startedAt.toISOString(), endedAt: new Date().toISOString(), prompt: ask.prompt, messages, run: hubSession(SPROUT_AGENT.id, t.conversationId) });
     if (!id) return;
     ctx.metrics.journalTurns.add(1, { source: 'sprout', outcome: 'received' });
     const jobs = await turnsSaved(ctx, t.orgId, t.userId);

@@ -12,6 +12,7 @@ import { openCopy } from './open-copy.ts';
 import { unmark } from './mark.ts';
 import { movePassage } from '../journal/passage.ts';
 import { writeDay } from '../journal/store.ts';
+import { receiveTurn, waitingTurns } from '../journal/turns.ts';
 import { changesModel } from '../web/changes.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -124,6 +125,28 @@ describe('restricted areas', () => {
     await requireWorkspace(t.ctx.db, agent, home, 'author');
     const why = await t.ctx.db.query<{ details: { why: string } }>("select details from audit where what = 'area.unmark'");
     expect(why[0]!.details.why).toBe('the summary holds nothing from the area');
+  });
+
+  test("restricted words never reach the open journal: a write into the area marks its run, the run's turn waits apart, and only a read naming the area hands it out, fencing the reader to the area", async () => {
+    const { t, bob, slug, area, home } = await areaWorld();
+    // A session that only writes into the area holds what it wrote, so its run is marked too.
+    const session = agentOf(bob.principal, { run: 'session-9' });
+    await requireWorkspace(t.ctx.db, session, slug, 'author');
+    expect((await refusal(requireWorkspace(t.ctx.db, session, home, 'author'))).message).toContain(`write it in ${slug}`);
+    const ws = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [home]))[0]!.id;
+    const words = { source: 'laptop' as const, startedAt: '2026-12-15T16:00:00.000Z', endedAt: '2026-12-15T16:05:00.000Z', prompt: 'Keep the admin login where only I see it', messages: ['Kept it in your restricted area.'] };
+    await receiveTurn(t.ctx.db, bob.principal.orgId, bob.principal.userId, ws, { ...words, conversation: 'session-9' });
+    await receiveTurn(t.ctx.db, bob.principal.orgId, bob.principal.userId, ws, { ...words, conversation: 'session-8' });
+    // The open read leaves the marked turn out and counts it under its area.
+    const open = await waitingTurns(t.ctx.db, bob.principal.orgId, bob.principal.userId);
+    expect(open.turns.map((x) => x.conversation)).toEqual(['session-8']);
+    expect(open.marked).toEqual([{ area: slug, waiting: 1 }]);
+    expect((await waitingTurns(t.ctx.db, bob.principal.orgId, bob.principal.userId, 50, area.id)).turns.map((x) => x.conversation)).toEqual(['session-9']);
+    // The job names the area to read it, which marks its run: it writes the area's day, never the open one.
+    const job = agentOf(bob.principal, { run: 'journal-job-1' });
+    await requireWorkspace(t.ctx.db, job, slug, 'viewer');
+    expect((await refusal(requireWorkspace(t.ctx.db, job, home, 'author'))).status).toBe(403);
+    await requireWorkspace(t.ctx.db, job, slug, 'author');
   });
 
   test('its person makes an open copy of a restricted document: a document in their own space without the restricted blocks; nobody else, no agent, and no run does', async () => {

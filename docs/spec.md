@@ -886,11 +886,17 @@ export interface IndexTarget {
   leaves the hub: no guest link, publication, export, or search index. A
   thing leaves it only when its person moves it out in their own session,
   never in a background run. An agent finds the area only by its name.
-  Once a run reads it, that run writes only in restricted workspaces (a
-  move of a document or a journal passage into one is such a write, and
-  the place it leaves is not checked against the mark) until
-  its person clears the mark with a reason (`vantage_workspaces` action
-  `unmark`). The area keeps its own journal, stored apart. A passage a
+  Once a run reads it or writes into it, that run writes only in the
+  areas it touched and its person's own area (a move of a document or a
+  journal passage into one is such a write, and the place it leaves is
+  not checked against the mark) until its person clears the mark with a
+  reason (`vantage_workspaces` action `unmark`). A run's words carry its
+  mark: a journal turn it sends keeps the areas its run touched
+  (`journal_turns.areas`), the open read of waiting turns leaves it out,
+  and only a read that names the area hands it to the journal job, which
+  marks the job's run; a sweep takes on a swept thread's mark the same
+  way (`POST /journal/turns/carry`). The journal plugin sends its
+  session's run, so its writes meet the same mark. The area keeps its own journal, stored apart. A passage a
   move puts there is cut from every version of the open day, and the hub
   keeps where it sat (`area_passages`), so its person's journal day shows
   it in place as a marked block, to them alone; the rest of what the area
@@ -936,7 +942,7 @@ export interface IndexTarget {
   an item moves in or out with the work verb `area` (the area's name, or
   false for the space), one `relocated` event, keeping its key, its
   history, and its links. Nothing in it leaves by any way out (guest
-  link, publication, export, search index), and a run that read it is
+  link, publication, export, search index), and a run that reads or writes it is
   marked as for a person's own area. Its steward (the person who added
   it, until its owner names another cleared person) is the only one who
   moves a thing out, in their own session, saying why (`why` on

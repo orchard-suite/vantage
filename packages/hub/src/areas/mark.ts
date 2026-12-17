@@ -1,10 +1,12 @@
 /**
- * The mark an area leaves on an agent run (VAN-2023). A run that reads a
- * person's restricted area writes nowhere but a restricted workspace from
- * then on, so what it learned there never lands in a place more people
- * read. The mark fences where words land, never where a thing leaves
- * from: a marked run still moves a thing into a restricted workspace
- * (VAN-2025). Its person clears the mark in their own session, and says why;
+ * The mark an area leaves on an agent run (VAN-2023, VAN-2025). A run that
+ * reads an area that protects, or writes into one, holds what is there, so
+ * from then on it writes only into the areas it touched and its person's
+ * own area: never into an open space, nor into a restricted space whose
+ * readers the area never cleared. The mark fences where words land, never
+ * where a thing leaves from: a marked run still moves a thing into the
+ * area. A run's words carry its mark: a journal turn it sent is read only
+ * by naming the area, which marks the reader (`journal/turns.ts`). Its person clears the mark in their own session, and says why;
  * the audit log keeps the why. A mark keeps the call that set it, so the
  * refusal names the read, and it cites the guide topic that explains the
  * mark (VANW-914).
@@ -16,7 +18,7 @@ import { isAgent, runOf, type Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { RESTRICTED, type WorkspaceRow } from '../authz.ts';
-import { inSession } from './area.ts';
+import { inSession, personalArea, type AreaShape } from './area.ts';
 
 /** Whether a caller's reads mark its run: an agent, or an automation token. A person in their own browser leaves no mark. */
 export const marks = (p: Principal): boolean => isAgent(p) || p.token?.kind === 'automation';
@@ -34,25 +36,26 @@ export function asCall<T>(name: string, fn: () => T): T {
   return calls.run(name.length > READ_CHARS ? `${name.slice(0, READ_CHARS - 3)}...` : name, fn);
 }
 
-/** Marks the run when what it opens to read is an area, keeping the first call that read it. */
+/** Marks the run when what it opens, to read or to write, is an area that protects, keeping the first call that touched it. */
 export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of' | 'level'>): Promise<void> {
   if (!ws.area_of || ws.level !== RESTRICTED || !marks(p)) return;
   await db.query('insert into run_marks (org_id, run, area_id, read) values ($1, $2, $3, $4) on conflict do nothing', [p.orgId, runOf(p), ws.id, calls.getStore() ?? null]);
 }
 
-/** The areas a run read, by slug, each with the call that first read it. */
-async function marked(db: Db, p: Principal): Promise<{ slug: string; read: string | null }[]> {
-  return db.query<{ slug: string; read: string | null }>('select w.slug, m.read from run_marks m join workspaces w on w.id = m.area_id where m.org_id = $1 and m.run = $2 order by m.at, w.slug', [p.orgId, runOf(p)]);
+/** The areas a run touched, by id and slug, each with the call that first touched it. */
+export async function marked(db: Db, orgId: string, run: string): Promise<{ id: string; slug: string; read: string | null }[]> {
+  return db.query<{ id: string; slug: string; read: string | null }>('select w.id, w.slug, m.read from run_marks m join workspaces w on w.id = m.area_id where m.org_id = $1 and m.run = $2 order by m.at, w.slug', [orgId, run]);
 }
 
-/** Refuses a marked run's write to a workspace that is not restricted. */
-export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'level' | 'slug'>): Promise<void> {
-  if (ws.level === RESTRICTED || !marks(p)) return;
-  const areas = await marked(db, p);
+/** Refuses a marked run's write anywhere but the areas it touched and its person's own area (VAN-2025). */
+export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'slug'> & AreaShape): Promise<void> {
+  if (!marks(p)) return;
+  const areas = await marked(db, p.orgId, runOf(p));
   const first = areas[0];
   if (!first) return;
+  if (areas.some((a) => a.id === ws.id) || (personalArea(ws) && ws.owner_user_id === p.userId)) return;
   const read = areas.map((a) => (a.read ? `${a.slug} (by ${a.read})` : a.slug)).join(', ');
-  throw forbidden(`this run read ${read}, a restricted area, so it writes only there: write it in ${first.slug}, or move a thing there (a move into a restricted space is still allowed). Nothing waits on the app: your person, or the area's steward, clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
+  throw forbidden(`this run touched ${read}, a restricted area, so it writes only there and in your person's own restricted area: write it in ${first.slug}, or move a thing there. Nothing waits on the app: your person, or the area's steward, clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
 }
 
 /** Clears a run's mark from one area: its person, or a space's area's steward, in their own session, saying why. */

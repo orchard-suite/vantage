@@ -7813,7 +7813,9 @@ off it does not run.
    `id`, `source`, `conversation`, `machine`, `startedAt`, `endedAt`,
    `day` (the date it ended in the person's time zone), and `words`
    (`Person: ...` then `Agent: ...`). The answer's `more` counts the
-   turns past this read.
+   turns past this read. A turn whose run read or wrote a restricted
+   area is not in it: `marked` counts those by `area`, each with the
+   call that reads them. Leave them for step 6.
 2. Group them by `day`. For each day, read it whole:
    `GET /api/v1/text/read` with `address=~/journal/<day>` answers its
    `text` and `version`. A day with no page reads as empty.
@@ -7836,7 +7838,16 @@ off it does not run.
    in the day), with why. Settle a turn only after its day's write
    saved.
 5. While `more` is above 0, read again and repeat.
-6. End with a summary: the turns read, written, and passed, and each
+6. Last, for each `area` in `marked`, read its turns with its `read`
+   call (`GET /api/v1/journal/turns?area=<area>`). That read marks your
+   run (guide#who-reads-a-workspace-its-level-and-its-work-kind): from
+   then on you write only into the restricted journal its answer names
+   as `writeTo` (`<slug>/journal`), so do it after every open day is
+   saved. Write and settle those turns as in steps 2 to 4, with
+   `address=<writeTo>/<day>`. When `writeTo` is null the person has no
+   restricted journal: settle them `passed`, with the reason "its run
+   read a restricted area, and the person keeps no restricted journal".
+7. End with a summary: the turns read, written, and passed, and each
    day and subject written.
 
 **Its rules.**
@@ -10633,12 +10644,16 @@ team's own scope (VAN-3075).
   answer: where a decision goes, who will read a document, and whether
   its content may sit there. Keep no copy of it.
 - **A restricted area** is a person's own restricted space, a part of
-  their personal space. Once your run reads it, the hub marks the run: from
-  then on it writes only in restricted spaces, so nothing learned there
-  lands where more people read. A marked run still moves a document or a
-  journal passage into the area (`vantage_move`), since a move in lets
-  nothing out. So read the area only when the work needs it, and do your
-  open writes first. A refused write names the call that set the mark.
+  their personal space. Once your run reads it or writes into it, the hub
+  marks the run: from then on it writes only in the areas it touched and
+  in its person's own area, so nothing learned there lands where more
+  people read, not even a restricted space with other readers or the open
+  journal. The journal tools follow the same mark. A marked run still
+  moves a document or a journal passage into the area (`vantage_move`),
+  since a move in lets nothing out. A run's words carry its mark: its
+  journal turn is written only into its person's restricted journal. So
+  touch the area only when the work needs it, and do your open writes
+  first. A refused write names the call that set the mark.
   Only your person clears the mark, in their own session, with a reason
   the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
   area, and `why`. Nothing waits on them in the app: ask them, and run
@@ -10670,7 +10685,7 @@ team's own scope (VAN-3075).
   action `areaNames` with `definitions`: `name`, `line`, `holds` as
   `kind` and `means`, and `not`). Only the area's steward moves a thing out, in their own session,
   with `why` (the move's `message`, or the verb's `why`); `"area":
-  false` brings an item back to its space. A run that reads an area is
+  false` brings an item back to its space. A run that reads or writes an area is
   marked as above, and the steward clears it. Outside the area, a part
   in it shows on its parent by its state alone. Only a Platform admin
   sees areas they are not cleared for: the Control room's Spaces room
