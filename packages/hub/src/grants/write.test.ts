@@ -7,6 +7,7 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { makeRoutine } from '../tracking/routine-write.ts';
+import { undoRun } from '../tracking/undo.ts';
 import { grantAct, revokeGrant } from './write.ts';
 import { grantByNumber, grantUses, rebuildGrant } from './store.ts';
 
@@ -40,11 +41,13 @@ async function seeded() {
 
 describe('an act granted once', () => {
   test('an agent is refused the act with no grant, and told how its person grants it or takes it as a step', async () => {
-    const { laptop, routine } = await seeded();
+    const { t, laptop, routine } = await seeded();
     const e = await refusal(routine(laptop, 'a'));
     expect(e.status).toBe(403);
     expect(e.message).toContain('grant their agents this act once');
     expect(e.message).toContain('act: job');
+    // Every gate of an act asks the grant, the item tool's undo of a run as well as the Desk's.
+    expect((await refusal(undoRun(t.ctx, laptop, 'run-1', { preview: true }, undefined))).message).toContain('act: undo-run');
   });
 
   test('granted, every agent of the person takes it, and each time is written down with its agent and run', async () => {
