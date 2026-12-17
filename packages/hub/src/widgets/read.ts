@@ -33,6 +33,7 @@ import { ORRERY_ROWS, pinnedItem, pinnedProgram } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
 import { SPACE_READS } from './space.ts';
 import { readPanel } from './panel/read.ts';
+import { overTime } from './panel/shape.ts';
 import type { PanelFilters } from './panel/filters.ts';
 import type { PanelSpec } from './panel/spec.ts';
 import type { Width } from './panel/names.ts';
@@ -241,7 +242,8 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   program: (env, _size, ref) => pinnedProgram(env.ctx, env.p, ref),
   // A pinned saved query is a panel of the query, as a table (VAN-5072): one saved query has one way to show.
   // Its small size is the headline: the first row's numbers, each with its light (VAN-5064 point 2).
-  orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: size === 's' ? { show: 'headline' } : { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters),
+  // At its largest, a dated answer draws its line over time, with its budget where Orrery holds one.
+  orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: size === 's' ? { show: 'headline' } : { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters, size === 'l' ? overTime : undefined),
   action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
   actions: (env, size) => pinnedActions(env.ctx, env.p, size),
   ...SPACE_READS,

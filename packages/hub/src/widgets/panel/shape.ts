@@ -8,7 +8,7 @@
  */
 import { compact, isChartKind, type ChartData, type ChartSeries } from '@vantage/render/chart';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
-import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
+import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Bound, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
 
@@ -82,6 +82,16 @@ function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefi
 /** Whether column `xi` holds a time in every row, so the range cuts the rows along it. */
 const alongTime = (f: Frame, xi: number): boolean => xi >= 0 && f.rows.length > 0 && f.rows.every((r) => typeof r.values[xi] === 'string' && ISO.test(String(r.values[xi])));
 
+/** The line an answer draws over time, where one of its columns is dated: its numbers held to a budget, else its first numbers. */
+export function overTime(f: Frame): PanelView | undefined {
+  const xi = f.columns.findIndex((_, i) => alongTime(f, i));
+  if (xi < 0) return undefined;
+  const numbers = f.columns.filter((c, i) => i !== xi && numeric(c));
+  const held = numbers.filter((c) => c.budget?.max !== undefined);
+  const ys = (held.length ? held : numbers).slice(0, 4).map((c) => c.id);
+  return ys.length ? { show: 'line', x: f.columns[xi]!.id, y: ys.length === 1 ? ys[0]! : ys } : undefined;
+}
+
 function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: ChartData; readonly along: boolean } {
   const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
   const firstNumber = f.columns.findIndex(numeric);
@@ -100,6 +110,10 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: o.zone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
   const bucket = new Map<string, Map<string, number[]>>();
+  // Each y's budget at each stop, where Orrery holds it to one and nothing splits it: the bound read as the number is.
+  const held = si < 0 ? yIdx.flatMap((i) => (f.columns[i]?.budget?.max !== undefined ? [{ name: f.columns[i]!.title, bound: f.columns[i]!.budget!.max! }] : [])) : [];
+  const bounds = new Map<string, Map<string, number[]>>();
+  const boundAt = (b: Bound, r: Frame['rows'][number]): number | null => (typeof b === 'number' ? b : numberOf(r.values[index(f, b.column)]));
   const seriesTotal = new Map<string, number>();
   for (const r of rows) {
     const x = timeX ? stopOf(String(r.values[xi])) : cellText(r.values[xi], f.columns[xi]?.money) || 'None';
@@ -110,6 +124,12 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
       const at = bucket.get(x) ?? bucket.set(x, new Map()).get(x)!;
       (at.get(name) ?? at.set(name, []).get(name)!).push(n);
       seriesTotal.set(name, (seriesTotal.get(name) ?? 0) + n);
+    }
+    for (const h of held) {
+      const b = boundAt(h.bound, r);
+      if (b === null) continue;
+      const at = bounds.get(x) ?? bounds.set(x, new Map()).get(x)!;
+      (at.get(h.name) ?? at.set(h.name, []).get(h.name)!).push(b);
     }
   }
   const names = [...seriesTotal.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
@@ -128,6 +148,8 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
     const ns = typeof name === 'string' ? [name] : name;
     return add(xsAt.flatMap((xx) => ns.flatMap((nn) => bucket.get(xx)?.get(nn) ?? [])), total);
   };
+  // A bound the same for every row is that one amount; one each row holds adds up as its number does.
+  const limits: ChartSeries[] = held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) }));
   const series: ChartSeries[] = [...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])];
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
@@ -139,9 +161,10 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const money = total === 'count' ? undefined : f.columns[yIdx[0] ?? -1]?.money;
   if (money) {
     const { scale, symbol } = moneyOf(money);
-    return { chart: { labels, series: series.map((s) => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) })), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+    const scaled = (s: ChartSeries): ChartSeries => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) });
+    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
-  return { chart: { labels, series, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+  return { chart: { labels, series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }
 
 /** The rows whose time, in column `xi`, falls inside the range. */

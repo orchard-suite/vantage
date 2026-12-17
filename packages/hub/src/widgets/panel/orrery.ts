@@ -25,10 +25,12 @@ export const PANEL_ROWS = 500;
 /** How many resources a trend charts when its choice is left at All. */
 const ALL_PICKS = 8;
 
+const BoundSchema = z.union([z.number(), z.object({ column: z.string() })]);
+const BudgetSchema = z.object({ max: BoundSchema.optional(), min: BoundSchema.optional() });
 const MoneySchema = z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() });
 const AnswerSchema = z
   .object({
-    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined), light: z.object({ of: z.string().optional() }).loose().optional().catch(undefined) }).loose()),
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined), light: z.object({ of: z.string().optional() }).loose().optional().catch(undefined), budget: BudgetSchema.optional().catch(undefined) }).loose()),
     rows: z.array(z.object({ blueprint: z.string().optional(), key: z.string(), values: z.array(z.unknown()) }).loose()),
     kept: z.number(),
     groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number(), totals: z.record(z.string(), z.unknown()).optional() }).loose()).optional(),
@@ -65,7 +67,7 @@ export const entityPage = (r: Reader, blueprint: string, key: string): string | 
 /** A shaped answer as a frame; a grouped answer is a row for each group, its count, and its totals, as Orrery's own page shows it. */
 export function answerFrame(r: Reader, a: Answer): Frame {
   // A light says so, and which number it judges (ORC-1015), so the page draws it beside that number.
-  const col = (c: Answer['columns'][number]): FrameColumn => ({ id: c.id, title: c.title, ...(c.light ? { kind: 'light', ...(c.light.of ? { lights: c.light.of } : {}) } : c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}) });
+  const col = (c: Answer['columns'][number]): FrameColumn => ({ id: c.id, title: c.title, ...(c.light ? { kind: 'light', ...(c.light.of ? { lights: c.light.of } : {}) } : c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}), ...(c.budget ? { budget: c.budget } : {}) });
   if (a.groups?.length) {
     const groups = a.groups;
     const by = a.columns.find((c) => c.id === groups[0]!.column);

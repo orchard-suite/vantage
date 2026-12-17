@@ -6,7 +6,7 @@
 import type { ChartData, ChartKind } from './data.ts';
 import { niceTop, shownLabels, ticks, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
-import { INK2, LINE, MUTED, seriesPaint, type Column, type Scene, type Shape, type Tip } from './scene.ts';
+import { INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Scene, type Shape, type Tip } from './scene.ts';
 
 const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH } = RULES.panelChart;
 
@@ -15,7 +15,19 @@ const say = (d: ChartData, v: number | null | undefined): string => (v === null 
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
-  return { title: d.labels[i] ?? '', rows: d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k), value: say(d, s.values[i]) })) };
+  return { title: d.labels[i] ?? '', rows: [...d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k), value: say(d, s.values[i]) })), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: LIMIT, value: say(d, s.values[i]) }))] };
+}
+
+/** The highest a limit reaches at stop `i`, so the axis holds it. */
+const limitAt = (d: ChartData, i: number): number => Math.max(0, ...(d.limits ?? []).map((s) => num(s.values[i])));
+
+/** Each limit as a dashed line through its stops (`x`), a step where it changes. */
+function limitShapes(d: ChartData, x: (i: number) => number, y: (v: number) => number, half = 0): Shape[] {
+  return (d.limits ?? []).flatMap((s): Shape[] => {
+    const pts = s.values.flatMap((v, i) => (v === null || !Number.isFinite(v) ? [] : [[x(i) - half, y(v)] as const, [x(i) + half, y(v)] as const]));
+    if (!pts.length) return [];
+    return [{ kind: 'path', d: pts.map(([px, py], j) => `${j ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(''), stroke: LIMIT, width: 1.4, dash: true }];
+  });
 }
 
 /** The y axis: its gridlines and numbers, and how wide its numbers are. */
@@ -36,7 +48,7 @@ function yAxis(d: ChartData, top: number, w: number, plotTop: number, plotBottom
 function along(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
   const n = d.labels.length;
   const stacked = kind === 'stacked-area';
-  const tops = d.labels.map((_, i) => (stacked ? d.series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0) : Math.max(0, ...d.series.map((s) => num(s.values[i])))));
+  const tops = d.labels.map((_, i) => Math.max(limitAt(d, i), stacked ? d.series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0) : Math.max(0, ...d.series.map((s) => num(s.values[i])))));
   const top = niceTop(Math.max(...tops, 0) * 1.05);
   const plotTop = PAD.top;
   const plotBottom = h - PAD.bottom;
@@ -59,7 +71,7 @@ function along(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
     marks.push({ kind: 'path', d: line, stroke: paint, width: 1.8 });
     if (stacked) base = vals.map((v) => num(v));
   });
-  shapes.push(...marks, ...xLabels(d, x, w - axis.left, h));
+  shapes.push(...marks, ...limitShapes(d, x, y), ...xLabels(d, x, w - axis.left, h));
   const columns: Column[] = d.labels.map((_, i) => ({ x: x(i), tip: tipAt(d, i) }));
   return { width: w, height: h, shapes, legend: legendOf(d), plot: { top: plotTop, bottom: plotBottom }, columns };
 }
@@ -68,7 +80,7 @@ function along(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
 function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
   const n = d.labels.length;
   const stacked = kind === 'stacked-bars';
-  const tops = d.labels.map((_, i) => (stacked ? d.series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0) : Math.max(0, ...d.series.map((s) => num(s.values[i])))));
+  const tops = d.labels.map((_, i) => Math.max(limitAt(d, i), stacked ? d.series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0) : Math.max(0, ...d.series.map((s) => num(s.values[i])))));
   const top = niceTop(Math.max(...tops, 0) * 1.05);
   const plotTop = PAD.top;
   const plotBottom = h - PAD.bottom;
@@ -92,7 +104,7 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
     });
   });
   const mid = (i: number): number => axis.left + slot * i + slot / 2;
-  shapes.push(...xLabels(d, mid, w - axis.left, h, true));
+  shapes.push(...limitShapes(d, mid, (v) => plotBottom - y(v), slot / 2), ...xLabels(d, mid, w - axis.left, h, true));
   return { width: w, height: h, shapes, legend: legendOf(d), plot: { top: plotTop, bottom: plotBottom }, columns };
 }
 
@@ -125,7 +137,7 @@ function sideways(d: ChartData, w: number): Scene {
   return { width: w, height: d.labels.length * row, shapes, legend: [] };
 }
 
-const legendOf = (d: ChartData) => (d.series.length > 1 ? d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k) })) : []);
+const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: LIMIT }))];
 
 /** A chart along an x axis, at `w` by `h`; sideways bars take a row each and set their own height. */
 export function cartesian(kind: ChartKind, d: ChartData, w: number, h: number): Scene {

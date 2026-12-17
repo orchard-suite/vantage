@@ -17,6 +17,8 @@ export interface ChartData {
   /** The stops along x: days, months, or names. */
   readonly labels: readonly string[];
   readonly series: readonly ChartSeries[];
+  /** What a number is held to, such as its budget: each a dashed line along x, never a series of its own. */
+  readonly limits?: readonly ChartSeries[];
   /** Said after each number, such as `%` or ` ms`. */
   readonly unit?: string;
   /** Said before each number, such as `$`. */

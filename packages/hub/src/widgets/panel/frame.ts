@@ -24,6 +24,15 @@ export interface FrameColumn {
   readonly money?: Money | undefined;
   /** On a light: the id of the number column whose budget it judges, as Orrery names it (ORC-1015); absent when the frame leaves that number out. */
   readonly lights?: string | undefined;
+  /** On a number held to a budget: each bound, one amount for every row or the column that holds each row's own, as Orrery names it (ORC-1015). */
+  readonly budget?: Budget | undefined;
+}
+
+/** A bound of a number's budget: one amount, or the column that holds each row's own. */
+export type Bound = number | { readonly column: string };
+export interface Budget {
+  readonly max?: Bound | undefined;
+  readonly min?: Bound | undefined;
 }
 
 export interface FrameRow {

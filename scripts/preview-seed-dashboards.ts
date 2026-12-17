@@ -15,6 +15,7 @@ const QUERIES = [
   { id: 'q-quiet', title: 'Repositories with no commit in ninety days' },
   { id: 'q-owners', title: 'Services by owning team' },
   { id: 'q-cost', title: 'Program cost against budget' },
+  { id: 'q-spend', title: 'Cloud spend by day' },
 ];
 
 const USD = { kind: 'currency', currency: 'USD', minor: true };
@@ -34,6 +35,21 @@ const COST = {
     ['Payments', 2_960_000, 'off_track', 27_400_000, 'off_track', 21_800_000],
   ],
 };
+
+/** Ninety days of cloud spend, each day held to its own budget, which Orrery names (ORC-1015). */
+const SPEND = (() => {
+  const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+  const days = Array.from({ length: 90 }, (_, i) => 89 - i);
+  return {
+    columns: [
+      { id: 'day', title: 'Day', kind: 'datetime' },
+      { id: 'spend', title: 'Spend', kind: 'number', format: USD, budget: { max: { column: 'budget' } } },
+      { id: 'budget', title: 'Budget', kind: 'number', format: USD },
+    ],
+    // Spend climbs through the quarter and passes its budget in the last two weeks; the budget steps up each month.
+    rows: days.map((ago, i) => [new Date(today - ago * 86_400_000).toISOString(), Math.round((1_500 + i * 9 + 140 * Math.sin(i / 2.3)) * 100), (ago >= 60 ? 1_600 : ago >= 30 ? 1_900 : 2_100) * 100]),
+  };
+})();
 
 const ALERTS = {
   columns: [
@@ -81,7 +97,7 @@ const OWNERS = {
   ],
 };
 
-const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS, 'q-cost': COST };
+const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS, 'q-cost': COST, 'q-spend': SPEND };
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -145,6 +161,7 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
     widgets: [
       { kind: 'orrery', size: 's', ref: 'q-cost' },
       { kind: 'orrery', size: 'm', ref: 'q-cost' },
+      { kind: 'orrery', size: 'l', ref: 'q-spend' },
       { kind: 'item', size: 'm', ref: launch.key },
       { kind: 'program', size: 'm', ref: 'beacon' },
       { kind: 'orrery', size: 'l', ref: 'q-alerts' },

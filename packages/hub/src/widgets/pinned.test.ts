@@ -90,6 +90,26 @@ describe('the widgets that point at one thing', () => {
     await t.ctx.db.close();
   });
 
+  test("a pinned saved query's large size draws a dated answer as a line with the budget Orrery holds each row to, and an undated one as rows", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const usd = { kind: 'currency', currency: 'USD', minor: true };
+    const { t, ada } = await seeded({
+      json: {
+        columns: [{ id: 'day', title: 'Day', kind: 'datetime' }, { id: 'spend', title: 'Spend', kind: 'number', format: usd, budget: { max: { column: 'budget' } } }, { id: 'budget', title: 'Budget', kind: 'number', format: usd }],
+        rows: [{ key: 'a', values: [day(3), 150_000, 155_000] }, { key: 'b', values: [day(2), 160_000, 155_000] }, { key: 'c', values: [day(1), 170_000, 175_000] }],
+        kept: 3,
+      },
+    });
+    const got = await READS.orrery(envOf(t, ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
+    expect('chart' in got && got.show).toBe('line');
+    expect('chart' in got && [got.chart?.series.map((s) => [s.name, s.values]), got.chart?.limits?.map((s) => [s.name, s.values])]).toEqual([[['Spend', [1500, 1600, 1700]]], [['Budget', [1550, 1550, 1750]]]]);
+    await t.ctx.db.close();
+    const plain = await seeded({ json: { columns: [{ id: 'title', title: 'Service' }, { id: 'open', title: 'Open', kind: 'number' }], rows: ROWS.map((r) => ({ key: r.key, values: [r.values[0], 3] })), kept: 9 } });
+    const rows = await READS.orrery(envOf(plain.t, plain.ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
+    expect('frame' in rows && [rows.show, rows.frame?.rows.length]).toEqual(['table', 9]);
+    await plain.t.ctx.db.close();
+  });
+
   test('a panel of a trend field draws one series for each resource picked, read as the reader; a pick they may not open is left out', async () => {
     const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
     const trend = (a: number, b: number) => ({ points: [{ at: day(2), value: a }, { at: day(1), value: b }], unit: '%' });
