@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.46.2](https://github.com/orchard-suite/vantage/compare/v7.46.1...v7.46.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a held run's item title reads plainly ([b85a0cd](https://github.com/orchard-suite/vantage/commit/b85a0cde256d983572dc6bbaf5d0d0158f7a677f))
+
 ## [7.46.1](https://github.com/orchard-suite/vantage/compare/v7.46.0...v7.46.1) (2026-12-17)
 
 ### Bug Fixes
