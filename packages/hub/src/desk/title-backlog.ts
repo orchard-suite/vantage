@@ -46,12 +46,12 @@ const FREE = `s.disabled_at is null and not exists (select 1 from workspace_mirr
   and not exists (select 1 from title_reads r where r.target_id = t.id and r.title = t.title and r.pass)`;
 
 /** The titles still to read, oldest first, leaving out those this copy gave up on. */
-async function waiting(ctx: AppContext, orgId: string, skip: readonly string[], limit: number): Promise<Waiting[]> {
+async function waiting(ctx: AppContext, orgId: string, skip: readonly string[], limit: number, open = false): Promise<Waiting[]> {
   const items = await ctx.db.query<Waiting>(
     `select 'item' as what, t.id, t.key as ref, t.title, k.name || ', in the program ' || s.name as "where", left(coalesce(b.text, ''), ${OPENING_MAX}) as opening
        from items t join workspaces s on s.id = t.workspace_id join item_kinds k on k.id = t.kind_id left join item_bodies b on b.id = t.body_id
        join lateral (select e.actor_kind from item_events e where e.item_id = t.id and (e.type = 'created' or (e.type = 'changed' and e.data ? 'title')) order by e.position desc limit 1) w on true
-      where t.org_id = $1 and w.actor_kind in ('agent', 'system') and ${FREE} and not (t.id = any($2)) order by t.created_at limit $3`,
+      where t.org_id = $1 and w.actor_kind in ('agent', 'system') and ${open ? "t.class in ('not-started', 'in-progress') and " : ''}${FREE} and not (t.id = any($2)) order by t.created_at limit $3`,
     [orgId, skip, limit],
   );
   if (items.length >= limit) return items;
@@ -66,9 +66,9 @@ async function waiting(ctx: AppContext, orgId: string, skip: readonly string[], 
 }
 
 /** How far the backlog is: titles reworded so far, and titles still to read. */
-export async function backlogCounts(ctx: AppContext, orgId: string): Promise<{ readonly reworded: number; readonly left: number }> {
+export async function backlogCounts(ctx: AppContext, orgId: string, open = false): Promise<{ readonly reworded: number; readonly left: number }> {
   const [r] = await ctx.dbRead.query<{ n: number }>('select count(*)::int as n from title_reads where org_id = $1 and why = $2', [orgId, MENDED_WHY]);
-  const left = (await waiting(ctx, orgId, [], 100_000)).length;
+  const left = (await waiting(ctx, orgId, [], 100_000, open)).length;
   return { reworded: r?.n ?? 0, left };
 }
 
@@ -117,7 +117,7 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
   const judge = s.model!;
   const writer = ctx.ai ? ctx.ai.defaultModel : readModel(ctx.config.AI_MODEL);
   const given = [...memory].filter(([, m]) => m.tries >= TRIES).map(([id]) => id);
-  const batch = await waiting(ctx, p.orgId, given, BATCH);
+  const batch = await waiting(ctx, p.orgId, given, BATCH, s.reach === 'open');
   if (!batch.length) {
     await writeTitleJudgeState(ctx, p.orgId, { ...s, backlog: false });
     ctx.log.info('title.backlog.done', { org: p.orgId, left: given.length });

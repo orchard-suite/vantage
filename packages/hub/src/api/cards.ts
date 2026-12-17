@@ -66,9 +66,9 @@ export function cardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const p = principal(c);
     requirePlatform(p);
     const setting = await titleJudgeSetting(ctx, p.orgId);
-    return c.json({ setting, bar: setting.model ? barOf(setting, setting.model) : null, reachable: Boolean(jsonAsk(ctx)), ...(await backlogCounts(ctx, p.orgId)) });
+    return c.json({ setting, bar: setting.model ? barOf(setting, setting.model) : null, reachable: Boolean(jsonAsk(ctx)), ...(await backlogCounts(ctx, p.orgId, setting.reach === 'open')) });
   });
-  reg.add({ method: 'put', path: '/admin/title-judge', summary: "Set the title judge (VAN-0023): model names the one model that reads every title an agent writes, and bars a pass bar for a model over the measured ones. backlog: true rewords every title the hub holds, outside a mirror's spaces, as the admin who turned it on, and turns itself off when nothing is left. Audited", tag: 'admin', auth: 'admin', body: { model: 'claude-haiku-5-5', bars: '{"claude-haiku": 4}', backlog: 'true to reword every title' } });
+  reg.add({ method: 'put', path: '/admin/title-judge', summary: "Set the title judge (VAN-0023): model names the one model that reads every title an agent writes, and bars a pass bar for a model over the measured ones. backlog: true rewords every title the hub holds, outside a mirror's spaces, as the admin who turned it on, and turns itself off when nothing is left. Audited", tag: 'admin', auth: 'admin', body: { model: 'claude-haiku-5-5', bars: '{"claude-haiku": 4}', backlog: 'true to reword every title', reach: 'open: open items alone; all: closed ones too' } });
   app.put('/admin/title-judge', async (c) => {
     const p = principal(c);
     requirePlatform(p);
