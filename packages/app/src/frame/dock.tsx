@@ -152,10 +152,14 @@ function usePageActs(conversation: Conversation | undefined, page: { readonly cu
   }, [conversation, page]);
 }
 
-/** The words handed over from the page go into the shown conversation's draft, after what is there. */
-function useHandOver(from: DockStore, draftKey: string, open: boolean): void {
+/**
+ * The words handed over from the page go into the shown conversation's
+ * draft, after what is there. They wait while the dock cannot yet tell which
+ * conversation it shows, so they never land in another one's draft.
+ */
+function useHandOver(from: DockStore, draftKey: string | undefined, open: boolean): void {
   useEffect(() => {
-    if (!open) return;
+    if (!open || draftKey === undefined) return;
     const take = (): void => {
       const words = from.takeHanded();
       if (!words.length) return;
@@ -184,7 +188,7 @@ function useSummary(id: string | null, listed: readonly ConversationSummary[]): 
 
 export function SproutDock({ configured, page, from = dock, inPane = false }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean }) {
   const state = useDock(from);
-  const { conversations } = useConversationList();
+  const { conversations, loading } = useConversationList();
   const forToday = state.conversation === null;
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
   // Today's until the person picks another; a new one-off is none.
@@ -200,7 +204,8 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
   pageNow.current = page;
   const readPage = useCallback((): PageRef | undefined => (pageNow.current ? pageRefOf(pageNow.current.href, pageNow.current.title, pageNow.current.decl, takeSelection()) : undefined), []);
   usePageActs(conversation, pageNow);
-  useHandOver(from, shown ?? '', state.open);
+  // Today's conversation is unknown until the list is read.
+  useHandOver(from, forToday && loading ? undefined : (shown ?? ''), state.open);
   useEffect(() => (state.open ? watchSelection() : undefined), [state.open]);
   useEffect(() => leavePage, [page?.href]);
 
