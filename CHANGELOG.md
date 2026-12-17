@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.74.0](https://github.com/orchard-suite/vantage/compare/v7.73.0...v7.74.0) (2026-12-17)
+
+### Features
+
+* **vantage:** admin sets a personal job's budget ([64dd11a](https://github.com/orchard-suite/vantage/commit/64dd11a1082b97f4449f0ed99203ce634165be5a))
+
 ## [7.73.0](https://github.com/orchard-suite/vantage/compare/v7.72.0...v7.73.0) (2026-12-17)
 
 ### Features
