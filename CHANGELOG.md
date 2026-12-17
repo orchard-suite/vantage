@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.39.2](https://github.com/orchard-suite/vantage/compare/v7.39.1...v7.39.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** money along a date reads in dollars ([f18cf47](https://github.com/orchard-suite/vantage/commit/f18cf47c540b57fc1ac10f554b639ec66bd2d00d))
+
 ## [7.39.1](https://github.com/orchard-suite/vantage/compare/v7.39.0...v7.39.1) (2026-12-17)
 
 ### Bug Fixes
