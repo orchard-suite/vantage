@@ -18,7 +18,7 @@
  * draws the card one of them opens.
  */
 import type { CSSProperties, ReactNode } from 'react';
-import { runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/core';
+import { runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/run-lane';
 import { RunLane } from '../kit/run-lane.tsx';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { Icon } from '../kit/icon.tsx';

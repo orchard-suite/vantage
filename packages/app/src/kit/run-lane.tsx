@@ -4,7 +4,7 @@
  * Runs widget draw a run with the same code.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { laneScale, runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/core';
+import { laneScale, runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/run-lane';
 import { drawRunLane } from '../../../viewer/src/run-lane.ts';
 
 export function RunLane({ lane, width, bind, cls }: { readonly lane: RunLaneLayout; readonly width: number; readonly bind?: (el: HTMLElement, mark: LaneMark) => void; readonly cls?: string }) {
