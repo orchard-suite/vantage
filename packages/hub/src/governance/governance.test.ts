@@ -6,6 +6,7 @@ import type { Principal } from '../auth/principal.ts';
 import { changeLayer } from '../decisions/policy-text.ts';
 import { governance } from './model.ts';
 import { access, reachOf } from './access.ts';
+import { ASK_YAML } from '../decisions/test-kit.ts';
 
 const TREE = `source: hub
 scopes:
@@ -78,7 +79,7 @@ describe('governance', () => {
 
   test('a proposal that waits too long is a finding', async () => {
     await t.ctx.db.query("update users set disabled_at = null where id = $1", [cara.principal.userId]);
-    const said = await admin.call('vantage_write', { writes: [{ address: 'GAME', text: '---\ntitle: Pipes join where the stroke joins\nstatus: proposed\ncategory: 5\ndecided: 2026-11-30\n---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n' }] });
+    const said = await admin.call('vantage_write', { writes: [{ address: 'GAME', text: `---\ntitle: Pipes join where the stroke joins\nstatus: proposed\n${ASK_YAML}category: 5\ndecided: 2026-11-30\n---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n` }] });
     const ref = /([A-Z]+-\d{4})/.exec(said)![1]!;
     await t.ctx.db.query("update decision_revisions set created_at = now() - interval '40 days'");
     const g = await governance(t.ctx.db, ada.principal.orgId);

@@ -6,7 +6,11 @@
  * ahead in the line that is skipped now (blocked, held, or asked) does not
  * stand before it. Every wait is followed into the line that holds it. Steps
  * only a person takes, and waits outside the hub, are named apart and take
- * no time. path.ts reads the facts and calls it.
+ * no time, and only for work the item cannot finish without: its own parts,
+ * what they wait on, and the started items that fill a line it must run in.
+ * An item that is only ahead in a line delays it and blocks nothing, so its
+ * question or its gate is not the reader's step. path.ts reads the facts
+ * and calls it.
  */
 import type { ScheduleTime } from '@vantage/layout';
 
@@ -66,6 +70,8 @@ export interface PathStep {
   readonly why: StepWhy;
   /** For a wait: the step that waits on it. */
   readonly by?: string;
+  /** The item cannot finish without it: the item, a part, what they wait on, or a started item that holds the only slots of a line they run in. */
+  readonly need: boolean;
   /** Minutes of agent time from now until it ends, likely and late. */
   readonly likely: number;
   readonly late: number;
@@ -109,8 +115,34 @@ export interface Path {
   /** The steps that set its finish, first to last. */
   readonly chain: readonly string[];
   readonly fast: readonly FastAct[];
-  /** Steps with no size, drawn at a default time. */
+  /** Steps it needs with no size, drawn at a default time. */
   readonly unsized: readonly string[];
+}
+
+/** Started items fill a line when they take every slot of its limit, so nothing else in it starts until one ends. */
+const full = (l: PathLine, items: ReadonlyMap<string, PathItem>): boolean => l.limit > 0 && l.leaves.filter((id) => items.get(id)?.started).length >= l.limit;
+
+/**
+ * What the target cannot finish without: its open leaves, everything they
+ * wait on, and the started items of a full line one of those runs in, with
+ * what those wait on. An item only ahead in a line is not here.
+ */
+export function neededOf(target: string, items: ReadonlyMap<string, PathItem>, lineOf: ReadonlyMap<string, PathLine>): Set<string> {
+  const need = new Set<string>();
+  const seen = new Set<string>();
+  const walk = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const it = items.get(id);
+    if (!it || !it.open) return;
+    if (it.leaves.length) return it.leaves.forEach(walk);
+    need.add(id);
+    for (const w of it.waits) if (w.kind === 'item') walk(w.id);
+    const line = lineOf.get(id);
+    if (line && full(line, items)) for (const other of line.leaves) if (other !== id && items.get(other)?.started) walk(other);
+  };
+  walk(target);
+  return need;
 }
 
 /** Why the lineup passes over an item now, or nothing when it would take it in its turn (next.ts). */
@@ -130,6 +162,7 @@ export function pathOf(input: PathInput): Path {
   if (!target || !target.open) return none;
   const lineOf = new Map<string, PathLine>();
   for (const l of input.lines) for (const id of l.leaves) lineOf.set(id, l);
+  const need = neededOf(input.target, items, lineOf);
 
   const why = new Map<string, StepWhy>();
   const by = new Map<string, string>();
@@ -155,13 +188,16 @@ export function pathOf(input: PathInput): Path {
     followed.add(id);
     const it = items.get(id);
     if (!it) return;
+    for (const w of it.waits) if (w.kind === 'item') resolve(w.id, 'wait', id);
+    // What only delays the item is no step of the reader's.
+    if (!need.has(id)) return;
     if (it.asked) say({ kind: 'question', id }, `q:${id}`);
     if (it.holder && !it.started) say({ kind: 'held', id, by: it.holder }, `h:${id}`);
     if (it.day) say({ kind: 'day', id, day: it.day }, `d:${id}`);
     if (it.gate) say({ kind: 'gate', id }, `g:${id}`);
     for (const w of it.waits) {
-      if (w.kind === 'item') resolve(w.id, 'wait', id);
-      else if (w.kind === 'record') say({ kind: 'record', name: w.name, for: id }, `r:${w.name}:${id}`);
+      if (w.kind === 'item') continue;
+      if (w.kind === 'record') say({ kind: 'record', name: w.name, for: id }, `r:${w.name}:${id}`);
       else outside.push({ name: w.name, for: id });
     }
   };
@@ -211,7 +247,7 @@ export function pathOf(input: PathInput): Path {
     const order = g.line?.leaves ?? [];
     g.ids.sort((a, b) => Number(items.get(b)!.started) - Number(items.get(a)!.started) || order.indexOf(a) - order.indexOf(b));
   }
-  for (const g of byLine.values()) if (g.line && !g.line.running && g.ids.some((id) => !items.get(id)!.started)) say({ kind: 'handout', line: g.line }, `l:${g.line.id}`);
+  for (const g of byLine.values()) if (g.line && !g.line.running && g.ids.some((id) => need.has(id) && !items.get(id)!.started)) say({ kind: 'handout', line: g.line }, `l:${g.line.id}`);
 
   // When each step ends, from now: a lane's slots take its steps in order, and a step waits on what it waits on.
   const ends = new Map<string, { likely: number; late: number; prev?: string }>();
@@ -279,7 +315,7 @@ export function pathOf(input: PathInput): Path {
 
   const lanes: PathLane[] = [...byLine.values()].map((g) => ({
     ...(g.line ? { line: g.line } : {}),
-    steps: g.ids.map((id) => ({ id, why: why.get(id)!, ...(by.has(id) ? { by: by.get(id)! } : {}), likely: ends.get(id)?.likely ?? 0, late: ends.get(id)?.late ?? 0 })),
+    steps: g.ids.map((id) => ({ id, why: why.get(id)!, need: need.has(id), ...(by.has(id) ? { by: by.get(id)! } : {}), likely: ends.get(id)?.likely ?? 0, late: ends.get(id)?.late ?? 0 })),
     // A step the lineup passes over now still runs once its wait ends: it is a step, not passed over.
     skipped: g.line ? [...(skipped.get(g.line.id) ?? new Map<string, string>())].filter(([id]) => !why.has(id)).map(([id, w]) => ({ id, why: w })) : [],
   }));
@@ -307,6 +343,6 @@ export function pathOf(input: PathInput): Path {
     work: all.reduce((n, id) => n + items.get(id)!.time.likely, 0),
     chain,
     fast,
-    unsized: all.filter((id) => !items.get(id)!.size),
+    unsized: all.filter((id) => need.has(id) && !items.get(id)!.size),
   };
 }

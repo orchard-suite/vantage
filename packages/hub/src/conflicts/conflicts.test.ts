@@ -7,6 +7,7 @@ import { paged } from './sweep.ts';
 import { fileRecordConflict } from './records.ts';
 import { conflictsWaitingOn } from './waiting.ts';
 import type { Decision } from '../decisions/types.ts';
+import { ASK } from '../decisions/test-kit.ts';
 
 const BASE = { category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
@@ -195,7 +196,7 @@ describe('conflicts between records', () => {
   test('a blended record, accepted, supersedes every side', async () => {
     const a = await record('Retries are three', 'Every call retries three times.', { changes: 'none' });
     const b = await record('Retries back off', 'Every call backs off and retries five times.', { changes: 'none' });
-    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', changes: 'none' }) });
+    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', changes: 'none' }) });
     expect(blended.status).toBe(201);
     const by = (blended.body['new'] as Decision).ref;
     await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['retries three times', 'retries five times'], { way: 'blend', by, confidence: 'sure' }, 'One record says both.') }] });

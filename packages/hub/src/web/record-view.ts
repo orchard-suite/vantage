@@ -1,11 +1,12 @@
 /**
- * One record's page (VAN-5017, VAN-5044): it opens with what it decides in
- * a sentence, the rule it adds to the standard, and the work it owes with
- * each item's state; beside that, how it connects (the records it leans on
- * and the boxes that use it) and who rules it. The text follows, with its
- * contents beside it. When it waits on the reader, Accept and Decline with
- * a note sit in a bar at the foot of the page. This shapes the page; the
- * app draws it.
+ * One record's page (VAN-5017, VAN-5044, VAN-5067): when it waits on a
+ * person it opens with what it asks them (VAN-0024), the one question card
+ * with its choices and the writer's pick, which the person it waits on
+ * answers in one press; a record with no ask opens with Accept and Decline
+ * there instead. Then what it decides, in full, the rule it adds to the
+ * standard, and the work it owes with each item's state. The text follows,
+ * with how it connects (the records it leans on and the boxes that use
+ * it) and who rules it beside it. This shapes the page; the app draws it.
  */
 import type { KeyLinks } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -14,7 +15,9 @@ import type { RecordItem } from '../decisions/items.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub, type RulingSuggestion } from '../decisions/types.ts';
 import { calendarDay, shortDay } from '../day.ts';
-import { plainText, splitDecision } from '../decisions/lead.ts';
+import { splitDecision } from '../decisions/lead.ts';
+import { askCard } from '../decisions/ask.ts';
+import type { AskCard } from '../tracking/questions.ts';
 import { named } from './marks.ts';
 import { userWho, type Who } from '../auth/address.ts';
 import { bodyHtml, keyedHtml, waitingWords, type RulingAs } from './decisions-page.ts';
@@ -59,7 +62,13 @@ export type DiffLine = { readonly add: string } | { readonly del: string } | { r
 /** The line under the title when the record no longer simply holds, or what it waits for when the reader does not rule it. */
 export type RecordBanner = { readonly superseded: { readonly ref: string; readonly href: string; readonly title: string } } | { readonly text: string; readonly diff?: readonly DiffLine[] };
 
-/** The bar at the foot when the record waits on the reader: what they rule, then Accept and Decline. */
+/** What the record asks, as the one question card; `answers` when the reader is a person it waits on, else the card is read only. */
+export interface RecordAskView {
+  readonly card: AskCard;
+  readonly answers: boolean;
+}
+
+/** The ruling at the top when the record waits on the reader and asks no question: what they rule, then Accept and Decline. */
 export interface RecordRuling {
   readonly bold?: string;
   readonly what: string;
@@ -81,7 +90,9 @@ export interface RecordView {
   readonly rulers?: string;
   readonly banner?: RecordBanner;
   readonly ruling?: RecordRuling;
-  /** What it decides, in a sentence: the decision's lead, or its opening words when it has none. */
+  /** What it asks the person it waits on, while it waits (VAN-0024). */
+  readonly ask?: RecordAskView;
+  /** What it decides: the decision's lead sentence, or the whole decision when it has none. */
   readonly lead: Prose;
   /** What the picture draws: the records it leans on, and the boxes and views that use it. */
   readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
@@ -192,14 +203,11 @@ function changesOf(d: Decision, standard: string, work: readonly RailRow[]): Rec
 
 const prose = (html: string): Prose => ({ html });
 
-/** How many characters of a decision with no lead sentence the page opens with. */
-const OPENING = 200;
-/** A decision's opening words, cut at a word, for one with no lead sentence. */
-function opening(decision: string): string {
-  const text = plainText(decision);
-  if (text.length <= OPENING) return text;
-  const cut = text.slice(0, OPENING);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), OPENING / 2))}...`;
+/** The ask while the record waits as proposed; an admin's answer rules for the person it waits on (VAN-3073). */
+function askOfView(d: Decision, ruling: RulingAs): RecordAskView | undefined {
+  if (!d.ask || d.status !== 'proposed' || d.promotion) return undefined;
+  const card = askCard({ ref: d.ref, ask: d.ask }, d.waitsOn?.suggested ? `${d.waitsOn.suggested.by} picks ${d.waitsOn.suggested.ruling === 'accept' ? 'accepting it' : 'declining it'}: ${d.waitsOn.suggested.note}` : undefined);
+  return { card: ruling === 'admin' ? { ...card, api: `${card.api}?forOwner=true` } : card, answers: !!ruling };
 }
 
 /** One record's page; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. */
@@ -213,7 +221,9 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
     { id: 'rl-by', title: 'Cited by', rows: citedBy(d, cited), ...(cited.hidden ? { extra: `${cited.hidden} more in places you cannot open.` } : {}), none: 'Nothing cites it yet.' },
   ];
-  const r = rulingOf(d, ruling);
+  const ask = askOfView(d, ruling);
+  // The question card is the ruling when the record asks one; a revision or a record with no ask keeps Accept and Decline.
+  const r = ask?.answers ? undefined : rulingOf(d, ruling);
   const b = banner(d, ruling);
   const c = changesOf(d, `/w/${encodeURIComponent(ws.slug)}/standard`, work);
   return {
@@ -227,11 +237,12 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     ...(d.status === 'proposed' && d.waitsOn ? { rulers: `Approvers: ${d.waitsOn.rulers.length ? d.waitsOn.rulers.map(named).join(', ') : 'nobody yet'}, ${d.waitsOn.approvals.length} of ${d.waitsOn.needs}` } : {}),
     ...(b ? { banner: b } : {}),
     ...(r ? { ruling: r } : {}),
-    // The lead heads the page, so the decision's text starts after it: the page says it once.
-    lead: prose(lead ? keyedHtml(lead, links) : keyedHtml(opening(d.decision), links)),
+    ...(ask ? { ask } : {}),
+    // The lead heads the page, so the decision's text starts after it: the page says it once, and never cut short.
+    lead: prose(lead ? keyedHtml(lead, links) : bodyHtml(`${d.id}-d`, d.decision, links)),
     connects: { leans: buildsOn(d), used: governs },
     context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
-    ...(rest.trim() || !lead ? { decision: prose(bodyHtml(`${d.id}-d`, lead ? rest : d.decision, links)) } : {}),
+    ...(lead && rest.trim() ? { decision: prose(bodyHtml(`${d.id}-d`, rest, links)) } : {}),
     ...(d.said.length ? { said: d.said } : {}),
     ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
     ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `Unproven: ${d.unproven}. No record builds on it until then.` } : {}) } } : {}),

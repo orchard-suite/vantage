@@ -156,17 +156,22 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
     `${key} path to done: ${steps} step${steps === 1 ? '' : 's'} in ${path.lanes.length} lane${path.lanes.length === 1 ? '' : 's'}${path.person.length ? `, after ${path.person.length} person step${path.person.length === 1 ? '' : 's'}` : ''}. Done ${minutesText(path.likely)} likely, ${minutesText(path.late)} late, in agent time once the lanes move; all the work ${minutesText(path.work)}.`,
   );
   if (path.unsized.length) out.push(`no size, drawn at a default time: ${path.unsized.map(name).join(', ')}`);
-  if (path.person.length) out.push('person steps first; no lane they hold moves until each is done:', ...path.person.map((s) => `  ${personLine(s, name, lineName)}`));
+  if (path.person.length) out.push('person steps first, each one this item cannot finish without; no lane they hold moves until each is done:', ...path.person.map((s) => `  ${personLine(s, name, lineName)}`));
   out.push('lanes, side by side; each takes its steps in the lineup, as many at once as its limit (guide#the-one-order):');
   for (const [i, l] of path.lanes.slice(0, PATH_LANES).entries()) {
     out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no initiative's line`}`);
-    for (const [j, s] of l.steps.slice(0, LANE_STEPS).entries()) {
+    // A line the item only crosses names the steps it needs; what runs ahead of them there is a count, never a list.
+    const own = l.steps.some((s) => s.why === 'target' || s.why === 'part');
+    const shown = own ? l.steps : l.steps.filter((s) => s.need);
+    const ahead = l.steps.length - shown.length;
+    for (const [j, s] of shown.slice(0, LANE_STEPS).entries()) {
       const it = items.get(s.id)!;
       const tag = s.why === 'target' ? '  <- this item' : s.why === 'part' ? `  part of ${key}` : s.why === 'started' ? '  started' : s.why === 'wait' ? `  ${s.by && items.get(s.by)?.visible ? items.get(s.by)!.key : key} waits on it` : '';
       out.push(`    ${j + 1}. ${name(s.id)}  ${it.state}  ${it.size ?? 'no size'}  ${timeText(it.time)}  ends ${minutesText(s.likely)} to ${minutesText(s.late)}${tag}`);
     }
-    if (l.steps.length > LANE_STEPS) out.push(`    and ${l.steps.length - LANE_STEPS} more in this lane`);
-    for (const x of l.skipped.slice(0, 5)) out.push(`    passed over now: ${name(x.id)}: ${x.why}`);
+    if (shown.length > LANE_STEPS) out.push(`    and ${shown.length - LANE_STEPS} more in this lane`);
+    if (ahead) out.push(`    and ${ahead} other item${ahead === 1 ? '' : 's'} of this line run${ahead === 1 ? 's' : ''} first; ${ahead === 1 ? 'it delays' : 'they delay'} the step${shown.length === 1 ? '' : 's'} above and block${ahead === 1 ? 's' : ''} nothing`);
+    if (own) for (const x of l.skipped.slice(0, 5)) out.push(`    passed over now: ${name(x.id)}: ${x.why}`);
   }
   if (path.lanes.length > PATH_LANES) out.push(`  and ${path.lanes.length - PATH_LANES} more lanes`);
   if (path.outside.length) out.push('outside the hub, with no known end:', ...path.outside.map((o) => `  ${o.name}, which ${name(o.for)} waits on`));

@@ -52,7 +52,7 @@ import { orderPageOf } from './order-page.ts';
 import { isOrder } from '../tracking/order.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { orderSteps, parentTurn } from './item-parent.ts';
-import { pathView } from './item-path.ts';
+import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -257,11 +257,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const page: ItemPageModel = {
       card,
       parent,
-      // An open item shows its path; a goal measures and has none. An item with no parts, no parent, no wait, and no line
-      // limit has nothing before it, so the page reads nothing for it.
-      path:
+      // An open item says whether it can start and what stops it; a goal measures and has none. An item with no parts,
+      // no parent, no wait, and no line limit has nothing before it, so the page reads nothing for it.
+      blockers:
         !card.goal && (f.item.class === 'not-started' || f.item.class === 'in-progress') && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))
-          ? await pathView(ctx, p, f)
+          ? await startView(ctx, p, f)
           : undefined,
       keys,
       body,

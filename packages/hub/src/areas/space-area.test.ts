@@ -16,8 +16,9 @@ import { partsText } from '../text/item-related.ts';
 import { unmark } from './mark.ts';
 import { reorganize } from '../identity/reorganize.ts';
 import { write } from '../text/change.ts';
+import { ASK_YAML } from '../decisions/test-kit.ts';
 
-const RECORD = '---\ntitle: Counsel on the supplier terms\ncategory: 0\nstatus: proposed\ndecided: 2026-01-05\n---\n\n## Context\n\nThe supplier sent terms.\n\n## Decision\n\nWe sign them.\n';
+const RECORD = `---\ntitle: Counsel on the supplier terms\ncategory: 0\nstatus: proposed\n${ASK_YAML}decided: 2026-01-05\n---\n\n## Context\n\nThe supplier sent terms.\n\n## Decision\n\nWe sign them.\n`;
 const TASKS = 'title: Shop tasks\nkind: { prefix: TSK, name: Shop tasks, base: task }\nviews: []\n';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);

@@ -1,40 +1,15 @@
 /**
- * What leads an item's page once agents work it (VANW-2145). First, what
- * waits on its person: the approvals, answers, and rulings its path needs
- * from them before any lane moves. Then the work itself: the run on it,
- * with Steer and Stop, and the order that holds it, or why nothing can
- * start that order and how its person mends it. Taking the item by hand
- * is never here; it is the last choice, in the move card's menu.
+ * What leads an item's page once agents work it (VANW-2145): the run on
+ * it, with Steer and Stop, and the order that holds it, or why nothing can
+ * start that order and how its person mends it. What waits on a person
+ * first is the start box above it (item-start.tsx). Taking the item by
+ * hand is never here; it is the last choice, in the move card's menu.
  */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
-import { toWho } from '../../../hub/src/auth/address.ts';
 import { Icon } from '../kit/icon.tsx';
 import { ActButton, LiveStrip } from './item-runs.tsx';
 
 type Order = NonNullable<ItemModel['order']>;
-
-/** The steps of its path that its owner takes, when the reader owns it; none otherwise. */
-export function ownSteps(m: ItemModel): readonly { readonly html: string }[] {
-  const mine = !!m.owner && !!m.me && toWho(m.owner) === m.me;
-  return mine ? (m.path?.person ?? []).filter((s) => s.act) : [];
-}
-
-/** The approvals and answers its path waits on the reader for, each with its link, ahead of everything else. */
-export function YourSteps({ steps }: { readonly steps: readonly { readonly html: string }[] }) {
-  if (!steps.length) return null;
-  return (
-    <section className="ym aw-yours" aria-labelledby="aw-yours-h">
-      <p className="ym-top" id="aw-yours-h">
-        {steps.length === 1 ? 'Waits on you first' : `Waits on you first, ${steps.length} steps`}
-      </p>
-      <ul className="aw-steps">
-        {steps.map((s) => (
-          <li key={s.html} dangerouslySetInnerHTML={{ __html: s.html.charAt(0).toUpperCase() + s.html.slice(1) }} />
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /** Words with `code` in backticks, drawn as code. */
 function Coded({ text }: { readonly text: string }) {

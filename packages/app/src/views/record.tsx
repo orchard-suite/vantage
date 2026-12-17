@@ -1,13 +1,16 @@
 /**
- * One record's page (VAN-5017, VAN-5044): what it decides in a sentence,
- * the rule it adds, and the work it owes with each item's state; beside
- * that, a small picture of how it connects and who rules it. Then the
- * text, with its contents beside it. When it waits on the reader, Accept
- * and Decline with a note sit in a bar at the foot of the page. J opens
- * the next record in its list and K the one before, never while the
- * reader types.
+ * One record's page (VAN-5017, VAN-5044, VAN-5067). When it waits on a
+ * person, the top of the page is what it asks them (VAN-0024): the one
+ * question card, its choices with what each costs, and the writer's pick,
+ * answered in one press by the person it waits on and read by everyone
+ * else. A record with no ask puts Accept and Decline there instead. Then
+ * what it decides, in full, the rule it adds, and the work it owes. Then
+ * the text, with how it connects and who rules it beside it. J opens the
+ * next record in its list and K the one before, never while the reader
+ * types.
  */
 import { Fragment, useEffect } from 'react';
+import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DiffLine, PropValue, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -19,6 +22,7 @@ import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { RecordMap } from './record-map.tsx';
+import { ItemQuestion } from './item-question.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Rec = ViewOf<'record'>;
@@ -142,12 +146,59 @@ const Diff = ({ lines }: { readonly lines: readonly DiffLine[] }) => (
   </pre>
 );
 
-const CommentLink = () => (
-  <a className="btn sm" href="#comments">
-    <Icon name="chat" size={14} />
-    Comment
-  </a>
-);
+/** What the record asks, as a reader who does not rule it sees it: the question, each choice with what it costs, and the pick. */
+function AskRead({ card }: { readonly card: AskCard }) {
+  const pick = card.choices.find((c) => c.pick);
+  return (
+    <section className="rc-ask rc-asked" aria-label="What it asks">
+      <span className="caps">What it asks its decider</span>
+      <p className="rc-q">{card.text}</p>
+      <ul>
+        {card.choices.map((c) => (
+          <li key={c.label}>
+            <b>
+              {c.label}
+              {c.pick ? <span className="pill warn">Recommended</span> : null}
+            </b>
+            <span>{c.line}</span>
+          </li>
+        ))}
+      </ul>
+      {pick?.because ? (
+        <p className="rc-why">
+          <b>Why {pick.label}:</b> {pick.because}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** The top of a record that waits: its question for the person it waits on, read only for anyone else, or Accept and Decline when it asks none. */
+function Decide({ m }: { readonly m: Rec }) {
+  if (m.ask)
+    return m.ask.answers ? (
+      <section className="rc-ask" aria-label={`Rule on ${m.ref}`}>
+        <ItemQuestion card={m.ask.card} />
+      </section>
+    ) : (
+      <AskRead card={m.ask.card} />
+    );
+  const r = m.ruling;
+  if (!r) return null;
+  return (
+    <section className="rc-ask rc-decide" aria-label={`Rule on ${m.ref}`}>
+      <p>
+        {r.bold ? <b>{r.bold}</b> : null}
+        {r.bold && r.what ? ' ' : ''}
+        {r.what}
+      </p>
+      {r.diff ? <Diff lines={r.diff} /> : null}
+      <div className="cs-btns">
+        <Ruling refKey={m.ref} forOwner={r.forOwner} suggested={r.suggested} />
+      </div>
+    </section>
+  );
+}
 
 function Banner({ m }: { readonly m: Rec }) {
   const b = m.banner;
@@ -218,21 +269,6 @@ function Says({ m }: { readonly m: Rec }) {
   );
 }
 
-/** The sections of the text, as the contents beside it name them. */
-function sectionsOf(m: Rec): { readonly id: string; readonly title: string }[] {
-  return [
-    { id: 'rc-context', title: 'Context' },
-    ...(m.decision || m.said ? [{ id: 'rc-decision', title: 'Decision' }] : []),
-    ...(m.challenges ? [{ id: 'rc-challenges', title: 'Challenges' }] : []),
-    ...(m.design ? [{ id: 'rc-design', title: 'Design' }] : []),
-    { id: 'rc-consequences', title: 'Consequences' },
-    ...(m.alternatives.length ? [{ id: 'rc-alternatives', title: 'Alternatives' }] : []),
-    { id: 'rc-cited', title: 'Cited by' },
-    { id: 'rc-history', title: 'History' },
-    { id: 'comments', title: 'Comments' },
-  ];
-}
-
 export function RecordView({ view: m }: { readonly view: Rec }) {
   const steps = m.steps;
   useEffect(() => {
@@ -247,7 +283,6 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
   }, [steps]);
-  const r = m.ruling;
   const cited = m.rails.find((l) => l.id === 'rl-by');
   return (
     <>
@@ -259,34 +294,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
           </span>
         </p>
       ) : null}
-      <div className={`case rec-case${r ? ' has-acts' : ''}`}>
+      <div className="case rec-case">
         <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
-        <div className="rc-sum">
-          <Says m={m} />
-          <div className="rc-conn">
-            <span className="caps">How it connects</span>
-            <RecordMap me={m.ref} leans={m.connects.leans} used={m.connects.used} />
-            <dl className="rec-props" aria-label="Who approves">
-              {m.props.map(([label, v]) => (
-                <Fragment key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    <Prop v={v} />
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-          </div>
-        </div>
+        <Decide m={m} />
+        <Says m={m} />
         <div className="rc-body">
-          <nav className="rc-toc" aria-label="Contents">
-            {sectionsOf(m).map((x) => (
-              <a key={x.id} href={`#${x.id}`}>
-                {x.title}
-              </a>
-            ))}
-          </nav>
           <article className="dec-body rec-body rc-text">
             <section id="rc-context">
               <h2>Context</h2>
@@ -381,21 +394,21 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               <Comments m={m.comments} />
             </section>
           </article>
+          <aside className="rc-side" aria-label="How it connects">
+            <span className="caps">How it connects</span>
+            <RecordMap me={m.ref} leans={m.connects.leans} used={m.connects.used} />
+            <dl className="rec-props" aria-label="Who approves">
+              {m.props.map(([label, v]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <Prop v={v} />
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </aside>
         </div>
-        {r ? (
-          <div className="work-actions dec-rule cs-acts" aria-label={`Rule on ${m.ref}`}>
-            <p>
-              {r.bold ? <b>{r.bold}</b> : null}
-              {r.bold && r.what ? ' ' : ''}
-              {r.what}
-            </p>
-            {r.diff ? <Diff lines={r.diff} /> : null}
-            <div className="cs-btns">
-              <Ruling refKey={m.ref} forOwner={r.forOwner} suggested={r.suggested} />
-              <CommentLink />
-            </div>
-          </div>
-        ) : null}
       </div>
     </>
   );

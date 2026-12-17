@@ -18,7 +18,7 @@ import type { TimelineEntry } from './item-timeline.ts';
 import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
-import type { PathView } from './item-path.ts';
+import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { OrderPage } from './order-page.ts';
 import type { OrderLead } from './item-order.ts';
@@ -30,7 +30,7 @@ export interface ItemPageModel {
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
   readonly parent?: ParentTurn | undefined;
   /** Every step to its done, across programs, beside its forecast (VAN-3182). */
-  readonly path?: PathView | undefined;
+  readonly blockers?: StartView | undefined;
   readonly body: string;
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */

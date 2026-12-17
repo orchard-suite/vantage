@@ -76,7 +76,7 @@ export type StageView = StageCore & {
 
 /** A stage without its question: what each kind of row draws. */
 export type StageCore =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly card?: AskCard }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)

@@ -11,6 +11,7 @@ import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
 import { marksOf as touchesOf, type Marks } from '../tracking/footing.ts';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
+import { AskError, askOf, type RecordAsk } from '../decisions/ask.ts';
 
 const SECTIONS = ['Context', 'Decision', 'Design', 'Consequences', 'Alternatives considered'] as const;
 
@@ -26,6 +27,8 @@ export interface RecordFields {
   readonly owner: string | undefined;
   /** The batch it was drafted in with like records. */
   readonly batch: string | undefined;
+  /** What it asks the person it waits on (VAN-0024). */
+  readonly ask: RecordAsk | undefined;
   readonly position: Position | null;
   readonly related: readonly string[];
   readonly governs: readonly GovernsInput[];
@@ -101,6 +104,8 @@ export function recordText(d: Decision, url?: string): string {
     ...(d.owner ? { owner: d.owner } : {}),
     deciders: [...d.deciders],
     ...(d.batch ? { batch: d.batch } : {}),
+    // What it asks the person it waits on (VAN-0024): the question, the choices with their cost, the pick, and the choice accepting decides.
+    ...(d.ask ? { ask: d.ask } : {}),
     // Kept by the hub while the new owner rules on a move to another scope (VAN-3073); a write ignores it.
     ...(d.promotion ? { promotion: { to: d.promotion.to, owner: d.promotion.owner, ...(d.promotion.by ? { asked_by: d.promotion.by } : {}), at: d.promotion.at } } : {}),
     // A change its writer may not make alone, waiting on the record's rulers (VAN-3087); a write ignores it.
@@ -155,6 +160,11 @@ authors: [Who drafted it; you when left out]
 owner: The one person who holds its authority; the scope's steward when left out
 deciders: [The people who decide it; a proposal waits on them, else on its owner]
 said: ["What its person said, in their own words, or the choice they picked as it was put to them"]
+ask:  # on a proposal: what it asks the person it waits on, in plain words
+  question: What it is about, with an everyday example, then the question itself
+  choices:
+    - { label: Yes, line: What it does and what it costs, decides: true, pick: true, because: Why you pick it }
+    - { label: No, line: What it does and what it costs }
 related: []
 governs: []
 ---
@@ -246,6 +256,16 @@ const batchOf = (value: unknown): string | undefined => {
   return value.trim();
 };
 
+/** The ask, checked, or a refusal that names the whole shape. */
+function askIn(value: unknown): RecordAsk {
+  try {
+    return askOf(value);
+  } catch (err) {
+    if (err instanceof AskError) throw badRequest(err.message);
+    throw err;
+  }
+}
+
 const day = (value: unknown): string | undefined => (value === undefined || value === null || value === '' ? undefined : value instanceof Date ? value.toISOString().slice(0, 10) : String(value));
 
 /** Reads a record's text form. Throws 400 with what is wrong when it is not one. */
@@ -290,6 +310,7 @@ export function parseRecordText(text: string): RecordFields {
     authors: strings(header['authors'], 'authors'),
     owner: ownerOf(header['owner']),
     batch: batchOf(header['batch']),
+    ask: header['ask'] === undefined || header['ask'] === null ? undefined : askIn(header['ask']),
     position: positionOf(header['position']),
     related: strings(header['related'], 'related'),
     governs: governsOf(header['governs']),
@@ -334,6 +355,7 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.authors, current.authors)) patch['authors'] = next.authors;
   if (next.owner !== current.owner) patch['owner'] = next.owner ?? null;
   if (next.batch !== current.batch) patch['batch'] = next.batch ?? null;
+  if (!same(next.ask, current.ask)) patch['ask'] = next.ask ?? null;
   if (!same(next.position, current.position)) patch['position'] = next.position;
   if (!same(next.related, current.related)) patch['related'] = next.related;
   if (!same(next.governs, current.governs)) patch['governs'] = next.governs;
@@ -371,6 +393,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     ...(f.authors.length ? { authors: [...f.authors] } : {}),
     ...(f.owner ? { owner: f.owner } : {}),
     ...(f.batch ? { batch: f.batch } : {}),
+    ...(f.ask ? { ask: f.ask } : {}),
     context: f.context,
     decision: f.decision,
     design: f.design,

@@ -47,10 +47,6 @@ export const CASE_CSS = `
 .cs-alts>summary>svg{color:var(--muted);transform:rotate(-90deg)}
 .cs-alts[open]>summary>svg{transform:none}
 .cs-alts>summary>span{color:var(--muted)}
-.case.has-acts{padding-bottom:84px}
-.cs-acts{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 -4px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow2)}
-.cs-acts>p{flex:1 1 280px;margin:0;color:var(--ink2);font-size:var(--fs-m)}
-.cs-acts>.rec-rev{flex:1 1 100%}
 .cs-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cs-btns .dec-decline>form{display:flex;gap:6px;margin-top:6px}
 .cs-btns .work-error{flex-basis:100%;margin:0}
@@ -104,5 +100,5 @@ export const CASE_CSS = `
 .tl-pf code{font:var(--fs-s) var(--mono);padding:1px 6px;border-radius:var(--r-xs);background:var(--sunken)}
 .cs-files h2{margin:0 0 6px;font:var(--w-strong) var(--fs-l) var(--font)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
-@media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-acts{margin:0 -8px;border-radius:var(--r-m)}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
+@media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
 `;

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix } from '@vantage/model';
 import { MARKS } from '../tracking/footing.ts';
+import { AskSchema, type RecordAsk } from './ask.ts';
 
 /** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
 export const STATUSES = ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] as const;
@@ -165,6 +166,8 @@ const fields = {
   said: z.array(z.string().trim().min(1).max(SAID_MAX)).max(50),
   /** The batch it was drafted in with like records, such as one per program from one template: the Inbox shows a batch as one card. */
   batch: z.string().trim().min(1).max(120),
+  /** What it asks the person it waits on (VAN-0024): required while it is proposed. */
+  ask: AskSchema,
   consequences: Markdown,
   alternatives: z.array(AlternativeSchema).max(30),
   related: z.array(z.string().trim().min(1)).max(50),
@@ -196,6 +199,7 @@ export const DecisionCreateSchema = z
     design: fields.design.default(''),
     said: fields.said.default([]),
     batch: fields.batch.optional(),
+    ask: fields.ask.optional(),
     alternatives: fields.alternatives.default([]),
     related: fields.related.default([]),
     position: fields.position.optional(),
@@ -223,6 +227,8 @@ export const DecisionPatchSchema = z
     said: fields.said.optional(),
     /** null takes the record out of its batch. */
     batch: fields.batch.nullable().optional(),
+    /** null takes the ask off, which only an accepted record may do. */
+    ask: fields.ask.nullable().optional(),
     consequences: Markdown.optional(),
     alternatives: fields.alternatives.optional(),
     related: fields.related.optional(),
@@ -327,6 +333,8 @@ export interface Decision {
   readonly said: readonly string[];
   /** The batch it was drafted in with like records; null for a record drafted alone. */
   readonly batch: string | null;
+  /** What it asks the person it waits on (VAN-0024); null on a record that asks nothing. */
+  readonly ask: RecordAsk | null;
   /** Why nobody has run its Design yet, in words; null once work that follows it is done, or when it has no Design. */
   readonly unproven: string | null;
   /** The open challenges to its Decision, oldest first: each a better way an agent found, waiting on its rulers. */

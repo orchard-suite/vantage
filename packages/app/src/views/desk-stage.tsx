@@ -217,7 +217,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       ) : (
         <>
           {lead ? <p className="sg-lead">{lead}</p> : null}
-          {s.form === 'question' ? <ItemQuestion card={s.card} onDone={(text) => onDone(said(text))} /> : null}
+          {s.form === 'question' || (s.form === 'record' && s.card) ? <ItemQuestion card={s.card!} onDone={(text) => onDone(said(text))} /> : null}
           <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
           <SproutPickLine s={s} />
           {picked ? null : <SuggestionLines acts={s.acts} />}

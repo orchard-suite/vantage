@@ -1,11 +1,25 @@
 /** What the citation and move tests share: a hub with a registry, a record maker, and a document that cites a record from a box and a page. */
 import { expect } from 'bun:test';
+import { stringify } from 'yaml';
 import { world, SAMPLE_YAML, type TestApp, type TestOptions } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import type { Backlinks } from './backlinks.ts';
 import type { Decision } from './types.ts';
 
+/** What a proposed record asks the person it waits on (VAN-0024); every proposal carries one. */
+export const ASK = {
+  question: 'The shop and the stock app both write orders today. One writer means one place to fix a bad order. Should only the Shop API write orders?',
+  choices: [
+    { label: 'Yes, one writer', line: 'The stock app sends its orders through the Shop API: one more hop, one place to look.', decides: true as const, pick: true as const, because: 'Two writers already drifted once.' },
+    { label: 'No, keep both', line: 'Nothing moves; the two writers can drift again.' },
+  ],
+};
+
+/** The same ask as a record's text header writes it. */
+export const ASK_YAML = stringify({ ask: ASK }, { lineWidth: 0 });
+
 export const RECORD = {
+  ask: ASK,
   title: 'Orders go through one API',
   category: 2,
   deciders: ['avery@example.com'],
