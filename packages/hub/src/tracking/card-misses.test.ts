@@ -123,5 +123,10 @@ describe('misses on cards', () => {
     // The rewrite is read, and a verdict on words the item no longer holds is refused.
     expect(await unread()).toEqual([]);
     expect((await read('Prices ride the cache path')).status).toBe(409);
+    // A title a later read passes leaves the backlog run, or it would be offered again forever.
+    const verdict = (pass: boolean) => t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: 'ADA-1', title: 'Cache the prices', pass, why: 'x' }) });
+    await verdict(false);
+    expect((await verdict(true)).body['done']).toBe('kept');
+    expect(await unread(true)).not.toContain('ADA-1');
   });
 });

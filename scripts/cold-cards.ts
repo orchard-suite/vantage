@@ -77,13 +77,14 @@ const TRIES = 3;
 export async function readTitles(deps: TitlesDeps): Promise<TitlesRead> {
   const log = deps.log ?? ((line) => console.log(line));
   const tried = new Map<string, number>();
+  const refusals = new Map<string, string>();
   let read = 0, failed = 0, mended = 0, faults = 0;
   for (;;) {
     const { titles } = (await (await deps.rest('GET', `/titles/unread${deps.all ? '?all=true' : ''}`)).json()) as { titles: DayTitle[] };
     const fresh = titles.filter((t) => (tried.get(`${t.ref}\n${t.title}`) ?? 0) < TRIES);
     if (!fresh.length) break;
     for (let i = 0; i < fresh.length; i += TITLES_A_CALL) {
-      const batch = fresh.slice(i, i + TITLES_A_CALL);
+      const batch = fresh.slice(i, i + TITLES_A_CALL).map((t) => ({ ...t, refused: refusals.get(`${t.ref}\n${t.title}`) }));
       for (const t of batch) tried.set(`${t.ref}\n${t.title}`, (tried.get(`${t.ref}\n${t.title}`) ?? 0) + 1);
       let verdicts: readonly TitleVerdict[];
       try {
@@ -99,10 +100,11 @@ export async function readTitles(deps: TitlesDeps): Promise<TitlesRead> {
           const res = await deps.rest('POST', '/titles/read', { what: t.what, ref: t.ref, title: t.title, pass: v.pass, why: v.why, ...(v.rewrite ? { rewrite: v.rewrite } : {}) });
           if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
           const { done, refused } = (await res.json()) as { done: string; refused?: string };
+          if (refused) refusals.set(`${t.ref}\n${t.title}`, refused);
           if (done !== 'read before') read++;
           if (!v.pass && done !== 'read before') failed++;
           if (done === 'mended') mended++;
-          log(`cold titles: ${t.ref} ${v.pass ? 'passed' : `failed (${v.why})${done === 'mended' ? `; now "${v.rewrite}"` : refused ? `; not rewritten, ${refused}` : ''}`}: "${t.title}"`);
+          log(`cold titles: ${t.ref} ${v.pass ? 'passed' : `failed (${v.why})${done === 'mended' ? `; now "${v.rewrite}"` : refused ? `; not rewritten, ${refused}: "${v.rewrite}"` : ''}`}: "${t.title}"`);
         } catch (e) {
           faults++;
           log(`cold titles: ${t.ref} was not kept: ${e instanceof Error ? e.message : String(e)}`);
