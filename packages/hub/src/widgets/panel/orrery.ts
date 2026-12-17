@@ -38,7 +38,7 @@ type Answer = z.infer<typeof AnswerSchema>;
 /** A query's rows as read, before any view: every row its sources match, up to Orrery's own bound. */
 const RowsSchema = z.object({ columns: z.array(z.object({ id: z.string(), title: z.string() }).loose()), rows: z.array(z.object({ values: z.array(z.unknown()) }).loose()) }).loose();
 const EntitySchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()) }).loose();
-const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional() }).loose();
+const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose();
 const BlueprintSchema = z.object({ id: z.string(), title: z.string(), fields: z.union([z.record(z.string(), FieldSchema), z.array(FieldSchema)]).optional() }).loose();
 
 /** The catalog as one person reads it: each call carries `for=` with their address. */
@@ -101,10 +101,11 @@ export async function savedQuery(r: Reader, id: string, limit = PANEL_ROWS): Pro
 }
 
 /** A blueprint as the person may see it: its title, and its fields in order, each with its type. */
-export async function blueprintOf(r: Reader, id: string): Promise<{ readonly title: string; readonly fields: readonly { readonly id: string; readonly title: string; readonly type: string }[] }> {
+export async function blueprintOf(r: Reader, id: string): Promise<{ readonly title: string; readonly fields: readonly { readonly id: string; readonly title: string; readonly type: string; readonly money?: Money | undefined }[] }> {
   const bp = BlueprintSchema.parse(await r.call('GET', `/v1/blueprints/${encodeURIComponent(id)}`));
   const raw = bp.fields ?? {};
-  const fields = Array.isArray(raw) ? raw.map((f) => ({ id: f.id ?? '', title: f.title ?? f.id ?? '', type: f.type ?? 'string' })) : Object.entries(raw).map(([k, f]) => ({ id: k, title: f.title ?? k, type: f.type ?? 'string' }));
+  const one = (k: string, f: z.infer<typeof FieldSchema>) => ({ id: k, title: f.title ?? k, type: f.type ?? 'string', ...(f.format ? { money: f.format } : {}) });
+  const fields = Array.isArray(raw) ? raw.map((f) => one(f.id ?? '', f)) : Object.entries(raw).map(([k, f]) => one(k, f));
   return { title: bp.title, fields: fields.filter((f) => f.id) };
 }
 
@@ -146,7 +147,13 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
   if (along) {
     // Every row, as read and unshaped, of only the columns the chart draws.
     const raw = RowsSchema.parse(await r.call('POST', '/v1/query', { ...spec, columns: drawn }));
-    const frame: Frame = { columns: raw.columns.map((c) => ({ id: c.id, title: c.title })), rows: raw.rows.map((row, i) => ({ key: `${i}`, values: row.values })), kept: raw.rows.length };
+    // Plain rows name no column's kind or format, so each comes from the blueprint: money then reads as money.
+    const field = new Map(first.fields.map((f) => [f.id, f]));
+    const column = (c: { readonly id: string; readonly title: string }): FrameColumn => {
+      const f = field.get(c.id);
+      return { id: c.id, title: c.title, ...(f ? { kind: f.type } : {}), ...(f?.money ? { money: f.money } : {}) };
+    };
+    const frame: Frame = { columns: raw.columns.map(column), rows: raw.rows.map((row, i) => ({ key: `${i}`, values: row.values })), kept: raw.rows.length };
     return { frame, title, ...(href ? { href } : {}) };
   }
   const got = await askQuery(r, spec, limit);
