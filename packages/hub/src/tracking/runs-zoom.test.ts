@@ -99,12 +99,13 @@ describe('runs at every zoom', () => {
     expect(api.status).toBe(403);
   });
 
-  test('runs/estate answers Platform admins and org readers, over every space', async () => {
+  test("runs/estate answers Platform admins over every space, and org readers over every space but people's own", async () => {
     const { t, root, cy } = await estate();
-    for (const who of [root.principal, cy.principal]) {
+    const every = { 'run-solo3333': 'BOB-2', 'run-bob22222': 'SX-2, BOB-1', 'run-ada11111': 'ADA-1, SX-1' };
+    for (const [who, runs] of [[root.principal, every], [cy.principal, { 'run-bob22222': 'SX-2', 'run-ada11111': 'SX-1' }]] as const) {
       const text = await runsThing(t.ctx, who, 'estate', undefined);
       expect(text.split('\n')[0]).toContain('in the estate');
-      expect(lanes(text)).toEqual({ 'run-solo3333': 'BOB-2', 'run-bob22222': 'SX-2, BOB-1', 'run-ada11111': 'ADA-1, SX-1' });
+      expect(lanes(text)).toEqual(runs);
     }
     // The reader's own library is still empty of others' workspaces: runs/~ is theirs, the estate is the zoom.
     expect(lanes(await runsThing(t.ctx, cy.principal, '~', undefined))).toEqual({});

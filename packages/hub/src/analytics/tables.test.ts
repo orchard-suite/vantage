@@ -69,7 +69,10 @@ describe('analytics tables', () => {
     const carol = await t.bearer('carol', { admin: false });
     await t.ctx.db.query('update users set is_reader = true where id = $1', [carol.principal.userId]);
     const readers = await token(t, carol, 'estate');
-    expect(await total(readers)).toBe(3);
+    // A reader's estate never counts a person's own space (VAN-3203); Bob's counts once it is a team's.
+    expect(await total(readers)).toBe(0);
+    await t.ctx.db.query("update workspaces set kind = 'team' where slug = 'bob'");
+    expect(await total(readers)).toBe(2);
     // It writes nothing, and it stops reaching the estate once its maker no longer reads it.
     expect((await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: readers, body: JSON.stringify({ text: 'x' }) })).status).toBeGreaterThanOrEqual(400);
     await t.ctx.db.query('update users set is_reader = false where id = $1', [carol.principal.userId]);

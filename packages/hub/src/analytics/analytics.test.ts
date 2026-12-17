@@ -102,10 +102,12 @@ describe('analytics', () => {
     // The tab answers the same: the estate only for a Platform admin.
     expect((await t.app.request('/analytics/estate', { headers: ada.headers })).status).toBe(403);
     expect((await t.app.request('/analytics/estate', { headers: boss.headers })).status).toBe(200);
-    // An org reader reads the estate too, and changes nothing there.
+    // An org reader reads the estate too, but never a person's own space (VAN-3203): once Bob's space is a team's, it counts, and Ada's never does.
     const carol = await t.bearer('carol', { admin: false });
     await t.ctx.db.query('update users set is_reader = true where id = $1', [carol.principal.userId]);
-    expect((await read({ ...carol.principal, reader: true }, 'estate')).totals).toMatchObject({ runs: 2, shipped: 3 });
+    expect((await read({ ...carol.principal, reader: true }, 'estate')).totals).toMatchObject({ runs: 0, shipped: 0 });
+    await t.ctx.db.query("update workspaces set kind = 'team' where id = $1", [t.made.b.id]);
+    expect((await read({ ...carol.principal, reader: true }, 'estate')).totals).toMatchObject({ runs: 1, shipped: 2 });
     expect(estate.workspaces.map((w) => w.shipped).sort()).toEqual([1, 2]);
     // An admin's own workspaces are theirs, not the estate.
     expect((await read(boss.principal, '~')).totals.shipped).toBe(0);
