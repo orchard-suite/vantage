@@ -42,7 +42,7 @@ function trim(v: number, places = 1): string {
 export function shownLabels(n: number, room: number, each: number): Set<number> {
   const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(room / each))));
   const out = new Set<number>();
-  for (let i = 0; i < n; i += every) if (i === 0 || n - 1 - i >= every / 2) out.add(i);
+  for (let i = 0; i < n; i += every) if (i === 0 || n - 1 - i >= every) out.add(i);
   if (n) out.add(n - 1);
   return out;
 }
