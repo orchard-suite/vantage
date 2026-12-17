@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.73.0](https://github.com/orchard-suite/vantage/compare/v7.72.0...v7.73.0) (2026-12-17)
+
+### Features
+
+* **vantage:** widgets draw the shared row ([bf0886e](https://github.com/orchard-suite/vantage/commit/bf0886ed937c87e8125e96906b07935642fed3d7))
+
 ## [7.72.0](https://github.com/orchard-suite/vantage/compare/v7.71.1...v7.72.0) (2026-12-17)
 
 ### Features
