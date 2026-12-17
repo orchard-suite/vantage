@@ -77,13 +77,13 @@ function GoalsPlace({ m }: { readonly m: Place }) {
         sub={[m.words]}
         actions={
           <>
+            <Cuts m={m} />
             <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
             {m.picture || m.heat ? null : <DisplayPopover o={m.list.source.options} pop={m.pop} />}
           </>
         }
       />
       <ViewTabs label={m.tabs.label} tabs={m.tabs.tabs} menuApart />
-      <Cuts m={m} />
       <div className="wk">
         <ViewsAside v={m.views} />
         <div className="wk-main">
