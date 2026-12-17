@@ -21,7 +21,8 @@ export const cardMisses: Detector = {
   detect(f) {
     const top = f.cardMisses[0];
     if (!top || top.misses < CARD_MISS_MIN) return [];
-    const who = top.writer.kind === 'hub' ? `The hub's own card "${top.writer.name}"` : top.writer.kind === 'job' ? `The job ${top.writer.name}` : top.writer.kind === 'person' ? 'People' : top.writer.name;
+    // The title says what kind of writer; the lead names it, since an agent's name is a place it runs, which a newcomer would not know.
+    const who = top.writer.kind === 'hub' ? `Vantage's own question "${top.writer.name}"` : top.writer.kind === 'job' ? 'A scheduled job' : top.writer.kind === 'person' ? 'People' : 'An agent';
     const sorts = [
       ...(top.by.explain ? [count(top.by.explain, 'needed Explain', 'needed Explain')] : []),
       ...(top.by['question-back'] ? [count(top.by['question-back'], 'drew a question back', 'drew a question back')] : []),
@@ -33,8 +34,8 @@ export const cardMisses: Detector = {
       {
         subject: 'cards:misses',
         scope: null,
-        title: `${who} wrote the most cards people could not act on this week`,
-        lead: `${count(top.misses, 'card', 'cards')} missed${top.questions ? `, of ${count(top.questions, 'question', 'questions')} asked` : ''}: ${sorts}. Read those cards, then change how this writer asks.`,
+        title: `${who} wrote the most questions people could not act on this week`,
+        lead: `${top.writer.kind === 'agent' || top.writer.kind === 'job' ? `Written by ${top.writer.name}. ` : ''}${count(top.misses, 'card', 'cards')} missed${top.questions ? `, of ${count(top.questions, 'question', 'questions')} asked` : ''}: ${sorts}. Read those cards, then change how this writer asks.`,
         severity: top.misses >= 10 ? ('high' as const) : top.misses >= 5 ? ('medium' as const) : ('low' as const),
         evidence: top.items.length ? top.items.map((key) => ({ line: `a card on ${key} was missed`, address: key })) : [{ line: 'how a card is written for its reader', address: 'guide#writing-for-a-person' }],
         facts: { writer: `${top.writer.kind}:${top.writer.name}`, misses: step(top.misses) },

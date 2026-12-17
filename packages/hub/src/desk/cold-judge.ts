@@ -8,7 +8,7 @@
  */
 import type { ReadAnswer, ReadAsk } from '../sprout/desk-read.ts';
 import { verdictOf, type Verdict } from '../sprout/evals/verdict.ts';
-import { COLD_READER } from './explain.ts';
+import { COLD_READER } from './cold-reader.ts';
 
 /** What is judged: one card, or a page that may hold several. */
 export type Judged = 'card' | 'page';

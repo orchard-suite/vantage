@@ -19,9 +19,9 @@ const fixOf = (s: StaleRef): Fix | undefined => {
 
 /** What it says, in plain words for a person: the title, and the one line under it. */
 const wordsOf = (s: StaleRef): { title: string; lead: string } => {
-  if (s.why === 'superseded') return { title: `${s.record} still points to ${s.cited}, which ${s.by} replaced`, lead: `Point it to ${s.use}, or keep it if the mention is history.` };
-  if (s.why === 'withdrawn') return { title: `${s.record} still lists ${s.cited} as related, which is no longer in force`, lead: `Take ${s.cited} off its related records, or keep it if the link is history.` };
-  return { title: `${s.record} still says ${s.cited}, which ${s.by} retired`, lead: `Rewrite each sentence with ${s.use} where it means the retired idea, or keep it if it means something else, quotes a person, or is history.` };
+  if (s.why === 'superseded') return { title: `${s.record} still points to ${s.cited}, now replaced`, lead: `Point it to ${s.use}, or keep it if the mention is history.` };
+  if (s.why === 'withdrawn') return { title: `${s.record} still lists ${s.cited} as related, though it no longer holds`, lead: `Take ${s.cited} off its related records, or keep it if the link is history.` };
+  return { title: `${s.record} still uses the retired name ${/^[`"]/.test(s.cited) ? s.cited : `"${s.cited}"`}`, lead: `${s.by ? `${s.by} retired it. ` : ''}Rewrite each sentence with ${s.use} where it means the retired idea, or keep it if it means something else, quotes a person, or is history.` };
 };
 
 /** The finding for one stale reference. */

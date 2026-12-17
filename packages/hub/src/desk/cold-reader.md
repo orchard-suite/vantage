@@ -115,7 +115,15 @@ From the title alone, the reader must be able to say in their own words:
 
 - for a change: what will be true when it is done, and for whom;
 - for a fault: what goes wrong, and when;
-- for a decision record: what was decided.
+- for a finding: what was found, and on what;
+- for a risk: what may go wrong;
+- for a question: what we will know, and who must answer;
+- for a follow-up: the act, and on what;
+- for a decision record: what was decided, never what work is done.
+
+Hold a title only to the line for what it is. The program's own
+products are the names of its programs, and a thing named by its key is
+read by the title beside it.
 
 - Pass: they could. A title is not better for being long, and a plain
   short title passes.

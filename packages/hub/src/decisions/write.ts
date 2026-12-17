@@ -203,7 +203,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   checkAsk(p, ref, v.status, v.ask ?? null);
   await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
-  await refuseHardTitles(ctx, p, [v.title]);
+  await refuseHardTitles(ctx, p, [v.title], 'record');
   const built = await checkBuilds(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds);
   return {
     note: `${note}${built}`,
@@ -330,7 +330,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     inherits,
     retires: v.retires ?? row.retires,
   };
-  if (v.title !== undefined && v.title !== row.title) await refuseHardTitles(ctx, p, [v.title]);
+  if (v.title !== undefined && v.title !== row.title) await refuseHardTitles(ctx, p, [v.title], 'record');
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
   // A change to what a record decides names the records on its seams it changes, or says it changes none (VAN-3072).
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {

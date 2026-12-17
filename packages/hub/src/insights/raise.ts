@@ -118,7 +118,8 @@ const unstamped = (body: string): string => body.slice(0, body.lastIndexOf('\nFo
  * An open insight takes its detector's words as they are now: when the
  * finding's title or body reads differently from the card's, the hub
  * changes the card to match, so a better wording reaches the cards
- * already open. Answers whether it changed it.
+ * already open. A title someone else set since, a person or the rewording
+ * of every title, stays theirs. Answers whether it changed it.
  */
 async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Finding, by: 'event' | 'net', today: string, open: Prior | undefined): Promise<boolean> {
   if (!open) return false;
@@ -131,7 +132,10 @@ async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Fin
     const kind = await kindById(tx, s.kindId);
     if (!kind) return false;
     const members = await membersOf(tx, orgId, kind.definition);
-    const data: EventData = { type: 'changed', ...(s.title !== title ? { title } : {}), bodyId: await saveBody(tx, orgId, s.id, body) };
+    const ours = (await tx.query<{ kind: string }>("select actor_kind as kind from item_events where item_id = $1 and (type = 'created' or (type = 'changed' and data ? 'title')) order by position desc limit 1", [s.id]))[0]?.kind === HUB.kind;
+    const retitle = ours && s.title !== title;
+    if (!retitle && unstamped(open.text ?? '') === unstamped(body)) return false;
+    const data: EventData = { type: 'changed', ...(retitle ? { title } : {}), bodyId: await saveBody(tx, orgId, s.id, body) };
     await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} reworded as ${detector.id} says it now`, named: (x) => namedBy(kind.definition, x, members) });
     return true;
   });

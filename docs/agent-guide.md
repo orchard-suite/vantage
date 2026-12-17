@@ -4822,9 +4822,11 @@ Good: Checkout shows yesterday's price after a price changes
 **What the hub does.** A new or changed title from an agent is refused
 when it holds a key, code or a path, a tag such as `[infra]` or `feat:`,
 an opening that names the work ("Investigate", "Refactor"), or one of the
-organization's inside words (`guide#writing-an-item`). Then a small
-model, the organization's title judge, reads it as a newcomer would; a
-title it scores under its bar is refused with what it took the title to
+organization's inside words (`guide#writing-an-item`). Then the
+organization's title judge reads it as a newcomer would, by the line for
+what it is: a change, a fault, a finding, a risk, a question, a
+follow-up, or a record, which says what was decided and never what work
+is done. A title that fails is refused with what the judge took it to
 mean and the words that stopped it. Write the title again, once, past
 what the refusal says. A title a person types is never judged, and
 nothing in a space that mirrors another tracker is. Every day the cold

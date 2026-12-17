@@ -4244,13 +4244,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`guide#writing-a-title`). An agent's new or changed title is refused,
   with each fix, when it holds a key, code or a path, a tag, an opening
   that names the work, or an inside word (`writing/title.ts`). Then the
-  title judge (`writing/title-judge.ts`), the one small model the
-  organization names (`PUT /admin/title-judge`), reads it: it says in one
-  sentence what a newcomer takes the title to mean and scores it 1 to 5,
-  and a title under that model's own bar (Haiku 4, Luna 3, or the
-  organization's) is refused with that sentence. The judge runs on the
-  hub's model credential, the organization's model API or else Claude
-  Code on the hub's credential; a judge that does not answer in 20
+  title judge (`writing/title-judge.ts`), on when the organization turns
+  it on (`PUT /admin/title-judge`), reads it as the cold reader
+  (`desk/cold-reader.md`), by the line for what it is: a change or a
+  fault, a finding, a risk, a question, a follow-up, or a record. It
+  knows the names of the organization's programs, and reads a key by the
+  title beside it. It says in one sentence what a newcomer takes the
+  title to mean and whether it passes, and a title that fails is refused
+  with that sentence and the words that stopped it. The judge runs on the
+  hub's writing model, the one that rewrites a title and writes Explain,
+  through the hub's model credential, the organization's model API or
+  else Claude Code on the hub's credential; a judge that does not answer in 20
   seconds holds no write. A person's title is never judged, and words
   copied from another system or built by the hub (`byHub`) are not
   checked. A title the hub writes itself names each item or record by its
@@ -4263,7 +4267,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item whose title an agent or the hub last set, open or closed, and every
   record an agent last wrote that waits on a ruling, outside a mirror's
   spaces (`desk/title-backlog.ts`): the judge reads each, the
-  hub's writing model rewrites one under the bar, the judge reads the
+  hub's writing model rewrites one that fails, from its body and the
+  titles of what it names, the judge reads the
   rewrite, and it is mended as the admin who turned the backlog on. A
   person's own title is never touched. A title no rewrite got past the
   judge waits for a person: the fact `is: unclear` lists it in the work

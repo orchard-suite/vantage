@@ -11,6 +11,7 @@
 import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { refuseHardTitles } from '../writing/title.ts';
+import { shapeOfKind } from '../writing/title-judge.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
@@ -115,8 +116,8 @@ async function bodyText(tx: Db, s: ItemState): Promise<string | undefined> {
 /** Starts a new plan like `ref`: the item and every part under it, as new work, linked back to where it came from. */
 export async function stamp(ctx: AppContext, p: Principal, ref: string, input: StampInput, key: string | undefined): Promise<WriteAnswer> {
   checkInput(input);
-  await refuseHardTitles(ctx, p, [input.title]);
   const root = await findItem(ctx, p, ref);
+  await refuseHardTitles(ctx, p, [input.title], shapeOfKind(root.kind.definition));
   const { nodes, hidden } = await planUnder(ctx, p, root);
   if (nodes.length < 2) throw badRequest(`${root.item.key} has no parts, so it is no plan to copy; Start one like this copies an item with parts`);
   await requireKinds(ctx, p, nodes);

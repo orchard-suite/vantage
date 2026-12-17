@@ -133,12 +133,12 @@ describe('detectors', () => {
       }),
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
-    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which SHOP-3010 replaced');
+    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, now replaced');
     expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
-    expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, which is no longer in force');
+    expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, though it no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
-    expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');
+    expect(found[2]!.title).toBe('SHOP-2009 still uses the retired name "people: true"');
     expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
     // A word of prose is rewritten by meaning, never swapped: "outcome" may be an initiative or a result.
     expect(found[3]!.fix).toBeUndefined();
@@ -158,10 +158,10 @@ describe('detectors', () => {
   });
 
   test('size-overrun: most items of one size, on enough of them, took more than one run; a tenth of the share is what changes it', async () => {
-    const fit = (size: string, finished: number, over: number) => ({ scope: 'payments', kind: 'SW', size, finished, over, worst: [{ key: 'SW-7', runs: 4 }] });
+    const fit = (size: string, finished: number, over: number) => ({ scope: 'payments', kind: 'SW', name: 'Shop work', size, finished, over, worst: [{ key: 'SW-7', runs: 4 }] });
     const found = sizeOverrun.detect(facts({ sizes: [fit('small', 6, 4), fit('medium', 6, 3), fit('large', 4, 4)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['share']])).toEqual([['payments:SW:small', 'low', 6]]);
-    expect(found[0]!.title).toBe('4 of 6 SW items sized small took more than one run');
+    expect(found[0]!.title).toBe('4 of 6 items in Shop work sized small took an agent more than one try');
     expect(found[0]!.lead).toContain('Split items of size small, or change what the size means.');
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['SW#sizes', 'SW-7#runs']);
     expect(await fingerprint('size-overrun', found[0]!)).toBe(await fingerprint('size-overrun', sizeOverrun.detect(facts({ sizes: [fit('small', 8, 5)] }))[0]!));
@@ -169,10 +169,10 @@ describe('detectors', () => {
   });
 
   test('estimate-high: a kind whose scored estimates ran past twice the real time, on enough items; a whole multiple is what changes it', async () => {
-    const fit = (kind: string, scored: number, ratio: number) => ({ scope: 'payments', kind, scored, ratio, worst: [{ key: `${kind}-7`, ratio: 6.25 }] });
+    const fit = (kind: string, scored: number, ratio: number) => ({ scope: 'payments', kind, name: 'Shop work', scored, ratio, worst: [{ key: `${kind}-7`, ratio: 6.25 }] });
     const found = estimateHigh.detect(facts({ estimates: [fit('SW', 6, 2.6), fit('OPS', 6, 1.8), fit('WEB', 4, 5)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['ratio']])).toEqual([['payments:SW', 'low', 2]]);
-    expect(found[0]!.title).toBe('SW estimates ran 2.6 times the real time');
+    expect(found[0]!.title).toBe('Estimates in Shop work ran 2.6 times the time the work really took');
     expect(found[0]!.lead).toContain('Read SW#sizes and quote the agent time measured for the size');
     expect(found[0]!.evidence.map((e) => e.line)).toEqual(['the median of 6 scored items finished in the last 90 days', 'SW-7 was estimated at 6.3 times its real time']);
     expect(await fingerprint('estimate-high', found[0]!)).toBe(await fingerprint('estimate-high', estimateHigh.detect(facts({ estimates: [fit('SW', 9, 2.9)] }))[0]!));

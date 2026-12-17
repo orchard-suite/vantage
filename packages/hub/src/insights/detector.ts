@@ -183,6 +183,8 @@ export interface ScopeWaits {
 export interface SizeFit {
   readonly scope: string | null;
   readonly kind: string;
+  /** The kind's name, as a person reads it. */
+  readonly name: string;
   readonly size: string;
   readonly finished: number;
   /** How many took more than one run. */
@@ -195,6 +197,8 @@ export interface SizeFit {
 export interface EstimateFit {
   readonly scope: string | null;
   readonly kind: string;
+  /** The kind's name, as a person reads it. */
+  readonly name: string;
   readonly scored: number;
   /** The median of estimate over real time. */
   readonly ratio: number;

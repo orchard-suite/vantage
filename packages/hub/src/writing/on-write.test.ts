@@ -56,28 +56,32 @@ describe('the writing rules on a write (VAN-3150)', () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
     let calls = 0;
-    let clear = 2;
+    let pass: boolean | undefined = false;
+    let prompt = '';
     const ai: ModelProvider = {
       defaultModel: 'claude-haiku-5-5',
       models: async () => ['claude-haiku-5-5'],
-      ask: async () => {
+      ask: async (r) => {
         calls++;
-        if (clear === 0) throw new Error('the model API did not answer');
-        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', clear, unclear: ['cache path'] }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
+        prompt = r.prompt;
+        if (pass === undefined) throw new Error('the model API did not answer');
+        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', pass, unclear: ['cache path'] }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
       },
     };
     const ctx = { ...t.ctx, ai };
-    // No model named: nothing is judged.
+    // The judge is off: nothing is judged.
     expect((await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j0')).status).toBe('done');
     expect(calls).toBe(0);
-    await writeTitleJudge(ctx, p, { model: 'claude-haiku-5-5' }, 'api');
+    await writeTitleJudge(ctx, p, { on: true }, 'api');
     await expect(put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1')).rejects.toThrow('a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    // A title is read by the line for what it is: a work item's as a change, never a record's.
+    expect(prompt).toContain('is="a change or a fault"');
     expect((await put(ctx, p, { kind: 'SW', title: 'Prices ride the cache path' }, 'j2')).status).toBe('done');
     expect(calls).toBe(1);
-    // A score at the model's own bar passes; a judge that is down holds no write.
-    clear = 4;
+    // A title the judge passes goes in; a judge that is down holds no write.
+    pass = true;
     expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see prices at once' }, 'j3')).status).toBe('done');
-    clear = 0;
+    pass = undefined;
     expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the cart total at once' }, 'j4')).status).toBe('done');
   });
 
