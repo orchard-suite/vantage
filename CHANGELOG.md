@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.1](https://github.com/orchard-suite/vantage/compare/v7.31.0...v7.31.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** goals tree keeps the approved grid ([bff28d5](https://github.com/orchard-suite/vantage/commit/bff28d56a1b0da725eadb47597096334843eabc9))
+
 ## [7.31.0](https://github.com/orchard-suite/vantage/compare/v7.30.0...v7.31.0) (2026-12-17)
 
 ### Features
