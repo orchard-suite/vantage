@@ -10,7 +10,7 @@ import type { HubEnv } from './env.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { FRAME_PATH } from './app-paths.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mayCreateTeamWorkspace, memberWorkspaces } from '../authz.ts';
+import { beyondWorkspaces, mayCreateTeamWorkspace, memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { opensHub, overrides } from '../roles.ts';
 import { readerTheme, type ReaderTheme } from '../theme.ts';
 import { favoriteState } from '../favorites/repo.ts';
@@ -60,6 +60,8 @@ export interface FrameUser {
 export interface FrameModel {
   readonly user: FrameUser;
   readonly workspaces: readonly FrameWorkspace[];
+  /** The spaces an org reader or a Platform admin may open beyond their own, which the Spaces panel lists apart under Across the org (VAN-3203); empty for anyone else. */
+  readonly beyond: readonly FrameWorkspace[];
   /** Documents in spaces the reader does not own. */
   readonly sharedCount: number;
   /** Documents the reader starred. */
@@ -86,7 +88,7 @@ export interface FrameModel {
 
 /** The reader's frame. desk is the Desk's counts when the page read it already, so the rail's badge asks nothing again. */
 export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: DeskCount): Promise<FrameModel> {
-  const workspaces = await memberWorkspaces(ctx.db, p);
+  const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
   const [identity, documents, makes, favorites, shell, viewing, people] = await Promise.all([
     readerIdentity(ctx.db, p),
     homeDocuments(ctx.dbRead, workspaces, p),
@@ -100,6 +102,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
   return {
     user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: overrides(p), hub: opensHub(p), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
     workspaces: spaces,
+    beyond: beyondFrame(workspaces, beyond, p.userId),
     sharedCount: shared,
     starredCount: starred,
     shell,
@@ -112,6 +115,13 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     version: HUB_VERSION,
     sprout: { configured: sproutConfigured(ctx.config) },
   };
+}
+
+/** The spaces beyond the reader's own as the panel lists them, each mirror naming its sister wherever the sister is listed. */
+function beyondFrame(own: readonly AccessibleWorkspace[], beyond: readonly AccessibleWorkspace[], userId: string): FrameWorkspace[] {
+  if (!beyond.length) return [];
+  const ids = new Set(beyond.map((w) => w.slug));
+  return frameWorkspaces([...own, ...beyond], [], userId).spaces.filter((w) => ids.has(w.slug));
 }
 
 /** The banner's model while an admin views as this person (VAN-2019). */

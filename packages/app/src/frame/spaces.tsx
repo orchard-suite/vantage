@@ -3,7 +3,9 @@
  * Starred (their favorite spaces and the organization's pins, VAN-5012,
  * dragged to order them) with the starred documents under them; then every
  * space they may open, flat under one heading per scope (shell-groups.ts);
- * then what they hid. The open space shows its lines. At its foot, a new
+ * then what they hid; then, for an org reader or a Platform admin, every
+ * space their reach opens beyond their own, under Across the org (VAN-3203).
+ * The open space shows its lines. At its foot, a new
  * team workspace and how to connect an agent.
  */
 import { useRef, useState, type ReactNode } from 'react';
@@ -46,6 +48,8 @@ export interface PanelCtx {
   readonly onCreate: (o: { readonly space?: string }) => void;
   /** The areas inside each space, by the space's slug (VAN-2033). */
   readonly areas: Readonly<Record<string, readonly FrameWorkspace[]>>;
+  /** The rows are spaces beyond the reader's own (VAN-3203): they are not the reader's to star or hide. */
+  readonly beyond?: true;
 }
 
 const cur = (on: boolean) => (on ? { 'aria-current': 'page' as const } : {});
@@ -215,8 +219,8 @@ function SpaceRow({ c, w, cls, lead, label, hidden = false, areas = [] }: { read
   const inArea = areas.find((a) => c.open === a.slug);
   const open = c.open === w.slug || inArea !== undefined;
   // The reader's own space always sits first, so it takes no star (VAN-5034).
-  const star = c.frame.user.favorites && !hidden && cls !== 'sp-you';
-  const hide = lead === undefined;
+  const star = c.frame.user.favorites && !hidden && cls !== 'sp-you' && !c.beyond;
+  const hide = lead === undefined && !c.beyond;
   const name = label ?? w.name;
   const spaces = c.frame.shell.spaces;
   const lines = inArea ? { ...c, node: undefined } : c;
@@ -334,6 +338,8 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
   };
   const hand = frame.shell.prefs['spaces.hidden'];
   const p = panelGroups(frame.workspaces, frame.shell.spaces, frame.shell.scopes, hand, open);
+  // Spaces beyond the reader's own list every one, mirrors too: none starts hidden (VAN-3203).
+  const across = panelGroups(frame.beyond, frame.shell.spaces, frame.shell.scopes, { hide: [], show: frame.beyond.map((w) => w.slug) }, open);
   const c: PanelCtx = { frame, ...(open ? { open } : {}), ...(node ? { node } : {}), favs, hidden: new Set(state?.setting.hideable ? state.own.hidden : []), saveFavorites, onCreate, areas: p.areas };
   const box = useRef<HTMLElement>(null);
   useFollowHere(box, `${location.pathname}${location.search} ${open ?? ''} ${node ?? ''}`);
@@ -385,6 +391,20 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
             </details>
           ) : null}
         </nav>
+        {across.groups.length ? (
+          <details className="tn spx-beyond" open={open !== undefined && frame.beyond.some((w) => w.slug === open)}>
+            <summary className="spx-sec rule">
+              <Icon name="right" size={12} className="tw" />
+              <span className="t">Across the org</span>
+              <span className="ct">{frame.beyond.length}</span>
+            </summary>
+            <nav className="spx-list spx-groups" aria-label="Across the org">
+              {across.groups.map((g, i) => (
+                <Group key={g.scope?.id ?? i} c={{ ...c, areas: across.areas, beyond: true }} g={g} />
+              ))}
+            </nav>
+          </details>
+        ) : null}
       </Filtered>
       <div className="spx-foot">
         {frame.user.makesWorkspaces ? <NewWorkspace /> : null}

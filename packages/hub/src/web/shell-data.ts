@@ -14,7 +14,7 @@ import { reached } from '../models/model.ts';
 import { ownWrite } from '../desk/held.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
+import { beyondWorkspaces, memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { jobCounts } from '../jobs/install.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -128,6 +128,7 @@ export interface ShellNav {
   readonly starred: readonly ShellStar[];
   /** The scopes above the reader's spaces, parents first. */
   readonly scopes: readonly ShellScope[];
+  /** Every space the panel lists, by slug: the reader's own and those estate reach opens beyond them (VAN-3203). */
   readonly spaces: Readonly<Record<string, ShellSpace>>;
   /** The rail's badges: what waits on the reader, and their agents at work (rail-badges.ts). */
   readonly badges: RailBadges;
@@ -179,18 +180,20 @@ function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<str
 
 /** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. desk is the Desk's counts when the page read it already. */
 export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount): Promise<ShellNav> {
-  const workspaces = await memberWorkspaces(ctx.db, p);
+  const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
+  // The spaces estate reach opens beyond the reader's own (VAN-3203) draw in the panel too, so their lines and scopes come along; nothing of the reader's own reads them.
+  const listed = [...workspaces, ...beyond];
   const read = readPrefs(ctx.dbRead, p.userId);
   const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent] = await Promise.all([
-    readerScopes(ctx, p.orgId, workspaces),
+    readerScopes(ctx, p.orgId, listed),
     read,
-    kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
+    kindsIn(ctx.dbRead, p.orgId, listed.map((w) => w.id)),
     listRegistries(ctx, p),
     starredDocuments(ctx, p.userId, workspaces),
     read.then((pr) => railBadges(ctx, p, pr['badge.counts'], desk)),
     factsOf(ctx, p),
     emptyFor(ctx.dbRead, p.orgId),
-    workspaces.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
+    listed.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
     recentThings(ctx, p.userId, workspaces),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
@@ -200,9 +203,9 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
   const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
-  const slugOf = new Map(workspaces.map((w) => [w.id, w.slug]));
+  const slugOf = new Map(listed.map((w) => [w.id, w.slug]));
   const spaces = Object.fromEntries(
-    workspaces.map((w) => [
+    listed.map((w) => [
       w.slug,
       spaceOf(
         w,

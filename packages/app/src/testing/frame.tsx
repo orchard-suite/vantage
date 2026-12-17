@@ -22,6 +22,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
       { slug: 'me', name: 'A User', count: 2 },
       { slug: 'harbor', name: 'Harbor', count: 3 },
     ],
+    beyond: [],
     sharedCount: 3,
     starredCount: 0,
     shell: {

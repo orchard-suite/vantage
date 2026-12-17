@@ -1,4 +1,4 @@
-/** The org reader (VAN-3081): every workspace opens to them as a viewer, the role itself lets them write nothing, and only an admin grants it and takes it away. */
+/** The org reader (VAN-3081, VAN-3203): every workspace but other people's own opens to them as a viewer, and the Spaces panel lists it, the role itself lets them write nothing, and only an admin grants it and takes it away. */
 import { describe, expect, test } from 'bun:test';
 import { world, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
@@ -15,17 +15,19 @@ async function itemIn(t: TestApp, headers: Headers, workspace: string, prefix: s
 
 const personalOf = async (t: TestApp, headers: Headers): Promise<string> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
 
-/** Grace owns a workspace with an item; Ada owns her own; an admin may make Ada an org reader. */
+/** Grace owns a team workspace with an item and her own with another; Ada owns her own; an admin may make Ada an org reader. */
 const shop = world(async (t) => {
   const admin = (await t.bearer('admin', { admin: true })).headers;
   const ada = await t.bearer('ada', { admin: false });
   const grace = (await t.bearer('grace', { admin: false })).headers;
   const mine = await personalOf(t, ada.headers);
-  const theirs = await personalOf(t, grace);
+  const hers = await personalOf(t, grace);
+  const theirs = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: grace, body: JSON.stringify({ name: 'Galley' }) })).body as { slug: string }).slug;
   await itemIn(t, ada.headers, mine, 'SW');
   await itemIn(t, grace, theirs, 'GW');
-  const key = ((await t.json('/api/v1/items?kind=GW', { headers: grace })).body['rows'] as { key: string }[])[0]!.key;
-  return { admin, ada: ada.headers, grace, adaId: ada.principal.userId, mine, theirs, key };
+  await itemIn(t, grace, hers, 'PW');
+  const keyOf = async (k: string): Promise<string> => ((await t.json(`/api/v1/items?kind=${k}`, { headers: grace })).body['rows'] as { key: string }[])[0]!.key;
+  return { admin, ada: ada.headers, grace, adaId: ada.principal.userId, mine, theirs, hers, key: await keyOf('GW'), private: await keyOf('PW') };
 });
 
 async function estate() {
@@ -36,8 +38,8 @@ async function estate() {
 }
 
 describe('org reader', () => {
-  test('only an admin grants the role and takes it away; while held, every space opens as a viewer and their own as before', async () => {
-    const { t, admin, ada, grace, mine, theirs, key, makeReader, all } = await estate();
+  test('only an admin grants the role and takes it away; while held, every space but another person\'s own opens as a viewer, and the Spaces panel lists it', async () => {
+    const { t, admin, ada, grace, mine, theirs, hers, key, makeReader, all } = await estate();
     expect((await makeReader(grace, true)).status).toBe(403);
     expect((await makeReader(ada, true)).status).toBe(403);
     expect((await all(ada)).map((w) => w.slug)).not.toContain(theirs);
@@ -45,8 +47,13 @@ describe('org reader', () => {
     expect((await makeReader(admin, true)).body['is_reader']).toBe(true);
     const spaces = await all(ada);
     expect([spaces.find((w) => w.slug === theirs)?.role, spaces.find((w) => w.slug === mine)?.role]).toEqual(['viewer', 'author']);
-    // Their library stays what they own or were shared; the estate is a zoom, not their sidebar.
+    // Another person's own space never opens to the role: not listed, not by key, not in the panel.
+    expect(spaces.map((w) => w.slug)).not.toContain(hers);
+    expect((await t.json(`/api/v1/items/${t.made.private}`, { headers: ada })).status).toBe(404);
+    // Their library stays what they own or were shared; the Spaces panel lists the rest apart.
     expect(((await t.json('/api/v1/workspaces', { headers: ada })).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([mine]);
+    const frame = (await t.json('/api/app/frame', { headers: ada })).body as { workspaces: { slug: string }[]; beyond: { slug: string }[] };
+    expect([frame.workspaces.map((w) => w.slug), frame.beyond.map((w) => w.slug)]).toEqual([[mine], [theirs]]);
     expect((await t.json(`/api/v1/items/${key}`, { headers: ada })).status).toBe(200);
     expect((await t.json(`/api/v1/workspaces/${theirs}/documents/gw-work`, { headers: ada })).status).toBe(200);
     expect((await makeReader(admin, false)).body['is_reader']).toBe(false);

@@ -963,8 +963,9 @@ export interface IndexTarget {
   agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
-  An org reader (VAN-3081) opens every workspace as a viewer and changes
-  nothing there: what their own grants give them stays as it was, and
+  An org reader (VAN-3081) opens every workspace but another person's own
+  as a viewer, and changes nothing there (VAN-3203); the Spaces panel lists
+  the ones beyond their own grants under Across the org: what their own grants give them stays as it was, and
   the role adds viewer everywhere else. An org admin grants the role and
   takes it away (`PATCH /api/v1/admin/users/:user` with `reader`, or
   Make org reader on the person's admin page). Every token of a reader's
