@@ -160,7 +160,7 @@ export async function judgeFinders(ctx: AppContext, orgId: string, finders: read
     for (const [userId, workspaceId] of told) {
       await notifyPerson(ctx, { orgId, workspaceId, userId, kind: 'insight', title: `Vantage stopped looking for when ${d.about}`, body: reason, once: `finder-off:${d.id}:${now.toISOString()}` });
     }
-    ctx.log.warn('insights.finder.off', { orgId, detector: d.id, ...t, dismissed: open.length });
+    ctx.log.warn('insights.finder.off', { orgId, detector: d.id, ...t, closed: open.length });
     turned.push(d.id);
   }
   return turned;
