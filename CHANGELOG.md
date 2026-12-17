@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.33.2](https://github.com/orchard-suite/vantage/compare/v7.33.1...v7.33.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the backlog rewrites in rounds ([26ed820](https://github.com/orchard-suite/vantage/commit/26ed820421efbb8a82bf6ad47ef44d41d1002c86))
+
 ## [7.33.1](https://github.com/orchard-suite/vantage/compare/v7.33.0...v7.33.1) (2026-12-17)
 
 ### Bug Fixes
