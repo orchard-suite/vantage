@@ -105,10 +105,9 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
+      {kinds.length ? <Line lead={<Icon name="list" size={14} />} label="Work" href={tab('work')} on={n === 'work' || kinds.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : kinds.reduce((t, k) => t + k.count, 0) || undefined} /> : null}
       {/* Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
-      <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
-      {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
-      {kinds.length ? <Line lead={<Icon name="list" size={14} />} label="Work" href={tab('work')} on={n === 'work' || kinds.some((k) => n === `work:${k.address}`)} /> : null}
+      <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0) || undefined} />
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
       {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
       {regs.length === 1 ? (
@@ -138,10 +137,12 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       ) : null}
       {s?.standard !== undefined ? <Line lead={<Icon name="standard" size={14} />} label="Standard" href={`${base}/standard`} on={n === 'standard'} ct={`ed. ${s.standard}`} /> : null}
       <Line lead={<Icon name="book" size={14} />} label="Docs" href={`/library?space=${encodeURIComponent(w.slug)}`} on={n === 'docs'} ct={w.count || undefined} />
-      <Line lead={<Icon name="play" size={14} />} label="Jobs" href={`${base}/jobs`} on={n === 'jobs'} ct={s?.jobs ? `${s.jobs.on} on` : undefined} />
-      {watch ? <Line lead={<Icon name="eye" size={14} />} label={kindLabel(watch)} hint="What your agents keep an eye on for you; nothing here is yours to do" href={board(watch)} on={n === `work:${watch.address}`} ct={watch.count} /> : null}
       {inner}
-      <Fold label="More" on={parts.some(([t]) => n === `part:${t}`)}>
+      {/* The places people open less sit one fold down (VAN-5059): nothing leaves the space. */}
+      <Fold label="More" on={n === 'part:journal' || n === 'jobs' || (watch !== undefined && n === `work:${watch.address}`) || parts.some(([t]) => n === `part:${t}`)}>
+        {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
+        <Line lead={<Icon name="play" size={14} />} label="Jobs" href={`${base}/jobs`} on={n === 'jobs'} ct={s?.jobs ? `${s.jobs.on} on` : undefined} />
+        {watch ? <Line lead={<Icon name="eye" size={14} />} label={kindLabel(watch)} hint="What your agents keep an eye on for you; nothing here is yours to do" href={board(watch)} on={n === `work:${watch.address}`} ct={watch.count} /> : null}
         {parts.map(([t, label]) => (
           <Line key={t} label={label} href={partHref(t)} on={n === `part:${t}`} />
         ))}

@@ -6,7 +6,7 @@
 import { hubRoutes } from './hub-routes.ts';
 import { describe } from '../identity/describe.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
-import { headKind, workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
+import { headKind, orchestrateOf, workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
 import { dayText } from '../day.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
@@ -91,6 +91,8 @@ import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
+/** The looks that were Work's Plan, as a link named them: Orchestrate's now (VAN-3180). */
+const PLAN_LOOK: ReadonlySet<string> = new Set(['initiatives', 'schedule', 'builders', 'timeline', 'path']);
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -222,6 +224,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
       return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
     }
+    // A space's plan is Orchestrate's, cut to the space (VAN-3180 point 1): an old link to a plan look in Work opens it there.
+    if (PLAN_LOOK.has(c.req.query('view') ?? '') || PLAN_LOOK.has(c.req.query('look') ?? '')) return c.redirect(orchestrateOf(workspace).href);
     const tab0 = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
     // A request kind's owner sees which lines its declines quote (VAN-3149).
     const declines = tab0.current && isRequest(tab0.current.definition) && workspace.role === 'author' ? await declinesByLine(ctx.dbRead, [workspace.id], tab0.current.id) : [];

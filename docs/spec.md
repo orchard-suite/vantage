@@ -4486,10 +4486,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Opening an outcome draws its path: its parts as stops in the order they
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
-  roadmap kind's Work tab draws the same surface as Plan's three looks,
-  Builders, Initiatives, and Timeline, beside List and Board, so a
-  kind reads the same everywhere and no second page shows the same items
-  (VAN-3168). A document that defines a kind
+  roadmap kind's Work tab draws its items as a list and links to the
+  space's Orchestrate, the one page that draws Builders, Initiatives, and
+  Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
@@ -5565,11 +5564,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   list of all its work, every kind but the agents' watchlist, orders,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
   clause of its query, never a place: no panel line, list, or board is
-  named for one. It has three looks drawn by one engine from the same
-  rows: List and Board on the server, and Plan, the roadmap surface's
-  Builders, Initiatives, and Timeline, for a roadmap kind (VAN-3125,
-  VAN-3168), with a department's Lineup. A list sorted by rank stands
-  for Ranked. Picking several items for a bulk act works in every look.
+  named for one. Its looks are drawn by one engine from the same rows:
+  List and Board, and a department's Lineup. Planning is the space's
+  Orchestrate, one link below the list (VAN-3180). A list sorted by rank
+  stands for Ranked. Picking several items for a bulk act works in every look.
   Views run across the top (Incoming, Moving, Next up, Mine,
   Everything, then saved ones), each with its count; facets beside the
   bar (Kind, Filed by, State, Working on it, Created) each write one clause.

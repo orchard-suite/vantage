@@ -3,8 +3,9 @@
  * it out: the work head with its three looks; the views across the top;
  * the query bar; the facets with Group, Sort, and the row size beside
  * them; one sentence of what the list holds; then the rows in the look the
- * display names, beside the peek, or the roadmap surface for Plan. A
- * request kind's front door and its declines sit below the list. A board
+ * display names, beside the peek, or the lineup's roadmap surface. A
+ * request kind's front door and its declines sit below the list, and under
+ * all, the link to plan the work in Orchestrate (VAN-3180). A board
  * wears its shared views above it; picked rows raise the bar of acts on
  * many.
  */
@@ -137,6 +138,12 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
           </p>
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
           {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}
+          <p className="none-here">
+            To plan this work or hand it out:{' '}
+            <a className="link" href={w.orchestrate.href}>
+              {w.orchestrate.text} →
+            </a>
+          </p>
         </WorkHeader>
       )}
     </>

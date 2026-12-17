@@ -1,9 +1,9 @@
 /**
  * The head every view of a space's work wears (VAN-5017, VAN-5073), as
  * work-head.ts lays it out: the board tile, the title, one line of words,
- * and the three looks at the right (List, Board, Plan), which fold to one
- * menu on a phone. While Plan is open its own looks sit under the head.
- * Moving between the looks never moves it; the look's body follows inside.
+ * and the looks at the right (List, Board, Lineup), which fold to one menu
+ * on a phone. Moving between the looks never moves it; the look's body
+ * follows inside.
  */
 import type { ReactNode } from 'react';
 import type { WorkHeadModel } from '../../../hub/src/web/work-head.ts';
@@ -22,7 +22,6 @@ export function WorkHeader({ h, children }: { readonly h: WorkHeadModel; readonl
             h.words
           ),
         ]} actions={<ViewTabs label={h.label} tabs={h.tabs} />} />
-      {h.looks.length ? <ViewTabs label="Plan" tabs={h.looks} /> : null}
       {children}
     </div>
   );

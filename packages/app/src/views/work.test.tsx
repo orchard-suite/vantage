@@ -25,8 +25,8 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
         { label: 'Board', href: '/w/shop?tab=work&kind=SW&view=board', current: true, view: 'board' },
         { label: 'List', href: '/w/shop?tab=work&kind=SW&view=list', view: 'list' },
       ],
-      looks: [],
     },
+    orchestrate: { text: 'Orchestrate, Shop', href: '/w/shop/orchestrate' },
     facets: [],
     filter: {
       action: '/w/shop',
