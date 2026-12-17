@@ -6,7 +6,8 @@
 # most context one of its own turns read since the report before. Each
 # session counts only the turns it ran: a resumed session's transcript
 # starts with copies of the turns before it, still stamped with the session
-# that ran them. Totals only: no words of a session leave this file. It
+# that ran them, and a forked one's copies are marked with the session they
+# came from. Totals only: no words of a session leave this file. It
 # prints the report's body on one line and the newest message it counted on
 # the next; nothing when the run used no tokens. A shell and awk alone, as
 # the rest of the session hook, so every machine the plugin runs on reports.
@@ -65,6 +66,8 @@ substr($0, 1, 8) == "-- file " { file++; split($0, w, " "); session = w[3]; main
   sid = str(substr($0, 1, m), "sessionId")
   if (sid == "") sid = str(substr($0, last($0, "usage")), "sessionId")
   if (sid != "" && sid != session) next
+  # A forked session copies the turns before it under its own session, each marked with the session it came from.
+  if (index(substr($0, last($0, "usage")), "\"forkedFrom\":")) next
   if (str(msg, "role") == "user") next
   model = str(msg, "model")
   if (model == "" || substr(model, 1, 1) == "<") next

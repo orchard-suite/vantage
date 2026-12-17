@@ -15,6 +15,8 @@ const main = [
   JSON.stringify({ type: 'user', timestamp: '2026-12-01T10:00:00.000Z', message: { role: 'user', content: 'Cache the prices' } }),
   // A resumed session's transcript starts with the turns before it, stamped with the session that ran them and counted there.
   said('old', '2026-11-30T10:00:00.000Z', 'claude-opus-5-5', usage(999, 999_999, 0, 999), false, undefined, 'earlier'),
+  // A forked session's copies carry its own session, and the session they came from.
+  said('old', '2026-11-30T10:00:00.000Z', 'claude-opus-5-5', usage(999, 999_999, 0, 999)).replace(/}$/, ',"forkedFrom":{"sessionId":"earlier","messageUuid":"u1"}}'),
   // One message written over two lines carries its usage on each: counted once.
   said('m1', '2026-12-01T10:01:00.000Z', 'claude-opus-5-5', usage(10, 1000, 500, 50, 500)),
   said('m1', '2026-12-01T10:01:01.000Z', 'claude-opus-5-5', usage(10, 1000, 500, 50, 500)),
@@ -41,7 +43,7 @@ function spend(since = '', withHelper = false, more: Record<string, string> = {}
 }
 
 describe('what a session spent', () => {
-  test("sums each model's messages once, its own and its helpers' beside it, never a tool's words or a turn a session before it ran", () => {
+  test("sums each model's messages once, its own and its helpers' beside it, never a tool's words or a turn a session before it ran, resumed or forked", () => {
     expect(spend('', true)).toEqual({
       body: { usage: [{ model: 'claude-haiku-5-5', input: 100, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 90_000, output: 10 }, OPUS], peak: 4105 },
       // The peak is the session's own context, never a helper's.
