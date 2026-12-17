@@ -2639,7 +2639,9 @@ Where Orrery judges a number against its budget (ORC-1015), its light
 draws beside it as a color and a word, in a table, the grid, a `stat`,
 and a `headline`; the panel keeps no threshold of its own, and a number
 with no budget shows none. A `kind: orrery` widget at size `s` is the
-query's headline. Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
+query's headline. At size `l`, an answer with a dated column draws a line
+over time, and a number Orrery holds to a budget draws that budget as a
+dashed line beside it; an answer with no date keeps its first 25 rows. Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
 suite's shared package; a `list` of one blueprint with no conditions,
 words, or range shows each column's chips under it. A panel the hub
 cannot read says why in its place; one it refuses names the field. `POST /dashboards/panel/preview` with `widget` (or its YAML as
