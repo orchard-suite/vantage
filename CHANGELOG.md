@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.33.1](https://github.com/orchard-suite/vantage/compare/v7.33.0...v7.33.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** move the sprout pin for the mirror tool ([ddb1db3](https://github.com/orchard-suite/vantage/commit/ddb1db3bb4573a425128cfbd49d8ef903211cd33))
+
 ## [7.33.0](https://github.com/orchard-suite/vantage/compare/v7.32.2...v7.33.0) (2026-12-17)
 
 ### Features
