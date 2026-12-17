@@ -3963,7 +3963,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   template's name, or `machine` for the person's own machine), `together`
   (`one at a time` or `together`), `from` (the hub stamps where it was
   written: `sprout:<conversation>` or `run:<run>`), `move` (whose move it
-  is: run, machine, or person), and `tries`; the hub keeps the last
+  is: run, machine, person, or proof), and `tries`; the hub keeps the last
   three, and a writer's are dropped. With no owner named, the person who
   gave it owns it. Its lifecycle is open (in progress), done, and stopped
   (parked); only the hub finishes it, and its person stops or restarts it
@@ -3980,7 +3980,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   if nobody took it up. A question on a goal's part is the order's news
   and its person's move, as one on the goal is. A goal whose stream is full does not start: the order
   names what fills the stream under what waits on the person, and it is
-  their move. A goal said done is not said again for a move between done
+  their move. A goal whose every wait is the hub's own (built, its
+  commits waiting on a release) starts no worker: no person or agent
+  moves it, and once every open goal stands so the order's move is
+  `proof`, the hub's, until the proof arrives and the goal finishes. A goal said done is not said again for a move between done
   states. A run that goes quiet (its claim ended `lost`) is
   nudged: the hub notes the goal to that run, which hears it if it beats
   again, and queues one `order-pass` for the order ten minutes on. If
@@ -4009,7 +4012,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   log line: what it did and why. A pass that does not speak marks its
   line `quiet`, and only a spoken line reaches the conversation. The log
   reads at three heights from those events alone: the order's page shows
-  them whole, a space's Overview lists every order that waits on its work
+  them whole, folded beneath its own view (not a work item's): one
+  sentence on where it stands and whose move it is, a graph of when
+  agents worked its goals with a mark where each reached its state,
+  tiles for its goals, its promises met, and its code shipped, its
+  goals in the order they run with who moves each, and the ways to
+  change its course, each saying what it does and asking why before it
+  acts, a space's Overview lists every order that waits on its work
   or lives in it, and My work lists the reader's own orders across every
   program, each with whose move it is, its goals so far, and its newest
   line. An order is not work to a forecast. The hub's

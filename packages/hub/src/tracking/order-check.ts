@@ -201,6 +201,8 @@ const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.clas
  */
 const started = (g: Goal): boolean => g.busy || g.ordered || g.settling || g.resumes;
 const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.title})`;
+/** Only the hub moves it now: it, or every item at the end of its waits, waits on proof the hub reads. A worker started on it would find nothing to do. */
+const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && g.stands.every((s) => s.hub);
 
 /** A run that ended this way left its work undone. */
 const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
@@ -376,7 +378,7 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // A goal that waits moves only as what it waits on moves, read from the one fold (ORC-4026), whoever holds it: the session on it is its waiter.
   const working = open.filter((g) => !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Goals take their turns in their program's one order, so a move on the roadmap steers the order (VAN-5055).
-  const ready = inOneOrder(open.filter((g) => !started(g) && !g.waits && !g.asked), (g) => g.place);
+  const ready = inOneOrder(open.filter((g) => !started(g) && !g.waits && !g.asked && !onProof(g)), (g) => g.place);
   const idle = !askTwice && !(working.length || restart.length || waking.length || nudge.length);
   // A goal whose stream is full is skipped, and the order says what fills the stream (VAN-3165); with none left to start, it asks its person.
   const together = order.labels['together'] === TOGETHER;
@@ -396,9 +398,9 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.` });
     if (told.has(g.id)) continue;
     if (g.asked) placed.push({ whose: 'yours', line: `${named(g)} waits on you: its page has the card.` });
-    else if (!working.includes(g) && !g.waits) placed.push({ whose: 'under-way', line: `${named(g)} waits its turn.` });
+    else if (!working.includes(g) && !g.waits && !onProof(g)) placed.push({ whose: 'under-way', line: `${named(g)} waits its turn.` });
     else if (!g.stands.length) placed.push({ whose: 'others', line: `${named(g)} waits on work outside this order.` });
-    else for (const s of g.stands) placed.push({ whose: s.mine ? 'yours' : s.working ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
+    else for (const s of g.stands) placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
   }
   // A goal that waits on its person makes the order theirs, as a question does (VAN-5049 point 12), so its card and its wake name the same mover.
   const asking = askTwice !== undefined || (full.length > 0 && !start.length) || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
@@ -413,7 +415,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   }
   // While a goal is open, Next says what it waits for, never that nothing starts.
   if (!parts.next.length) parts.next.push(`No new goal starts until ${open.map(named).join(' and ')} ${open.length > 1 ? 'ship' : 'ships'}.`);
-  const move: OrderMove = asking || !moving ? 'person' : seat === MACHINE ? 'machine' : 'run';
+  // With only proof left to arrive, the hub carries the order: nobody is asked, and nothing is started.
+  const move: OrderMove = asking ? 'person' : moving ? (seat === MACHINE ? 'machine' : 'run') : open.every(onProof) ? 'proof' : 'person';
   // A step that is its person's, which the last wake did not say, is news they hear, as a question is; what others move is never theirs to hear.
   if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.

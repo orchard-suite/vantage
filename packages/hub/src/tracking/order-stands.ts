@@ -28,6 +28,8 @@ export interface Stand {
   readonly mine: boolean;
   /** An agent run, a machine, or the agents acting for the order's person work it. */
   readonly working: boolean;
+  /** The hub moves it on its own, once its proof arrives: no worker has anything to do on it. */
+  readonly hub: boolean;
   /** What follows the goal's name when it is the goal itself (`waits on you`), and what follows an item it waits on (`which is yours to move`). */
   readonly said: { readonly self: string; readonly item: string };
 }
@@ -76,9 +78,9 @@ export async function standsOf(ctx: AppContext, orgId: string, person: string | 
   return out;
 }
 
-type Said = Pick<Stand, 'mine' | 'working' | 'said'>;
+type Said = Pick<Stand, 'mine' | 'working' | 'hub' | 'said'>;
 
-const words = (mine: boolean, working: boolean, self: string, item: string): Said => ({ mine, working, said: { self, item } });
+const words = (mine: boolean, working: boolean, self: string, item: string, hub = false): Said => ({ mine, working, hub, said: { self, item } });
 
 /** Who moves an item, said to the order's person. */
 function whoOf(m: ItemMover, person: string | null, names: ReadonlyMap<string, string>): Said {
@@ -88,7 +90,7 @@ function whoOf(m: ItemMover, person: string | null, names: ReadonlyMap<string, s
   if (v.kind === 'run') return words(false, true, 'is under way', 'which a run works now');
   if (v.kind === 'machine') return words(false, true, 'is under way', `which ${v.who === person ? 'your machine' : `the machine of ${name(v.who)}`} works now`);
   if (v.kind === 'nobody') return words(false, false, `waits on nobody: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`, `which nobody moves: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`);
-  if (v.who === HUB_QUEUE) return words(false, false, `waits on ${m.turn.text}`, `which waits on ${m.turn.text}`);
+  if (v.who === HUB_QUEUE) return words(false, false, `waits on ${m.turn.text}`, `which waits on ${m.turn.text}`, true);
   if (v.who.startsWith('agents:')) {
     const id = v.who.slice('agents:'.length);
     return id === person ? words(false, true, 'is under way', 'which your agents work next') : words(false, false, `waits on the agents acting for ${name(id)}`, `which the agents acting for ${name(id)} move next`);
