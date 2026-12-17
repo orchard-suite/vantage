@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.28.0](https://github.com/orchard-suite/vantage/compare/v7.27.2...v7.28.0) (2026-12-17)
+
+### Features
+
+* **vantage:** fuses on builders at once and spend ([bb2526a](https://github.com/orchard-suite/vantage/commit/bb2526ad7088a4e500c55aef4293c85d074b08ec))
+
 ## [7.27.2](https://github.com/orchard-suite/vantage/compare/v7.27.1...v7.27.2) (2026-12-17)
 
 ### Bug Fixes
