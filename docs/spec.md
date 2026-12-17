@@ -4266,9 +4266,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   spaces (`desk/title-backlog.ts`): the judge reads each, the
   hub's writing model rewrites one under the bar, the judge reads the
   rewrite, and it is mended as the admin who turned the backlog on. A
-  person's own title is never touched. The backlog turns
-  itself off when nothing is left; `GET /admin/title-judge` says how many
-  were reworded and how many are left.
+  person's own title is never touched. A title no rewrite got past the
+  judge waits for a person: the fact `is: unclear` lists it in the work
+  list. The backlog turns itself off when nothing is left but those;
+  `GET /admin/title-judge` says how many were reworded and how many are
+  left.
 - **Reshaping.** Work changes shape in one act each, through the gate
   (VAN-0007): an open criterion becomes a part under its item, and a
   part with no work of its own becomes its parent's last criterion and is
