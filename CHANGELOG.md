@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.7](https://github.com/orchard-suite/vantage/compare/v7.24.6...v7.24.7) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** count only agents' questions ([7709aaf](https://github.com/orchard-suite/vantage/commit/7709aafea37e4b0c657e15603f2c4fb50de0a35b))
+
 ## [7.24.6](https://github.com/orchard-suite/vantage/compare/v7.24.5...v7.24.6) (2026-12-17)
 
 ### Bug Fixes
