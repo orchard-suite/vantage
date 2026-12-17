@@ -47,6 +47,7 @@ export interface WaitingRecord {
   readonly workspace: string;
   /** The record's page, from the hub's root. */
   readonly url: string;
+  /** When it was last written, so its row ages from then. */
   readonly updated: string;
   readonly amends: readonly string[];
   readonly supersedes: string | null;
@@ -83,13 +84,14 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
   const mine = candidates.filter((c) => waiting.has(c.id)).map((c) => c.id);
   const order = new Map(mine.map((id, i) => [id, i]));
   const placed = (await placedByIds(ctx.dbRead, p.orgId, mine.slice(0, limit))).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  const touched = new Map(placed.map((r) => [r.id, r.updated_at.toISOString()]));
   const rows = (await present(ctx, p, placed)).map((d) => ({
     id: d.id,
     ref: d.ref,
     title: d.title,
     workspace: d.workspace,
     url: recordUrl(d.workspace, d.ref),
-    updated: d.updatedOn,
+    updated: touched.get(d.id) ?? d.updatedOn,
     amends: d.amends.map((a) => a.ref),
     supersedes: d.supersedes?.ref ?? null,
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
