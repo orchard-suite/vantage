@@ -1352,13 +1352,12 @@ canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
 the look switch (Builders, Initiatives, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
-an item or a run moves, and reads again each minute. The same surface is
-Work tab's Plan look for a roadmap type, as Builders, Initiatives, and
-Timeline, beside List and Board, narrowed by the tab's query; there Plan
-switches the look, and a person picks items for the tab's acts on many
-from any of the three. On the Work tab a list sorted by rank stands for
-Ranked: a type's own items in the program's lineup, dragged to rank.
-The surface is also a space's or a person's Orchestrate page (VAN-3180). On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
+an item or a run moves, and reads again each minute. The surface is a
+space's or a person's Orchestrate page (VAN-3180), the one place work is
+planned and handed out: a space's Work tab draws none of its looks, and
+links to the space's Orchestrate. On the Work tab a list sorted by rank
+stands for Ranked: a type's own items in the program's lineup, dragged
+to rank. On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
 act, and Nudge tells a stuck builder to say where it stands. Each
@@ -4231,9 +4230,9 @@ the item that replaced it.
   the item and the fact follows.
 - A space's Work tab is one list of all its work (VAN-5073): every type
   but the agents' watchlist, orders, proposals, insights, goals, and
-  milestones. It has three looks, List, Board, and Plan (a roadmap
-  type's Builders, Initiatives, and Timeline, and a department's
-  Lineup). A type is a clause of the item query (see Queries below),
+  milestones. Its looks are List, Board, and, where a scope above
+  steers the space, Lineup; planning the work and handing it out is the
+  space's Orchestrate, one link below the list (VAN-3180). A type is a clause of the item query (see Queries below),
   never a place of its own: `kind: shop/work`. The query is typed in
   its bar, where each clause stands as a chip in a person's words that
   they change or remove (VAN-5044). Facets beside the bar (Kind, Filed

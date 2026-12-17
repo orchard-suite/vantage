@@ -22,7 +22,7 @@ import { isRequest } from '../tracking/risk.ts';
 import type { LinePressure } from '../tracking/align.ts';
 import { isMounted, type Display, type Source, type ViewId } from './list/display.ts';
 import type { ListSource, RoadmapMount } from './list/model.ts';
-import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
+import { orchestrateOf, viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Who } from './work-who.ts';
 import { workViews, type WorkViews } from './work-saved.ts';
 import { boardBar, type BoardBar, type BoardViews } from './work-board-views.ts';
@@ -123,6 +123,8 @@ export interface WorkView {
   readonly board?: BoardBar;
   readonly bulk?: BulkBar;
   readonly remember?: ViewId;
+  /** Where this space's work is planned and handed out (VAN-3180 point 1). */
+  readonly orchestrate: { readonly text: string; readonly href: string };
 }
 
 const CLASS_TEXT: Readonly<Record<ItemState['class'], string>> = { 'not-started': 'not started', 'in-progress': 'in progress', done: 'done', parked: 'set aside' };
@@ -168,7 +170,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const facets = m.facetCounts ? facetsOf({ kinds: m.kinds, current: cur, query: m.filters.query, counts: m.facetCounts, who: m.who, me: m.me, href: at }) : [];
   const views = workViews(ws, undefined, view, m.filters.query, m.viewCounts ?? {}, m.saved);
   const tally = tallyOf(m);
-  const base = { head, filter, facets, views, ...(tally ? { tally } : {}) };
+  const base = { head, filter, facets, views, orchestrate: orchestrateOf(ws), ...(tally ? { tally } : {}) };
   if (!cur && !m.all) return { ...base, none: { href: `/w/${encodeURIComponent(ws.slug)}/flow/new` } };
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;

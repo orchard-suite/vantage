@@ -5,8 +5,8 @@
  * verbs, so a person sees what an agent or a module would, and hands the
  * list engine its source. A board by state reads each state as its own
  * column, its done columns what its view's done query holds, this week's
- * finished work by default (VAN-3060); Plan's looks are the roadmap
- * surface, mounted, and read nothing here (VAN-3168). A board's columns are
+ * finished work by default (VAN-3060); the lineup is the roadmap
+ * surface, mounted, and reads nothing here (VAN-3168). A board's columns are
  * the lifecycle, and a shared view of it narrows and shapes it for everyone
  * alike (VAN-3101). The list opens by the day filed, each day whole
  * (VAN-5073), and the facets count the space's items by kind, filer, and
