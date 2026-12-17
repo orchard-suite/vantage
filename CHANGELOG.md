@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.19.0](https://github.com/orchard-suite/vantage/compare/v7.18.4...v7.19.0) (2026-12-17)
+
+### Features
+
+* **vantage:** an order's own page and its proof move ([b7ffc81](https://github.com/orchard-suite/vantage/commit/b7ffc813322785a38cd084088f5935303a4a6d60))
+* **vantage:** draw an order as its own page ([b1988f9](https://github.com/orchard-suite/vantage/commit/b1988f9ac2f0b9abb316e8a8dbf619183518ee4e))
+
+### Bug Fixes
+
+* **vantage:** orders never start a worker on proof ([dedbe64](https://github.com/orchard-suite/vantage/commit/dedbe644b60167955389c8d2f1b7d24191dbc6a0))
+
 ## [7.18.4](https://github.com/orchard-suite/vantage/compare/v7.18.3...v7.18.4) (2026-12-17)
 
 ### Bug Fixes
