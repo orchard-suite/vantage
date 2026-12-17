@@ -124,10 +124,9 @@ function outcomeGroup(f: MoneyFacts): MeterGroup {
 
 export function moneyModel(f: MoneyFacts, spend: SpendView, load: readonly LoadBudgetUse[], zone: string): MoneyModel {
   const agents = spend.months.find((m) => m.month === f.month);
-  const agentUsd = agents?.spent.find((s) => s.currency === 'USD')?.amount ?? 0;
   const others = (agents?.spent ?? []).filter((s) => s.currency !== 'USD');
   const parts: readonly (Omit<MoneySource, 'amount' | 'share'> & { readonly n: number })[] = [
-    { id: 'agents', title: 'Agents', n: agentUsd, line: `${plural(agents?.runs ?? 0, 'priced piece', 'priced pieces')} of work on items`, href: '#spend' },
+    { id: 'agents', title: 'Agents', n: f.agents.usd, line: `What ${plural(f.agents.runs, 'agent session')} spent, from each one's own reports`, href: '#spend' },
     { id: 'jobs', title: 'Jobs', n: f.jobs?.usd ?? 0, line: f.jobs ? 'Runs of installed jobs, as the catalog meters them' : 'No catalog meters the jobs', href: '/admin/jobs' },
     { id: 'sprout', title: 'Sprout', n: f.model.sprout, line: "Sprout's turns, on the hub's key", href: '/admin/sprout' },
     { id: 'model', title: 'The hub model', n: f.model.usd, line: 'Revisions, drawings, and small asks', href: '#mu' },

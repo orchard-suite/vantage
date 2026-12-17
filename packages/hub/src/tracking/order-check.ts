@@ -61,6 +61,7 @@ import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
+import { fusesFor } from './fuse.ts';
 import type { Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
@@ -127,7 +128,9 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
         [orgId, news],
       )
     : [];
-  for (const o of touched) {
+  // An order a fuse holds looks again on every pass: a builder that let go, a raised cap, or a new month may let it start (VAN-3200).
+  const held = await ctx.db.query<{ id: string }>(`select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} and o.labels ->> 'move' = 'held' and o.id <> all($2::text[]) order by o.created_at`, [orgId, touched.map((o) => o.id)]);
+  for (const o of [...touched, ...held]) {
     try {
       await carry(ctx, orgId, o.id, events);
     } catch (err) {
@@ -184,6 +187,10 @@ export interface Goal {
   readonly doneStates: readonly string[];
   /** Why it may not start now: its initiative holds as many started items as it may (VAN-3165). */
   readonly full: string | null;
+  /** Why a fuse holds it now: builders at once, or spend (VAN-3200); the hub starts it once the fuse lets go. */
+  readonly fused: string | null;
+  /** Its scope, else its workspace's: where the builder limit counts it. */
+  readonly scope: string | null;
   /** Where it stands in its program's lineup (VAN-5055); none for an item in no initiative. */
   readonly place?: Place;
   /** Who moves it next, or each item at the end of what it waits on (order-stands.ts); none for an item closed. */
@@ -209,12 +216,12 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
 const STOPPED_CLAIM = new Set(['lapsed']);
 
-type GoalRow = Omit<Goal, 'doneStates' | 'full' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
+type GoalRow = Omit<Goal, 'doneStates' | 'full' | 'fused' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
 
 /** The order's items in the order they were linked, each with whether it rests, its kind's done states, whether its initiative is full, and who moves it next as told to the order's person. */
 async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string | null): Promise<Goal[]> {
   const rows = await db.query<GoalRow>(
-    `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id,
+    `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
             coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0)), false) as ordered,
             coalesce(s.at < g.at, false) as lapsed,
             coalesce(s.at < g.at and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
@@ -248,7 +255,7 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
     const def = defs.get(r.kind_id);
     const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
     const busy = r.held || r.parts.some((x) => x.held);
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -358,6 +365,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // Where the hub starts an item: the template, or the person's machine it names; none when only the conversation that wrote the order can.
   const where = seat === MACHINE ? machine : seat;
   const restart: Goal[] = [];
+  // An item a fuse holds starts nothing: the hub starts it once the fuse lets go (VAN-3200).
+  const holding: Goal[] = [];
   // With no machine to start on, a run on a person's machine starts again only through the conversation that wrote the order, which must hear of it.
   const waking: Goal[] = [];
   let askTwice: Goal | undefined;
@@ -367,6 +376,9 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
       askTwice = g;
       heard = true;
       say('waits', `${named(g)} stopped ${tries} times. It waits on you: look at it, then say to try again or let it go.`, g);
+    } else if (g.fused) {
+      holding.push(g);
+      say('next', `The run on ${named(g)} stopped. ${g.fused}.`, g);
     } else if (where === undefined) {
       waking.push(g);
       say('waits', `The run on ${named(g)} stopped. Wake the session that held it, or open a new worker on it.`, g);
@@ -385,8 +397,12 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   const first = ready.findIndex((g) => !g.full);
   const turn = askTwice ? [] : together ? ready : idle ? ready.slice(0, first < 0 ? ready.length : first + 1) : [];
   const full = turn.filter((g) => g.full);
-  const start = turn.filter((g) => !g.full);
+  const start = turn.filter((g) => !g.full && !g.fused);
   for (const g of full) say('waits', `${g.full}.`, g);
+  for (const g of turn.filter((x) => !x.full && x.fused)) {
+    holding.push(g);
+    say('next', `${named(g)} is next. ${g.fused}.`, g);
+  }
   if (full.length && !start.length && order.labels['move'] !== 'person') heard = true;
   for (const g of start) {
     const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} is next`;
@@ -406,7 +422,7 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   const asking = askTwice !== undefined || (full.length > 0 && !start.length) || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   // With nothing under it moving, the order is its person's (VAN-5049 point 8), so what holds it is theirs to see.
-  const stuck = !asking && !moving;
+  const stuck = !asking && !moving && !holding.length;
   // The log says where items stand only when nothing new happened, so a change of whose move it is reads with its why.
   const nothingNew = !news.length;
   for (const x of placed) {
@@ -416,7 +432,7 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // While an item is open, Next says what it waits for, never that nothing starts.
   if (!parts.next.length) parts.next.push(`No new item starts until ${open.map(named).join(' and ')} ${open.length > 1 ? 'ship' : 'ships'}.`);
   // With only proof left to arrive, the hub carries the order: nobody is asked, and nothing is started.
-  const move: OrderMove = asking ? 'person' : moving ? (seat === MACHINE ? 'machine' : 'run') : open.every(onProof) ? 'proof' : 'person';
+  const move: OrderMove = asking ? 'person' : moving ? (seat === MACHINE ? 'machine' : 'run') : holding.length ? 'held' : open.every(onProof) ? 'proof' : 'person';
   // A step that is its person's, which the last wake did not say, is news they hear, as a question is; what others move is never theirs to hear.
   if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
@@ -456,7 +472,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
   const seat = seatOf(order);
   const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
-  const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
+  const c = workOut(order, await fused(ctx, orgId, order, goals), all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
   if (c.none) return;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT, session: hubSession(ORDER_AGENT.id, orderId) } : undefined;
   // A start acts as the order's person: it delegates the item to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that wrote the order opens the worker.
@@ -498,6 +514,20 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   });
   if (c.log.length && speaks) await wakeHub(ctx, order, parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
+}
+
+/**
+ * The order's items with what a fuse holds (VAN-3200): each item it could
+ * start, in its program's lineup, takes the room left under the builder
+ * limit, or the line that holds it. The fuses are read only when an item
+ * could start.
+ */
+async function fused(ctx: AppContext, orgId: string, order: ItemState, goals: readonly Goal[]): Promise<Goal[]> {
+  const could = inOneOrder(goals.filter((g) => !closed(g) && !started(g) && !g.asked && !g.waits && !g.full && !onProof(g)), (g) => g.place);
+  if (!could.length) return [...goals];
+  const fuses = await fusesFor(ctx, orgId, order.owner?.kind === 'user' ? order.owner.id : null);
+  const why = new Map(could.map((g) => [g.id, fuses.hold(g)] as const));
+  return goals.map((g) => (why.get(g.id) ? { ...g, fused: why.get(g.id)! } : g));
 }
 
 /**

@@ -69,6 +69,8 @@ export async function orderLeadOf(ctx: AppContext, p: Principal, f: Found): Prom
           ? 'Agents work its items.'
           : move === 'proof'
             ? 'Its items are built. Each finishes on its own once the hub sees it released.'
+            : move === 'held'
+              ? 'A limit holds its next item. The hub starts it once the limit lets go.'
             : 'It is about to start its first item.';
   const slug = (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [o.item.workspaceId]))[0]?.slug ?? '';
   return { key: o.item.key, title: o.item.title, url: itemUrl(slug, o.item.key), self, says, ...(stuck ? { stuck } : {}) };

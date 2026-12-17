@@ -3,11 +3,14 @@
  * runs, or items, over a day, a week, or a month in the estate's time zone.
  * An admin also sets a limit for all of one person's agents together, and a
  * cap for the house (every agent in the organization), held the same way.
- * What was spent is read from what runs reported: each run record's cost
- * and tokens, the runs an agent or a routine started, and the items they
- * took. The queue gives no work past a budget, a claim past it is refused,
- * a routine at it does not fire, and the agent's owner is told once in
- * the window.
+ * What was spent is read from what runs reported: money from each run's
+ * own spend reports as it goes (VAN-3065, VAN-3200), or the cost its
+ * finishes carried for a run that sent none; tokens from its run records;
+ * the runs an agent or a routine started, and the items they took. The
+ * queue gives no work past a budget, a claim past it is refused, a routine
+ * at it does not fire, no order starts an item past the house's or a
+ * person's (tracking/fuse.ts), and the agent's owner is told once in the
+ * window.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -17,6 +20,11 @@ import { notifyPerson } from '../notify/notify.ts';
 import type { Principal } from '../auth/principal.ts';
 import { ROUTINES, routineOfRun } from './routine.ts';
 import { acts } from '../models/agent-acts.ts';
+import { itemTransaction } from './feed.ts';
+import { append, HUB, stateById } from './store.ts';
+import { kindById } from './kinds.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { queueOrderPass } from './order-check.ts';
 
 export const MEASURES = ['money', 'tokens', 'runs', 'items'] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -62,6 +70,8 @@ export async function budgetsOn(db: Db, orgId: string, subjects: readonly Subjec
 export async function putBudget(db: Db, orgId: string, b: Omit<Budget, 'setAt'> | { readonly subject: Subject; readonly measure: Measure; readonly amount: null }): Promise<void> {
   if (b.amount === null) await db.query('delete from budgets where org_id = $1 and subject = $2 and measure = $3', [orgId, subjectKey(b.subject), b.measure]);
   else await db.query('insert into budgets (org_id, subject, measure, amount, currency, span, set_by) values ($1, $2, $3, $4, $5, $6, $7) on conflict (org_id, subject, measure) do update set amount = excluded.amount, currency = excluded.currency, span = excluded.span, set_by = excluded.set_by, set_at = now()', [orgId, subjectKey(b.subject), b.measure, b.amount, b.currency, b.span, b.setBy]);
+  // An order a fuse held looks again: a raised or lifted budget may let it start (VAN-3200).
+  await queueOrderPass(db, orgId);
 }
 
 /** The first instant of the window `at` falls in: the estate's day, its week from Monday, or its month. */
@@ -83,6 +93,40 @@ function actsOf(s: Subject): string {
 /** The id a subject's queries take as $2: the house's is its organization. */
 const idOf = (s: Subject, orgId: string): string => ('agent' in s ? s.agent : 'routine' in s ? s.routine : 'person' in s ? s.person : orgId);
 
+/** The currency runs report their own spend in (VAN-3065): their transcripts priced at API prices. */
+export const LIVE_CURRENCY = 'USD';
+
+/** The runs (`r`) a subject's money counts: its agent's, the ones its routine fired, every agent run of one person, or every agent run in the house. */
+function runsOf(s: Subject): string {
+  if ('agent' in s) return 'r.agent_id = $2';
+  if ('routine' in s) return 'r.id in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
+  if ('person' in s) return 'r.agent_id is not null and r.user_id = $2';
+  return 'r.agent_id is not null and r.org_id = $2';
+}
+
+/**
+ * What a subject's runs spent from `from` until `until` (else now), in US
+ * dollars, and how many runs spent it (VAN-3200): each run's newest report
+ * in the window less its last one before it, so a run counts what it spent
+ * as it goes, not when it finishes. A run that sent no report counts the
+ * cost its finishes carried.
+ */
+export async function liveSpent(db: Db, orgId: string, s: Subject, from: Date, until?: Date): Promise<{ readonly usd: number; readonly runs: number }> {
+  const params = [orgId, idOf(s, orgId), from, until ?? null];
+  const [live, finished] = await Promise.all([
+    maybe<{ n: string; runs: number }>(
+      db,
+      `select coalesce(sum(w.usd - coalesce((select max(p.usd) from run_spend p where p.org_id = $1 and p.run = w.run and p.at < $3), 0)), 0) as n, count(*)::int as runs
+         from (select x.run, max(x.usd) as usd from run_spend x where x.org_id = $1 and x.at >= $3 and ($4::timestamptz is null or x.at < $4) group by x.run) w
+         join runs r on r.org_id = $1 and r.id = w.run
+        where ${runsOf(s)}`,
+      params,
+    ),
+    maybe<{ n: string; runs: number }>(db, `select coalesce(sum(a.amount), 0) as n, count(distinct a.run)::int as runs from ${acts('$1')} a where a.type = 'ran' and ${actsOf(s)} and a.at >= $3 and ($4::timestamptz is null or a.at < $4) and coalesce(a.currency, '${LIVE_CURRENCY}') = '${LIVE_CURRENCY}' and not exists (select 1 from run_spend x where x.org_id = $1 and x.run = a.run)`, params),
+  ]);
+  return { usd: Number(live?.n ?? 0) + Number(finished?.n ?? 0), runs: Number(live?.runs ?? 0) + Number(finished?.runs ?? 0) };
+}
+
 /** What a subject spent of one measure since `from`. */
 export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | 'measure' | 'currency'>, from: Date): Promise<number> {
   const id = idOf(b.subject, orgId);
@@ -90,6 +134,7 @@ export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | '
   const params: unknown[] = [orgId, id, from];
   switch (b.measure) {
     case 'money':
+      if ((b.currency ?? LIVE_CURRENCY) === LIVE_CURRENCY) return (await liveSpent(db, orgId, b.subject, from)).usd;
       params.push(b.currency ?? '');
       sql = `select coalesce(sum(a.amount), 0) as n from ${acts('$1')} a where a.type = 'ran' and ${actsOf(b.subject)} and a.at >= $3 and coalesce(a.currency, '') = $4`;
       break;
@@ -163,18 +208,67 @@ export function hitWords(whose: Whose, agent: string, routine?: string): { reado
 /**
  * Tells each person who answers for an agent at its budget, once in the
  * window: the agent's person, and the grantor of the routine's delegation.
- * Telling never fails the act that found it.
+ * The house's cap and a person's limit for all their agents are fuses on
+ * every builder (VAN-3200): their notice is one line, what was spent and
+ * the act that lifts it. Telling never fails the act that found it.
  */
 export async function tellReached(ctx: AppContext, orgId: string, people: readonly string[], what: string, hit: Standing): Promise<void> {
   const once = `budget:${subjectKey(hit.budget.subject)}:${hit.budget.measure}:${hit.from.toISOString()}`;
+  const fuse = 'house' in hit.budget.subject || 'person' in hit.budget.subject;
+  const words = fuse ? { ...tripWords(hit), link: MONEY_LINK } : { title: `${what} used up its budget`, body: `${what} has used its budget of ${reachedText(hit)}. It gets no new work until its budget resets or you raise it.` };
   for (const userId of new Set(people)) {
     try {
       // A budget is no workspace's: the notice files in the person's own.
       const own = await maybe<{ id: string }>(ctx.db, "select id from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' limit 1", [orgId, userId]);
       if (!own) continue;
-      await notifyPerson(ctx, { orgId, workspaceId: own.id, userId, kind: 'refused', title: `${what} used up its budget`, body: `${what} has used its budget of ${reachedText(hit)}. It gets no new work until its budget resets or you raise it.`, once });
+      await notifyPerson(ctx, { orgId, workspaceId: own.id, userId, kind: 'refused', ...words, once });
     } catch (err) {
       ctx.log.error('budget.notice.failed', { error: err as Error });
+    }
+  }
+}
+
+/** Where an admin raises the house's cap or a person's limit. */
+const MONEY_LINK = '/admin/money#caps';
+
+const TURNS: Record<BudgetSpan, string> = { day: 'the day turns', week: 'the week turns', month: 'the month turns' };
+
+/** The house's cap or a person's limit, tripped, in one line: what was spent of it, and what lifts it. */
+export function tripWords(hit: Standing): { readonly title: string; readonly body: string } {
+  const b = hit.budget;
+  const house = 'house' in b.subject;
+  const of = `${amountText(b.measure, hit.spent, b.currency)} of ${house ? "the house's cap" : 'their limit'} of ${amountText(b.measure, b.amount, b.currency)} ${SPAN_WORDS[b.span]}`;
+  return { title: `${house ? 'Agents' : 'Your agents'} used ${of}`, body: `No new builder starts until ${TURNS[b.span]} or an admin raises the ${house ? 'cap' : 'limit'}.` };
+}
+
+/**
+ * Tells every builder at work under a tripped cap, once in its window, by a
+ * note to its run on the item it holds: finish the step it is on, and take
+ * nothing new (VAN-3200). The house's cap reaches every agent's run; a
+ * person's limit, that person's.
+ */
+export async function tellAtWork(ctx: AppContext, orgId: string, hit: Standing): Promise<void> {
+  const s = hit.budget.subject;
+  if (!('house' in s) && !('person' in s)) return;
+  const person = 'person' in s ? s.person : undefined;
+  const text = `${person ? "Your person's limit for all their agents" : "The house's spend cap"} is reached: ${reachedText(hit)}. Finish the step you are on, keep what works, and take no new item until it lifts.`;
+  const held = await ctx.db.query<{ id: string; run: string }>(
+    `select i.id, i.claim_run as run from items i
+      where i.org_id = $1 and i.claim_until > now() and i.claim_agent is not null and i.claim_run is not null and ($4::text is null or i.claim_user = $4)
+        and not exists (select 1 from item_events e where e.item_id = i.id and e.type = 'noted' and e.data ->> 'to' = i.claim_run and e.data ->> 'text' = $2 and e.at >= $3)`,
+    [orgId, text, hit.from, person ?? null],
+  );
+  for (const h of held) {
+    try {
+      await itemTransaction(ctx.db, async (tx) => {
+        const item = await stateById(tx, h.id, true);
+        const kind = item && (await kindById(tx, item.kindId));
+        if (!item || !kind) return;
+        const members = await membersOf(tx, orgId, kind.definition);
+        await append(tx, { orgId, itemId: item.id, before: item, data: { type: 'noted', text, to: h.run }, actor: HUB, key: undefined, answer: `${item.key}: told its run the cap is reached`, named: (x) => namedBy(kind.definition, x, members) });
+      });
+    } catch (err) {
+      ctx.log.warn('budget.tell.failed', { item: h.id, error: err as Error });
     }
   }
 }
@@ -193,5 +287,6 @@ export async function budgetStop(ctx: AppContext, p: Principal): Promise<string 
   const grantor = fired ? (await maybe<{ granted_by: string }>(ctx.db, 'select granted_by from standing_delegations where id = $1', [fired.routine.delegationId]))?.granted_by : undefined;
   const words = hitWords(hit.whose, p.agent.label, fired ? `${ROUTINES}/${fired.routine.number}` : undefined);
   await tellReached(ctx, p.orgId, [p.userId, ...(grantor ? [grantor] : [])], words.what, hit.standing);
+  await tellAtWork(ctx, p.orgId, hit.standing);
   return `${words.whose} of ${reachedText(hit.standing)}`;
 }

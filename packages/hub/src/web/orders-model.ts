@@ -52,7 +52,7 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
             [p.orgId, of.workspace],
           )
         ).map((r) => r.id);
-  if (ids && !ids.length) return { rows: [], moves: { run: 0, machine: 0, person: 0, proof: 0 } };
+  if (ids && !ids.length) return { rows: [], moves: { run: 0, machine: 0, person: 0, proof: 0, held: 0 } };
   const base: FindQuery = { bases: ['order'], ...(ids ? { ids } : { owner: 'me' }) };
   const [open, closed] = await Promise.all([find(ctx, p, { ...base, open: true, limit: ORDERS_SHOWN }), find(ctx, p, { ...base, classes: ['done', 'parked'], limit: CLOSED_SHOWN })]);
   const rows = [...open.rows, ...closed.rows];
@@ -74,7 +74,7 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
   });
   const at = (o: OrderRow): number => (o.line ? Date.parse(o.line.at) : 0);
   const sorted = [...view.filter((o) => o.class === 'in-progress').sort((a, b) => at(b) - at(a)), ...view.filter((o) => o.class !== 'in-progress')];
-  const moves = { run: 0, machine: 0, person: 0, proof: 0 };
+  const moves = { run: 0, machine: 0, person: 0, proof: 0, held: 0 };
   for (const o of sorted) if (o.move) moves[o.move]++;
   return { rows: sorted, moves };
 }

@@ -174,7 +174,7 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
   return item.class === 'not-started' && item.began === null && typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : undefined;
 }
 
-/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', their machine's, or the hub's while only proof moves its items. */
+/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', their machine's, or the hub's while only proof moves its items or a fuse holds its next (VAN-3200). */
 function orderTurn(t: TurnInput): Whose_ | undefined {
   const move = orderMoveOf(t.item);
   const owner = t.owner ?? 'its owner';
@@ -182,6 +182,7 @@ function orderTurn(t: TurnInput): Whose_ | undefined {
   if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its items` };
   if (move === 'run') return { whose: 'agents', text: 'the runs that work its items' };
   if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof its items wait on arrives: no person or agent moves it on' };
+  if (move === 'held') return { whose: 'waits', text: 'the hub, which starts its next item once the limit that holds it lets go' };
   return undefined;
 }
 

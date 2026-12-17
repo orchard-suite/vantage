@@ -6507,8 +6507,18 @@ house; you read your person's line and the house's:
 At a budget, your person's limit, or the house's cap, the queue gives you
 nothing and says which you reached, a claim of a new item is refused, and a delegation job holds back. Note
 on each item you hold what you did so far, and stop; the people who
-answer for you are told once in the window. Spend is read from what you
-report: put your run's cost and tokens in `finish`.
+answer for you are told once in the window. Money is read from what your
+session reports as it goes (each turn's spend, sent by the plugin's
+hooks), or, for a run that sends none, the cost your `finish` carries.
+
+The house's cap and a person's limit are fuses on every builder
+(VAN-3200). Once one trips, no order starts an item: the order is held,
+its move `held`, with a line that says which and what was used, and it
+starts by itself once the cap is raised or its window turns. Each
+builder at work hears it once, as a note to its run on the item it
+holds: finish the step you are on, keep what works, and take no new
+item. Its person hears one line, with where the cap is raised. Nothing
+asks before a start, and nothing shows a cost when work is queued.
 
 An initiative, an item of a type built on `roadmap-item`, may carry a budget
 too: money over its whole life, a line under `## Initiatives` in
@@ -9898,6 +9908,7 @@ scopes:
     why: one chain until the audit lifts   # optional: why the cap holds, which the Schedule says on a slot it holds
     until: PLAN-9      # optional: what ends the cap, an item or a decision record; the hub lifts the cap when it ends
     walkins: 1         # optional: at most 1 walk-in order running at once, counted apart from the cap
+    builders: 4        # optional: at most 4 builders at work at once under the scope, across all its programs
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
     programs:          # a program under it, at any depth, by its scope id, over the defaults
@@ -9942,6 +9953,15 @@ scopes:
   the order's key. Its owner lets it through by moving it to Working (`let
   through`); its history keeps who did, and the session's next claim
   holds, inside that order.
+- `builders` bounds builders at work at once under the steering scope,
+  across every program (VAN-3200); set on a root scope, it is the
+  estate's, and work in a space with no scope counts under it. A builder
+  at work is an item of an open order, planned or walk-in, with no open
+  question, that a live agent claim holds (on it or a part), or that its
+  order started in the last 10 minutes with no run let go since. An order
+  starts no item past it: the order is held, its move `held`, its line
+  names the items at work, and it starts by itself when one finishes. A
+  walk-in counts, and is never held by it; `walkins` bounds walk-ins.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,

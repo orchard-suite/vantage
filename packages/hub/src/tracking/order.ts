@@ -13,8 +13,8 @@ export function isOrder(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'order';
 }
 
-/** Whose move an open order is: a run's, the person's machine's, the person's, or the hub's, while every open item waits only on proof the hub reads (a release, a deploy). */
-export const MOVES = ['run', 'machine', 'person', 'proof'] as const;
+/** Whose move an open order is: a run's, the person's machine's, the person's, or the hub's, while every open item waits only on proof the hub reads (a release, a deploy), or while a fuse holds its next item (VAN-3200). */
+export const MOVES = ['run', 'machine', 'person', 'proof', 'held'] as const;
 export type OrderMove = (typeof MOVES)[number];
 
 /** An open order's move as its check keeps it; none for one closed or not carried yet. The fold of who moves next reads it here (ORC-4026). */
