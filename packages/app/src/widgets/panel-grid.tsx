@@ -7,7 +7,7 @@
  */
 import { DistributionBar, QueryGrid, valueColor, type ColumnDistribution, type QueryAnswer } from '@orchard-suite/ui';
 import type { Frame, PanelData } from '../../../hub/src/widgets/panel/frame.ts';
-import { Cell, PanelTable } from './panel-table.tsx';
+import { Cell, LitCell, litNumbers, PanelTable } from './panel-table.tsx';
 
 /** Orrery's shaped answer, as the hub passed it through: columns and rows it can draw. */
 function isAnswer(v: unknown): v is QueryAnswer {
@@ -28,6 +28,7 @@ export function PanelGrid({ grid, frame }: { readonly grid: NonNullable<PanelDat
   // An answer of one blueprint may leave its counts out; the grid reads them for each row's source.
   const answer = typeof grid.answer === 'object' && grid.answer !== null ? { counts: {}, ...grid.answer } : undefined;
   if (!isAnswer(answer)) return frame ? <PanelTable frame={frame} wide /> : null;
+  const lit = frame ? litNumbers(frame) : new Map<number, number>();
   const hrefs = new Map((frame?.rows ?? []).flatMap((r) => (r.href ? [[r.key, r.href] as const] : [])));
   const chips = answer.columns.flatMap((c) => {
     const d = c.id === 'title' ? undefined : shareOf(grid.distribution, c.id);
@@ -40,9 +41,13 @@ export function PanelGrid({ grid, frame }: { readonly grid: NonNullable<PanelDat
           answer={answer}
           label="Rows"
           rowHref={(row) => hrefs.get(row.key)}
-          renderCell={(value, _row, column, fallback) => {
+          renderCell={(value, row, column, fallback) => {
             // A trend draws as its spark and a light as its words, as the panel's own table draws them; the rest as Orrery's grid does.
-            const c = frame?.columns.find((f) => f.id === column.id);
+            const at = frame ? frame.columns.findIndex((f) => f.id === column.id) : -1;
+            const c = frame?.columns[at];
+            const li = lit.get(at);
+            // A number Orrery judges against a budget wears its light beside it.
+            if (c && li !== undefined && frame) return <LitCell v={value} c={c} light={{ v: row.values[li], c: frame.columns[li]! }} />;
             return c && (c.kind === 'trend' || c.kind === 'light') ? <Cell v={value} c={c} /> : fallback();
           }}
         />

@@ -2613,7 +2613,8 @@ A `source` names exactly one of:
 
 Every Orrery source is read as the person who opens the dashboard
 (ORC-1012), so two people may see different rows. The `view` says how it
-draws: `show` is `grid`, `table`, `list`, `stat`, `gauge`, `line`,
+draws: `show` is `grid`, `table`, `list`, `stat`, `headline` (the first
+row's numbers, each large with its light), `gauge`, `line`,
 `area`, `stacked-area`, `bars`, `stacked-bars`, `hbars`, `pie`, `donut`,
 or `heatmap`. `x` is the column along the bottom or that names each
 slice, `y` the number column or columns drawn, `split` the column whose
@@ -2634,7 +2635,11 @@ chart whose `x` is not a date, are worked out over every row the list
 matches, and a chart along a date reads every row inside the range, so
 no number is ever the count of only the rows a panel holds. Group a chart
 by a day column (`day`) to have Orrery add each day up too.
-Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
+Where Orrery judges a number against its budget (ORC-1015), its light
+draws beside it as a color and a word, in a table, the grid, a `stat`,
+and a `headline`; the panel keeps no threshold of its own, and a number
+with no budget shows none. A `kind: orrery` widget at size `s` is the
+query's headline. Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the
 suite's shared package; a `list` of one blueprint with no conditions,
 words, or range shows each column's chips under it. A panel the hub
 cannot read says why in its place; one it refuses names the field. `POST /dashboards/panel/preview` with `widget` (or its YAML as

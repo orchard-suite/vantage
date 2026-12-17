@@ -22,6 +22,8 @@ export interface FrameColumn {
   /** What its cells hold, as Orrery names it: number, datetime, trend, light, and the rest. */
   readonly kind?: string | undefined;
   readonly money?: Money | undefined;
+  /** On a light: the id of the number column whose budget it judges, as Orrery names it (ORC-1015); absent when the frame leaves that number out. */
+  readonly lights?: string | undefined;
 }
 
 export interface FrameRow {
@@ -50,6 +52,14 @@ export interface PanelStat {
   readonly max?: number;
 }
 
+/** The light column that judges a number column: the one Orrery names for it, else, where Orrery names none, the frame's only light. A number with no budget has none. */
+export function lightColumn(f: Pick<Frame, 'columns'>, number: string): number {
+  const named = f.columns.findIndex((c) => c.kind === 'light' && c.lights === number);
+  if (named >= 0) return named;
+  const free = f.columns.flatMap((c, i) => (c.kind === 'light' && c.lights === undefined ? [i] : []));
+  return free.length === 1 && !f.columns.some((c) => c.kind === 'light' && c.lights !== undefined) ? free[0]! : -1;
+}
+
 /** A panel as the page draws it. */
 export interface PanelData {
   /** What its source is called: the blueprint, the saved query, the metric. */
@@ -63,6 +73,8 @@ export interface PanelData {
   readonly frame?: Frame;
   readonly chart?: ChartData;
   readonly stat?: PanelStat;
+  /** The first row's numbers, each large with its light (VAN-5064 point 2). */
+  readonly headline?: readonly PanelStat[];
   /** A note's Markdown. */
   readonly note?: string;
   /** Orrery's own answer, for Orrery's grid (ORC-5013): a shaped query answer, and each column's share of values for its chips. */
@@ -87,9 +99,11 @@ export function moneyOf(money: Money): { readonly scale: number; readonly symbol
   return { scale: money.minor ? 10 ** digits : 1, symbol: f.formatToParts(0).find((p) => p.type === 'currency')?.value ?? '' };
 }
 
-export function numberText(n: number, money?: Money): string {
+export function numberText(n: number, money?: Money, whole = false): string {
   if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency }).format(n / moneyOf(money).scale);
+  const amount = n / moneyOf(money).scale;
+  // A large amount read at a glance drops its cents.
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency, ...(whole && Math.abs(amount) >= 100 ? { maximumFractionDigits: 0 } : {}) }).format(amount);
 }
 
 /** A cell as text: a list joined, an empty value blank, a number as Orrery shows it, a trend as its newest point. */

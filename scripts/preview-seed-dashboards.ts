@@ -14,7 +14,26 @@ const QUERIES = [
   { id: 'q-alerts', title: 'Open alerts by service' },
   { id: 'q-quiet', title: 'Repositories with no commit in ninety days' },
   { id: 'q-owners', title: 'Services by owning team' },
+  { id: 'q-cost', title: 'Program cost against budget' },
 ];
+
+const USD = { kind: 'currency', currency: 'USD', minor: true };
+/** Each program's cost, each number judged against its budget by Orrery, which names the light of each (ORC-1015). */
+const COST = {
+  columns: [
+    { id: 'title', title: 'Program' },
+    { id: 'month', title: 'This month', kind: 'number', format: USD },
+    { id: 'month_light', title: 'This month, against budget', kind: 'enum', light: { of: 'month' } },
+    { id: 'year', title: 'Year to date', kind: 'number', format: USD },
+    { id: 'year_light', title: 'Year to date, against budget', kind: 'enum', light: { of: 'year' } },
+    { id: 'last_year', title: 'Last year', kind: 'number', format: USD },
+  ],
+  rows: [
+    ['Beacon', 1_842_000, 'look', 19_310_000, 'on_track', 17_960_000],
+    ['Comet', 612_500, 'on_track', 6_480_000, 'on_track', 5_120_000],
+    ['Payments', 2_960_000, 'off_track', 27_400_000, 'off_track', 21_800_000],
+  ],
+};
 
 const ALERTS = {
   columns: [
@@ -62,7 +81,7 @@ const OWNERS = {
   ],
 };
 
-const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS };
+const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS, 'q-cost': COST };
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -124,6 +143,8 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
   await call(ada.headers, 'POST', '/dashboards', {
     name: 'Launch week',
     widgets: [
+      { kind: 'orrery', size: 's', ref: 'q-cost' },
+      { kind: 'orrery', size: 'm', ref: 'q-cost' },
       { kind: 'item', size: 'm', ref: launch.key },
       { kind: 'program', size: 'm', ref: 'beacon' },
       { kind: 'orrery', size: 'l', ref: 'q-alerts' },

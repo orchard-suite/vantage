@@ -42,7 +42,11 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pn-stat{display:flex;flex-direction:column;gap:6px}
 .pn-n{font:400 44px/1 var(--display);letter-spacing:-.01em;color:var(--ink);font-variant-numeric:lining-nums}
 .pn-stat.ok .pn-n{color:var(--health-ok)}.pn-stat.look .pn-n{color:var(--health-risk)}.pn-stat.off .pn-n{color:var(--health-off)}
-.pn-cap{font-size:var(--fs-s);color:var(--muted)}
+.pn-cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-s);color:var(--muted)}
+.pn-cap .pn-light{color:var(--ink2)}
+.pn-head-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px 20px}
+.pn-head-n .pn-n{font-size:36px}
+.pn-tl{display:inline-flex;align-items:center;gap:8px}
 .pn-gauge{display:flex;flex-direction:column;align-items:center;gap:4px}
 .pn-note{font-size:var(--fs-m);line-height:1.55;color:var(--ink)}
 .ch{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0}

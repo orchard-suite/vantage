@@ -8,7 +8,7 @@
  */
 import { compact, isChartKind, type ChartData, type ChartSeries } from '@vantage/render/chart';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
-import { cellText, isTrend, lightOf, moneyOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
+import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
 
@@ -156,8 +156,9 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   const col = f.columns[yi];
   const first = f.rows[0];
   const cell = first?.values[yi];
-  const li = f.columns.findIndex((c) => c.kind === 'light');
-  const light = li >= 0 ? lightOf(first?.values[li]) : undefined;
+  // Its own light, where Orrery judges this number against a budget; Vantage keeps no threshold of its own.
+  const li = col ? lightColumn(f, col.id) : -1;
+  const light = li >= 0 && !v.total ? lightOf(first?.values[li]) : undefined;
   const unit = v.unit ?? '';
   if (isTrend(cell)) {
     const from = o.now - RANGE_MS[o.range];
@@ -176,9 +177,28 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
 }
 
+/** How many numbers a headline shows. */
+const HEADLINE_MOST = 4;
+
+/** The first row's numbers, each large with its own light (VAN-5064 point 2): the columns the view names, else every number. */
+function headlineOf(f: Frame, v: PanelView): PanelStat[] {
+  const first = f.rows[0];
+  if (!first) return [];
+  const named = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
+  const picked = named.length ? named : f.columns.flatMap((c, i) => (numeric(c) ? [i] : []));
+  return picked.slice(0, HEADLINE_MOST).map((i) => {
+    const c = f.columns[i]!;
+    const n = numberOf(first.values[i]);
+    const li = lightColumn(f, c.id);
+    const light = li >= 0 ? lightOf(first.values[li]) : undefined;
+    const text = n === null ? 'None' : c.money ? numberText(n, c.money, true) : `${compact(n)}${v.unit ?? ''}`;
+    return { value: n, text, caption: c.title, ...(light ? { light } : {}) };
+  });
+}
+
 /** What the page draws for a frame, by the panel's view. */
 /** How many rows a view shows of all its source keeps: a table, a list, or the grid shows its rows and needs no more; a number or a chart reads them all. */
-export const shownRows = (v: PanelView): number | undefined => (v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
+export const shownRows = (v: PanelView): number | undefined => (v.show === 'headline' ? 1 : v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
 
 /** A value the view gives words reads by them wherever it shows, a slice, a series, or a cell; it is found as it would read (`Yes`, `None`). Numbers keep their own. */
 function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
@@ -187,10 +207,11 @@ function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
-export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'ranged'> {
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'ranged'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
   const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   const f = v.values ? withWords(named, v.values) : named;
+  if (v.show === 'headline') return { headline: headlineOf(f, v) };
   if (v.show === 'stat' || v.show === 'gauge') {
     const stat = statOf(f, v, o);
     return { stat, ...(stat.spark !== undefined || (v.x !== undefined && alongTime(f, index(f, v.x))) ? { ranged: true } : {}) };

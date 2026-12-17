@@ -240,7 +240,8 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   item: (env, size, ref) => pinnedItem(env.ctx, env.p, ref, size),
   program: (env, _size, ref) => pinnedProgram(env.ctx, env.p, ref),
   // A pinned saved query is a panel of the query, as a table (VAN-5072): one saved query has one way to show.
-  orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters),
+  // Its small size is the headline: the first row's numbers, each with its light (VAN-5064 point 2).
+  orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: size === 's' ? { show: 'headline' } : { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters),
   action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
   actions: (env, size) => pinnedActions(env.ctx, env.p, size),
   ...SPACE_READS,

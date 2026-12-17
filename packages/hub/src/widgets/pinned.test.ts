@@ -69,6 +69,27 @@ describe('the widgets that point at one thing', () => {
     await t.ctx.db.close();
   });
 
+  test("a pinned saved query's small size shows the first row's numbers, each with the light Orrery gives its own budget, and none where it has no budget", async () => {
+    const usd = { kind: 'currency', currency: 'USD', minor: true };
+    const { t, ada } = await seeded({
+      json: {
+        columns: [{ id: 'title', title: 'Program' }, { id: 'month', title: 'This month', kind: 'number', format: usd }, { id: 'month_light', title: 'Month light', kind: 'enum', light: { of: 'month' } }, { id: 'year', title: 'Year to date', kind: 'number', format: usd }, { id: 'year_light', title: 'Year light', kind: 'enum', light: { of: 'year' } }, { id: 'seats', title: 'Seats', kind: 'number' }],
+        rows: [{ key: 'beacon', values: ['Beacon', 1_250_000, 'on_track', 9_800_000, 'off_track', 40] }],
+        kept: 1,
+      },
+    });
+    const got = await READS.orrery(envOf(t, ada), 's', 'q1', { kind: 'orrery', size: 's', ref: 'q1' });
+    expect('headline' in got && got.headline).toEqual([
+      { value: 1_250_000, text: '$12,500', caption: 'This month', light: 'ok' },
+      { value: 9_800_000, text: '$98,000', caption: 'Year to date', light: 'off' },
+      { value: 40, text: '40', caption: 'Seats' },
+    ]);
+    // Its medium size draws each light beside its number, never a threshold of its own.
+    const rows = await READS.orrery(envOf(t, ada), 'm', 'q1', { kind: 'orrery', size: 'm', ref: 'q1' });
+    expect('frame' in rows && rows.frame?.columns.filter((c) => c.kind === 'light').map((c) => c.lights)).toEqual(['month', 'year']);
+    await t.ctx.db.close();
+  });
+
   test('a panel of a trend field draws one series for each resource picked, read as the reader; a pick they may not open is left out', async () => {
     const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
     const trend = (a: number, b: number) => ({ points: [{ at: day(2), value: a }, { at: day(1), value: b }], unit: '%' });
