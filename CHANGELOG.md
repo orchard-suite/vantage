@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.32.1](https://github.com/orchard-suite/vantage/compare/v7.32.0...v7.32.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** show what a ruling holds on its row ([a25eef9](https://github.com/orchard-suite/vantage/commit/a25eef9b43f7301ba8fb1d74a6c1846ef5b22889))
+
 ## [7.32.0](https://github.com/orchard-suite/vantage/compare/v7.31.6...v7.32.0) (2026-12-17)
 
 ### Features
