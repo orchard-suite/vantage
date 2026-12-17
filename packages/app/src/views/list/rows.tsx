@@ -2,15 +2,17 @@
  * The list engine's row views: List (sections by group, a row per thing,
  * its properties at the right) and Table (a column per property). Every row
  * opens in the peek, but one the reader may not open; a row a person may order drags to
- * its place. Each cell sits in a named grid column (look.ts), so a row can
- * never hand its title the width of another cell.
+ * its place. A list is one grid: every group and row shares its columns
+ * (look.ts), so a property lines up down the whole list and its width is
+ * its widest value. At sizes M and L, and in a narrow list, a row's
+ * properties fold under its title; L adds the labels on a third line.
  */
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { rowKeyAct, useList } from './acts.tsx';
-import { CellView, MarkView, PropCells, RowKey, RowMark, SubLine } from './cells.tsx';
+import { CellView, MarkView, RowKey, RowMark, SubLine } from './cells.tsx';
 
 /** What a row carries for the peek: a click or Enter opens it there; a link, a button, or a box inside keeps its own act. */
 export function usePeekRow(r: ListRow) {
@@ -46,6 +48,9 @@ export function PickBox({ r }: { readonly r: ListRow }) {
   return <input className="wb-pick" type="checkbox" checked={l.picked.has(r.key)} onChange={(e) => l.pick(r.key, e.target.checked)} aria-label={`Select ${r.key}`} />;
 }
 
+/** The properties a row shows: the display's, less those the query already fixes. */
+const shownProps = (props: readonly string[], fixed: readonly string[] | undefined): readonly string[] => (fixed?.length ? props.filter((p) => !fixed.includes(p)) : props);
+
 /** One row of a list. */
 export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group }) {
   const l = useList();
@@ -68,24 +73,88 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
         {r.sub ? <SubLine s={r.sub} /> : null}
       </span>
       <span className="ls-props">
-        <PropCells r={r} d={l.d} />
+        <span className="ls-kp">
+          <RowKey r={r} />
+        </span>
+        {shownProps(l.d.props, l.src.fixed).map((p) => {
+          // A two-line row has room for a holder's name; a one-line row shows only the face.
+          const c = (l.d.density === 'compact' ? r.brief?.[p] : r.cells[p]) ?? r.cells[p];
+          return (
+            <span key={p} className="ls-p" data-p={p}>
+              {c ? <CellView c={c} /> : null}
+            </span>
+          );
+        })}
       </span>
+      {l.d.density === 'roomy' ? <Labels r={r} shown={l.d.props} /> : null}
     </div>
   );
 }
 
-export function GroupHead({ g, shown, inline }: { readonly g: Group; readonly shown: number; readonly inline?: boolean }) {
+/** L's third line: the item's labels and its parent, those the row does not show already. */
+function Labels({ r, shown }: { readonly r: ListRow; readonly shown: readonly string[] }) {
+  const cells = Object.entries(r.cells).filter(([p]) => (p.startsWith('l-') || p === 'parent') && !shown.includes(p));
+  return cells.length ? (
+    <span className="ls-labels">
+      {cells.map(([p, c]) => (
+        <CellView key={p} c={c} />
+      ))}
+    </span>
+  ) : null;
+}
+
+/** A box that picks every row a group shows, or drops them all; half marked while only some are picked. */
+function GroupPick({ g, keys }: { readonly g: Group; readonly keys: readonly string[] }) {
+  const l = useList();
+  const on = keys.filter((k) => l.picked.has(k)).length;
+  return (
+    <input
+      className="wb-pick"
+      type="checkbox"
+      checked={on > 0 && on === keys.length}
+      ref={(el) => {
+        if (el) el.indeterminate = on > 0 && on < keys.length;
+      }}
+      onChange={(e) => keys.forEach((k) => l.pick(k, e.target.checked))}
+      aria-label={`Select the items shown under ${g.text}`}
+    />
+  );
+}
+
+/** A group's head: its name, how many, a note, and, where the group says one, its sentence, each name in it a link. Where rows can be picked, a box picks the whole group. */
+export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; readonly shown: number; readonly inline?: boolean; readonly keys?: readonly string[] }) {
+  const l = useList();
   const n = g.count ?? shown;
   const body = (
     <>
+      {keys?.length && l.src.pick ? <GroupPick g={g} keys={keys} /> : null}
       {g.mark ? <MarkView m={g.mark} /> : null}
       <b>{g.text}</b>
-      <span className="n">{n}</span>
+      {g.say ? null : <span className="n">{n}</span>}
       {n > shown ? <span className="muted">{shown} shown</span> : null}
       {g.note ? <span className="muted">{g.note}</span> : null}
+      {g.aside ? <span className="ls-ga">{g.aside}</span> : null}
     </>
   );
-  return inline ? <span className="ls-gh">{body}</span> : <div className="ls-gh">{body}</div>;
+  if (inline) return <span className="ls-gh">{body}</span>;
+  return (
+    <div className={`ls-gh${g.say ? ' said' : ''}`}>
+      <span className="ls-gt">{body}</span>
+      {g.say ? (
+        <p className="ls-say-d">
+          {g.say.map((x, i) =>
+            x.href ? (
+              <a key={i} href={x.href}>
+                {x.text}
+              </a>
+            ) : (
+              <span key={i}>{x.text}</span>
+            ),
+          )}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 const More = ({ g, shown }: { readonly g: Group; readonly shown: number }) =>
@@ -112,24 +181,34 @@ export function ListRows() {
   const l = useList();
   const g = l.src.groupings.find((x) => x.id === l.d.group);
   const parts = grouped(l.src.rows, g).filter((p) => p.rows.length || (g && p.group.count));
+  const n = shownProps(l.d.props, l.src.fixed).length;
   return (
-    <div className={`ls ls-list ${l.d.density}`}>
-      {parts.map((p) => {
-        const { className, ...drop } = l.group(p.group.id, p.group.drop);
-        return (
-          <section key={p.group.id} className={`ls-group${className}`} {...drop}>
-            {g ? <GroupHead g={p.group} shown={p.rows.length} /> : null}
-            <div className="ls-rows" role="list">
-              {p.rows.map((r) => (
-                <Row key={r.key} r={r} group={p.group} />
-              ))}
-            </div>
-            <More g={p.group} shown={p.rows.length} />
-            <AddRow g={g ? p.group : undefined} />
-          </section>
-        );
-      })}
-      {parts.length ? null : <AddRow />}
+    <div className="ls-at">
+      <div
+        className={`ls ls-list ${l.d.density}`}
+        style={
+          {
+            '--ls-props': n ? `repeat(${n}, auto)` : '',
+          } as CSSProperties
+        }
+      >
+        {parts.map((p) => {
+          const { className, ...drop } = l.group(p.group.id, p.group.drop);
+          return (
+            <section key={p.group.id} className={`ls-group${className}`} {...drop}>
+              {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.map((r) => r.key)} /> : null}
+              <div className="ls-rows" role="list">
+                {p.rows.map((r) => (
+                  <Row key={r.key} r={r} group={p.group} />
+                ))}
+              </div>
+              <More g={p.group} shown={p.rows.length} />
+              <AddRow g={g ? p.group : undefined} />
+            </section>
+          );
+        })}
+        {parts.length ? null : <AddRow />}
+      </div>
     </div>
   );
 }

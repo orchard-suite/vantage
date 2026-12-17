@@ -1,9 +1,10 @@
 /**
- * A space's Work tab (VAN-5017, VAN-5044), as work-page.ts lays it out:
- * the work head with the facts as chips and Display at its right; the
- * views down the left; the filter bar, its query as chips, and Save view;
- * then the rows in the view the display names, beside the peek, or the
- * roadmap surface for the timeline, the path, and the Lineup. A board
+ * A space's Work tab (VAN-5017, VAN-5044, VAN-5073), as work-page.ts lays
+ * it out: the work head with its three looks; the views across the top;
+ * the query bar; the facets with Group, Sort, and the row size beside
+ * them; one sentence of what the list holds; then the rows in the look the
+ * display names, beside the peek, or the roadmap surface for Plan. A
+ * request kind's front door and its declines sit below the list. A board
  * wears its shared views above it; picked rows raise the bar of acts on
  * many.
  */
@@ -13,19 +14,26 @@ import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
 import { Roadmap } from '../kit/roadmap.tsx';
 import { SpaceAbove } from './space-head.tsx';
 import { WorkHeader } from './work-head.tsx';
-import { BoardBarView, BulkBarView, FilterBarView, SaveView, ViewsAside } from './work-bars.tsx';
-import { DisplayPopover, useRememberBoard, useRememberView } from './list/display.tsx';
+import { BoardBarView, BulkBarView, Facets, FilterBarView, SaveView, ViewsStrip } from './work-bars.tsx';
+import { ListTools, useRememberBoard, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 
-function Facts({ w }: { readonly w: WorkModel }) {
+const CLS_HUE: Readonly<Record<string, string>> = { 'not-started': 'var(--muted)', 'in-progress': 'var(--path-blue)', done: 'var(--path-emerald)', parked: 'var(--faint)' };
+
+/** One sentence of what a narrowed list holds, and a bar of its states. */
+function Tally({ t }: { readonly t: NonNullable<WorkModel['tally']> }) {
+  const all = t.parts.reduce((s, p) => s + p.n, 0);
   return (
-    <>
-      {w.facts.map((f) => (
-        <a key={f.text} className={`chip${f.tone ? ` ${f.tone}` : ''}`} href={f.href} {...(f.on ? { 'aria-pressed': true } : {})}>
-          {f.text}
-        </a>
-      ))}
-    </>
+    <p className="wk-tally">
+      <span>{t.text}</span>
+      {all && t.parts.length > 1 ? (
+        <span className="wk-bar" aria-hidden="true">
+          {t.parts.map((p) => (
+            <i key={p.text} style={{ flexGrow: p.n, background: CLS_HUE[p.cls] }} />
+          ))}
+        </span>
+      ) : null}
+    </p>
   );
 }
 
@@ -54,6 +62,8 @@ function Body({ w, picked, pick, clear, say }: { readonly w: WorkModel; readonly
   if (!w.list) return null;
   return (
     <>
+      {w.board ? <BoardBarView b={w.board} say={say} /> : null}
+      <ListEngine src={w.list.source} d={w.list.display} picked={picked} pick={pick} clear={clear} say={say} />
       {w.door ? (
         <p className="none-here">
           Members and the filers this space names file a request at{' '}
@@ -87,8 +97,6 @@ function Body({ w, picked, pick, clear, say }: { readonly w: WorkModel; readonly
           </ul>
         </div>
       ) : null}
-      {w.board ? <BoardBarView b={w.board} say={say} /> : null}
-      <ListEngine src={w.list.source} d={w.list.display} picked={picked} pick={pick} clear={clear} say={say} />
     </>
   );
 }
@@ -106,7 +114,8 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
   const clear = useCallback(() => setPicked(new Set()), []);
   useRememberView(w.pop, w.remember);
   useRememberBoard(w.pop?.place, w.board?.remember);
-  const actions = w.pop && w.list && !w.lineup ? <DisplayPopover o={w.list.source.options} pop={w.pop} /> : undefined;
+  // The bar counts the list; the sentence in the views row says how it splits by state.
+  const count = w.list ? `${w.list.source.total.toLocaleString('en-US')} ${w.list.source.total === 1 ? 'item' : 'items'}` : undefined;
   return (
     <>
       <SpaceAbove h={v.head} />
@@ -115,24 +124,19 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
         </section>
       ) : (
-        <WorkHeader h={w.head} facts={w.facts.length ? <Facts w={w} /> : undefined} factWords={w.factWords} actions={actions}>
-          <div className="wk">
-            <ViewsAside v={w.views} />
-            <div className="wk-main">
-              <FilterBarView key={w.filter.query} f={w.filter} />
-              {w.views.save ? (
-                <div className="wk-meta">
-                  <span className="sp" />
-                  <SaveView key={w.views.save.query} s={w.views.save} />
-                </div>
-              ) : null}
-              <p className="ls-say" role="alert" hidden={!said}>
-                {said}
-              </p>
-              <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
-            </div>
+        <WorkHeader h={w.head}>
+          <ViewsStrip v={w.views} {...(w.tally ? { after: <Tally t={w.tally} /> } : {})} />
+          <FilterBarView key={w.filter.query} f={w.filter} {...(count ? { count } : {})} {...(w.views.save ? { after: <SaveView key={w.views.save.query} s={w.views.save} fold /> } : {})} />
+          <div className="wk-tools">
+            <Facets facets={w.facets} />
+            <span className="sp" />
+            {w.pop && w.list && !w.lineup ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
           </div>
-          {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} /> : null}
+          <p className="ls-say" role="alert" hidden={!said}>
+            {said}
+          </p>
+          <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
+          {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}
         </WorkHeader>
       )}
     </>

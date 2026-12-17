@@ -4,7 +4,8 @@
  * mounted, with the list's picks (VAN-3168);
  * every other view the engine lays out itself, beside the peek. A row opens
  * in the peek, which draws that thing's own page from its model; J and K
- * step, Enter opens the full page, Esc closes. Below 1100px it lays over the
+ * step, a number makes the peek's move in that place, Enter opens the full
+ * page, Esc closes. Below 1100px it lays over the
  * page; on a phone it is a full sheet.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,7 +20,6 @@ import { ItemCase } from '../item.tsx';
 import { ListProvider, type ListActs } from './acts.tsx';
 import { ListRows, TableRows } from './rows.tsx';
 import { BoardRows, TreeRows } from './board.tsx';
-import { FocusRows } from './focus.tsx';
 
 /** What the peek shows: the page's own view, read from its model. */
 function PeekBody({ href }: { readonly href: string }) {
@@ -31,7 +31,6 @@ function PeekBody({ href }: { readonly href: string }) {
 }
 
 function Rows({ view }: { readonly view: Display['view'] }) {
-  if (view === 'focus') return <FocusRows />;
   if (view === 'board') return <BoardRows />;
   if (view === 'table') return <TableRows />;
   if (view === 'tree') return <TreeRows />;
@@ -62,6 +61,12 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
       else if (e.key === 'j' || e.key === 'k') {
         e.preventDefault();
         step(e.key === 'j' ? 1 : -1);
+      } else if (/^[1-9]$/.test(e.key)) {
+        // A number makes the peek's move in that place, as the reader sees it numbered.
+        const move = split.current?.querySelectorAll<HTMLButtonElement>('.peek-b .it-moves > button:not([disabled])')[Number(e.key) - 1];
+        if (!move) return;
+        e.preventDefault();
+        move.click();
       } else if (e.key === 'Enter' && !t?.closest?.('[data-peek]')) navigate(peek);
     };
     addEventListener('keydown', keys);
@@ -72,13 +77,19 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
     const m = src.mount?.[d.view];
     return m ? <Roadmap m={m} {...(m.pick ? { picked: acts.picked, pick: acts.pick } : {})} /> : <p className="none-here">This list has no {VIEW_TEXT[d.view].toLowerCase()}.</p>;
   }
-  if (!src.rows.length && !src.focus) return <p className="none-here" dangerouslySetInnerHTML={{ __html: src.empty.html }} />;
+  if (!src.rows.length) return <p className="none-here" dangerouslySetInnerHTML={{ __html: src.empty.html }} />;
   return (
     <ListProvider src={src} d={d} peek={peek} open={open} {...acts}>
       <div className={`work-split${peek ? ' peek-on' : ''}`} ref={split}>
         <div className="peek-host" data-view={d.view}>
           <Rows view={d.view} />
-          {src.more && src.total > src.rows.length ? <p className="none-here">{src.more}</p> : null}
+          {src.moreHref ? (
+            <a className="ls-earlier" href={src.moreHref}>
+              {src.more}
+            </a>
+          ) : src.more && src.total > src.rows.length ? (
+            <p className="none-here">{src.more}</p>
+          ) : null}
         </div>
         <aside className="peek" aria-label="Peek" tabIndex={-1}>
           <div className="peek-h">

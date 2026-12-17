@@ -15,6 +15,7 @@ import { panelGroups, type PanelGroup } from '../../../hub/src/web/shell-groups.
 import { favoriteList, type Favorite } from '../../../hub/src/favorites/list.ts';
 import { AREA_NAME } from '../../../hub/src/areas/words.ts';
 import { kindWord } from '../../../hub/src/tracking/kind-words.ts';
+import { OFF_THE_LIST } from '../../../hub/src/web/off-the-list.ts';
 import type { DocumentForm } from '../../../hub/src/documents/form.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { PersonFace, Seal, SpaceTile } from '../kit/marks.tsx';
@@ -67,7 +68,7 @@ function Line({ lead, label, href, on, ct, hint, children }: { readonly lead?: R
   );
 }
 
-/** A fold of lines (Boards, More): open while the page is one of them, and the reader's to toggle. */
+/** A fold of lines (More): open while the page is one of them, and the reader's to toggle. */
 function Fold({ lead, label, ct, on, children }: { readonly lead?: ReactNode; readonly label: string; readonly ct?: number; readonly on: boolean; readonly children: ReactNode }) {
   return (
     <details className="tn tn-more" open={on}>
@@ -82,36 +83,6 @@ function Fold({ lead, label, ct, on, children }: { readonly lead?: ReactNode; re
   );
 }
 
-type Kind = ShellSpace['kinds'][number];
-
-/**
- * A space's boards. With a pinned board (VAN-5034), Boards is a link to it,
- * and the boards list under it while the page is one of them; with none, a
- * fold the reader opens.
- */
-function Boards({ kinds, pin, node, label, href, all }: { readonly kinds: readonly Kind[]; readonly pin: Kind | undefined; readonly node: FrameNode | undefined; readonly label: (k: Kind) => string; readonly href: (k: Kind) => string; readonly all: string }) {
-  const here = node === 'work' || kinds.some((k) => node === `work:${k.address}`);
-  const lines = (
-    <>
-      {kinds.map((k) => (
-        <Line key={k.address} label={label(k)} href={href(k)} on={node === `work:${k.address}`} ct={k.count} />
-      ))}
-      <Line label="All boards" href={all} on={node === 'work'} />
-    </>
-  );
-  if (!pin)
-    return (
-      <Fold lead={<Icon name="board" size={14} />} label="Boards" ct={kinds.length} on={here}>
-        {lines}
-      </Fold>
-    );
-  return (
-    <Line lead={<Icon name="board" size={14} />} label="Boards" hint={`Opens ${label(pin)}`} href={href(pin)} on={false} ct={kinds.length}>
-      {here ? <div className="tree">{lines}</div> : null}
-    </Line>
-  );
-}
-
 /** The open space's lines. */
 function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly s: ShellSpace | undefined; readonly inner?: ReactNode }) {
   const base = `/w/${encodeURIComponent(w.slug)}`;
@@ -120,9 +91,9 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own (VAN-5034).
   const kindLabel = (k: ShellSpace['kinds'][number]): string => kindWord(shortKind(k.name, w.name), k.job);
   const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}`);
-  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Orchestrate page (VAN-3126): its kinds leave for one Orchestrate line.
-  // Follow-ups are waits the person's agents keep (VAN-3116): they leave the Boards for one Agent watchlist line, apart from the person's own work.
-  const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap && k.job !== 'follow-up');
+  // A kind is a word on a row and a facet of the one Work list, never a line of its own (VAN-5073). Goals are not work (VAN-3085) and draw on one Goals line; a roadmap's outcomes draw on the Orchestrate page (VAN-3126).
+  // Follow-ups are waits the person's agents keep (VAN-3116): one Agent watchlist line, apart from the person's own work. Orders, proposals, and insights are not work either (VAN-3201).
+  const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap && !(k.job && OFF_THE_LIST.includes(k.job)));
   const watch = s?.kinds.find((k) => k.job === 'follow-up');
   const roadmaps = (s?.kinds ?? []).filter((k) => k.roadmap);
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
@@ -136,11 +107,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       {/* Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
       <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
-      {kinds.length === 1 ? (
-        <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.address}`} ct={kinds[0]!.count} />
-      ) : kinds.length > 1 ? (
-        <Boards kinds={kinds} pin={kinds.find((k) => k.address === s?.board)} node={n} label={kindLabel} href={board} all={tab('work')} />
-      ) : null}
+      {kinds.length ? <Line lead={<Icon name="list" size={14} />} label="Work" href={tab('work')} on={n === 'work' || kinds.some((k) => n === `work:${k.address}`)} /> : null}
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
       {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
       {regs.length === 1 ? (

@@ -25,7 +25,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
     rename: 'Harbor',
     owner: { who: 'Ada (user@example.com)', team: true, handOver: true },
     place: { area: false, edit: true, scopeId: null, programId: null, level: 'internal', levelWho: 'everyone in the organization', levels: ['general', 'internal', 'restricted'], workKind: null, scopes: [{ id: 'retail', name: 'Retail', kind: 'department' }], kinds: [{ address: 'harbor/shipment', name: 'Shipment' }] },
-    keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false, boards: [] },
+    keeping: { edit: true, keep: 20, guest: true, hubGuest: true, area: false },
   },
   members: {
     team: true,

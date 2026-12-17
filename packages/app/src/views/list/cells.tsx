@@ -24,13 +24,19 @@ export function MarkView({ m }: { readonly m: Mark }) {
   }
 }
 
-/** A person's face and first name: a row has room for no more. */
-function FirstName({ who }: { readonly who: string }) {
-  const name = nameOf(who);
+/** A person's face and name, as the day's sentence names them; a link where it narrows the list to them. */
+function PersonName({ who, href, you }: { readonly who: string; readonly href?: string | undefined; readonly you?: true | undefined }) {
+  const name = you ? 'You' : nameOf(who);
   return (
     <span className="who-line">
       <PersonFace who={toWho(who)} size="sm" />
-      <span>{name.split(/\s+/)[0] ?? name}</span>
+      {href ? (
+        <a className="who-a" href={href}>
+          {name}
+        </a>
+      ) : (
+        <span>{name}</span>
+      )}
     </span>
   );
 }
@@ -46,7 +52,7 @@ export function CellView({ c }: { readonly c: Cell }) {
         </span>
       );
     case 'person':
-      return <FirstName who={c.who} />;
+      return <PersonName who={c.who} href={c.href} you={c.you} />;
     case 'agent':
       return (
         <span className="who-line">
