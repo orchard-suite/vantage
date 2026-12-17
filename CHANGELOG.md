@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.80.0](https://github.com/orchard-suite/vantage/compare/v7.79.0...v7.80.0) (2026-12-17)
+
+### Features
+
+* **vantage:** find items by the key they came from ([790690d](https://github.com/orchard-suite/vantage/commit/790690d127eec0b0f814f6aafade355b212b5274))
+
 ## [7.79.0](https://github.com/orchard-suite/vantage/compare/v7.78.0...v7.79.0) (2026-12-17)
 
 ### Features
