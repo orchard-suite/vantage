@@ -30,6 +30,8 @@ interface Read {
   readonly href?: string;
   readonly answer?: unknown;
   readonly distribution?: unknown;
+  /** The range cut the rows it read. */
+  readonly ranged?: boolean;
   /** The view that shapes the frame, when the source already added its rows up. */
   readonly view?: PanelView;
 }
@@ -37,13 +39,13 @@ interface Read {
 async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number): Promise<Read | Unread> {
   const limit = shownRows(view);
   if ('note' in s) return { title: '' };
-  if ('vantage' in s) return vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now);
+  if ('vantage' in s) return { ...(await vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now)), ranged: true };
   const r = await readerFor(env.ctx, env.p);
   if (!r) return { missing: 'this hub reads no Orrery catalog' };
   if ('trend' in s) return trendRows(r, s.trend);
   if ('query' in s) return savedQuery(r, s.query, limit);
   if ('ask' in s) return { ...(await askQuery(r, s.ask, limit)), title: 'Query' };
-  if ('dataset' in s) return datasetRows(r, s.dataset, f.range, limit);
+  if ('dataset' in s) return { ...(await datasetRows(r, s.dataset, f.range, limit)), ranged: true };
   const by = s.list.over ?? view.x;
   const got = await listQuery(r, s.list, limit, by ? { field: by, range: f.range } : undefined, view);
   // The chips say how the rows it shows share out, so a list narrowed by conditions, words, or the range has none rather than the whole blueprint's.
@@ -68,6 +70,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFil
       name: got.title,
       show: spec.view.show,
       range: f.range,
+      ...(got.ranged || shaped.ranged ? { ranged: true } : {}),
       ...(got.href ? { href: got.href } : {}),
       ...shaped,
       ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),
