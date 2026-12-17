@@ -8993,8 +8993,9 @@ person reads their own, at `/friction` or `vantage_read friction`.
   records is a ruling; a mention a person wrote is a person's ask;
   the rest is bookkeeping. A question with no `asks` from an agent is
   unsorted.
-- Questions: questions asked of them per 100 messages they typed, in
-  chat and on items. A turn a hub wake started is not typed. In chat
+- Questions: questions agents asked them per 100 messages they typed,
+  in chat and on items. A question the hub asks itself shows apart and
+  stays out of the rate. A turn a hub wake started is not typed. In chat
   a turn counts once the journal plugin says how many questions the
   agent asked in it (`asked` on the turn); until then the chat rate
   reads not counted, never none.

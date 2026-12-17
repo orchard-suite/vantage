@@ -25,7 +25,7 @@ export function frictionText(s: Score, f: Finders | null): string {
   L.push(
     h.cards ? `- Cards waiting on you: ${h.cards.real} truly need you, ${h.cards.bookkeeping} are bookkeeping${h.cards.unsorted ? `, ${h.cards.unsorted} are unsorted` : ''}.` : '- Cards waiting on you: not counted today yet.',
     `- Questions in chat per 100 messages you typed: ${rate(h.chatRate)}${h.chatRate === null ? ' (no turn has said how many it asked)' : ` (${h.told} messages said)`}.`,
-    `- Questions on items per 100 messages you typed: ${rate(h.itemRate)} (${h.itemAsked} questions, ${h.typed} messages).`,
+    `- Questions agents asked on items per 100 messages you typed: ${rate(h.itemRate)} (${h.itemAsked} questions, ${h.typed} messages).`,
     `- Steps asked of you: ${h.steps}.`,
     `- Items filed today: ${h.filedToday}; this week ${h.filed}, ${share(h.sameDay, h.filed)} closed the day they were filed.`,
     `- Runs: ${h.runs.finished} finished, ${h.runs.stopped} stopped, ${h.runs.sentBack} sent back, ${h.runs.restarted} restarted.`,
@@ -37,10 +37,10 @@ export function frictionText(s: Score, f: Finders | null): string {
   L.push('', '## Cards', '', '| Day | ' + NEEDS.map((n) => NEED_WORDS[n]).join(' | ') + ' |', '|---|' + NEEDS.map(() => '---').join('|') + '|');
   for (const d of s.days) if (d.cards) L.push(`| ${d.day} | ${NEEDS.map((n) => d.cards![n]).join(' | ')} |`);
   if (s.kinds.length) L.push('', 'Today by kind:', '', ...s.kinds.map((k) => `- ${k.what}: ${k.n}, ${NEED_WORDS[k.need]}`));
-  L.push('', '## Questions', '', '| Day | Typed | Chat asked | Turns that said | On items | Ruling | Choice | Yours | Unsorted | Hub |', '|---|---|---|---|---|---|---|---|---|---|');
+  L.push('', '## Questions', '', '| Day | Typed | Chat asked | Turns that said | Agents on items | Ruling | Choice | Yours | Unsorted | Hub itself |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const d of s.days) {
     const i = d.items;
-    if (d.typed || agentAsked(i)) L.push(`| ${d.day} | ${d.typed} | ${d.chat?.asked ?? 'none'} | ${d.chat?.told ?? 0} | ${agentAsked(i)} | ${i.ruling ?? 0} | ${i.choice ?? 0} | ${i.yours ?? 0} | ${i.unsorted ?? 0} | ${i.hub ?? 0} |`);
+    if (d.typed || agentAsked(i) || i.hub) L.push(`| ${d.day} | ${d.typed} | ${d.chat?.asked ?? 'none'} | ${d.chat?.told ?? 0} | ${agentAsked(i)} | ${i.ruling ?? 0} | ${i.choice ?? 0} | ${i.yours ?? 0} | ${i.unsorted ?? 0} | ${i.hub ?? 0} |`);
   }
   L.push('', '## Steps', '');
   const kinds = new Map<string, number>();

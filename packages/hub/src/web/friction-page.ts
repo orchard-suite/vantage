@@ -88,7 +88,7 @@ function charts(s: Score): FrictionChart[] {
     {
       title: 'Questions per 100 messages you typed',
       kind: 'line',
-      data: { labels, decimals: 1, series: [series('In chat', s.days, (d) => (d.chat?.told ? (100 * d.chat.asked) / d.chat.told : null)), series('On items', s.days, (d) => (d.typed ? (100 * agentAsked(d.items)) / d.typed : null))] },
+      data: { labels, decimals: 1, series: [series('In chat', s.days, (d) => (d.chat?.told ? (100 * d.chat.asked) / d.chat.told : null)), series('Agents, on items', s.days, (d) => (d.typed ? (100 * agentAsked(d.items)) / d.typed : null))] },
       ...(counted ? {} : { note: 'Questions in chat are counted from the turns your laptop sends once its journal plugin says how many each turn asked.' }),
       turned: turnedOf(s, ['chatRate', 'itemRate']),
     },
