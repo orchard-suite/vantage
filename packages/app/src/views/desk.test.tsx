@@ -44,7 +44,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
   };
 }
 
-const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, say: () => undefined, refresh: async () => undefined, ...o });
+const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => undefined, ...o });
 
 /** Every request the page sends, answered with `answer`. */
 function wire(answer: unknown = {}, status = 200): { readonly sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] } {

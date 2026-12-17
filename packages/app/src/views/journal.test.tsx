@@ -26,7 +26,7 @@ describe('the Journal', () => {
   test('saves a hand edit against the revision read, and a day that moved since says so', async () => {
     let refreshed = 0;
     const said: string[] = [];
-    const acts: Acts = { act: () => undefined, say: (s) => void said.push(s), refresh: async () => void refreshed++ };
+    const acts: Acts = { act: () => undefined, create: () => undefined, say: (s) => void said.push(s), refresh: async () => void refreshed++ };
     const draw = () => drawIn(<ActsContext.Provider value={acts}><JournalView view={journal()} /></ActsContext.Provider>);
     const sent = wire(200, { revision: 'r3' });
     const { container, unmount } = draw();

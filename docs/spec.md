@@ -2611,6 +2611,16 @@ export interface IndexTarget {
   one. Every call the app makes goes through one door (`lib/door.ts`),
   which reads the hub's streams with fetch where EventSource cannot send
   the header.
+- One front door for acts that start outside the hub (VAN-5076):
+  `/go/<act>?<inputs>`, with the acts `tell` (the person's conversation
+  of the day), `ask` (a new conversation), and `file` (a new item). The
+  page fills in a draft or the create form and the person's press acts;
+  inputs point at things, and the act names are a contract.
+  `packages/hub/src/go/acts.ts` holds the list and the one helper every
+  door builds its address with. The Outlook add-in's Send to Vantage
+  button is the first door: on a message read it opens `/go/tell` for the
+  message in the person's browser, from an unseen page at
+  `/office/commands`.
 - Word and Excel files as text (VAN-5028 point 2), in `packages/office`.
   A Word file reads as one line a paragraph: `#` marks for a heading's
   level, `- ` indented two spaces a level for a list item, one

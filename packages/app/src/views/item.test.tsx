@@ -29,7 +29,7 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 function drawWith(m: ItemModel) {
   let refreshed = 0;
-  const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
+  const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
   const r = drawIn(
     <ActsContext.Provider value={acts}>
       <ItemView view={{ kind: 'item', item: m }} />

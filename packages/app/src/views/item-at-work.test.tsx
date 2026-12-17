@@ -13,7 +13,7 @@ import { api, item } from './item-fixture.ts';
 withDom();
 withWire();
 
-const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => undefined };
+const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => undefined };
 const draw = (m: ItemModel) =>
   drawIn(
     <ActsContext.Provider value={acts}>

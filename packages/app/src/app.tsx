@@ -234,6 +234,7 @@ export function App() {
   const acts = useMemo<Acts>(
     () => ({
       act,
+      create: setCreate,
       say: toast.say,
       refresh: async () => {
         await client.invalidateQueries({ queryKey: ['page'] });

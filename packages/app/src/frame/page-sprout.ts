@@ -131,6 +131,7 @@ export const DECLARATIONS: Declarations = {
   'sprout-records': page('sprout', []),
   files: page('files'),
   file: (v, title) => ({ things: [{ kind: 'office file', title, address: v.address }], acts: READS }),
+  go: page('go', []),
 };
 
 /** The declaration of the page on screen. */

@@ -15,6 +15,7 @@ import { Hono, type Context } from 'hono';
 import { DARK, VIEWPORT } from '@vantage/render';
 import { MANIFEST_PATH, officeManifest, PANE_PATH, SIGN_IN_PATH } from '../../../office/src/manifest.ts';
 import { OUTLOOK_MANIFEST_PATH, outlookManifest } from '../../../office/src/outlook.ts';
+import { COMMANDS_PATH } from '../../../office/src/send.ts';
 import { TEAMS_APP_PATH, TEAMS_ICONS, TEAMS_SIGN_IN_PATH, TEAMS_TAB_PATH, teamsManifest } from '../../../office/src/teams.ts';
 import { newSession } from '../auth/session.ts';
 import type { AppContext } from '../context.ts';
@@ -30,8 +31,10 @@ export const OFFICE_JS = 'https://appsforoffice.microsoft.com/lib/1/hosted/offic
 export const TEAMS_JS = 'https://res.cdn.office.net/teams-js/2.60.0/js/MicrosoftTeams.min.js';
 /** The app's entry for the pane, as Vite names it in its manifest. */
 export const PANE_ENTRY = 'src/office/main.tsx';
-/** Where Office on the web frames a pane: its own hosts. The desktop apps open the pane as a page of its own. */
-const OFFICE_FRAMES = ['https://*.officeapps.live.com', 'https://*.office.com', 'https://*.microsoft365.com', 'https://*.sharepoint.com', 'https://*.office365.com'];
+/** The app's entry for the Outlook send button's unseen page. */
+export const COMMANDS_ENTRY = 'src/office/commands.ts';
+/** Where Office on the web frames a pane: its own hosts, the new Outlook's among them. The desktop apps open the pane as a page of its own. */
+const OFFICE_FRAMES = ['https://*.officeapps.live.com', 'https://*.office.com', 'https://*.microsoft365.com', 'https://*.sharepoint.com', 'https://*.office365.com', 'https://*.cloud.microsoft'];
 
 /** Where Teams frames a tab: its own hosts, and Outlook's and the Microsoft 365 app's, which show a personal tab too. */
 const TEAMS_FRAMES = ['https://teams.microsoft.com', 'https://*.teams.microsoft.com', 'https://*.cloud.microsoft', 'https://*.office.com', 'https://outlook.office.com', 'https://outlook.office365.com', 'https://*.skype.com'];
@@ -96,6 +99,12 @@ export function officeRoutes(ctx: AppContext): Hono<HubEnv> {
     return c.html(page({ door, title: 'Sprout', nonce, head, body }), 200, { 'content-security-policy': paneCsp(nonce, door) });
   };
   app.get(PANE_PATH, (c) => pane(c, OFFICE));
+  // The send button's unseen page: Office's script and the button's function, nothing of anyone's (VAN-5076).
+  app.get(COMMANDS_PATH, (c) => {
+    const nonce = c.get('nonce');
+    const body = `<script nonce="${nonce}" type="module" src="${escapeHtml(appBuild(COMMANDS_ENTRY).script)}"></script>`;
+    return c.html(page({ door: OFFICE, title: 'Send to Vantage', nonce, head: '', body }), 200, { 'content-security-policy': paneCsp(nonce, OFFICE) });
+  });
   app.get(TEAMS_TAB_PATH, (c) => pane(c, TEAMS));
 
   // A sign-in window's last page: it came through the hub's sign-in, so it knows the person, and hands their session to the door on this origin alone.

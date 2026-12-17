@@ -19,10 +19,14 @@ import { navigate } from '../lib/router.ts';
 
 export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
 
-/** What opens create: the space to start in and what to make. */
+/** What opens create: the space to start in, what to make, and, from a link (VAN-5076), what it starts filled in with. */
 export interface CreateOpen {
   readonly space?: string;
   readonly form?: CreateAs;
+  /** The work type of a new item, by its address. */
+  readonly kind?: string;
+  readonly title?: string;
+  readonly desc?: string;
 }
 
 const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
@@ -114,6 +118,9 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
       key.current = null;
       const f = open.form ?? form;
       setForm(f);
+      if (open.title !== undefined) setTitle(open.title);
+      if (open.desc !== undefined) setDesc(open.desc);
+      if (open.kind) setKind(open.kind);
       if (open.space && spaces.some((s) => s.slug === open.space)) setSpace(open.space);
       else if (f === 'project' && !open.space) setSpace(makesSpaces ? '' : (spaces[0]?.slug ?? ''));
       else if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
