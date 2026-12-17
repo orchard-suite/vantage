@@ -53,13 +53,15 @@ test('a list asks Orrery in its own words: every condition value as text, and ev
     call: async (_method, path, body) => {
       if (path.startsWith('/v1/blueprints/')) return { id: 'incident', title: 'Incident', fields: { severity: { type: 'enum' }, status: { type: 'enum' }, started_at: { type: 'datetime' }, hours: { type: 'number' } } };
       asked.push(body as Record<string, unknown>);
-      return { columns: [], rows: [], kept: 0 };
+      return { columns: ['title', 'severity', 'hours', 'started_at'].map((id) => ({ id, title: id })), rows: [{ key: 'i1', values: ['Printer jam', 'high', 2, '2026-02-01T00:00:00Z'] }], kept: 1 };
     },
   };
-  await listQuery(r, { blueprints: ['incident'], where: [{ field: 'status', op: 'in', value: ['open', 'acknowledged'] }, { field: 'hours', op: 'gt', value: 0 }], sort: [{ field: 'started_at', desc: true }], fields: ['severity'] }, 6, undefined, { show: 'table', y: 'hours' });
+  const got = await listQuery(r, { blueprints: ['incident'], where: [{ field: 'status', op: 'in', value: ['open', 'acknowledged'] }, { field: 'hours', op: 'gt', value: 0 }], sort: [{ field: 'started_at', desc: true }], fields: ['severity'] }, 6, undefined, { show: 'table', y: 'hours' });
   expect(asked[0]).toMatchObject({
     sources: [{ clauses: [{ field: 'status', op: 'in', value: '["open","acknowledged"]' }, { field: 'hours', op: 'gt', value: '0' }] }],
     columns: ['title', 'severity', 'hours', 'started_at'],
     view: { sort: [{ column: 'started_at', desc: true }] },
   });
+  // The column read only to sort by is not shown.
+  expect('frame' in got && got.frame.columns.map((c) => c.id)).toEqual(['title', 'severity', 'hours']);
 });
