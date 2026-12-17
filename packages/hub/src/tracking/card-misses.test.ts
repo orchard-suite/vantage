@@ -145,7 +145,7 @@ describe('misses on cards', () => {
     const ask: JsonAsk = async (r) => {
       const n = (r.prompt.match(/<title n=/g) ?? []).length;
       const titles = [...r.prompt.matchAll(/<title n="(\d+)"[^>]*>\n?([^<\n]*)/g)].map((m) => m[2]!);
-      if ('verdicts' in (r.schema['properties'] as object)) return { verdicts: titles.map((x, i) => ({ n: i + 1, means: /cache/i.test(x) ? 'Something about a cache' : 'Shoppers see prices', pass: !/cache/i.test(x), unclear: [] })) };
+      if ('verdicts' in (r.schema['properties'] as object)) return { verdicts: titles.map((x, i) => ({ n: i + 1, means: /cache/i.test(x) ? 'Something about a cache' : 'Shoppers see prices', pass: !/cache/i.test(x), unclear: /cache/i.test(x) ? ['cache'] : [] })) };
       return { titles: Array.from({ length: n }, (_, i) => ({ n: i + 1, title: `Shoppers see prices at once on page ${i + 1}` })) };
     };
     const ctx = { ...t.ctx, ai: undefined };

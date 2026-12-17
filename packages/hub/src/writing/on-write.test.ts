@@ -57,6 +57,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     const agent = { ...p, surface: 'mcp' as const };
     let calls = 0;
     let pass: boolean | undefined = false;
+    let unclear = ['cache path'];
     let prompt = '';
     const ai: ModelProvider = {
       defaultModel: 'claude-haiku-5-5',
@@ -65,7 +66,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
         calls++;
         prompt = r.prompt;
         if (pass === undefined) throw new Error('the model API did not answer');
-        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', pass, unclear: ['cache path'] }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
+        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', pass, unclear }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
       },
     };
     const ctx = { ...t.ctx, ai };
@@ -78,6 +79,9 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(prompt).toContain('is="a change or a fault"');
     expect((await put(ctx, p, { kind: 'SW', title: 'Prices ride the cache path' }, 'j2')).status).toBe('done');
     expect(calls).toBe(1);
+    // A fail that quotes none of the title's own words, or only a name every reader knows, is a pass.
+    unclear = ['which prices? no example given', 'Sprout (the hub\'s own assistant)', { words: 'at once', stops: false }] as never;
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Sprout shows prices at once' }, 'j2b')).status).toBe('done');
     // A title the judge passes goes in; a judge that is down holds no write.
     pass = true;
     expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see prices at once' }, 'j3')).status).toBe('done');

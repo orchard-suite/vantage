@@ -127,9 +127,14 @@ read by the title beside it.
 
 - Pass: they could. A title is not better for being long, and a plain
   short title passes.
-- Fail: they could not. Quote the words that stopped them: a word only
-  the team uses, an idea named with no example, a key, a name of code, or
-  two things at once.
+- Fail: they could not. Quote the words that stopped them, exactly as
+  the title has them: a word only the team uses, an idea named with no
+  example, a key, a name of code, or two things at once.
+- A title is one line, and the lines under it carry the detail. Never
+  fail a title for what it leaves out (which cases, which tools, an
+  example of a plain word) when you know what its words name. A title
+  fails only on its own words when you cannot tell what thing, person,
+  or act they name.
 
 Where you are given the lines under the title, they are only for writing
 a better one. Never pass a title because the lines under it explain it.
