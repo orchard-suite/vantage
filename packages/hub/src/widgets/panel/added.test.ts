@@ -79,4 +79,16 @@ test('a list asks Orrery in its own words: every condition value as text, and ev
   });
   // The column read only to sort by is not shown.
   expect('frame' in got && got.frame.columns.map((c) => c.id)).toEqual(['title', 'severity', 'hours']);
+
+  // A chart along a date reads plain rows, which name no format: money still reads in whole dollars, from the blueprint.
+  const plain: Reader = {
+    ...r,
+    call: async (_method, path) =>
+      path.startsWith('/v1/blueprints/')
+        ? { id: 'spend', title: 'Spend', fields: { month: { type: 'datetime' }, cost_cents: { type: 'number', format: { kind: 'currency', currency: 'USD', minor: true } } } }
+        : { columns: ['month', 'cost_cents'].map((id) => ({ id, title: id })), rows: [{ values: ['2026-02-01T00:00:00Z', 791089] }] },
+  };
+  const view = { show: 'bars', x: 'month', y: 'cost_cents', total: 'sum' } as const;
+  const spend = await listQuery(plain, { blueprints: ['spend'] }, 6, { field: 'month', range: '1y' }, view);
+  expect('frame' in spend && shapeFrame(spend.frame, view, O).chart).toMatchObject({ prefix: '$', series: [{ values: [7910.89] }] });
 });
