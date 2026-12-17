@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.39.3](https://github.com/orchard-suite/vantage/compare/v7.39.2...v7.39.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a request's card names its work's release ([b0e1e50](https://github.com/orchard-suite/vantage/commit/b0e1e5019590a5032f3016b1349dfabd0ea8b59f))
+
 ## [7.39.2](https://github.com/orchard-suite/vantage/compare/v7.39.1...v7.39.2) (2026-12-17)
 
 ### Bug Fixes
