@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.46.0](https://github.com/orchard-suite/vantage/compare/v7.45.2...v7.46.0) (2026-12-17)
+
+### Features
+
+* **vantage:** wiki rules match folders by pattern ([1d44bc9](https://github.com/orchard-suite/vantage/commit/1d44bc97816f97f913fb17832c11aa65ae67e833))
+
+### Bug Fixes
+
+* **vantage:** wiki field names are plain words ([02fa937](https://github.com/orchard-suite/vantage/commit/02fa937324d6042b439812bbeb7263b25ad4cb58))
+
 ## [7.45.2](https://github.com/orchard-suite/vantage/compare/v7.45.1...v7.45.2) (2026-12-17)
 
 ### Bug Fixes
