@@ -11,6 +11,9 @@ import type { AppContext } from '../context.ts';
 import { dayCards, keepRead } from '../desk/cold-cards.ts';
 import { explain, explainedOn, leftForTalk } from '../desk/explain.ts';
 import { dayTitles, keepTitleRead } from '../desk/cold-titles.ts';
+import { backlogCounts } from '../desk/title-backlog.ts';
+import { requirePlatform } from '../roles.ts';
+import { barOf, jsonAsk, titleJudgeSetting, writeTitleJudge } from '../writing/title-judge.ts';
 import type { HubEnv } from '../web/env.ts';
 import { body, principal } from './common.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -58,5 +61,18 @@ export function cardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   const TitleBody = z.object({ what: z.enum(['item', 'record']), ref: z.string().min(1).max(80), title: z.string().min(1).max(400), pass: z.boolean(), why: z.string().max(4_000), rewrite: z.string().max(400).optional() }).strict();
   reg.add({ method: 'post', path: '/titles/read', summary: "Keeps the cold reader's verdict on a title, once (VAN-0023). A title that fails is a miss against whoever wrote it, and its rewrite takes its place when it is one a newcomer reads, with a note on the item that keeps the old one. A platform admin's call", tag: 'cards', body: { what: 'item or record', ref: "the item's key or the record's citation", title: 'the title as it was read', pass: 'whether a newcomer could read it', why: "the judge's reason", rewrite: 'with a fail: the title that passes' }, auth: 'user', responses: { '200': 'done: kept, mended, or read before; refused: why a rewrite was not taken', '409': 'the title changed since it was read' } });
   app.post('/titles/read', async (c) => c.json(await keepTitleRead(ctx, principal(c), await body(c, TitleBody))));
+  reg.add({ method: 'get', path: '/admin/title-judge', summary: "The title judge (VAN-0023): the one model that reads an agent's titles, the bar it passes at, whether the hub can reach a model, and how far the rewording of every title has gone. A platform admin's call", tag: 'admin', auth: 'admin', responses: { '200': 'setting, bar, reachable, reworded, left' } });
+  app.get('/admin/title-judge', async (c) => {
+    const p = principal(c);
+    requirePlatform(p);
+    const setting = await titleJudgeSetting(ctx, p.orgId);
+    return c.json({ setting, bar: setting.model ? barOf(setting, setting.model) : null, reachable: Boolean(jsonAsk(ctx)), ...(await backlogCounts(ctx, p.orgId)) });
+  });
+  reg.add({ method: 'put', path: '/admin/title-judge', summary: "Set the title judge (VAN-0023): model names the one model that reads every title an agent writes, and bars a pass bar for a model over the measured ones. backlog: true rewords every title the hub holds, outside a mirror's spaces, as the admin who turned it on, and turns itself off when nothing is left. Audited", tag: 'admin', auth: 'admin', body: { model: 'claude-haiku-5-5', bars: '{"claude-haiku": 4}', backlog: 'true to reword every title' } });
+  app.put('/admin/title-judge', async (c) => {
+    const p = principal(c);
+    requirePlatform(p);
+    return c.json({ setting: await writeTitleJudge(ctx, p, await c.req.json().catch(() => null), p.surface) });
+  });
   return app;
 }

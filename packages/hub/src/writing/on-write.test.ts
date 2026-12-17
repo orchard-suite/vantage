@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
 import { put } from '../tracking/write.ts';
 import { read } from '../text/read.ts';
+import type { ModelProvider } from '../revise/provider.ts';
+import { writeTitleJudge } from './title-judge.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -35,7 +37,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(edited.line).toContain('SHOP-2001 is named by key alone');
   });
 
-  test("an agent's title a newcomer cannot read is refused with its fix; a person's is kept and warned (VAN-0023)", async () => {
+  test("an agent's title a newcomer cannot read is refused with its fix; a person's is never judged (VAN-0023)", async () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
     const bad = 'A rule on the work type that the hub runs with no model';
@@ -47,7 +49,36 @@ describe('the writing rules on a write (VAN-3150)', () => {
     await expect(put(t.ctx, agent, { item: plain.key, title: bad }, 'a5')).rejects.toThrow(/would stop a person new/);
     const person = await put(t.ctx, p, { kind: 'SW', title: bad }, 'a6');
     expect(person.status).toBe('done');
-    expect(person.line).toContain('"the hub" is the hub\'s word; say "Vantage"');
+    expect(person.line).not.toContain('would stop');
+  });
+
+  test("the title judge refuses an agent's title it reads as unclear, with what it took it to mean; a person's, and a judge that is down, hold nothing (VAN-0023)", async () => {
+    const { t, p } = await world();
+    const agent = { ...p, surface: 'mcp' as const };
+    let calls = 0;
+    let clear = 2;
+    const ai: ModelProvider = {
+      defaultModel: 'claude-haiku-5-5',
+      models: async () => ['claude-haiku-5-5'],
+      ask: async () => {
+        calls++;
+        if (clear === 0) throw new Error('the model API did not answer');
+        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', clear, unclear: ['cache path'] }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
+      },
+    };
+    const ctx = { ...t.ctx, ai };
+    // No model named: nothing is judged.
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j0')).status).toBe('done');
+    expect(calls).toBe(0);
+    await writeTitleJudge(ctx, p, { model: 'claude-haiku-5-5' }, 'api');
+    await expect(put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1')).rejects.toThrow('a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    expect((await put(ctx, p, { kind: 'SW', title: 'Prices ride the cache path' }, 'j2')).status).toBe('done');
+    expect(calls).toBe(1);
+    // A score at the model's own bar passes; a judge that is down holds no write.
+    clear = 4;
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see prices at once' }, 'j3')).status).toBe('done');
+    clear = 0;
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the cart total at once' }, 'j4')).status).toBe('done');
   });
 
   test('a Platform admin sets the rules and goes back to the defaults; nobody else may', async () => {
