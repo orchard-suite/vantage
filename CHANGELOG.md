@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.76.0](https://github.com/orchard-suite/vantage/compare/v7.75.1...v7.76.0) (2026-12-17)
+
+### Features
+
+* **vantage:** tell telemetry when a write starts ([d6c2f19](https://github.com/orchard-suite/vantage/commit/d6c2f19710973e9b442688f8108557f7c6e27e99))
+
 ## [7.75.1](https://github.com/orchard-suite/vantage/compare/v7.75.0...v7.75.1) (2026-12-17)
 
 ### Bug Fixes
