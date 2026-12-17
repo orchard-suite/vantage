@@ -110,6 +110,10 @@ describe('misses on cards', () => {
     const bob = await t.bearer('bob', { admin: false });
     expect((await t.json('/api/v1/titles/unread', { headers: bob.headers })).status).toBe(403);
     const read = (title: string) => t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: made.key, title, pass: false, why: '"cache path" names no result', rewrite: 'Shoppers see prices at once, read from the cache' }) });
+    const long = await t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: made.key, title: 'Prices ride the cache path', pass: false, why: 'no result', rewrite: `${'Shoppers see prices at once '.repeat(4)}` }) });
+    expect(long.body).toMatchObject({ done: 'kept', refused: 'the rewrite is 111 characters; a title is at most 80' });
+    // A failed title waits for the backlog run until a rewrite lands, and counts as one miss.
+    expect(await unread(true)).toContain(made.key);
     expect((await read('Prices ride the cache path')).body['done']).toBe('mended');
     const f = await findItem(t.ctx, ada.principal, made.key);
     expect(f.item.title).toBe('Shoppers see prices at once, read from the cache');

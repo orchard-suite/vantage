@@ -48,7 +48,8 @@ export interface DayTitle {
 
 const opening = (text: string | undefined): string => (text ?? '').replace(/^---[\s\S]*?\n---\n/, '').replace(/\s+/g, ' ').trim().slice(0, OPENING_MAX);
 
-const UNREAD = 'not exists (select 1 from title_reads r where r.target_id = t.id and r.title = t.title)';
+/** No run read these words; for the backlog run, none read them and passed them, so a title that failed waits until a rewrite lands. */
+const unread = (all: boolean): string => `not exists (select 1 from title_reads r where r.target_id = t.id and r.title = t.title${all ? ' and r.pass' : ''})`;
 
 /** The titles no run has read in their present words, oldest first. */
 export async function dayTitles(ctx: AppContext, p: Principal, all = false): Promise<DayTitle[]> {
@@ -56,7 +57,7 @@ export async function dayTitles(ctx: AppContext, p: Principal, all = false): Pro
   // An item's title counts when a person, their key, or an agent wrote its present words; a mirror's, a module's, an import's, and the hub's own are another system's.
   const candidates = await ctx.dbRead.query<{ id: string; key: string; space: string }>(
     `select t.id, t.key, s.name as space from items t join workspaces s on s.id = t.workspace_id
-      where t.org_id = $1 and t.class in ('not-started', 'in-progress') and ${UNREAD} and ($2 or t.updated_at > now() - make_interval(days => $3))
+      where t.org_id = $1 and t.class in ('not-started', 'in-progress') and ${unread(all)} and ($2 or t.updated_at > now() - make_interval(days => $3))
       order by t.created_at limit $4`,
     [p.orgId, all, BACK_DAYS, CANDIDATES_MAX],
   );
@@ -69,7 +70,7 @@ export async function dayTitles(ctx: AppContext, p: Principal, all = false): Pro
   const records = await ctx.dbRead.query<{ ref: string; title: string; space: string; context: string }>(
     `select g.prefix || '-' || lpad(t.number::text, 4, '0') as ref, t.title, s.name as space, t.context
        from decisions t join decision_registries g on g.id = t.registry_id join workspaces s on s.id = g.workspace_id
-      where t.org_id = $1 and ${UNREAD} and (case when $2 then t.status = 'proposed' else t.status in ('proposed', 'accepted') and t.updated_at > now() - make_interval(days => $3) end)
+      where t.org_id = $1 and ${unread(all)} and (case when $2 then t.status = 'proposed' else t.status in ('proposed', 'accepted') and t.updated_at > now() - make_interval(days => $3) end)
       order by t.created_at limit $4`,
     [p.orgId, all, BACK_DAYS, TITLES_MAX],
   );
@@ -119,16 +120,21 @@ const keep = (ctx: AppContext, orgId: string, id: string, title: string, pass: b
  * newcomer can read, and the old words stay in a note and the history.
  * Answers what was done.
  */
-export async function keepTitleRead(ctx: AppContext, p: Principal, read: TitleRead): Promise<'kept' | 'mended' | 'read before'> {
+export async function keepTitleRead(ctx: AppContext, p: Principal, read: TitleRead): Promise<{ readonly done: 'kept' | 'mended' | 'read before'; readonly refused?: string }> {
   requirePlatform(p);
   const target = read.what === 'item' ? (await findItem(ctx, p, read.ref)).item : await placedByRef(ctx.db, p.orgId, read.ref);
   if (!target) throw new HttpError(404, `no record ${read.ref}`);
   if (target.title !== read.title) throw new HttpError(409, `${read.ref}'s title changed since it was read; read it again`);
-  if (!(await keep(ctx, p.orgId, target.id, read.title, read.pass, read.why)).length) return 'read before';
-  if (read.pass) return 'kept';
-  await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'cold-title', writer: await writerOf(ctx, p.orgId, read.what, target.id), ...(read.what === 'item' ? { itemId: target.id } : {}) });
+  const first = (await keep(ctx, p.orgId, target.id, read.title, read.pass, read.why)).length > 0;
+  if (read.pass) return { done: first ? 'kept' : 'read before' };
+  // A title is a miss once; a later read of the same words only brings a better rewrite.
+  if (first) await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'cold-title', writer: await writerOf(ctx, p.orgId, read.what, target.id), ...(read.what === 'item' ? { itemId: target.id } : {}) });
   const rewrite = read.rewrite?.trim();
-  if (!rewrite || rewrite === read.title || rewrite.length > WRITTEN_TITLE_MAX || titleFaults(await writingSetting(ctx.db, p.orgId), rewrite).length) return 'kept';
+  const done = first ? ('kept' as const) : ('read before' as const);
+  if (!rewrite || rewrite === read.title) return { done };
+  if (rewrite.length > WRITTEN_TITLE_MAX) return { done, refused: `the rewrite is ${rewrite.length} characters; a title is at most ${WRITTEN_TITLE_MAX}` };
+  const faults = titleFaults(await writingSetting(ctx.db, p.orgId), rewrite);
+  if (faults.length) return { done, refused: `the rewrite: ${faults.join('; ')}` };
   if (read.what === 'item') {
     await put(ctx, p, { item: read.ref, title: rewrite }, undefined);
     await note(ctx, p, read.ref, `A person new to the program could not read the old title, so the title was rewritten. It was: "${read.title}". ${read.why}`.slice(0, 1_000), undefined);
@@ -136,5 +142,5 @@ export async function keepTitleRead(ctx: AppContext, p: Principal, read: TitleRe
     await updateDecision(ctx, p, read.ref, { title: rewrite, minor: true });
   }
   await keep(ctx, p.orgId, target.id, rewrite, true, 'written by the cold reader to pass');
-  return 'mended';
+  return { done: 'mended' };
 }
