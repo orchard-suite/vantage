@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.75.1](https://github.com/orchard-suite/vantage/compare/v7.75.0...v7.75.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a dropped ticket proves nothing ([205d5b7](https://github.com/orchard-suite/vantage/commit/205d5b7f0116ffba460dc98ee9e0b444e24f69d6))
+
 ## [7.75.0](https://github.com/orchard-suite/vantage/compare/v7.74.2...v7.75.0) (2026-12-17)
 
 ### Features
