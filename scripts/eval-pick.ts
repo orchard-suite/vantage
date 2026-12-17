@@ -31,6 +31,8 @@ export const COLD_DIR = 'scripts/cold/cases';
  * change to either runs them, the next day main is judged.
  */
 const COLD_READS = ['packages/hub/src', 'packages/app/src', 'scripts/cold', 'scripts/cold-eval.ts', 'evals/worlds/shop.ts'] as const;
+/** What every agent is told when it connects: every case runs under it. */
+export const INSTRUCTIONS = 'packages/mcp/src/instructions.ts';
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
@@ -47,7 +49,7 @@ const RIG_HOOK = 'scripts/eval-reply.sh';
  * they draw. A path outside these is no eval input: the scripts the hooks
  * run are held by their tests.
  */
-export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts', ...COLD_READS] as const;
+export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', INSTRUCTIONS, 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts', ...COLD_READS] as const;
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
 const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/, /^packages\/(?:hub|app)\/src\/.*\.test\.tsx?$/];
 
