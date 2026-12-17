@@ -90,7 +90,7 @@ export interface JobPills {
 
 const pillsOf = (i: MeteredInstall, values: Values): JobPills[] => i.options.map((o) => ({ name: o.name, choices: o.choices.map((c) => ({ name: c.name, ...(c.at ? { at: c.at } : {}), on: (values[o.name] ?? []).includes(c.name) })) }));
 
-/** How a workspace job acts, as its owner changes it. */
+/** How a job acts, as its space's owner or an admin changes it. */
 export interface JobSettings {
   readonly acts: MeteredInstall['acts'];
   readonly model: string | null;
@@ -98,7 +98,19 @@ export interface JobSettings {
   readonly budget: number | null;
   readonly per: string;
   readonly guidance: string;
+  /** Who else a change reaches: a personal job that serves more than one person keeps one budget for all of them. */
+  readonly shared?: string;
 }
+
+const settingsOf = (i: MeteredInstall, models: readonly string[]): JobSettings => ({
+  acts: i.acts,
+  model: i.model,
+  models,
+  budget: i.budget?.amount ?? null,
+  per: i.budget?.per ?? '30d',
+  guidance: i.guidance,
+  ...(i.mode === 'personal' && i.people.length > 1 ? { shared: `These settings and the budget are shared by all ${i.people.length} people it serves.` } : {}),
+});
 
 export interface JobRow {
   readonly id: string;
@@ -121,8 +133,8 @@ export interface JobRow {
   readonly remove?: { readonly url: string; readonly confirm: string };
 }
 
-/** A personal job for one person it serves: as that person sees it, or as a Platform admin who acts for them sees it, with their switch, their picks, and what they spent. */
-export function personalRow(i: MeteredInstall, person: string, reader: string, catalog: boolean, scale: number, last?: LastRun): JobRow {
+/** A personal job for one person it serves: as that person sees it, or as a Platform admin who acts for them sees it, with their switch, their picks, and what they spent. With `models`, the admin also holds how it acts and its budget. */
+export function personalRow(i: MeteredInstall, person: string, reader: string, catalog: boolean, scale: number, last?: LastRun, models?: readonly string[]): JobRow {
   const theirs = i.people.find((x) => x.address === person)!;
   const you = person === reader;
   const whom = you ? 'you' : person;
@@ -136,6 +148,7 @@ export function personalRow(i: MeteredInstall, person: string, reader: string, c
     lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
     last: lastRunOf(last),
     pills: pillsOf(i, theirs.values),
+    ...(models ? { settings: settingsOf(i, models) } : {}),
     meter: meterOf({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, catalog, scale),
     toggle: { on: theirs.on, label: `${i.template} for ${whom}` },
     runs: theirs.on && !i.stopped,
@@ -151,7 +164,7 @@ export function workspaceRow(i: MeteredInstall, opts: { readonly holds: boolean;
     lines: [`Works on ${i.workspace}; ${triggerWords(i.trigger, true, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`],
     last: lastRunOf(opts.last),
     pills: opts.holds ? pillsOf(i, i.values) : [],
-    ...(opts.holds ? { settings: { acts: i.acts, model: i.model, models: opts.models, budget: i.budget?.amount ?? null, per: i.budget?.per ?? '30d', guidance: i.guidance } } : {}),
+    ...(opts.holds ? { settings: settingsOf(i, opts.models) } : {}),
     meter: meterOf(i, opts.catalog, opts.scale),
     ...(opts.holds ? { toggle: { on: i.on, label: `${i.template} in ${i.workspace}` } } : { state: i.on ? 'On' : 'Off' }),
     runs: opts.holds && i.on && !i.stopped,
