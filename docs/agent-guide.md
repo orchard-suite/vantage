@@ -2561,6 +2561,20 @@ the slug `dashboards`. A space's shared dashboard is part of its setup:
 one nobody opened in the window shows at `<space>#unused`, for its
 leads to clean up (guide#unused-setup).
 
+A space's owner shares one of its dashboards with people outside the
+space (VAN-5079): `POST /dashboards/<workspace>/<slug>/share` with `add`,
+each an email, `team:<slug>`, `scope:<id>`, or `org`, and `remove`, each a
+reader's key as the answer lists them; `GET` on the same path lists who
+reads it. The hub keeps them as the audience of the dashboard's own
+bundle, which holds it as the member `<workspace>/dashboards/<slug>`, so
+any bundle may hold a dashboard by that address too. A reader opens that
+dashboard beside their Today, at `/dashboard/<workspace>/<slug>`, to read,
+hide, or copy, and nothing else of the space: its pages, items, lists,
+and other dashboards stay closed, and each widget reads as them. A person
+or a team the audience names gets it as a tab at once; a scope or the
+whole organization gets it once they join the bundle. A space that
+protects what it holds, or is marked sensitive, shares no dashboard.
+
 ### Panels
 
 A `panel` shows any source as a table, Orrery's grid, a list, one

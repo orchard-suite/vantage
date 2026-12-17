@@ -31,6 +31,7 @@ import { SpaceHere } from '../widgets/space.tsx';
 import { Gallery, type Pick } from '../widgets/gallery.tsx';
 import { PanelBuilder, type Draft } from '../widgets/panel-builder.tsx';
 import { HomeTabsBar, hideTabs } from './home-tabs.tsx';
+import { ShareDashboard } from './dashboard-share.tsx';
 import { usePacking } from './board-pack.ts';
 import { Board } from './dashboard-grid.tsx';
 import { FilterBar } from './dashboard-bar.tsx';
@@ -55,23 +56,20 @@ const draftOf = (w: WidgetSlot): Draft => ({ kind: w.kind === 'section' ? 'secti
 
 /** A person's own dashboard, beside Today. */
 export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) {
-  return <DashboardView board={view.board} bar={<HomeTabsBar tabs={view.tabs} at={view.board.ref} />} gone="/" />;
+  return <DashboardView board={view.board} bar={<HomeTabsBar tabs={view.tabs} at={view.board.ref} />} gone="/" hidden={view.tabs.hidden.map((t) => t.ref)} />;
 }
 
 /**
- * One dashboard under its tab row (`bar`). `gone` is where the page goes
- * once it is deleted; `hidden`, on a space's page, is what the reader
- * keeps off their home.
+ * A dashboard and its controls, under its tab row (`bar`). `gone` is where
+ * the page goes once it is deleted; `hidden` is what the reader keeps off
+ * their home. `head` draws the page's header with the controls on its
+ * title line, where the dashboard is a tab of a space's page, which has
+ * its own header; else the dashboard's name is the header.
  */
-/**
- * A dashboard and its controls. `head` draws the page's header with them on
- * its title line, where the dashboard is a tab of a page that has its own
- * header, such as a space's; else the dashboard's name is the header.
- */
-export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden?: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
+export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
   const { refresh, say } = useActs();
   const overview = b.overview === true;
-  const inSpace = hidden !== undefined;
+  const inSpace = head !== undefined;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -144,8 +142,8 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
       .catch((e: Error) => say(e.message || 'That did not delete.'));
   };
   const copy = (): void => void send<{ href: string }>('POST', `${api}/copy`).then((r) => navigate(r.href), (e: Error) => say(e.message || 'That did not copy.'));
-  const off = hidden?.includes(b.ref) ?? false;
-  const hide = (): void => void hideTabs(off ? (hidden ?? []).filter((h) => h !== b.ref) : [...(hidden ?? []), b.ref]).then(() => refresh(), (e: Error) => say(e.message || 'That did not save.'));
+  const off = hidden.includes(b.ref);
+  const hide = (): void => void hideTabs(off ? hidden.filter((h) => h !== b.ref) : [...hidden, b.ref]).then(() => refresh(), (e: Error) => say(e.message || 'That did not save.'));
   const from = b.canEdit ? (overview ? (b.hub ? "The hub lays it out from what the space holds, until you customize it." : 'Every member sees it as you laid it out.') : b.space ? 'Every member sees it here and beside Today.' : undefined) : overview ? undefined : 'Only its owner changes it.';
   const drag = (i: number) => ({
     draggable: editing,
@@ -184,6 +182,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
         </button>
       </>
     ) : null}
+    {b.canEdit && inSpace && b.space && !editing ? <ShareDashboard workspace={b.workspace} slug={b.slug} space={b.space} /> : null}
     {b.canEdit ? (
       <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
         <Icon name={editing ? 'check' : 'pencil'} size={13} />
@@ -195,7 +194,8 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
           <Icon name="copy" size={13} />
           Copy to mine
         </button>
-        {inSpace && !overview ? (
+        {/* A member hides a space's dashboard from their home, but not its Overview, which is the space's page; a reader a bundle shares it with hides any (VAN-5079). */}
+        {b.space && !(inSpace && overview) ? (
           <button type="button" className="btn ghost" aria-pressed={off} onClick={hide}>
             <Icon name={off ? 'eye' : 'eyeoff'} size={13} />
             {off ? 'Show beside Today' : 'Keep off my home'}

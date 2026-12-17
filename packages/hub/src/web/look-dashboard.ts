@@ -19,6 +19,7 @@ export const DASHBOARD_CSS = `
 .hb-menu form{display:flex;flex-direction:column;align-items:stretch;gap:10px}
 .hb-menu form>.btn{align-self:flex-end}
 .hb-menu label,.pin-new label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;font-size:var(--fs-s);color:var(--muted)}
+@media (max-width:600px){.db-share>.hb-menu{right:auto;left:0}}
 .hb-hid{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .hb-hid p{margin:0;font-size:var(--fs-xs);color:var(--muted)}
 .db-page{display:flex;flex-direction:column;gap:18px;width:100%;padding:6px 0 48px}

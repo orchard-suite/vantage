@@ -16,8 +16,9 @@ import { requireWorkspace } from '../authz.ts';
 import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { documentBySlug } from '../documents/repo.ts';
 import { thingAt } from '../identity/things.ts';
+import { DASHBOARDS, DASHBOARD_SLUG, OVERVIEW } from '../dashboards/model.ts';
 
-export const MEMBER_KINDS = ['workspace', 'folder', 'document', 'page', 'bundle', 'query'] as const;
+export const MEMBER_KINDS = ['workspace', 'folder', 'document', 'page', 'bundle', 'query', 'dashboard'] as const;
 export type MemberKind = (typeof MEMBER_KINDS)[number];
 
 export type Person = { readonly kind: 'user' | 'team'; readonly id: string };
@@ -43,13 +44,14 @@ export interface MemberRow {
   readonly bundle_id: string;
   readonly kind: MemberKind;
   readonly target: string;
+  /** Where it lives; none for a bundle or a query. A dashboard is held by its slug here (VAN-5079). */
   readonly workspace_id: string | null;
   readonly position: number;
 }
 
 /** A member as a person names it: an address, a folder in a workspace, another bundle, or an item query. */
 export interface MemberName {
-  /** `workspace`, `workspace/document`, or `workspace/document/pages/x.md`. */
+  /** `workspace`, `workspace/document`, `workspace/document/pages/x.md`, or a dashboard, `workspace/dashboards/<slug>`. */
   readonly address?: string | undefined;
   /** With a workspace as address: a folder's path, `Plans / 2027`. */
   readonly folder?: string | undefined;
@@ -88,14 +90,14 @@ export async function bundlesRead(db: Db, p: Pick<Principal, 'userId' | 'teamIds
   return db.query('select slug, name, summary from bundles where id in (select id from bundles_of($1, $2::text[])) order by name', [p.userId, [...p.teamIds]]);
 }
 
-/** The workspaces where a bundle the reader joined, or one it holds, holds something: where their search and home reach. */
+/** The workspaces where a bundle the reader joined, or one it holds, holds something: where their search and home reach. A dashboard opens nothing else of its space, so it reaches none. */
 export async function joinedWorkspaceIds(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>): Promise<string[]> {
   const rows = await db.query<{ id: string }>(
     `with recursive j(id, d) as (
        select bp.bundle_id, 0 from bundle_people bp where bp.user_id = $1 and bp.kind = 'joined' and bp.bundle_id in (select id from bundles_of($1, $2::text[]))
        union select m.target, j.d + 1 from bundle_members m join j on m.bundle_id = j.id where m.kind = 'bundle' and j.d < 16
      )
-     select distinct m.workspace_id as id from bundle_members m where m.bundle_id in (select id from j) and m.workspace_id is not null`,
+     select distinct m.workspace_id as id from bundle_members m where m.bundle_id in (select id from j) and m.workspace_id is not null and m.kind <> 'dashboard'`,
     [p.userId, [...p.teamIds]],
   );
   return rows.map((r) => r.id);
@@ -125,6 +127,13 @@ export async function resolveMember(ctx: AppContext, p: Principal, name: MemberN
     throw notFound(`folder ${name.folder} in ${ws.slug}`);
   }
   if (parts.length === 1) return { kind: 'workspace', target: ws.id, workspace_id: ws.id };
+  if (parts[1] === DASHBOARDS && parts.length === 3) {
+    // A space's Overview is there before its owner saves it; any other dashboard is there once made (VAN-5079).
+    const slug = parts[2]!;
+    const made = DASHBOARD_SLUG.test(slug) && (slug === OVERVIEW || (await ctx.db.query('select 1 from dashboards where workspace_id = $1 and slug = $2', [ws.id, slug])).length > 0);
+    if (!made) throw notFound(`dashboard ${ws.slug}/${DASHBOARDS}/${slug}`);
+    return { kind: 'dashboard', target: slug, workspace_id: ws.id };
+  }
   const doc = await documentBySlug(ctx.db, ws.id, parts[1]!);
   if (!doc) throw notFound(`document ${parts[0]}/${parts[1]}`);
   if (parts.length === 2) return { kind: 'document', target: doc.id, workspace_id: ws.id };

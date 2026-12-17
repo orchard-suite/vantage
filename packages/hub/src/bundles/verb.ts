@@ -15,6 +15,7 @@ import { addMembers, bundleBySlug, listedInLibrary, membersOf, readableBundles, 
 import { publishEdition } from './editions.ts';
 import { notifyBundle } from './notify.ts';
 import { sharedItems, type SharedItem } from './items.ts';
+import { DASHBOARDS } from '../dashboards/model.ts';
 import { SITE_VERBS, siteAct, type SiteActArgs } from './site-acts.ts';
 
 export const ACTS = ['list', 'show', 'save', 'add', 'remove', 'delete', 'edition', 'export', 'join', 'ask', 'follow', 'leave', ...SITE_VERBS] as const;
@@ -137,6 +138,8 @@ async function addressOfMember(ctx: AppContext, r: MemberRow): Promise<string> {
     }
     case 'document':
       return (await one<{ a: string }>("select w.slug || '/' || d.slug as a from documents d join workspaces w on w.id = d.workspace_id where d.id = $1", [r.target]))?.a ?? r.target;
+    case 'dashboard':
+      return `${(await one<{ slug: string }>('select slug from workspaces where id = $1', [r.workspace_id]))?.slug ?? '?'}/${DASHBOARDS}/${r.target}`;
     case 'page':
       return (await one<{ a: string }>("select w.slug || '/' || d.slug || '/' || t.name as a from things t join documents d on d.id = t.home_id join workspaces w on w.id = d.workspace_id where t.id = $1", [r.target]))?.a ?? r.target;
   }
@@ -160,7 +163,7 @@ async function save(ctx: AppContext, p: Principal, slug: string, a: BundleArgs):
   return `${existing ? 'saved' : 'made'} [${b.name}](${bundleLink(ctx, b)})${added ? `, with ${added} new ${added === 1 ? 'member' : 'members'}` : ''}; show lists who reads it and what it holds`;
 }
 
-async function audienceOf(ctx: AppContext, p: Principal, names: readonly string[]): Promise<Audience[]> {
+export async function audienceOf(ctx: AppContext, p: Principal, names: readonly string[]): Promise<Audience[]> {
   const out: Audience[] = [];
   for (const raw of names) {
     const n = raw.trim();

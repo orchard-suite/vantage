@@ -5,6 +5,7 @@
  * strip of the bundles a person reads or may ask for. Every act posts to
  * the route the MCP tool's verb answers.
  */
+import { DASHBOARDS, OVERVIEW, OVERVIEW_NAME } from '../dashboards/model.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { shownDocumentById } from '../access/narrowing.ts';
@@ -88,6 +89,11 @@ export async function bundleModel(ctx: AppContext, p: Principal, slug: string): 
         const shared = await sharedItems(ctx, { bundleId: b.id, query: m.target });
         for (const i of shared.items) documents.push({ address: i.key, name: i.title, href: `/w/${encodeURIComponent(i.workspace)}/work/${encodeURIComponent(i.key)}` });
         if (shared.total > shared.items.length) others.push(`${shared.total - shared.items.length} more items from ${m.target}`);
+      }
+      if (m.kind === 'dashboard') {
+        // A dashboard it shares opens beside the reader's Today, named with its space (VAN-5079).
+        const [d] = await ctx.db.query<{ space: string; slug: string; name: string | null }>('select w.name as space, w.slug, d.name from workspaces w left join dashboards d on d.workspace_id = w.id and d.slug = $2 where w.id = $1', [m.workspace_id, m.target]);
+        if (d && (d.name ?? m.target === OVERVIEW)) documents.push({ address: `${d.slug}/${DASHBOARDS}/${m.target}`, name: `${d.name ?? OVERVIEW_NAME}, ${d.space}`, href: `/dashboard/${encodeURIComponent(d.slug)}/${encodeURIComponent(m.target)}` });
       }
       if (m.kind === 'bundle') others.push(`Bundle ${(await ctx.db.query<{ name: string }>('select name from bundles where id = $1', [m.target]))[0]?.name ?? m.target}`);
     }

@@ -18,6 +18,7 @@ import { DEFAULT_RANGE, RANGES } from '../dashboards/range.ts';
 import { dashboardsIn } from '../dashboards/repo.ts';
 import { ownWorkspace } from '../dashboards/tabs.ts';
 import { copyDashboard, dashboardHref, mayChangeDashboards, newDashboard, pinWidget, saveDashboard } from '../dashboards/write.ts';
+import { dashboardShare, shareDashboard } from '../dashboards/share.ts';
 import { orreryQueries } from '../widgets/pinned.ts';
 import { orreryReports } from '../widgets/orrery-report.ts';
 import { tileChoices } from '../widgets/tiles.ts';
@@ -34,6 +35,7 @@ import { CHOICE_LISTS, panelChoices } from '../widgets/panel/choices.ts';
 const WidgetBody = WidgetInSchema;
 const Preview = z.object({ widget: WidgetInSchema.optional(), text: z.string().max(20_000).optional(), workspace: z.string().optional(), range: z.enum(RANGES).optional(), picks: z.record(z.string(), z.array(z.string().max(200)).max(MOST_PICKS)).optional() }).strict();
 const Name = z.string().trim().min(1).max(120);
+const ShareBody = z.object({ add: z.array(z.string().trim().min(1).max(200)).max(50).optional(), remove: z.array(z.string().min(1).max(200)).max(200).optional() }).strict();
 
 export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -76,6 +78,12 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const w = checkWidget(await body(c, WidgetBody));
     return c.json(await pinWidget(ctx, p, c.req.param('ws'), c.req.param('slug'), w));
   });
+
+  reg.add({ method: 'get', path: '/dashboards/{workspace}/{slug}/share', summary: "Who reads a space's dashboard from outside the space, through its own bundle (VAN-5079); only the space's owner", tag: 'dashboards', auth: 'user', responses: { '200': '{ bundle?: { slug, name, href }, readers: [{ key, name }] }', '403': "not the space's owner" } });
+  app.get('/dashboards/:ws/:slug/share', async (c) => c.json(await dashboardShare(ctx, principal(c), c.req.param('ws'), c.req.param('slug'))));
+
+  reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/share', summary: "Share a space's dashboard with people outside the space, or stop: add names people by email, a team as team:<slug>, a scope as scope:<id>, or org for everyone; remove takes readers off by the key the answer gives. Each reader opens that dashboard beside their Today and nothing else of the space, and a person or a team named sees it as a tab at once; a scope or everyone, once they join its bundle. Only the space's owner", tag: 'dashboards', auth: 'user', body: { add: 'optional: [email | team:<slug> | scope:<id> | org]', remove: 'optional: [key]' }, responses: { '200': '{ bundle: { slug, name, href }, readers: [{ key, name }] }', '403': "not the space's owner", '404': 'a person who never signed in, or no such team or scope' } });
+  app.post('/dashboards/:ws/:slug/share', async (c) => c.json(await shareDashboard(ctx, principal(c), c.req.param('ws'), c.req.param('slug'), await body(c, ShareBody))));
 
   reg.add({ method: 'post', path: '/dashboards/{workspace}/{slug}/copy', summary: "Copy a dashboard the caller may open into their own space, theirs to change: how a member makes a space's dashboard their own", tag: 'dashboards', auth: 'user', responses: { '200': '{ status, message, workspace, slug, href }' } });
   app.post('/dashboards/:ws/:slug/copy', async (c) => {

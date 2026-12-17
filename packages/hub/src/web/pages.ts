@@ -135,12 +135,12 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
   });
 
-  // A person's own dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5); a space's opens on the space's page (point 12).
+  // A person's own dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5); a space's opens on the space's page (point 12), unless a bundle shares it with a reader outside the space (VAN-5079).
   app.get('/dashboard/:ws/:slug', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const o = await openDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'));
-    if (o.ws.kind !== 'personal' || o.row.slug === OVERVIEW) return c.redirect(dashboardHref(o.ws, o.row.slug), 301);
+    if (o.ws.through !== 'bundle' && (o.ws.kind !== 'personal' || o.row.slug === OVERVIEW)) return c.redirect(dashboardHref(o.ws, o.row.slug), 301);
     const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
     const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], o, c.req.query());
     return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], view: { kind: 'dashboard', ...m } });
