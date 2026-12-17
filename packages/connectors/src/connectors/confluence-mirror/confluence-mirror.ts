@@ -12,8 +12,10 @@
  * text. A restriction is read when its page is read, and every page's
  * once a day, so one set without an edit reaches the mirror within a day;
  * a restriction that cannot be read counts as restricted. When the hub
- * asks (`readAll`), the runs read every page again until one finishes the
- * pass and says so (`full`). The connector never writes to Confluence.
+ * asks (`readAll`), the runs read every page again until one reads the
+ * last page and says so (`full`): a page the hub could not save does not
+ * hold the pass, for the hub names it (`again`) and every run reads it
+ * first until it saves. The connector never writes to Confluence.
  */
 import { z } from 'zod';
 import type { Batch } from '../../batch.ts';
@@ -30,6 +32,7 @@ export const ConfluenceMirrorConfigSchema = z
     email: z.string().min(1).describe('Account the API token belongs to'),
     token: z.string().min(1).describe('Secret reference for the API token'),
     readAll: z.boolean().optional().describe('Set by the hub: read every page again, over as many runs as it takes (VAN-3078)'),
+    again: z.array(z.string()).max(500).optional().describe('Set by the hub: pages it could not save, read again first on every run until it saves them'),
   })
   .strict();
 export type ConfluenceMirrorConfig = z.output<typeof ConfluenceMirrorConfigSchema>;
@@ -161,6 +164,7 @@ export const confluenceMirrorConnector: Connector<ConfluenceMirrorConfig> = {
   id: 'confluence-mirror',
   configSchema: ConfluenceMirrorConfigSchema,
   readAll: (config) => ({ ...config, readAll: true }),
+  readAgain: (config, pages) => ({ ...config, again: [...pages].slice(0, 500) }),
   async *discover(ctx) {
     const began = ctx.now();
     const c = await confluence(ctx, ctx.config);
@@ -176,12 +180,14 @@ export const confluenceMirrorConnector: Connector<ConfluenceMirrorConfig> = {
     const first = Object.keys(versions).length === 0;
     const swept = ctx.kept?.get(SWEPT);
     const sweep = typeof swept !== 'string' || began.getTime() - Date.parse(swept) >= SWEEP_HOURS * 3_600_000 || first;
-    const changed = (p: ConfluencePage): boolean => versions[p.id] !== p.version?.number || owed.has(p.id);
+    const again = new Set(ctx.config.again ?? []);
+    const changed = (p: ConfluencePage): boolean => versions[p.id] !== p.version?.number || owed.has(p.id) || again.has(p.id);
     const tree = await readTree(ctx, c, space.id, sweep, changed);
     if (sweep) ctx.kept?.set(SWEPT, began.toISOString());
     // A restricted page is never named by its title: a link to it keeps its Confluence address.
     const known = new Map(tree.pages.filter((p) => !tree.restricted.has(p.id)).map((p) => [p.id, p.title]));
-    const due = tree.pages.filter((p) => !tree.restricted.has(p.id) && changed(p));
+    // What is owed goes first, so a run full of a pass still reads it.
+    const due = tree.pages.filter((p) => !tree.restricted.has(p.id) && changed(p)).sort((a, b) => Number(owed.has(b.id) || again.has(b.id)) - Number(owed.has(a.id) || again.has(a.id)));
     const now = due.slice(0, PAGES_PER_RUN);
     const sent = readKept(ctx, FILES, Files, {});
     const read: WikiPage[] = [];

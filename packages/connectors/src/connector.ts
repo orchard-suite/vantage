@@ -90,6 +90,12 @@ export interface Connector<C = unknown> {
    */
   readAll?(config: C): C;
   /**
+   * The config asked to read these pages again, for a kind that mirrors a
+   * wiki: the hub hands it each page it could not save, and the run reads
+   * each one beside what changed, until the hub saves it.
+   */
+  readAgain?(config: C, pages: readonly string[]): C;
+  /**
    * The config asked to read these tracker fields too, for a kind that
    * mirrors a tracker and reads only some fields by itself: the hub hands
    * it every field its mirror's mapping names, custom fields among them.

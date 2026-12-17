@@ -10566,7 +10566,9 @@ behind it, members, a sister, cutover, and a copy holds here too.
   showed it. Any other file up to 2 MB is kept as an artifact; a larger
   one stays a link to Confluence. A version holds 20 MB with its text:
   the files past that stay links to Confluence, and the run's warnings
-  name them. A picture by an address on the site reads from the site;
+  name them. A picture the finished page still cannot show stays a link
+  to Confluence, and the warnings name it too: a page never fails to save
+  over its own files. A picture by an address on the site reads from the site;
   one no address reaches, and a link to a heading the page does not
   hold, keep only their words, so a page never fails to save over what
   Confluence wrote. Every page gets
@@ -10627,8 +10629,13 @@ behind it, members, a sister, cutover, and a copy holds here too.
 - **Reads.** The first run reads every page; after that, each run reads
   the whole page list (so moves, renames, and deletes show) and the text
   of only the pages whose version moved, at most 400 a run. A large
-  space comes across over several runs; the run that reads the last page
-  says it read them all, which is when a copy finishes. Each run counts
+  space comes across over several runs. A full read (`"readAll": true`,
+  owed when the mirror is armed again or its mapping changes) completes
+  on the run that reads the last page, once every page was read once,
+  even if a page could not be saved: such a page is owed, every run
+  reads it again first until it saves, and each run's warnings name it
+  with why. One page never makes the whole space read again. A copy
+  finishes once every page was read and nothing is owed. Each run counts
   the pages it wrote and the template pages it wrote as items
   (`pages=` and `items=` on the connector's runs). Comments and
   page history are not carried.

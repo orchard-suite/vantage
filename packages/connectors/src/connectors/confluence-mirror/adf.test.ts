@@ -36,3 +36,10 @@ describe("a template page's fields are named by their words alone (VAN-3202)", (
     expect(read(list)).toEqual({});
   });
 });
+
+describe("a page's code reads as one block (VAN-3202)", () => {
+  test('code whose text holds a fence line keeps a longer fence, so it never leaves one open that swallows the page after it', () => {
+    const code: AdfNode = { type: 'codeBlock', attrs: { language: 'md' }, content: [words('Run:\n```\nmake ship\n```')] };
+    expect(readAdf({ type: 'doc', content: [code, p('After.')] }, links).body).toBe('````md\nRun:\n```\nmake ship\n```\n````\n\nAfter.');
+  });
+});

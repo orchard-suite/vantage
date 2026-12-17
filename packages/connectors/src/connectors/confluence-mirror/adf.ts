@@ -168,8 +168,12 @@ class Reader {
       case 'taskList':
       case 'decisionList':
         return this.list(n, 0, cell);
-      case 'codeBlock':
-        return `\`\`\`${str(n.attrs?.['language'])}\n${(n.content ?? []).map((c) => c.text ?? '').join('')}\n\`\`\``;
+      case 'codeBlock': {
+        const code = (n.content ?? []).map((c) => c.text ?? '').join('');
+        // The fence is longer than any run of backticks the code holds, so no line of it closes the block early and swallows the page after it.
+        const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+        return `${fence}${str(n.attrs?.['language'])}\n${code}\n${fence}`;
+      }
       case 'blockquote':
       case 'panel':
         return this.blocks(n.content ?? [], cell)

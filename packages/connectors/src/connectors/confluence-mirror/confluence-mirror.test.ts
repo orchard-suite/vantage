@@ -24,8 +24,8 @@ const space = (first: readonly Route[] = []) =>
     { match: '/download/', json: 'bytes' },
   ]);
 
-const run = async (fetch: FetchLike, kept = keptStore()): Promise<Batch> => {
-  const ctx = { ...fixtureContext(config, fetch, { 'vault:t': 't' }), kept, files: { put: async () => 'c'.repeat(64) } };
+const run = async (fetch: FetchLike, kept = keptStore(), over: Partial<typeof config> = {}): Promise<Batch> => {
+  const ctx = { ...fixtureContext({ ...config, ...over }, fetch, { 'vault:t': 't' }), kept, files: { put: async () => 'c'.repeat(64) } };
   const [b] = await drain(confluenceMirrorConnector.discover(ctx));
   return b!;
 };
@@ -82,5 +82,9 @@ describe('a Confluence mirror reads its space (VAN-3202)', () => {
     expect(two.wiki!.pages!.length).toBe(51);
     expect(two.full).toBe(true);
     expect(two.complete).toBe(true);
+    // A page the hub could not save is read again on its own, and first, even in a run full of a pass.
+    expect((await run(fetch, kept, { again: ['5003'] })).wiki!.pages!.map((p) => p.id)).toEqual(['5003']);
+    const pass = await run(fetch, kept, { readAll: true, again: [String(5000 + n - 1)] });
+    expect(pass.wiki!.pages![0]!.id).toBe(String(5000 + n - 1));
   });
 });
