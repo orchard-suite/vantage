@@ -131,13 +131,14 @@ describe('misses on cards', () => {
     expect((await verdict(true)).body['done']).toBe('kept');
     expect(await unread(true)).not.toContain('ADA-1');
   });
-  test("the backlog rewords every title outside a mirror's spaces, as the admin who turned it on, and turns itself off when none is left (VAN-0023)", async () => {
-    const { t, ada } = await world();
+  test("the backlog rewords every title an agent set outside a mirror's spaces, never a person's, as the admin who turned it on, and turns itself off when none is left (VAN-0023)", async () => {
+    const { t, ada, agent } = await world();
     const lead = await t.bearer('lead', { admin: true });
     const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Jira copy', slug: 'jira-copy' }) });
     const copy = (made.body['workspace'] as { id: string; slug: string }) ?? (made.body as { id: string; slug: string });
     expect((await t.json(`/api/v1/workspaces/${copy.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK.replace('SW', 'JC') }) })).status).toBe(201);
-    const mirrored = await put(t.ctx, ada.principal, { kind: 'JC', title: 'Cache warm path' }, 'm1');
+    const mirrored = await put(t.ctx, agent, { kind: 'JC', title: 'Cache warm path' }, 'm1');
+    const agents = await put(t.ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'g1');
     const [kind] = await t.ctx.db.query<{ id: string }>('select k.id from item_kinds k join items i on i.kind_id = k.id where i.key = $1', [mirrored.key]);
     await t.ctx.db.query("insert into workspace_mirrors (workspace_id, org_id, tracker, site, project, kind_id, mapping, live) select id, org_id, 'jira', 'site', 'JC', $2, '', false from workspaces where slug = $1", [copy.slug, kind!.id]);
     // The judge reads a title naming the cache as unclear; the writer's rewrite passes it.
@@ -151,14 +152,14 @@ describe('misses on cards', () => {
     await writeTitleJudge(ctx, lead.principal, { model: 'claude-haiku-5-5', backlog: true }, 'api');
     const s = await titleJudgeSetting(ctx, lead.principal.orgId);
     expect(s.by).toBe(lead.principal.userId);
-    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 0, left: 2 });
-    expect(await backlogTurn(ctx, lead.principal, s, ask, new Map())).toEqual({ read: 2, mended: 2, done: false });
-    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.title).toBe('Shoppers see prices at once on page 1');
+    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 0, left: 1 });
+    expect(await backlogTurn(ctx, lead.principal, s, ask, new Map())).toEqual({ read: 1, mended: 1, done: false });
+    expect((await findItem(t.ctx, ada.principal, agents.key)).item.title).toBe('Shoppers see prices at once on page 1');
+    // A person's own title, and a mirror's, are never touched.
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.title).toBe('Cache the prices');
     expect((await findItem(t.ctx, ada.principal, mirrored.key)).item.title).toBe('Cache warm path');
-    // A person's title is reworded with no miss against them.
-    expect(await t.ctx.db.query("select 1 from card_misses where miss = 'cold-title'")).toEqual([]);
     expect(await backlogTurn(ctx, lead.principal, s, ask, new Map())).toEqual({ read: 0, mended: 0, done: true });
     expect((await titleJudgeSetting(ctx, lead.principal.orgId)).backlog).toBe(false);
-    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 2, left: 0 });
+    expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 1, left: 0 });
   });
 });
