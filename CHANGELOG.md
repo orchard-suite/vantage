@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.69.1](https://github.com/orchard-suite/vantage/compare/v7.69.0...v7.69.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** tell admins when switched tools lag ([521e9c5](https://github.com/orchard-suite/vantage/commit/521e9c5f7502641211c83a1f18b83779b90879cc))
+
 ## [7.69.0](https://github.com/orchard-suite/vantage/compare/v7.68.0...v7.69.0) (2026-12-17)
 
 ### Features
