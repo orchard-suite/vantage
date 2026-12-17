@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.22.1](https://github.com/orchard-suite/vantage/compare/v7.22.0...v7.22.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a record card ages from its last write ([5f06d16](https://github.com/orchard-suite/vantage/commit/5f06d165928f0c1ad9df718b8b52fb2eeb1390fa))
+
 ## [7.22.0](https://github.com/orchard-suite/vantage/compare/v7.21.0...v7.22.0) (2026-12-17)
 
 ### Features
