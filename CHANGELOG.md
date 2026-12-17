@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.49.0](https://github.com/orchard-suite/vantage/compare/v7.48.0...v7.49.0) (2026-12-17)
+
+### Features
+
+* **vantage:** plan a space's work in orchestrate ([e2ae074](https://github.com/orchard-suite/vantage/commit/e2ae074208e39c35a883638afbd169d788a2ccfe))
+
 ## [7.48.0](https://github.com/orchard-suite/vantage/compare/v7.47.1...v7.48.0) (2026-12-17)
 
 ### Features
