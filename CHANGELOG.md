@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.45.1](https://github.com/orchard-suite/vantage/compare/v7.45.0...v7.45.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a parts line counts a person's steps ([d74b29d](https://github.com/orchard-suite/vantage/commit/d74b29d8172cad22fac402972254fdbc70440c4b))
+
 ## [7.45.0](https://github.com/orchard-suite/vantage/compare/v7.44.1...v7.45.0) (2026-12-17)
 
 ### Features
