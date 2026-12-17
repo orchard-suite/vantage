@@ -25,7 +25,7 @@ import { keepTitleRead, MENDED_WHY, type Titled } from './cold-titles.ts';
 /** How often a copy looks for a backlog to work. */
 const EVERY_MS = 15_000;
 /** Titles one turn reads. */
-const BATCH = 10;
+const BATCH = 20;
 /** How long one copy holds an organization's backlog before another may take it. */
 const LEASE_MS = 5 * 60_000;
 /** Reads of one title before a copy leaves it for a person. */
