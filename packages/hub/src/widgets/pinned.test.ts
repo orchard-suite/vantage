@@ -68,4 +68,23 @@ describe('the widgets that point at one thing', () => {
     expect(await pinnedItem(t.ctx, ada.principal, 'SW-999', 's')).toMatchObject({ missing: expect.stringContaining('SW-999') });
     await t.ctx.db.close();
   });
+
+  test('a panel of a trend field draws one series for each resource picked, read as the reader; a pick they may not open is left out', async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const trend = (a: number, b: number) => ({ points: [{ at: day(2), value: a }, { at: day(1), value: b }], unit: '%' });
+    const net = fakeFetch([
+      { match: '/v1/blueprints/service', json: { id: 'service', title: 'Service', fields: { failure_trend: { type: 'trend', title: 'Failure rate' } } } },
+      { match: '/v1/entities/service/orders-api', json: { key: 'orders-api', title: 'Orders API', fields: { failure_trend: trend(1, 2) } } },
+      { match: '/v1/entities/service/billing-api', json: { key: 'billing-api', title: 'Billing API', fields: { failure_trend: trend(3, 4) } } },
+      { match: '/v1/entities/service/payroll', status: 403, json: { error: 'ada@example.com may not open payroll' } },
+    ]);
+    const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+    const ada = await t.bearer('ada');
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+    const panel = { source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['orders-api', 'billing-api', 'payroll'] } }, view: { show: 'line' as const } };
+    const got = await READS.panel(envOf(t, ada), 'm', '', { kind: 'panel', size: 'm', panel });
+    expect('chart' in got && got.chart?.series.map((s) => [s.name, s.values])).toEqual([['Orders API', [1, 2]], ['Billing API', [3, 4]]]);
+    expect(net.calls.every((c) => c.url.includes('for=ada%40example.com'))).toBe(true);
+    await t.ctx.db.close();
+  });
 });
