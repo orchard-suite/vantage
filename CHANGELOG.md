@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.46.4](https://github.com/orchard-suite/vantage/compare/v7.46.3...v7.46.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** fail a title only on words that stop ([c93112e](https://github.com/orchard-suite/vantage/commit/c93112e688f5e6afb06668c2f0b767332376c771))
+
 ## [7.46.3](https://github.com/orchard-suite/vantage/compare/v7.46.2...v7.46.3) (2026-12-17)
 
 ### Bug Fixes
