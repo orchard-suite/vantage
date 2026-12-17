@@ -27,9 +27,12 @@ async function askedOutside(db: Db, item: Pick<ItemState, 'askerId' | 'workspace
   return false;
 }
 
-/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work reads as inside and unweighed. */
-export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'class' | 'askerId' | 'workspaceId' | 'links'>): Promise<Weighed> {
-  if (item.class !== 'not-started') return { outside: false };
+/** The types of ask that are never weighed (VAN-3155): a question wants an answer and a problem a fix, so only a change is held to the program's lines. */
+const UNWEIGHED: ReadonlySet<string> = new Set(['question', 'problem']);
+
+/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work, a question, and a problem read as inside and unweighed. */
+export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'class' | 'askerId' | 'workspaceId' | 'links' | 'labels'>): Promise<Weighed> {
+  if (item.class !== 'not-started' || UNWEIGHED.has(String(item.labels['type'] ?? ''))) return { outside: false };
   const [row, outside] = await Promise.all([newestEvent<{ data: Aligned; current: boolean }>(db, 'aligned', item.id), askedOutside(db, item)]);
   return { ...(row?.current ? { alignment: { verdict: row.data.verdict, cited: !!row.data.line } } : {}), outside };
 }

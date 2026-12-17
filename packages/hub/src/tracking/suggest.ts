@@ -38,7 +38,7 @@ export const UNSURE_MAX = 600;
 export interface SuggestInput {
   /** The move, by its label or the state it reaches. */
   readonly move: string;
-  /** A value for each need, named as the kind names it: `owner`, `scope`, `label:<name>`, `link:<rel>`. */
+  /** A value for each need, named as the kind names it: `owner`, `scope`, `label:<name>`, `link:<rel>`, `work`. */
   readonly values?: Readonly<Record<string, string>> | undefined;
   /** One line of why for each value, by the same names. */
   readonly why?: Readonly<Record<string, string>> | undefined;
@@ -86,13 +86,17 @@ async function valueOf(ctx: AppContext, p: Principal, def: KindDef, workspaceId:
     return Number(v);
   }
   if (need.startsWith('link:')) return keyIn(ctx.db, workspaceId, v, need);
-  throw badRequest(`${need} is not a value a suggestion fills; it fills note, owner, scope, label:<name>, and link:<rel>`);
+  // The work a request becomes (VAN-3155): work that exists, in any space, or a ticket its connector reads.
+  if (need === 'work') return /^ticket:\S+#\S+$/.test(v.trim()) ? v.trim() : keyIn(ctx.db, { org: p.orgId }, v, need);
+  throw badRequest(`${need} is not a value a suggestion fills; it fills note, owner, scope, label:<name>, link:<rel>, and work`);
 }
 
 /** An item's key in the workspace, or a refusal that names it. */
-async function keyIn(db: Db, workspaceId: string, key: string, what: string): Promise<string> {
-  const row = await maybe<{ key: string }>(db, 'select i.key from item_keys x join items i on i.id = x.item_id where i.workspace_id = $1 and x.org_id = i.org_id and x.key = $2', [workspaceId, key.trim().toUpperCase()]);
-  if (!row) throw badRequest(`${what}: no item ${key} in this space`);
+/** The item a key names, in one space or anywhere in the organization. */
+async function keyIn(db: Db, where: string | { readonly org: string }, key: string, what: string): Promise<string> {
+  const [sql, at] = typeof where === 'string' ? ['i.workspace_id = $1', 'this space'] : ['i.org_id = $1', 'the hub'];
+  const row = await maybe<{ key: string }>(db, `select i.key from item_keys x join items i on i.id = x.item_id where ${sql} and x.org_id = i.org_id and x.key = $2`, [typeof where === 'string' ? where : where.org, key.trim().toUpperCase()]);
+  if (!row) throw badRequest(`${what}: no item ${key} in ${at}`);
   return row.key;
 }
 

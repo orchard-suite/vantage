@@ -1,0 +1,7 @@
+{
+  "HOME-1": { "card": { "key": "HOME-1", "kind": "home/roadmap", "title": "Cache the price list", "stateText": "Building", "class": "in-progress" } },
+  "HOME-2": { "card": { "key": "HOME-2", "kind": "home/roadmap", "title": "Show the sale price", "stateText": "Done", "class": "done", "release": { "repository": "github.com/example/shop", "tag": "v7.36.0" } } },
+  "HOME-3": { "card": { "key": "HOME-3", "kind": "home/roadmap", "title": "Strike the list price", "stateText": "Done", "class": "done", "release": { "repository": "github.com/example/shop", "tag": "v7.37.0" } } },
+  "HOME-4": { "card": { "key": "HOME-4", "kind": "home/roadmap", "title": "Answer the pricing question", "stateText": "Done", "class": "done" } },
+  "HOME-5": { "card": { "key": "HOME-5", "kind": "home/roadmap", "title": "A second price feed", "stateText": "Dropped", "class": "parked" } }
+}

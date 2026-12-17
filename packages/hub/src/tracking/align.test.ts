@@ -8,13 +8,19 @@ import { declinesByLine } from './align.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
+const BUILD = 'title: Build work\nkind: { prefix: BLD, name: Build work, base: agentic-work }\nviews: []\n';
 const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
 const LINE = 'Every price in the shop is read through the Shop API, never straight from a database.';
 const RECORD = { title: 'Prices go through the Shop API', status: 'accepted', category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Two pages once showed two prices for one product.', decision: `${LINE} A page that needs a price asks the API for it.`, consequences: 'One hop more for each read.', alternatives: [] };
 const BRIEF = '**Asked by** a filer. **Problem:** search is slow because price reads are slow. **Ours:** yes.';
 
-const floor = jobsWorld(async (t, { ada }) => {
+const floor = jobsWorld(async (t, { ada, bob }) => {
   for (const yaml of [REQUESTS, WORK]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  // The work a request becomes is filed in a space of its own, so its keys never take the requests' numbers.
+  expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop build', slug: 'shop-build' }) })).status).toBe(201);
+  const build = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop-build'"))[0]!.id;
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob-build', $1, $2, 'author', 'user', $3)", [ada.principal.orgId, build, bob.principal.userId]);
+  expect((await t.json('/api/v1/workspaces/shop-build/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: BUILD }) })).status).toBe(201);
   const post = (path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
   expect((await post('/workspaces/shop-floor/registries', { prefix: 'SHOP', name: 'Shop decisions' })).status).toBe(201);
   const rec = await post('/registries/SHOP/decisions', RECORD);
@@ -30,7 +36,12 @@ async function shop() {
   const cyDoes = as(s.cy.headers);
   const state = async (key: string) => ((await bobDoes('GET', `/items/${key}`)).body['card'] as { state: string }).state;
   const said = (r: { body: Record<string, unknown> }) => JSON.stringify(r.body);
-  return { ...s, as, bobDoes, cyDoes, record, state, said, org: s.ada.principal.orgId };
+  // Accepting a request names the work it became (VAN-3155): work filed from it links came-from it.
+  const fileWork = async (key: string) => {
+    const made = await bobDoes('PUT', '/items', { kind: 'BLD', title: `The work for ${key}` });
+    expect((await bobDoes('POST', `/items/${made.body['key'] as string}/links`, { rel: 'came-from', target: key })).status).toBe(200);
+  };
+  return { ...s, as, bobDoes, cyDoes, record, state, said, fileWork, org: s.ada.principal.orgId };
 }
 
 /** The triage template's agent, signed in for one install. */
@@ -45,9 +56,11 @@ describe('an ask from outside the team', () => {
     const s = await shop();
     // A member's own request goes straight to work.
     await s.bobDoes('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
+    await s.fileWork('REQ-1');
     expect((await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'It fits the roadmap.' })).status).toBe(200);
     // Someone outside files through the open door.
     expect((await s.cyDoes('PUT', '/items', { kind: 'REQ', title: 'Faster search', body: 'Search takes four seconds.' })).status).toBeLessThan(300);
+    await s.fileWork('REQ-2');
     const refused = await s.bobDoes('POST', '/items/REQ-2/move', { to: 'accepted', note: 'Looks fine.' });
     expect(refused.status).toBe(409);
     expect(s.said(refused)).toContain('Align it first');
@@ -64,6 +77,7 @@ describe('an ask from outside the team', () => {
     expect(await itemOutline(s.t.ctx, s.bob.principal, 'REQ-2')).toContain('alignment: fits, by ');
     expect(await itemPart(s.t.ctx, s.bob.principal, 'REQ-2', 'alignment')).toContain('search is slow because price reads are slow');
     expect(await itemPart(s.t.ctx, s.bob.principal, 'REQ-2', 'history')).toContain("weighed it against the program's lines: it fits");
+    await s.fileWork('REQ-2');
     expect((await s.bobDoes('POST', '/items/REQ-2/move', { to: 'accepted', note: 'The problem is ours.' })).status).toBe(200);
   });
 
@@ -76,6 +90,7 @@ describe('an ask from outside the team', () => {
     expect(await itemOutline(s.t.ctx, s.bob.principal, 'REQ-1')).not.toContain('no longer stands');
     expect((await s.bobDoes('PUT', '/items', { item: 'REQ-1', body: 'Search takes four seconds. Also rebuild the catalog.' })).status).toBeLessThan(300);
     expect(await itemOutline(s.t.ctx, s.bob.principal, 'REQ-1')).toContain('it changed since, so this no longer stands');
+    await s.fileWork('REQ-1');
     expect(s.said(await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'Fine.' }))).toContain('Align it first');
   });
 
@@ -91,11 +106,13 @@ describe('an ask from outside the team', () => {
     const made = await s.bobDoes('POST', '/items/REQ-1/align', { verdict: 'against', brief: BRIEF, line: { record: s.record, quote: `  ${LINE.toUpperCase()} ` } });
     expect(made.status).toBe(200);
     expect(await itemOutline(s.t.ctx, s.bob.principal, 'REQ-1')).toContain(`alignment: against ${s.record}, by `);
+    await s.fileWork('REQ-1');
     const held = await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'I want it anyway.' });
     expect(held.status).toBe(409);
     expect(s.said(held)).toContain('goes against a line');
     // The owner rules by weighing it themselves.
     await s.bobDoes('POST', '/items/REQ-1/align', { verdict: 'fits', brief: 'The owner rules: the cache answers it, and no page reads the database.' });
+    await s.fileWork('REQ-1');
     expect((await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'Ruled.' })).status).toBe(200);
   });
 
@@ -173,6 +190,7 @@ describe("a member's request", () => {
     const s = await shop();
     await s.bobDoes('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
     await s.bobDoes('PUT', '/items', { kind: 'REQ', title: 'A second price feed' });
+    await s.fileWork('REQ-1');
     expect((await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted' })).status).toBe(200);
     expect(await s.state('REQ-1')).toBe('accepted');
     const bare = await s.bobDoes('POST', '/items/REQ-2/move', { to: 'declined' });

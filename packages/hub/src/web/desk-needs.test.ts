@@ -51,8 +51,11 @@ describe('a card that asks for what its act needs, so no button can only fail', 
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A daily price feed', owner: 'me' });
     expect((await s.desk('/inbox')).desk.rows.find((r) => r.id === 'item:ADA-2')?.lane).toBe('decide');
     const st = await s.stage('item:ADA-2');
-    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Duplicate', 'Decline']);
-    const dup = st.acts[1]!;
+    expect(st.acts.map((a) => a.label)).toEqual(['Accept', 'Resolve', 'Duplicate', 'Decline']);
+    // Accepting asks for the work it becomes, offered as new work of a kind that holds work (VAN-3155).
+    const work = st.acts[0]!.needs?.inputs.find((i) => i.need === 'work');
+    expect(work && 'kinds' in work ? work.kinds.map((k) => k.name) : []).toEqual(['Shop builds']);
+    const dup = st.acts[2]!;
     expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
     expect(missingOf(dup, {}).inputs).toEqual(['The item it repeats']);
     const vals = { 'link:duplicates': 'ADA-1' };

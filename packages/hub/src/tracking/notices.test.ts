@@ -116,7 +116,7 @@ views:
     expect(await kinds(bob)).toEqual(['waiting']);
   });
 
-  test("a request's asker hears when the work it became is done, with a link to their request", async () => {
+  test("a request's asker hears it resolved, and what shipped, when the work it became is done", async () => {
     const { t, ada, bob, told, ws } = await seeded();
     const TASKS = `title: Shop tasks
 kind: { prefix: ST, name: Shop tasks, lifecycle: flow }
@@ -138,8 +138,10 @@ views:
     const before = (await told(bob)).length;
     await move(t.ctx, ada.principal, work, { to: 'done' }, 'm2');
     const heard = (await told(bob)).slice(before);
-    expect(heard.map((n) => [n.kind, n.title])).toEqual([['request', `${asked} is done: Show the sale price`]]);
+    // Its proof resolves the request (VAN-3155), and the asker reads what shipped.
+    expect(heard.map((n) => [n.kind, n.title])).toEqual([['request', `${asked} is resolved: Show the sale price`]]);
     expect(heard[0]!.body).toContain(`/w/${ws.slug}/work/${asked}`);
+    expect(heard[0]!.body).toContain(`What it became is done: ${work} Strike the list price`);
   });
 
   test('a note that names a person who may read the space tells them', async () => {

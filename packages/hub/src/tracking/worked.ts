@@ -29,8 +29,8 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { loadStored } from '../documents/model.ts';
 import type { ImportMap } from '../documents/model.ts';
-import { classOf, type KindDef, type KindRow } from './kinds.ts';
-import { membersOf, namedBy } from './gate.ts';
+import { classOf, rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { membersOf, namedBy, namesWork } from './gate.ts';
 import { append, HUB, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
@@ -49,6 +49,7 @@ import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { inService } from '../in-service.ts';
 import { stepPartSql } from './sql-rules.ts';
+import { askDropped } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
@@ -105,14 +106,14 @@ export interface Proof {
 
 const iso = (d: Date | string): string => new Date(d).toISOString();
 
-/** What an item's proof says now. */
-export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<Proof> {
+/** What an item's proof says now; a request's proof is also the work that came from it (VAN-3155). */
+export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, request = false): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
   const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are; a step under it is waited on, never proof (VAN-3139).
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; grade: Grade | null }>(
-    `select i.key, i.class, i.state_since, i.grade from items i where i.id in (select c.id from items c where c.parent_id = $1 and not ${stepPartSql('$1')} union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key`,
-    [item.id, itemIds],
+    `select i.key, i.class, i.state_since, i.grade from items i where i.id in (select c.id from items c where c.parent_id = $1 and not ${stepPartSql('$1')} union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1 union select item_id from item_links where $3::boolean and rel = 'came-from' and target = $1) order by i.key`,
+    [item.id, itemIds, request],
   );
   const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, not started before its first read, done once a read since the link no longer reports it.
@@ -258,7 +259,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
     const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
     if (tracked && !worked) continue;
-    const proof = await readProof(tx, s);
+    const proof = await readProof(tx, s, rootOf(def) === 'request');
     // The people a move names are read once, and only when it moves.
     let members: Awaited<ReturnType<typeof membersOf>> | undefined;
     const namer = async (): Promise<(x: ItemState) => ReturnType<typeof namedBy>> => {
@@ -317,6 +318,8 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       }
       if (s === at) break;
     }
+    // A request whose work was all dropped asks its owner what becomes of it (VAN-3155); the question moves nothing.
+    if (rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, await namer());
     if (s === before) continue;
     moved.push(s.key);
     changed.push(s.id);
@@ -479,7 +482,8 @@ async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, pro
     if (walked.length || held || s.class !== 'in-progress' || waitsOnProof(def, s.state)) return walked;
     return path('not-started');
   }
-  const settled = waitsOnProof(def, s.state) || s.class === 'done';
+  // A state entered by naming the work waits on that work (VAN-3155): a request under way is done once what it became is.
+  const settled = waitsOnProof(def, s.state) || s.class === 'done' || def.moves.some((m) => m.to === s.state && namesWork(m));
   const want = provenClass(proof, settled, held);
   if (!want) return [];
   // Done by a person's move: proof only certifies it, moving it on to a done state; it never undoes their word.
@@ -493,11 +497,11 @@ export function doneByPerson(def: KindDef, s: Pick<ItemState, 'class' | 'state' 
   return def.moves.some((m) => m.from === s.enteredFrom && m.to === s.state && !(m.who ?? []).includes('proof'));
 }
 
-/** The worked items a change to these items may move: their parents, the items that name them as proof, and the milestones they link toward. */
+/** The worked items a change to these items may move: their parents, the items that name them as proof, the milestones they link toward, and the requests they came from. */
 export async function dependents(tx: Db, itemIds: readonly string[]): Promise<string[]> {
   if (!itemIds.length) return [];
   const rows = await tx.query<{ id: string }>(
-    "select parent_id as id from items where id = any($1::text[]) and parent_id is not null union select item_id as id from item_links where rel = 'proof' and target = any($1::text[]) union select target as id from item_links where rel = 'toward' and item_id = any($1::text[])",
+    "select parent_id as id from items where id = any($1::text[]) and parent_id is not null union select item_id as id from item_links where rel = 'proof' and target = any($1::text[]) union select target as id from item_links where rel = 'toward' and item_id = any($1::text[]) union select l.target as id from item_links l join items r on r.id = l.target join item_kinds k on k.id = r.kind_id where l.rel = 'came-from' and l.item_id = any($1::text[]) and k.root = 'request'",
     [[...itemIds]],
   );
   return rows.map((r) => r.id);

@@ -5116,7 +5116,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
-  accepted, declined, duplicate. A space keeps one kind built on each of
+  accepted, resolved, declined, duplicate, withdrawn. A request stays
+  open until its asker has what they asked for (VAN-3155): accepting
+  needs its work (the `work` need: an item that came from it, or a
+  `proof` link to work that exists, an item or another hub's item read
+  by the `vantage-hub` connector), the hub resolves it by that proof
+  once the work is done, asks its owner when all of it was dropped, and
+  a person may resolve it with a note. A question or a problem report
+  asks for no change and needs no alignment. A space keeps one kind built on each of
   request, risk, insight, proposal, goal, follow-up, and order (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request

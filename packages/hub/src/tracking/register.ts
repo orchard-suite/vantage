@@ -16,6 +16,7 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
+import { closedByAccept, settleAccepted } from './request-work.ts';
 import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
@@ -425,7 +426,13 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
       }
       // A state a base no longer draws moves its items by the base's restate map (VAN-3137); a state it puts in another class takes its items with it.
       const restate = def.restate ?? inheritedRestate(def, (name) => named.get(`${r.org_id}/${name}`), lay);
-      const n = await db.transaction((tx) => restateItems(tx, r.org_id, r, def, restate, HUB, r.version_id));
+      const n = await db.transaction(async (tx) => {
+        // Requests accepted while accepting closed them are settled once, as the class change takes them out of done (VAN-3155).
+        const accepted = await closedByAccept(tx, r.id, def);
+        const moved = await restateItems(tx, r.org_id, r, def, restate, HUB, r.version_id);
+        await settleAccepted(tx, r.org_id, def, accepted, log);
+        return moved;
+      });
       if (n) log.info('kinds.reclassed', { kind: r.address, items: n });
       restated += n;
     } catch (err) {

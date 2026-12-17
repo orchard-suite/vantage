@@ -90,6 +90,9 @@ describe('risks', () => {
     await put(t.ctx, a, { item: 'ADA-7', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
     // Its asker is outside the team, so it is weighed before it is accepted (VAN-3148).
     await align(t.ctx, a, 'ADA-7', { verdict: 'fits', brief: 'The shop solves this problem.' }, 'q4a');
+    // Accepting it names the work it became (VAN-3155).
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Export the ledger monthly' }, 'q4b');
+    await link(t.ctx, a, 'ADA-8', { rel: 'came-from', target: 'ADA-7' }, 'q4c');
     await move(t.ctx, a, 'ADA-7', { to: 'accepted', note: 'It fits.' }, 'q4');
     await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['ADA-5', 'new'], ['ADA-6', 'new']]);
@@ -132,12 +135,12 @@ describe('requests', () => {
     const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
     expect(told.length).toBe(1);
     // Its asker is outside the team, so accepting waits for an alignment, which the agent writes (VAN-3148).
-    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6a'))).message).toContain('accept needs an alignment first');
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6a'))).message).toContain('and an alignment first (VAN-3148)');
     await align(t.ctx, bot, 'ADA-1', { verdict: 'fits', brief: 'The shop solves a monthly ledger export.' }, 't6b');
     // Accepting it into a roadmap is filing, which this policy does not list; the work it became links came-from it.
-    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Monthly ledger export' }, 'p1');
     await link(t.ctx, ada.principal, 'ADA-4', { rel: 'came-from', target: 'ADA-1' }, 'p2');
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
     await move(t.ctx, ada.principal, 'ADA-1', { to: 'accepted', note: 'ADA-4.' }, 'p3');
     expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('accepted');
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key like 'ADA-%' and e.under_delegation is not null");

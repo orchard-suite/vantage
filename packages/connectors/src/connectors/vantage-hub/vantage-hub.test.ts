@@ -1,0 +1,43 @@
+import { expect, test } from 'bun:test';
+import type { FetchLike } from '../../connector.ts';
+import { runConnector } from '../../run.ts';
+import { fixtureContext } from '../../testing.ts';
+import { vantageHubConnector, VantageHubConfigSchema } from './vantage-hub.ts';
+
+const recorded = (await Bun.file(`${import.meta.dir}/fixtures/items.json`).json()) as Record<string, unknown>;
+
+function hub(version: string) {
+  const calls: string[] = [];
+  const fetch: FetchLike = async (input, init) => {
+    const u = new URL(String(input));
+    calls.push(u.pathname);
+    if (u.pathname === '/healthz') return Response.json({ ok: true, version });
+    if ((init?.headers as Record<string, string>)['authorization'] !== 'Bearer hub-token') return Response.json({ error: 'sign in' }, { status: 401 });
+    const hit = recorded[decodeURIComponent(u.pathname.split('/').pop()!)];
+    return hit ? Response.json(hit) : Response.json({ error: 'no such item' }, { status: 404 });
+  };
+  return { fetch, calls };
+}
+
+const KEYS = ['HOME-1', 'HOME-2', 'HOME-3', 'HOME-4', 'HOME-5', 'HOME-404'];
+const config = (running?: string) => vantageHubConnector.readTickets!(VantageHubConfigSchema.parse({ url: 'https://home.example.com/', token: 'HUB_TOKEN', repository: 'github.com/example/shop', ...(running ? { running } : {}) }), KEYS);
+
+test('work done on another hub closes a ticket only once the release running here carries it, and dropped work never closes one', async () => {
+  const h = hub('7.36.2');
+  const ctx = fixtureContext(config('https://work.example.com/healthz'), h.fetch, { HUB_TOKEN: 'hub-token' });
+  const { batch } = await runConnector(vantageHubConnector, ctx, 'vantage-hub');
+  expect(h.calls).toEqual(['/healthz', ...KEYS.map((k) => `/api/v1/items/${k}`)]);
+  expect(batch.items).toEqual([
+    { id: 'HOME-1', kind: 'issue', title: 'HOME-1 Cache the price list', url: 'https://home.example.com/w/home/work/HOME-1', status: 'Building', target: { fact: 'ticket', value: 'HOME-1' } },
+    { id: 'HOME-3', kind: 'issue', title: 'HOME-3 Strike the list price', url: 'https://home.example.com/w/home/work/HOME-3', status: 'Shipped in v7.37.0, not yet running here (7.36.2)', target: { fact: 'ticket', value: 'HOME-3' } },
+    { id: 'HOME-5', kind: 'issue', title: 'HOME-5 A second price feed', url: 'https://home.example.com/w/home/work/HOME-5', status: 'Dropped: Dropped', target: { fact: 'ticket', value: 'HOME-5' } },
+    { id: 'HOME-404', kind: 'issue', title: 'HOME-404 cannot be read', status: 'unreadable: 404', target: { fact: 'ticket-unreadable', value: 'HOME-404' } },
+  ]);
+  expect(ctx.log.records.find((r) => r.message === 'vantage-hub tickets read')?.fields).toEqual({ tickets: 6, open: 2, closed: 2, waiting: 1, unreadable: 1 });
+  // Once the release running here carries it, it closes; with no release to wait on, done is closed.
+  const later = hub('7.37.1');
+  const { batch: next } = await runConnector(vantageHubConnector, fixtureContext(config('https://work.example.com/healthz'), later.fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect((next.items ?? []).map((i) => i.id)).toEqual(['HOME-1', 'HOME-5', 'HOME-404']);
+  const { batch: bare } = await runConnector(vantageHubConnector, fixtureContext(config(), hub('0.0.1').fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect((bare.items ?? []).map((i) => i.id)).toEqual(['HOME-1', 'HOME-5', 'HOME-404']);
+});

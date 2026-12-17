@@ -34,6 +34,24 @@ export function orphanQuestion(key: string): HubQuestion {
   };
 }
 
+/** What becomes of a request under way whose work was all dropped (VAN-3155): the asker still waits, and nothing is left to ship. */
+export function droppedWorkQuestion(key: string): HubQuestion {
+  return {
+    text: `**What happens to ${key} now?** All the work it became was dropped, so nothing is left to ship for it. Its asker still waits on an answer.`,
+    shape: {
+      header: 'Its work was dropped',
+      why: `${key} reads Under way to its asker, and nothing will finish it.`,
+      before: `${key} was accepted, and the work filed for it was its proof. Every piece of that work was dropped since. The hub closes a request when its work is done, and none of it will be.`,
+      silent: `With no answer, ${key} stays Under way and its asker is never told.`,
+      choices: [
+        { label: 'Resolve it', line: 'Tell its asker what they have now in the box below, and resolve it.', then: `Resolve ${key} with your words on its page, and its asker reads them.` },
+        { label: 'Decline it', line: 'Say why it will not be done in the box below.', then: `Decline ${key} with your words on its page, and its asker may answer back.` },
+        { label: 'Name new work', line: 'File the work that does it, linked to it, and it waits on that.', then: `File work that links came-from ${key}; it reads Under way until that work is done.` },
+      ],
+    },
+  };
+}
+
 /** A line of an item's Done when that waited on a person's tick, asked in its own words (VAN-3138). */
 export function personLineQuestion(key: string, words: string): HubQuestion {
   return {

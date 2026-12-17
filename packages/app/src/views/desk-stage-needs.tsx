@@ -6,7 +6,7 @@
  * waits on its page is a line of what it needs, never a button (VANW-1492).
  */
 import type { Act, NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
-import { missingOf, waits } from '../../../hub/src/web/desk-stage-model.ts';
+import { missingOf, NEW_WORK, waits } from '../../../hub/src/web/desk-stage-model.ts';
 import { Icon } from '../kit/icon.tsx';
 import type { NeedInput } from '../../../hub/src/desk/needs.ts';
 import { useEffect, useId, useState } from 'react';
@@ -41,7 +41,8 @@ export function ItemPicker({ value, set, label, near }: { readonly value: string
   const pick = (v: string): void => {
     setText(v);
     const hit = found.find((f) => f.key === v || `${f.title} (${f.key})` === v);
-    set(hit ? hit.key : /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(v.trim()) ? v.trim().toUpperCase() : '');
+    // A ticket in another tracker or on another hub is named as its connector reads it (VAN-3027).
+    set(hit ? hit.key : /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(v.trim()) ? v.trim().toUpperCase() : /^ticket:\S+#\S+$/.test(v.trim()) ? v.trim() : '');
   };
   return (
     <>
@@ -77,8 +78,35 @@ function Field({ i, value, set }: { readonly i: NeedInput; readonly value: strin
       </select>
     );
   if (i.kind === 'link') return <ItemPicker value={value} set={set} label={i.title} />;
+  if (i.kind === 'work') return <WorkField i={i} value={value} set={set} />;
   const type = i.kind === 'label' && i.type === 'date' ? 'date' : i.kind === 'label' && (i.type === 'number' || i.type === 'money') ? 'number' : 'text';
   return <input className="field" type={type} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} />;
+}
+
+/** The choice that names work that exists, in place of filing new work. */
+const EXISTS = 'exists';
+
+/** The work a request becomes (VAN-3155): new work of a kind its space keeps, or work that exists, by its title or key. */
+function WorkField({ i, value, set }: { readonly i: Extract<NeedInput, { kind: 'work' }>; readonly value: string; readonly set: (v: string) => void }) {
+  const [mode, setMode] = useState(value === '' || value.startsWith(NEW_WORK) ? value : EXISTS);
+  const pick = (v: string): void => {
+    setMode(v);
+    set(v === EXISTS ? '' : v);
+  };
+  return (
+    <>
+      <select className="field" value={mode} onChange={(e) => pick(e.target.value)} aria-label={i.title}>
+        <option value="">Choose</option>
+        {i.kinds.map((k) => (
+          <option key={k.value} value={`${NEW_WORK}${k.value}`}>
+            File it as new {k.name}
+          </option>
+        ))}
+        <option value={EXISTS}>Name work that exists</option>
+      </select>
+      {mode === EXISTS ? <ItemPicker value={value} set={set} label="The work that exists" /> : null}
+    </>
+  );
 }
 
 /** The values an agent proposed for the acts' needs (VANR-391), filled in for the reader to change or send. */

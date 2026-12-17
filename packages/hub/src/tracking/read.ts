@@ -44,7 +44,7 @@ import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
-import { NEWEST_RELEASE, releaseUnder, showcaseLine } from './showcase-rules.ts';
+import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
@@ -107,6 +107,8 @@ export interface Card {
   readonly grade?: Grade;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
+  /** For a done item: the newest release that carries its work, which another hub's connector reads (VAN-3155). */
+  readonly release?: { readonly repository: string; readonly tag: string };
   /** Its showcase (VAN-3143): the page made for it with its link, that it gets none and why, or that one is due. */
   readonly showcase?: string;
   /** The criteria of its Done when, each with the tick that met it (VAN-0007); absent for a body with none. */
@@ -158,14 +160,9 @@ export interface Card {
   readonly related: Related;
 }
 
-/** The newest release that carries an item's work or a piece's, by the rule the showcases list reads. */
-async function releaseOf(db: Db, itemId: string): Promise<ReturnType<typeof releaseUnder>> {
-  return releaseUnder((await maybe<{ release: string | null }>(db, `select ${NEWEST_RELEASE} as release from items i where i.id = $1`, [itemId]))?.release);
-}
-
 /** A worked item's proof line, as its card and every list say it. */
-export async function proofLine(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string> {
-  return proofText(await readProof(db, item), await releaseOf(db, item.id));
+export async function proofLine(db: Db, item: Pick<ItemState, 'id' | 'links'>, request = false): Promise<string> {
+  return proofText(await readProof(db, item, request), await releaseOf(db, item.id));
 }
 
 /** A worked item's proof in one line: its pieces by state, the newest release under it, and the age of the newest. */
@@ -251,9 +248,10 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,
-    ...(isWorked(def) && !isInsight(def) ? { proof: `${await proofLine(ctx.db, item)}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
+    ...(isWorked(def) && !isInsight(def) ? { proof: `${await proofLine(ctx.db, item, isRequest(def))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
+    ...(item.class === 'done' ? await releaseField(ctx.db, item.id) : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
     ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
