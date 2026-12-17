@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.43.0](https://github.com/orchard-suite/vantage/compare/v7.42.0...v7.43.0) (2026-12-17)
+
+### Features
+
+* **vantage:** restate a run's spend ([12ae424](https://github.com/orchard-suite/vantage/commit/12ae42468ca0e9f55f01e49465371a3e65ca1744))
+
+### Bug Fixes
+
+* **vantage:** count each session's own spend once ([67766da](https://github.com/orchard-suite/vantage/commit/67766dac994138f1514bec63b503d8620dba7969))
+
 ## [7.42.0](https://github.com/orchard-suite/vantage/compare/v7.41.2...v7.42.0) (2026-12-17)
 
 ### Features
