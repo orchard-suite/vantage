@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.35.4](https://github.com/orchard-suite/vantage/compare/v7.35.3...v7.35.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the demo orrery adds up panels ([3767da5](https://github.com/orchard-suite/vantage/commit/3767da599c0456ef3b8eea9127dfdf25e1e88df4))
+
 ## [7.35.3](https://github.com/orchard-suite/vantage/compare/v7.35.2...v7.35.3) (2026-12-17)
 
 ### Bug Fixes
