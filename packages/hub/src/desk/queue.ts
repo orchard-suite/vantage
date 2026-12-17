@@ -342,7 +342,7 @@ export function deskQueue(i: DeskInput): Desk {
   const holdsOf = (r: DeskRow): readonly string[] => [...new Set((r.form === 'batch' ? (r.records ?? []) : [r.form === 'conflict' ? r.id : r.key]).flatMap((ref) => i.holds?.get(ref) ?? []))];
   const rulings = decide.flatMap((r): DeskRow[] => {
     const holds = holdsOf(r);
-    return holds.length ? [{ ...r, lane: 'approve', holds, where: `${r.where}; holds ${holds.length > 3 ? `${holds.slice(0, 3).join(', ')} and ${holds.length - 3} more` : holds.join(', ')}` }] : [];
+    return holds.length ? [{ ...r, lane: 'approve', holds, what: `${r.what}, holds ${holds.length === 1 ? holds[0] : `${holds.length} items`}` }] : [];
   });
   const lifted = new Set(rulings.map((r) => r.id));
   decide.splice(0, decide.length, ...decide.filter((r) => !lifted.has(r.id)));
