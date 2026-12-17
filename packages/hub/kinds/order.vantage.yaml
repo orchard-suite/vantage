@@ -5,7 +5,7 @@ kind:
   prefix: ORDER
   name: Order
   labels:
-    - { name: move, type: choice, title: Whose move, choices: [run, machine, person] }
+    - { name: move, type: choice, title: Whose move, choices: [run, machine, person, proof] }
     - { name: seat, type: text, title: Runs on }
     - { name: together, type: choice, title: Goals run, choices: [one at a time, together] }
     - { name: from, type: text, title: Written in }

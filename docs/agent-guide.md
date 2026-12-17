@@ -9564,7 +9564,10 @@ the hub carries.
    Work no run holds gets the note on its item.
 3. **Do what an order left to you.** An order whose move is `machine`
    waits on a worker on this machine: open or wake it. An order whose
-   move is the person's goes in the report with what it waits on. Never
+   move is the person's goes in the report with what it waits on. An
+   order whose move is `proof` waits on the hub alone: its goals are
+   built and finish once a release carries their commits, so nobody
+   opens a worker on it. Never
    open a worker on an item a run at work holds, on one that waits, or on
    an item no order holds: the hub wakes the session that held it when the
    wait ends.

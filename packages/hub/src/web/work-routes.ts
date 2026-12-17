@@ -45,6 +45,8 @@ import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import { orderLeadOf } from './item-order.ts';
+import { orderPageOf } from './order-page.ts';
+import { isOrder } from '../tracking/order.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { orderSteps, parentTurn } from './item-parent.ts';
 import { pathView } from './item-path.ts';
@@ -281,6 +283,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
       order: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await orderLeadOf(ctx, p, f),
+      orderPage: isOrder(f.kind.definition) ? await orderPageOf(ctx, p, f) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
