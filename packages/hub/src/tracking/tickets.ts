@@ -5,7 +5,7 @@
  * own workspace, or `ticket:<workspace>/<connector>#<key>`, and kept by the
  * connector's id, so renaming the connector breaks nothing.
  */
-import { UNREADABLE_TICKET_FACT } from '@vantage/connectors';
+import { DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -46,9 +46,10 @@ export async function ticketTarget(ctx: AppContext, p: Principal, itemWorkspaceI
 /**
  * Where a ticket stands as its connector last read it: still reported,
  * reported as one the tracker would not show (not found, or no access),
- * gone from a read made since the item named it, or not read since.
+ * reported as dropped there, gone from a read made since the item named
+ * it, or not read since.
  */
-export type TicketState = 'open' | 'unreadable' | 'closed' | 'unread';
+export type TicketState = 'open' | 'unreadable' | 'dropped' | 'closed' | 'unread';
 
 /** The words every surface uses for a ticket its connector cannot read. */
 export const unreadableText = (key: string): string => `${key}, which the connector cannot read`;
@@ -75,7 +76,7 @@ export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: st
   const t = parseTicket(kept);
   if (!t) return { state: 'unread', at: new Date(0).toISOString() };
   const open = await maybe<{ key: string; data: { status?: string }; observed: string }>(db, "select key, data, observed from observed_items where source_id = $1 and strpos(key, ':' || $2 || '@') > 0 order by key limit 1", [t.sourceId, t.key]);
-  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : 'open', ...(open.data.status ? { status: open.data.status } : {}), at: open.observed };
+  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : open.key.includes(`@${DROPPED_TICKET_FACT}=`) ? 'dropped' : 'open', ...(open.data.status ? { status: open.data.status } : {}), at: open.observed };
   const linked = await maybe<{ at: Date | null }>(db, "select max(at) as at from item_events where item_id = $1 and type = 'linked' and data ->> 'rel' = $2 and data ->> 'target' = $3", [itemId, rel, kept]);
   const ran = await maybe<{ at: Date | null }>(db, "select min(finished_at) as at from source_runs where source_id = $1 and status = 'ok' and finished_at > $2", [t.sourceId, linked?.at ?? new Date()]);
   return ran?.at ? { state: 'closed', at: new Date(ran.at).toISOString() } : { state: 'unread', at: new Date(linked?.at ?? 0).toISOString() };

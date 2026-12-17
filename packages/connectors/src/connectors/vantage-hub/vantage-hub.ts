@@ -6,15 +6,15 @@
  * once it is live where it counts: with `running`, only when the release
  * that address answers carries the release that carries the item; an item
  * no release carries, or a release of another repository, is closed when
- * it is done. One dropped there stays
- * open, named Dropped, so no request here is resolved by work nobody did;
- * its owner reads it and decides. One the token cannot read is unreadable,
+ * it is done. One dropped there is reported dropped, never closed, so no
+ * request here is resolved by work nobody did; its owner is asked what
+ * becomes of it. One the token cannot read is unreadable,
  * never closed. The connector reads nothing else and writes nothing.
  */
 import { z } from 'zod';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
-import { ticketItem, unreadableTicketItem } from '../../tickets.ts';
+import { droppedTicketItem, ticketItem, unreadableTicketItem } from '../../tickets.ts';
 
 export const VantageHubConfigSchema = z
   .object({
@@ -61,7 +61,7 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
     const base = config.url.replace(/\/$/, '');
     const headers = { authorization: `Bearer ${await ctx.secrets(config.token)}`, accept: 'application/json' };
     const items: BatchItem[] = [];
-    const count = { closed: 0, waiting: 0, unreadable: 0 };
+    const count = { closed: 0, waiting: 0, dropped: 0, unreadable: 0 };
     let running: string | undefined;
     if (config.tickets.length && config.running) {
       const res = await ctx.fetch(config.running, { headers: { accept: 'application/json' }, signal: ctx.signal });
@@ -91,9 +91,14 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
         items.push(ticketItem(key, card.title, page, `Shipped in ${card.release!.tag}, not yet running here (${running})`, undefined));
         continue;
       }
-      items.push(ticketItem(key, card.title, page, card.class === 'parked' ? `Dropped: ${card.stateText ?? 'parked'}` : card.stateText, undefined));
+      if (card.class === 'parked') {
+        count.dropped++;
+        items.push(droppedTicketItem(key, card.title, page, card.stateText ?? 'parked'));
+        continue;
+      }
+      items.push(ticketItem(key, card.title, page, card.stateText, undefined));
     }
-    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.unreadable - count.waiting, ...count });
+    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.unreadable - count.waiting - count.dropped, ...count });
     yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items };
   },
 };

@@ -4619,7 +4619,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   turns an earlier link back to such a ticket into the item link. A
   ticket a connector cannot read is reported unreadable, never closed:
   a wait on it stays held and is named as one the connector cannot
-  read. An imported item
+  read. A ticket a connector reports dropped (declined, won't do) is
+  never done either: it holds no wait and proves nothing, as a dropped
+  item. An imported item
   keeps the ticket's dates: it reached its state when the ticket closed
   (or, still open, when it was opened), and began when it was opened.
   Each item keeps when work on it began, its first move into an
