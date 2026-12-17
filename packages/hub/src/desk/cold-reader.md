@@ -132,7 +132,8 @@ When a title fails, write the one that passes, from the lines under it.
 One plain sentence, at most 80 characters. Name real things the reader
 knows (the product, the team, a tool by its name). Give an example in
 place of an inside word. No key, file, command, or code, and no word
-from the list above. Say what is true when it is done, what goes wrong,
+from the list above: say "Vantage", never "the hub"; "who answers for
+it", never "its owner"; "sort", never "triage". Say what is true when it is done, what goes wrong,
 or what was decided, and never the work ("Investigate", "Refactor").
 
 ```text
