@@ -54,7 +54,7 @@ export async function readCards(deps: CardsDeps): Promise<CardsRead> {
 }
 
 /** How many titles one judge call reads. */
-const TITLES_A_CALL = 15;
+const TITLES_A_CALL = 8;
 
 export interface TitlesRead {
   readonly read: number;
