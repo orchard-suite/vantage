@@ -57,6 +57,8 @@ export const ViewSchema = z
     rows: z.number().int().min(1).max(200).optional(),
     /** The words a column reads by in place of its title, by its id, as a Grafana panel's display names. */
     names: z.record(Id, z.string().trim().min(1).max(60)).optional(),
+    /** The words a value reads by, keyed by how it reads without them (`Yes`, `None`, `saas`), as a Grafana panel's value mappings. */
+    values: z.record(z.string().min(1).max(120), z.string().trim().min(1).max(60)).optional(),
   })
   .strict();
 export type PanelView = z.infer<typeof ViewSchema>;
