@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.35.1](https://github.com/orchard-suite/vantage/compare/v7.35.0...v7.35.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a watchlist item reads as an agent watch ([a25fb8e](https://github.com/orchard-suite/vantage/commit/a25fb8eebefce2439efdd8caf904761e0dd2b022))
+
 ## [7.35.0](https://github.com/orchard-suite/vantage/compare/v7.34.4...v7.35.0) (2026-12-17)
 
 ### Features
