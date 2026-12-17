@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
+import { grantAct } from '../grants/write.ts';
+import { grantByNumber } from '../grants/store.ts';
 
 const RECORD = (title: string, body: string) =>
   `---\ntitle: ${title}\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [ada@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\n${body}\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
@@ -35,7 +37,9 @@ describe('a library reorganizes in one act (VAN-3045)', () => {
     // An agent drafts and dry-runs; only a person applies.
     const drafted = await a.call('vantage_move', { plan: steps.map(({ thing, ...rest }) => ({ thing, ...rest })), dryRun: true });
     expect(drafted).toContain('SHOP-2001 -> SHOP-3001');
-    expect((await a.attempt('vantage_move', { plan: steps })).text).toContain('a person applies it');
+    const refused = (await a.attempt('vantage_move', { plan: steps })).text;
+    expect(refused).toContain('a person applies it');
+    expect(refused).toContain('act: reorganize');
     expect(await read('SHOP-2001')).toContain('Orders go through one API');
 
     const dry = (await t.json('/api/v1/reorganizations', { method: 'POST', headers: me.headers, body: JSON.stringify({ steps, dryRun: true }) })).body as Report;
@@ -70,6 +74,13 @@ describe('a library reorganizes in one act (VAN-3045)', () => {
     expect(await read(`${home}/guide/pages/guide.md`)).toBe(PAGE);
     expect(await read('SHOP-2002')).toContain('It follows SHOP-2001.');
     expect((await t.json(`/api/v1/reorganizations/${r.id}/undo`, { method: 'POST', headers: me.headers, body: '{}' })).status).toBe(409);
+
+    // Once the person grants their agents the act, by their own hand, the agent applies it, and the grant writes it down (VAN-2041).
+    const ada = await t.bearer('ada');
+    const { grant } = await grantAct(t.ctx, { ...ada.principal, via: 'session', surface: 'browser' }, { act: 'reorganize' });
+    expect(await a.call('vantage_move', { plan: steps, message: 'Category 3 holds the API records' })).toContain('SHOP-2001 -> SHOP-3003');
+    expect(await read('SHOP-3003')).toContain('Orders go through one API');
+    expect((await grantByNumber(t.ctx.db, ada.principal.orgId, grant.number))!.uses).toBe(1);
   });
 
   test('a plan that would reuse a number or a taken slug, or name a thing twice, saves nothing', async () => {

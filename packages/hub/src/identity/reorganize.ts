@@ -9,7 +9,8 @@
  * one audit entry for the act, and keeps the inverse plan, so the act
  * undoes by applying its inverse. Each thing it rewrote keeps its own new
  * version or revision. An agent may draft and dry-run a plan; a person
- * applies it and undoes it.
+ * applies it and undoes it, or an agent of a person who granted their
+ * agents that act once (VAN-2041).
  *
  * The move of one record and the move of one document are plans of one
  * and share these moves: decisions/move.ts and documents/move.ts.
@@ -28,6 +29,7 @@ import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
 import { accessibleWorkspaces, requireDelete, requireWorkspace, requireWorkspaceById, type AccessibleWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
+import { agentAct, usedGrant } from '../grants/write.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
@@ -307,8 +309,10 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   const there = already.length ? { already } : {};
   // Nothing left to move: every thing the plan named is where it puts it. That is an answer, never a fault.
   if (!planned.length) return { id: null, dryRun, moves: [], rewritten: [], cannot: [], hidden: 0, inverse: { steps: [] }, ...there };
-  // A plan that changes an address waits for a person (VAN-3045); one that only files and moves folders is an author's edit.
-  if (!dryRun && isAgent(p) && planned.some(changesAddress)) throw forbidden('an agent drafts a reorganization that changes an address and runs it with dryRun: true; a person applies it. A plan that only files documents and moves folders an agent applies');
+  // A plan that changes an address waits for a person, or their grant (VAN-3045); one that only files and moves folders is an author's edit.
+  const grant = !dryRun && isAgent(p) && planned.some(changesAddress)
+    ? await agentAct(ctx, p, 'reorganize', 'an agent drafts a reorganization that changes an address and runs it with dryRun: true; a person applies it. A plan that only files documents and moves folders an agent applies')
+    : null;
   const records = planned.filter((s): s is RecordStep => s.kind === 'record');
   const documents = planned.filter((s): s is DocumentStep => s.kind === 'document');
   // Every source the plan rewrites, once each, with every move it takes.
@@ -364,6 +368,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
     await tx.query('insert into reorganizations (id, org_id, by_user_id, message, plan, inverse, report) values ($1, $2, $3, $4, $5, $6, $7)', [id, p.orgId, p.userId, message, JSON.stringify({ steps: v.steps }), JSON.stringify(inverse), JSON.stringify(report)]);
     await audit(tx, ctx.log, { orgId: p.orgId, who, what: 'reorganize', surface: p.surface, target: `reorganization:${id}`, details: { message, moves: moves.map((m) => `${m.from} -> ${m.to}`), rewritten: rewritten.map((x) => x.source), cannot: cannot.map((x) => x.source), hidden } });
   });
+  await usedGrant(ctx, p, grant, `applied reorganization ${id}: ${message}`);
   ctx.log.info('reorganize.applied', { id, moves: moves.length, rewritten: rewritten.length, cannot: cannot.length, hidden });
   return report;
 }
