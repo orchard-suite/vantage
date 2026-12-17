@@ -22,7 +22,16 @@ async function seeded() {
   const { ada, browser } = t.made;
   const call = (method: string, path: string, body?: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const stage = async (row: string): Promise<StageView> => {
-    const m = (await (await t.app.request(`/inbox?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const res = await t.app.request(`/inbox?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } });
+    const text = await res.text();
+    const m = ((): PageModel => {
+      try {
+        return JSON.parse(text) as PageModel;
+      } catch {
+        throw new Error(`the Desk answered ${res.status}: ${text.slice(0, 300)}`);
+      }
+    })();
+    if (!m.view) throw new Error(`the Desk answered ${res.status} with no view: ${text.slice(0, 300)}`);
     const at = (m.view as DeskModel).stage;
     if (!('stage' in at)) throw new Error(`${row} has no stage`);
     return at.stage;
