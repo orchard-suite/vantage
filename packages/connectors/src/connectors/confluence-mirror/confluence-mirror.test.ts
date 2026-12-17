@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
 import type { FetchLike } from '../../connector.ts';
-import type { Batch } from '../../batch.ts';
+import { BatchSchema, splitBatch, type Batch } from '../../batch.ts';
 import { confluenceMirrorConnector, ConfluenceMirrorConfigSchema, PAGES_PER_RUN } from './confluence-mirror.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -55,6 +55,11 @@ describe('a Confluence mirror reads its space (VAN-3202)', () => {
     const f = space();
     const b = await run(f.fetch);
     const page = (id: string) => b.wiki!.pages!.find((p) => p.id === id)!;
+    // Every push the runner makes of it is one the hub takes: Confluence answers a folder's time in milliseconds, a page's as text.
+    for (const push of splitBatch({ ...b, source: 'wiki' })) expect(BatchSchema.safeParse(JSON.parse(JSON.stringify(push))).error?.issues ?? []).toEqual([]);
+    expect(b.wiki!.tree!.find((n) => n.id === '1006')!.created).toBe('2026-03-01T09:00:00.000Z');
+    // A Confluence app account is never a person.
+    expect(page('1002').editor).toEqual({ login: 'acct-bot', name: 'Automation for Confluence', system: true });
     expect(page('1001').author).toEqual({ login: 'acct-ada', email: 'ada@example.com', name: 'Ada Example' });
     expect(page('1001').editor).toEqual(page('1001').author);
     expect(page('1005').author).toEqual({ login: 'acct-bob', name: 'Bob Example' });
@@ -63,7 +68,7 @@ describe('a Confluence mirror reads its space (VAN-3202)', () => {
     expect(page('1003').updated).toBe('2026-03-05T09:00:00.000Z');
     const asked = f.calls.filter((c) => c.url.includes('/users-bulk'));
     expect(asked.map((c) => c.method)).toEqual(['POST']);
-    expect((JSON.parse(asked[0]!.body!) as { accountIds: string[] }).accountIds.sort()).toEqual(['acct-ada', 'acct-bob', 'acct-cy']);
+    expect((JSON.parse(asked[0]!.body!) as { accountIds: string[] }).accountIds.sort()).toEqual(['acct-ada', 'acct-bob', 'acct-bot', 'acct-cy']);
   });
 
   test('a file that was not sent is read again on the next run, and the space is complete only once it is', async () => {

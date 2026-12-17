@@ -44,7 +44,7 @@
         "message": "",
         "number": 2,
         "minorEdit": false,
-        "authorId": "acct-ada"
+        "authorId": "acct-bot"
       },
       "_links": {
         "webui": "/spaces/PAY/pages/1002/Runbooks"
