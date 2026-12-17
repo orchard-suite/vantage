@@ -10145,6 +10145,11 @@ schedule is only a bridge while a team waits to move.
   each choice the most it holds. People map by login, then by email; an
   account the tracker uses for its own changes is the system.
 
+  A field that picks the kind, the state, the owner, or the holder is
+  also a label when `labels` names it: `Type: { label: issue_type }`
+  keeps Bug, Story, or Task on every item, so `label: issue_type=Bug`
+  finds the bugs even when every type goes to one kind.
+
   A field with several values (Jira's Labels, Components, Fix Versions,
   Affects Versions, a multi-select) fills a text label with every value,
   joined by `, ` in the tracker's order. A label filter matches the whole

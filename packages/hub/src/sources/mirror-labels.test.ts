@@ -55,6 +55,16 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     expect(await keys(s, '-label: components=Payments kind: shop-jira/shop')).toEqual(['SHOP-2']);
   });
 
+  test('a mapped Issue Type lands on items after a re-read, though the same field picks the kind and the state field is a label too', async () => {
+    const s = await seeded();
+    await s.push([ticket('SHOP-1', { fields: FIELDS })]);
+    // The field that picks the kind, and the one that says where a ticket stands, are labels as well when the mapping says so.
+    expect((await put(s, `${MAPPING}  Issue Type: { label: issue_type }\n  Status: { label: jira_status }\n`)).body['readAll']).toBe(true);
+    await s.push([ticket('SHOP-1', { fields: FIELDS }), ticket('SHOP-2', { fields: { ...FIELDS, 'Issue Type': f('Bug') } })]);
+    expect(await labelsOf(s, 'SHOP-1')).toMatchObject({ issue_type: 'Task', jira_status: 'To Do' });
+    expect(await keys(s, 'label: issue_type=Bug')).toEqual(['SHOP-2']);
+  });
+
   test('a new mapping on a live mirror owes a full read, which gives the items already mirrored their new labels', async () => {
     const s = await seeded();
     expect((await s.push([ticket('SHOP-1', { fields: FIELDS })])).unmapped['fields with no mapping']).toMatchObject({ Labels: 1, Components: 1, 'Original Estimate': 1 });

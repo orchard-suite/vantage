@@ -41,7 +41,7 @@ export const MappingSchema = z
     owner: z.string().min(1).optional().describe('The people field whose first person owns the item'),
     holder: z.string().min(1).optional().describe('A people field whose people hold the item'),
     people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
-    labels: z.record(z.string(), z.union([LabelMap, ScopeMap, SectionMap, z.null()])).default({}).describe('Every other field: to a label, to a scope, to a section of the body under its own heading, or ~ to leave it out'),
+    labels: z.record(z.string(), z.union([LabelMap, ScopeMap, SectionMap, z.null()])).default({}).describe('Any field, even one that picks the kind or the state: to a label, to a scope, to a section of the body under its own heading, or ~ to leave it out'),
     dates: z.object({ created: z.string().optional(), closed: z.string().optional() }).strict().default({}).describe('Date labels that keep when the ticket was opened and closed'),
     defaults: z
       .object({
@@ -209,7 +209,8 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
   let scope: Placed['scope'];
   const named = new Set([m.type, m.state, m.owner, m.holder].filter((x): x is string => x !== undefined));
   for (const [field, v] of Object.entries(t.fields)) {
-    if (named.has(field)) continue;
+    // A field that picks the kind, the state, the owner, or the holder is a label as well when the mapping names it under labels too.
+    if (named.has(field) && !(field in m.labels)) continue;
     if (!(field in m.labels)) {
       addUnmapped(u, 'fields with no mapping', field);
       continue;
