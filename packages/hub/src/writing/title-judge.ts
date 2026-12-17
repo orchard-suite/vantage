@@ -30,6 +30,7 @@ export const TitleJudgeSchema = z
     model: z.string().trim().min(1).max(80).optional().describe('The one model that judges titles; none judges no title by model'),
     bars: z.record(z.string().trim().min(1).max(80), z.number().int().min(1).max(5)).default({}).describe('A pass bar for a model, by the start of its id, over the measured ones'),
     backlog: z.boolean().default(false).describe('Whether the hub is reading and rewording every title it holds'),
+    reach: z.enum(['open', 'all']).default('all').describe('open: the backlog rewords open items alone; all: closed ones too'),
     by: z.string().optional().describe('Who turned the backlog on: its mends are theirs'),
   })
   .strict();
