@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.47.1](https://github.com/orchard-suite/vantage/compare/v7.47.0...v7.47.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a failed page never rereads a space ([bd8f971](https://github.com/orchard-suite/vantage/commit/bd8f9714c12a28d33b3e4deeecc7306c523df8a8))
+
 ## [7.47.0](https://github.com/orchard-suite/vantage/compare/v7.46.4...v7.47.0) (2026-12-17)
 
 ### Features
