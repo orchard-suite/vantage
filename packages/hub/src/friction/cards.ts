@@ -46,8 +46,11 @@ export function needOf(row: Pick<DeskRow, 'form' | 'who'>, q?: Pick<ItemState['q
   }
 }
 
+/** A card's own words for its kind, without the count some carry ("noticed 16 times", "67 old links"), so one kind stays one kind. */
+export const kindOf = (what: string): string => what.replace(/^\d+\s+/, '').replace(/\s+\d+\s+times$/, '');
+
 /** A day's part for one kind of card: what it asks of the person, then the card's own words for its kind. */
-export const cardPart = (need: Need, what: string): string => `${need}|${what}`;
+export const cardPart = (need: Need, what: string): string => `${need}|${kindOf(what)}`;
 
 /** The need and the words a card part holds. */
 export function partOf(part: string): { readonly need: Need; readonly what: string } {
