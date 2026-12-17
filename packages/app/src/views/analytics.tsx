@@ -6,8 +6,11 @@
  * space's Analytics tab wears the work head; /analytics/<zoom> its own.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { Fragment } from 'react';
-import type { AnalyticsModel, AnTable, HoursRow, SegLink } from '../../../hub/src/web/analytics-page.ts';
+import { Fragment, useState } from 'react';
+import type { AnalyticsModel, AnTable, AnTile, HoursRow, SegLink } from '../../../hub/src/web/analytics-page.ts';
+import { tileRef } from '../../../hub/src/widgets/tiles.ts';
+import { Icon } from '../kit/icon.tsx';
+import { PinDialog } from '../widgets/pin.tsx';
 import { SpaceAbove } from './space-head.tsx';
 import { WorkHeader } from './work-head.tsx';
 
@@ -31,6 +34,22 @@ const More = ({ all, href }: { readonly all: number; readonly href?: string }) =
       <a href={href}>All {all}</a>
     </p>
   ) : null;
+
+/** One of the week's numbers, which a person may pin to a dashboard as it is counted here. */
+function Tile({ t, pin }: { readonly t: AnTile; readonly pin: AnalyticsModel['pin'] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="an-tile">
+      <b>{t.n}</b>
+      <span>{t.what}</span>
+      {t.change ? <em className={t.change.up ? 'up' : 'down'}>{t.change.text}</em> : null}
+      <button type="button" className="btn sm ghost an-pin" aria-label={`Pin ${t.what} to a dashboard`} title="Pin to dashboard" onClick={() => setOpen(true)}>
+        <Icon name="pin" size={14} />
+      </button>
+      {open ? <PinDialog what={{ kind: 'analytics', ref: tileRef(t.id, pin.zoom, pin.mine) }} close={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
 
 function Shipped({ s }: { readonly s: AnalyticsModel['shipped'] }) {
   return (
@@ -242,11 +261,7 @@ export function AnalyticsBody({ a }: { readonly a: AnalyticsModel }) {
         <h2>{a.scope}</h2>
         <div className="an-tiles">
           {a.tiles.map((t) => (
-            <div key={t.what}>
-              <b>{t.n}</b>
-              <span>{t.what}</span>
-              {t.change ? <em className={t.change.up ? 'up' : 'down'}>{t.change.text}</em> : null}
-            </div>
+            <Tile key={t.id} t={t} pin={a.pin} />
           ))}
         </div>
       </section>

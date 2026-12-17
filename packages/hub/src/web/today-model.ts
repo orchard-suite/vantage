@@ -19,6 +19,7 @@ import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 import type { StateClass } from '@vantage/model';
 import type { PanelData, PanelStat } from '../widgets/panel/frame.ts';
+import type { AnTile } from './analytics-page.ts';
 import type { PanelSpec } from '../widgets/panel/spec.ts';
 import type { Width } from '../widgets/panel/names.ts';
 
@@ -146,6 +147,15 @@ export interface OrreryAction {
   readonly href?: string;
 }
 
+/** One of Analytics' numbers this week (VAN-5059 point 10), as Analytics shows it to the reader. */
+export interface AnalyticsTile extends AnTile {
+  /** The zoom it counts over, by name. */
+  readonly zoom: string;
+  readonly mine: boolean;
+  /** Analytics at that zoom. */
+  readonly href: string;
+}
+
 /** One edition of an Orrery report: when it was published, what it said in a line, and its headline numbers. */
 export interface ReportEdition {
   readonly number: number;
@@ -226,6 +236,7 @@ export interface WidgetData {
   readonly orrery: PanelData | Unread;
   readonly action: OrreryAction | Unread;
   readonly report: OrreryReport | Unread;
+  readonly analytics: AnalyticsTile | Unread;
   readonly actions: OrreryActions | Unread;
   readonly 'space-health': SpacePart<'health'> | Unread;
   readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review' | 'moving'> | Unread;

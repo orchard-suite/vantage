@@ -140,6 +140,8 @@ export const DASHBOARD_CSS = `
 .db-del{margin-right:8px}
 .oa-ran a{display:inline-flex;align-items:center;gap:4px;min-height:24px;color:var(--accent-ink)}
 .pin>.menu{width:300px}
+.at-change{margin:6px 0 0;font-size:var(--fs-s);color:var(--ok-ink)}
+.at-change.down{color:var(--warn-ink)}
 .rp-of{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .rp-of a,.rp-name a,.rp-side a{color:var(--accent-ink);text-underline-offset:3px}
 .rp-row{font-size:var(--fs-s);color:var(--muted)}

@@ -23,6 +23,7 @@
  * its Overview, the dashboard at `overview` (VAN-5059 point 12): the hub
  * lays it out from what the space holds until its owner changes it. Pure.
  */
+import { tileRefProblem } from '../widgets/tiles.ts';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 import { RANGES, type DashboardFilters } from './range.ts';
@@ -67,7 +68,7 @@ export function overviewLayout(holds: { readonly goals: boolean; readonly work: 
   return [w('space-health', 'l'), ...goals('m'), w('space-decided', 'm'), w('space-docs', 'l')];
 }
 
-const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", report: "an Orrery report's key", action: "an Orrery action's id", space: "a space's slug" } as const;
+const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", report: "an Orrery report's key", action: "an Orrery action's id", space: "a space's slug", analytics: "one of Analytics' numbers at a zoom, such as shipped@~" } as const;
 
 export interface DashboardText extends DashboardFilters {
   readonly name: string;
@@ -100,6 +101,8 @@ export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
   const size = sizeOf(w.kind, w.size);
   const ref = w.ref === undefined ? '' : String(w.ref).trim();
   if (info.ref && !info.here && !ref) throw badRequest(`${at}: ${info.name} names what it shows in ref: ${REF_ASK[info.ref]}`);
+  const tile = info.ref === 'analytics' ? tileRefProblem(ref) : undefined;
+  if (tile) throw badRequest(`${at}: ref ${tile}`);
   if (!info.ref && ref) throw badRequest(`${at}: ${info.name} shows the reader's own, so it takes no ref`);
   if (ref.length > 200) throw badRequest(`${at}: its ref is longer than 200 characters`);
   const panel = w.kind === 'panel';

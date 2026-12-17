@@ -2518,7 +2518,11 @@ widgets:
 The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
 `upkeep`, `shipped`, `programs`), each read as the person who opens the
 dashboard, `runs` (the person's agents' runs today on the one lane of
-runs that Today's day, Builders, and an item draw, VAN-5059 point 8), five that point at one thing in `ref`: `item` (a key),
+runs that Today's day, Builders, and an item draw, VAN-5059 point 8), six that point at one thing in `ref`: `item` (a key), `analytics` (one
+of this week's numbers from Analytics at a zoom, `<tile>@<zoom>`, such
+as `shipped@~` or `runs@beacon?mine`, read as Analytics shows the reader;
+the tiles are runs, shipped, ship-time, releases, came-back, wait, and
+commits, and each tile on Analytics has Pin),
 `program` (a program's scope id), `orrery` (an Orrery saved query's id),
 `report` (an Orrery report's key: small, its newest edition's headline
 numbers; medium, its newest editions; large, its two newest side by

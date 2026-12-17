@@ -21,6 +21,7 @@ import { weeksText } from '../people/load.ts';
 import { reachNote } from '../analytics/text.ts';
 import { utilizationOf, windowOf, type TimeAnswer } from '../time/utilization.ts';
 import { useText } from '../time/utilization-text.ts';
+import type { TileId } from '../widgets/tiles.ts';
 
 /** The address of this view at a zoom and a lens part. */
 export type AnalyticsHref = (zoom: string, part: string) => string;
@@ -76,6 +77,14 @@ export interface AnTable {
   readonly more?: string;
 }
 
+/** One of the week's numbers; a tile is a widget kind too (VAN-5059 point 10), named by its id. */
+export interface AnTile {
+  readonly id: TileId;
+  readonly n: string;
+  readonly what: string;
+  readonly change?: { readonly text: string; readonly up: boolean };
+}
+
 /** A line of hours: by program or by person. */
 export interface HoursRow {
   readonly name: string;
@@ -93,7 +102,9 @@ export interface AnalyticsModel {
   readonly whose: readonly SegLink[];
   readonly earlier: string;
   readonly later: string;
-  readonly tiles: readonly { readonly n: string; readonly what: string; readonly change?: { readonly text: string; readonly up: boolean } }[];
+  readonly tiles: readonly AnTile[];
+  /** What a tile pinned from here names: this zoom, and whether it counts the reader's own. */
+  readonly pin: { readonly zoom: string; readonly mine: boolean };
   /** Items shipped a day, stacked by the three workspaces that shipped most and the rest together. */
   readonly shipped: { readonly names: readonly string[]; readonly days: readonly { readonly label: string; readonly title: string; readonly parts: readonly { readonly series: number; readonly pct: number; readonly title: string }[] }[] };
   readonly sizes: readonly { readonly kind: string; readonly sizes: readonly { readonly size: string; readonly pct: number; readonly took: string; readonly title: string }[] }[];
@@ -109,17 +120,18 @@ const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T
 const took = (ms: number | null): string => (ms === null ? 'none' : tookText(ms));
 const pct = (n: number, most: number): number => Math.round((n / most) * 1000) / 10;
 
-function tiles(a: AnalyticsAnswer): AnalyticsModel['tiles'] {
+/** The week's tiles, as Analytics draws them and a pinned tile reads them. */
+export function tiles(a: AnalyticsAnswer): readonly AnTile[] {
   const t = a.totals;
   const diff = t.shipped - a.before.shipped;
   return [
-    { n: String(t.runs), what: 'runs' },
-    { n: String(t.shipped), what: 'items shipped', ...(diff ? { change: { text: `${diff > 0 ? '+' : ''}${diff} on the week before`, up: diff > 0 } } : {}) },
-    { n: took(t.ship50), what: 'median from taking it to shipped' },
-    { n: String(t.releases), what: 'releases' },
-    { n: String(t.cameBack), what: 'came back' },
-    { n: took(t.wait50), what: `median wait, ${t.asks + t.approvals} asks and approvals` },
-    { n: String(t.commits), what: 'commits on default branches' },
+    { id: 'runs', n: String(t.runs), what: 'runs' },
+    { id: 'shipped', n: String(t.shipped), what: 'items shipped', ...(diff ? { change: { text: `${diff > 0 ? '+' : ''}${diff} on the week before`, up: diff > 0 } } : {}) },
+    { id: 'ship-time', n: took(t.ship50), what: 'median from taking it to shipped' },
+    { id: 'releases', n: String(t.releases), what: 'releases' },
+    { id: 'came-back', n: String(t.cameBack), what: 'came back' },
+    { id: 'wait', n: took(t.wait50), what: `median wait, ${t.asks + t.approvals} asks and approvals` },
+    { id: 'commits', n: String(t.commits), what: 'commits on default branches' },
   ];
 }
 
@@ -179,6 +191,7 @@ export function analyticsModel(v: AnalyticsView, href: AnalyticsHref): Analytics
     earlier: at(a.zoom.id, { week: addDays(l.week, -7) }),
     later: at(a.zoom.id, { week: addDays(l.week, 7) }),
     tiles: tiles(a),
+    pin: { zoom: a.zoom.id, mine: l.mine },
     shipped: shipped(a),
     sizes: sizes(a),
     tables: [table('Agent', a.agents, 'agents', true), table('Person', a.people, 'people', false, true), table('Area', a.scopes, 'scopes', false), table('Workspace', a.workspaces, 'workspaces', false)],

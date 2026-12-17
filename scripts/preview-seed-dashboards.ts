@@ -195,6 +195,8 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
       { kind: 'orrery', size: 's', ref: 'q-cost' },
       { kind: 'orrery', size: 'm', ref: 'q-cost' },
       { kind: 'orrery', size: 'l', ref: 'q-spend' },
+      { kind: 'analytics', size: 's', ref: 'shipped@~' },
+      { kind: 'analytics', size: 's', ref: 'runs@~?mine' },
       { kind: 'report', size: 's', ref: 'cloud-cost' },
       { kind: 'report', size: 'm', ref: 'cloud-cost' },
       { kind: 'report', size: 'l', ref: 'cloud-cost' },

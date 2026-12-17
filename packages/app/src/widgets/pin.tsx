@@ -13,7 +13,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 
 export interface PinWhat {
-  readonly kind: 'item' | 'program';
+  readonly kind: 'item' | 'program' | 'analytics';
   readonly ref: string;
 }
 

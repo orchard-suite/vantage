@@ -1,7 +1,8 @@
 /** The Analytics tab (analytics-page.ts): tiles, a week of items shipped a day, claim to shipped by size, and the breakdowns. It reuses the Runs tab's bar, boxes, and tables. */
 export const ANALYTICS_CSS = `
 .an-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.an-tiles div{padding:8px 10px;border-radius:var(--r-m);background:var(--sunken)}
+.an-tiles .an-tile{position:relative;padding:8px 36px 8px 10px;border-radius:var(--r-m);background:var(--sunken)}
+.an-pin{position:absolute;top:4px;right:4px;color:var(--muted)}
 .an-tiles b{display:block;font-size:var(--fs-l)}
 .an-tiles span{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .an-tiles em{font-style:normal;font-size:var(--fs-xs);color:var(--ok-ink)}
@@ -39,5 +40,5 @@ export const ANALYTICS_CSS = `
 .run-items th{color:var(--muted);font-size:var(--fs-xs);font-weight:510}
 .run-items td:first-child{white-space:nowrap}
 .run-sec{margin:14px 0 6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-@container main (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
+@container main (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-pin{min-width:44px;min-height:44px;top:0;right:0}.an-tiles .an-tile{padding-right:48px}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
 `;

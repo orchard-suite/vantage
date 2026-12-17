@@ -35,6 +35,7 @@ import { SPACE_READS } from './space.ts';
 import { readPanel } from './panel/read.ts';
 import { overTime } from './panel/shape.ts';
 import { pinnedReport } from './orrery-report.ts';
+import { pinnedTile } from './analytics-tile.ts';
 import type { PanelFilters } from './panel/filters.ts';
 import type { PanelSpec } from './panel/spec.ts';
 import type { Width } from './panel/names.ts';
@@ -247,6 +248,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   orrery: (env, size, ref) => readPanel(env, { source: { query: ref }, view: size === 's' ? { show: 'headline' } : { show: 'table', rows: ORRERY_ROWS[size] ?? 8 } }, env.filters, size === 'l' ? overTime : undefined),
   action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
   report: (env, size, ref) => pinnedReport(env.ctx, env.p, ref, size),
+  analytics: (env, _size, ref) => pinnedTile(env.ctx, env.p, ref),
   actions: (env, size) => pinnedActions(env.ctx, env.p, size),
   ...SPACE_READS,
   panel: async (env, _size, _ref, pick) => (pick.panel ? readPanel(env, pick.panel, env.filters) : { missing: 'this panel has no source' }),
