@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.26.4](https://github.com/orchard-suite/vantage/compare/v7.26.3...v7.26.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** keep a later pass and tell the judge ([e8d42c1](https://github.com/orchard-suite/vantage/commit/e8d42c1d7f92a193a4de0f34a6d67b605b31887b))
+
 ## [7.26.3](https://github.com/orchard-suite/vantage/compare/v7.26.2...v7.26.3) (2026-12-17)
 
 ### Bug Fixes
