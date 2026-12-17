@@ -115,7 +115,7 @@ export class RoadmapSurface {
     this.body = h('div', 'rm-body');
     this.dock = h('aside', 'rm-dock');
     this.dock.hidden = true;
-    this.dock.setAttribute('aria-label', 'Ready to hand out');
+    this.dock.setAttribute('aria-label', 'Ready to start');
     const stage = h('div', 'rm-stage');
     stage.append(this.body, this.dock);
     this.sheet = h('aside', 'rm-sheet');

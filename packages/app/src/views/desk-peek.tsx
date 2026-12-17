@@ -4,7 +4,7 @@
  * A link with a modifier, one that opens a new tab, and the card's own
  * buttons go where they always go. Escape closes it; Open goes to its page.
  */
-import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPage, pageKey } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -59,16 +59,25 @@ function PeekBody({ href }: { readonly href: string }) {
   );
 }
 
-/** What a link on the card opens, beside the queue. */
-export function DeskPeek({ href, onClose }: { readonly href: string; readonly onClose: () => void }) {
+/** The words a peek's head says, and its acts before the link to its page: the Inbox's by default. */
+interface PeekWords {
+  readonly label?: string;
+  readonly title?: string;
+  readonly open?: string;
+  readonly acts?: ReactNode;
+}
+
+/** What a link opens beside the page: a card's link beside the queue, or a run beside Builders. */
+export function DeskPeek({ href, onClose, label = 'Opened beside the queue', title = 'Beside your queue', open = 'Open', acts }: { readonly href: string; readonly onClose: () => void } & PeekWords) {
   return (
-    <aside className="ib-peek" aria-label="Opened beside the queue">
+    <aside className="ib-peek" aria-label={label}>
       <div className="peek-h">
-        <span className="ib-peek-t">Beside your queue</span>
+        <span className="ib-peek-t">{title}</span>
         <span className="sp" />
+        {acts}
         <a className="btn sm" href={href}>
           <Icon name="enter" size={14} />
-          Open
+          {open}
         </a>
         <button type="button" className="ib" aria-label="Close" onClick={onClose}>
           <Icon name="close" size={14} />
