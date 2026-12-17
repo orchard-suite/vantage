@@ -47,11 +47,9 @@ import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminAreaModel, AreaLine, FoldOffer } from './admin-areas.ts';
 import type { AdminPersonModel } from './admin-person.ts';
-import type { AdminSpendModel } from './admin-spend.ts';
 import type { MoneyModel } from './money.ts';
 import type { HealthRoomModel } from './admin-load.ts';
 import type { OrgModel } from './organization.ts';
-import type { AdminRevisionsModel } from './admin-revisions.ts';
 import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
@@ -115,7 +113,7 @@ export type View =
   | ({ readonly kind: 'admin-connectors' } & ConnectorsModel)
   | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
-  | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
+  | { readonly kind: 'admin-money'; readonly money: MoneyModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | ({ readonly kind: 'admin-workspace'; readonly areas?: readonly AreaLine[]; readonly fold?: FoldOffer } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-area' } & AdminAreaModel)

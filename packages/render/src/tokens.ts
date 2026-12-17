@@ -40,6 +40,10 @@ export interface Surfaces {
   /** The accent as text on panel. */
   readonly accentInk: string;
   readonly accentSoft: string;
+  /** A chart's bar that stands behind the accent: what was counted, beside the accent's part of it. */
+  readonly bar: string;
+  /** The outline of a mark in the bad tone that must stand apart from an empty one on the panel. */
+  readonly badMark: string;
   readonly onAccent: string;
   /** The highlight stroke in the picture: hovered or pinned boxes and edges. */
   readonly hi: string;
@@ -93,6 +97,8 @@ export const LIGHT: Surfaces = {
   accentHover: '#dc6236',
   accentInk: '#a83f1b',
   accentSoft: '#f8e6dc',
+  bar: '#cfc8b9',
+  badMark: '#d27a6a',
   onAccent: '#1a0f0a',
   hi: '#d4552a',
   warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98' },
@@ -130,6 +136,8 @@ export const DARK: Surfaces = {
   accentHover: '#f48a62',
   accentInk: '#ffa27e',
   accentSoft: '#2b1d17',
+  bar: '#5b5850',
+  badMark: '#7a3a33',
   onAccent: '#1a0f0a',
   hi: '#ffa27e',
   warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a' },
@@ -252,7 +260,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
-    `--accent:${s.accent}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
+    `--accent:${s.accent}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
     `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`,
     `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`,
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`,

@@ -205,19 +205,5 @@ export const APP_CSS = `
 .use-nav{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .use-nav b{min-width:150px;text-align:center}
 .use-nav a[download]{margin-left:auto}
-.use-chart{display:block;width:100%;max-width:720px;height:auto;margin:6px 0 18px}
-.use-chart rect{fill:var(--accent);opacity:.35}
-.use-chart rect.now{opacity:1}
-.use-chart text{font-size:11px;fill:var(--muted)}
-.use-chart line.cap{stroke:var(--bad-ink);stroke-dasharray:4 4}
-.use-chart text.cap{fill:var(--bad-ink)}
-.use-limits,.use-add,.own form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
-.use-add{padding:12px 16px;border-top:1px solid var(--line)}
-.cap{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-xs);color:var(--muted)}
-.cap.cap-check{flex-direction:row;align-items:center;gap:6px;height:28px}
-.own{position:relative}
-.own summary{list-style:none;cursor:pointer}
-.own summary::-webkit-details-marker{display:none}
-.own[open] form{margin:8px 0 0}
 @media (max-width:760px){.wrap{padding:20px 16px 32px}.lrow{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px}.lrow .hide-s{display:none}.lrow .nm span{white-space:normal}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-acts{margin-left:0}.ws-head .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ws-head .tabs>a{flex:none}.imp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;

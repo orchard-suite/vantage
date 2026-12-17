@@ -1774,22 +1774,23 @@ export interface IndexTarget {
     person starts with until they pick their own. Writing holds how
     work items are written (VAN-3150). `/admin/writing` answers 301 to
     its tab.
-  - Money (`/admin/money`, VAN-5048): one total for the month, in US
-    dollars, across agent runs, job runs (the catalog's meter), Sprout's
-    turns, and the hub model's other use, each with its share and a link
-    to where it is read. Every budget the hub keeps shows as a meter of
-    what is used of it now, by the system that keeps it: the model's
-    monthly limits (the organization and each person), the house's,
-    each person's, and each agent's caps, the job cap and each install's
-    budget, load budgets, and outcome budgets. Each agent whose runs
-    ended this month with no cost shows as a defect, with how many, for
-    whom, and the item it worked last, because a budget cannot hold what
-    is not priced. Agent spend and Model use follow in the same room;
-    `/admin/spend` and `/admin/revisions` open it at their part.
-  - Agent spend, in Money: what agent runs cost as each run
-    reported it, by month for 6 or 12 months, then one month by agent,
-    by space, and by person; runs that report no cost are counted apart.
-    Each agent with budgets (VAN-3054) shows them with what is used now.
+  - Money (`/admin/money`): what AI was used this month and how much of
+    it reached the hub. With `TALLY_URL` and `TALLY_TOKEN` the hub reads
+    the AI gateway's count from Tally (ORC-4016) for every gateway key,
+    each a person's by email or an app's; that is Used. Reported is what
+    agent runs sent the hub, read live (VAN-3200). The total is Used,
+    and the gap is the use on days its person reported nothing. A chart
+    shows each day's use, the part reported, and the month's pace; a
+    grid shows each person's and app's days, reported, used with nothing
+    reported, or none, so who uses AI and never reports stands out. A
+    gateway read that fails keeps its last good count and says how old
+    it is. With no gateway the page shows what runs reported, and the
+    grid shows who ran agents and sent no cost. A month picker reads
+    past months, and the month downloads as CSV
+    (`/admin/money.csv?month=`). Below, every limit is a row that opens
+    in place to change it: agent spend for the whole house and for each
+    person, the hub model a person and the whole organization may
+    spend, with each person's own line or block, and builders at once.
     An admin keeps a monthly cap on every agent in the house and a limit
     on each person's agents together (`PUT /api/v1/admin/limits`, and
     `person` and `house` lines at `budgets`); a run past one stops where
@@ -1797,8 +1798,8 @@ export interface IndexTarget {
     refused, and a routine holds back. Both are fuses on every builder
     (VAN-3200): read live from each run's own spend reports, they hold
     every order start once tripped, tell each builder at work once, and
-    tell its person in one line with where the cap is raised. The month's
-    agent total reads the same live spend.
+    tell its person in one line with where the cap is raised.
+    `/admin/spend` and `/admin/revisions` open Money.
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,
@@ -1871,8 +1872,6 @@ export interface IndexTarget {
     read the functions the gate and the sign-in use; findings count in
     `vantage.governance.findings` by kind. Agents read the same at
     `governance` (admins only).
-  - Model use, in Money: the hub model's money by month against its
-    limits, each person's use, and the limits.
 - A team space's settings carry its Authority: the ruling policy
   that applies, each field with the layer it comes from, who rules its
   records now, who reads and authors it, and, for its owner or an admin
@@ -4975,8 +4974,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   context one of its turns read since the report before; totals, never
   words. The plugin's Stop hook (`scripts/session.sh spend`) sends it
   from the session's transcripts at every stop, counted by
-  `scripts/spend.mjs` on bun or node, whichever the machine has; with
-  neither, the session reports no spend. The hub prices it at API prices
+  `scripts/spend.sh` with a shell and awk alone, as the rest of the hook,
+  so every machine the plugin runs on reports it. The hub prices it at API prices
   and keeps each report that adds to the one before (`run_spend`); the
   difference between two reports counts against the items the run worked
   in that time, shared evenly, so an agent's folded run in an item's

@@ -1,128 +1,165 @@
 /**
- * The Money room (VAN-5048 point 4): one total for the month across
- * agents, jobs, Sprout, and the hub model; every budget the hub keeps as a
- * meter, by the system that keeps it; the agent work that reported no
- * cost, as defects; then Agent spend and Model use, the two pages it took
- * in, each at its own anchor.
+ * The Money room: what was used on AI this month and how much of it
+ * reached the hub, as a total, a chart of each day, and a grid of each
+ * person's days; then every limit, each opened in place to change it.
  */
+import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { MeterGroup, MoneyModel } from '../../../hub/src/web/money.ts';
-import { AgentFace, PageHeader } from '../kit/marks.tsx';
-import { SpendPart, UsePart } from './admin-spend.tsx';
+import type { MoneyModel, Notice } from '../../../hub/src/web/money.ts';
+import type { Chart, Grid } from '../../../hub/src/web/money-days.ts';
+import { navigate } from '../lib/router.ts';
+import { MoneyLimits } from './money-limits.tsx';
 
-function Total({ m }: { readonly m: MoneyModel }) {
+function Warn({ w }: { readonly w: NonNullable<MoneyModel['warn']> }) {
+  const [why, setWhy] = useState(false);
   return (
-    <div className="mn-total">
-      <b>{m.total}</b>
-      <p>{m.totalLine}</p>
-      <span className="mn-split" aria-hidden="true">
-        {m.sources.map((s) => (s.share ? <i key={s.id} className={`mn-s-${s.id}`} style={{ width: `${s.share}%` }} /> : null))}
-      </span>
-      <nav className="mn-srcs" aria-label="Where the money went">
-        {m.sources.map((s) => (
-          <a key={s.id} className="mn-src" href={s.href}>
-            <span className={`mn-key mn-s-${s.id}`} aria-hidden="true" />
-            <b>{s.title}</b>
-            <span>{s.amount}</span>
-            <small>{s.line}</small>
-          </a>
-        ))}
-      </nav>
-      {m.others ? <p>{m.others}</p> : null}
-    </div>
+    <p className="mn-notice warn mn-top" role="status">
+      <b>{w.bold}</b> {w.line}{' '}
+      {why ? (
+        <span>{w.why}</span>
+      ) : (
+        <button className="link" type="button" onClick={() => setWhy(true)}>
+          Why
+        </button>
+      )}
+    </p>
   );
 }
 
-function Group({ g }: { readonly g: MeterGroup }) {
+function Bad({ n }: { readonly n: Notice }) {
   return (
-    <div className="mn-group" id={`mn-${g.id}`}>
-      <h3>
-        {g.title}
-        {g.set ? (
-          <a className="link" href={g.set.href}>
-            {g.set.label}
-          </a>
+    <p className="mn-notice bad">
+      <b>{n.bold}</b> {n.line}{' '}
+      {n.link ? (
+        <a className="link" href={n.link.href}>
+          {n.link.label}
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
+function DayChart({ c }: { readonly c: Chart }) {
+  const w = 100 / c.days.length;
+  const bar = (cls: string, i: number, h: number, narrow: boolean) => <rect key={`${cls}${i}`} className={cls} x={(i * w + w * (narrow ? 0.3 : 0.12)).toFixed(2)} y={(100 - h).toFixed(2)} width={(w * (narrow ? 0.4 : 0.76)).toFixed(2)} height={h.toFixed(2)} />;
+  return (
+    <figure className="mn-chart">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={c.label}>
+        {c.days.flatMap((d, i) => [
+          d.used !== undefined ? bar('mn-b-used', i, d.used, false) : null,
+          d.rep !== undefined ? bar('mn-b-rep', i, d.rep, d.used !== undefined) : null,
+          d.pace !== undefined ? bar('mn-b-pace', i, d.pace, false) : null,
+        ])}
+        {c.mark ? <line className="mn-mk" x1={c.mark.at} x2={c.mark.at} y1="0" y2="100" /> : null}
+        {c.today !== undefined ? <line className="mn-mk today" x1={c.today} x2={c.today} y1="0" y2="100" /> : null}
+      </svg>
+      <div className="mn-axis">
+        <span>{c.start}</span>
+        {c.mark ? (
+          <span className="mn-ax-mark" style={{ left: `${c.mark.at}%` }}>
+            {c.mark.label}
+          </span>
         ) : null}
-      </h3>
-      <p>{g.about}</p>
-      {g.meters.length ? (
-        <ul className="mn-meters">
-          {g.meters.map((x, i) => (
-            <li key={i} className={x.tone}>
-              <span>
-                {x.href ? (
-                  <a className="link" href={x.href}>
-                    {x.name}
-                  </a>
-                ) : (
-                  <b>{x.name}</b>
-                )}
-                {x.detail ? <small>{x.detail}</small> : null}
+        {c.today !== undefined ? (
+          <span className="mn-ax-today" style={{ left: `${c.today}%` }}>
+            Today, partial
+          </span>
+        ) : null}
+        <span>{c.end}</span>
+      </div>
+      <div className="mn-legend">
+        {c.legend.map((l) => (
+          <span key={l.key}>
+            <i className={`mn-k ${l.key}`} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+      {c.finding ? <p className="mn-finding">{c.finding}</p> : null}
+    </figure>
+  );
+}
+
+function DayGrid({ g }: { readonly g: Grid }) {
+  const cols = { gridTemplateColumns: `repeat(${g.head.length},minmax(0,1fr))` };
+  return (
+    <>
+      <div className="mn-grid">
+        <div className="mn-gr mn-ghead" aria-hidden="true">
+          <span className="mn-gn" />
+          <span className="mn-gcells" style={cols}>
+            {g.head.map((h) => (
+              <span key={h.n} className={`mn-gh${h.mark ? ' mark' : ''}${h.show ? ' show' : ''}`}>
+                {h.n}
               </span>
-              <span className="mn-bar" role="meter" aria-label={x.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={x.pct}>
-                <i style={{ width: `${x.pct}%` }} />
-              </span>
-              <span className="mn-used">{x.used}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mn-none">{g.none}</p>
-      )}
-    </div>
+            ))}
+          </span>
+          <span className="mn-gt" />
+        </div>
+        {g.rows.map((r) => (
+          <div key={r.name} className="mn-gr">
+            <span className="mn-gn">{r.name}</span>
+            <span className="mn-gcells" style={cols}>
+              {r.cells.map((c, i) => (
+                <span key={i} className={`mn-c${c.tone ? ` ${c.tone}` : ''}`} title={c.title} />
+              ))}
+            </span>
+            <span className="mn-gt">{r.total}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mn-legend">
+        {g.legend.map((l) => (
+          <span key={l.label}>
+            <i className={`mn-k mn-kc${l.tone ? ` ${l.tone}` : ''}`} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
 
 export function AdminMoney({ view: v }: { readonly view: ViewOf<'admin-money'> }) {
   const m = v.money;
-  const u = m.unpriced;
   return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'coin' }} title="Money" sub={[`What the hub cost in ${m.month}, and every budget that limits it.`]} />
-      <Total m={m} />
-
-      <section className="st-sec" aria-labelledby="h-budgets">
-        <div className="st-h">
-          <h2 id="h-budgets">Budgets</h2>
-          <p>Every budget the hub keeps, as it stands now.</p>
+    <div className="adm mn">
+      <header className="mn-head">
+        <h1>Money</h1>
+        <div className="mn-tools">
+          <span className="mn-pick">
+            <select aria-label="Month" value={m.month} onChange={(e) => navigate(`/admin/money?month=${e.target.value}`)}>
+              {m.months.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden="true">&#9662;</span>
+          </span>
+          <a className="mn-btn" href={m.csv} download data-full>
+            CSV
+          </a>
         </div>
-        <div className="mn-groups">
-          {m.budgets.map((g) => (
-            <Group key={g.id} g={g} />
-          ))}
-        </div>
+      </header>
+      {m.warn ? <Warn w={m.warn} /> : null}
+      <section className="mn-hero">
+        <p className="mn-big">{m.hero.big}</p>
+        <p className="mn-lede">{m.hero.lede}</p>
+        <p className="mn-lede2">{m.hero.lede2}</p>
       </section>
-
-      <section className="st-sec st-anchor mn-part" id="unpriced" aria-labelledby="h-unpriced">
-        <div className="st-h">
-          <h2 id="h-unpriced">Agent work with no cost</h2>
-          <span className="n">{u.agents.length || ''}</span>
-          <p>{u.line}</p>
-        </div>
-        {u.agents.length ? (
-          <ul className="mn-defects">
-            {u.agents.map((a) => (
-              <li key={a.agent}>
-                <AgentFace label={a.agent} size="lg" />
-                <span>
-                  <b>{a.agent}</b>
-                  <small>
-                    {a.runs}
-                    {a.people ? `, for ${a.people}` : ''}. Last on{' '}
-                    <a className="link" href={a.href}>
-                      {a.key}
-                    </a>
-                  </small>
-                </span>
-                <span className="hl-num">last {a.last}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+      <DayChart c={m.chart} />
+      <section className="mn-sec" aria-labelledby="mn-h-days">
+        <h2 id="mn-h-days">{m.grid.title}</h2>
+        <p className="mn-sub">{m.grid.sub}</p>
+        <DayGrid g={m.grid} />
       </section>
-
-      <SpendPart m={v.spend} />
-      <UsePart m={v.use} />
+      {m.notice ? <Bad n={m.notice} /> : null}
+      <section className="mn-sec" id="limits" aria-labelledby="mn-h-limits">
+        <h2 id="mn-h-limits">Limits</h2>
+        <MoneyLimits m={m.limits} />
+      </section>
+      <p className="mn-foot">{m.foot}</p>
     </div>
   );
 }
