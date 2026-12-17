@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.34.0](https://github.com/orchard-suite/vantage/compare/v7.33.2...v7.34.0) (2026-12-17)
+
+### Features
+
+* **vantage:** the work list opens on what came in ([e2bd0a8](https://github.com/orchard-suite/vantage/commit/e2bd0a8bb9520502cb459ac83e0d17a179f5dc39))
+* **vantage:** the work list reads as one ledger ([fddf3bf](https://github.com/orchard-suite/vantage/commit/fddf3bf3eb12fce82c2d792ed2834f023e0387ee))
+
 ## [7.33.2](https://github.com/orchard-suite/vantage/compare/v7.33.1...v7.33.2) (2026-12-17)
 
 ### Bug Fixes
