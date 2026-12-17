@@ -34,8 +34,13 @@ export function RoomView({ view: m }: { readonly view: Room }) {
   return (
     <div className="room">
       <SpaceAbove h={h} />
-      <SpaceHeader h={h} sub={[h.where ?? '', <SpaceBadges key="b" h={h} />]} />
-      <DashboardView board={m.board} bar={<SpaceTabs m={m} />} gone={`/w/${encodeURIComponent(h.slug)}`} hidden={m.hidden} />
+      <DashboardView
+        board={m.board}
+        bar={<SpaceTabs m={m} />}
+        gone={`/w/${encodeURIComponent(h.slug)}`}
+        hidden={m.hidden}
+        head={(actions, help) => <SpaceHeader h={h} sub={[h.where ?? '', <SpaceBadges key="b" h={h} />]} actions={actions} {...(help ? { help } : {})} />}
+      />
       {h.scopes.length ? (
         <section className="room-about" aria-label="About this space">
           <Scopes scopes={h.scopes} />

@@ -22,12 +22,20 @@ import { leftOf } from '../tracking/left.ts';
 import { askOnlyHere } from '../tracking/ask-home.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { BeatBody } from './runs.ts';
+import { keepPulse, pulseTeller } from '../day/pulse.ts';
+import { minuteOf } from '../day/pulse-model.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
 const CommitsBody = z.object({ shas: z.array(z.string().regex(/^[0-9a-fA-F]{7,40}$/)).min(1).max(COMMITS_MAX) }).strict();
 const OpenedBody = z.object({ at: z.string().datetime() }).strict();
 /** What the stop hook read in the reply the turn ends on: that it keeps the conversation open, and whether a hook sent this turn back already. */
+/** The most seconds one batch of the pulse carries, and how far back and ahead of the hub's clock a second may be. */
+export const PULSE_SECONDS_MAX = 600;
+const PULSE_BACK_MS = 60 * 60_000;
+const PULSE_AHEAD_MS = 60_000;
+/** Each second a session's agent acted in, as seconds since the epoch, and how many events it made in it (VANW-1378). */
+const PulseBody = z.object({ seconds: z.array(z.tuple([z.number().int().positive(), z.number().int().min(1).max(10_000)])).min(1).max(PULSE_SECONDS_MAX) }).strict();
 const StopBody = z.object({ keepOpen: z.boolean().optional(), again: z.boolean().optional() }).strict();
 
 type Session = Principal & { readonly run: string };
@@ -80,6 +88,20 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.post('/session/spend', async (c) => {
     const p = await session(c);
     return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));
+  });
+  reg.add({ method: 'post', path: '/session/pulse', summary: `How busy the session's agent was (VANW-1378): each second it made events in, its tool calls, prompts, and replies counted, with nothing of what they said. The hooks send a batch a second at most; a second more than an hour old or ahead of the hub's clock is passed over. Its person's open pages hear it within a second. ${who}`, tag: 'floor', auth: 'none', body: { seconds: `[[seconds since the epoch, events]], at most ${PULSE_SECONDS_MAX}` }, responses: { '200': '{ kept }' } });
+  app.post('/session/pulse', async (c) => {
+    const p = await session(c);
+    const now = Date.now();
+    const counts = new Map<number, number>();
+    for (const [at, n] of (await body(c, PulseBody)).seconds) {
+      const ms = at * 1000;
+      if (ms < now - PULSE_BACK_MS || ms > now + PULSE_AHEAD_MS) continue;
+      counts.set(minuteOf(ms), (counts.get(minuteOf(ms)) ?? 0) + n);
+    }
+    await keepPulse(ctx.db, p, { run: p.run }, counts);
+    if (counts.size) pulseTeller(ctx).touch(p.userId, counts.keys());
+    return c.json({ kept: [...counts.values()].reduce((a, b) => a + b, 0) });
   });
   reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {

@@ -4,6 +4,7 @@
  * for), a record's comments with their replies, the binding word as a
  * chip, and who signed a record into being.
  */
+import { WriteError } from './controls.tsx';
 import { useState, type FormEvent } from 'react';
 import type { CommentLine, CommentsView } from '../../../hub/src/web/record-page.ts';
 import type { Approver } from '../../../hub/src/web/records-page.ts';
@@ -49,11 +50,7 @@ export function Ruling({ refKey, forOwner = false, suggested }: { readonly refKe
           </button>
         </form>
       </details>
-      {w.error ? (
-        <p className="work-error" role="alert">
-          {w.error}
-        </p>
-      ) : null}
+      <WriteError text={w.error} />
     </>
   );
 }
@@ -117,11 +114,7 @@ function Say({ api, reply }: { readonly api: string; readonly reply?: string }) 
       <button className="btn sm" disabled={w.busy}>
         {label}
       </button>
-      {w.error ? (
-        <p className="work-error" role="alert">
-          {w.error}
-        </p>
-      ) : null}
+      <WriteError text={w.error} />
     </form>
   );
 }

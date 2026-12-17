@@ -312,7 +312,7 @@ export function AdminOrganization({ view: v }: { readonly view: ViewOf<'admin-or
   const m = v.org;
   return (
     <div className="adm org">
-      <PageHeader tile={{ form: 'icon', icon: 'org' }} title="Organization" sub={['The org chart, who may open each space, what it spends, and who sets the rules.', ...(m.narrowed ? [m.narrowed] : [])]} />
+      <PageHeader tile={{ form: 'icon', icon: 'org' }} title="Organization" help="The org chart, who may open each space, what it spends, and who sets the rules." sub={m.narrowed ? [m.narrowed] : []} />
       <ViewTabs label="Organization" tabs={m.tabs} />
       {m.tab === 'scope' ? (
         <div className="org-split">

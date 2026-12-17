@@ -7,6 +7,7 @@
  * conversations, ORC-0077, with no command to run), how to connect an
  * agent, and their sign-in ID.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -176,11 +177,7 @@ function MakeToken() {
           <Icon name="plus" size={14} />
           Make the token
         </button>
-        {w.error ? (
-          <p className="st-note bad" role="alert">
-            {w.error}
-          </p>
-        ) : null}
+        <WriteError text={w.error ?? null} />
       </form>
       {made ? (
         <div className="st-once" role="status">
@@ -280,7 +277,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
   const frame = useFrame();
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" sub={['What can act as you in Vantage, and the apps you let in.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" help="What can act as you in Vantage, and the apps you let in." />
       <Agents m={m} />
       <Grants m={m} />
       <Delegations m={m} />

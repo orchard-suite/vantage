@@ -100,13 +100,9 @@ export const STAGE_STYLES = `
 .v-empty.show{display:flex;animation:v-fade var(--d-3) var(--ease)}
 .v-empty .v-ico{color:var(--faint);width:36px;height:36px;padding:8px;border:1px dashed var(--line2);border-radius:var(--r-m);box-sizing:content-box}
 .v-empty p{margin:0;max-width:340px;line-height:1.5}
-.v-diag{position:absolute;right:16px;top:16px;max-width:min(560px,calc(100% - 24px));display:flex;gap:10px;align-items:flex-start;background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line);border-radius:var(--r-l);padding:10px 6px 10px 12px;z-index:5;box-shadow:var(--shadow2);animation:v-in var(--d-2) var(--ease)}
-.v-diag>.v-ico{margin-top:2px}
-.v-diag-words{flex:1;min-width:0;font-size:var(--fs-m)}
-.v-diag ul{margin:4px 0 0;padding-left:18px;font-size:var(--fs-s);line-height:1.5;max-height:30vh;overflow:auto;overflow-wrap:anywhere}
+.v-diag{position:absolute;right:16px;top:16px;max-width:min(560px,calc(100% - 24px));z-index:5;box-shadow:var(--shadow2)}
+.v-diag ul{max-height:30vh;overflow:auto;overflow-wrap:anywhere}
 .v-diag ul li{font-family:var(--mono);font-size:var(--fs-xs)}
-.v-diag .v-btn{color:inherit;margin-top:-4px}
-.v-diag .v-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
 .v-tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:var(--r-s);font-size:var(--fs-s);line-height:1.45;max-width:320px;display:none;z-index:7;white-space:pre-wrap;box-shadow:var(--shadow2)}
 .v-tip.show{display:block;animation:v-fade var(--d-1) var(--ease)}
 .v-minimap{position:absolute;right:16px;bottom:16px;width:180px;height:126px;background:var(--raise);border:none;border-radius:var(--r-m);display:none;cursor:crosshair;box-shadow:var(--shadow2);z-index:2}

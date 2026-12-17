@@ -4,6 +4,7 @@
  * day, with the release it turned the wrong way after, and the tables by
  * kind below.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { FrictionChart, FrictionModel } from '../../../hub/src/web/friction-page.ts';
 import { Chart } from '../widgets/chart.tsx';
@@ -100,9 +101,7 @@ export function FrictionBody({ f }: { readonly f: FrictionModel }) {
 export function FrictionView({ view: v }: { readonly view: ViewOf<'friction'> }) {
   return (
     <>
-      <header className="part-head">
-        <h1>Friction</h1>
-      </header>
+      <PageHeader tile={{ form: 'icon', icon: 'wrench' }} title="Friction" />
       <FrictionBody f={v.friction} />
     </>
   );

@@ -5,6 +5,8 @@
  * canvas. The switches, segments, chips, tabs, and steps work; nothing is
  * saved.
  */
+import { PageHeader } from '../kit/marks.tsx';
+import { Alert } from '../kit/alert.tsx';
 import { useState, type ReactNode } from 'react';
 import { markSvg } from '../../../render/src/kit.ts';
 import { Segmented, Switch } from '../kit/controls.tsx';
@@ -185,9 +187,10 @@ function Overlays() {
       </div>
       <div className="k-col k-gap k-grow">
         <span className="k-line"><button className="btn icon" type="button" aria-label="Fit to screen" aria-describedby="k-tt"><Icon name="fit" /></button><span id="k-tt" role="tooltip" className="tip">Fit to screen <span className="k">0</span></span></span>
-        <div className="toast" role="status"><span className="k-ok"><Icon name="check" /></span><span className="k-fill">Link copied</span><button type="button">Undo</button></div>
-        <div className="banner warn" role="status"><Icon name="warn" /><span>This picture is 2 days behind Azure. <a href="#kit">Run the source</a></span></div>
-        <div className="banner ok"><Icon name="check" /><span>Matches Azure Resource Graph as of 2h ago.</span></div>
+        <Alert tone="ok" act={<button type="button" className="btn sm">Undo</button>}>Link copied</Alert>
+        <Alert tone="warn" act={<a href="#kit">Run the source</a>}>This picture is 2 days behind Azure.</Alert>
+        <Alert tone="bad">The source did not answer.</Alert>
+        <Alert>Matches Azure Resource Graph as of 2h ago.</Alert>
       </div>
     </div>
   );
@@ -255,19 +258,20 @@ const SWATCHES = ['k-c-bg', 'k-c-panel', 'k-c-ink', 'k-c-accent', 'k-c-soft'];
 export function KitView() {
   return (
     <main className="k-page" id="kit">
-      <header className="k-head">
-        <div>
-          <span className="caps">Vantage interface kit</span>
-          <h1>The parts every screen is built from</h1>
-          <p>Calm paper, a friendly pen, one bright blue for the thing that matters right now.</p>
-        </div>
+      <div className="k-head">
+        <PageHeader
+          tile={{ form: 'icon', icon: 'grid' }}
+          above={<span className="caps">Vantage interface kit</span>}
+          title="The parts every screen is built from"
+          help="Calm paper, a friendly pen, one bright blue for the thing that matters right now."
+        />
         <div className="k-chips" aria-hidden="true">
           <span className="k-mark" dangerouslySetInnerHTML={{ __html: MARK }} />
           {SWATCHES.map((c) => (
             <span key={c} className={c} />
           ))}
         </div>
-      </header>
+      </div>
       <div className="k-grid">
         <Panel id="btn" title="Buttons" hint="One primary per surface"><Buttons /></Panel>
         <Panel id="in" title="Fields" hint="Sunken paused, raised on focus"><Fields /></Panel>

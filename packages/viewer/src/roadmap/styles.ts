@@ -9,7 +9,7 @@ export const RM_CSS = `
 .rm-seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--sunken)}
 .rm-seg button{height:24px;padding:0 9px;font-size:var(--fs-xs);border:0;border-radius:var(--r-pill);background:none;color:var(--ink2);font:inherit;font-weight:590;cursor:pointer}
 .rm-seg button[aria-pressed=true]{background:var(--panel);color:var(--accent-ink);box-shadow:var(--shadow)}
-.rm-error{margin:0;padding:8px 16px;background:var(--bad-bg);color:var(--bad-ink)}
+.rm-said:not(:empty){padding:8px 16px}
 .rm-stage{flex:1;min-height:0;display:flex}
 .rm-body{flex:1;min-width:0;min-height:0;overflow:auto;container-type:inline-size;-webkit-overflow-scrolling:touch}
 .rm-dock{flex:none;width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel)}

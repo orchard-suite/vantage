@@ -28,6 +28,11 @@
 #           (VANTAGE_RUN_COST) says, counted from this session's claim
 #           (VAN-3010); run-meter.mjs holds the rule the bridge follows.
 #   end     SessionEnd: the run ends as its process closes.
+#   ship    the pulse's shipper (VANW-1378): each prompt, tool call, and
+#           reply is one line in a spool, the second it came, and nothing
+#           of what it said; once a second this sends what gathered, as
+#           counts. A hook only writes its line and never waits on the
+#           network; the shipper goes once the spool stays quiet a minute.
 # A call's bearer is the token `vantage login` saved when it names this
 # hub, else the run's key (vrk_), which the session registered over its
 # signed-in connection; a front door lets either through as it does any
@@ -199,6 +204,43 @@ seat() {
   printf '%s,"dir":"%s"}' "$s_out" "$(vantage_json "$(cat "$dir/dir" 2>/dev/null)")" > "$dir/seat"
 }
 
+# One event of the agent's in the spool, the second it came: a line, no payload, no wait. Starts the shipper where none runs.
+pulse() {
+  [ -n "${dir:-}" ] && [ -d "$dir" ] || return 0
+  date +%s >> "$dir/pulse" 2>/dev/null || return 0
+  p_ship="$(cat "$dir/ship" 2>/dev/null)"
+  [ -n "$p_ship" ] && kill -0 "$p_ship" 2>/dev/null && return 0
+  nohup sh "$0" ship "$pid" </dev/null >/dev/null 2>&1 &
+}
+
+if [ "$cmd" = ship ]; then
+  pid="${2:-}"
+  case "$pid" in '' | *[!0-9]*) exit 0 ;; esac
+  dir="$(vantage_dir "$pid")"
+  [ -d "$dir" ] || exit 0
+  other="$(cat "$dir/ship" 2>/dev/null)"
+  [ -n "$other" ] && [ "$other" != "$$" ] && kill -0 "$other" 2>/dev/null && exit 0
+  printf '%s' "$$" > "$dir/ship"
+  quiet=0
+  while [ "$quiet" -lt "${VANTAGE_PULSE_QUIET:-60}" ] && [ "$(cat "$dir/ship" 2>/dev/null)" = "$$" ]; do
+    if [ -s "$dir/pulse" ] && mv "$dir/pulse" "$dir/pulse.$$" 2>/dev/null; then
+      quiet=0
+      # The newest seconds go when the hub has not taken them for a while: the hub passes over any older than an hour anyway.
+      seconds="$(sort -n "$dir/pulse.$$" | uniq -c | tail -600 | awk '{ printf "%s[%s,%s]", (NR > 1 ? "," : ""), $2, $1 }')"
+      if [ -n "$seconds" ] && ! post pulse "{\"seconds\":[$seconds]}" 5 >/dev/null; then
+        tail -20000 "$dir/pulse.$$" >> "$dir/pulse"
+      fi
+      rm -f "$dir/pulse.$$"
+    else
+      quiet=$((quiet + 1))
+    fi
+    kill -0 "$pid" 2>/dev/null || [ -s "$dir/pulse" ] || break
+    sleep 1
+  done
+  [ "$(cat "$dir/ship" 2>/dev/null)" = "$$" ] && rm -f "$dir/ship"
+  exit 0
+fi
+
 if [ "$cmd" = loop ]; then
   pid="${2:-}"
   case "$pid" in '' | *[!0-9]*) exit 0 ;; esac
@@ -265,6 +307,7 @@ case "$cmd" in
         awk '{ s = substr($0, 1, 400); sub(/\\u[0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/, "", s); n = 0; while (n < length(s) && substr(s, length(s) - n, 1) == "\\") n++; if (n % 2) s = substr(s, 1, length(s) - 1); printf "%s", s }' > "$dir/title"
     fi
     keep_opened "$input"
+    pulse
     heard UserPromptSubmit
     # A prompt is a new turn even where the last one ended paused on its own work, still the agent's: the hub hears each, so a wake it answers counts.
     rm -f "$dir/sent-turn"
@@ -274,6 +317,7 @@ case "$cmd" in
   turn)
     input="$(tr -d '\n\r')"
     adopt "$input" || exit 0
+    pulse
     want=agent
     asks "$input" && want=person
     [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$want" ] && exit 0
@@ -290,6 +334,7 @@ case "$cmd" in
     ;;
   stop)
     input="$(tr -d '\n\r')"
+    pulse
     # A session paused on its own background work or wake-up is not ending.
     printf '%s' "$input" | sh "$here/paused.sh" && exit 0
     [ -s "$dir/run" ] || exit 0

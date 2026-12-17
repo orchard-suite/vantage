@@ -254,7 +254,6 @@ export const FLOW_CSS = `
 .fl-impact h3{margin:0 0 4px;font-size:var(--fs-m)}
 .fl-impact ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .fl-impact li.bad{color:var(--bad-ink)}
-.fl-edit .work-error{color:var(--bad-ink);background:var(--bad-bg);border:1px solid var(--bad-line);border-radius:var(--r-m);padding:8px 12px}
 .fl-versions ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-versions li{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
 .fl-versions li span{color:var(--muted);font-size:var(--fs-s)}
@@ -265,7 +264,7 @@ export const FLOW_CSS = `
 .fl-field{display:flex;flex-direction:column;gap:4px}
 .fl-sprout{margin-bottom:16px}
 .fl-sprout-step{grid-template-columns:minmax(160px,220px) minmax(0,1fr);align-items:start}
-.fl-sprout-step .fl-field:nth-of-type(2),.fl-sprout-step .fl-sprout-save,.fl-sprout-step .work-error{grid-column:2}
+.fl-sprout-step .fl-field:nth-of-type(2),.fl-sprout-step .fl-sprout-save,.fl-sprout-step .alert{grid-column:2}
 .fl-sprout-step textarea.field{width:100%;min-height:120px;resize:vertical}
 .fl-sprout-save{display:flex;gap:10px;align-items:center;justify-content:flex-end}
 .fl-sprout-save small{color:var(--muted);font-size:var(--fs-s)}

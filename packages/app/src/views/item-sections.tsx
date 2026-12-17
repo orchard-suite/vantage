@@ -6,6 +6,7 @@
  * frontier and steps, its links, and its files. Every change calls the
  * same item verbs the API and the agents call.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useRef, type FormEvent } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { InsightActs } from '../../../hub/src/web/insight-view.ts';
@@ -48,39 +49,40 @@ const text = (d: FormData, name: string): string => String(d.get(name) ?? '').tr
 /** What its approval rests on moved (VAN-3111): each thing as a link with what changed. */
 export function Stale({ s }: { readonly s: Of<'stale'> }) {
   return (
-    <div className="item-wait" role="note">
-      <b>Out of date: something it was approved on changed</b>
-      <ul>
-        {s.moved.map((x, i) => (
-          <li key={i}>
-            {x.url ? <a href={x.url}>{x.name}</a> : x.name} {x.change}
-          </li>
-        ))}
-        {s.more ? <li>{s.more} more moved</li> : null}
-        {s.hidden ? <li>{s.hidden} more moved where you cannot open</li> : null}
-      </ul>
-      No agent picks it up until its owner says it still holds, or sends it back to be shaped.
-    </div>
+    <Alert
+      tone="warn"
+      closable={false}
+      more={
+        <ul>
+          {s.moved.map((x, i) => (
+            <li key={i}>
+              {x.url ? <a href={x.url}>{x.name}</a> : x.name} {x.change}
+            </li>
+          ))}
+          {s.more ? <li>{s.more} more moved</li> : null}
+          {s.hidden ? <li>{s.hidden} more moved where you cannot open</li> : null}
+        </ul>
+      }
+    >
+      Out of date: something it was approved on changed. No agent picks it up until its owner says it still holds, or sends it back to be shaped.
+    </Alert>
   );
 }
 
 /** Failed delivery sent it back (VAN-3064): what failed, where to see it, and when it clears. */
 export function Failed({ f }: { readonly f: Of<'failed'> }) {
   return (
-    <div className="item-wait" role="note">
-      <b>Failed at {f.stage}</b>: {f.what}
-      {f.link ? (
-        <>
-          {' '}
-          (<a href={f.link}>what failed</a>)
-        </>
-      ) : null}
-      . It went back to where it came from, and stays marked until newer evidence for {f.stage} succeeds.
-    </div>
+    <Alert tone="bad" closable={false} {...(f.link ? { act: <a href={f.link}>What failed</a> } : {})}>
+      {`Failed at ${f.stage}: ${f.what}. It went back to where it came from, and stays marked until newer evidence for ${f.stage} succeeds.`}
+    </Alert>
   );
 }
 
-export const Waits = ({ p }: { readonly p: Of<'waits'> }) => <Html className="item-wait" html={p.html} />;
+export const Waits = ({ p }: { readonly p: Of<'waits'> }) => (
+  <Alert tone="warn" icon="clock" closable={false}>
+    <Html as="span" html={p.html} />
+  </Alert>
+);
 
 /** How it was weighed against its program's lines: the verdict, the line it goes against, and the brief. */
 export function Alignment({ a }: { readonly a: Of<'alignment'> }) {
@@ -89,7 +91,11 @@ export function Alignment({ a }: { readonly a: Of<'alignment'> }) {
       <p>
         <b>{a.words}</b>
       </p>
-      {a.line ? <Html className="item-wait" html={a.line.html} /> : null}
+      {a.line ? (
+        <Alert tone="warn" closable={false}>
+          <Html as="span" html={a.line.html} />
+        </Alert>
+      ) : null}
       <Html html={a.brief.html} />
     </>
   );
@@ -157,7 +163,7 @@ export function Proposal({ api, p }: { readonly api: string; readonly p: Of<'pro
         <h2>Proposed changes</h2>
         {v.reason ? <p>{v.reason}</p> : null}
         {v.evidence.length ? <p className="caps">Evidence: {v.evidence.join(', ')}</p> : null}
-        {v.stale.length ? <p className="work-error">Changed since: {v.stale.join(', ')}. This cannot be accepted. Propose it again.</p> : null}
+        {v.stale.length ? <Alert tone="bad" closable={false}>{`Changed since: ${v.stale.join(', ')}. This cannot be accepted. Propose it again.`}</Alert> : null}
         {p.open ? (
           <form className="work-accept" onSubmit={submit}>
             <ul className="dec-links">{rows}</ul>

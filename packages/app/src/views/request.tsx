@@ -3,6 +3,8 @@
  * the asker needs, filed as a put of the kind through the same verb every
  * door calls, then opened.
  */
+import { PageHeader } from '../kit/marks.tsx';
+import { WriteError } from '../kit/controls.tsx';
 import type { FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -23,12 +25,11 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   };
   return (
     <>
-      <section className="hello">
-        <h1>Ask {m.asks.name}</h1>
-        <p>
-          Say what you need and why. {m.scope ? `It goes to ${m.scope}. They` : 'Someone'} will pick an owner and a size, and you hear when it moves.
-        </p>
-      </section>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'send' }}
+        title={`Ask ${m.asks.name}`}
+        help={`Say what you need and why. ${m.scope ? `It goes to ${m.scope}. They` : 'Someone'} will pick an owner and a size, and you hear when it moves.`}
+      />
       <form className="work-note" onSubmit={submit}>
         <label htmlFor="rq-title">What you need</label>
         <input className="field" id="rq-title" name="title" maxLength={200} required placeholder="A short sentence" />
@@ -38,11 +39,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
           <Icon name="plus" size={15} />
           File the request
         </button>
-        {w.error ? (
-          <p className="work-error" role="alert">
-            {w.error}
-          </p>
-        ) : null}
+        <WriteError text={w.error} />
       </form>
     </>
   );

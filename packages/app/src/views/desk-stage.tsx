@@ -13,6 +13,7 @@
  * and n pick a verdict, r opens a note, Escape closes a verdict's form, and
  * Enter opens the full page; none of them fires while the reader types.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { typing } from '../lib/keys.ts';
@@ -262,11 +263,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </div>
         </>
       )}
-      {err ? (
-        <p className="sg-err" role="alert">
-          {err}
-        </p>
-      ) : null}
+      <WriteError text={err ?? null} />
       <div className="sg-foot">
         {box && !showNote ? (
           <button type="button" className="btn ghost sm" onClick={() => setNoting(true)}>

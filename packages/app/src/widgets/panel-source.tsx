@@ -38,7 +38,7 @@ function Pick({ label, list, value, set, none, blank }: { readonly label: string
     <label className="pb-f">
       {label}
       {typeof list === 'string' ? (
-        <span className="pb-err">{list}</span>
+        <span className="f-error">{list}</span>
       ) : !list ? (
         <span className="pb-wait">Loading</span>
       ) : list.length ? (
@@ -52,7 +52,7 @@ function Pick({ label, list, value, set, none, blank }: { readonly label: string
           ))}
         </select>
       ) : (
-        <span className="pb-err">{none}</span>
+        <span className="f-error">{none}</span>
       )}
     </label>
   );
@@ -205,7 +205,7 @@ function AskSource({ s, set }: { readonly s: Record<string, unknown>; readonly s
     <label className="pb-f">
       Orrery query, as JSON
       <textarea className="field pb-code" rows={10} value={text} onChange={(e) => take(e.target.value)} spellCheck={false} />
-      {bad ? <span className="pb-err">{bad}</span> : null}
+      {bad ? <span className="f-error">{bad}</span> : null}
     </label>
   );
 }

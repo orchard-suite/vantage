@@ -5,6 +5,7 @@
  * item (VAN-5043) opens a conversation on that step's work. Either way the
  * person stays on the page they were on, and nothing moves or wakes.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useState } from 'react';
 import type { AboutRef, ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { SPROUT_API } from '../../../hub/src/sprout/contract.ts';
@@ -63,11 +64,7 @@ export function SproutStart({ about, label, says, small, lead, verdict, from = s
           <span className="lbl">{label}</span>
         </button>
       )}
-      {err ? (
-        <p className="sg-err" role="alert">
-          {err}
-        </p>
-      ) : null}
+      <WriteError text={err ?? null} />
     </>
   );
 }

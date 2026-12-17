@@ -10,6 +10,7 @@
  * the copy (takeover.ts): a copy that stops hands its turn over, and a turn another
  * copy began is taken up here.
  */
+import { withPulse } from '../day/pulse.ts';
 import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -557,15 +558,14 @@ export class ConversationRun {
   }
 
   /**
-   * Writes in order, as the conversation's runner: each batch after the one
-   * before it, with `also` in the same transaction. True once kept. A copy
-   * that lost the lease keeps nothing and lets its session go.
+   * Writes in order, as the conversation's runner: each batch after the one before it, with `also` and
+   * the pulse its events make in the same transaction. True once kept. A copy that lost the lease keeps nothing.
    */
   private write(bodies: readonly EventBody[], also?: (tx: Db) => Promise<void>): Promise<boolean> {
     const kept = this.writes.then(async () => {
       if (this.lost) return false;
       try {
-        await append(this.deps.ctx.db, this.id, bodies, { runner: this.deps.runner, ...(also ? { also } : {}) });
+        await append(this.deps.ctx.db, this.id, bodies, { runner: this.deps.runner, also: withPulse(this.deps.ctx, this.row, this.id, bodies, also) });
         return true;
       } catch (err) {
         if (err instanceof LeaseLost) {

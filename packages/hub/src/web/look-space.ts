@@ -38,15 +38,10 @@ export const SPACE_CSS = `
 .sp-about{display:flex;flex-direction:column;gap:10px;font-size:var(--fs-s)}
 .sp-about .ws-scopes{grid-template-columns:minmax(0,1fr)}
 .sp-about .ws-scope{padding:0;border:0;background:none}
-.part-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.part-head h1{margin:0;font:var(--w-strong) var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight)}
-.part-head .ws-acts{margin-left:auto}
 .src-mark{display:inline-flex;align-items:center;color:var(--blue-stroke);vertical-align:-2px}
-.ws-lock{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--panel);color:var(--ink2);font-size:var(--fs-s)}
 .ws-setup{margin-top:4px;font-size:var(--fs-s);color:var(--ink2)}
 .ws-setup summary{cursor:pointer}
 .ws-setup ul{margin:4px 0 0;padding-left:18px}
-.ws-lock svg{flex:none;color:var(--muted)}
 .ws-mirrors{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--ink2)}
 .ws-mirrors li{display:flex;align-items:center;gap:8px}
 .set-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}

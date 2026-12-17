@@ -21,8 +21,6 @@ export const NEW_CSS = `
 .filters select.field.on{border-color:var(--accent);color:var(--accent-ink);background-color:var(--accent-soft)}
 .new{display:flex;flex-direction:column;gap:18px}
 .new [hidden]{display:none!important}
-.new-head h1{margin:0;font:400 38px/40px var(--display);letter-spacing:-.015em}
-.new-head p{margin:6px 0 0;color:var(--muted);max-width:620px}
 .new-from{display:flex;gap:8px;flex-wrap:wrap}
 .new-from a{text-decoration:none}
 .new-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:stretch}
@@ -47,7 +45,6 @@ export const NEW_CSS = `
 .new-prev .bar2 .score[data-tone=ok]{background:var(--ok-bg);color:var(--ok-ink)}
 .new-prev .bar2 .score[data-tone=warn]{background:var(--warn-bg);color:var(--warn-ink)}
 .new-prev .bar2 .score[data-tone=bad]{background:var(--bad-bg);color:var(--bad-ink)}
-.new-notes button.banner{font:inherit;text-align:left;cursor:pointer;width:100%}
 .new-notes .ln{font:590 11px var(--mono);flex:none;padding-top:1px}
 .new-notes .note{font-size:12px;color:var(--muted);padding:0 2px}
 .new>.seg{align-self:flex-start}
@@ -58,7 +55,7 @@ export const NEW_CSS = `
 .new-gen-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .new-gen-row select.field{width:auto;max-width:260px}
 .new-gen-row .f-hint{margin:0}
-.f-hint.bad{color:var(--bad-ink)}.f-hint.warn{color:var(--warn-ink)}
+.f-hint.warn{color:var(--warn-ink)}
 #new-draft:empty{display:none}
 .new-notes{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
 .new-notes:empty{display:none}

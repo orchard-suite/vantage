@@ -6,6 +6,7 @@
  * key's state, and the modules' apps; the live guest links; and the move to
  * space key codes, with what it will touch.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { KeysModel, TokenLine } from '../../../hub/src/web/keys-room.ts';
@@ -20,37 +21,48 @@ import { useActs } from '../lib/acts.tsx';
 const day = (d: string): string => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { dateStyle: 'medium' });
 const when = (at: string): string => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
+/** What saving the end policy does, line by line. */
+function PlanLines({ plan, told }: { readonly plan: EndsPlan; readonly told: number }) {
+  return (
+    <ul>
+      <li>
+        {plan.tokens.length ? (
+          <>
+            {plan.tokens.length === 1 ? '1 token gets' : `${plan.tokens.length} tokens get`} an end date of <b>{day(plan.ends!)}</b>.{' '}
+            {told ? `${told === 1 ? 'Its maker is' : `Their ${told} makers are`} told today: ${plan.makers.map((m) => m.label).join(', ')}.` : ''}
+          </>
+        ) : (
+          'Every live token already has an end date.'
+        )}
+      </li>
+      {plan.tokens.some((t) => t.job) ? <li>{plan.tokens.filter((t) => t.job).length} job tokens are among them. Their jobs stop on that day unless someone makes a new token.</li> : null}
+      {plan.kept.length ? <li>Job tokens keep no end: {plan.kept.join(', ')}.</li> : null}
+      <li>Tokens made from now on end after {plan.days} days. Nothing stops today.</li>
+    </ul>
+  );
+}
+
 function Plan({ plan, onSave, onCancel, busy }: { readonly plan: EndsPlan; readonly onSave: () => void; readonly onCancel: () => void; readonly busy: boolean }) {
   const told = plan.makers.length;
   return (
-    <div className="ky-plan" role="status">
-      <b>{plan.days === null ? 'New tokens will never end unless their maker picks a date.' : 'Here is what saving does. Nothing has changed yet.'}</b>
-      {plan.days !== null ? (
-        <ul>
-          <li>
-            {plan.tokens.length ? (
-              <>
-                {plan.tokens.length === 1 ? '1 token gets' : `${plan.tokens.length} tokens get`} an end date of <b>{day(plan.ends!)}</b>.{' '}
-                {told ? `${told === 1 ? 'Its maker is' : `Their ${told} makers are`} told today: ${plan.makers.map((m) => m.label).join(', ')}.` : ''}
-              </>
-            ) : (
-              'Every live token already has an end date.'
-            )}
-          </li>
-          {plan.tokens.some((t) => t.job) ? <li>{plan.tokens.filter((t) => t.job).length} job tokens are among them. Their jobs stop on that day unless someone makes a new token.</li> : null}
-          {plan.kept.length ? <li>Job tokens keep no end: {plan.kept.join(', ')}.</li> : null}
-          <li>Tokens made from now on end after {plan.days} days. Nothing stops today.</li>
-        </ul>
-      ) : null}
-      <div className="ky-acts">
-        <button type="button" className="btn primary sm" disabled={busy} onClick={onSave}>
-          {told ? `Save, and tell ${told === 1 ? '1 maker' : `${told} makers`}` : 'Save'}
-        </button>
-        <button type="button" className="btn sm ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
+    <Alert
+      tone="warn"
+      closable={false}
+      label="What saving does"
+      {...(plan.days !== null ? { more: <PlanLines plan={plan} told={told} /> } : {})}
+      act={
+        <>
+          <button type="button" className="btn primary sm" disabled={busy} onClick={onSave}>
+            {told ? `Save, and tell ${told === 1 ? '1 maker' : `${told} makers`}` : 'Save'}
+          </button>
+          <button type="button" className="btn sm ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        </>
+      }
+    >
+      {plan.days === null ? 'New tokens will never end unless their maker picks a date.' : 'Here is what saving does. Nothing has changed yet.'}
+    </Alert>
   );
 }
 

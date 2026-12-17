@@ -4,6 +4,9 @@
  * then import. The bytes go to the drawings API twice: once to preview,
  * once to save, so nothing is kept until the reader says.
  */
+import { PageHeader } from '../kit/marks.tsx';
+import { WriteError } from '../kit/controls.tsx';
+import { Alert } from '../kit/alert.tsx';
 import { useRef, useState, type DragEvent } from 'react';
 import type { DrawingReport } from '../../../hub/src/api/share.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -76,9 +79,9 @@ function Report({ r, layout, onLayout, over, onType }: { readonly r: DrawingRepo
         </ul>
       </div>
       {reportNotes(r).map(([tone, text], i) => (
-        <div key={i} className={`banner ${tone}`}>
-          <span>{text}</span>
-        </div>
+        <Alert key={i} tone={tone}>
+          {text}
+        </Alert>
       ))}
       {r.format === 'drawio' || r.format === 'vsdx' ? (
         <div className="imp-sec">
@@ -190,12 +193,12 @@ export function ImportView({ view: m }: { readonly view: ViewOf<'import'> }) {
 
   return (
     <section className="imp dialog" aria-labelledby="imp-title">
-      <header>
-        <div className="imp-words">
-          <h1 id="imp-title">Import a drawing</h1>
-          <p>{`Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${m.name}.`}</p>
-        </div>
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'import' }}
+        title="Import a drawing"
+        titleId="imp-title"
+        help={`Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${m.name}.`}
+      />
       <ol className="imp-steps" aria-label="Steps">
         {['Choose a file', 'Review', 'Done'].map((label, j) => (
           <li key={label} data-state={j < step ? 'done' : j === step ? 'now' : 'todo'} {...(j === step ? { 'aria-current': 'step' as const } : {})}>
@@ -232,13 +235,7 @@ export function ImportView({ view: m }: { readonly view: ViewOf<'import'> }) {
           {stage.at === 'reading' ? <p className="f-hint">{`Reading ${stage.file.name}`}</p> : null}
           {r ? <Report r={r} layout={layout} onLayout={setLayout} over={over} onType={onType} /> : null}
         </div>
-        <div role="alert">
-          {error ? (
-            <div className="banner bad">
-              <span>{error}</span>
-            </div>
-          ) : null}
-        </div>
+        <WriteError text={error} />
       </div>
       <footer>
         <span className="f-hint">Anything can change later, in the YAML or by steering the layout.</span>

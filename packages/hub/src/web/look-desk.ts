@@ -47,7 +47,6 @@ export const DESK_CSS = `
 .sg-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding-top:10px;border-top:1px solid var(--line)}
 .sg-keys{margin-left:auto;color:var(--muted);font-size:var(--fs-xs)}
 .sg-folds{display:flex;flex-direction:column;gap:8px}.sg-folds:empty{display:none}
-.sg-err{margin:0;color:var(--bad-ink);font-size:var(--fs-s)}
 .sg-sprout{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r-m);background:var(--panel);font-size:var(--fs-s);line-height:1.45;color:var(--ink)}
 .sg-sprout>span{flex:1 1 20em;min-width:0;overflow-wrap:anywhere}
 .sg-sprout small{color:var(--muted)}
@@ -164,7 +163,7 @@ export const DESK_CSS = `
 .sg-prose pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);font:400 var(--fs-s)/1.6 var(--mono)}
 .sg-prose pre code{padding:0;background:none;font:inherit;white-space:pre}
 .sg-against{background:var(--sunken);border-left:3px solid var(--warn-line)}
-.sg-warn{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
+
 .sg-changes{display:grid;gap:8px}
 .sg-bt{width:100%;border-collapse:collapse;font-size:var(--fs-s)}
 .sg-bt th,.sg-bt td{padding:8px 8px 8px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top}

@@ -3,7 +3,8 @@
  * saves and renders as plain messages and presence beats as `presence`
  * events, and the beat a viewer posts to say where it is. Beside them, a
  * person's own stream (VAN-3080): it says `items` when an item they own,
- * hold, claim, or watch moves, or a run of theirs starts or ends. Both resolve the
+ * hold, claim, or watch moves, or a run of theirs starts or ends, and `pulse`
+ * with the minutes their agents just worked in (VANW-1378). Both resolve the
  * document the way the bundle does, so a guest link works on them too.
  */
 import { Hono, type Context } from 'hono';
@@ -120,7 +121,7 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
             // already closed by the client
           }
         };
-        unsubscribe = await people.subscribe(p.userId, () => write('event: items\ndata: {}\n\n'), end);
+        unsubscribe = await people.subscribe(p.userId, (payload) => write(personEvent(payload)), end);
         ping = setInterval(() => write(': ping\n\n'), PING_MS);
         c.req.raw.signal.addEventListener('abort', end);
       },
@@ -191,4 +192,16 @@ async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | 
     }
   }
   return [...out];
+}
+
+/** What a person's stream says for one notice on their channel: the pulse's minutes as they are, anything else only that something of theirs moved. */
+export function personEvent(payload: string): string {
+  let said: unknown;
+  try {
+    said = JSON.parse(payload);
+  } catch {
+    said = undefined;
+  }
+  const pulse = said && typeof said === 'object' && 'pulse' in said ? (said as { pulse: unknown }).pulse : undefined;
+  return pulse ? `event: pulse\ndata: ${JSON.stringify(pulse)}\n\n` : 'event: items\ndata: {}\n\n';
 }

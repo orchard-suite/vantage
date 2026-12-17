@@ -5,6 +5,7 @@
  * template installed in a space draws as a smaller row with the same
  * switch (ORC-0067): it gives Sprout tools and runs nothing.
  */
+import { WriteError } from './controls.tsx';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { JobMeter, JobPills, JobRow, JobStop, ToolRow } from '../../../hub/src/web/job-card.ts';
 import { send } from '../lib/api.ts';
@@ -146,7 +147,7 @@ function HowItActs({ r }: { readonly r: JobRow }) {
         <button className="btn sm primary" type="submit" disabled={w.busy}>
           Save
         </button>
-        {w.error ? <small className="st-over">{w.error}</small> : null}
+        <WriteError text={w.error ?? null} />
       </form>
     </details>
   );
@@ -255,7 +256,7 @@ export function StopRow({ s }: { readonly s: JobStop }) {
         <button className={`btn sm${s.stopped ? ' primary' : ''}`} type="button" disabled={w.busy} onClick={() => void w.run('PUT', `/api/v1/workspaces/${encodeURIComponent(s.slug)}/jobs`, { stopped: !s.stopped })}>
           {s.stopped ? 'Let jobs run again' : 'Stop every job'}
         </button>
-        {w.error ? <small className="st-over">{w.error}</small> : null}
+        <WriteError text={w.error ?? null} />
       </div>
     </div>
   );

@@ -23,7 +23,10 @@ describe("a space's front door", () => {
     const sent = wire(() => ({ key: 'REQ-4' }));
     const c = drawIn(<RequestView view={v} />).container;
     expect(c.querySelector('h1')?.textContent).toBe('Ask Harbor requests');
-    expect(c.querySelector('.hello p')?.textContent).toContain('It goes to Harbor, a team. They will pick an owner');
+    // The words that explain the page open from the help button on its title.
+    expect(c.querySelector('.phead .help-pop')).toBeNull();
+    fireEvent.click(c.querySelector('.phead .help-b')!);
+    expect(c.querySelector('.phead .help-pop')?.textContent).toContain('It goes to Harbor, a team. They will pick an owner');
     fireEvent.change(c.querySelector('#rq-title')!, { target: { value: 'A berth for Friday' } });
     fireEvent.change(c.querySelector('#rq-body')!, { target: { value: 'Two boats.' } });
     fireEvent.submit(c.querySelector('form')!);

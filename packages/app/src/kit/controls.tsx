@@ -3,6 +3,7 @@
  * and the Display popover. Each closes on Escape and on a click outside, and
  * a menu moves with the arrow keys. Never a native select.
  */
+import { Alert } from './alert.tsx';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './icon.tsx';
 
@@ -165,6 +166,26 @@ export function DisplayPop({ label = 'Display', icon = 'sliders', children }: { 
   );
 }
 
+/** A help button: a small "i" that opens the words that explain what it sits on. */
+export function HelpPop({ label = 'About this page', children }: { readonly label?: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="pop-at help-at" ref={at}>
+      <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
+        <Icon name="info" size={15} />
+      </button>
+      {open ? (
+        <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>
+          {children}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** A button that copies text, and says it did for a moment. */
 export function CopyButton({ text, label, className = 'ib', children }: { readonly text: string; readonly label: string; readonly className?: string; readonly children?: ReactNode }) {
   const [done, setDone] = useState(false);
@@ -181,11 +202,12 @@ export function CopyButton({ text, label, className = 'ib', children }: { readon
 }
 
 /** Where a write's refusal shows, in the hub's own words; hidden while there is none. */
-export const WriteError = ({ text }: { readonly text: string | null }) => (
-  <p className="work-error" role="alert" hidden={!text}>
-    {text}
-  </p>
-);
+export const WriteError = ({ text }: { readonly text: string | null }) =>
+  text ? (
+    <Alert tone="bad" live>
+      {text}
+    </Alert>
+  ) : null;
 
 /** An on and off switch: a button with role=switch, drawn by its state. */
 export const Switch = ({ on, label, disabled, onFlip }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onFlip: (on: boolean) => void }) => (

@@ -6,6 +6,7 @@
  * author to adjust and create. Spend counts against the same limits as
  * revisions, and the page says what is left.
  */
+import { alertEl } from './alert.ts';
 import { allowanceNote, money, spend, tokens } from '../allowance.ts';
 import type { Allowance } from '../hub.ts';
 import { headers } from './http.ts';
@@ -150,12 +151,7 @@ export class Describe {
     if (g.state === 'failed' || !g.yaml) return this.say(`No diagram this time: ${g.error ?? 'no reason given'}`, 'bad');
     this.host.draft(g.yaml);
     this.draftNote.replaceChildren();
-    const b = document.createElement('div');
-    b.className = 'banner';
-    const words = document.createElement('span');
-    words.textContent = `Draft from ${g.model}, ${tokens(used)} tokens, ${money(g.costUsd)}.${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`;
-    b.append(words);
-    this.draftNote.append(b);
+    this.draftNote.append(alertEl('info', [`Draft from ${g.model}, ${tokens(used)} tokens, ${money(g.costUsd)}.${g.summary ?? ''} It is not saved yet: adjust it, then create the diagram.`]));
     this.say('The draft is in the editor.');
     this.mode(false);
     this.host.focusEditor();

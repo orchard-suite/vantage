@@ -14,6 +14,8 @@ import { dayOf, dayText, timeZone } from '../day.ts';
 import type { ActivityKind } from './activity.ts';
 import { foldDay, type DayFold } from './fold.ts';
 import { readDay, SOURCES, windowOf, type DayGap } from './read.ts';
+import { readPulse } from './pulse.ts';
+import type { DayPulse } from './pulse-model.ts';
 
 export interface DayModel {
   readonly day: string;
@@ -33,6 +35,8 @@ export interface DayModel {
   readonly gaps: readonly DayGap[];
   /** The kinds the day can see: Today draws a lane only for these. */
   readonly sees: readonly ActivityKind[];
+  /** How busy the person's agents were, minute by minute (VANW-1378); none when they made nothing that day. */
+  readonly pulse?: DayPulse;
 }
 
 /**
@@ -95,7 +99,7 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
   const w = windowOf(day);
   const today = dayOf();
   const asked = own ? SOURCES.filter((s) => !s.live) : SOURCES;
-  const read = await readDay(ctx, p, w.day, asked);
+  const [read, pulse] = await Promise.all([readDay(ctx, p, w.day, asked), readPulse(ctx.db, p.userId, w)]);
   const next = shift(w.day, 1);
   const was = await lastReached(ctx, p);
   const reached = own ? was : await keepReached(ctx, p, read.gaps, was);
@@ -111,5 +115,6 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     fold: foldDay(read.activity, Date.now()),
     gaps: read.gaps,
     sees: seenBy(read.gaps, asked.map((s) => s.name), reached),
+    ...(pulse ? { pulse } : {}),
   };
 }

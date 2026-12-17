@@ -8,6 +8,7 @@
  * The open space shows its lines. At its foot, a new
  * team workspace and how to connect an agent.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FrameNode } from '../../../hub/src/web/app-page.ts';
@@ -314,9 +315,7 @@ function NewWorkspace() {
         </label>
         <input className="field" id="new-ws-name" name="name" maxLength={200} placeholder="Space name" autoComplete="off" required />
         <p className="f-hint">You own it. Invite people next.</p>
-        <p className="f-hint bad" role="alert" hidden={say === null}>
-          {say}
-        </p>
+        <WriteError text={say ?? null} />
         <button className="btn primary sm" disabled={busy}>
           Make it
         </button>

@@ -11,9 +11,8 @@ export const INBOX_CSS = `
 .main:has(>.wrap>.inbox){height:100vh;height:100dvh}
 .wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .inbox{display:flex;flex-direction:column;height:100%;min-height:0}
-.ib-head{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:16px clamp(16px,3vw,28px) 14px;border-bottom:1px solid var(--line)}
-.ib-head h1{margin:0;font:400 var(--fs-3xl)/1 var(--display);letter-spacing:-.01em;color:var(--ink)}
-.ib-ahead{flex:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;padding:9px clamp(16px,3vw,28px);border-bottom:1px solid var(--line);font-size:var(--fs-m);color:var(--muted)}
+.inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px;border-bottom:1px solid var(--line)}
+.ib-ahead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;font-size:var(--fs-s)}
 .ib-al{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .ib-ahead a{display:inline-flex;align-items:baseline;gap:5px;min-height:24px;color:var(--muted);text-decoration:none}
 .ib-ahead a:hover span{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
@@ -64,10 +63,9 @@ export const INBOX_CSS = `
 .ib-tabs,.inbox[data-view] .ib-tabs{order:1;border-right:0;padding:10px 16px 0}
 .ib-pane,.inbox[data-view] .ib-pane{order:2;display:block;overflow:visible;padding:18px 16px 24px}
 .ib-list,.inbox[data-view] .ib-list{order:3;overflow:visible;border-right:0;border-top:1px solid var(--line);padding:0}
-.ib-head .ib-views{display:none}
+.inbox>.phead .ib-views{display:none}
 }
 @container main (max-width:599px){
-.ib-head h1{font-size:var(--fs-2xl)}
 .ib-ahead{gap:0 14px}
 .ib-ahead a:nth-of-type(n+3){display:none}
 .ib-ahead a.ib-more{display:inline-flex}

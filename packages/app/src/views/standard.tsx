@@ -4,6 +4,7 @@
  * an older version against this one; and beside it who follows it, its
  * open conflicts, its exceptions, and its versions.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, Segmented } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -173,16 +174,10 @@ export function StandardView({ view: m }: { readonly view: Standard }) {
         }
       />
       {m.old ? (
-        <div className="banner">
-          <span>
-            You are reading version {m.old.version}. <a href={m.old.href}>Version {m.old.newest}</a> is the newest.
-          </span>
-        </div>
+        <Alert closable={false} act={<a href={m.old.href}>Read version {m.old.newest}</a>}>{`You are reading version ${m.old.version}. Version ${m.old.newest} is the newest.`}</Alert>
       ) : null}
       {m.withheld ? (
-        <div className="banner">
-          <span>{m.withheld}</span>
-        </div>
+        <Alert tone="warn">{m.withheld}</Alert>
       ) : null}
       {m.diff ? <Compare d={m.diff} /> : null}
       <div className="sd-body">

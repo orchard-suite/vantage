@@ -14,6 +14,7 @@
  * it the hub's layout back. A member of a space reads the space's
  * dashboards, keeps one off their home, or copies it to make it their own.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DashboardBoard } from '../../../hub/src/web/dashboard-model.ts';
@@ -30,6 +31,7 @@ import { SpaceHere } from '../widgets/space.tsx';
 import { Gallery, type Pick } from '../widgets/gallery.tsx';
 import { PanelBuilder, type Draft } from '../widgets/panel-builder.tsx';
 import { HomeTabsBar, hideTabs } from './home-tabs.tsx';
+import { ShareDashboard } from './dashboard-share.tsx';
 import { usePacking } from './board-pack.ts';
 import { Board } from './dashboard-grid.tsx';
 import { FilterBar } from './dashboard-bar.tsx';
@@ -54,18 +56,20 @@ const draftOf = (w: WidgetSlot): Draft => ({ kind: w.kind === 'section' ? 'secti
 
 /** A person's own dashboard, beside Today. */
 export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) {
-  return <DashboardView board={view.board} bar={<HomeTabsBar tabs={view.tabs} at={view.board.ref} />} gone="/" />;
+  return <DashboardView board={view.board} bar={<HomeTabsBar tabs={view.tabs} at={view.board.ref} />} gone="/" hidden={view.tabs.hidden.map((t) => t.ref)} />;
 }
 
 /**
- * One dashboard under its tab row (`bar`). `gone` is where the page goes
- * once it is deleted; `hidden`, on a space's page, is what the reader
- * keeps off their home.
+ * A dashboard and its controls, under its tab row (`bar`). `gone` is where
+ * the page goes once it is deleted; `hidden` is what the reader keeps off
+ * their home. `head` draws the page's header with the controls on its
+ * title line, where the dashboard is a tab of a space's page, which has
+ * its own header; else the dashboard's name is the header.
  */
-export function DashboardView({ board: b, bar, gone, hidden }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden?: readonly string[] }) {
+export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
   const { refresh, say } = useActs();
   const overview = b.overview === true;
-  const inSpace = hidden !== undefined;
+  const inSpace = head !== undefined;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -138,8 +142,8 @@ export function DashboardView({ board: b, bar, gone, hidden }: { readonly board:
       .catch((e: Error) => say(e.message || 'That did not delete.'));
   };
   const copy = (): void => void send<{ href: string }>('POST', `${api}/copy`).then((r) => navigate(r.href), (e: Error) => say(e.message || 'That did not copy.'));
-  const off = hidden?.includes(b.ref) ?? false;
-  const hide = (): void => void hideTabs(off ? (hidden ?? []).filter((h) => h !== b.ref) : [...(hidden ?? []), b.ref]).then(() => refresh(), (e: Error) => say(e.message || 'That did not save.'));
+  const off = hidden.includes(b.ref);
+  const hide = (): void => void hideTabs(off ? hidden.filter((h) => h !== b.ref) : [...hidden, b.ref]).then(() => refresh(), (e: Error) => say(e.message || 'That did not save.'));
   const from = b.canEdit ? (overview ? (b.hub ? "The hub lays it out from what the space holds, until you customize it." : 'Every member sees it as you laid it out.') : b.space ? 'Every member sees it here and beside Today.' : undefined) : overview ? undefined : 'Only its owner changes it.';
   const drag = (i: number) => ({
     draggable: editing,
@@ -157,55 +161,61 @@ export function DashboardView({ board: b, bar, gone, hidden }: { readonly board:
       setDropping(false);
     },
   });
+  const name = editing && !overview ? (
+    <form className="db-name" onSubmit={rename} onBlur={(e) => e.currentTarget.requestSubmit()}>
+      <input className="field" name="name" defaultValue={b.name} maxLength={120} aria-label="Dashboard name" required />
+    </form>
+  ) : undefined;
+  const actions = (
+    <>
+    {b.canEdit && editing ? (
+      <>
+        {overview && b.hub ? null : (
+          <button type="button" className="btn ghost db-del" onClick={remove}>
+            <Icon name={overview ? 'undo' : 'trash'} size={13} />
+            {overview ? "Use the hub's layout" : 'Delete'}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={13} />
+          Add a widget
+        </button>
+      </>
+    ) : null}
+    {b.canEdit && inSpace && b.space && !editing ? <ShareDashboard workspace={b.workspace} slug={b.slug} space={b.space} /> : null}
+    {b.canEdit ? (
+      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
+        <Icon name={editing ? 'check' : 'pencil'} size={13} />
+        {editing ? 'Done' : 'Customize'}
+      </button>
+    ) : (
+      <>
+        <button type="button" className="btn" onClick={copy}>
+          <Icon name="copy" size={13} />
+          Copy to mine
+        </button>
+        {/* A member hides a space's dashboard from their home, but not its Overview, which is the space's page; a reader a bundle shares it with hides any (VAN-5079). */}
+        {b.space && !(inSpace && overview) ? (
+          <button type="button" className="btn ghost" aria-pressed={off} onClick={hide}>
+            <Icon name={off ? 'eye' : 'eyeoff'} size={13} />
+            {off ? 'Show beside Today' : 'Keep off my home'}
+          </button>
+        ) : null}
+      </>
+    )}
+    </>
+  );
   return (
     <div className={`db-page${editing ? ' editing' : ''}${dropping ? ' dropping' : ''}${inSpace ? ' in-space' : ''}`}>
+      {head ? head(actions, from) : null}
       {bar}
-      <header className="db-head">
-        {editing && !overview ? (
-          <form className="db-name" onSubmit={rename} onBlur={(e) => e.currentTarget.requestSubmit()}>
-            <input className="field" name="name" defaultValue={b.name} maxLength={120} aria-label="Dashboard name" required />
-          </form>
-        ) : inSpace ? null : (
-          <h1 className="db-title">{b.name}</h1>
-        )}
-        {from ? <p className="db-from">{from}</p> : null}
-        {b.filters ? <FilterBar f={b.filters} editing={editing && b.canEdit} keep={(filters) => put(kept(slots), { reread: true, filters })} /> : null}
-        <span className="db-acts">
-          {b.canEdit && editing ? (
-            <>
-              {overview && b.hub ? null : (
-                <button type="button" className="btn ghost db-del" onClick={remove}>
-                  <Icon name={overview ? 'undo' : 'trash'} size={13} />
-                  {overview ? "Use the hub's layout" : 'Delete'}
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setAdding(true)}>
-                <Icon name="plus" size={13} />
-                Add a widget
-              </button>
-            </>
-          ) : null}
-          {b.canEdit ? (
-            <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
-              <Icon name={editing ? 'check' : 'pencil'} size={13} />
-              {editing ? 'Done' : 'Customize'}
-            </button>
-          ) : (
-            <>
-              <button type="button" className="btn" onClick={copy}>
-                <Icon name="copy" size={13} />
-                Copy to mine
-              </button>
-              {inSpace && !overview ? (
-                <button type="button" className="btn ghost" aria-pressed={off} onClick={hide}>
-                  <Icon name={off ? 'eye' : 'eyeoff'} size={13} />
-                  {off ? 'Show beside Today' : 'Keep off my home'}
-                </button>
-              ) : null}
-            </>
-          )}
-        </span>
-      </header>
+      {head ? null : <PageHeader tile={{ form: 'icon', icon: 'grid' }} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
+      {(head && name) || b.filters ? (
+        <div className="db-head">
+          {head ? name : null}
+          {b.filters ? <FilterBar f={b.filters} editing={editing && b.canEdit} keep={(filters) => put(kept(slots), { reread: true, filters })} /> : null}
+        </div>
+      ) : null}
       {adding ? <Gallery has={(p) => slots.some((w) => same(w, p))} {...(inSpace ? { here: b.workspace } : {})} add={add} close={() => setAdding(false)} /> : null}
       {building ? (
         <PanelBuilder

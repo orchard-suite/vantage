@@ -9,6 +9,7 @@
  * next record in its list and K the one before, never while the reader
  * types.
  */
+import { Alert } from '../kit/alert.tsx';
 import { Fragment, useEffect } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -205,18 +206,14 @@ function Banner({ m }: { readonly m: Rec }) {
   if (!b) return null;
   if ('superseded' in b)
     return (
-      <div className="banner warn">
-        <Icon name="error" />
-        <span>
-          Superseded by <KeyChip k={b.superseded.ref} href={b.superseded.href} /> <a href={b.superseded.href}>{b.superseded.title}</a>. This record keeps the reasons it had.
-        </span>
-      </div>
+      <Alert tone="warn" closable={false} act={<a href={b.superseded.href}>{b.superseded.ref}</a>}>
+        {`Superseded by ${b.superseded.ref}, ${b.superseded.title}. This record keeps the reasons it had.`}
+      </Alert>
     );
   return (
-    <div className="banner">
-      <span>{b.text}</span>
-      {b.diff ? <Diff lines={b.diff} /> : null}
-    </div>
+    <Alert closable={false} {...(b.diff ? { more: <Diff lines={b.diff} /> } : {})}>
+      {b.text}
+    </Alert>
   );
 }
 

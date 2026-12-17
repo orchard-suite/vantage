@@ -11,6 +11,7 @@ import type { Look } from '../../../hub/src/tracking/look.ts';
 import type { Who } from '../../../hub/src/auth/address.ts';
 import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
+import { HelpPop } from './controls.tsx';
 
 export type RingClass = Row['class'] | 'proposed';
 export type SealStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined';
@@ -199,20 +200,52 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
   }
 }
 
-/** A page's header: its mark tile, its title in the display face, one subtitle line set apart by gaps, and its actions. */
-export function PageHeader({ tile, title, large, sub, actions }: { readonly tile: Tile; readonly title: string; readonly large?: boolean; readonly sub?: readonly ReactNode[]; readonly actions?: ReactNode }) {
+/**
+ * A page's header (VAN-5067 point 2): its mark tile, its title at the one
+ * title size, the facts under it set apart by gaps, and the page's controls
+ * and any mode's controls on the title line. Words that explain the page sit
+ * behind a help button on the title, never on a line of their own.
+ */
+export function PageHeader({
+  tile,
+  title,
+  titleId,
+  editor,
+  above,
+  sub,
+  help,
+  actions,
+}: {
+  readonly tile: Tile;
+  readonly title: ReactNode;
+  readonly titleId?: string;
+  /** In place of the title while it is renamed. */
+  readonly editor?: ReactNode;
+  /** The line over the title that says where the page sits: its parent, its program. */
+  readonly above?: ReactNode;
+  readonly sub?: readonly ReactNode[];
+  /** What the page is for and how it works, opened on demand. */
+  readonly help?: ReactNode;
+  readonly actions?: ReactNode;
+}) {
   const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
   return (
-    <header className="phead">
+    <header className={`phead${above ? ' above' : ''}`}>
       <MarkTile tile={tile} />
-      <h1 {...(large ? { className: 'l' } : {})}>{title}</h1>
-      {parts.length ? (
-        <div className="psub">
-          {parts.map((s, i) => (
-            <span key={i}>{s}</span>
-          ))}
+      <div className="pmain">
+        {above ? <div className="pabove">{above}</div> : null}
+        <div className="ptitle">
+          {editor ?? <h1 {...(titleId ? { id: titleId } : {})}>{title}</h1>}
+          {help && !editor ? <HelpPop>{help}</HelpPop> : null}
         </div>
-      ) : null}
+        {parts.length ? (
+          <div className="psub">
+            {parts.map((s, i) => (
+              <span key={i}>{s}</span>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {actions ? <div className="pacts">{actions}</div> : null}
     </header>
   );

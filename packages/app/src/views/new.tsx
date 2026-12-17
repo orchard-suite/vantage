@@ -6,6 +6,7 @@
  * and Create onto it; leaving the page takes the client down, and a created
  * diagram opens in place.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useEffect, useRef } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { EditorKit } from '../../../viewer/src/editor/kit.ts';
@@ -76,10 +77,12 @@ export function NewView({ view: m }: { readonly view: New }) {
   return (
     <div className="new-page">
       <form className="new" id="new" aria-labelledby="new-title" ref={at}>
-        <header className="new-head">
-          <h1 id="new-title">New diagram</h1>
-          <p>Write what exists in YAML: boxes, what they talk to, and the views that answer a question. Vantage lays it out as you type.</p>
-        </header>
+        <PageHeader
+          tile={{ form: 'icon', icon: 'diagram' }}
+          title="New diagram"
+          titleId="new-title"
+          help="Write what exists in YAML: boxes, what they talk to, and the views that answer a question. Vantage lays it out as you type."
+        />
         <div className="new-from" role="group" aria-label="Start from">
           {m.starts.map((s) => (
             <a key={s.id} className="chip" href={s.href} {...(s.on ? { 'aria-pressed': true, 'aria-current': 'page' as const } : {})}>
@@ -153,7 +156,7 @@ export function NewView({ view: m }: { readonly view: New }) {
             <div className="new-notes" id="new-notes" aria-live="polite" />
           </section>
         </div>
-        <div id="new-error" role="alert" />
+        <div id="new-error" />
         <footer className="new-foot">
           <span className="f-hint">Agents can keep editing it too: the file lives in the space like any other diagram.</span>
           <a className="btn" href="/">

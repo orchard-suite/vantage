@@ -6,10 +6,6 @@
  */
 export const API_CSS = `
 .api-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px;margin-bottom:-8px}
-.api-words{flex:1 1 min(420px,100%);min-width:0;display:flex;flex-direction:column;gap:8px}
-.api-words h1{margin:0;font:400 40px/42px var(--display);letter-spacing:-.015em}
-.api-words p{margin:0;max-width:620px;font-size:var(--fs-l);line-height:21px;color:var(--muted)}
-.api-ver{font-size:var(--fs-xs);color:var(--faint)}
 .api-links{flex:1 1 min(380px,100%);min-width:0;max-width:520px;display:flex;flex-direction:column;gap:10px}
 .api-url{display:flex;flex-direction:column;gap:5px}
 .api-url .url{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:var(--r-m);background:var(--sunken);border:1px solid var(--line)}
@@ -50,5 +46,5 @@ export const API_CSS = `
 .api-fields dt{min-width:0}
 .api-fields dd{margin:0;color:var(--ink2);overflow-wrap:anywhere}
 @media (max-width:1020px){.api-op>summary{grid-template-columns:64px minmax(0,1fr) auto 14px}.api-sum{grid-column:2/4}.api-op>summary>svg{grid-row:1;grid-column:4}}
-@media (max-width:760px){.api-body{grid-template-columns:1fr}.api-toc{position:static;max-height:none}.api-toc .nav{display:none}.api-words h1{font-size:26px;line-height:30px}.api-detail{padding-left:14px}.api-fields dl{grid-template-columns:minmax(0,120px) minmax(0,1fr)}.api-op>summary{grid-template-columns:56px minmax(0,1fr) 14px}.api-role{grid-column:2;justify-self:start}.api-sum{grid-column:1/4}.api-op>summary>svg{grid-column:3}}
+@media (max-width:760px){.api-body{grid-template-columns:1fr}.api-toc{position:static;max-height:none}.api-toc .nav{display:none}.api-detail{padding-left:14px}.api-fields dl{grid-template-columns:minmax(0,120px) minmax(0,1fr)}.api-op>summary{grid-template-columns:56px minmax(0,1fr) 14px}.api-role{grid-column:2;justify-self:start}.api-sum{grid-column:1/4}.api-op>summary>svg{grid-column:3}}
 `;

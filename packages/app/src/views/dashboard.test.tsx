@@ -42,7 +42,7 @@ describe('a dashboard', () => {
     const { sent } = wire();
     const { container, getByRole, getByLabelText } = drawIn(
       <ActsContext.Provider value={acts()}>
-        <DashboardView board={board().board} bar={null} gone="/" />
+        <DashboardView board={board().board} bar={null} gone="/" hidden={[]} />
       </ActsContext.Provider>,
     );
     fireEvent.click(getByRole('button', { name: 'Customize' }));

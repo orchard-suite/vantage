@@ -13,6 +13,7 @@
  * machine that drops, or a machine that sleeps, loses nothing: the
  * commands wait, and the host sends again what the hub missed.
  */
+import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -384,6 +385,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
     const done: string[] = [];
     const flush = async (): Promise<void> => {
       await appendIn(tx, at.id, bodies);
+      // The shared host runs no hooks of the person's: the hub counts its conversations' pulse itself. A person's own machine counts its own.
+      if (key.userId === undefined) await pulseNow(ctx, { orgId: at.org_id, userId: at.user_id }, { conversation: at.id }, sproutEvents(bodies), tx);
       for (const turn of done.splice(0)) await tx.query("update sprout_queue set state = 'done' where conversation_id = $1 and turn = $2", [at.id, turn]);
       bodies = [];
     };

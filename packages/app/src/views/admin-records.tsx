@@ -177,7 +177,7 @@ function KindsPart({ m }: { readonly m: NonNullable<RecordsRoomModel['kinds']> }
 export function AdminRecords({ view: v }: { readonly view: ViewOf<'admin-records'> }) {
   return (
     <div className="adm rr">
-      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Records and standards" sub={['Who rules records, what the findings say, each standard, and every kind of work.', ...(v.narrowed ? [v.narrowed] : [])]} />
+      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Records and standards" help="Who rules records, what the findings say, each standard, and every kind of work." sub={v.narrowed ? [v.narrowed] : []} />
       <ViewTabs label="Records and standards" tabs={v.tabs} />
       {v.rulers ? <ApprovalsPart g={v.rulers} /> : null}
       {v.findings ? <FindingsPart m={v.findings} /> : null}

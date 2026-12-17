@@ -15,6 +15,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { initials } from '../lib/people.ts';
 import { photoOf } from './day-photos.ts';
 import { activityOf, isTalk } from './day-plot.ts';
+import { pulseMark } from './day-pulse.tsx';
 import { ItemRow, KIND, MADE, People, SHOW, TalkActs, TalkState, calWord, clockOf, lengthOf, minutesWord, plural, spanOf, talkName } from './day-bits.tsx';
 
 /** The gap between a mark and its card, and the least room the card keeps from the box's edge, in pixels. */
@@ -217,6 +218,22 @@ function Plain({ a, now, clock, span }: { readonly a: Activity; readonly now: st
 function Body({ p, m, now, read, all }: { readonly p: Picked; readonly m: DayModel; readonly now: string | undefined; readonly read: (a: Activity) => void; readonly all: ReadonlyMap<string, Activity> }) {
   const clock = clockOf(m.zone, true);
   const span = spanOf(m.zone);
+  const bar = pulseMark(p.id);
+  if (bar) {
+    const events = (m.pulse?.bins ?? []).filter(([x]) => x >= bar.from && x < bar.to).reduce((n, b) => n + b[1], 0);
+    const from = new Date(bar.from * 60_000).toISOString();
+    return (
+      <>
+        <Head k="run" icon="bot" word="Agents at work" at={bar.to - bar.from > 1 ? span(from, new Date(bar.to * 60_000).toISOString()) : clock(from)} />
+        <p className="rb-pm">{plural(events, 'event')}: tool calls, prompts, and replies</p>
+        <ul className="dd-list">
+          {p.items.map((a) => (
+            <ItemRow key={a.id} a={a} clock={clockOf(m.zone)} />
+          ))}
+        </ul>
+      </>
+    );
+  }
   if (p.items.length > 1) {
     const k = p.items[0]!.kind;
     return (
@@ -258,7 +275,7 @@ export function Pop({ box, p, m, now, read, all, close, tick }: { readonly box: 
     setAt({ left, top: up ? above : below, up, ax: Math.max(14, Math.min(w - 26, cx - left - 6)) });
   }, [box, p, tick]);
   const a = p.items[0]!;
-  const label = p.items.length > 1 ? `${p.items.length} ${KIND[a.kind].many}` : talkName(a);
+  const label = pulseMark(p.id) ? 'Agents at work' : p.items.length > 1 ? `${p.items.length} ${KIND[a.kind].many}` : talkName(a);
   return (
     <div ref={ref} className={`rb-pop dk-${a.kind}${at?.up ? ' up' : ''}`} role="dialog" aria-label={label} style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden', '--ax': `${at?.ax ?? 40}px` } as CSSProperties}>
       <button type="button" className="td-x rb-px" aria-label="Close" onClick={close}>

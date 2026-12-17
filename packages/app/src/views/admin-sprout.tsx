@@ -249,7 +249,7 @@ function Instructions({ m }: { readonly m: Model }) {
 export function AdminSprout({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm spr">
-      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" sub={[m.intro]} />
+      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" help={m.intro} />
       <ViewTabs label="Sprout" tabs={m.tabs} />
       {m.tab === 'overview' ? <Overview m={m} /> : null}
       {m.tab === 'settings' ? (

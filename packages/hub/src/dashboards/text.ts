@@ -17,7 +17,7 @@ import { dashboardsIn } from './repo.ts';
 import { dashboardAddress, dashboardHref, dashboardVersion, hubOverviewRow, openDashboard, saveDashboard } from './write.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 
-const link = (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'slug' | 'kind'>, slug: string): string => `${ctx.config.PUBLIC_URL}${dashboardHref(ws, slug)}`;
+const link = (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'slug' | 'kind' | 'through'>, slug: string): string => `${ctx.config.PUBLIC_URL}${dashboardHref(ws, slug)}`;
 
 export async function dashboardThing(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<TextThing> {
   const { ws, row } = await openDashboard(ctx, p, workspace, slug);

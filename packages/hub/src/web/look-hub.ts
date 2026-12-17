@@ -8,9 +8,6 @@
  */
 export const HUB_CSS = `
 .hb-page{display:flex;flex-direction:column;width:100%;padding:8px 0 64px}
-.hb-mast{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 14px;padding-bottom:14px;border-bottom:1px solid var(--ink)}
-.hb-mast h1{margin:0;font:400 clamp(34px,4.4cqi,46px)/1 var(--display);letter-spacing:-.015em;color:var(--ink)}
-.hb-at{font-size:var(--fs-s);color:var(--muted)}
 .hb-head-rooms{display:flex;gap:8px;margin-left:auto}
 .hb-say{margin:18px 0 26px;max-width:36ch;font:400 clamp(22px,2.4cqi,30px)/1.25 var(--display);color:var(--ink)}
 .hb-say a{text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:1px}

@@ -123,7 +123,7 @@ describe("a space's settings, for its owner", () => {
       access: { api: API, readOnly: { on: false, why: 'This is a copy from another tool.', usable: false }, source: { tracker: 'Jira', live: true, project: 'SHOP', line: 'example.atlassian.net', notCarried: ['Workflow: Review'], switchOver: 'Switch over from Jira SHOP?' } },
     });
     const d = drawIn(<SpaceSettingsView view={copy} />).container;
-    expect(d.querySelector('.ws-lock')?.textContent).toBe('Copied from Jira project SHOP. Edit it there until you switch over.');
+    expect(d.querySelector('.alert')?.textContent).toBe('Copied from Jira project SHOP. Edit it there until you switch over.');
     expect(button(d, 'Make read-only').disabled).toBe(true);
     expect(d.querySelector('#sp-access summary')?.textContent).toBe('Setup from Jira that did not copy (1)');
     answer(true);

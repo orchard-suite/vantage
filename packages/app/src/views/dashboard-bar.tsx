@@ -31,7 +31,7 @@ function Choice({ v, picked, set }: { readonly v: DashboardVar; readonly picked:
         <div className="db-var-menu">
           <input className="field" type="search" placeholder="Find by name" value={words} onChange={(e) => setWords(e.target.value)} autoFocus />
           <ul>
-            {typeof found === 'string' ? <li className="pb-err">{found}</li> : null}
+            {typeof found === 'string' ? <li className="f-error">{found}</li> : null}
             {Array.isArray(found)
               ? found.map((c) => (
                   <li key={c.id}>

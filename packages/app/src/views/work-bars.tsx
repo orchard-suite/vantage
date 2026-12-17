@@ -9,6 +9,7 @@
  * which sends one call per row through the same gate as a single move and
  * says which landed and which were refused.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
 import type { WorkViews } from '../../../hub/src/web/work-saved.ts';
@@ -220,11 +221,7 @@ export function FilterBarView({ f, count, after }: { readonly f: FilterBar; read
       {f.menus.map((m) => (
         <MenuButton key={m.label} label={m.items.find((i) => i.checked)?.label ?? m.label} ariaLabel={m.label} align="left" items={m.items.map((i) => ({ label: i.label, href: i.href, ...(i.lead ? { lead: <MarkView m={i.lead} /> } : {}) }))} />
       ))}
-      {f.error ? (
-        <p className="wq-err" role="alert">
-          {f.error}
-        </p>
-      ) : null}
+      <WriteError text={f.error ?? null} />
     </div>
   );
 }

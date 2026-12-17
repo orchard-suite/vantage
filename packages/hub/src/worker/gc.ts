@@ -119,7 +119,7 @@ async function dropOrphanPushes(ctx: AppContext, orgId: string): Promise<number>
   return removed;
 }
 
-/** Run history past HISTORY_DAYS: finished jobs, source and publication runs, notifications; agent sign-ins that ended or never finished; and lapsed leases and old reads. The audit log stays. */
+/** Run history past HISTORY_DAYS: finished jobs, source and publication runs, the agents' pulse, notifications; agent sign-ins that ended or never finished; and lapsed leases and old reads. The audit log stays. */
 async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemoved: number; runsRemoved: number; notificationsRemoved: number; signInsRemoved: number; conversationsRemoved: number }> {
   const days = String(ctx.config.HISTORY_DAYS);
   const count = async (sql: string): Promise<number> => (await ctx.db.query<{ id: string }>(sql, [orgId, days])).length;
@@ -131,6 +131,8 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
   const runsRemoved =
     (await count("delete from source_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id")) +
     (await count("delete from publication_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id"));
+  const pulseRemoved = await count("delete from agent_pulse where org_id = $1 and minute < now() - ($2 || ' days')::interval returning user_id as id");
+  if (pulseRemoved) ctx.log.info('gc.pulse.removed', { orgId, removed: pulseRemoved });
   const notificationsRemoved = await count("delete from notifications where org_id = $1 and created_at < now() - ($2 || ' days')::interval returning id");
   const signInsRemoved = await pruneOAuth(ctx.db, orgId);
   const conversationsRemoved = await sweepConversations(ctx, orgId);

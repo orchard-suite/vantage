@@ -211,7 +211,7 @@ describe("a session's hooks", () => {
     // A tool call in the same turn changes nothing; the run keeps its first name.
     await m.hook('turn');
     await Bun.sleep(300);
-    expect(calls.slice(from)).toHaveLength(2);
+    expect(calls.slice(from).filter((c) => c.path !== '/api/v1/session/pulse')).toHaveLength(2);
     // The next prompt is a new turn, though the last one never handed it back (it paused on its own work): the hub hears it.
     await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
     expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
@@ -220,6 +220,36 @@ describe("a session's hooks", () => {
     expect(m.file('turn')).toBe('person');
     await m.hook('turn');
     expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
+  });
+
+  test('each prompt, tool call, and reply is counted by its second, with nothing of what it said, and sent as counts by a shipper the hook never waits on', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    const secret = 'the words of the prompt';
+    await m.hook('prompt', { session_id: 'session-1', prompt: secret });
+    await m.hook('turn', { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat secrets' } });
+    await m.hook('turn', { hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: '/x' } });
+    await m.hook('stop', { session_id: 'session-1', hook_event_name: 'Stop' });
+    const sent = await (async () => {
+      for (let i = 0; i < 100; i++) {
+        // Another test's shipper may still send for its own process: only this one's key counts.
+        const got = calls.slice(from).filter((c) => c.path === '/api/v1/session/pulse' && c.headers['authorization'] === `Bearer vrk_${m.file('key')!}`);
+        const total = got.flatMap((c) => (c.body as { seconds: [number, number][] }).seconds).reduce((a, [, n]) => a + n, 0);
+        if (total >= 4) return got;
+        await Bun.sleep(50);
+      }
+      throw new Error('the pulse never reached the hub');
+    })();
+    const seconds = sent.flatMap((c) => (c.body as { seconds: [number, number][] }).seconds);
+    const now = Date.now() / 1000;
+    expect(seconds.every(([at, n]) => Math.abs(at - now) < 30 && n >= 1)).toBe(true);
+    expect(seconds.reduce((a, [, n]) => a + n, 0)).toBe(4);
+    expect(sent[0]!.headers).toMatchObject({ 'x-vantage-run': 'session-1' });
+    expect(JSON.stringify(sent.map((c) => c.body))).not.toContain('secret');
+    // What was sent leaves the spool; one shipper runs for the process.
+    expect(m.file('pulse') ?? '').toBe('');
   });
 
   test('a tool that asks the person makes the turn theirs while it waits, and the agent\'s once they answer', async () => {
@@ -334,7 +364,9 @@ describe("a session's hooks", () => {
     await m.hook('turn');
     await m.hook('stop', { session_id: 'session-1' });
     await Bun.sleep(300);
-    expect(calls.slice(from)).toEqual([]);
+    // Another test's shipper may still send for its own process; nothing goes for this one's key.
+    const key = m.file('key')!;
+    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toEqual([]);
   });
 
   test('the end ends the run, and a clear in the same process does not', async () => {
@@ -344,7 +376,9 @@ describe("a session's hooks", () => {
     const from = calls.length;
     await m.hook('end', { session_id: 'session-1', reason: 'clear' });
     await Bun.sleep(300);
-    expect(calls.slice(from)).toEqual([]);
+    // Another test's shipper may still send for its own process; nothing goes for this one's key.
+    const key = m.file('key')!;
+    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toEqual([]);
     await m.hook('end', { session_id: 'session-1', reason: 'prompt_input_exit' });
     expect(await called('end', 1, from)).toHaveLength(1);
   });

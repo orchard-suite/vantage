@@ -101,7 +101,6 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pb-row{display:flex;flex-wrap:wrap;gap:8px 12px}
 .pb-row>.pb-f{flex:1 1 140px}
 .pb-code{font:var(--fs-s)/1.5 var(--mono);white-space:pre}
-.pb-err{font-size:var(--fs-s);color:var(--health-off)}
 .pb-wait{margin:0;font-size:var(--fs-s);color:var(--muted)}
 .pb-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .pb-kind{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:0;border-radius:var(--r-m);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);text-align:left;cursor:pointer}

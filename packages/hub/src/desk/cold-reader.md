@@ -84,8 +84,16 @@ reader must be able to:
 4. Do all three without being stopped by a word: a word from the list
    above, or a label or a count they must read to do them, left
    unexplained.
+5. Reach the page's data in its first screen (VAN-5067 point 1). The
+   data is what the page is for: its cards, rows, goals, or text. Before
+   it come only the title line, one line of facts under the title, and
+   one line of controls: tabs, filters, and saved views share that line
+   or sit in a menu. A paragraph that explains the page, a second strip
+   of counts, or a second row of filters before the data fails this
+   point; quote it. An alert about the reader's own next step may stand
+   above the data.
 
-- Pass: the reader could do all four. Each card on the page that asks
+- Pass: the reader could do all five. Each card on the page that asks
   them something must also pass as a card.
 - Fail: name each one the reader could not do, and quote the words that
   stopped them, or say what is missing.

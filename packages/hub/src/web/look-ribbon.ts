@@ -115,6 +115,10 @@ export const RIBBON_CSS = `
 .rb-pin:hover,.rb-pin[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--k),0 0 0 2px var(--k)}
 .rb-made{height:36px}
 .rb-runs .rl-run span{position:sticky;left:calc(var(--name) + 6px)}
+.rb-pulse{display:block;overflow:visible}
+.rb-pulse rect{fill:var(--path-slate);cursor:pointer}
+.rb-pulse rect:hover,.rb-pulse rect[aria-expanded=true]{fill:var(--ink)}
+.rb-pulse rect:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-ask:focus-visible,.rb-pin:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rb-key{position:absolute;right:12px;bottom:8px;z-index:7;max-width:min(560px,calc(100% - 24px));display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:var(--fs-s)}
 .rb-key summary{padding:3px 10px;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);list-style:none;cursor:pointer}

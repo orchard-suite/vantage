@@ -15,7 +15,8 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * the lines with a start limit, then its items and their waits, a statement
  * for each step outward; an item with nothing before it reads none.
  * Today reads the dashboards its tabs name, its own and its spaces', one
- * statement (VAN-5058), and a space's page reads its own, for its tabs and
+ * statement (VAN-5058), and those a bundle shares with the reader from a
+ * space they are not in, one more (VAN-5079); a space's page reads its own, for its tabs and
  * its Overview, one statement (VAN-5059 point 12). The frame reads what
  * applies to the reader, one statement, and the estate's words for empty
  * spots, which a page that reads no other organization setting pays for
@@ -26,7 +27,7 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * work item, a record, or a document keeps the visit, one more (VAN-5075).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 33,
+  '/': 34,
   '/w/beacon': 44,
   '/w/beacon/work/BCN-1': 68,
   '/w/beacon/work/BCN-2': 73,

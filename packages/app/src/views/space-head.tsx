@@ -4,6 +4,7 @@
  * reader's access, a copy's source, and the copies under it; and the
  * owner's and program's scopes with their profiles.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { ReactNode } from 'react';
 import type { ScopeCard, SpaceHead, SpaceLink } from '../../../hub/src/web/space-head.ts';
 import { SCOPE_AXIS } from '../../../hub/src/web/room-words.ts';
@@ -29,30 +30,23 @@ const TrackerMark = ({ tracker }: { readonly tracker: string }) => (
 export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
   return (
     <>
-      {h.visiting ? (
-        <div className="banner">
-          <span>You see this {KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.</span>
-        </div>
-      ) : null}
+      {h.visiting ? <Alert keep={`vantage.visiting-help.${h.kind}`}>{`You see this ${KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.`}</Alert> : null}
       {h.lock ? (
-        <p className="ws-lock" role="note">
-          <Icon name="lock" size={15} />
-          <span>
-            {h.lock.kind === 'mirror' ? (
-              <>
-                Copied from {h.lock.tracker} project <b>{h.lock.project}</b>. Edit it there until you switch over.
-                {h.lock.sister ? (
-                  <>
-                    {' '}
-                    New work goes in <SpaceA s={h.lock.sister} />.
-                  </>
-                ) : null}
-              </>
-            ) : (
-              'Read-only. Its owner or a Platform admin can turn this off in Settings.'
-            )}
-          </span>
-        </p>
+        <Alert tone="info" icon="lock" closable={false}>
+          {h.lock.kind === 'mirror' ? (
+            <>
+              Copied from {h.lock.tracker} project <b>{h.lock.project}</b>. Edit it there until you switch over.
+              {h.lock.sister ? (
+                <>
+                  {' '}
+                  New work goes in <SpaceA s={h.lock.sister} />.
+                </>
+              ) : null}
+            </>
+          ) : (
+            'Read-only. Its owner or a Platform admin can turn this off in Settings.'
+          )}
+        </Alert>
       ) : null}
     </>
   );
@@ -97,8 +91,8 @@ export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
 }
 
 /** A space's header: its tile, name, and the lines under it. */
-export function SpaceHeader({ h, sub, actions }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode }) {
-  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} large sub={sub} {...(actions ? { actions } : {})} />;
+export function SpaceHeader({ h, sub, actions, help }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly help?: string }) {
+  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} sub={sub} {...(actions ? { actions } : {})} {...(help ? { help } : {})} />;
 }
 
 function Scope({ s }: { readonly s: ScopeCard }) {

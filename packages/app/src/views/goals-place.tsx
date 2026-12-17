@@ -7,6 +7,7 @@
  * lens, as a heat map of scopes by month, or in the list engine, nested under the goals they are part of,
  * a goal that is part of nothing in a group of its own.
  */
+import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -76,13 +77,13 @@ function GoalsPlace({ m }: { readonly m: Place }) {
         sub={[m.words]}
         actions={
           <>
+            <Cuts m={m} />
             <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
             {m.picture || m.heat ? null : <DisplayPopover o={m.list.source.options} pop={m.pop} />}
           </>
         }
       />
       <ViewTabs label={m.tabs.label} tabs={m.tabs.tabs} menuApart />
-      <Cuts m={m} />
       <div className="wk">
         <ViewsAside v={m.views} />
         <div className="wk-main">
@@ -94,9 +95,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
             </div>
           ) : null}
           {m.tally ? <TallyLine t={m.tally} /> : null}
-          <p className="ls-say" role="alert" hidden={!said}>
-            {said}
-          </p>
+          {said ? <Alert live>{said}</Alert> : null}
           {m.picture ? <GoalsPicture p={m.picture} none={m.list.source.empty.html} say={setSaid} /> : m.heat ? <GoalsHeat h={m.heat} none={m.list.source.empty.html} /> : <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />}
           {m.review ? <Review r={m.review} /> : null}
         </div>
@@ -114,7 +113,7 @@ function Review({ r }: { readonly r: GoalsReview }) {
       <p>
         Review weights: <b>{r.weight}</b> of 100. {r.reviews}
       </p>
-      {r.warn ? <p className="gl-warn">Weights: {r.warn}.</p> : null}
+      {r.warn ? <Alert tone="warn">{`Weights: ${r.warn}.`}</Alert> : null}
       {r.packs.length || r.reports.length ? (
         <p className="gl-boards">
           {r.packs.map((k) => (

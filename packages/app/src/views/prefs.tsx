@@ -348,11 +348,7 @@ function Away({ m }: { readonly m: Prefs }) {
         <button className="btn primary" disabled={w.busy}>
           Name a deputy
         </button>
-        {w.error ? (
-          <p className="st-note bad" role="alert">
-            {w.error}
-          </p>
-        ) : null}
+        <WriteError text={w.error ?? null} />
       </form>
       {m.deputies.length ? (
         <div className="st-tbl" style={cols('minmax(0,1fr) 160px 80px')}>

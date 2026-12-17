@@ -344,20 +344,24 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       <div className="ic-body">
         <div className="ic-work">
           <div className="ic-front">
-            <header className="ic-head">
-              {m.partOf ? <ParentLine p={m.partOf} /> : null}
-              <ItemTitle m={m} />
-              <p className="ic-meta">
-                <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
-                <span>{m.kind}</span>
-                {m.flow ? (
-                  <a className="ic-flow" href={m.flow.href}>
+            <ItemTitle
+              m={m}
+              {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : {})}
+              sub={[
+                <KeyChip key="k" k={m.key} {...(m.href ? { href: m.href } : {})} />,
+                m.kind,
+                m.flow ? (
+                  <a key="f" className="ic-flow" href={m.flow.href}>
                     {m.flow.text}
                   </a>
-                ) : null}
-                {m.plan ? <a href={m.plan}>Open in plan</a> : null}
-                {m.source ? (
-                  <span className="ic-src">
+                ) : null,
+                m.plan ? (
+                  <a key="p" href={m.plan}>
+                    Open in plan
+                  </a>
+                ) : null,
+                m.source ? (
+                  <span key="s" className="ic-src">
                     <span className="src-mark" title={m.source.said} role="img" aria-label={m.source.said}>
                       <Icon name="jira" size={14} />
                     </span>
@@ -365,9 +369,9 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
                       {m.source.ticket}
                     </a>
                   </span>
-                ) : null}
-              </p>
-            </header>
+                ) : null,
+              ]}
+            />
             {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
             <YourMove item={m} />
             {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}

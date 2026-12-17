@@ -5,6 +5,7 @@
  * the widget as the dashboard's text keeps it, which an agent writes too;
  * a change there checks and reads the same way. A section has only words.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { WidgetIn } from '../../../hub/src/dashboards/model.ts';
 import { RANGES, RANGE_WORD, type DashboardVar, type Range } from '../../../hub/src/dashboards/range.ts';
@@ -271,7 +272,13 @@ export function PanelBuilder({ start, here, range, picks, vars, save, close }: {
               {d.subtitle ? <p>{d.subtitle}</p> : null}
             </header>
           ) : typeof got === 'string' ? (
-            <p className={got === lacks ? 'pb-wait' : 'pb-err'}>{got}</p>
+            got === lacks ? (
+              <p className="pb-wait">{got}</p>
+            ) : (
+              <Alert tone="bad" closable={false}>
+                {got}
+              </Alert>
+            )
           ) : got?.panel ? (
             <SlotWordsContext.Provider value={{ title: d.title || undefined, subtitle: d.subtitle || undefined }}>
               <PanelWidget data={got.panel} size="m" />

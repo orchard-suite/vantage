@@ -1,8 +1,6 @@
 /** The Money room: the month's total, a bar for each day, a square for each person's day, the limits, and a limit opened to change it. */
 export const MONEY_CSS = `
 .adm.mn{gap:0;max-width:960px}
-.mn-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.mn-head h1{margin:0;font-size:var(--fs-2xl);font-weight:var(--w-strong)}
 .mn-tools{display:flex;gap:8px}
 .mn .link{background:none;border:0;padding:0;font:inherit;color:var(--accent-ink);cursor:pointer;text-decoration:none}
 .mn .link:hover{text-decoration:underline}
@@ -77,7 +75,6 @@ export const MONEY_CSS = `
 .mn-own .v{font-variant-numeric:tabular-nums;color:var(--ink2)}
 .mn-acts{display:flex;gap:8px;flex-wrap:wrap}
 .mn-acts .sp{flex:1}
-.mn-hl{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .mn-tabs{display:flex;gap:2px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:2px}
 .mn-tabs a{padding:3px 12px;border-radius:var(--r-s);color:var(--muted);font-size:var(--fs-m);text-decoration:none}
 .mn-tabs a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:var(--shadow)}
@@ -131,11 +128,6 @@ export const MONEY_CSS = `
 .mj-sp{display:flex;gap:12px;margin:6px 0 2px}
 .mj-sp div{flex:1;min-width:0}
 .mj-sp span{display:block;font-size:var(--fs-s);color:var(--muted)}
-.mj-back{display:block;color:var(--muted);font-size:var(--fs-m);text-decoration:none;padding:3px 0;margin-bottom:3px}
-.mj-back:hover{color:var(--ink)}
-.mj-dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.mj-dh h1{margin:0;font-size:var(--fs-2xl);font-weight:var(--w-strong)}
-.mj-line{margin:2px 0 0;color:var(--muted);font-size:13.5px}
 .mn-btn.on{border-color:var(--accent);color:var(--accent-ink)}
 .mj-sum{margin:0 0 12px}
 .mj-job{margin:0 0 8px}
@@ -170,7 +162,6 @@ export const MONEY_CSS = `
 .mj-fields label>span:first-child{font-size:var(--fs-m);color:var(--muted)}
 .mj-cron{display:flex;flex-direction:column;gap:4px}
 .mj-cron small,.mj-sched{font-size:13px;color:var(--ink2)}
-.mj-err{color:var(--bad-ink)}
 .mn-foot{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px;margin:0}
 @media (max-width:760px){
 .mj-table:not(.mj-latest){display:none}

@@ -2,6 +2,8 @@
  * The job pages (VAN-3106, VAN-3112): Your jobs under Settings, a space's
  * Jobs, and the admin's Jobs, each built on the same job rows.
  */
+import { WriteError } from "../kit/controls.tsx";
+import { Alert } from "../kit/alert.tsx";
 import type { FormEvent, ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
 import type { Share } from "../../../hub/src/web/jobs.ts";
@@ -13,9 +15,7 @@ import { Note, Sec } from "../kit/settings.tsx";
 import { useWrite } from "../lib/write.ts";
 
 const MeterError = ({ error }: { readonly error?: string }) =>
-  error ? (
-    <p className="st-note st-over">The meter could not be read: {error}.</p>
-  ) : null;
+  error ? <Alert tone="bad">{`The meter could not be read: ${error}.`}</Alert> : null;
 
 export function JobsView({ view: m }: { readonly view: ViewOf<"jobs"> }) {
   return (
@@ -23,9 +23,7 @@ export function JobsView({ view: m }: { readonly view: ViewOf<"jobs"> }) {
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Your jobs"
-        sub={[
-          "Agent jobs an admin installed for you or in a space you own. Nothing runs until you turn it on.",
-        ]}
+        help="Agent jobs an admin installed for you or in a space you own. Nothing runs until you turn it on."
       />
       <MeterError {...(m.error ? { error: m.error } : {})} />
       <Sec
@@ -78,10 +76,8 @@ export function SpaceJobsView({
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
-        sub={[
-          `Agents that work in ${m.name}. Each has its own switch, budget, and cost.`,
-          m.summary,
-        ]}
+        help={`Agents that work in ${m.name}. Each has its own switch, budget, and cost.`}
+        sub={[m.summary]}
       />
       <MeterError {...(m.error ? { error: m.error } : {})} />
       <Sec
@@ -170,7 +166,7 @@ function JobForm({
       <button className="btn sm primary" type="submit" disabled={w.busy}>
         {button}
       </button>
-      {w.error ? <small className="st-over">{w.error}</small> : null}
+      <WriteError text={w.error ?? null} />
     </form>
   );
 }
@@ -190,7 +186,7 @@ function Offer({
       </Note>
     );
   if (o.kind === "error")
-    return <Note over>The catalog did not answer: {o.error}.</Note>;
+    return <Alert tone="bad">{`The catalog did not answer: ${o.error}.`}</Alert>;
   return (
     <>
       <JobForm
@@ -326,10 +322,8 @@ export function AdminJobsView({
       <PageHeader
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
-        sub={[
-          "Agent templates the runtime runs, installed into one space or into every space of a kind. Nothing is installed by default, and an install starts off.",
-          m.summary,
-        ]}
+        help="Agent templates the runtime runs, installed into one space or into every space of a kind. Nothing is installed by default, and an install starts off."
+        sub={[m.summary]}
       />
       <ViewTabs label="Jobs" tabs={m.tabs} />
       <MeterError {...(m.error ? { error: m.error } : {})} />

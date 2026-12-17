@@ -7,6 +7,7 @@
  */
 import { minutesText, orderPlan, type OrderAsk, type ScheduleData, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { alertEl } from '../editor/alert.ts';
 
 export interface OrderSheetHost {
   /** Opens the order; answers why when the hub refuses. */
@@ -47,9 +48,8 @@ export function fillOrderSheet(sheet: HTMLElement, d: ScheduleData, p: ScheduleP
   }
   if (plan.parts.length) sheet.appendChild(list);
   if (plan.outside.length) {
-    const warn = h('p', 'in-warn');
-    warn.append(h('b', undefined, 'Waits outside this initiative. '), document.createTextNode(`${plan.outside.map((w) => `${w.part} waits on ${w.key}${w.title ? ` (${w.title})` : ''}`).join('; ')}. The builder takes those parts once their waits clear.`));
-    sheet.appendChild(warn);
+    const more = h('p', undefined, `${plan.outside.map((w) => `${w.part} waits on ${w.key}${w.title ? ` (${w.title})` : ''}`).join('; ')}. The builder takes those parts once their waits clear.`);
+    sheet.appendChild(alertEl('bad', ['Waits outside this initiative.'], { more }));
   }
   if (plan.held.length) sheet.appendChild(h('p', 'in-note', `${plan.held.map((x) => `${x.key} is on ${x.order}`).join('; ')}, and stays there.`));
   const foot = h('div', 'in-foot');

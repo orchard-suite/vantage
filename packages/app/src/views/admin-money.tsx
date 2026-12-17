@@ -3,6 +3,7 @@
  * reached the hub, as a total, a chart of each day, and a grid of each
  * person's days; then every limit, each opened in place to change it.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { MoneyHead, MoneyModel, Notice } from '../../../hub/src/web/money.ts';
@@ -124,34 +125,37 @@ function DayGrid({ g }: { readonly g: Grid }) {
 export function MoneyHeader({ m, tab }: { readonly m: MoneyHead; readonly tab: 'month' | 'jobs' }) {
   const at = (t: 'month' | 'jobs', month: string): string => `/admin/money?${t === 'jobs' ? 'tab=jobs&' : ''}month=${month}`;
   return (
-    <header className="mn-head">
-      <div className="mn-hl">
-        <h1>Money</h1>
-        <nav className="mn-tabs" aria-label="Money">
-          <a href={at('month', m.month)} aria-current={tab === 'month' ? 'page' : undefined}>
-            Month
-          </a>
-          <a href={at('jobs', m.month)} aria-current={tab === 'jobs' ? 'page' : undefined}>
-            Jobs
-          </a>
-        </nav>
-      </div>
-      <div className="mn-tools">
-        <span className="mn-pick">
-          <select aria-label="Month" value={m.month} onChange={(e) => navigate(at(tab, e.target.value))}>
-            {m.months.map((x) => (
-              <option key={x.key} value={x.key}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-          <span aria-hidden="true">&#9662;</span>
-        </span>
-        <a className="mn-btn" href={m.csv} download data-full>
-          CSV
-        </a>
-      </div>
-    </header>
+    <PageHeader
+      tile={{ form: 'icon', icon: 'coin' }}
+      title="Money"
+      actions={
+        <>
+          <nav className="mn-tabs" aria-label="Money">
+            <a href={at('month', m.month)} aria-current={tab === 'month' ? 'page' : undefined}>
+              Month
+            </a>
+            <a href={at('jobs', m.month)} aria-current={tab === 'jobs' ? 'page' : undefined}>
+              Jobs
+            </a>
+          </nav>
+          <div className="mn-tools">
+            <span className="mn-pick">
+              <select aria-label="Month" value={m.month} onChange={(e) => navigate(at(tab, e.target.value))}>
+                {m.months.map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+              <span aria-hidden="true">&#9662;</span>
+            </span>
+            <a className="mn-btn" href={m.csv} download data-full>
+              CSV
+            </a>
+          </div>
+        </>
+      }
+    />
   );
 }
 

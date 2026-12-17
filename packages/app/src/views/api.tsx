@@ -3,6 +3,7 @@
  * reader types. It only describes; nothing on it sends a request. A link to
  * a route's anchor opens that route.
  */
+import { PageHeader } from '../kit/marks.tsx';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ApiOp } from '../../../hub/src/web/api-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -94,12 +95,13 @@ export function ApiView({ view: m }: { readonly view: Api }) {
   const any = groups.some((g) => g.shown.length);
   return (
     <>
-      <header className="api-head">
-        <div className="api-words">
-          <h1>The Vantage API</h1>
-          <p>Everything you can do in the hub, a script or an agent can do over HTTP. This page lists every endpoint in plain words. It only describes them; nothing here sends a request.</p>
-          <span className="api-ver mono">{`API version ${m.version} · ${m.count} endpoints`}</span>
-        </div>
+      <div className="api-head">
+        <PageHeader
+          tile={{ form: 'icon', icon: 'code' }}
+          title="The Vantage API"
+          sub={[<span key="v" className="mono">{`API version ${m.version} · ${m.count} endpoints`}</span>]}
+          help="Everything you can do in the hub, a script or an agent can do over HTTP. This page lists every endpoint in plain words. It only describes them; nothing here sends a request."
+        />
         <div className="api-links">
           <CopyRow label="Base URL" value={m.base} />
           <CopyRow label="OpenAPI document" value={m.doc}>
@@ -109,7 +111,7 @@ export function ApiView({ view: m }: { readonly view: Api }) {
             </a>
           </CopyRow>
         </div>
-      </header>
+      </div>
       <div className="api-facts">
         <div>
           <b>

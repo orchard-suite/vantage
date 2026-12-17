@@ -11,6 +11,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isWorkspaceOwner, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
+import { spaceOfDashboard } from './shared.ts';
 import { HttpError, badRequest, conflict, forbidden } from '../http.ts';
 import { personalWorkspace } from '../text/workspace-at.ts';
 import { kindsIn, type KindRow } from '../tracking/kinds.ts';
@@ -22,9 +23,10 @@ import { dashboardAt, deleteDashboard, freeSlug, insertDashboard, updateDashboar
 /** The version a change sends back: the moment it was last saved. */
 export const dashboardVersion = (row: Pick<DashboardRow, 'updated_at'>): string => String(row.updated_at.getTime());
 
-/** Its page: a space's on the space's page, its Overview the space's own address; a person's own a tab beside Today. */
-export function dashboardHref(ws: Pick<AccessibleWorkspace, 'slug' | 'kind'>, slug: string): string {
+/** Its page: a space's on the space's page, its Overview the space's own address; a person's own, and one a bundle shares with a reader outside its space, a tab beside Today. */
+export function dashboardHref(ws: Pick<AccessibleWorkspace, 'slug' | 'kind' | 'through'>, slug: string): string {
   const at = encodeURIComponent(ws.slug);
+  if (ws.through === 'bundle') return `/dashboard/${at}/${encodeURIComponent(slug)}`;
   if (slug === OVERVIEW) return `/w/${at}`;
   return ws.kind === 'personal' ? `/dashboard/${at}/${encodeURIComponent(slug)}` : `/w/${at}/${DASHBOARDS}/${encodeURIComponent(slug)}`;
 }
@@ -48,9 +50,9 @@ export const spaceHolds = (ws: Pick<AccessibleWorkspace, 'kind'>, kinds: readonl
 /** A space's Overview as the hub lays it out, from the kinds it keeps; it is saved, and so its owner's, at their first change. */
 export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[]): DashboardRow => ({ id: '', workspace_id: ws.id, slug: OVERVIEW, name: OVERVIEW_NAME, widgets: overviewLayout(spaceHolds(ws, kinds)), filters: {}, updated_at: new Date(0) });
 
-/** One dashboard as a member of its workspace reads it. */
+/** One dashboard as a member of its workspace reads it, or a reader of a bundle that holds it (VAN-5079). */
 export async function openDashboard(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<OpenDashboard> {
-  const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
+  const ws = await spaceOfDashboard(ctx.db, p, workspace, slug);
   const row = DASHBOARD_SLUG.test(slug) ? await dashboardAt(ctx.db, ws.id, slug) : undefined;
   if (row) return { ws, row, hub: false };
   if (slug === OVERVIEW) return { ws, row: hubOverviewRow(ws, await kindsIn(ctx.db, p.orgId, [ws.id])), hub: true };
@@ -85,6 +87,8 @@ export async function saveDashboard(ctx: AppContext, p: Principal, workspace: st
   if (!d) {
     if (!existing) throw new HttpError(404, slug === OVERVIEW ? `${address} has the hub's layout already` : `no dashboard ${address}`);
     await deleteDashboard(ctx.db, existing.id);
+    // A bundle that shared it shares nothing in its place; an Overview is still there, with the hub's layout (VAN-5079).
+    if (slug !== OVERVIEW) await ctx.db.query("delete from bundle_members where kind = 'dashboard' and workspace_id = $1 and target = $2", [ws.id, slug]);
     ctx.log.info('dashboard.removed', { workspace: ws.slug, slug, by: p.userId });
     return { status: 'saved', message: slug === OVERVIEW ? `${address} has the hub's layout again` : `removed ${address}`, address };
   }

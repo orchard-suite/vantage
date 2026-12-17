@@ -6,6 +6,7 @@
  * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
  * says so (VAN-2019).
  */
+import { Alert } from '../kit/alert.tsx';
 import { Fragment, type ReactNode } from 'react';
 import type { Crumb, PageAction, PageModel } from '../../../hub/src/web/app-page.ts';
 import type { Viewing } from '../../../hub/src/web/view-as-banner.ts';
@@ -177,29 +178,33 @@ export function TopBar({ list, close, actions, comments, creates, settings, onPa
 /** The banner while an admin views the hub as someone else: who, that it only reads, a switcher, and Exit. Both forms post as the admin, and the hub draws the page again. */
 export function ViewingBanner({ v }: { readonly v: Viewing }) {
   return (
-    <div className="banner warn view-as" role="status" aria-label="Viewing as someone else">
-      <Icon name="user" size={15} />
-      <span className="va-who">
-        Viewing as <b>{v.name}</b>
-        {v.email ? ` (${v.email})` : ''}. Read-only: nothing changes while you look.
-      </span>
-      <form className="va-switch" method="post" action={VIEW_AS_PATH} data-full>
-        <label className="sr-only" htmlFor="va-person">
-          Someone else to view as
-        </label>
-        <select className="field" id="va-person" name="person" defaultValue={v.id}>
-          {v.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.email && p.email !== p.name ? ` (${p.email})` : ''}
-            </option>
-          ))}
-        </select>
-        <button className="btn sm">Switch</button>
-      </form>
-      <form method="post" action={VIEW_AS_EXIT_PATH} data-full>
-        <button className="btn sm primary">Exit</button>
-      </form>
-    </div>
+    <Alert
+      tone="warn"
+      icon="user"
+      closable={false}
+      label="Viewing as someone else"
+      className="view-as"
+      more={
+        <form className="va-switch" method="post" action={VIEW_AS_PATH} data-full>
+          <label htmlFor="va-person">Someone else to view as</label>
+          <select className="field" id="va-person" name="person" defaultValue={v.id}>
+            {v.people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.email && p.email !== p.name ? ` (${p.email})` : ''}
+              </option>
+            ))}
+          </select>
+          <button className="btn sm">Switch</button>
+        </form>
+      }
+      act={
+        <form method="post" action={VIEW_AS_EXIT_PATH} data-full>
+          <button className="btn sm primary">Exit</button>
+        </form>
+      }
+    >
+      {`Viewing as ${v.name}${v.email ? ` (${v.email})` : ''}. Read-only: nothing changes while you look.`}
+    </Alert>
   );
 }

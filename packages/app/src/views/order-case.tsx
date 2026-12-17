@@ -143,17 +143,19 @@ export function OrderCase({ m, p }: { readonly m: ItemModel; readonly p: OrderPa
   const left = p.goals.filter((g) => g.lane !== 'done').length;
   return (
     <div className="case order-case">
-      <header className="oc-head">
-        <p className="oc-who">
-          <span>{p.owner?.you ? 'Your order' : p.owner ? `${p.owner.name}'s order` : 'An order'}</span>
-          <span>asked {asked.format(Date.parse(p.asked))}</span>
-          <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
-          <span className="oc-pin">
-            <PinMenu what={{ kind: 'item', ref: m.key }} />
-          </span>
-        </p>
-        <ItemTitle m={m} />
-      </header>
+      <ItemTitle
+        m={m}
+        above={
+          <>
+            <span>{p.owner?.you ? 'Your order' : p.owner ? `${p.owner.name}'s order` : 'An order'}</span>
+            <span>asked {asked.format(Date.parse(p.asked))}</span>
+            <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
+            <span className="oc-pin">
+              <PinMenu what={{ kind: 'item', ref: m.key }} />
+            </span>
+          </>
+        }
+      />
       <YourMove item={m} />
       <div className="oc-say" data-tone={p.headline.tone}>
         <span className="oc-say-i" aria-hidden="true">

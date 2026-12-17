@@ -155,7 +155,7 @@ describe('the stage', () => {
     fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Yes.' } });
     fireEvent.click(container.querySelector('.iq-box button')!);
     await settle();
-    expect(container.querySelector('.iq .work-error')?.textContent).toBe('The item moved.');
+    expect(container.querySelector('.iq .alert')?.textContent).toBe('The item moved.');
     expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(false);
   });
 

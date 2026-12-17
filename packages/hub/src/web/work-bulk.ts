@@ -155,7 +155,6 @@ export const WORK_BULK_CSS = `
 .wq-x:hover{color:var(--ink)}
 .wq-in{flex:1 1 180px;min-width:0;display:flex}
 .wq-in .field{width:100%;height:28px;border:0;background:none;box-shadow:none;outline:0}
-.wq-err{margin:0;color:var(--bad-ink);flex-basis:100%}
 .wq-say{color:var(--muted);font-size:var(--fs-s)}
 @media (max-width:640px){.wq-t,.wq-in .field{min-height:44px}.wq-x{min-width:44px}.wq-n,.wq>.btn{display:none}.wq-in{flex:1 1 0;min-width:24px}}
 .wb{position:sticky;align-self:center;bottom:16px;z-index:30;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:calc(100% - 32px);padding:6px 6px 6px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}

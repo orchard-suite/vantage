@@ -5,6 +5,7 @@
  * move the item and the move that waits; a check the finished item and
  * what proves it.
  */
+import { Alert } from '../kit/alert.tsx';
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
@@ -257,10 +258,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       return (
         <>
           {s.stale.length ? (
-            <p className="sg-warn">
-              <Icon name="warn" size={14} />
-              <span>{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the plan as it is now, so approve it as it reads, or send it back.`}</span>
-            </p>
+            <Alert tone="warn">{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the plan as it is now, so approve it as it reads, or send it back.`}</Alert>
           ) : null}
           <section className="sg-board">
             <header>

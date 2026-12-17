@@ -3,6 +3,8 @@
  * with its versions, its runs each day, the hours it starts in, its latest
  * runs, and how it runs, opened in place from its three buttons.
  */
+import { WriteError } from '../kit/controls.tsx';
+import { PageHeader } from '../kit/marks.tsx';
 import { useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { JobChart, JobSettingsModel } from '../../../hub/src/web/money-job.ts';
@@ -156,11 +158,11 @@ function HowItRuns({ s, focus }: { readonly s: JobSettingsModel; readonly focus:
         </label>
       </div>
       <div className="mn-acts">
-        <button className="mn-btn primary" type="submit" disabled={w.busy}>
-          Save
-        </button>
-        {w.error ? <small className="mj-err">{w.error}</small> : null}
-      </div>
+      <button className="mn-btn primary" type="submit" disabled={w.busy}>
+        Save
+      </button>
+      <WriteError text={w.error ?? null} />
+                </div>
     </form>
   );
 }
@@ -170,30 +172,35 @@ export function AdminMoneyJob({ view: v }: { readonly view: ViewOf<'admin-money-
   const [open, setOpen] = useState<Field | null>(null);
   return (
     <div className="adm mn">
-      <a className="mj-back" href={j.back}>
-        ‹ Money · Jobs
-      </a>
-      <header className="mj-dh">
-        <div>
-          <h1>{j.name}</h1>
-          <p className="mj-line">{j.line}</p>
-        </div>
-        {j.settings ? (
-          <div className="mn-acts">
-            {(
-              [
-                ['guidance', 'Its instructions'],
-                ['budget', 'Set a budget'],
-                ['cron', 'Change schedule'],
-              ] as const
-            ).map(([f, label]) => (
-              <button key={f} type="button" className={`mn-btn${open === f ? ' on' : ''}`} aria-expanded={open === f} onClick={() => setOpen(open === f ? null : f)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </header>
+      <PageHeader
+        tile={{ form: 'icon', icon: 'play' }}
+        above={
+          <a className="link" href={j.back}>
+            ‹ Money · Jobs
+          </a>
+        }
+        title={j.name}
+        sub={[j.line]}
+        {...(j.settings
+          ? {
+              actions: (
+                <div className="mn-acts">
+                    {(
+                      [
+                        ['guidance', 'Its instructions'],
+                        ['budget', 'Set a budget'],
+                        ['cron', 'Change schedule'],
+                      ] as const
+                    ).map(([f, label]) => (
+                      <button key={f} type="button" className={`mn-btn${open === f ? ' on' : ''}`} aria-expanded={open === f} onClick={() => setOpen(open === f ? null : f)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+              ),
+            }
+          : {})}
+      />
       {j.settings && open ? <HowItRuns key={open} s={j.settings} focus={open} /> : null}
       {j.notice ? <Bad n={j.notice} /> : null}
       <section className="mn-sec">

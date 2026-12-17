@@ -14,6 +14,7 @@
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { alertEl } from '../editor/alert.ts';
 import { recall, remember } from '../storage.ts';
 import { fillCardSheet } from './card-sheet.ts';
 import { installDrag, type Drop } from './drag.ts';
@@ -127,9 +128,7 @@ export class RoadmapSurface {
     // No bar of its own: the page around it names it and counts it, and the scale sits in the timeline's corner.
     this.el = h('div', 'rm');
     this.el.setAttribute('aria-label', opts.title ?? 'Roadmap');
-    this.error = h('p', 'rm-error');
-    this.error.hidden = true;
-    this.error.setAttribute('role', 'alert');
+    this.error = h('div', 'rm-said');
     this.body = h('div', 'rm-body');
     this.dock = h('aside', 'rm-dock');
     this.dock.hidden = true;
@@ -231,7 +230,7 @@ export class RoadmapSurface {
         this.data = data;
         this.bar?.readNow();
       }
-      this.error.hidden = true;
+      this.error.replaceChildren();
       this.draw();
     } catch (err) {
       if (n !== this.reading) return;
@@ -240,8 +239,7 @@ export class RoadmapSurface {
   }
 
   private say(text: string): void {
-    this.error.textContent = text;
-    this.error.hidden = false;
+    this.error.replaceChildren(alertEl('bad', [text]));
   }
 
   private draw(): void {
@@ -332,7 +330,7 @@ export class RoadmapSurface {
       const keys = await this.source.find(text);
       if (ask !== this.finding) return;
       this.words = keys;
-      this.error.hidden = true;
+      this.error.replaceChildren();
     } catch (err) {
       if (ask !== this.finding) return;
       this.say(err instanceof Error ? err.message : 'The query could not be read.');

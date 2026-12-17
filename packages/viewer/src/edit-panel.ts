@@ -11,6 +11,7 @@ import { alive } from './life.ts';
 import type { App } from './app.ts';
 import type { Bundle, BundleHub, BundleView } from './bundle.ts';
 import { button, h, iconButton } from './dom.ts';
+import { alertEl } from './editor/alert.ts';
 import { HubClient, HubError, type DraftPicture } from './hub.ts';
 import { loadEditor } from './edit-load.ts';
 import { EditState } from './edit-state.ts';
@@ -32,7 +33,8 @@ export class EditPanel {
   private readonly state = h('span', 'v-edit-state');
   private readonly score = h('span', 'v-edit-score');
   private readonly pick = h('select', 'v-select v-edit-view');
-  private readonly banner = h('div', 'v-edit-banner');
+  /** Where the one alert about the text being edited shows. */
+  private readonly said = h('div', 'v-edit-said');
   private readonly notes = h('div', 'v-edit-notes');
   private readonly message = h('input', 'v-input v-edit-message');
   private readonly saveBtn: HTMLButtonElement;
@@ -72,7 +74,7 @@ export class EditPanel {
     const foot = h('div', 'v-edit-foot');
     foot.append(this.message, this.saveBtn);
     this.notes.setAttribute('aria-label', 'Problems and layout notes');
-    this.el.append(head, this.banner, this.host, this.notes, foot);
+    this.el.append(head, this.said, this.host, this.notes, foot);
   }
 
   get open(): boolean {
@@ -231,7 +233,7 @@ export class EditPanel {
       if (r.status === 'conflict') {
         s.merged(r.head.id);
         ed.setText(r.preview);
-        this.showBanner(`Someone changed the same lines. ${r.conflicts === 1 ? 'One place is' : `${r.conflicts} places are`} marked: keep the lines you want, delete the markers, then save.`, []);
+        this.showAlert('Someone changed the same lines.', { more: `${r.conflicts === 1 ? 'One place is' : `${r.conflicts} places are`} marked: keep the lines you want, delete the markers, then save.` });
         return;
       }
       if (r.status === 'unchanged') return this.say('Nothing to save', 'ok');
@@ -239,7 +241,7 @@ export class EditPanel {
       s.saved(r.version.id, saved);
       if (r.yaml !== undefined) ed.setText(r.yaml);
       this.message.value = '';
-      this.showBanner(undefined, []);
+      this.showAlert(undefined);
       this.say(r.merged ? 'Saved, merged with a newer version' : 'Saved. Rendering', 'ok');
     } catch (err) {
       this.say(err instanceof HubError && err.status === 422 ? notSaved(err) : (err as Error).message, 'error');
@@ -250,10 +252,12 @@ export class EditPanel {
 
   /** Someone else saved over the version the author is editing. */
   private offer(): void {
-    this.showBanner('Someone saved a newer version while you were editing.', [
-      button('Merge into mine', () => void this.mergeTheirs(), 'Keep your changes and take theirs where they do not touch the same lines', 'v-btn v-btn-primary'),
-      button('Load theirs', () => void this.loadTheirs('Loaded the newer version. Your changes are gone.'), 'Drop your changes and edit the newer version', 'v-btn'),
-    ]);
+    const drop = h('p', undefined, 'Or drop your changes and edit theirs: ');
+    drop.append(button('Load theirs', () => void this.loadTheirs('Loaded the newer version. Your changes are gone.'), 'Drop your changes and edit the newer version', 'v-btn'));
+    this.showAlert('Someone saved a newer version while you were editing.', {
+      act: button('Merge into mine', () => void this.mergeTheirs(), 'Keep your changes and take theirs where they do not touch the same lines', 'v-btn v-btn-primary'),
+      more: drop,
+    });
   }
 
   private async mergeTheirs(): Promise<void> {
@@ -264,9 +268,9 @@ export class EditPanel {
       const m = await this.client.mergeSource(ed.text(), s.base);
       s.merged(m.head);
       ed.setText(m.yaml);
-      if (m.status === 'conflict') this.showBanner(`${m.conflicts === 1 ? 'One place' : `${m.conflicts} places`} changed on both sides. Keep the lines you want, delete the markers, then save.`, []);
+      if (m.status === 'conflict') this.showAlert(`${m.conflicts === 1 ? 'One place' : `${m.conflicts} places`} changed on both sides.`, { more: 'Keep the lines you want, delete the markers, then save.' });
       else {
-        this.showBanner(undefined, []);
+        this.showAlert(undefined);
         this.say('Merged. Save when you are ready', 'ok');
       }
     } catch (err) {
@@ -282,20 +286,19 @@ export class EditPanel {
       const src = await this.client.source();
       s.loaded(src.version, src.yaml);
       ed.setText(src.yaml);
-      this.showBanner(undefined, []);
+      this.showAlert(undefined);
       this.say(said, 'warn');
     } catch (err) {
       this.say((err as Error).message, 'error');
     }
   }
 
-  private showBanner(text: string | undefined, actions: readonly HTMLButtonElement[]): void {
-    this.banner.replaceChildren();
-    this.banner.classList.toggle('show', text !== undefined);
+  /** The one alert over the text, or none. */
+  private showAlert(text: string | undefined, o: { readonly act?: HTMLElement; readonly more?: string | HTMLElement } = {}): void {
+    this.said.replaceChildren();
     if (text === undefined) return;
-    const row = h('div', 'v-row');
-    row.append(...actions);
-    this.banner.append(h('p', undefined, text), ...(actions.length ? [row] : []));
+    const more = typeof o.more === 'string' ? h('p', undefined, o.more) : o.more;
+    this.said.append(alertEl('warn', [text], { ...(o.act ? { act: o.act } : {}), ...(more ? { more } : {}) }));
   }
 
   private setBusy(busy: boolean): void {

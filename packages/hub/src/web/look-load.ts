@@ -59,7 +59,7 @@ export const LOAD_CSS = `
 .hl-rows li.warn>b{color:var(--warn-ink)}
 .hl-rows li.bad>b{color:var(--bad-ink)}
 .hl-num{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
-.hl-err{font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink2)}
+.hl-said{font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink2)}
 .hl-pad{padding:0 16px 14px}
 .ld-fold>summary{cursor:pointer;list-style:none}
 .ld-fold>summary::-webkit-details-marker{display:none}

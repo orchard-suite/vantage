@@ -4,6 +4,7 @@
  * who rules its records. Each control calls the same API as any client,
  * and the page reads again after it lands.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { MemberLine } from '../../../hub/src/web/space-settings-parts.ts';
 import { DELETE_RULE_TEXT, ROLE_TEXT, spaceApi, type MemberRole } from '../../../hub/src/web/space-words.ts';
@@ -200,10 +201,9 @@ export function ConnectorsSec({ c }: { readonly c: NonNullable<Space['connectors
                 </div>
               ) : null}
               {s.error ? (
-                <div className="banner bad">
-                  <Icon name="error" />
-                  <span>{s.error}</span>
-                </div>
+                <Alert tone="bad" closable={false}>
+                  {s.error}
+                </Alert>
               ) : null}
               <div className="ft">
                 <span className={`pill${s.pill.tone ? ` ${s.pill.tone}` : ''}`}>{s.pill.text}</span>

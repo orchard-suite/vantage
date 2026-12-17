@@ -16,9 +16,9 @@ import { passedVersion } from '../access/guard.ts';
 
 type Reader = Pick<Principal, 'userId' | 'teamIds'>;
 
-/** Whether a bundle the reader reads holds anything in a workspace. */
+/** Whether a bundle the reader reads holds a document in a workspace, or all of it. A dashboard it holds opens no document (VAN-5079). */
 export async function bundleReachesWorkspace(db: Db, p: Reader, workspaceId: string): Promise<boolean> {
-  const rows = await db.query<{ x: number }>('select 1 as x from bundle_members where workspace_id = $1 and bundle_id in (select id from bundles_of($2, $3::text[])) limit 1', [workspaceId, p.userId, [...p.teamIds]]);
+  const rows = await db.query<{ x: number }>("select 1 as x from bundle_members where workspace_id = $1 and kind <> 'dashboard' and bundle_id in (select id from bundles_of($2, $3::text[])) limit 1", [workspaceId, p.userId, [...p.teamIds]]);
   return rows.length > 0;
 }
 
