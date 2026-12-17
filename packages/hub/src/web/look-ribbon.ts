@@ -73,6 +73,15 @@ export const RIBBON_CSS = `
 .rb-et{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rb-r2{font:400 var(--fs-xs)/1.2 var(--font);color:var(--muted);white-space:nowrap}
 .rb-join{flex:none;margin-left:auto;height:20px;padding:0 9px;border-radius:var(--r-pill);background:var(--k);color:var(--panel);font:var(--w-strong) var(--fs-xs)/20px var(--font)}
+.rb-ev{overflow:hidden}
+.rb-ev.mid{padding:0 7px}
+.rb-ev.tiny{padding:0 3px;align-items:center}
+.rb-r2 .rb-join{display:inline-block;margin:0;height:18px;padding:0 8px;line-height:18px}
+.rb-faces{display:flex;align-items:center;min-width:0}
+.rb-mf{flex:none;box-sizing:border-box;width:22px;height:22px;margin-left:-6px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:color-mix(in srgb,var(--k) 30%,var(--panel));box-shadow:0 0 0 2px var(--panel);color:var(--ink);font:var(--w-strong) 9px/1 var(--font);font-style:normal;letter-spacing:.02em}
+.rb-mf:first-child{margin-left:0}
+.rb-mf img{width:100%;height:100%;object-fit:cover}
+.rb-more{flex:none;margin-left:4px;font:var(--w-strong) var(--fs-xs)/1 var(--font);color:var(--ink2)}
 .rb-tx{flex:none;display:grid;place-items:center;width:18px;height:18px;margin-left:auto;border-radius:50%;background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok-line);color:var(--ok-ink)}
 .rb-mail{overflow:visible}
 .rb-mid{position:absolute;left:0;right:0;height:1px;background:var(--line2)}

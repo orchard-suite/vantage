@@ -15,13 +15,15 @@
  * whose transcript is ready costs no call the next minute.
  */
 import type { Activity, DaySource, DayWindow, JoinsOn, ProductCall, ShowAs, TranscriptState } from '../activity.ts';
-import { all, domainsOf, mailIn, mailOut, managerOf, nameOf, pairReplies, utc, wellKnown, type Address } from './microsoft-mail.ts';
+import { addressOf, all, domainsOf, mailIn, mailOut, managerOf, nameOf, outsideOf, pairReplies, sendersOf, utc, wellKnown, type Address } from './microsoft-mail.ts';
 
 export const GRAPH = 'graph.microsoft.com';
 /** How long after a meeting ends Teams may still post its transcript; past it, a meeting with none was not recorded. */
 export const POSTS_WITHIN_MS = 2 * 3_600_000;
 /** How early before its start a meeting's transcript may begin, when people join and record early. */
 const EARLY_MS = 30 * 60_000;
+/** How many of a meeting's people its box can show a face for. */
+const FACES = 3;
 /** The most chats a read looks into for calls. */
 const CHATS = 10;
 const KEPT = 512;
@@ -35,7 +37,7 @@ interface Event {
   readonly isCancelled?: boolean;
   readonly showAs?: string;
   readonly responseStatus?: { readonly response?: string };
-  readonly attendees?: readonly Address[];
+  readonly attendees?: readonly (Address & { readonly type?: string })[];
   readonly organizer?: Address;
   readonly isOnlineMeeting?: boolean;
   readonly onlineMeetingProvider?: string;
@@ -160,10 +162,14 @@ export async function transcriptOf(call: ProductCall, joinUrl: string, start: st
 /**
  * The person's calendar in the window: each meeting they did not decline or leave free, with where its transcript is, and
  * each entry with no join link and no one else in it, whatever it shows. An entry for the whole day spans the window.
+ * A meeting names the people in it other than the person, its organizer first and no room, and, with the
+ * organization's domains, the directory id of each of the first it shows a face for.
  */
-export async function calendar(call: ProductCall, w: DayWindow, now: number, person?: string): Promise<Activity[]> {
+export async function calendar(call: ProductCall, w: DayWindow, now: number, person?: string, domains: ReadonlySet<string> = new Set()): Promise<Activity[]> {
   const me = person?.toLowerCase();
   const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink', $orderby: 'start/dateTime', $top: '100' })).filter(held);
+  // The addresses of the people each meeting shows a face for, by its id.
+  const shown = new Map<string, string[]>();
   const out = await Promise.all(
     got.map(async (e): Promise<Activity | undefined> => {
       const allDay = !!e.isAllDay;
@@ -171,17 +177,26 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, per
       const end = allDay ? iso(w.end) : utc(e.end!.dateTime);
       const show = e.showAs ? SHOW[e.showAs] : undefined;
       const join = joinOf(e);
-      const others = (e.attendees ?? []).filter((a) => a.emailAddress?.address?.toLowerCase() !== me);
+      const others = (e.attendees ?? []).filter((a) => a.type !== 'resource' && addressOf(a) !== me);
       const base = { id: `meeting:${e.id}`, at, end, title: e.subject || '(no title)', ...(show ? { show } : {}), ...(e.webLink ? { href: e.webLink } : {}) };
       if (allDay || show === 'oof' || (!join && !others.length)) return { ...base, kind: 'entry', who: e.organizer && e.organizer.emailAddress?.address?.toLowerCase() !== me ? [nameOf(e.organizer)] : [], ...(allDay ? { allDay } : {}) };
       if (show === 'free') return undefined;
-      const people = [nameOf(e.organizer), ...others.map(nameOf)].filter((n, i, a) => a.indexOf(n) === i);
+      const people = [...(e.organizer && addressOf(e.organizer) !== me ? [e.organizer] : []), ...others].filter((a, i, all) => all.findIndex((b) => (addressOf(b) || nameOf(b)) === (addressOf(a) || nameOf(a))) === i);
       // A Teams meeting that has started may have a transcript; another app's never reaches Graph.
       const t = join?.joins === 'teams' && Date.parse(at) <= now ? await transcriptOf(call, join.join, at, end, now).catch(() => undefined) : undefined;
-      return { ...base, kind: 'meeting', who: people.slice(0, 4), people: people.length, ...(join ?? {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
+      shown.set(base.id, people.slice(0, FACES).map(addressOf));
+      return { ...base, kind: 'meeting', who: people.slice(0, 4).map(nameOf), people: people.length + 1, ...(join ?? {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
     }),
   );
-  return out.filter((a) => a !== undefined);
+  const meetings = out.filter((a) => a !== undefined);
+  // Only an organization whose domains were read asks the directory, and only about its own people; one it cannot read leaves initials.
+  const inside = (a: string): boolean => !!a && domains.size > 0 && !outsideOf(a, domains);
+  const asked = [...shown.values()].flat().filter(inside);
+  const found = asked.length ? await sendersOf(call, asked) : undefined;
+  return meetings.map((a) => {
+    const ids = (shown.get(a.id) ?? []).map((addr) => found?.get(addr)).map((s) => (s?.person ? s.id : null));
+    return ids.some((id) => id) ? { ...a, faces: ids } : a;
+  });
 }
 
 /** The Teams calls the person's chats hold in the window: each one a call-ended event, with its length and who was on it. Calls held in a meeting's chat are its meeting. */
@@ -218,7 +233,7 @@ export const microsoftSource: DaySource = {
     // What marks a mail is read beside the day; one that cannot be read leaves its mark off, never the mail.
     const [folders, domains, manager] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call)]);
     // Each part stands alone: one the person's tools cannot reach leaves the rest of the day.
-    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, tools.person), calls(call, w, tools.person)]);
+    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, tools.person, domains), calls(call, w, tools.person)]);
     const names = ['mail in', 'mail sent', 'calendar', 'calls'];
     parts.forEach((r, i) => r.status === 'rejected' && ctx.log.warn('day.part.failed', { source: 'microsoft', part: names[i], userId: p.userId, error: (r.reason as Error).message }));
     const failed = parts.every((r) => r.status === 'rejected');

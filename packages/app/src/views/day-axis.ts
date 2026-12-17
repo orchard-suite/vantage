@@ -2,7 +2,8 @@
  * Your day's axis and where each mark sits on it. The axis is elastic: the
  * hours of the working day each take the room they earn, so an hour that
  * held something or holds now is wide, an hour still to come is a little
- * narrower, and a past hour with nothing in it folds to a sliver. The hours
+ * narrower unless a meeting holds it, so the meeting keeps the room it is
+ * drawn in, and a past hour with nothing in it folds to a sliver. The hours
  * before and after work fold into one cap each until the person opens
  * them. The working day is the person's working hours, widened to the
  * hour of anything they did outside them, and to now.
@@ -71,7 +72,7 @@ export function axisOf(i: AxisInput): Axis {
   const { from, to } = workOf(i.own, i.now);
   const nowH = i.now === undefined ? undefined : hourDown(i.now);
   const busy = (h: number): boolean => i.points.some((m) => m >= h && m < h + 60) || i.spans.some(([a, b]) => a < h + 60 && b > h);
-  const hour = (h: number): SegKind => (nowH === undefined ? (busy(h) ? 'full' : 'fold') : h > nowH ? 'future' : h === nowH || busy(h) ? 'full' : 'fold');
+  const hour = (h: number): SegKind => (nowH === undefined ? (busy(h) ? 'full' : 'fold') : h > nowH ? (busy(h) ? 'full' : 'future') : h === nowH || busy(h) ? 'full' : 'fold');
   const out: Omit<Seg, 'x' | 'w'>[] = [];
   const hours = (a: number, b: number): void => {
     for (let h = a; h < b; h += 60) out.push({ from: h, to: h + 60, kind: hour(h) });
