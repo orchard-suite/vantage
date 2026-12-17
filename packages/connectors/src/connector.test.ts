@@ -10,7 +10,7 @@ test('the runner stamps the source, folds slices, sends an empty full batch for 
   // holds the built-in connectors by id and refuses a duplicate
   {
     const r = defaultRegistry();
-    expect(r.list().map((c) => c.id).sort()).toEqual(['azure-resource-graph', 'cloudflare', 'git', 'github', 'http', 'jira', 'jira-mirror', 'kubectl', 'netsuite', 'orrery', 'youtrack']);
+    expect(r.list().map((c) => c.id).sort()).toEqual(['azure-resource-graph', 'cloudflare', 'confluence-mirror', 'git', 'github', 'http', 'jira', 'jira-mirror', 'kubectl', 'netsuite', 'orrery', 'youtrack']);
     expect(r.get('orrery')?.id).toBe('orrery');
     expect(r.get('nope')).toBeUndefined();
     expect(() => r.register(builtinConnectors()[0]!)).toThrow('registered twice');

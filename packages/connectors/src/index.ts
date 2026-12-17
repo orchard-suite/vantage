@@ -21,3 +21,4 @@ export * from './connectors/index.ts';
 export * from './trackers/index.ts';
 export * from './process.ts';
 export * from './secret-mask.ts';
+export * from './wiki/page.ts';

@@ -145,7 +145,7 @@ export class FolderModel {
   }
 
   private inside(id: string): Set<string> {
-    const rows = this.live().map((f) => ({ id: f.id, name: f.name, parent_id: f.parent, slug: null }));
+    const rows = this.live().map((f) => ({ id: f.id, name: f.name, parent_id: f.parent, slug: null, place: null }));
     return folderTree(rows, id);
   }
 

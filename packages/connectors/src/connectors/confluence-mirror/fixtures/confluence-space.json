@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "id": "4242",
+      "key": "PAY",
+      "name": "Payments",
+      "type": "global",
+      "status": "current",
+      "authorId": "acct-ada",
+      "createdAt": "2026-01-02T10:00:00.000Z",
+      "homepageId": "1001",
+      "_links": {
+        "webui": "/spaces/PAY"
+      }
+    }
+  ],
+  "_links": {
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

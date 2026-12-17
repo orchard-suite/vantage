@@ -65,7 +65,7 @@ export interface SetupResult {
 
 export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow, 'id' | 'org_id'>, setup: TrackerSetup): Promise<SetupResult | undefined> {
   const m = await liveMirrorBySource(ctx.db, source.id);
-  if (!m) return undefined;
+  if (!m?.kind_id || m.tracker !== 'jira') return undefined;
   const home = await kindById(ctx.db, m.kind_id);
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);

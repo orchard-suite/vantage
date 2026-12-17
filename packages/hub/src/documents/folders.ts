@@ -13,6 +13,8 @@ export interface FolderRow {
   readonly name: string;
   readonly parent_id: string | null;
   readonly slug: string | null;
+  /** Its place among its siblings (VAN-3046); null sorts after, by name. */
+  readonly place: number | null;
 }
 
 export interface FolderActor {
@@ -26,7 +28,7 @@ export const FOLDER_SEP = ' / ';
 
 /** Every folder of a workspace. */
 export async function foldersOf(db: Db, workspaceId: string): Promise<FolderRow[]> {
-  return db.query<FolderRow>('select id, name, parent_id, slug from folders where workspace_id = $1 order by lower(name)', [workspaceId]);
+  return db.query<FolderRow>('select id, name, parent_id, slug, place from folders where workspace_id = $1 order by place nulls last, lower(name)', [workspaceId]);
 }
 
 /** Each folder's names from the top down to it, by id. */

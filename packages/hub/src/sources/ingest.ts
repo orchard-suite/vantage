@@ -23,6 +23,7 @@ import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
+import { mirrorWiki } from './wiki-mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { keepTime } from '../time/system.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
@@ -61,6 +62,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const mirrored = await mirrorTickets(ctx, source, input.batch.tickets, input.batch.observed);
     warnings.push(...mirrored.warnings, ...Object.entries(mirrored.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
     log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked, missed: mirrored.missed.length });
+  }
+  if (input.batch.wiki) {
+    // A Confluence mirror's tree and pages are written into its workspace (VAN-3202); a page that failed is this run's warning.
+    const wiki = await mirrorWiki(ctx, source, input.batch.wiki, input.batch.observed);
+    warnings.push(...wiki.warnings);
+    log.info('ingest.wiki', { folders: wiki.folders, made: wiki.made, written: wiki.written, items: wiki.items, restricted: wiki.restricted });
   }
   if (input.batch.changes?.length) {
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);

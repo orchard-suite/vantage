@@ -1,0 +1,19 @@
+{
+  "id": "1006",
+  "type": "folder",
+  "status": "current",
+  "title": "Release approvals",
+  "parentId": "1001",
+  "parentType": "page",
+  "position": 20,
+  "authorId": "acct-ada",
+  "ownerId": "acct-ada",
+  "createdAt": "2026-03-01T09:00:00.000Z",
+  "version": {
+    "number": 1
+  },
+  "_links": {
+    "webui": "/spaces/PAY/folder/1006",
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

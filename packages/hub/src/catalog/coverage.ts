@@ -113,6 +113,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   mappings: part('mirror'),
   mirror_heard: part('mirror'),
   workspace_mirror_links: part('mirror'),
+  workspace_mirror_pages: part('mirror'),
   agent_acts: part('run'),
   run_reads: part('run'),
   run_read_spans: part('run'),

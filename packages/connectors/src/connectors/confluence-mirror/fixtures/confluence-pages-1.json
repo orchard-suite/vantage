@@ -1,0 +1,96 @@
+{
+  "results": [
+    {
+      "id": "1001",
+      "status": "current",
+      "title": "Payments",
+      "spaceId": "4242",
+      "parentId": null,
+      "parentType": null,
+      "position": null,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-04T09:00:00.000Z",
+        "message": "",
+        "number": 3,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1001/Payments"
+      }
+    },
+    {
+      "id": "1002",
+      "status": "current",
+      "title": "Runbooks",
+      "spaceId": "4242",
+      "parentId": "1001",
+      "parentType": "page",
+      "position": 10,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-03T09:00:00.000Z",
+        "message": "",
+        "number": 2,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1002/Runbooks"
+      }
+    },
+    {
+      "id": "1004",
+      "status": "current",
+      "title": "Rotate keys",
+      "spaceId": "4242",
+      "parentId": "1002",
+      "parentType": "page",
+      "position": 1,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-02T09:00:00.000Z",
+        "message": "",
+        "number": 1,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1004/Rotate+keys"
+      }
+    },
+    {
+      "id": "1003",
+      "status": "current",
+      "title": "Refund a charge",
+      "spaceId": "4242",
+      "parentId": "1002",
+      "parentType": "page",
+      "position": 2,
+      "authorId": "acct-ada",
+      "ownerId": "acct-ada",
+      "createdAt": "2026-03-01T09:00:00.000Z",
+      "version": {
+        "createdAt": "2026-03-05T09:00:00.000Z",
+        "message": "",
+        "number": 4,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1003/Refund+a+charge"
+      }
+    }
+  ],
+  "_links": {
+    "next": "/wiki/api/v2/spaces/4242/pages?status=current&limit=250&cursor=c2",
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

@@ -3556,6 +3556,32 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before and reporting each change no event named, on the run's warnings
   and in the log as `mirror.events.missed`. A mirror whose tracker sends no
   events reads on its interval as before (Orchard decision 1008, point 6).
+- **Confluence mirrors.** A workspace may mirror a Confluence space
+  instead (VAN-3202): a `confluence-mirror` connector reads it through
+  Confluence Cloud's REST v2 with an email and an API token, and the
+  workspace is a mirror like any other: locked, cut over in one switch,
+  copied once, and set under a sister. Every run reads the whole page
+  list, so moves, renames, and deletes show, and the text of only the
+  pages whose version moved, at most 400 a run, the rest on the runs
+  after. Each page is a document with one page, named by its title; a
+  Confluence folder, and a page with pages under it, is a folder holding
+  that page's document first and its children after, in Confluence's
+  order, which documents and folders keep as their place among their
+  siblings (VAN-3046). Every page gets its document when the tree names
+  it; a link to a page of the space points at its document, and a link to
+  a page the mirror keeps no document for points at Confluence. Pictures
+  and files up to a document's limits are kept with it; a larger file
+  stays a link. A mapping's rules match template pages by title pattern
+  or by the page they sit under and make each an item of the mirror's
+  one type, placed by an import mapping from the page's headings and its
+  tables of names and values, related to every item of the organization
+  whose key it names. A page Confluence restricts, by itself or above,
+  never comes across, nor does one whose restriction cannot be read;
+  restrictions are read again for changed pages on every run and for
+  every page each day, and a page restricted later has its text taken
+  out. Text passes the secret guard before it is stored, and the
+  mirror's answer counts the restricted pages and lists the pages that
+  held a secret. Comments and page history are not carried.
 - **Events.** Every change to an item is one appended event; a
   current-state table is written in the same transaction and can be
   rebuilt from the events. History, the change feed, and the audit trail

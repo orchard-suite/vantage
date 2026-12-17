@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "id": "att2001",
+      "status": "current",
+      "title": "refund screen.png",
+      "createdAt": "2026-03-02T09:00:00.000Z",
+      "pageId": "1003",
+      "mediaType": "image/png",
+      "mediaTypeDescription": "PNG Image",
+      "comment": "",
+      "fileId": "file-aaa",
+      "fileSize": 8,
+      "webuiLink": "/spaces/PAY/pages/1003/Refund+a+charge?preview=%2F1003%2Fatt2001%2Frefund+screen.png",
+      "downloadLink": "/download/attachments/1003/refund%20screen.png?version=1&modificationDate=1772442000000&api=v2",
+      "version": {
+        "createdAt": "2026-03-02T09:00:00.000Z",
+        "message": "",
+        "number": 1,
+        "minorEdit": false,
+        "authorId": "acct-ada"
+      },
+      "_links": {
+        "webui": "/spaces/PAY/pages/1003",
+        "download": "/download/attachments/1003/refund%20screen.png?version=1&api=v2"
+      }
+    },
+    {
+      "id": "att2002",
+      "status": "current",
+      "title": "refund-policy.pdf",
+      "createdAt": "2026-03-02T09:00:00.000Z",
+      "pageId": "1003",
+      "mediaType": "application/pdf",
+      "fileId": "file-bbb",
+      "fileSize": 12,
+      "downloadLink": "/download/attachments/1003/refund-policy.pdf?version=2&api=v2",
+      "version": {
+        "number": 2
+      },
+      "_links": {}
+    }
+  ],
+  "_links": {
+    "base": "https://example.atlassian.net/wiki"
+  }
+}

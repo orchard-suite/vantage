@@ -26,6 +26,7 @@ import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
 import { auditRow } from './audit.ts';
+import { trackerName } from './tracking/mirrored.ts';
 import { randomId } from './crypto.ts';
 import { can, overrides } from './roles.ts';
 
@@ -98,7 +99,7 @@ export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Spaces room`;
   if (lock === 'mirror') {
     const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
-    return `${ws.slug} is a live mirror of ${m ? `${m.tracker === 'jira' ? 'Jira' : m.tracker} project ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
+    return `${ws.slug} is a live mirror of ${m ? `${trackerName(m.tracker)} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
   }
   return `${ws.slug} is read-only: its owner or a Platform admin turns that off in its settings`;
 }
