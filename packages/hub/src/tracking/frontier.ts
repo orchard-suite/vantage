@@ -14,7 +14,7 @@ import { itemLink } from '../text/links.ts';
 import type { Found } from './access.ts';
 import { UNCLAIMED, WAITS } from './facts.ts';
 import { find, type Row } from './read.ts';
-import { OPEN_WAIT, STALE, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 
 /** The most rows each list of a frontier shows; a longer one says how many it leaves out. */
 export const FRONTIER_MAX = 50;
@@ -25,8 +25,8 @@ const UNSHAPED = `(i.class = 'not-started'
   and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mv where mv ->> 'to' = i.state and coalesce((mv ->> 'approval')::boolean, false)))`;
 
 /** What the item (aliased `i`) waits on and is not closed yet: an item's key, a record's citation, or a ticket or a run. */
-const OPEN_WAITS = `(select coalesce(array_agg(${WAIT_NAME} order by ${WAIT_NAME}), '{}') from item_links l
-  where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT})`;
+const OPEN_WAITS = `(select coalesce(array_agg(${WAIT_NAME} order by ${WAIT_NAME}), '{}') from ${WAIT_LINKS} l
+  where l.item_id = i.id and ${OPEN_WAIT})`;
 
 /** Every open item under the top, and every open item outside it that the top or one of them waits on. */
 const CANDIDATES = `with recursive t(id) as (select $1::text union select c.id from items c join t on c.parent_id = t.id),

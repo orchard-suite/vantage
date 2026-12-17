@@ -83,6 +83,8 @@ export interface DeskRow {
   readonly more?: readonly string[];
   /** For a batch of records: each record's key, so the card rules every one as itself. */
   readonly records?: readonly string[];
+  /** For a ruling: the work it holds until it is ruled, by key, which lifts it above every approval (VAN-0025). */
+  readonly holds?: readonly string[];
 }
 
 /** A row before it is weighed. */
@@ -126,6 +128,8 @@ export interface DeskInput {
   readonly questions?: ReadonlyMap<string, Question>;
   /** The connectors and publications that wait for the reader's approval as a Platform admin. */
   readonly gates?: readonly Gate[];
+  /** The work each ruling of the reader's holds, by key (VAN-0025), keyed by a record's citation or `conflict:<n>`. */
+  readonly holds?: ReadonlyMap<string, readonly string[]>;
 }
 
 /** A thing the reader waits on (ORC-4026 point 6): theirs, or asked for by them, and someone else moves it next. */
@@ -334,7 +338,15 @@ export function deskQueue(i: DeskInput): Desk {
   // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
   const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);
   const start = [...freedRows, ...once((i.mine.start?.rows ?? []).map((r) => ({ ...waitingRow(r, w.why[r.key] ?? [], false, false, i.names), lane: 'start' as const }))).sort(byWeight)];
-  const approve = moves.filter((r) => r.lane === 'approve');
+  // A ruling that holds work is asked before any approval: the approvals wait on what it decides (VAN-0025).
+  const holdsOf = (r: DeskRow): readonly string[] => [...new Set((r.form === 'batch' ? (r.records ?? []) : [r.form === 'conflict' ? r.id : r.key]).flatMap((ref) => i.holds?.get(ref) ?? []))];
+  const rulings = decide.flatMap((r): DeskRow[] => {
+    const holds = holdsOf(r);
+    return holds.length ? [{ ...r, lane: 'approve', holds, where: `${r.where}; holds ${holds.length > 3 ? `${holds.slice(0, 3).join(', ')} and ${holds.length - 3} more` : holds.join(', ')}` }] : [];
+  });
+  const lifted = new Set(rulings.map((r) => r.id));
+  decide.splice(0, decide.length, ...decide.filter((r) => !lifted.has(r.id)));
+  const approve = [...rulings, ...moves.filter((r) => r.lane === 'approve')];
   decide.push(...moves.filter((r) => r.lane === 'decide'));
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), start, check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);

@@ -165,7 +165,7 @@ async function made(tx: Db, p: Principal, kind: NonNullable<Plan['kind']>, title
   const { series, number: n, key } = await mint(tx, kind.row);
   const id = randomId();
   const start = startState(def);
-  const bodyId = body?.trim() ? await saveBody(tx, id, body) : null;
+  const bodyId = body?.trim() ? await saveBody(tx, p.orgId, id, body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, kind.members);
   const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
   return { key, events: [created, ...then(id)].map((data) => ({ id, data, named, ...(proposal ? { proposal } : {}) })) };
@@ -222,13 +222,13 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
       if (c.tick) throw new HttpError(409, `${s.key}'s criterion ${c.n} is met already, so there is no part to make of it`);
       const t = titleOf(c.text);
       const part = await made(tx, p, plan.kind!, t.title, t.body, {}, () => [{ type: 'linked', rel: 'part-of', target: s.id }], proposal);
-      const bodyId = await saveBody(tx, s.id, withoutCriterion(body, c.n));
+      const bodyId = await saveBody(tx, p.orgId, s.id, withoutCriterion(body, c.n));
       return { events: [on(s.id, { type: 'changed', bodyId }), ...part.events], line: `${s.key}'s criterion ${c.n} is now ${part.key}, a part of it`, made: [part.key] };
     }
     case 'demote': {
       const up = plan.also[0]!;
       const parent = (await stateById(tx, up.f.item.id, true))!;
-      const bodyId = await saveBody(tx, parent.id, withCriterion(await bodyText(tx, parent), s.title));
+      const bodyId = await saveBody(tx, p.orgId, parent.id, withCriterion(await bodyText(tx, parent), s.title));
       return { events: [...park(words(`became a criterion of ${parent.key}`)), on(parent.id, { type: 'changed', bodyId }, up.f.kind.definition, up.members)], line: `${s.key} is now a criterion of ${parent.key}: ${s.title}`, made: [] };
     }
     case 'split': {

@@ -4,7 +4,8 @@
  * so the queue offers it again. To say it no longer holds, move it back to
  * be shaped with a note. Anyone who writes the item's workspace gives the
  * verdict, a person or an agent: it approves nothing, and an item never
- * approved has nothing to hold.
+ * approved has nothing to hold. Named a waiting decision that holds the
+ * item, the verdict says it stands however that decision is ruled.
  */
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -17,6 +18,7 @@ import type { Judged, Pinned, PinnedStandard } from './footing.ts';
 import { movedUnder, type Moved } from './footing-read.ts';
 import { NOTE_MAX } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { holderOf, holds as heldNow, stand } from './held.ts';
 
 export interface HoldsInput {
   readonly note?: string | undefined;
@@ -59,6 +61,9 @@ export async function holds(ctx: AppContext, p: Principal, ref: string, input: H
   requireAuthor(f);
   const note = input.note?.trim();
   if (note && note.length > NOTE_MAX) throw badRequest(tooLong('note', note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
+  // A waiting decision that holds the item, named as the change: the item stands however it is ruled (VAN-0025).
+  const holder = input.change ? await holderOf(ctx, p, input.change) : undefined;
+  if (holder && (await heldNow(ctx.db, f.item.id, holder.target))) return stand(ctx, p, f, holder, note, key);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {

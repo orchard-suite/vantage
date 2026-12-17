@@ -136,8 +136,18 @@ async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {
   return out.filter((r, i) => out.findIndex((x) => x.key === r.key) === i).slice(0, CHECK_PAGE);
 }
 
+import { holding } from '../tracking/held.ts';
+
 /** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
 export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
+
+/** The work each ruling that waits on the reader holds (VAN-0025), by the row's ref: a record's citation, or `conflict:<n>`. */
+async function holdingRulings(ctx: AppContext, p: Principal, m: Mine): Promise<Map<string, string[]>> {
+  const records = m.waiting.records.rows.map((r) => [`record:${r.id}`, r.ref] as const);
+  const clashes = m.waiting.conflicts.rows.map((c) => [`conflict:${c.number}`, `conflict:${c.number}`] as const);
+  const held = await holding(ctx.dbRead, p.orgId, [...records, ...clashes].map(([t]) => t));
+  return new Map([...records, ...clashes].flatMap(([t, ref]) => (held.has(t) ? [[ref, held.get(t)!] as const] : [])));
+}
 
 /** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
 export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
@@ -152,8 +162,8 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...unproven.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions, stepped, carried] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, [...m.waiting.rows, ...m.stopped.rows], m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows)]);
-  return { parts: { proposals, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
+  const [weights, questions, stepped, carried, held] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, [...m.waiting.rows, ...m.stopped.rows], m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m)]);
+  return { parts: { proposals, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates, holds: held }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

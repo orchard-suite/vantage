@@ -14,8 +14,8 @@
  */
 import type { ScheduleTime } from '@vantage/layout';
 
-/** What an item waits on and is not closed: another item, a record to rule, or a ticket or run outside the hub. */
-export type PathWait = { readonly kind: 'item'; readonly id: string } | { readonly kind: 'record'; readonly name: string } | { readonly kind: 'outside'; readonly name: string };
+/** What an item waits on and is not closed: another item, a record or clash to rule (held: it holds work on its ground, VAN-0025), or a ticket or run outside the hub. */
+export type PathWait = { readonly kind: 'item'; readonly id: string } | { readonly kind: 'record'; readonly name: string; readonly held?: true } | { readonly kind: 'outside'; readonly name: string };
 
 /** An item as the path reads it. */
 export interface PathItem {
@@ -89,7 +89,7 @@ export interface PathLane {
 export type PersonStep =
   | { readonly kind: 'handout'; readonly line: PathLine }
   | { readonly kind: 'question'; readonly id: string }
-  | { readonly kind: 'record'; readonly name: string; readonly for: string }
+  | { readonly kind: 'record'; readonly name: string; readonly for: string; readonly held?: true }
   | { readonly kind: 'held'; readonly id: string; readonly by: string }
   | { readonly kind: 'day'; readonly id: string; readonly day: string }
   | { readonly kind: 'gate'; readonly id: string };
@@ -197,7 +197,7 @@ export function pathOf(input: PathInput): Path {
     if (it.gate) say({ kind: 'gate', id }, `g:${id}`);
     for (const w of it.waits) {
       if (w.kind === 'item') continue;
-      if (w.kind === 'record') say({ kind: 'record', name: w.name, for: id }, `r:${w.name}:${id}`);
+      if (w.kind === 'record') say({ kind: 'record', name: w.name, for: id, ...(w.held ? { held: true as const } : {}) }, `r:${w.name}:${id}`);
       else outside.push({ name: w.name, for: id });
     }
   };

@@ -14,14 +14,14 @@ import { itemLink } from '../text/links.ts';
 import { findItem } from './access.ts';
 import { membersOf, openMoves } from './gate.ts';
 import { MOVED_MAX } from './footing-read.ts';
-import { PINNED, STALE } from './sql-rules.ts';
+import { ITEM_GROUND, PINNED, STALE } from './sql-rules.ts';
 import { holds } from './recheck.ts';
 import { move, note } from './write.ts';
 import type { Marks } from './footing.ts';
 
-/** What a write moves: a record whose substance changes or that is accepted, or an item whose body changes. */
+/** What a write moves: a record whose substance changes or that is accepted, or an item whose body changes. `planned` reaches work not approved yet that rests on the record. */
 export type Ground =
-  | { readonly kind: 'record'; readonly id: string; readonly ref: string; readonly changes: boolean; readonly accepts: boolean }
+  | { readonly kind: 'record'; readonly id: string; readonly ref: string; readonly changes: boolean; readonly accepts: boolean; readonly planned?: boolean }
   | { readonly kind: 'item'; readonly id: string; readonly key: string };
 
 /** An approved item a write would make stale. */
@@ -31,6 +31,8 @@ export interface Shaken {
   readonly title: string;
   readonly url: string;
   readonly ws: string;
+  /** Approved, so a verdict that it holds moves its pin; planned work has no pin to move. */
+  readonly pinned?: boolean;
 }
 
 const RESTS_ON_RECORD = "(i.footing -> 'records') @> (select jsonb_build_array(jsonb_build_object('id', d.id, 'v', d.substance)) from decisions d where d.id = $2)";
@@ -45,18 +47,22 @@ function condition(g: Ground): string | undefined {
   return any.length ? `(${any.join(' or ')})` : undefined;
 }
 
-/** The approved, open items that are not stale now and that the write would make stale. */
+/** Work not approved yet, or never pinned, that rests on the record a write changes (VAN-0025): planned work is shaken too, not only approved work. */
+const PLANNED_ON_RECORD = `(not ${PINNED} and i.class not in ('done', 'parked') and exists (select 1 from ${ITEM_GROUND} g where g.item_id = i.id and g.record_id = $2))`;
+
+/** The open items that are not stale now and that the write would make stale: approved work by what it was approved against, planned work by what it rests on. */
 export async function shakenBy(ctx: Pick<AppContext, 'db' | 'config'>, orgId: string, grounds: readonly Ground[]): Promise<Shaken[]> {
   const out = new Map<string, Shaken>();
   for (const g of grounds) {
     const cond = condition(g);
     if (!cond) continue;
-    const rows = await ctx.db.query<{ id: string; key: string; title: string; ws: string; ws_id: string }>(
-      `select i.id, i.key, i.title, w.slug as ws, w.id as ws_id from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-       where i.org_id = $1 and ${PINNED} and not ${STALE} and ${cond} order by i.number, i.key`,
+    const planned = g.kind === 'record' && g.changes && g.planned ? ` or ${PLANNED_ON_RECORD}` : '';
+    const rows = await ctx.db.query<{ id: string; key: string; title: string; ws: string; ws_id: string; pinned: boolean }>(
+      `select i.id, i.key, i.title, w.slug as ws, w.id as ws_id, ${PINNED} as pinned from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+       where i.org_id = $1 and ((${PINNED} and not ${STALE} and ${cond})${planned}) order by i.number, i.key`,
       [orgId, g.id],
     );
-    for (const r of rows) out.set(r.id, { id: r.id, key: r.key, title: r.title, url: itemLink(ctx, r.ws, r.key), ws: r.ws_id });
+    for (const r of rows) out.set(r.id, { id: r.id, key: r.key, title: r.title, url: itemLink(ctx, r.ws, r.key), ws: r.ws_id, pinned: r.pinned });
   }
   return [...out.values()];
 }
@@ -79,7 +85,8 @@ export interface Writable extends Shaken {
   readonly back: string | undefined;
 }
 
-async function writable(ctx: AppContext, p: Principal, shaken: readonly Shaken[]): Promise<Writable[]> {
+/** The items of these the writer may change, each with the state a reshape sends it back to. */
+export async function writableOf(ctx: AppContext, p: Principal, shaken: readonly Shaken[]): Promise<Writable[]> {
   const authored = new Set((await accessibleWorkspaces(ctx.db, p)).filter((w) => w.role === 'author').map((w) => w.id));
   const out: Writable[] = [];
   for (const s of shaken.filter((x) => authored.has(x.ws))) {
@@ -99,7 +106,7 @@ async function writable(ctx: AppContext, p: Principal, shaken: readonly Shaken[]
  * write lands.
  */
 export async function requireMarks(ctx: AppContext, p: Principal, what: string, grounds: readonly Ground[], marks: Marks | undefined): Promise<Writable[]> {
-  const shaken = await writable(ctx, p, await shakenBy(ctx, p.orgId, grounds));
+  const shaken = await writableOf(ctx, p, await shakenBy(ctx, p.orgId, grounds));
   const given = marks ?? {};
   const keys = new Set(shaken.map((s) => s.key));
   const stray = Object.keys(given).filter((k) => !keys.has(k));
@@ -110,7 +117,7 @@ export async function requireMarks(ctx: AppContext, p: Principal, what: string, 
     const more = unmarked.length > MOVED_MAX ? `; ${unmarked.length - MOVED_MAX} more` : '';
     const reads = grounds.map((g) => `rests-on: ${g.kind === 'record' ? g.ref : g.key}`).join(' or ');
     throw badRequest(
-      `${what} moves what ${unmarked.length === 1 ? '1 approved item rests' : `${unmarked.length} approved items rest`} on: ${named.join('; ')}${more}. Read each, then mark it in the header: touches: { ${unmarked[0]!.key}: holds } when it still holds as approved, or reshape to send it back to be shaped. vantage_outline {"address": "?${reads} state: open"} lists every one.`,
+      `${what} moves what ${unmarked.length === 1 ? '1 open item rests' : `${unmarked.length} open items rest`} on, approved or planned: ${named.join('; ')}${more}. Read each, then mark it in the header: touches: { ${unmarked[0]!.key}: holds } when it still holds as it stands, or reshape to send it back to be shaped. vantage_outline {"address": "?${reads} state: open"} lists every one.`,
       { items: unmarked.map((s) => s.key) },
     );
   }
@@ -123,7 +130,7 @@ export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly
   for (const s of shaken) {
     const mark = marks?.[s.key];
     try {
-      if (mark === 'holds') await holds(ctx, p, s.key, { note: `${change}; it still holds`, only }, undefined);
+      if (mark === 'holds' && s.pinned) await holds(ctx, p, s.key, { note: `${change}; it still holds`, only }, undefined);
       else if (mark === 'reshape' && s.back) await move(ctx, p, s.key, { to: s.back, note: `${change}; sent back to be shaped` }, undefined);
       else if (mark === 'reshape') await note(ctx, p, s.key, `${change}; its writer says it no longer holds as approved. Its owner sends it back to be shaped.`, undefined);
     } catch (err) {

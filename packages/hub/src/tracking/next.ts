@@ -23,7 +23,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, WAITS } from './facts.ts';
-import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import type { StreamTop } from './streams.ts';
 
@@ -87,7 +87,7 @@ const TREE = `with recursive t(id) as (
   select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
     i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, exists (select 1 from items c where c.parent_id = i.id) as parts, i.holders,
     case when i.claim_until > now() then i.claim_agent end as claim_agent, ${WAITS} as blocked, ${ASKED} as asked,
-    (select coalesce(array_agg(${WAIT_NAME} order by ${WAIT_NAME}), '{}') from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits
+    (select coalesce(array_agg(${WAIT_NAME} order by ${WAIT_NAME}), '{}') from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
   from items i where i.id in (select id from t)`;
 
 /** Place: rank byte by byte, an item with none after the ranked; then newest first, then key, as every list shows them (rank.ts). */

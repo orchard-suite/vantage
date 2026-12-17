@@ -28,6 +28,7 @@ import { sha256 } from '../crypto.ts';
 import { exceptionOf, inForce } from './exceptions.ts';
 import { standardSetting } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
+import { heldBy, heldLine } from '../tracking/held.ts';
 import { CHALLENGE_TEMPLATE, fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
 import { settleAlone, SETTLED_ALONE, writeRecordConflict } from '../conflicts/settle.ts';
 import { overrides } from '../roles.ts';
@@ -85,7 +86,9 @@ export async function flagConflict(ctx: AppContext, p: Principal, text: string, 
   if (header['records'] !== undefined) {
     const filed = await fileRecordConflict(ctx, p, text, surface);
     // A clash its agent is sure of settles at once, with no person (VAN-3190).
-    return (await settleAlone(ctx, p.orgId, filed.number)) ? { number: filed.number, message: filed.message.replace(/; it waits on the records' rulers$/, '') + SETTLED_ALONE } : filed;
+    if (await settleAlone(ctx, p.orgId, filed.number)) return { number: filed.number, message: filed.message.replace(/; it waits on the records' rulers$/, '') + SETTLED_ALONE };
+    // One that waits holds the work on the record it would change, until it is settled (VAN-0025).
+    return { number: filed.number, message: filed.message + heldLine(`conflicts/${filed.number}`, await heldBy(ctx, ctx.db, p.orgId, `conflict:${filed.number}`)) };
   }
   const lines = header['lines'];
   if (!Array.isArray(lines) || lines.length !== 2) throw badRequest('lines: names the two records whose lines cannot both hold: lines: [PAY-3001, FIN-1002]');

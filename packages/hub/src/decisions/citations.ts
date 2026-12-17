@@ -1,6 +1,6 @@
 /**
  * The citation index: where each record is cited from, in the one link
- * index (`links`, VAN-3045). A document's head
+ * index (`links`, VAN-3045): documents, records, and items' bodies. A document's head
  * version is read on every save (each box's `decisions:` and each page's
  * citations), and a record on every write (its body and its Related). A
  * row names its target by id, so a record that moves keeps every row; a
@@ -94,7 +94,12 @@ const moved = (rows: readonly Row[]): MovedCitation[] => {
   return [...seen].map(([cited, ref]) => ({ cited, ref }));
 };
 
-async function insertRows(db: Db, orgId: string, source: { documentId: string; versionId: string } | { decisionId: string }, rows: readonly Row[]): Promise<void> {
+type Source = { documentId: string; versionId: string } | { decisionId: string } | { itemId: string; bodyId: string };
+
+const sourceOf = (s: Source): { kind: string; id: string; version: string | null } =>
+  'documentId' in s ? { kind: 'document', id: s.documentId, version: s.versionId } : 'itemId' in s ? { kind: 'item', id: s.itemId, version: s.bodyId } : { kind: 'record', id: s.decisionId, version: null };
+
+async function insertRows(db: Db, orgId: string, source: Source, rows: readonly Row[]): Promise<void> {
   const seen = new Set<string>();
   const unique = rows.filter((r) => {
     const key = `${r.cite.kind}|${r.cite.id}|${r.cite.text}`;
@@ -108,9 +113,9 @@ async function insertRows(db: Db, orgId: string, source: { documentId: string; v
        from unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as t(target_id, target_ref, written_as, place_kind, place_id)`,
     [
       orgId,
-      'documentId' in source ? 'document' : 'record',
-      'documentId' in source ? source.documentId : source.decisionId,
-      'documentId' in source ? source.versionId : null,
+      sourceOf(source).kind,
+      sourceOf(source).id,
+      sourceOf(source).version,
       unique.map((r) => r.target?.id ?? null),
       unique.map((r) => r.ref),
       unique.map((r) => r.cite.text),
@@ -165,6 +170,29 @@ export async function indexRecord(db: Db, orgId: string, decisionId: string): Pr
   await db.query("delete from links where source_id = $1 and rel = 'cites'", [decisionId]);
   await insertRows(db, orgId, { decisionId }, rows);
   await db.query('update decisions set cites_indexed = true where id = $1', [decisionId]);
+}
+
+/** The citation tokens in text that name a registry on the hub; ISO-9001 in a sentence is not one. */
+async function proseCites(db: Db, orgId: string, kind: PlaceKind, id: string, texts: readonly (readonly [string, string])[]): Promise<Cite[]> {
+  const prefixes = new Set((await db.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId])).map((r) => r.prefix));
+  const out: Cite[] = [];
+  for (const [place, text] of texts)
+    for (const m of text.matchAll(CITATION_TOKEN)) {
+      const r = parseDecisionRef(m[1]!);
+      if (r !== undefined && (r.kind !== 'qualified' || prefixes.has(r.prefix))) out.push({ kind, id: place || id, text: m[1]! });
+    }
+  return out;
+}
+
+/**
+ * Indexes an item's body in place of what it held before: the records it
+ * cites are records it rests on, so a decision that would change one finds
+ * the work (VAN-0025).
+ */
+export async function indexItem(db: Db, orgId: string, itemId: string, bodyId: string, text: string): Promise<void> {
+  const rows = (await resolveAll(db, orgId, await proseCites(db, orgId, 'body', 'body', [['body', text]]))).filter((r) => r.target);
+  await db.query("delete from links where source_id = $1 and source_kind = 'item' and rel = 'cites'", [itemId]);
+  await insertRows(db, orgId, { itemId, bodyId }, rows);
 }
 
 /** Points the citations that waited for a record's number at the record, now that it holds it. */

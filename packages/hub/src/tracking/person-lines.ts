@@ -44,7 +44,7 @@ async function retireIn(tx: Db, orgId: string, itemId: string): Promise<number> 
   }
   if (!asked.length) return 0;
   const next = [...asked].reverse().reduce((b, n) => withoutCriterion(b, n), body);
-  await append(tx, { orgId, itemId, before: state, data: { type: 'changed', bodyId: await saveBody(tx, itemId, next) }, actor: HUB, key: undefined, answer: `${s.key}: its person lines are questions now`, named });
+  await append(tx, { orgId, itemId, before: state, data: { type: 'changed', bodyId: await saveBody(tx, orgId, itemId, next) }, actor: HUB, key: undefined, answer: `${s.key}: its person lines are questions now`, named });
   return asked.length;
 }
 

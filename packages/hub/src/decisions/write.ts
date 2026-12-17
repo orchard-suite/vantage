@@ -39,8 +39,9 @@ import { mustRule, type RulingAct } from './authority.ts';
 import { proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
 import { applyMarks, requireMarks } from '../tracking/shaken.ts';
+import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
-import { changeText, recordGrounds } from './shakes.ts';
+import { amendedGrounds, changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
@@ -250,6 +251,9 @@ async function insertNext(tx: Db, registry: RegistryRow, prepared: Prepared): Pr
 export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate, placed: Placer = {}): Promise<Decision> {
   const { row: registry, workspace } = await requireRegistry(ctx, p, prefix, 'author');
   const prepared = await prepare(ctx, p, registry, workspace, input, null);
+  // A record accepted as it is written changes what it amends at once, so the work that rests on those records is marked now (VAN-0025).
+  const pivot = prepared.row.status === 'accepted' ? await amendedGrounds(ctx.db, p.orgId, prepared.row.amends) : [];
+  const shaken = pivot.length || input.touches ? await requireMarks(ctx, p, `the new ${registry.prefix} record`, pivot, input.touches) : [];
   const id = await ctx.db.transaction(async (tx) => {
     // A record written into a registry in an area of a space names what it is, as one moved in does (VAN-2040).
     const entered = await mayPlace(tx, p.orgId, placed, `a new record in ${registry.prefix}`, registry.workspace_id);
@@ -258,6 +262,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
     await auditCrossing(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, entered, workspace);
     return id;
   });
+  if (shaken.length) await applyMarks(ctx, p, shaken, input.touches, pivot, `${prepared.row.title} was decided, and it changes what this rests on`);
   ctx.log.info('decision.created', { registry: registry.prefix, id });
   // A record write can leave or end a stale reference (VAN-3072).
   await queueDetectors(ctx, p.orgId);
@@ -346,6 +351,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   // A write that moves what approved work rests on marks each item it shakes (VAN-3111); a ruling lets that work go stale for its owners.
   const grounds = v.minor || opts.ruled || opts.accepting ? [] : recordGrounds(row, fields, [...(replaces ? [replaces] : []), ...(link && !old && !link.old.superseded_by_id ? [link.old] : [])]);
   const shaken = grounds.length || v.touches ? await requireMarks(ctx, p, refOf(row), grounds, v.touches) : [];
+  // The work a waiting record holds hears its ruling: read before the ruling, while the hold still stands (VAN-0025).
+  const ruling = status !== 'proposed' && (row.status === 'proposed' || (!!opts.accepting && !!row.revision));
+  const held = ruling ? await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`) : [];
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields, !!v.minor);
     if (links) await setLinks(tx, p.orgId, row.id, links);
@@ -369,6 +377,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}`, 'decision.update');
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
+  await settleHeld(ctx, p, held, status === 'accepted', `${refOf(row)} (${fields.title}) was ${status === 'accepted' ? 'accepted' : status}`);
   // Work that waited on a proposed record hears the ruling that took it out of proposed (VAN-3156).
   for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
   await queueDetectors(ctx, p.orgId);

@@ -105,7 +105,7 @@ async function fileAsk(ctx: AppContext, orgId: string, person: string, c: Checkp
     await holdSubject(tx, orgId, 'checkpoint-ask', person, c.id, round);
     if (await askOf(tx, orgId, person, c.id, round)) return undefined;
     const { series, number, key } = await mint(tx, kind);
-    const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { due: dueOf(c, round), checkpoint: c.id, round }, revision: null, bodyId: await saveBody(tx, id, body), owner: { kind: 'user', id: person }, scope: at.scope };
+    const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { due: dueOf(c, round), checkpoint: c.id, round }, revision: null, bodyId: await saveBody(tx, orgId, id, body), owner: { kind: 'user', id: person }, scope: at.scope };
     const after = await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `filed ${key}: ${title}`, named: (x) => namedBy(def, x, members) });
     return { before: undefined, after, data };
   });

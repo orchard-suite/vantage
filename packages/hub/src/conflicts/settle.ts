@@ -31,6 +31,7 @@ import { personOf } from '../standards/steward.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { conflictRulers, fieldHolding, KEPT, pickOf, readRecordText, recordConflictText, RECORD_RULINGS, type RecordRuling } from './records.ts';
 import { checkChallenge, isChallenge } from './challenge.ts';
+import { heldBy, settleHeld } from '../tracking/held.ts';
 
 export const SettleSchema = z.union([
   z.object({ accept: z.literal(true), note: z.string().trim().min(1).max(500).optional() }).strict(),
@@ -73,6 +74,8 @@ async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readon
     refOf(target),
     { [field]: target[field].replace(pick.old!, () => pick.new!), ...(keep ? { related: [...new Set([...related, refOf(keep)])] } : {}), ...said, changes: 'none', message: keep ? `amended to settle conflicts/${c.number}: ${refOf(keep)} stands${byAgent ? `. ${BY_AGENT} settled it, with no person's yes (VAN-3190); its rulers undo it at conflicts/${c.number}` : ''}` : `changed by its rulers, who took the better way of conflicts/${c.number}` },
     'viewer',
+    // A settlement is a ruling: its rulers passed the gate above, and the work the clash held hears it once it closes (VAN-0025).
+    { ruled: true },
   );
   return keep ? `${refOf(target)} amended; ${refOf(keep)} stands` : `${refOf(target)} changed to the better way`;
 }
@@ -86,7 +89,7 @@ async function blend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readon
   for (const r of rows) {
     const now = await placedById(ctx.db, p.orgId, r.id);
     if (!now || now.status === 'superseded') continue;
-    await updateDecision(ctx, p, refOf(now), { status: 'superseded', supersededBy: refOf(by), message: `superseded by ${refOf(by)}, settling conflicts/${c.number}` }, 'viewer');
+    await updateDecision(ctx, p, refOf(now), { status: 'superseded', supersededBy: refOf(by), message: `superseded by ${refOf(by)}, settling conflicts/${c.number}` }, 'viewer', { ruled: true });
   }
   return `${refOf(by)} accepted; ${rows.map(refOf).join(' and ')} superseded by it`;
 }
@@ -115,6 +118,7 @@ export async function settleAlone(ctx: AppContext, orgId: string, n: number): Pr
   const ruler = (await conflictRulers(ctx.db, orgId, records)).ids[0];
   const p = ruler ? await personPrincipal(ctx.db, ruler) : undefined;
   if (!p || records.length !== c.lines.length || !(await mayRuleAll(ctx.db, p, records))) return false;
+  const held = await heldBy(ctx, ctx.db, orgId, `conflict:${n}`);
   try {
     if (c.pick!.way === 'none') await close(ctx, c, 'dismissed', 'none', c.pick!.reason, BY_AGENT);
     else {
@@ -126,6 +130,7 @@ export async function settleAlone(ctx: AppContext, orgId: string, n: number): Pr
     ctx.log.info('conflict.alone.left', { orgId, number: n, why: err.message });
     return false;
   }
+  await settleHeld(ctx, p, held, c.pick!.way !== 'none', `conflicts/${n} was settled`);
   await audit(ctx.db, ctx.log, { orgId, who: BY_AGENT, what: 'record.conflict.settle', surface: 'system', target: `conflicts/${n}`, details: { ruling: 'accept', way: c.pick!.way, confidence: c.pick!.confidence, alone: true } });
   ctx.metrics.decisionRulings.add(1, { outcome: 'conflict-settled-alone' });
   ctx.log.info('conflict.ruled', { orgId, number: n, ruling: 'accept', way: c.pick!.way, alone: true });
@@ -174,6 +179,8 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
   }
   const who = await personOf(ctx.db, p);
   const ruling = parsed.data;
+  const held = c.state === 'open' ? await heldBy(ctx, ctx.db, p.orgId, `conflict:${n}`) : [];
+  let changed = false;
   let message: string;
   if ('undo' in ruling) {
     message = await undo(ctx, p, c, rows);
@@ -188,7 +195,10 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
     const done = c.pick?.way === 'amend' ? await amend(ctx, p, c, rows, ruling.note) : await blend(ctx, p, c, rows);
     await close(ctx, c, 'settled', c.pick!.way, ruling.note ?? null, who);
     message = `settled conflicts/${n}: ${done}`;
+    changed = true;
   }
+  // A decline keeps the clash open, so its hold stands; any other ruling ends it.
+  if (!('decline' in ruling) && !('undo' in ruling)) await settleHeld(ctx, p, held, changed, `conflicts/${n} was ${changed ? 'settled' : 'ruled not a conflict'}`);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict.settle', surface, target: `conflicts/${n}`, details: { ruling: Object.keys(ruling)[0], way: c.pick?.way } });
   ctx.metrics.decisionRulings.add(1, { outcome: `conflict-${'undo' in ruling ? 'undone' : 'decline' in ruling ? 'declined' : 'none' in ruling ? 'none' : 'settled'}` });
   ctx.log.info('conflict.ruled', { orgId: p.orgId, number: n, ruling: Object.keys(ruling)[0], way: c.pick?.way });

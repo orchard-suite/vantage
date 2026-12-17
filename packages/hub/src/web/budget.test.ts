@@ -21,12 +21,13 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * spots, which a page that reads no other organization setting pays for
  * with one more (VAN-5066). Every page reads which scopes the reader
  * stewards, so a steward reads the goals under them, one statement (VAN-5066).
+ * An item's page reads which waiting decisions hold it, one statement (VAN-0025).
  */
 const BUDGETS: Record<string, number> = {
   '/': 32,
   '/w/beacon': 44,
-  '/w/beacon/work/BCN-1': 65,
-  '/w/beacon/work/BCN-2': 70,
+  '/w/beacon/work/BCN-1': 66,
+  '/w/beacon/work/BCN-2': 71,
   '/w/beacon/beacon-map': 30,
 };
 

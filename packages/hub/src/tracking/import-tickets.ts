@@ -274,7 +274,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
         const id = randomId();
         const answer = await commit({ ctx, p, key: undefined, quiet: true }, undefined, async (tx) => {
           const { series, number, key: itemKey } = await mint(tx, kind);
-          const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
+          const bodyId = def.owner ? null : await saveBody(tx, p.orgId, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
             { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : (at.steward ?? { kind: 'user', id: askerId }), scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },

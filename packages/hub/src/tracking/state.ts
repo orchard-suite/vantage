@@ -174,6 +174,8 @@ export type EventData =
   | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[]; /** Failed delivery that sent it back (VAN-3064). */ readonly failed?: Omit<Failed, 'at'> }
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
+  /** A waiting decision on its ground leaves it standing however it is ruled (VAN-0025); `on` is `record:<id>` or `conflict:<n>`. */
+  | { readonly type: 'stood'; readonly on: string; readonly name: string; readonly note?: string }
   /** A criterion of its Done when met, by its words, with what met it; and one opened again, with why (VAN-0007). */
   | { readonly type: 'ticked'; readonly text: string; readonly evidence: TickEvidence; readonly run?: string }
   | { readonly type: 'unticked'; readonly text: string; readonly note?: string }
@@ -502,6 +504,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     }
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
+    case 'stood':
+      return d.note ? { ...s, notes: before.notes + 1 } : s;
     case 'note-edited':
     case 'explain-asked':
     case 'explained':

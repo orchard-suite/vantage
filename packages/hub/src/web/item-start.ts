@@ -20,6 +20,7 @@ import { questionOf } from '../desk/stage.ts';
 import { askCard } from '../decisions/ask.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
+import { conflictOf } from '../standards/repo.ts';
 import { escapeHtml } from './html.ts';
 import { itemUrl } from './work-views.ts';
 
@@ -37,7 +38,7 @@ export interface StartStep {
 }
 
 export interface StartView {
-  /** "Not ready to start: 2 things first", "Ready to start", "Nothing stops it". */
+  /** "Not ready to start: 2 things first", "Ready to start", "Nothing stops it", with "No waiting decision touches it" when none does. */
   readonly head: string;
   readonly ready: boolean;
   readonly steps: readonly StartStep[];
@@ -71,7 +72,10 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
   const out = person.find((s): s is Extract<PersonStep, { kind: 'handout' }> => s.kind === 'handout');
   const own = !!out && out.line.top?.key === f.item.key;
   const started = f.item.class === 'in-progress';
-  const head = steps.length ? `${started ? 'Waits on' : 'Not ready to start:'} ${plural(steps.length, 'thing')} first` : out ? 'Ready to start' : 'Nothing stops it';
+  // Whether a waiting decision touches the work is said every time, so a reader never wonders (VAN-0025).
+  const touched = person.some((s) => s.kind === 'record' && s.held);
+  const state = steps.length ? `${started ? 'Waits on' : 'Not ready to start:'} ${plural(steps.length, 'thing')} first` : out ? 'Ready to start' : 'Nothing stops it';
+  const head = touched ? state : `${state}. No waiting decision touches it`;
   return {
     head,
     ready: !steps.length,
@@ -91,8 +95,12 @@ function handoutOf(l: PathLine): NonNullable<StartView['handout']> {
 async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { kind: 'handout' }>, items: ReadonlyMap<string, PathItem>, link: (id: string) => string, f: Found): Promise<StartStep> {
   const at = (id: string): PathItem | undefined => (items.get(id)?.visible ? items.get(id) : undefined);
   switch (s.kind) {
-    case 'record':
-      return recordStep(ctx, p, s.name, s.for === f.item.id ? 'This work waits on it.' : `${link(s.for)} waits on it.`);
+    case 'record': {
+      const own = s.for === f.item.id;
+      // A decision that holds work on its ground says what it would change (VAN-0025).
+      const why = s.held ? `It would change what ${own ? 'this work' : link(s.for)} is built on, so ${own ? 'this work' : 'it'} waits for the ruling.` : own ? 'This work waits on it.' : `${link(s.for)} waits on it.`;
+      return CLASH.test(s.name) ? clashStep(ctx, p, Number(CLASH.exec(s.name)![1]), why) : recordStep(ctx, p, s.name, why);
+    }
     case 'question': {
       // The item's own question leads its page already (VAN-3147).
       if (s.id === f.item.id) return { id: `q:${s.id}`, html: 'Answer its question, at the top of this page.', wait: true };
@@ -111,6 +119,19 @@ async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { ki
       return { id: `d:${s.id}`, html: `${link(s.id)} starts on ${escapeHtml(s.day)}.`, wait: true };
   }
 }
+
+/** A clash between records, by the address the wait names. */
+const CLASH = /^conflicts\/(\d+)$/;
+
+/** A clash the item waits on: settled on its own page, where its records sit side by side (VAN-3072). */
+async function clashStep(ctx: AppContext, p: Principal, n: number, why: string): Promise<StartStep> {
+  const c = await conflictOf(ctx.dbRead, p.orgId, n);
+  const href = `/conflicts/${n}`;
+  const what = c ? escapeHtml(firstSentence(c.why)) : `Clash ${n}`;
+  return { id: `c:${n}`, html: `Rule the clash: <a href="${escapeHtml(href)}">${what}</a> ${why}`, open: { href, label: 'Rule it' } };
+}
+
+const firstSentence = (text: string): string => /^(.+?[.!?])(\s|$)/.exec(text.trim())?.[1] ?? text.trim();
 
 /** A record the item waits on: its question to answer here when it waits on the reader, else where to read it. */
 async function recordStep(ctx: AppContext, p: Principal, ref: string, why: string): Promise<StartStep> {

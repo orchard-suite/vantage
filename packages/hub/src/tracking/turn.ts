@@ -185,6 +185,9 @@ function orderTurn(t: TurnInput): Whose_ | undefined {
   return undefined;
 }
 
+/** An item a waiting decision holds waits on its ruling. */
+const heldTurn = (held: readonly string[]): Whose_ => ({ whose: 'waits', text: `the ruling of ${held.join(', ')}: ${held.length === 1 ? 'it would change' : 'each would change'} what it is built on (guide#a-decision-holds-its-ground)`, waits: [...held] });
+
 /** Whose turn it is, before the fold names its mover. */
 async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined> {
   const { item } = t;
@@ -193,6 +196,9 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (item.class === 'done' || item.class === 'parked') return undefined;
   const order = isOrder(t.def) ? orderTurn(t) : undefined;
   if (order) return order;
+  // A waiting decision that holds work not started comes before its approval: the approval would approve what the ruling may change (VAN-0025).
+  const held = await r.heldBy(item);
+  if (held.length && item.class === 'not-started') return heldTurn(held);
   // Work handed in for approval waits on the approver the same way.
   const approvals = approvalsOut(t);
   // A person's check waits on them the same way, even while its worker still holds it (VAN-3152).
@@ -209,6 +215,7 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
   const records = await r.recordsWaitedOn(item);
   if (records.length) return { whose: 'waits', text: `the ${records.length === 1 ? 'record' : 'records'} it waits on: ${records.map(recordText).join('; ')}`, waits: records.map((r) => r.ref) };
+  if (held.length) return heldTurn(held);
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
   // Before the day it starts, it waits on the date; its owner may start it early (VAN-3140).

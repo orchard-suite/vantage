@@ -381,7 +381,6 @@ export function createInput(f: RecordFields): DecisionCreate {
   if (f.status !== 'proposed' && f.status !== 'accepted') throw badRequest('a new record is proposed or accepted');
   if (!f.decidedOn) throw badRequest("a new record's header names the day it was decided: decided: YYYY-MM-DD");
   for (const [k, key, kept] of BACK) if (f[k].length) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; a new record has none`);
-  if (f.touches) throw badRequest('a new record makes no approved work stale yet; touches goes on a change to a record that work rests on');
   if (f.supersedes !== undefined || f.supersededBy !== undefined) throw badRequest('a new record that replaces another is written with vantage_tool vantage_decision_supersede; an existing one names its successor with superseded_by');
   return {
     category: f.category,
@@ -408,5 +407,6 @@ export function createInput(f: RecordFields): DecisionCreate {
     retires: [...f.retires],
     ...(f.changes ? { changes: f.changes } : {}),
     ...(f.builds ? { builds: f.builds } : {}),
+    ...(f.touches ? { touches: f.touches } : {}),
   };
 }

@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { rootOf, type KindDef, type KindRow } from './kinds.ts';
-import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { placesIn, streamKinds } from './next.ts';
 import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
@@ -134,7 +134,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
               w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
               (select max(c.at) from item_events c where c.item_id = i.id and c.type = 'claimed') as claimed_at,
               i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
-              (select array_agg(${WAIT_NAME}) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits,
+              (select array_agg(${WAIT_NAME}) from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits,
               (select count(*)::int from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
                 where l.target = i.id and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order') as frees
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
