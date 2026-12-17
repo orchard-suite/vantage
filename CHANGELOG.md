@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.59.0](https://github.com/orchard-suite/vantage/compare/v7.58.0...v7.59.0) (2026-12-17)
+
+### Features
+
+* **vantage:** the stack lands in user memory ([220d1a0](https://github.com/orchard-suite/vantage/commit/220d1a0168a5294a975a37f73770f07a8dcf5d72))
+
 ## [7.58.0](https://github.com/orchard-suite/vantage/compare/v7.57.0...v7.58.0) (2026-12-17)
 
 ### Features
