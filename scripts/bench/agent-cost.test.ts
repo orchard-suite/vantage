@@ -10,11 +10,12 @@ import { fixture, measureFixed, measureStanding, measureTasks, type Fixture } fr
  */
 describe('agent cost', () => {
   let f: Fixture;
+  // Seeding the hub is a setup's whole work; the file's processor limit holds its cost, not bun's hook timeout.
   beforeAll(async () => {
     f = await fixture();
-  });
+  }, 300_000);
   afterAll(async () => {
-    await f.t.ctx.db.close();
+    await f?.t.ctx.db.close();
   });
 
   test('each task costs no more on the hub than on a disk, in no more calls', async () => {

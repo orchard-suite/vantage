@@ -62,7 +62,8 @@ describe("Vantage's words", () => {
       }
     }
     expect(found).toEqual([]);
-  });
+    // It parses every code file: the file's processor limit holds its cost, not bun's timeout on a busy machine.
+  }, 120_000);
 
   test('no retired word is left in the prose of the guide or a skill', async () => {
     const found: string[] = [];

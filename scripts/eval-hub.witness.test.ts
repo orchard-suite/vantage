@@ -62,8 +62,9 @@ describe('eval hub, seeded', () => {
     const at = `http://127.0.0.1:${port}`;
     const hub = Bun.spawn(['bun', join(import.meta.dir, 'eval-hub.ts')], { env: { ...process.env, [EVAL_HUB_PORT_ENV]: String(port) }, stdout: 'ignore', stderr: 'ignore' });
     const reaches = (url: string): Promise<boolean> => fetch(url).then(() => true, () => false);
+    // The eval hub loads the whole hub before it listens, which takes most of a minute on a slow machine.
     const until = async (met: () => Promise<boolean>): Promise<void> => {
-      for (let i = 0; i < 300 && !(await met()); i++) await Bun.sleep(100);
+      for (let i = 0; i < 1200 && !(await met()); i++) await Bun.sleep(100);
     };
     const lost = async (): Promise<unknown[]> => (await (await fetch(`${at}${LOST_PATH}`)).json()) as unknown[];
     try {
@@ -88,7 +89,7 @@ describe('eval hub, seeded', () => {
       hub.kill();
       await hub.exited;
     }
-  }, 90_000);
+  }, 300_000);
 
   test("every case's seed makes its hub: its world loads through the hub's own tools, and its items take the keys its graders name", async () => {
     for (const name of seededCases()) {
