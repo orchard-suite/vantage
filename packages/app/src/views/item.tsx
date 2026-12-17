@@ -33,6 +33,7 @@ import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
+import { OrderCase } from './order-case.tsx';
 import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
 import { AtWork, atWork, ownSteps, YourSteps as PathSteps } from './item-at-work.tsx';
@@ -318,6 +319,8 @@ const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.a
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
+  // An order is not a work item: it has a page of its own (VAN-5049).
+  if (m.orderPage) return <OrderCase m={m} p={m.orderPage} />;
   const runs = m.agents?.runs;
   const own = ownSteps(m);
   const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} /> : null;
