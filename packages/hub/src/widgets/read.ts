@@ -15,6 +15,7 @@ import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately, type Shipped } from '../desk/panel.ts';
 import { deliveredBetween, deliveryMark } from '../desk/delivery.ts';
 import { floorRuns } from '../floor/read.ts';
+import { laneRunOf } from '../floor/lane.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 import { runHref } from '../floor/words.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -41,6 +42,8 @@ export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 }
 /** The most programs and runs a widget lists. */
 const PROGRAMS = 4;
 const RUNS = 6;
+/** The most runs the Runs widget lays on its lane, as many as Today's day draws. */
+const LANE_RUNS = 60;
 /** The most deliveries one day reads. */
 const DELIVERED = 200;
 
@@ -204,6 +207,12 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
     return { questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
   },
   agents: (env) => agentsToday(env),
+  runs: async (env) => {
+    const from = dayStart();
+    const now = Date.now();
+    const runs = await floorRuns(env.ctx, env.p, { person: env.p.userId, since: from, limit: LANE_RUNS });
+    return { runs: runs.flatMap((r) => laneRunOf(r, { start: from.getTime(), end: now }, now) ?? []), from: from.toISOString(), to: new Date(now).toISOString() };
+  },
   delivered: async (env) => {
     const all = await deliveredBetween(env.ctx, env.p, dayStart(), new Date(Date.now() + 60_000), DELIVERED);
     // Runs that made the same thing, such as a journal written turn after turn, are one row at the newest, so they never crowd out the rest.

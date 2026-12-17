@@ -5,6 +5,7 @@
  * the page that holds all of it. One that does not apply to the reader yet,
  * shown anyway, says what would be there and how it fills (VAN-5066).
  */
+import { RunLaneFit } from '../kit/run-lane.tsx';
 import type { TodayGoals, TodayProgram, TodayRun, WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { deskHref, INBOX } from '../../../hub/src/web/desk-model.ts';
@@ -329,6 +330,19 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
           )}
         </Few>
       ) : null}
+    </Instrument>
+  );
+}
+
+/** The reader's agents' runs today on the one lane of runs (VAN-5059 point 8), the same bars Today's day and Builders draw. */
+export function RunsWidget({ data, size }: { readonly data: WidgetData['runs']; readonly size: WidgetSize }) {
+  const applies = useApplies('runs');
+  const working = data.runs.filter((r) => r.state === 'working').length;
+  const stopped = data.runs.filter((r) => r.state === 'stopped').length;
+  const line = data.runs.length ? [`${data.runs.length === 1 ? 'run' : 'runs'} today`, working ? `${working} working now` : '', stopped ? `${stopped} stopped` : ''].filter(Boolean).join(', ') : 'No agent has run for you today.';
+  return (
+    <Instrument kind="runs" size={size} icon="bot" empty={!applies && !data.runs.length} n={data.runs.length} line={`${line}.`} warn={stopped > 0} more={{ href: buildersHref(), text: 'Orchestrate' }}>
+      {data.runs.length ? <RunLaneFit runs={data.runs} from={data.from} to={data.to} /> : null}
     </Instrument>
   );
 }

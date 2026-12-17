@@ -12,7 +12,7 @@ import { Head, SlotWordsContext } from './frame.tsx';
 import { PanelWidget } from './panel.tsx';
 import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
-import { AgentsWidget, DeliveredWidget, GoalsWidget, ProgramsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
+import { AgentsWidget, DeliveredWidget, GoalsWidget, ProgramsWidget, RunsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
 import { SproutWidget } from './sprout.tsx';
 import { ItemWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
@@ -25,6 +25,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   asks: (p) => <AsksWidget {...p} />,
   sprout: (p) => <SproutWidget {...p} />,
   agents: (p) => <AgentsWidget {...p} />,
+  runs: (p) => <RunsWidget {...p} />,
   delivered: (p) => <DeliveredWidget {...p} />,
   goals: (p) => <GoalsWidget {...p} />,
   upkeep: (p) => <UpkeepWidget {...p} />,

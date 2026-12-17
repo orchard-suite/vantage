@@ -8,6 +8,7 @@ import type { DaySource } from '../activity.ts';
 import type { Activity } from '../activity.ts';
 import { floorRuns } from '../../floor/read.ts';
 import { runHref } from '../../floor/words.ts';
+import { laneRunOf } from '../../floor/lane.ts';
 import { recentRuns } from '../../desk/acts.ts';
 import { runStand, unrun } from '../../jobs/run-state.ts';
 
@@ -32,12 +33,8 @@ export const runsSource: DaySource = {
     });
     return {
       activity: [...fired, ...runs.flatMap((r): Activity[] => {
-        const from = Math.max(Date.parse(r.started), w.start.getTime());
-        // A run that stopped ends at its last act, not when its session was last heard or marked stopped.
-        const to = r.state === 'working' ? end : Math.min(Date.parse(r.state === 'stopped' ? (r.last?.at ?? r.ended ?? r.started) : (r.ended ?? r.heard)), w.end.getTime());
-        if (from >= w.end.getTime() || to < w.start.getTime()) return [];
-        const run = r.state === 'working' ? (r.waits ? 'waiting' : 'working') : r.state;
-        return [{ id: `run:${r.id}`, kind: 'run' as const, at: new Date(from).toISOString(), end: new Date(Math.max(from, to)).toISOString(), title: r.agent.name, who: [], ...(r.item ? { key: r.item.key } : {}), href: runHref(r.id), run }];
+        const lane = laneRunOf(r, { start: w.start.getTime(), end: w.end.getTime() });
+        return lane ? [{ id: lane.id, kind: 'run' as const, at: lane.start, end: lane.end, title: lane.title, who: [], ...(lane.key ? { key: lane.key } : {}), ...(lane.href ? { href: lane.href } : {}), run: lane.state }] : [];
       })],
     };
   },

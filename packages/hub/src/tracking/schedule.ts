@@ -6,7 +6,7 @@
  * leaves the plan to schedule-plan.ts. It reads only what the reader may
  * see.
  */
-import type { ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime } from '@vantage/layout';
+import type { LaneRun, ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime } from '@vantage/layout';
 import { minutesText, STUCK_QUIET } from '@vantage/layout';
 import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -18,7 +18,8 @@ import { OPEN_ORDER } from './order-measures.ts';
 import { placesIn, streamKinds } from './next.ts';
 import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
-import { floorRuns, startOfToday } from '../floor/read.ts';
+import { floorRuns, startOfToday, type FloorRun } from '../floor/read.ts';
+import { laneRunOf, type LaneWindow } from '../floor/lane.ts';
 import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { recordUrl } from '../decisions/read.ts';
@@ -238,7 +239,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const ordersKind = kindRows.find((k) => mine.has(k.workspace_id) && rootOf(k.definition as KindDef) === 'order');
     const l = limit(place.id);
     const ends = l.until ? untils.get(l.until) : undefined;
-    return planProgram({
+    const plan = planProgram({
       program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
       parts,
@@ -248,6 +249,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       done: planDone,
       now,
     });
+    return withToday(plan, runs, planDone, { start: today.getTime(), end: now }, now);
   });
   return { now: new Date(now).toISOString(), programs, moves: await movesOf(ctx, p, programs, spaces, opts.person), times: timesLine(sized) };
 }
@@ -345,4 +347,17 @@ async function movesOf(ctx: AppContext, p: Principal, programs: readonly Schedul
       out.push({ act: 'nudge', key: c.key, title: c.title, ...(c.url ? { url: c.url } : {}), says: `${lane.builder.name} has been quiet ${minutesText(c.live.quiet)}, past its size; quiet over ${STUCK_QUIET} m looks stuck`, run: lane.builder.run });
     }
   return out.slice(0, MOVES_MAX);
+}
+
+/** Each lane's builder run today, and the program's runs that shipped its work and hold no lane, as the one lane of runs draws them (VAN-5059 point 8). */
+function withToday(plan: ScheduleProgram, runs: readonly FloorRun[], done: readonly PlanDone[], w: LaneWindow, now: number): ScheduleProgram {
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  const lane = (id: string | undefined): LaneRun[] => {
+    const r = id ? byId.get(id) : undefined;
+    const l = r ? laneRunOf(r, w, now) : null;
+    return l ? [l] : [];
+  };
+  const held = new Set(plan.lanes.flatMap((l) => (l.builder ? [l.builder.run] : [])));
+  const rest = [...new Set(done.flatMap((d) => (d.run && !held.has(d.run) ? [d.run] : [])))].flatMap(lane);
+  return { ...plan, lanes: plan.lanes.map((l) => ({ ...l, today: lane(l.builder?.run) })), ...(rest.length ? { today: rest } : {}) };
 }

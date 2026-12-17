@@ -13,7 +13,8 @@
  * stay pinned left and the hours on top; text keeps its size and the page
  * pans in time.
  */
-import { HOUR, minutesText, scheduleSpan, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped } from '@vantage/layout/core';
+import { HOUR, laneScale, minutesText, runLane, scheduleSpan, type LaneRun, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped } from '@vantage/layout/core';
+import { drawRunLane } from '../run-lane.ts';
 import { h } from '../dom.ts';
 import { dropLine, type Drop } from './drag.ts';
 import { laneHead, scheduleCard, type CardHost } from './schedule-card.ts';
@@ -23,6 +24,8 @@ export const PER_MINUTE = 4;
 /** The narrowest a card is drawn, so its words never shrink. */
 export const CARD_MIN = 220;
 const GAP = 8;
+/** The open shipped column's lane of today's runs, inside its padding. */
+export const SHIP_LANE = 172;
 /** The tray lines a phone shows before it counts the rest. */
 const PHONE_LINES = 4;
 /** The cards a phone shows of each lane: the one at work and the next two. */
@@ -80,13 +83,17 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
   const toggle = host.toggleShipped;
   if (toggle) shipHead.addEventListener('click', () => toggle());
   grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), shipHead, axis);
+  // Every row's runs share one scale, from the first run today to now, so a run reads the same on each.
+  const runs = open.flatMap((p) => [...(p.today ?? []), ...p.lanes.flatMap((l) => l.today ?? [])]);
+  const from = runs.reduce((a, r) => (r.start < a ? r.start : a), host.data.now);
+  const day = wide && runs.length ? { x: laneScale(from, host.data.now, SHIP_LANE) } : undefined;
   for (const p of open) {
-    grid.append(programHead(p), shippedCell('sc-pd', p.shipped, wide), h('div', 'sc-c sc-pt'));
+    grid.append(programHead(p), shippedCell('sc-pd', p.shipped, wide, p.today, day), h('div', 'sc-c sc-pt'));
     for (const l of p.lanes) {
       const free = l.kind === 'free' ? ' free' : '';
       const head = h('div', `sc-c sc-head${free}`);
       head.appendChild(laneHead(l, p));
-      grid.append(head, shippedCell('sc-done', l.done, wide), laneTrack(host, p, l));
+      grid.append(head, shippedCell('sc-done', l.done, wide, l.today, day), laneTrack(host, p, l));
     }
   }
   const wrap = h('div', 'sc-wrap');
@@ -112,9 +119,10 @@ function programHead(p: ScheduleProgram): HTMLElement {
   return el;
 }
 
-/** What a row shipped today: its count in the thin strip, or a chip for each item, its title and release on hover. */
-function shippedCell(cls: string, done: readonly ScheduleShipped[], wide: boolean): HTMLElement {
+/** What a row shipped today: its count in the thin strip; open, its runs today on the one lane of runs, then a chip for each item, its title and release on hover. */
+function shippedCell(cls: string, done: readonly ScheduleShipped[], wide: boolean, runs: readonly LaneRun[] = [], day?: { readonly x: (at: string) => number }): HTMLElement {
   const el = h('div', `sc-c ${cls}`);
+  if (day && runs.length) el.appendChild(drawRunLane(runLane(runs, day.x), { width: SHIP_LANE, cls: 'sc-runs' }));
   if (!done.length) return el;
   const says = (d: ScheduleShipped): string => `${d.key} ${d.title} · Shipped${d.release ? ` · ${d.release}` : ''}`;
   if (!wide) {

@@ -211,7 +211,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
     mail: sees('mail-in', 'mail-out') ? mailLane({ ins: of('mail-in'), outs: of('mail-out'), l }) : null,
     work: workLane({ asks: sees('asked') ? of('asked') : [], closes: of('closed'), l }),
     made: sees('made') ? madeLane({ made: of('made'), l }) : null,
-    runs: sees('run') ? agentsLane({ runs, l }) : null,
+    runs: sees('run') ? agentsLane({ runs, of: of('run'), l }) : null,
   };
   const items = picked ? opens.get(picked.id) : undefined;
   const all = new Map(acts.map((a) => [a.id, a]));
