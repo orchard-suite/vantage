@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.39.0](https://github.com/orchard-suite/vantage/compare/v7.38.0...v7.39.0) (2026-12-17)
+
+### Features
+
+* **vantage:** keep a request open until its work is done ([fc32351](https://github.com/orchard-suite/vantage/commit/fc32351ed8efe17bb6ca33b9c2793b54dd637490))
+
 ## [7.38.0](https://github.com/orchard-suite/vantage/compare/v7.37.0...v7.38.0) (2026-12-17)
 
 ### Features
