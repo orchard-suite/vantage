@@ -7,13 +7,17 @@
  * reach the tracker's find applies. An item says its state in its kind's
  * words, and a hit that narrows a work list names the clause it adds
  * (VAN-5044): items under an item, items resting on a record, items in a
- * space, items a person owns.
+ * space, items a person owns. Typed text that reads as a query (`state:
+ * ready space: platform`) is the query every list bar takes: it answers the
+ * items it names and how many, in place of the word matches.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { likeText } from '../db/db.ts';
-import { find } from '../tracking/read.ts';
+import { find, type Row } from '../tracking/read.ts';
+import { readsAsQuery } from '../tracking/query.ts';
+import { runQuery } from '../tracking/query-read.ts';
 import { kindsIn, stateOf } from '../tracking/kinds.ts';
 import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
@@ -50,8 +54,19 @@ export interface PaletteHit {
   readonly mark: PaletteMark;
 }
 
+/** What a typed query names: how many items, the first few, or why the hub cannot read it. */
+export interface PaletteQuery {
+  readonly total: number;
+  readonly rows: readonly PaletteHit[];
+  /** The kind's name, when every row shown is of one kind. */
+  readonly kind?: string;
+  readonly error?: string;
+}
+
 export interface PaletteAnswer {
   readonly q: string;
+  /** Present when the typed text reads as a query. */
+  readonly query?: PaletteQuery;
   readonly spaces: readonly PaletteHit[];
   readonly items: readonly PaletteHit[];
   readonly records: readonly PaletteHit[];
@@ -62,6 +77,28 @@ export interface PaletteAnswer {
 /** The mark each form of document wears in the palette and on the search page. */
 export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
+/** An item as a hit: its key, title, space, and state in its kind's words. */
+async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteHit[]> {
+  if (!rows.length) return [];
+  const defs = new Map((await kindsIn(ctx.dbRead, p.orgId, [...ids])).map((k) => [k.address, k.definition]));
+  const words = (kind: string, state: string): string => {
+    const def = defs.get(kind);
+    return (def && stateOf(def, state)?.text) ?? state;
+  };
+  return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: words(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class } }));
+}
+
+/** The items a typed query names, the first `each` of them, or the hub's words for why it cannot read it. */
+async function queryHits(ctx: AppContext, p: Principal, text: string, each: number, ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteQuery> {
+  try {
+    const a = await runQuery(ctx, p, text, { limit: each });
+    const kinds = new Set(a.rows.map((r) => r.kindName));
+    return { total: a.total, rows: await itemHits(ctx, p, a.rows, ids, names), ...(kinds.size === 1 ? { kind: [...kinds][0]! } : {}) };
+  } catch (err) {
+    return { total: 0, rows: [], error: err instanceof Error ? err.message : 'That query does not read.' };
+  }
+}
+
 /** What `typed` finds, `each` of every kind at most: a few for the palette, more for the search page. */
 export async function paletteSearch(ctx: AppContext, p: Principal, typed: string, each: number = PALETTE_EACH): Promise<PaletteAnswer> {
   const q = typed.trim().slice(0, 100);
@@ -70,6 +107,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
   const workspaces = await memberWorkspaces(ctx.dbRead, p);
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const ids = workspaces.map((w) => w.id);
+  if (readsAsQuery(typed)) return { ...empty, query: await queryHits(ctx, p, typed.trim(), each, ids, names) };
   const like = `%${likeText(q)}%`;
   const starts = `${likeText(q)}%`;
   const lower = q.toLowerCase();
@@ -80,7 +118,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     .slice(0, each)
     .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, filter: `workspace: ${w.slug}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
 
-  const [items, records, docs, people, kinds] = await Promise.all([
+  const [items, records, docs, people] = await Promise.all([
     find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
@@ -105,18 +143,12 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
         order by coalesce(u.display_name, u.email) limit $3`,
       [p.orgId, like, each],
     ),
-    kindsIn(ctx.dbRead, p.orgId, ids),
   ]);
-  const defs = new Map(kinds.map((k) => [k.address, k.definition]));
-  const stateWords = (kind: string, state: string): string => {
-    const def = defs.get(kind);
-    return (def && stateOf(def, state)?.text) ?? state;
-  };
 
   return {
     q,
     spaces,
-    items: items.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: stateWords(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class } })),
+    items: await itemHits(ctx, p, items, ids, names),
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
     docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })),
     // A person's own page is the admin's; anyone else searches for what names them.

@@ -35,8 +35,8 @@ export interface ScheduleHost extends CardHost {
   readonly data: ScheduleData;
   /** Only this program, when the filter names one. */
   readonly program?: string;
-  /** Only cards and lines whose key or title holds these words. */
-  readonly words?: string;
+  /** Only cards and lines the reader's find matches. */
+  readonly words?: Find;
   readonly phone: boolean;
   /** The shipped column opened to chips; else a thin strip of counts. */
   readonly shippedOpen?: boolean;
@@ -49,8 +49,12 @@ export interface ScheduleHost extends CardHost {
 /** A drop that hands a line out. */
 export type HandOut = Extract<Drop, { kind: 'handout' }>;
 
-/** Whether a card or a line matches the reader's words. */
-export const matches = (words: string | undefined, ...texts: readonly (string | undefined)[]): boolean => !words || texts.some((t) => t?.toLowerCase().includes(words.toLowerCase()));
+/** What the reader's find narrows to: words a key or a title holds, or the keys a query names, as the hub answered it. */
+export type Find = string | ReadonlySet<string>;
+
+/** Whether a card or a line matches the reader's find. */
+export const matches = (find: Find | undefined, ...texts: readonly (string | undefined)[]): boolean =>
+  !find || (typeof find === 'string' ? texts.some((t) => t?.toLowerCase().includes(find.toLowerCase())) : texts.some((t) => t !== undefined && find.has(t)));
 
 export function renderSchedule(host: ScheduleHost): HTMLElement {
   const shown = host.data.programs.filter((p) => !host.program || p.id === host.program);

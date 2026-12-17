@@ -63,6 +63,8 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const look = lookOf(o);
   const asked = new URL(location.href).searchParams.get('outcome') ?? undefined;
   const outcome = look === 'path' ? o.toward : asked;
+  const find = new URL(location.href).searchParams.get('find') ?? undefined;
+  const start = new URL(location.href).searchParams.get('start') ?? undefined;
   const place = o.map ? (new URL(location.href).searchParams.get('lane') ?? undefined) : undefined;
   const keep = (name: string, value: string | undefined): void => {
     const u = new URL(location.href);
@@ -82,6 +84,10 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     ...(place ? { place } : {}),
     ...(o.map ? { onPlace: (id: string | undefined) => keep('lane', id) } : {}),
     ...(o.barAt ? { barAt: o.barAt } : {}),
+    ...(find ? { find } : {}),
+    onFind: (text) => keep('find', text),
+    // A start stays in the address while its sheet is open, so a mount made again opens it again; once it closes, a reload opens none.
+    ...(start ? { start, onStarted: () => keep('start', undefined) } : {}),
   });
   el.replaceChildren(surface.el);
   void surface.load();

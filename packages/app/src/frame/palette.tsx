@@ -8,6 +8,10 @@
  * on the page), and Go to (spaces, people, and the commands that match).
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
+ * Text that reads as a query takes the words every list bar takes: it lists
+ * the items the query names, Cmd Enter starts the chosen one on
+ * Orchestrate's order sheet, Tab puts the query on the list, and Go to
+ * opens Orchestrate with it as the filter.
  */
 import { ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -16,6 +20,7 @@ import { Icon, type IconName } from '../kit/icon.tsx';
 import { PersonFace, Ring, Seal, type RingClass, type SealStatus } from '../kit/marks.tsx';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
+import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 import { RAIL } from './rail.tsx';
 import { dock } from './dock-store.ts';
 import { filterHref, listFilter, phraseClause } from './list-filter.ts';
@@ -76,13 +81,13 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   return <Icon name={m.icon} size={14} />;
 }
 
-type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly item: ItemCommand } | { readonly ask: string } | { readonly filter: string };
+type Row = { readonly hit: PaletteHit; readonly asked?: true } | { readonly cmd: Command } | { readonly item: ItemCommand } | { readonly ask: string } | { readonly filter: string };
 
 /** A phrase that starts with ?, or words with a space in them, read as a question for Sprout. */
-export const asksSprout = (q: string): boolean => q.startsWith('?') || /\S\s+\S/.test(q);
+export const asksSprout = (q: string): boolean => q.startsWith('?') || (/\S\s+\S/.test(q) && !readsAsQuery(q));
 /** The phrase without the ? that marks it a question. */
 const phraseOf = (typed: string): string => typed.trim().replace(/^\?\s*/, '');
-type Found = keyof Omit<PaletteAnswer, 'q'>;
+type Found = keyof Omit<PaletteAnswer, 'q' | 'query'>;
 /** Where each kind of result sits: Work, Records, Docs, and Go to; Filter sits between Docs and Go to. */
 const WORK: readonly Found[] = ['items'];
 const RECORDS: readonly Found[] = ['records'];
@@ -92,6 +97,19 @@ const GO: readonly Found[] = ['spaces', 'people'];
 /** The commands whose words hold what was typed. */
 /** Admin's pages, for a reader who opens Admin: the Control room and each room by name (VAN-5075 point 6). */
 const ADMIN_COMMANDS: readonly Command[] = [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...ADMIN_LINKS.map(([, label, icon, href]): Command => ({ label: `Open Admin: ${label}`, icon, href }))];
+
+/** Orchestrate across every program the reader may see, with a find or a start the page opens on. */
+const orchestrateWith = (key: 'find' | 'start', value: string): string => `${RAIL.orchestrate}?${new URLSearchParams({ mode: 'everything', [key]: value }).toString()}`;
+
+/** A kind's name for many of it, as the head over a query's items says it. */
+const many = (n: number, kind: string | undefined): string => {
+  const one = (kind ?? 'item').toLowerCase();
+  if (n === 1) return `1 ${one}`;
+  return `${n} ${/[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(one) ? `${one}es` : `${one}s`}`;
+};
+
+/** An item a builder may still take: not done and not set aside. */
+const startable = (h: PaletteHit): boolean => 'ring' in h.mark && (h.mark.ring === 'not-started' || h.mark.ring === 'in-progress');
 
 export const commandsFor = (q: string, admin = false): Command[] => [...COMMANDS, ...(admin ? ADMIN_COMMANDS : [])].filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
 
@@ -116,9 +134,10 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   // Asks a little after the reader pauses, and drops an answer that arrives after a newer question.
   const q = phraseOf(typed);
   const asking = asksSprout(typed.trim());
+  const querying = !asking && readsAsQuery(q);
   const list = open ? listFilter() : null;
   useEffect(() => {
-    setSel(asking ? 0 : -1);
+    setSel(asking || querying ? 0 : -1);
     if (!open || !q) {
       setAnswer(null);
       return;
@@ -133,7 +152,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       clearTimeout(t);
       stop.abort();
     };
-  }, [q, open, asking]);
+  }, [q, open, asking, querying]);
   const rows: Row[] = [];
   const parts: ReactNode[] = [];
   const option = (r: Row, body: ReactNode): ReactNode => {
@@ -151,7 +170,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       </div>,
     );
   };
-  if (q)
+  if (q && !querying)
     parts.push(
       option(
         { ask: q },
@@ -167,9 +186,9 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       ),
     );
   const hits = (kinds: readonly Found[]): PaletteHit[] => (answer && answer.q === q ? kinds.flatMap((k) => answer[k]) : []);
-  const hitRow = (h: PaletteHit) =>
+  const hitRow = (h: PaletteHit, asked?: true) =>
     option(
-      { hit: h },
+      { hit: h, ...(asked ? { asked } : {}) },
       <>
         <span className="mk">
           <HitMark m={h.mark} />
@@ -184,7 +203,13 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
           ) : null}
           <Lit text={h.title} q={q} />
         </span>
-        <span className="r">{h.state ?? h.where ?? ''}</span>
+        {asked && rows.length === sel && startable(h) ? (
+          <span className="r">
+            Start <kbd>⌘↵</kbd>
+          </span>
+        ) : (
+          <span className="r">{h.state ?? h.where ?? ''}</span>
+        )}
       </>,
     );
   const group = (key: string, name: string, list: readonly PaletteHit[]): void => {
@@ -192,10 +217,21 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
     head(key, name);
     for (const h of list) parts.push(hitRow(h));
   };
+  const asked = answer && answer.q === q ? answer.query : undefined;
+  if (asked) {
+    head('query', asked.error ? 'This query does not read' : many(asked.total, asked.kind));
+    if (asked.error)
+      parts.push(
+        <p key="qerr" className="none">
+          {asked.error}
+        </p>,
+      );
+    for (const h of asked.rows) parts.push(hitRow(h, true));
+  }
   group('work', 'Work', hits(WORK));
   group('records', 'Records', hits(RECORDS));
   group('docs', 'Docs', hits(DOCS));
-  if (q && list) {
+  if (q && list && !querying) {
     head('filter', 'Filter');
     parts.push(
       option(
@@ -231,7 +267,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         ),
       );
   }
-  const cmds = commandsFor(q, admin);
+  const cmds = querying ? [{ label: 'Orchestrate, with this filter', icon: 'road' as const, href: orchestrateWith('find', q) }] : commandsFor(q, admin);
   const go = hits(GO);
   if (go.length || cmds.length) {
     head('go', 'Go to');
@@ -252,7 +288,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         ),
       );
   }
-  if (answer && answer.q === q && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length && !mine.length)
+  if (answer && answer.q === q && !asked && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length && !mine.length)
     parts.push(
       <p key="none" className="none">
         Nothing you can open matches. Press Enter to search everything.
@@ -273,7 +309,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
     else if ('cmd' in r && r.cmd.act) onAct(r.cmd.act);
   }
   /** The clause the chosen row adds to the list, or the phrase's when nothing is chosen. */
-  const clauseOf = (r: Row | undefined): string | undefined => (!r ? (q ? phraseClause(q) : undefined) : 'filter' in r ? r.filter : 'hit' in r ? r.hit.filter : undefined);
+  const clauseOf = (r: Row | undefined): string | undefined => (querying ? q : !r ? (q ? phraseClause(q) : undefined) : 'filter' in r ? r.filter : 'hit' in r ? r.hit.filter : undefined);
   const keys = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -287,6 +323,13 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       e.preventDefault();
       onClose();
       navigate(filterHref(list, clause));
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      // Start, on Orchestrate's order sheet, for a query's item a builder may still take.
+      const r = rows[sel];
+      if (!r || !('hit' in r) || !r.asked || !startable(r.hit) || !r.hit.key) return;
+      e.preventDefault();
+      onClose();
+      navigate(orchestrateWith('start', r.hit.key));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const r = rows[sel];
@@ -332,9 +375,14 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         <span>
           <kbd>↵</kbd> open
         </span>
+        {querying ? (
+          <span>
+            <kbd>⌘↵</kbd> start
+          </span>
+        ) : null}
         {list ? (
           <span>
-            <kbd>Tab</kbd> filter this list by it
+            <kbd>Tab</kbd> use as a filter here
           </span>
         ) : null}
         <span>

@@ -11,7 +11,7 @@ import { minutesText, timeText, type ScheduleCard, type ScheduleData, type Sched
 import type { Place } from './source.ts';
 import { h } from '../dom.ts';
 import { pickBox, type Picks } from './pick.ts';
-import { matches } from './schedule.ts';
+import { matches, type Find } from './schedule.ts';
 
 /** A row's height, which the rails are drawn against. */
 export const ROW = 44;
@@ -23,7 +23,7 @@ const RAILS_MAX = 12;
 export interface RankedHost {
   readonly data: ScheduleData;
   readonly program?: string;
-  readonly words?: string;
+  readonly words?: Find;
   /** The page's picks, when the reader may act on many items. */
   readonly picks?: Picks;
   /** Only cards of this kind, by address: a kind's Work tab shows its own items. */

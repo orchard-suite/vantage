@@ -85,6 +85,11 @@ export class LookBar {
     this.show(on);
   }
 
+  /** Opens the find on words the page's address kept. */
+  find(text: string): void {
+    this.words.value = text;
+  }
+
   /** Puts the bar into a page's own bar, after what that bar holds, so the controls take one row. */
   joinInto(at: HTMLElement): void {
     this.el.classList.add('joined');

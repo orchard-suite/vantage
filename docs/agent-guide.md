@@ -4632,7 +4632,8 @@ the item that replaced it.
 
 One short text names any set of items (VAN-3042). Every list reads it:
 `vantage_outline`, the find verb over HTTP, the Work tab's bar, a roadmap
-view, and a command. It compiles to the hub's one filter, so it never
+view, Orchestrate's find (`/orchestrate?find=<query>`), the palette, and a
+command. `/orchestrate?start=<key>` opens that item's order sheet. It compiles to the hub's one filter, so it never
 answers an item its reader may not see.
 
 ```text
