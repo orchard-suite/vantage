@@ -140,6 +140,40 @@ describe('a Confluence space mirrors into a space (VAN-3202)', () => {
     expect(facts).toMatchObject({ pages: 6, restricted: 1, masked: [{ title: 'Rotate keys', count: 1 }] });
   });
 
+  test("a page's document is owned by its maker and its version credited to its writer, never the mirror's owner, and a full read credits what was written before without a second version or item", async () => {
+    const s = await payments();
+    const bob = await s.bearer('bob');
+    const email = (await s.ctx.db.query<{ email: string }>('select email from users where id = $1', [bob.principal.userId]))[0]!.email;
+    const when = { created: '2026-03-01T09:00:00.000Z', updated: '2026-03-05T09:00:00.000Z' };
+    const wiki = (people: Partial<WikiPage>): Wiki => ({ system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '1001' }, tree: TREE, pages: PAGES.map((p) => ({ ...p, ...when, ...people })) });
+    await push(s, wiki({}));
+    // Runs before this change credited the person who set the mirror up.
+    const ada = (await s.ctx.db.query<{ started_by: string }>('select started_by from workspace_mirrors where workspace_id = $1', [s.made.workspaceId]))[0]!.started_by;
+    await s.ctx.db.query('update versions set author_user_id = $2, credit_user_id = $2 where document_id in (select id from documents where workspace_id = $1)', [s.made.workspaceId, ada]);
+    const count = async (): Promise<number[]> => [Number((await s.ctx.db.query<{ n: number }>('select count(*)::int as n from versions v join documents d on d.id = v.document_id where d.workspace_id = $1', [s.made.workspaceId]))[0]!.n), Number((await s.ctx.db.query<{ n: number }>('select count(*)::int as n from item_rows where workspace_id = $1', [s.made.workspaceId]))[0]!.n)];
+    const before = await count();
+    // The full read: the same versions, now naming a maker the hub knows by email and a writer it does not know at all.
+    expect(await push(s, wiki({ author: { login: 'acct-bob', email, name: 'Bob Example' }, editor: { login: 'acct-cy', name: 'Cy Writer' } }))).toEqual([]);
+    expect(await count()).toEqual(before);
+    const doc = (await s.ctx.db.query<{ created_by: string; created_at: Date; credit: string; author: string; at: Date; name: string }>(
+      "select d.created_by, d.created_at, v.credit_user_id as credit, v.author_user_id as author, v.created_at as at, u.display_name as name from documents d join versions v on v.id = d.head_version_id join users u on u.id = v.credit_user_id where d.workspace_id = $1 and d.name = 'Refund a charge'",
+      [s.made.workspaceId],
+    ))[0]!;
+    expect(doc).toMatchObject({ created_by: bob.principal.userId, name: 'Cy Writer' });
+    expect(doc.credit).toBe(doc.author);
+    expect(doc.credit).not.toBe(ada);
+    expect([doc.created_at.toISOString(), doc.at.toISOString()]).toEqual([when.created, when.updated]);
+    // The template page's item asks as its maker, who owns it too, as its owner field names no one.
+    const item = (await s.ctx.db.query<{ asker_id: string; owner_id: string }>("select asker_id, owner_id from item_rows where workspace_id = $1 and ref = '1005'", [s.made.workspaceId]))[0]!;
+    expect(item).toEqual({ asker_id: bob.principal.userId, owner_id: bob.principal.userId });
+    // A new Confluence version is a new version here, credited to its writer at its time.
+    const next = wiki({ author: { login: 'acct-bob', email, name: 'Bob Example' }, editor: { login: 'acct-bob', email, name: 'Bob Example' } });
+    next.pages = next.pages!.map((p) => (p.id === '1003' ? { ...p, version: 2, updated: '2026-03-06T09:00:00.000Z', body: `${p.body}\n\nOne more step.` } : p));
+    await push(s, next);
+    const head = (await s.ctx.db.query<{ credit: string; at: Date }>("select v.credit_user_id as credit, v.created_at as at from documents d join versions v on v.id = d.head_version_id where d.workspace_id = $1 and d.name = 'Refund a charge'", [s.made.workspaceId]))[0]!;
+    expect([head.credit, head.at.toISOString()]).toEqual([bob.principal.userId, '2026-03-06T09:00:00.000Z']);
+  });
+
   test('a page renamed, moved, or restricted later keeps its document, and a restricted one loses its text', async () => {
     const s = await payments();
     const wiki: Wiki = { system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '1001' }, tree: TREE, pages: PAGES };

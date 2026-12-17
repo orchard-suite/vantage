@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "type": "known",
+      "accountId": "acct-ada",
+      "accountType": "atlassian",
+      "email": "ada@example.com",
+      "publicName": "Ada",
+      "displayName": "Ada Example",
+      "timeZone": "UTC"
+    },
+    {
+      "type": "known",
+      "accountId": "acct-bob",
+      "accountType": "atlassian",
+      "email": "",
+      "publicName": "Bob Example",
+      "displayName": "Bob Example"
+    }
+  ],
+  "_links": {}
+}

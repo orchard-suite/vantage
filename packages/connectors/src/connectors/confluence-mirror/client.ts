@@ -33,6 +33,7 @@ export interface ConfluencePage {
   readonly parentId?: string | null;
   readonly parentType?: string | null;
   readonly position?: number | null;
+  /** Who made the page. */
   readonly authorId?: string;
   readonly createdAt?: string;
   readonly version?: ConfluenceVersion;
@@ -59,6 +60,15 @@ export interface ConfluenceAttachment {
   readonly version?: ConfluenceVersion;
 }
 
+/** An account as Confluence's bulk lookup answers it. */
+export interface ConfluenceUser {
+  readonly accountId: string;
+  readonly accountType?: string;
+  readonly email?: string;
+  readonly displayName?: string;
+  readonly publicName?: string;
+}
+
 interface Many<T> {
   readonly results: readonly T[];
   readonly _links?: { readonly next?: string };
@@ -76,10 +86,13 @@ export interface Confluence {
   restricted(kind: 'pages' | 'folders', id: string): Promise<boolean>;
   attachments(pageId: string): Promise<ConfluenceAttachment[]>;
   download(a: ConfluenceAttachment): Promise<ReadableStream<Uint8Array>>;
+  users(accountIds: readonly string[]): Promise<ConfluenceUser[]>;
 }
 
 /** The most ids one bulk read of pages names. */
 export const BODIES_AT_ONCE = 250;
+/** The most accounts one bulk lookup names. */
+const USERS_AT_ONCE = 100;
 
 export async function confluence(given: Ctx, s: ConfluenceSignIn): Promise<Confluence> {
   const site = s.url.replace(/\/$/, '');
@@ -126,6 +139,15 @@ export async function confluence(given: Ctx, s: ConfluenceSignIn): Promise<Confl
       const res = await ctx.fetch(url, { headers, signal: ctx.signal });
       if (!res.ok) throw new HttpError(res.status, url, await res.text());
       return res.body ?? new Blob([]).stream();
+    },
+    async users(accountIds) {
+      const out: ConfluenceUser[] = [];
+      for (let i = 0; i < accountIds.length; i += USERS_AT_ONCE) {
+        const ask = accountIds.slice(i, i + USERS_AT_ONCE);
+        const got = await fetchJson<Many<ConfluenceUser>>(ctx, `${api}/users-bulk`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ accountIds: ask }) });
+        out.push(...got.results);
+      }
+      return out;
     },
   };
 }

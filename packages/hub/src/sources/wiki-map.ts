@@ -43,6 +43,9 @@ const WikiMappingSchema = z.object({ items: z.array(RuleSchema).max(50).default(
 /** A rule's own placement, with the state field a template page seldom has made optional. */
 const ruleMapping = (rest: Record<string, unknown>): Mapping => checkMapping({ state: 'Status', states: {}, ...rest });
 
+/** The mapping a page's document is read by: it maps no one, so every person is found by their account. */
+export const plainMapping = (): Mapping => ruleMapping({});
+
 /** The mapping a Confluence mirror keeps, read; throws 400 with the reason when it is not one. */
 export function parseWikiMapping(text: string): WikiMapping {
   let raw: unknown;

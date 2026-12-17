@@ -21,10 +21,11 @@ import type { Db } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { saveDocument } from '../documents/save.ts';
-import { documentById, headVersion } from '../documents/repo.ts';
+import { documentById, headVersion, type VersionRow } from '../documents/repo.ts';
 import { incomingFiles, pageFiles } from '../documents/pages.ts';
 import type { SourceRow } from './repo.ts';
 import type { MirrorRow } from './mirror.ts';
+import type { TrackerPeople } from '../tracking/tracker-people.ts';
 import { ruleFor, type WikiRule } from './wiki-map.ts';
 
 /** What the hub keeps of one page or folder of a mirrored space. */
@@ -51,7 +52,18 @@ export interface WikiRun {
   readonly m: MirrorRow;
   readonly source: SourceRow;
   readonly rules: readonly WikiRule[];
+  /** The hub person a Confluence account is, found as the Jira mirror finds one (VAN-3090). */
+  readonly people: TrackerPeople;
 }
+
+/**
+ * Whose work a save of a page's document is: a Confluence version's
+ * author, at its time, or `carry` for the mirror's own housekeeping (a
+ * rename, a restriction, links that follow), which keeps the credit and the
+ * time of the version it builds on (VAN-3185). Never the person who set up
+ * the mirror.
+ */
+export type PageCredit = 'carry' | { readonly userId: string | null; readonly at?: string };
 
 /** The one page a mirrored page's document holds. */
 export const PAGE_FILE = 'pages/page.md';
@@ -66,11 +78,33 @@ export function pageYaml(title: string, artifacts: readonly { file: string; titl
   return stringify({ title, views: [{ id: 'page', kind: 'doc', title, file: PAGE_FILE }], ...(artifacts.length ? { artifacts: artifacts.map((a) => ({ file: a.file, title: a.title })) } : {}) });
 }
 
-/** Saves a page's document as the mirror's connector: a new one when `documentId` is undefined. */
-export async function savePage(w: WikiRun, documentId: string | undefined, yaml: string, files: Readonly<Record<string, Uint8Array>> | undefined, message: string): Promise<string> {
-  const r = await saveDocument(w.ctx, { orgId: w.m.org_id, workspaceId: w.m.workspace_id, documentId, yaml, ...(files ? { files: incomingFiles(w.ctx, w.m.org_id, files) } : {}), authorUserId: w.m.started_by, who: `connector:${w.source.id}`, surface: 'worker', message });
+/**
+ * Saves a page's document as the mirror's connector: a new one when
+ * `documentId` is undefined. A save that changes nothing, of the version
+ * the head was written from, credits the head to `by` in place, so a read
+ * of every page credits what earlier runs wrote without a second version.
+ */
+export async function savePage(w: WikiRun, documentId: string | undefined, yaml: string, files: Readonly<Record<string, Uint8Array>> | undefined, message: string, by: PageCredit): Promise<string> {
+  const headAt = by === 'carry' && documentId ? (await w.ctx.db.query<{ at: Date }>('select v.created_at as at from documents d join versions v on v.id = d.head_version_id where d.id = $1', [documentId]))[0]?.at : undefined;
+  const who = by === 'carry' ? { authorUserId: w.m.started_by, credit: 'carry' as const, ...(headAt ? { at: headAt.toISOString() } : {}) } : { authorUserId: by.userId, ...(by.at ? { at: by.at } : {}) };
+  const r = await saveDocument(w.ctx, { orgId: w.m.org_id, workspaceId: w.m.workspace_id, documentId, yaml, ...(files ? { files: incomingFiles(w.ctx, w.m.org_id, files) } : {}), ...who, who: `connector:${w.source.id}`, surface: 'worker', message });
   if (r.status === 'conflict') throw new Error(`${r.document.slug} changed while the mirror wrote it`);
+  if (r.status === 'unchanged' && by !== 'carry' && r.version.message === message) await creditHead(w, r.version, by.userId, by.at);
   return r.document.id;
+}
+
+/**
+ * Credits a head the mirror wrote earlier to its Confluence writer, at the
+ * version's time: the versions before it that the hub wrote later than
+ * that are moved back to it, so the history keeps its order.
+ */
+async function creditHead(w: WikiRun, head: Pick<VersionRow, 'id' | 'document_id' | 'credit_user_id' | 'author_user_id' | 'created_at'>, userId: string | null, at: string | undefined): Promise<void> {
+  const when = at && Date.parse(at) < Date.now() ? new Date(at) : head.created_at;
+  if (head.credit_user_id === userId && head.author_user_id === userId && head.created_at.getTime() === when.getTime()) return;
+  await w.ctx.db.transaction(async (tx) => {
+    await tx.query('update versions set created_at = $2 where document_id = $1 and created_at > $2 and id <> $3', [head.document_id, when, head.id]);
+    await tx.query('update versions set author_user_id = $2, credit_user_id = $2, created_at = $3 where id = $1', [head.id, userId, when]);
+  });
 }
 
 /** The files a page's document keeps that no picture shows, as its YAML lists them. */
@@ -161,7 +195,7 @@ export async function keepTree(w: WikiRun, wiki: Wiki): Promise<TreeKept> {
     if (n.restricted) {
       // Text carried before the page was restricted comes out (VAN-2033); the document stays, so links to it still land.
       const doc = documentId ? await documentById(db, documentId) : undefined;
-      if (doc && row && !row.restricted) await savePage(w, doc.id, pageYaml(row.title || n.id), pageFiles({ [PAGE_FILE]: RESTRICTED(n.url) }), 'restricted in Confluence (VAN-2033)');
+      if (doc && row && !row.restricted) await savePage(w, doc.id, pageYaml(row.title || n.id), pageFiles({ [PAGE_FILE]: RESTRICTED(n.url) }), 'restricted in Confluence (VAN-2033)', 'carry');
     } else {
       if (needsFolder(n)) {
         folderId = await keepFolder(w, n, row, parentFolder, place ?? 0);
@@ -172,12 +206,12 @@ export async function keepTree(w: WikiRun, wiki: Wiki): Promise<TreeKept> {
         if (row?.item_id) unruled.push(n.id);
         const doc = documentId ? await documentById(db, documentId) : undefined;
         if (!doc) {
-          documentId = await savePage(w, undefined, pageYaml(n.title || n.id), pageFiles({ [PAGE_FILE]: waiting(n) }), `kept from Confluence page ${n.id}`);
+          documentId = await savePage(w, undefined, pageYaml(n.title || n.id), pageFiles({ [PAGE_FILE]: waiting(n) }), `kept from Confluence page ${n.id}`, { userId: null, ...(n.created ? { at: n.created } : {}) });
           made++;
         } else if (row && row.title !== n.title && row.version !== null) {
           const head = await headVersion(db, doc);
           // A rename moves the document's title; its text and files stay as the head has them.
-          if (head) await savePage(w, doc.id, pageYaml(n.title, artifactsOf(head.yaml)), undefined, 'renamed in Confluence');
+          if (head) await savePage(w, doc.id, pageYaml(n.title, artifactsOf(head.yaml)), undefined, 'renamed in Confluence', 'carry');
         }
         const inFolder = folderId ?? parentFolder;
         const at = folderId ? 0 : place;

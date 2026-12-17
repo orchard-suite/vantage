@@ -108,6 +108,8 @@ interface Run {
   readonly defaults: Map<string, Owner | undefined>;
   readonly u: Unmapped;
   readonly source: SourceRow;
+  /** A template page's maker owns its item when its owner field places no one, as a page has no assignee (VAN-3202). */
+  readonly askerOwns: boolean;
 }
 
 async function kindFor(r: Run, prefix: string): Promise<KindRow | undefined> {
@@ -165,13 +167,14 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
   // A value that does not fit its label is cut or left out, never the ticket: the item lands, and the run says what it lost.
   const labels = keepLabels(def, placed.labels, t.key, r.u);
   const placedOwner = await r.people(placed.owner, t.url);
-  const owner = (placedOwner ? ownerKey(placedOwner) : undefined) ?? (await defaultOwner(r)) ?? null;
+  const reporter = await r.people(t.reporter, t.url);
+  const asker = reporter?.kind === 'user' && r.askerOwns ? ownerKey(reporter) : undefined;
+  const owner = (placedOwner ? ownerKey(placedOwner) : undefined) ?? (await defaultOwner(r)) ?? asker ?? null;
   const holders: string[] = [];
   for (const h of placed.holders) {
     const o = await r.people(h, t.url);
     if (o?.kind === 'user') holders.push(o.id);
   }
-  const reporter = await r.people(t.reporter, t.url);
   const userOf = async (who: Ticket['reporter']): Promise<string | null> => {
     const o = await r.people(who, t.url);
     return o?.kind === 'user' ? o.id : null;
@@ -369,7 +372,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const u: Unmapped = {};
   // What earlier runs copied passes the guard's rules of today before this batch lands (VANW-909).
   await maskMirror(ctx, p, m).catch((err: unknown) => warnings.push(`stored text was not masked: ${(err as Error).message}`));
-  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source };
+  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.address, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source, askerOwns: rule !== undefined };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
   const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);

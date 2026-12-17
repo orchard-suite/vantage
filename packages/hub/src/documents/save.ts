@@ -91,6 +91,8 @@ export interface SaveInput {
    * as a split's new document does with the credit of the one it came from.
    */
   readonly credit?: Credit | undefined;
+  /** When the version's work was done, for work that came from another system (an ISO time); never later than now, nor before the version it builds on. Left out, now. */
+  readonly at?: string | undefined;
   /** Who saves, when a person or an agent does: a kind's base in another workspace must be one they can read (VAN-3025). */
   readonly writer?: Principal | undefined;
   /** A new document written into an area of a space names what it is, one of the kinds the area holds (VAN-2040); the hub's own acts carry it. */
@@ -236,7 +238,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
     if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
-    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)', [
+    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, greatest(least(coalesce($15::timestamptz, now()), now()), $16::timestamptz))', [
       id,
       input.orgId,
       doc.id,
@@ -251,6 +253,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       head?.id ?? null,
       input.writer?.conversation ?? null,
       creditOf(input, head),
+      input.at ?? null,
+      head?.created_at ?? null,
     ]);
     phases.lap('version');
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;

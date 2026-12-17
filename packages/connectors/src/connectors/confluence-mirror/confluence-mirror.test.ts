@@ -22,6 +22,7 @@ const space = (first: readonly Route[] = []) =>
     { match: '/pages/1003/attachments', file: 'confluence-attachments-1003.json' },
     { match: /\/attachments\?/, json: { results: [] } },
     { match: '/download/', json: 'bytes' },
+    { match: '/users-bulk', file: 'confluence-users.json' },
   ]);
 
 const run = async (fetch: FetchLike, kept = keptStore(), over: Partial<typeof config> = {}): Promise<Batch> => {
@@ -48,6 +49,21 @@ describe('a Confluence mirror reads its space (VAN-3202)', () => {
     const asked = f.calls.flatMap((c) => [/[?&]id=([\d,]+)/.exec(c.url)?.[1]?.split(',') ?? [], /\/pages\/(\d+)\/attachments/.exec(c.url)?.[1] ?? []].flat());
     expect(asked.filter((id) => ['1004', '1007', '1008'].includes(id))).toEqual([]);
     expect(JSON.stringify(b.wiki)).not.toContain('Salar');
+  });
+
+  test('a page names its maker and the writer of its version as Atlassian accounts with their names, so the hub never credits the mirror\'s owner', async () => {
+    const f = space();
+    const b = await run(f.fetch);
+    const page = (id: string) => b.wiki!.pages!.find((p) => p.id === id)!;
+    expect(page('1001').author).toEqual({ login: 'acct-ada', email: 'ada@example.com', name: 'Ada Example' });
+    expect(page('1001').editor).toEqual(page('1001').author);
+    expect(page('1005').author).toEqual({ login: 'acct-bob', name: 'Bob Example' });
+    // An account the lookup does not answer still names its writer, by its id.
+    expect(page('1003').editor).toEqual({ login: 'acct-cy' });
+    expect(page('1003').updated).toBe('2026-03-05T09:00:00.000Z');
+    const asked = f.calls.filter((c) => c.url.includes('/users-bulk'));
+    expect(asked.map((c) => c.method)).toEqual(['POST']);
+    expect((JSON.parse(asked[0]!.body!) as { accountIds: string[] }).accountIds.sort()).toEqual(['acct-ada', 'acct-bob', 'acct-cy']);
   });
 
   test('a file that was not sent is read again on the next run, and the space is complete only once it is', async () => {

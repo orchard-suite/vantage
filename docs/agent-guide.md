@@ -10614,6 +10614,21 @@ behind it, members, a sister, cutover, and a copy holds here too.
   it; a rule that names no `state` places none and warns of none. A tracker key a template page names (`PAY-7`) relates its item to
   that item wherever the organization keeps it, such as in a Jira
   mirror. Another URL stays a link.
+- **People.** Who wrote and changed each page comes across, each
+  Atlassian account found as the Jira mirror finds it (VAN-3090): by
+  email where Confluence shows one, else as a pending person shown by
+  their Confluence name and known by their account, the same person a
+  Jira mirror of the same site finds. A page's document is owned by the
+  page's maker and made when the page was. Each version the mirror
+  writes is credited to whoever wrote that Confluence version, at its
+  time, so the space's list and a document's history name the real
+  editors; the mirror's own housekeeping (a rename, a restriction, a link
+  that follows an item) keeps the credit of the version before it. The
+  person who set the mirror up is never credited. A template page's item
+  asks as the page's maker and is owned by whoever its rule's `owner`
+  field names, else its `defaults.owner`, else the maker. A rule's
+  `people` lines map accounts for its items as they do for Jira;
+  Confluence's own app accounts are never people.
 - **Restricted pages never come across** (VAN-2033). A page Confluence
   restricts, and every page under it, carries no title, text, or file;
   a page whose restriction cannot be read counts as restricted. Every
@@ -10636,8 +10651,11 @@ behind it, members, a sister, cutover, and a copy holds here too.
   with why. One page never makes the whole space read again. A copy
   finishes once every page was read and nothing is owed. Each run counts
   the pages it wrote and the template pages it wrote as items
-  (`pages=` and `items=` on the connector's runs). Comments and
-  page history are not carried.
+  (`pages=` and `items=` on the connector's runs). A full read credits
+  documents and items written before people came across, in place: a
+  document whose text did not change gets no second version, and an item
+  is never made twice. Comments, and the versions no run read, are not
+  carried.
 - **Cutover.** `"action": "cutover"` stops the connector and the space
   takes writes. Make the Confluence space read-only in Confluence, so
   nobody keeps writing there.
