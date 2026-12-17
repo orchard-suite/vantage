@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.33.0](https://github.com/orchard-suite/vantage/compare/v7.32.2...v7.33.0) (2026-12-17)
+
+### Features
+
+* **vantage:** read a confluence space to mirror ([542bc1f](https://github.com/orchard-suite/vantage/commit/542bc1f7e5bff336f8daa569ca67550294ee4d48))
+* **vantage:** mirror a confluence space into a space ([4871e79](https://github.com/orchard-suite/vantage/commit/4871e7998c7f658010b8a4744eb14d6498345653))
+
+### Bug Fixes
+
+* **vantage:** a mapped type or state field is a label too ([cf5cb84](https://github.com/orchard-suite/vantage/commit/cf5cb844b72c27b106c2ee5d1b9e102cb09c87af))
+
 ## [7.32.2](https://github.com/orchard-suite/vantage/compare/v7.32.1...v7.32.2) (2026-12-17)
 
 ### Bug Fixes
