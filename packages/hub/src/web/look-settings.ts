@@ -37,6 +37,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-h h2{margin:0;font:var(--w-strong) var(--fs-l)/1.3 var(--font)}
 .st-h .n{color:var(--muted);font-size:var(--fs-s)}
 .st-h .sp{flex:1}
+.st-sub{margin:0;padding:10px 16px 2px;color:var(--muted);font:var(--w-strong) var(--fs-s)/1.3 var(--font)}
 .st-h>p{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-s);line-height:1.5}
 .st-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
 .st-h+.st-row{border-top:0}

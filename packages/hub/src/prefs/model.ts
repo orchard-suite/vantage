@@ -86,6 +86,8 @@ export const PREFS = {
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
   'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
   /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
+  /** The model the person's new conversations start on (ORC-0080 point 6); empty follows what an admin set for them, else the agent template's or the hub's. Theirs alone. */
+  'sprout.model': { schema: z.string().trim().max(100), fallback: '', personal: true },
   'sprout.persona': { schema: z.union([z.literal(''), z.string().regex(PERSONA_NAME)]), fallback: '', personal: true },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 

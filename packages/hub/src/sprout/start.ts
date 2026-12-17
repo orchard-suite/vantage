@@ -14,13 +14,14 @@ import type { AboutRef } from './contract.ts';
 import { advance } from './hosted.ts';
 import { heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { heldTemplate } from '../catalog/templates.ts';
+import { pickModel } from './model-pick.ts';
 import { sproutSettings } from './settings.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** What a person asks for when they start a conversation. */
 export interface Opening {
-  /** The model, for one that runs in the hub; a host's agent picks its own. */
-  readonly model: string;
+  /** The model picked for it, if any: pickModel decides what it runs on. */
+  readonly model?: string | undefined;
   /** The thing it is opened from: an item, a step of one, or a run. */
   readonly about?: AboutRef;
   /** A machine of the person's own, by the name they gave it, or the shared host. */
@@ -86,7 +87,8 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
   const about = open.about ? await aboutOf(ctx, p, open.about) : undefined;
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
-  const row = await createConversation(ctx.db, o, open.model, host, template?.name);
+  const { model } = await pickModel(ctx, p, { pick: open.model, template: template !== undefined });
+  const row = await createConversation(ctx.db, o, model, host, template?.name);
   // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
   // A step's button does the step's work, so the agent speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).

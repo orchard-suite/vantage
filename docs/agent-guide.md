@@ -5852,6 +5852,36 @@ restore: 3
 ---
 ```
 
+#### One stack, everywhere the person works
+
+The same layers reach every place a person works (ORC-0080): Sprout,
+every conversation the shared host opens for them, and the agent on
+their laptop. Lowest first: the runtime's own words (Sprout's kernel, or
+Claude Code's with its template's), the estate (`instructions`), each
+domain (the layer of the home space of each scope above the space,
+outermost first), the program (`instructions/<workspace>`), and the
+person (their persona, then their standing instructions). Each part
+carries its version, so a session can say which it ran.
+
+On a laptop, the plugin's session-start hook reads your stack from the
+hub you are signed in to and keeps a copy at
+`~/.cache/vantage/stack/<hub>/_.md`; in a repository its estate maps to
+a space, also `<space>.md`, which adds that space's domains and its own
+layer. Your user memory loads the copy with an import line,
+`@~/.cache/vantage/stack/<hub>/_.md`. The hook says one line: its
+version and path, or how old the copy is when the hub does not answer.
+When it says the text changed since the session loaded it, read the
+file: it replaces what was loaded. `vantage stack [--space <slug>]` does
+the same by hand.
+
+#### Its model
+
+A conversation's model follows one order: the model an admin locked for
+the person, else the one picked in the conversation, else the person's
+default (their `sprout.model` preference), else the one an admin set for
+them, else the agent template's, else the hub's. A locked model hides
+the composer's pick.
+
 #### Its skills
 
 A skill is a text that guides how Sprout does one type of job; a command
@@ -5873,7 +5903,9 @@ calls each `<plugin>:<name>`, and the plugin says its one source:
 The addresses:
 
 - `sprout`: the settings, as YAML. Anyone reads them; a Platform admin
-  writes them. `turns` says what one turn may spend: `turn_usd`,
+  writes them. `people` sets a person's default model, by sign-in
+  address: `- person: <address>`, `model: <id>`, and `lock: true` to
+  keep them to it. `turns` says what one turn may spend: `turn_usd`,
   `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
   its cap and says so. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret

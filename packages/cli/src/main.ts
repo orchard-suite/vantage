@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStack, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -56,6 +56,9 @@ const HELP = `vantage <command> [options]
   standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a space, in the
                   user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
+  stack [--space <slug>] [--hub <url>]  Refresh this machine's copy of your stack of instructions (estate, domains,
+                  program, person), the one every conversation the hub opens for you reads, and print one line: its
+                  version and where the file is, or how old the copy is. Import the file in your user memory. The session hook runs it.
   left --session <id>  The Stop hook's check: while the open pieces of what this session's run was handed are
                   still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
                   has no order, or this machine is not signed in. When none are, the session's turn is its person's.
@@ -258,6 +261,17 @@ async function main(argv: string[]): Promise<number> {
         claimsLines(rest, link.url, kinds).catch(() => []),
       ]);
       console.log([standard, ...claims].join('\n'));
+      return 0;
+    }
+    case 'stack': {
+      const link = readHubLink();
+      if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
+      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
+      const space = str('space');
+      // The general copy is the one user memory imports; a space adds its domains and its program's own.
+      const lines = [(await refreshStack(link.url, rest)).line];
+      if (space) lines.push((await refreshStack(link.url, rest, space)).line);
+      console.log(lines.join('\n'));
       return 0;
     }
     case 'listen':

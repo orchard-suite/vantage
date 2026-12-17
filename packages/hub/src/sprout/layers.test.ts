@@ -5,6 +5,8 @@ import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
+import { pickModel } from './model-pick.ts';
+import { personStack } from './stack.ts';
 
 describe("Sprout's instruction layers", () => {
   let t: TestApp;
@@ -76,5 +78,29 @@ describe("Sprout's instruction layers", () => {
     expect(at('## Space shop: set by its owners, at instructions/shop\n\nCall orders jobs.')).toBeGreaterThan(at('## Estate'));
     expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Space shop'));
     expect((await eve.attempt('vantage_write', { writes: [{ address: 'instructions/@me', text: 'x' }] })).text).toContain('instructions/@me is read only');
+  });
+  test("a person's stack is the estate's, then the space's, then their own, and never a space they may not read", async () => {
+    const stack = await personStack(t.ctx, eveP, { space: 'shop' });
+    expect(stack.parts.map((x) => `${x.layer} ${x.name}`)).toEqual(['estate estate', 'program shop', 'person standing']);
+    expect(stack.text.indexOf('<estate-instructions')).toBeLessThan(stack.text.indexOf('<program-instructions name="shop"'));
+    expect(stack.text.indexOf('<program-instructions')).toBeLessThan(stack.text.indexOf('<person-instructions name="standing"'));
+    const cal = (await t.bearer('cal')).principal;
+    expect((await personStack(t.ctx, cal, { space: 'shop' })).parts.map((x) => x.layer)).not.toContain('program');
+    // Any part that moves moves the version a session records.
+    await writePrefs(t.ctx.db, eveId, { 'sprout.instructions': 'Call me Eve, please.' });
+    expect((await personStack(t.ctx, eveP, { space: 'shop' })).version).not.toBe(stack.version);
+  });
+
+  test("an admin's lock on a person's model beats their pick and their own default; unlocked, the pick wins, then theirs, then the admin's", async () => {
+    const withPeople = (lock: boolean): string => `people:\n  - person: Eve@Example.com\n    model: admin-model\n    lock: ${lock}\n`;
+    await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withPeople(true) }] });
+    await writePrefs(t.ctx.db, eveId, { 'sprout.model': 'own-model' });
+    expect(await pickModel(t.ctx, eveP, { pick: 'picked' })).toEqual({ model: 'admin-model', locked: true });
+    expect((await eve.attempt('vantage_write', { writes: [{ address: 'sprout', text: withPeople(false) }] })).text).toContain('only a Platform admin');
+    await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withPeople(false) }] });
+    expect(await pickModel(t.ctx, eveP, { pick: 'picked' })).toEqual({ model: 'picked', locked: false });
+    expect(await pickModel(t.ctx, eveP)).toEqual({ model: 'own-model', locked: false });
+    await writePrefs(t.ctx.db, eveId, { 'sprout.model': '' });
+    expect(await pickModel(t.ctx, eveP)).toEqual({ model: 'admin-model', locked: false });
   });
 });

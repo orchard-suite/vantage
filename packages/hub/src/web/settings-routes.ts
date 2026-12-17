@@ -4,6 +4,7 @@
  * connections, and each space's settings. The old addresses answer here:
  * /account sends to Tokens and connections.
  */
+import { holding } from '../toolshed/packs.ts';
 import { readDeskCount } from './rail-badges.ts';
 import { spaceCode } from '../tracking/codes.ts';
 import { codeFixed } from '../tracking/code-rename.ts';
@@ -91,9 +92,12 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
       : layered;
     const sprout = await sproutSettings(ctx.db, p.orgId);
-    const view = prefsModel({ org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+    const email = org ? undefined : (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [p.userId]))[0]?.email?.toLowerCase();
+    const set = email ? sprout.people.get(email) : undefined;
+    const packs = email ? await holding(ctx.config, email) : undefined;
+    const view = prefsModel({ model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
     const title = org ? 'Default preferences' : 'General';
-    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config) }), view: { kind: 'prefs', ...view } }, desk);
+    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config), packs: packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
   });
 
   app.get('/settings/notifications', async (c) => {

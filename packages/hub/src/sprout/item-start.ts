@@ -149,7 +149,7 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
     throw badRequest(asked ? `${pick.template ?? pick.host} is not a place ${f.item.key} may run for you; ${open ? `it may run on ${open}` : offer.says ?? 'it may run nowhere'}` : (offer.says ?? `${f.item.key} may run nowhere for you`));
   }
   const template = offer.held.find((t) => t.name === at.template);
-  const { row } = await startConversation(ctx, p, o, { model: defaultModel(ctx), about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
+  const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
   ctx.log.info('sprout.item.started', { item: f.item.key, conversationId: row.id, host: at.host, ...(at.template ? { template: at.template } : {}), picked: asked });
   return { row, started: true, line: `${f.item.key} runs on ${at.title}` };
 }
