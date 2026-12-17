@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.72.0](https://github.com/orchard-suite/vantage/compare/v7.71.1...v7.72.0) (2026-12-17)
+
+### Features
+
+* **vantage:** library reads the query bar ([a1ac3bb](https://github.com/orchard-suite/vantage/commit/a1ac3bbb9d6c509cf50c410cd13fc63bb7e8f737))
+
 ## [7.71.1](https://github.com/orchard-suite/vantage/compare/v7.71.0...v7.71.1) (2026-12-17)
 
 ### Bug Fixes
