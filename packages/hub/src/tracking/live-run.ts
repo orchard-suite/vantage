@@ -6,6 +6,7 @@
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
+import { agentAct, usedGrant } from '../grants/write.ts';
 import { tooLongError } from '@vantage/model/too-long';
 import { tooLong } from '@vantage/model/too-long';
 import { tickedAct } from '../desk/acts.ts';
@@ -115,7 +116,7 @@ export const ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refin
  * an event on the item, and goes onto the broker for the runtime.
  */
 export async function actOnRun(ctx: AppContext, p: Principal, ref: string, act: RunAct, text: string | undefined, key: string | undefined): Promise<WriteAnswer> {
-  if (isAgent(p) || p.module) throw forbidden('a person retries, refines, or withdraws a run; its runtime decides nothing of it alone');
+  const grant = await agentAct(ctx, p, 'run', 'a person retries, refines, or withdraws a run; its runtime decides nothing of it alone');
   if (!RUN_ACTS.includes(act)) throw badRequest(`a run is retried, refined, or withdrawn: ${RUN_ACTS.join(', ')}`);
   const words = text?.trim() || undefined;
   if (act === 'refine' && !words) throw badRequest('refine says what the next round should do differently (text)');
@@ -126,11 +127,13 @@ export async function actOnRun(ctx: AppContext, p: Principal, ref: string, act: 
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     if (!needsSomeone(s.live)) throw new HttpError(409, s.live ? `${s.key}'s run ${s.live.run} ${s.live.outcome === null ? 'still works' : s.live.acted ? `was already ${ACTED[s.live.acted]}` : `ended ${s.live.outcome}`}, so it asks for nobody` : `${s.key} has no run`);
     const run = s.live!.run;
     const events: { id: string; data: EventData }[] = [...(words ? [{ id: s.id, data: { type: 'noted' as const, text: words, to: NEXT_ROUND } }] : []), { id: s.id, data: { type: 'run-acted', run, act } }];
     return { events, line: `run ${run} on ${s.key} ${act === 'refine' ? 'refined, and retried' : ACTED[act]}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
+  await usedGrant(ctx, p, grant, `${ACTED[act]} the run on ${f.item.key}`);
+  return answer;
 }

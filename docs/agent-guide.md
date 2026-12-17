@@ -5109,7 +5109,10 @@ note you may change has Edit or retract under it.
   answer clears the question and nothing else.
   An agent asks one of three things and names which with `asks`
   (VAN-3186): `"ruling"`, where the work clashes with a decision record
-  or an item, named by its key in the question; `"choice"`, between two
+  or an item, named by its key in the question, beside every accepted
+  record on the same ground: the records it amends, relates to, or
+  supersedes, and theirs. The hub refuses a ruling that leaves one out,
+  and names it, so read them all before you pick; `"choice"`, between two
   answers that are each the best, sent as choices; `"yours"`, a step
   only the person can do with their own hands or sign-in, or a fact
   only they hold. The hub refuses any other question from an agent, and
@@ -5242,26 +5245,40 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
-  hands a person a step only they can do (VAN-3188). An ask is never an
-  item: the step is a card on the item it blocks, and no item is filed
-  for it. A question asks for words; a step asks for an act. The card
-  goes to the person a question would ask (or `to`: an email, or
-  `team:<slug>`), shows the title in bold and the `body` under it, and
-  has one button, I did it, with room for a note. The item stays in its
-  state and waits on them, under Do in their Inbox and on its own page.
-  When they press it, the card clears and you hear it as you hear any
-  answer. When they cannot do it, they say why in words, and you hear
-  that. The same step sent again changes nothing. A step has no day of
-  its own: it has the timing of the work it blocks. Keep the title and
-  the body to 600 characters together, and put more in a note. The body
-  says where to do the act and how, in steps a person can follow, and
-  never says an agent closes it. A yes or a no, such as leave to delete
-  or to send, is words: ask it with choices, never a step. Send one
-  card for one wish, never a question and a step for the same thing.
-  When you tell the person, say where they act and what they press:
-  answer on the item, or do the step and press I did it on the item.
-  Never tell them to answer in the conversation what the item asks.
+- `{"item": "SW-12", "task": {"steps": [{"title": "Sign in to the build host's console", "needs": "sign-in"}, {"title": "Publish the status edition", "needs": "act", "act": "status"}]}}`
+  hands a person every step only they can do, at once (VAN-3188). An
+  ask is never an item: the steps are one card on the item they block,
+  with a row and a button for each, and no item is filed for them. A
+  question asks for words; a step asks for an act. Bring every step the
+  job needs in the first call, before you build, so the person acts
+  once: up to 8 steps. Each says what it `needs`: `sign-in` (their own
+  account or a passkey), `hands` (an act in the world, such as a call),
+  or `act`, an act the hub keeps from agents, named in `act` (`fold`,
+  `status`, `undo-run`, `run`, `job`). An `act` step's row offers
+  Let my agents do this: one press grants the act once (see Acts
+  granted once), and you take it from then. The card goes to the person
+  a question would ask (or `to`: an email, or `team:<slug>`), shows each
+  title in bold and its `body` under it, and has I did it and I cannot
+  on each row, with room for a note. The item stays in its state and
+  waits on them, under Do in their Inbox and on its own page. Each
+  press clears its row, and you hear it as you hear any answer. When
+  they cannot do it, they say why in words, and you hear that. The same
+  step sent again changes nothing. A step found after the person already
+  answered a step of the same run is refused unless you say in `late`
+  why the first call could not know it; the card shows that line. A
+  step has no day of its own: it has the timing of the work it blocks.
+  Keep each title and body to 600 characters together, and put more in
+  a note. The body says where to do the act and how, in steps a person
+  can follow, and never says an agent closes it. A yes or a no, such as
+  leave to delete or to send, is words: ask it with choices, never a
+  step. Send one card for one wish, never a question and a step for the
+  same thing. When you tell the person, say where they act and what
+  they press: do the steps and press I did it on the item. Never tell
+  them to answer in the conversation what the item asks.
+- No ask lives only in a conversation. A reply that ends "Keep this
+  conversation open" while your run has no open card is sent back once
+  at the stop: give every step a card with `task` first, then end with
+  "Safe to close this conversation."
 - `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
   question your side no longer needs (VAN-3137): the fact that settles
   it landed (a record, a run, a release), or it was asked in error. The
@@ -6256,6 +6273,29 @@ policy.
   history reads `ada@example.com accepting PROP-3: changed labels end`.
   The person must write each item a change touches. An agent never
   accepts or declines one.
+
+### Acts granted once {#act-grants}
+
+Some acts the hub refuses to every agent call, though they need only a
+person's hands: what to do is settled, and the person would press the
+button themselves. A person grants their agents one such act once, by
+their own hand in Settings, Agents (or Let my agents do this on a step's
+row), for every agent acting for them or for one agent. From then the
+hub lets those agents take it, and writes each time down on the grant:
+what, by which agent, in which run. The person revokes it there, and it
+ends at once.
+
+The acts: `fold` (apply a fold of a restricted space as an area),
+`status` (publish a status edition), `undo-run` (undo a run's changes),
+`run` (retry, refine, or withdraw a run that ended asking for you), and
+`job` (make, change, or remove a delegation job). A grant lends the hands,
+never a role the person lacks. Without one, the refusal says so: hand
+the act to your person as a step with `needs: act` and `act`. No grant
+reaches approving, accepting a proposal, granting an exception
+(VAN-2010), applying a reorganization that changes addresses
+(VAN-3045), answering a question, granting a delegation or an act,
+minting a token, or putting an item into now (VAN-3164). An agent never
+grants itself an act, and a job's agent is never covered.
 
 ### Delegation jobs {#routines}
 

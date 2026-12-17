@@ -5,6 +5,7 @@
  * makes and changes it. The agent's person may also pause or end it, to
  * stop their agent. A person acts; an agent or an app never does.
  */
+import { agentAct, usedGrant } from '../grants/write.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
@@ -25,10 +26,6 @@ export const ROUTINE_NAME_MAX = 120;
 export const ROUTINE_NOTE_MAX = 2_000;
 /** The most items one run of a pack routine takes. */
 export const PACK_MAX = 50;
-
-function person(p: Principal, what: string): void {
-  if (p.module || isAgent(p)) throw forbidden(`${what} is a person's act; an agent or an app never makes it`);
-}
 
 /** What a caller sends to make or change a routine: the trigger as plain fields, so text and JSON say it the same way. */
 export interface RoutineInput {
@@ -128,7 +125,7 @@ const answers = (p: Principal, s: Pick<Standing, 'grantedBy'>): boolean => overr
 
 /** Makes a routine on a delegation in force and answers it. */
 export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput): Promise<Routine> {
-  person(p, 'making a routine');
+  const grant = await agentAct(ctx, p, 'job', "making a delegation job is a person's act; an agent or an app never makes it");
   if (!i.delegation) throw badRequest(`a delegation job sits on a standing delegation: delegation: <number> (vantage_outline ${DELEGATIONS})`);
   const s = await standingByNumber(ctx.db, p.orgId, i.delegation);
   if (!s || !(answers(p, s) || s.agentUser === p.userId)) throw new HttpError(404, `no ${DELEGATIONS}/${i.delegation} that you may read`);
@@ -136,13 +133,15 @@ export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput
   if (!inForce(s)) throw badRequest(`${DELEGATIONS}/${s.number} is not in force; grant a new one first`);
   const trigger = await triggerOf(ctx, p.orgId, i);
   const terms: Terms = { ...words(i), trigger, ...handoutOf(i), stamp: await stampOf(ctx, p, i, trigger) };
-  return ctx.db.transaction(async (tx) => {
+  const made = await ctx.db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.routines.' || $1))", [p.orgId]);
     const number = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from routines where org_id = $1', [p.orgId]))[0]!.n);
     const r = await appendRoutine(tx, p.orgId, `routine:${ulid()}`, undefined, { type: 'made', number, delegationId: s.id, ...terms }, { userId: p.userId });
     ctx.log.info('routine.made', { number, delegation: s.number, on: terms.trigger.on });
     return r;
   });
+  await usedGrant(ctx, p, grant, `made ${ROUTINES}/${made.number}`);
+  return made;
 }
 
 /** A routine the caller may read: its delegation's grantor, the agent's person, its maker, or an admin. */
@@ -157,7 +156,7 @@ export type RoutineAct = { readonly change: RoutineInput } | { readonly pause: t
 
 /** Changes a routine's terms, or pauses, resumes, or ends it. Answers whether anything changed. */
 export async function actOnRoutine(ctx: AppContext, p: Principal, n: number, act: RoutineAct): Promise<{ routine: Routine; changed: boolean }> {
-  person(p, 'changing a routine');
+  const grant = await agentAct(ctx, p, 'job', "changing a delegation job is a person's act; an agent or an app never makes it");
   const { routine, standing } = await readableRoutine(ctx, p, n);
   const stops = 'pause' in act || 'end' in act;
   if (!answers(p, standing) && !(stops && standing.agentUser === p.userId)) throw forbidden(`${ROUTINES}/${n} is changed by the person who granted ${DELEGATIONS}/${standing.number}, or an admin; the agent's person may pause or end it`);
@@ -165,7 +164,7 @@ export async function actOnRoutine(ctx: AppContext, p: Principal, n: number, act
   // A trigger is checked against the kinds before the transaction, which reads nothing else.
   const trigger = 'change' in act && act.change.on !== undefined ? await triggerOf(ctx, p.orgId, act.change) : undefined;
   const stamp = 'change' in act ? await stampOf(ctx, p, act.change, trigger ?? routine.trigger, routine) : undefined;
-  return ctx.db.transaction(async (tx) => {
+  const out = await ctx.db.transaction(async (tx) => {
     const before = (await routineById(tx, routine.id, true))!;
     if ('pause' in act || 'resume' in act) {
       const pause = 'pause' in act;
@@ -181,4 +180,6 @@ export async function actOnRoutine(ctx: AppContext, p: Principal, n: number, act
     if (!Object.keys(changed).length) return { routine: before, changed: false };
     return { routine: await appendRoutine(tx, p.orgId, before.id, before, { type: 'changed', ...changed }, { userId: p.userId }), changed: true };
   });
+  if (out.changed) await usedGrant(ctx, p, grant, `${'pause' in act ? 'paused' : 'resume' in act ? 'resumed' : 'end' in act ? 'ended' : 'changed'} ${ROUTINES}/${n}`);
+  return out;
 }

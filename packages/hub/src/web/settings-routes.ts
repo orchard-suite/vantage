@@ -24,6 +24,7 @@ import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
 import { machinesOf } from '../sprout/hosts.ts';
 import { delegationRows } from './account-delegations.ts';
+import { grantsModel } from '../grants/model.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { kindSetup } from './work-routes.ts';
 import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
@@ -104,13 +105,14 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/settings/tokens', async (c) => {
     const p = signedIn(c);
-    const [tokens, connections, actors, delegations, machines] = await Promise.all([listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId), machinesOf(ctx.db, { orgId: p.orgId, userId: p.userId })]);
-    const view = tokensModel({ subject: p.subject, tokens, connections, actors, delegations, machines });
+    const [tokens, connections, actors, delegations, grants, machines] = await Promise.all([listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId), grantsModel(ctx.dbRead, p.orgId, p.userId), machinesOf(ctx.db, { orgId: p.orgId, userId: p.userId })]);
+    const view = tokensModel({ subject: p.subject, tokens, connections, actors, delegations, grants, machines });
     return sendSettings(ctx, c, p, {
       title: 'Tokens and connections',
       on: { account: 'tokens' },
       sections: [
         { label: 'Agents', id: 'agents' },
+        { label: 'Acts they take for you', id: 'grants' },
         { label: 'Delegations', id: 'delegations' },
         { label: 'Tokens', id: 'tokens' },
         ...(machines ? [{ label: 'Your machines', id: 'machines' }] : []),

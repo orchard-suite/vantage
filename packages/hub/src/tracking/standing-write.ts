@@ -54,7 +54,7 @@ async function answersFor(ctx: AppContext, p: Principal, over: Over): Promise<bo
 }
 
 /** The agent a grant names: by id in the organization, or by name among the grantor's own agents. */
-async function agentOf(db: Db, p: Principal, name: string): Promise<{ id: string; userId: string }> {
+export async function agentOf(db: Db, p: Principal, name: string): Promise<{ id: string; userId: string }> {
   const byId = await maybe<{ id: string; user_id: string }>(db, 'select id, user_id from agents where org_id = $1 and id = $2 and revoked_at is null', [p.orgId, name]);
   if (byId) return { id: byId.id, userId: byId.user_id };
   const mine = await db.query<{ id: string; user_id: string; name: string; host: string | null }>('select id, user_id, name, host from agents where user_id = $1 and revoked_at is null order by created_at desc', [p.userId]);

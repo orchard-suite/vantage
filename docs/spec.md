@@ -3647,9 +3647,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   move into verifying needs every line ticked with its evidence, and a
   refusal names the lines. Every line is met by proof; a person decides
   by answering a question on the item, never by ticking, and a write
-  that adds a `(person)` line is refused (VAN-3138); a step only a person
-  can do is a card on the item, which waits on them until they press
-  I did it (VAN-3188). A task under an item is never proof of it. The move out of
+  that adds a `(person)` line is refused (VAN-3138); the steps only a person
+  can do come at once, as one card on the item with a button for each,
+  which waits on them until they press I did it on each (VAN-3188). A
+  person grants their agents a named act the hub keeps from agents (a
+  fold, a status publish, an undo, a run's retry, a delegation job) once, by
+  their own hand; the hub then lets those agents take it and writes each
+  use on the grant. A stop whose reply says to keep the conversation open
+  while its run has no open card is sent back once, and a ruling question
+  that leaves out an accepted record on its ground is refused. A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof, or at once when there is nothing to prove: an item past its
   check that no commit names, with no open part or proof item, no proof

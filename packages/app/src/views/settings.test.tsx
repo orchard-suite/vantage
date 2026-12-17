@@ -20,6 +20,7 @@ describe('Tokens and connections', () => {
     delegations: [{ number: 3, agentId: 'a-1', agent: 'harbor on laptop', live: true, state: 'Ended', line: 'Harbor work · Without asking: file an item. Everything else it asks first · Ends 2026-12-31', from: '2026-12-01', forPerson: 'user@example.com' }],
     tokens: [{ id: 't-1', name: 'release pipeline', made: 'Made 2026-11-01, not used yet', reach: 'Everything you can', ends: { ended: false } }],
     apps: [],
+    grants: { acts: [{ act: 'fold', words: 'apply a fold of a restricted space into another as an area' }], kept: [] },
     ...o,
   });
 

@@ -5,6 +5,8 @@
  * hub writes itself also says what led to it, what each answer starts, and
  * what stays stuck with no answer (VAN-0014): the hub holds those facts.
  */
+import type { GrantAct, StepNeeds } from '@vantage/mcp';
+
 /** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
 export interface Choice {
   readonly label: string;
@@ -36,6 +38,12 @@ export interface QuestionShape {
   readonly words?: true;
   /** It is a step the person does (VAN-3188): its one choice says they did it, and words say why they cannot. */
   readonly step?: true;
+  /** On a step: why only the person can do it. */
+  readonly needs?: StepNeeds;
+  /** On a step that is an act the hub keeps for people: the act, when a person may grant it to their agents, so its card offers the grant. */
+  readonly act?: GrantAct;
+  /** On a step a run asks after its person already did an earlier step it asked on the item: why it was not known at the start. */
+  readonly late?: string;
   /** Which of the three things it asks, on a question an agent asked (VAN-3186). */
   readonly asks?: Asks;
   /** What happened on the item that led here, on a question the hub wrote. */
@@ -48,7 +56,7 @@ export interface QuestionShape {
 export const STEP_DONE = 'I did it';
 
 /** The shape of a step a person does for the item (VAN-3188): a card on the work it blocks, ended by its one choice. */
-export const stepShape = (key: string): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'It is done. What waits on it goes on.' }], asks: 'yours', step: true });
+export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'It is done. What waits on it goes on.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}) });
 
 /** A choice of a question the hub writes: it always says what picking it starts. */
 export type HubChoice = Choice & { readonly then: string };
@@ -70,7 +78,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {

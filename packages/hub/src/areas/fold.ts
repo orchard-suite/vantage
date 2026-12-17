@@ -16,7 +16,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { isAgent } from '../auth/principal.ts';
+import { agentAct, usedGrant } from '../grants/write.ts';
 import { maybe } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
@@ -51,7 +51,7 @@ const bySlug = (ctx: AppContext, orgId: string, slug: string): Promise<Workspace
 /** Folds a twin restricted space into a space as its areas, or with dryRun says what it would do. Answers in lines. */
 export async function foldTwin(ctx: AppContext, p: Principal, input: FoldInput): Promise<string> {
   if (!overrides(p)) throw forbidden('only a Platform admin folds a restricted space into another as an area');
-  if (!input.dryRun && isAgent(p)) throw forbidden('an agent drafts a fold with dryRun: true; a Platform admin applies it');
+  const grant = input.dryRun ? null : await agentAct(ctx, p, 'fold', 'an agent drafts a fold with dryRun: true; a Platform admin applies it');
   const [twin, space] = await Promise.all([bySlug(ctx, p.orgId, input.twin), bySlug(ctx, p.orgId, input.into)]);
   if (!twin) throw notFound(`space ${input.twin}`);
   if (!space) throw notFound(`space ${input.into}`);
@@ -102,6 +102,7 @@ export async function foldTwin(ctx: AppContext, p: Principal, input: FoldInput):
     await audit(tx, ctx.log, { orgId: p.orgId, who: p.userId, what: 'area.fold', surface: p.surface, target: `workspace:${twin.id}`, details: { space: space.id, name, steward, split: sent.map((s) => ({ kind: s.kind, id: s.id, area: s.area })), ...held } });
   });
   ctx.log.info('area.folded', { workspaceId: twin.id, space: space.id, name, split: sent.length });
+  await usedGrant(ctx, p, grant, `folded ${twin.slug} into ${space.slug} as its ${name} area`);
   return lines.join('\n');
 }
 

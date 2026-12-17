@@ -14,6 +14,7 @@ import { personLabels } from '../auth/people.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
+import { agentAct, usedGrant } from '../grants/write.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
@@ -153,7 +154,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
   }
   const publish = head['state'] === 'published';
   if (head['state'] !== undefined && !['draft', 'new', 'published'].includes(String(head['state']))) throw badRequest('state is draft, or published to publish it');
-  if (publish && isAgent(p)) throw forbidden(`publishing ${STATUS}/${scope.id} stays with its owner; an agent writes the words and a person publishes`);
+  const grant = publish ? await agentAct(ctx, p, 'status', `publishing ${STATUS}/${scope.id} stays with its owner; an agent writes the words and a person publishes`) : null;
   const watchers = await watchersFrom(ctx, p, scope, head);
   const wordsChanged = sent.words !== read.words.trim();
   if (wordsChanged || publish || !cur.draft) await mayWrite(ctx, p, scope, read);
@@ -187,6 +188,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
   if (publish) {
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'status.publish', surface: p.surface, target: `${STATUS}:${scope.id}@${next.number}`, details: { facts: facts.length } });
     await tell(ctx, p, scope, next, link);
+    await usedGrant(ctx, p, grant, `published ${STATUS}/${scope.id}@${next.number}`);
   }
   ctx.log.info('status.write', { orgId: p.orgId, scope: scope.id, edition: next.number, publish, words: next.words.length, facts: facts.length });
   const verb = publish ? 'published' : !cur.draft ? 'started' : wordsChanged ? 'saved' : 'saved who watches';

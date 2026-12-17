@@ -52,6 +52,7 @@ import { analyticsRoutes } from './analytics.ts';
 import { timeRoutes } from './time.ts';
 import { dayRoutes } from './day.ts';
 import { delegationRoutes } from './delegations.ts';
+import { grantRoutes } from './grants.ts';
 import { routineRoutes } from './routines.ts';
 import { deskActRoutes } from './desk.ts';
 import { feedRoutes } from './feed.ts';
@@ -135,6 +136,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', dayRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
+  app.route('/', grantRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));
   app.route('/', liveRoutes(ctx, reg));
   app.route('/', fileRoutes(ctx, reg));
