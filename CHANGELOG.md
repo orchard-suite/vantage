@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.4](https://github.com/orchard-suite/vantage/compare/v7.31.3...v7.31.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** keep a ruling's holds in the inbox row ([e41967e](https://github.com/orchard-suite/vantage/commit/e41967e0571352e0b4e2bc228171db162e9611c2))
+
 ## [7.31.3](https://github.com/orchard-suite/vantage/compare/v7.31.2...v7.31.3) (2026-12-17)
 
 ### Bug Fixes
