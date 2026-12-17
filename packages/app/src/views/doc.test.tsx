@@ -2,11 +2,13 @@ import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { ViewerBundle, ViewerMountOptions } from '../../../viewer/src/main.ts';
 import { drawIn } from '../testing/frame.tsx';
-import { settle } from '../testing/wire.ts';
+import { settle, wire, withWire } from '../testing/wire.ts';
 import { navigate } from '../lib/router.ts';
+import { COMMENTS_API } from '../../../hub/src/page-comments/contract.ts';
 import { DocView } from './doc.tsx';
 
 withDom();
+withWire();
 
 /** A stand-in viewer bundle on the page: it keeps what it mounted, what it stopped, and whether its YAML is unsaved. */
 function stubViewer() {
@@ -29,6 +31,8 @@ afterEach(() => {
 describe("a document's page", () => {
 
   test('asks before the app leaves while the YAML holds a change not yet saved', async () => {
+    // A page answers its readers' comments as an empty layer; every other read as an empty answer.
+    wire((url) => (url.startsWith(COMMENTS_API) ? { drafts: [], sent: [] } : {}));
     const v = stubViewer();
     history.replaceState(null, '', '/w/harbor/orders');
     drawIn(<DocView view={{ kind: 'doc', file: 'harbor/orders' }} />);
