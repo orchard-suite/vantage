@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
@@ -323,7 +324,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : {}),
     };
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.

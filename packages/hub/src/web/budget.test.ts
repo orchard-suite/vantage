@@ -22,13 +22,15 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * with one more (VAN-5066). Every page reads which scopes the reader
  * stewards, so a steward reads the goals under them, one statement (VAN-5066).
  * An item's page reads which waiting decisions hold it, one statement (VAN-0025).
+ * Every page reads the reader's Recent, one statement, and the page of a
+ * work item, a record, or a document keeps the visit, one more (VAN-5075).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 32,
+  '/': 33,
   '/w/beacon': 44,
-  '/w/beacon/work/BCN-1': 66,
-  '/w/beacon/work/BCN-2': 71,
-  '/w/beacon/beacon-map': 30,
+  '/w/beacon/work/BCN-1': 68,
+  '/w/beacon/work/BCN-2': 73,
+  '/w/beacon/beacon-map': 32,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {

@@ -9,6 +9,7 @@
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
  */
+import { ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PaletteAnswer, PaletteHit, PaletteMark } from '../../../hub/src/palette/search.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
@@ -39,7 +40,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Go to Agents', icon: 'floor', href: RAIL.agents },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
   { label: 'Open my starred documents', icon: 'star', href: '/library?show=starred' },
-  { label: 'Go to Settings', icon: 'gear', href: RAIL.settings },
+  { label: 'Go to Preferences', icon: 'sliders', href: RAIL.settings },
   { label: 'Open what waits for my answer', icon: 'check', href: '/inbox?tab=answer' },
   { label: 'Open mentions of me', icon: 'at', href: '/inbox?tab=mentioned' },
   { label: 'Open what others shared with me', icon: 'users', href: '/library?show=shared' },
@@ -90,9 +91,12 @@ const DOCS: readonly Found[] = ['docs'];
 const GO: readonly Found[] = ['spaces', 'people'];
 
 /** The commands whose words hold what was typed. */
-export const commandsFor = (q: string): Command[] => COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
+/** Admin's pages, for a reader who opens Admin: the Control room and each room by name (VAN-5075 point 6). */
+const ADMIN_COMMANDS: readonly Command[] = [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...ADMIN_LINKS.map(([, label, icon, href]): Command => ({ label: `Open Admin: ${label}`, icon, href }))];
 
-export function Palette({ open, start, onClose, onAct, onItem }: { readonly open: boolean; readonly start: string; readonly onClose: () => void; readonly onAct: (a: PaletteAct) => void; readonly onItem?: (call: ItemCall) => void }) {
+export const commandsFor = (q: string, admin = false): Command[] => [...COMMANDS, ...(admin ? ADMIN_COMMANDS : [])].filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
+
+export function Palette({ open, start, admin = false, onClose, onAct, onItem }: { readonly open: boolean; readonly start: string; readonly admin?: boolean; readonly onClose: () => void; readonly onAct: (a: PaletteAct) => void; readonly onItem?: (call: ItemCall) => void }) {
   // Read first, while the row or card that had focus still has it.
   const itemCmds = useItemCommands(open && !!onItem);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -228,7 +232,7 @@ export function Palette({ open, start, onClose, onAct, onItem }: { readonly open
         ),
       );
   }
-  const cmds = commandsFor(q);
+  const cmds = commandsFor(q, admin);
   const go = hits(GO);
   if (go.length || cmds.length) {
     head('go', 'Go to');

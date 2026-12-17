@@ -59,6 +59,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
       title: document.name,
       place: { kind: 'workspace', slug: here.slug },
       node: 'docs',
+      recent: { kind: 'doc', id: document.id, label: document.name, title: document.name, href: `/w/${file.split('/').map(encodeURIComponent).join('/')}`, ...(document.form ? { form: document.form } : {}), space: here.slug, at: new Date().toISOString() },
       crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }, { label: document.name }],
       actions: [
         { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, act: `star:${document.id}` },

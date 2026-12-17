@@ -21,6 +21,7 @@ import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
+import { useRecent } from './frame/recent.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
@@ -308,15 +309,16 @@ export function App() {
     setBeneath((b) => (b?.href === href && b.label === shownLast.label ? b : { label: shownLast.label, href }));
   }, [model, loading, drawn, href, shownLast]);
   const shown = wide ? panelOpen : panelOver;
+  const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
     <>
       <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${docks && docked.open ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
-        <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} />
+        <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
-          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
@@ -341,7 +343,7 @@ export function App() {
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
-      <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
+      <Palette open={palette !== null} start={palette ?? ''} admin={frame.user.hub} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       {pin ? (
         <ActsContext.Provider value={acts}>

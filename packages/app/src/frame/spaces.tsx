@@ -26,6 +26,7 @@ import { useKeepHere } from '../lib/thing-drag.ts';
 import { AgentBox } from './agent-box.tsx';
 import { useFollowHere } from './follow-here.ts';
 import { StarredSpaces } from './starred.tsx';
+import { RailTip, RailTips } from './rail-tip.tsx';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
 export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
@@ -339,12 +340,18 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
     <aside ref={box} className="spaces" id="spaces" aria-label="Spaces" data-filter={filter.trim().toLowerCase() || undefined}>
       <div className="spx-head">
         <b>Spaces</b>
-        <span className="hint">
-          <kbd>[</kbd> to hide
-        </span>
-        <button type="button" className="ib spx-close" aria-label="Close Spaces" onClick={onClose}>
-          <Icon name="close" size={14} />
-        </button>
+        <RailTips>
+          <RailTip
+            label={
+              <>
+                Hide Spaces <kbd>[</kbd>
+              </>
+            }
+            render={<button type="button" className="ib spx-close" aria-label="Hide Spaces" onClick={onClose} />}
+          >
+            <Icon name="panelClose" size={16} />
+          </RailTip>
+        </RailTips>
       </div>
       <label className="spx-filter">
         <Icon name="search" size={14} />

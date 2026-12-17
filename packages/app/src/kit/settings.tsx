@@ -1,15 +1,15 @@
 /**
- * The Settings nav beside every settings page (VAN-5017): Back to the Desk,
- * Your account, and the spaces the reader owns, with the open page's own
- * sections under its line. An admin room carries the Hub's rooms in its
- * place, under a way back to the Control room (VAN-5048).
+ * The Preferences nav beside every preferences page (VAN-5017, VAN-5075
+ * point 5): Your account and the spaces the reader owns, with the open
+ * page's own sections under its line. An admin page carries Admin's nav in
+ * its place (VAN-5075 point 6): the Control room, then every room in its group.
  */
 import { Fragment, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, ADMIN_LINKS, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINKS, ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn } from '../../../hub/src/web/settings-model.ts';
 import { Icon } from './icon.tsx';
 import { SpaceTile } from './marks.tsx';
 
@@ -34,19 +34,30 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   ) : null;
 }
 
-/** The nav beside an admin room: back to the Control room, then every room. */
-function RoomsNav({ nav }: { readonly nav: SettingsNavModel }) {
+const ROOM = new Map(ADMIN_LINKS.map(([page, label, icon, href]) => [page, { label, icon, href }]));
+
+/** Admin's nav, beside every admin page: the Control room, then every room in its group. */
+function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
   return (
-    <nav className="st-nav" aria-label="Hub rooms">
-      <a className="st-back" href="/hub">
-        <Icon name="left" size={14} />
-        Back to the Control room
-      </a>
-      <div className="st-sg">Rooms</div>
-      {ADMIN_LINKS.map(([page, label, icon, href]) => (
-        <Fragment key={page}>
-          <Line href={href} lead={<Icon name={icon} size={14} />} label={label} on={sameOn({ admin: page }, nav.on)} />
-          {sameOn({ admin: page }, nav.on) ? <Sections nav={nav} /> : null}
+    <nav className="st-nav" aria-label="Admin">
+      <div className="st-title">
+        <Icon name="shield" size={16} />
+        Admin
+      </div>
+      <Line href={CONTROL_ROOM.href} lead={<Icon name={CONTROL_ROOM.icon} size={14} />} label={CONTROL_ROOM.label} on={sameOn({ admin: 'control' }, nav.on)} />
+      {ADMIN_GROUPS.map(([group, pages]) => (
+        <Fragment key={group}>
+          <div className="st-sg">{group}</div>
+          {pages.map((page) => {
+            const room = ROOM.get(page)!;
+            const on = sameOn({ admin: page }, nav.on);
+            return (
+              <Fragment key={page}>
+                <Line href={room.href} lead={<Icon name={room.icon} size={14} />} label={room.label} on={on} />
+                {on ? <Sections nav={nav} /> : null}
+              </Fragment>
+            );
+          })}
         </Fragment>
       ))}
     </nav>
@@ -56,13 +67,13 @@ function RoomsNav({ nav }: { readonly nav: SettingsNavModel }) {
 export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   const here = (x: SettingsOn): boolean => sameOn(x, nav.on);
   const open = 'space' in nav.on ? nav.on.space : undefined;
-  if ('admin' in nav.on) return <RoomsNav nav={nav} />;
+  if ('admin' in nav.on) return <AdminNav nav={nav} />;
   return (
-    <nav className="st-nav" aria-label="Settings">
-      <a className="st-back" href="/">
-        <Icon name="left" size={14} />
-        Back to the Inbox
-      </a>
+    <nav className="st-nav" aria-label="Preferences">
+      <div className="st-title">
+        <Icon name="sliders" size={16} />
+        Preferences
+      </div>
       <div className="st-sg">Your account</div>
       {ACCOUNT_LINKS.map(([page, label, icon, href]) => (
         <Fragment key={page}>

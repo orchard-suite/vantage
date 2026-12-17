@@ -1,11 +1,12 @@
 /**
- * Settings has one nav (VAN-5017): the reader's account (Preferences,
- * Notifications, Tokens and connections, Your jobs), the spaces they own
- * (each one's settings). Every settings page carries it in its model, and
- * the app draws the page's body beside it, so the nav is the same on each.
- * An admin room (VAN-5048) carries the Hub's rooms in its place, under a
- * way back to the Control room. On a phone the nav gives way to the page;
- * /settings lists it instead.
+ * Preferences has one nav (VAN-5017, named so by VAN-5075 point 5): the
+ * reader's account (General, Notifications, Tokens and connections, Your
+ * jobs), the spaces they own (each one's settings). Every preferences page
+ * carries it in its model, and the app draws the page's body beside it, so
+ * the nav is the same on each. An admin page carries Admin's nav in its
+ * place (VAN-5075 point 6): the Control room first, then every room in its
+ * group. On a phone the nav gives way to the page; /settings lists it
+ * instead.
  */
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
@@ -13,17 +14,17 @@ import type { Room } from '../roles.ts';
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
 /** An admin room is a row of the roles table (VAN-2034). */
 export type AdminPage = Room;
-/** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
-export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
+/** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin page: the Control room or a room. */
+export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage | 'control' };
 
 export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, string, IconName, string])[] = [
-  ['preferences', 'Preferences', 'sun', '/settings/preferences'],
+  ['preferences', 'General', 'sliders', '/settings/preferences'],
   ['notifications', 'Notifications', 'bell', '/settings/notifications'],
   ['tokens', 'Tokens and connections', 'link', '/settings/tokens'],
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
-/** The Hub's rooms, each a page an admin opens from the Control room's boxes. */
+/** Admin's rooms, each a page an admin opens from Admin's nav, the reader's menu, or the Control room's boxes. */
 export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
   ['people', 'People and agents', 'users', '/admin/people-and-agents'],
   ['keys', 'Keys and secrets', 'key', '/admin/keys'],
@@ -39,6 +40,16 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['changes', 'Changes', 'clock', '/admin/changes'],
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];
+
+/** Admin's rooms in the groups its nav and the reader's menu draw them in (VAN-5075 point 6). */
+export const ADMIN_GROUPS: readonly (readonly [string, readonly AdminPage[]])[] = [
+  ['People and access', ['people', 'organization', 'keys', 'workspaces']],
+  ['Running', ['health', 'jobs', 'connectors', 'sprout']],
+  ['Rules and money', ['records', 'money', 'data', 'changes', 'hub']],
+];
+
+/** The Control room, the first page of Admin. */
+export const CONTROL_ROOM = { label: 'Control room', icon: 'overview', href: '/hub' } as const satisfies { readonly label: string; readonly icon: IconName; readonly href: string };
 
 /** What each account page holds, in a line, for the Settings home. */
 export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu'>, string>> = {

@@ -1,9 +1,11 @@
 /**
- * The narrow rail (VAN-5044 point 6, VAN-5054): Today, Inbox, My work,
- * Goals, Orchestrate, Agents, Library, and Sprout (the dock, VAN-5042), with
- * Settings and the reader's face at its foot; and on a phone, the bottom
- * bar in its place: Today, Inbox, My work, Goals, Orchestrate, Sprout, and
- * More, which holds Agents, Library, Settings, the Spaces sheet, and New.
+ * The narrow rail in three parts (VAN-5075): at the top, Today, Inbox, and
+ * My work, pinned, with Goals, Orchestrate, Agents, and Library scrolling
+ * under them; in the middle, Spaces and Sprout (the dock, VAN-5042); at the
+ * bottom, Recent; and at the foot the reader's face, whose menu opens
+ * Preferences and Admin. On a phone the bottom bar takes its place: Today,
+ * Inbox, My work, Goals, Orchestrate, Sprout, and More, which holds Agents,
+ * Library, Admin, Preferences, the Spaces sheet, and New.
  * My work, Goals, Orchestrate, and Agents show once they apply to the
  * reader, unless the reader chose otherwise (VAN-5066 point 2); on a phone
  * one that does not show moves into More, so every place stays a press
@@ -22,6 +24,10 @@ import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { RAIL_NEEDS } from '../../../hub/src/widgets/needs.ts';
+import { ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
+import type { RecentThing } from '../../../hub/src/web/recent-model.ts';
+import { RailTip, RailTips } from './rail-tip.tsx';
+import { Recent, useMoreBelow } from './recent.tsx';
 
 /** Where each rail place opens. */
 export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', orchestrate: '/orchestrate', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
@@ -34,7 +40,7 @@ const IN_MORE: readonly RailPlace[] = ['agents', 'library', 'hub', 'settings'];
 /** Whether an address is Sprout's full-screen view or one of its conversations. */
 export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
 
-/** The rail place a page is, if it is one; every other page lights its row in the Spaces panel instead. */
+/** The rail place a page is, if it is one; a page in a space lights Spaces and its row in the Spaces panel instead, and an admin or preferences page lights the reader's face. */
 export function railOf(place: FramePlace, searching: boolean, path = ''): RailPlace | undefined {
   if (searching) return 'search';
   if (atSprout(path)) return 'sprout';
@@ -56,7 +62,6 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
     case 'shared':
     case 'starred':
       return 'library';
-    case 'hub':
     case 'admin':
       return 'hub';
     case 'account':
@@ -73,7 +78,7 @@ const MARK = markSvg(24, 'hm');
 
 function RailLink({ place, icon, label, on, badge = 0, says = '' }: { readonly place: RailPlace; readonly icon: IconName; readonly label: string; readonly on: RailPlace | undefined; readonly badge?: number; readonly says?: string }) {
   return (
-    <a className="rb" href={RAIL[place]} data-rail={place} {...(on === place ? { 'aria-current': 'page' as const } : {})} title={label}>
+    <a className="rb" href={RAIL[place]} data-rail={place} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
       <span className="ri">
         <Icon name={icon} size={18} />
         {badge > 0 ? (
@@ -119,8 +124,43 @@ export function ThemePick({ theme, onChange }: { readonly theme: ReaderTheme; re
   );
 }
 
-/** The reader's face at the rail's foot and what opens from it: their account, the look, the API, view as, sign out, and the release. */
-function MeMenu({ frame }: { readonly frame: FrameModel }) {
+const ROOMS = new Map(ADMIN_LINKS.map(([page, label, icon, href]) => [page, { label, icon, href }]));
+
+/** Admin from the reader's menu: a press opens the Control room, and the list beside it opens any room (VAN-5075 point 6). */
+function AdminItem({ go }: { readonly go: () => void }) {
+  return (
+    <div className="me-sub">
+      <a role="menuitem" href={CONTROL_ROOM.href} aria-haspopup="menu" onClick={go}>
+        <Icon name="shield" size={15} />
+        Admin
+        <Icon name="right" size={12} className="k" />
+      </a>
+      <div className="menu me-fly" role="menu" aria-label="Admin">
+        <a role="menuitem" href={CONTROL_ROOM.href} onClick={go}>
+          <Icon name={CONTROL_ROOM.icon} size={15} />
+          {CONTROL_ROOM.label}
+        </a>
+        {ADMIN_GROUPS.map(([group, pages]) => (
+          <div key={group} role="group" aria-label={group}>
+            <div className="group caps">{group}</div>
+            {pages.map((page) => {
+              const room = ROOMS.get(page)!;
+              return (
+                <a key={page} role="menuitem" href={room.href} onClick={go}>
+                  <Icon name={room.icon} size={15} />
+                  {room.label}
+                </a>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The reader's face at the rail's foot and what opens from it: Preferences, Admin, their timesheet, tokens, the API, view as, the look, sign out, and the release. */
+function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPlace | undefined }) {
   const u = frame.user;
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<ReaderTheme>(u.theme);
@@ -129,7 +169,7 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
   const go = (): void => setOpen(false);
   return (
     <div className="me-menu" ref={at}>
-      <button type="button" className="rb" aria-expanded={open} aria-label={`${u.name}: your account, look, and sign out`} title={named(u.name)} onClick={() => setOpen(!open)}>
+      <button type="button" className="rb" aria-expanded={open} aria-haspopup="menu" aria-label={`${u.name}: preferences, admin, your account, and sign out`} {...(on === 'settings' || on === 'hub' ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
         <span className="ri">
           <PersonFace who={u.who} size="lg" />
         </span>
@@ -140,13 +180,14 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
             <b>{named(u.name)}</b>
             {u.email && u.email !== u.name ? <span>{u.email}</span> : null}
           </div>
+          <a role="menuitem" href={RAIL.settings} onClick={go}>
+            <Icon name="sliders" size={15} />
+            Preferences
+          </a>
+          {u.hub ? <AdminItem go={go} /> : null}
           <a role="menuitem" href="/time" onClick={go}>
             <Icon name="clock" size={15} />
             Timesheet
-          </a>
-          <a role="menuitem" href={RAIL.settings} onClick={go}>
-            <Icon name="gear" size={15} />
-            Settings
           </a>
           <a role="menuitem" href="/settings/tokens" onClick={go}>
             <Icon name="key" size={15} />
@@ -156,12 +197,6 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
             <Icon name="book" size={15} />
             API
           </a>
-          {u.hub ? (
-            <a role="menuitem" href={RAIL.hub} onClick={go}>
-              <Icon name="overview" size={15} />
-              Control room
-            </a>
-          ) : null}
           {u.admin ? (
             <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
               <Icon name="users" size={15} />
@@ -207,31 +242,55 @@ export function showsPlace(shell: FrameModel['shell'], place: Optional, on: Rail
   return pick === 'show';
 }
 
+/** The Spaces panel's state as the rail's Spaces button shows it. */
+export interface RailSpaces {
+  readonly open: boolean;
+  /** The page is in a space, so Spaces is where the reader is. */
+  readonly within: boolean;
+  readonly toggle: () => void;
+}
+
 /** The rail beside the Spaces panel. `sprout` is Sprout's button, which opens the dock. */
-export function Rail({ frame, on, sprout }: { readonly frame: FrameModel; readonly on: RailPlace | undefined; readonly sprout: ReactNode }) {
+export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly frame: FrameModel; readonly on: RailPlace | undefined; readonly sprout: ReactNode; readonly spaces: RailSpaces; readonly recent: readonly RecentThing[]; readonly path: string }) {
   const badges = frame.shell.badges;
   const shown = (place: Optional): boolean => showsPlace(frame.shell, place, on);
+  const more = useMoreBelow<HTMLDivElement>();
+  const lower = [shown('goals') ? <RailLink key="goals" place="goals" icon="target" label="Goals" on={on} /> : null, shown('orchestrate') ? <RailLink key="orchestrate" place="orchestrate" icon="road" label="Orchestrate" on={on} /> : null, shown('agents') ? <RailLink key="agents" place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null, shown('library') ? <RailLink key="library" place="library" icon="book" label="Library" on={on} /> : null].filter(Boolean);
+  const names = new Map(frame.workspaces.map((w) => [w.slug, w.name]));
   return (
-    <nav className="rail" aria-label="Main">
-      <a className="logo" href={RAIL.today} aria-label="Vantage, Today" dangerouslySetInnerHTML={{ __html: MARK }} />
-      <RailLink place="today" icon="home" label="Today" on={on} />
-      {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
-      {shown('mine') ? <RailLink place="mine" icon="clock" label="My work" on={on} /> : null}
-      {shown('goals') ? <RailLink place="goals" icon="target" label="Goals" on={on} /> : null}
-      {shown('orchestrate') ? <RailLink place="orchestrate" icon="road" label="Orchestrate" on={on} /> : null}
-      {shown('agents') ? <RailLink place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null}
-      {shown('library') ? <RailLink place="library" icon="book" label="Library" on={on} /> : null}
-      {sprout}
-      {frame.user.hub ? <RailLink place="hub" icon="overview" label="Hub" on={on} /> : null}
-      <div className="foot">
-        <a className="rb" href={RAIL.settings} data-rail="settings" {...(on === 'settings' ? { 'aria-current': 'page' as const } : {})} title="Settings" aria-label="Settings">
-          <span className="ri">
-            <Icon name="gear" size={18} />
-          </span>
-        </a>
-        <MeMenu frame={frame} />
-      </div>
-    </nav>
+    <RailTips>
+      <nav className="rail" aria-label="Main">
+        <a className="logo" href={RAIL.today} aria-label="Vantage, Today" dangerouslySetInnerHTML={{ __html: MARK }} />
+        <RailLink place="today" icon="home" label="Today" on={on} />
+        {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
+        {shown('mine') ? <RailLink place="mine" icon="clock" label="My work" on={on} /> : null}
+        {lower.length ? (
+          <div className="rail-more rail-scroll" ref={more}>
+            {lower}
+          </div>
+        ) : null}
+        <div className="rail-mid">
+          <RailTip
+            label={
+              <>
+                {spaces.open ? 'Hide Spaces' : 'Show Spaces'} <kbd>[</kbd>
+              </>
+            }
+            render={<button type="button" className="rb big" aria-controls="spaces" aria-expanded={spaces.open} data-lit={spaces.open || spaces.within || undefined} onClick={spaces.toggle} />}
+          >
+            <span className="ri">
+              <Icon name="grid" size={20} />
+            </span>
+            <span className="lbl">Spaces</span>
+          </RailTip>
+          {sprout}
+        </div>
+        <Recent things={recent} path={path} spaceName={(slug) => names.get(slug) ?? slug} />
+        <div className="foot">
+          <MeMenu frame={frame} on={on} />
+        </div>
+      </nav>
+    </RailTips>
   );
 }
 
@@ -249,7 +308,7 @@ const BAR = [
   ['orchestrate', 'road', 'Orchestrate'],
 ] as const satisfies readonly (readonly [RailPlace, IconName, string])[];
 
-/** More on the phone's bar: the bar's places that do not show, Agents, Library, Hub for those who open it, and Settings, then the Spaces sheet and New. */
+/** More on the phone's bar: the bar's places that do not show, Agents, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
 function More({ on, away, agents, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: readonly (typeof BAR)[number][]; readonly agents: number; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
@@ -278,8 +337,8 @@ function More({ on, away, agents, hub, creates, onPanel, onCreate }: { readonly 
           {away.map(([place, icon, label]) => link(place, icon, label))}
           {link('agents', 'floor', 'Agents', agents)}
           {link('library', 'book', 'Library')}
-          {hub ? link('hub', 'overview', 'Hub') : null}
-          {link('settings', 'gear', 'Settings')}
+          {hub ? link('hub', 'shield', 'Admin') : null}
+          {link('settings', 'sliders', 'Preferences')}
           <div role="separator" />
           <button type="button" role="menuitem" aria-controls="spaces" onClick={go(onPanel)}>
             <Icon name="spaces" size={18} />

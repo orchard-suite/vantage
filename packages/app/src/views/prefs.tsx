@@ -394,7 +394,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
   ) : undefined;
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'sun' }} title={org ? 'Default preferences' : 'Preferences'} sub={[org ? 'What everyone in the organization starts with.' : 'How Vantage looks and behaves for you, saved to your account on every device.']} {...(tiers ? { actions: tiers } : {})} />
+      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title={org ? 'Default preferences' : 'General'} sub={[org ? 'What everyone in the organization starts with.' : 'How Vantage looks and behaves for you, saved to your account on every device.']} {...(tiers ? { actions: tiers } : {})} />
       <p className="st-tier">
         <Icon name="sliders" size={14} />
         {org ? (

@@ -29,6 +29,8 @@ import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { pagePrefs, type PagePrefs } from '../prefs/model.ts';
 import { factsOf } from '../widgets/applies.ts';
+import { recentThings } from './recent.ts';
+import type { RecentThing } from './recent-model.ts';
 import type { Facts } from '../widgets/needs.ts';
 import { emptyFor } from '../widgets/empty-settings.ts';
 import type { EmptySpot, EmptyWords } from '../widgets/empty.ts';
@@ -133,6 +135,8 @@ export interface ShellNav {
   readonly facts: Facts;
   /** What each empty spot says, as this estate says it (VAN-5066 point 1). */
   readonly empty: Readonly<Record<EmptySpot, EmptyWords>>;
+  /** What the reader opened last, newest first (VAN-5075 point 4). */
+  readonly recent: readonly RecentThing[];
 }
 
 /** The scopes on the way from the root to any of `ids`, parents first; every other scope is left out. */
@@ -177,7 +181,7 @@ function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<str
 export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const read = readPrefs(ctx.dbRead, p.userId);
-  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs] = await Promise.all([
+  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent] = await Promise.all([
     readerScopes(ctx, p.orgId, workspaces),
     read,
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
@@ -187,6 +191,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     factsOf(ctx, p),
     emptyFor(ctx.dbRead, p.orgId),
     workspaces.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
+    recentThings(ctx, p.userId, workspaces),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));
@@ -217,7 +222,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
       ),
     ]),
   );
-  return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges, facts, empty };
+  return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges, facts, empty, recent };
 }
 
 /** The workspaces among `ids` where the reader owns, holds, asked, or is delegated an item. */

@@ -1,7 +1,7 @@
 /**
- * Answers a settings or admin page: its view, beside the one Settings nav
- * (settings-model.ts), with Settings first in the breadcrumb. An admin
- * page's breadcrumb runs Admin, its section, then any steps past it.
+ * Answers a preferences or admin page: its view, beside its nav
+ * (settings-model.ts), with Preferences first in the breadcrumb. An admin
+ * page's breadcrumb runs Admin, its room, then any steps past it.
  */
 import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
@@ -54,18 +54,18 @@ export interface SettingsPage extends SettingsPlace {
 export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
   const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o);
   const menu = 'account' in o.on && o.on.account === 'menu';
-  // An admin room's trail starts at the Control room (adminCrumbs); every other page's at Settings.
-  const crumbs: Crumb[] = menu ? [{ label: 'Settings' }] : 'admin' in o.on ? [...(o.crumbs ?? [HUB_CRUMB, { label: o.title }])] : [{ label: 'Settings', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
+  // An admin page's trail starts at Admin (adminCrumbs); every other page's at Preferences.
+  const crumbs: Crumb[] = menu ? [{ label: 'Preferences' }] : 'admin' in o.on ? [...(o.crumbs ?? [ADMIN_CRUMB, { label: o.title }])] : [{ label: 'Preferences', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
   return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view }, desk);
 }
 
-/** The first step of every admin room's breadcrumb: the Control room. */
-export const HUB_CRUMB: Crumb = { label: 'Hub', href: '/hub' };
+/** The first step of every admin page's breadcrumb: Admin, which opens on the Control room. */
+export const ADMIN_CRUMB: Crumb = { label: 'Admin', href: '/hub' };
 
-/** An admin room's breadcrumb: Hub, its room, then the steps past it, such as a person. */
+/** An admin room's breadcrumb: Admin, its room, then the steps past it, such as a person. */
 export function adminCrumbs(on: AdminPage, past: readonly Crumb[] = []): Crumb[] {
   const section = ADMIN_LINKS.find(([page]) => page === on)!;
-  return [HUB_CRUMB, past.length ? { label: section[1], href: section[3] } : { label: section[1] }, ...past];
+  return [ADMIN_CRUMB, past.length ? { label: section[1], href: section[3] } : { label: section[1] }, ...past];
 }
 
 /** What an admin room says to a reader who reads it and acts in none of it (VAN-2034). */
