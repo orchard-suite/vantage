@@ -167,6 +167,14 @@ export class Reader {
     head.appendChild(tocBtn);
     const prose = h('div', 'v-prose');
     prose.innerHTML = doc.html || '<p class="v-read-empty">This page has no text yet.</p>';
+    // A page that opens with its own title says it once: the heading's anchor moves to the title.
+    const lead1 = prose.firstElementChild;
+    const repeats = lead1?.tagName === 'H1' && same(lead1.textContent, view.title) ? lead1 : undefined;
+    if (repeats) {
+      const anchor = (repeats as HTMLElement).dataset['anchor'];
+      if (anchor !== undefined) title.dataset['anchor'] = anchor;
+      repeats.remove();
+    }
     // On a phone the view a page is read with leads the page as a figure.
     if (lead) prose.prepend(this.figure(lead.id, undefined, lead.title));
     this.page.replaceChildren(head, prose);
@@ -176,12 +184,12 @@ export class Reader {
       a.setAttribute('aria-label', 'Link to this heading');
       el.appendChild(a);
     }
-    this.buildToc(view);
+    this.buildToc(view, title.dataset['anchor']);
     this.wire(prose);
   }
 
-  private buildToc(view: BundleView): void {
-    const hs = (view.doc?.headings ?? []).filter((x) => x.level <= 4);
+  private buildToc(view: BundleView, titled: string | undefined): void {
+    const hs = (view.doc?.headings ?? []).filter((x) => x.level <= 4 && x.id !== titled);
     const top = Math.min(...hs.map((x) => x.level));
     this.list.replaceChildren(
       ...hs.map((x) => {
@@ -337,4 +345,10 @@ export class Reader {
       this.host.light(ids.length ? ids : undefined);
     });
   }
+}
+
+/** Two headings say the same thing: the same words, whatever the case and spacing. */
+function same(a: string | null, b: string): boolean {
+  const norm = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase();
+  return a !== null && norm(a) === norm(b);
 }
