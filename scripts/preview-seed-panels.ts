@@ -3,7 +3,8 @@
  * panel makes as the person (ORY-5021), over the shop's services, and one
  * dashboard of the Platform space built from panels: numbers across the
  * top, sections that fold, trends a choice at the top picks, Orrery's
- * grid, a dataset over the range (ORY-3012), and the hub's own counts.
+ * grid, a dataset over the range (ORY-3012) or a panel's own range, values
+ * and counts in words, and the hub's own counts.
  * Every write goes through the hub's API.
  */
 
@@ -44,13 +45,14 @@ const KIND: Readonly<Record<string, string>> = { number: 'number', light: 'light
 const valueOf = (s: (typeof SERVICES)[number], id: string): unknown => (id === 'title' ? s.key : (s as Record<string, unknown>)[id] ?? null);
 
 const CALLERS = ['Sprout', 'Code review', 'Support desk', 'Reports'];
-/** The AI gateway's requests a day by caller, for as far back as a range asks. */
+/** The AI gateway's requests by caller, for as far back as a range asks: a day each, or a week each past 90 days, as Orrery picks the step. */
 function gateway(fromMs: number): unknown[][] {
   const rows: unknown[][] = [];
   const day = 86_400_000;
   const today = Date.now() - (Date.now() % day);
-  for (let t = Math.max(fromMs - (fromMs % day), today - 365 * day); t <= today; t += day)
-    CALLERS.forEach((c, k) => rows.push([new Date(t).toISOString(), c, Math.round((4 - k) * 900 + wave(k + 2, t / day) * 400 + (t - (today - 365 * day)) / day * (4 - k) * 3)]));
+  const step = Date.now() - fromMs > 90 * day ? 7 * day : day;
+  for (let t = Math.max(fromMs - (fromMs % day), today - 365 * day); t <= today; t += step)
+    CALLERS.forEach((c, k) => rows.push([new Date(t).toISOString(), c, Math.round(((4 - k) * 900 + wave(k + 2, t / day) * 400 + (t - (today - 365 * day)) / day * (4 - k) * 3) * (step / day))]));
   return rows;
 }
 const GATEWAY_COLUMNS = [
@@ -163,6 +165,8 @@ export async function seedPanels<H>(call: (headers: H, method: string, path: str
       { kind: 'section', title: 'AI gateway' },
       { kind: 'panel', title: 'Requests a day, by caller', width: '2/3', source: { dataset: 'gateway_requests' }, view: { show: 'stacked-bars', x: 'at', y: 'requests', split: 'caller' } },
       { kind: 'panel', title: 'Who calls it most', width: '1/3', source: { dataset: 'gateway_requests' }, view: { show: 'hbars', x: 'caller', y: 'requests' } },
+      { kind: 'panel', title: 'Requests this year', subtitle: 'A year back, while the page reads 30 days', width: '2/3', range: '1y', source: { dataset: 'gateway_requests' }, view: { show: 'stacked-bars', x: 'at', y: 'requests', split: 'caller' } },
+      { kind: 'panel', title: 'Services by health', subtitle: 'Every service, whatever the range', width: '1/3', source: list(), view: { show: 'donut', x: 'health', total: 'count', values: { on_track: 'On track', look: 'Needs a look', off_track: 'Off track' }, names: { rows: 'services' } } },
       { kind: 'section', title: 'Catalog' },
       { kind: 'panel', title: 'Every service', width: 'full', source: list({ fields: ['team', 'tier', 'health', 'requests', 'errors', 'p95', 'latency_trend'] }), view: { show: 'grid' } },
     ],
