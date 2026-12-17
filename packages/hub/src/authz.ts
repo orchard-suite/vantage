@@ -278,13 +278,13 @@ export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: st
   return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
-/** An agent run that reads a restricted area is marked, and a marked run writes only in restricted workspaces (VAN-2023). A fenced job's run writes only in its person's own spaces (VAN-2024). */
+/** An agent run that reads or writes an area that protects is marked, and a marked run writes only in the areas it touched and its person's own (VAN-2023, VAN-2025). A fenced job's run writes only in its person's own spaces (VAN-2024). */
 async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
-  if (role === 'viewer') await markRead(db, p, ws);
-  else {
+  if (role !== 'viewer') {
     if (!o.leaving) await fenceWrite(db, p, ws);
     await jobFence(db, p, ws);
   }
+  await markRead(db, p, ws);
   return ws;
 }
 
