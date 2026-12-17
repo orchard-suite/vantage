@@ -1510,15 +1510,22 @@ export interface IndexTarget {
   and a short story first. Its owner sets them (`status` in the space's
   settings, on `PATCH /workspaces/:workspace`); until they do, the word is
   the health of the program the space serves, and the story is drafted
-  from the space's facts, its numbers as links. Then its work by class as
-  four counts, never counting goals, with how much in progress sits in
-  review; its goals for the year (next year's while this year holds none),
-  each against its own period's pace (VAN-3085, VAN-3159); what it
-  accepted this week; what is next in order (work not
-  started that nobody holds), saying when none of it is ordered, with Sprout
-  to propose an order, and the work in review as one cluster with one act;
-  the agents on its work since last night; the orders on its work;
-  and its newest documents. The hub lays the Overview out from what the
+  from the space's facts, its numbers as links. Then a row of small
+  cards, each read from the page it links to: Moving, what is in progress
+  split by state, never counting goals (Work); In motion, the orders that
+  move on its work, each with where it stands (Orchestrate); its goals for
+  the year (next year's while this year holds none), each against its own
+  period's pace (VAN-3085, VAN-3159); Incoming, what was filed this week
+  and who filed it (Work); Decided lately, what waits on the reader's
+  ruling and then what it accepted this week (Records); and How long work
+  takes, the middle days from filed to shipped over the last 30 days
+  against the 30 before (Analytics). A space that keeps no work shows its
+  goals, its records, and its newest documents. Its work by class as four
+  counts; what is next in order (work not started that nobody holds),
+  saying when none of it is ordered, with Sprout to propose an order, and
+  the work in review as one cluster with one act; the agents on its work
+  since last night; and its documents stay widgets any dashboard may add.
+  The hub lays the Overview out from what the
   space holds until its owner customizes it, as any dashboard; from then
   every member reads the owner's layout, and the owner may give it the
   hub's layout back. Each other dashboard the space owns is a tab beside

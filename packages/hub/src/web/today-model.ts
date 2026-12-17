@@ -202,9 +202,11 @@ export interface WidgetData {
   readonly action: OrreryAction | Unread;
   readonly actions: OrreryActions | Unread;
   readonly 'space-health': SpacePart<'health'> | Unread;
-  readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review'> | Unread;
+  readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review' | 'moving'> | Unread;
   readonly 'space-goals': SpacePart<'pace'> | Unread;
-  readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed'> | Unread;
+  readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed' | 'ruling'> | Unread;
+  readonly 'space-incoming': SpacePart<never, 'incoming' | 'incomingTotal'> | Unread;
+  readonly 'space-lead': SpacePart<never, 'lead'> | Unread;
   readonly 'space-next': SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> | Unread;
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'orders'> | Unread;

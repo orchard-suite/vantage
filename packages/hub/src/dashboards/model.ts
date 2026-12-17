@@ -54,10 +54,17 @@ export interface DashboardWidget {
 export const OVERVIEW = 'overview';
 export const OVERVIEW_NAME = 'Overview';
 
-/** The hub's layout of a space's Overview until its owner changes it: each part the space has, its health and work across the top. */
+/**
+ * The hub's layout of a space's Overview until its owner changes it: its
+ * health across the top, then a row of small cards, each read from the
+ * page it links to. A space that keeps no work shows its goals, its
+ * records, and its documents.
+ */
 export function overviewLayout(holds: { readonly goals: boolean; readonly work: boolean }): DashboardWidget[] {
   const w = (kind: SpaceKind, size: WidgetSize): DashboardWidget => ({ kind, size });
-  return [w('space-health', 'l'), ...(holds.work ? [w('space-work', 'l')] : []), ...(holds.goals ? [w('space-goals', 'm')] : []), w('space-decided', 'm'), ...(holds.work ? [w('space-next', 'm'), w('space-agents', 'm'), w('space-orders', 'm')] : []), w('space-docs', 'l')];
+  const goals = (size: WidgetSize): DashboardWidget[] => (holds.goals ? [w('space-goals', size)] : []);
+  if (holds.work) return [w('space-health', 'l'), w('space-work', 's'), w('space-orders', 's'), ...goals('s'), w('space-incoming', 's'), w('space-decided', 's'), w('space-lead', 's')];
+  return [w('space-health', 'l'), ...goals('m'), w('space-decided', 'm'), w('space-docs', 'l')];
 }
 
 const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", action: "an Orrery action's id", space: "a space's slug" } as const;

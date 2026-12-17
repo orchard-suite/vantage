@@ -3,10 +3,13 @@
  * Overview, each drawn from its slice of the space's facts. How it is
  * going opens on a health word and a short story, which the owner may set
  * and the hub drafts until they do. Its work by where it is, with how much
- * sits in review; its goals, each against its own period's pace; what is
- * next in order, or that nothing is ordered, and the work stuck in review
- * as one cluster with one act; its orders; what was decided this week; the
- * agents on it since last night; and its newest docs. A widget on another
+ * sits in review, or small, what moves split by state; its goals, each
+ * against its own period's pace; what is next in order, or that nothing is
+ * ordered, and the work stuck in review as one cluster with one act; its
+ * orders; what came in this week and who filed it; what was decided this
+ * week and what waits on the reader's ruling; how long work takes from
+ * filed to shipped; the agents on it since last night; and its newest
+ * docs. Each small card reads the page it links to. A widget on another
  * space's dashboard, or on a person's own, names the space it shows.
  * Titles wrap and never cut.
  */
@@ -31,25 +34,55 @@ import { AgentFace, KeyChip, Seal } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { nameOf } from '../lib/people.ts';
 import { movesText, OrderList } from '../views/orders.tsx';
-import { Few, Head, Instrument, type More } from './frame.tsx';
+import { Few, Head, type More } from './frame.tsx';
 import { GoalBars } from './instruments.tsx';
 import { Missing } from './pinned.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
+import { MOVE_CHIP } from '../../../hub/src/web/order-words.ts';
+import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
+import { orderAt } from '../views/orders.tsx';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
 export const SpaceHere = createContext<string | undefined>(undefined);
 
 /** How many of a list each size shows before the rest is a press away. */
-const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-work': 0, 'space-goals': 4, 'space-decided': 4, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4 };
-const keep = (kind: SpaceKind, size: WidgetSize, all: number): number => (size === 'l' ? all : KEEP[kind]);
+const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-work': 0, 'space-goals': 4, 'space-incoming': 6, 'space-decided': 4, 'space-lead': 0, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4 };
+/** How many rows a small card shows. */
+const SMALL = 3;
+const keep = (kind: SpaceKind, size: WidgetSize, all: number): number => (size === 'l' ? all : size === 's' ? SMALL : KEEP[kind]);
+
+/** A row of a small card: its title as a link, and one word on where it stands. */
+interface MiniRow {
+  readonly key: string;
+  readonly href: string;
+  readonly title: string;
+  readonly word: string;
+  readonly tone?: 'ask' | 'late' | undefined;
+}
+
+function Mini({ rows }: { readonly rows: readonly MiniRow[] }) {
+  return (
+    <ul className="ov-mini">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <a href={r.href}>{r.title}</a>
+          <span className="ov-w" data-tone={r.tone}>
+            {r.word}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** One part's frame: its header, naming its space when it is not the page's own. */
-function Part({ kind, size, space, count, hint, more, children }: { readonly kind: SpaceKind; readonly size: WidgetSize; readonly space: SpaceRef; readonly count?: number; readonly hint?: string | undefined; readonly more?: More; readonly children: ReactNode }) {
+function Part({ kind, size, space, title, count, hint, more, children }: { readonly kind: SpaceKind; readonly size: WidgetSize; readonly space: SpaceRef; readonly title?: string; readonly count?: number; readonly hint?: string | undefined; readonly more?: More; readonly children: ReactNode }) {
   const here = useContext(SpaceHere);
   const named = here !== space.slug;
+  const name = title ?? WIDGETS[kind].name;
   return (
-    <section className={`wg wg-ins wg-sp wg-${kind} wg-${size}`} aria-label={named ? `${WIDGETS[kind].name}, ${space.name}` : WIDGETS[kind].name}>
-      <Head kind={kind} size={size} icon={WIDGETS[kind].icon} {...(named ? { title: `${WIDGETS[kind].name}: ${space.name}` } : {})} count={count} hint={hint} {...(more ? { more } : {})} />
+    <section className={`wg wg-ins wg-sp wg-${kind} wg-${size}`} aria-label={named ? `${name}, ${space.name}` : name}>
+      <Head kind={kind} size={size} icon={WIDGETS[kind].icon} title={named ? `${name}: ${space.name}` : name} count={count} hint={hint} {...(more ? { more } : {})} />
       {children}
     </section>
   );
@@ -133,7 +166,7 @@ export function WorkWidget({ data, size }: { readonly data: WidgetData['space-wo
   const review = r.review?.n ?? 0;
   const doing = r.counts['in-progress'] ?? 0;
   const more = { href: `${data.space.href}?tab=work`, text: 'The board' };
-  if (size === 's') return <Instrument kind="space-work" size={size} icon="board" n={doing} line={`in progress of ${r.total}${review ? `, ${review} in review` : ''}`} empty={!r.total} more={more} />;
+  if (size === 's') return <Moving data={data} doing={doing} />;
   const said = (c: (typeof CLASSES)[number]): string => (c === 'in-progress' && review ? `${CLASS_WORD[c]}, ${review === doing ? 'all of them' : `${review} of them`} in review` : CLASS_WORD[c]);
   return (
     <Part kind="space-work" size={size} space={data.space} more={more}>
@@ -157,12 +190,54 @@ export function WorkWidget({ data, size }: { readonly data: WidgetData['space-wo
   );
 }
 
+/** The most states the Moving card splits by; the rest count as one. */
+const SPLIT = 3;
+
+/** Small: how much moves, and a bar split by the states it sits in, review in the accent. */
+function Moving({ data, doing }: { readonly data: Exclude<WidgetData['space-work'], { readonly missing: string }>; readonly doing: number }) {
+  const m = data.room.moving;
+  const top = m.slice(0, SPLIT);
+  const rest = m.slice(SPLIT).reduce((t, x) => t + x.n, 0);
+  const parts = [...top.map((x) => ({ word: x.state.toLowerCase(), n: x.n, review: x.review })), ...(rest ? [{ word: 'other', n: rest, review: undefined }] : [])];
+  const of = parts.reduce((t, x) => t + x.n, 0) || 1;
+  return (
+    <Part kind="space-work" size="s" space={data.space} title="Moving" more={{ href: `${data.space.href}?tab=work&query=${encodeURIComponent('class: in-progress')}`, text: 'Work' }}>
+      {doing ? (
+        <>
+          <p className="ov-big">{doing}</p>
+          <span className="ov-split" aria-hidden="true">
+            {parts.map((x, i) => (
+              <i key={x.word} data-i={i} data-review={x.review ? '' : undefined} style={{ width: `${Math.round((x.n / of) * 100)}%` }} />
+            ))}
+          </span>
+          <ul className="ov-leg">
+            {parts.map((x, i) => (
+              <li key={x.word}>
+                <i data-i={i} data-review={x.review ? '' : undefined} />
+                {`${x.n} ${x.word}`}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <None>Nothing is moving now.</None>
+      )}
+    </Part>
+  );
+}
+
 export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goals']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-goals" size={size} icon="target" why={data.missing} />;
   const g = data.pace;
   if (!g) return <Part kind="space-goals" size={size} space={data.space}><EmptyState spot="space-goals" size={size} /></Part>;
+  if (size === 's')
+    return (
+      <Part kind="space-goals" size={size} space={data.space} more={{ href: `${data.space.href}/goals`, text: 'Goals' }}>
+        {g.rows.length ? <Mini rows={g.rows.slice(0, SMALL).map((x) => ({ key: x.key, href: x.href, title: x.title, word: `${Math.round(x.progress * 100)}%`, tone: x.behind ? 'late' : undefined }))} /> : <EmptyState spot="space-goals" size={size} />}
+      </Part>
+    );
   return (
-    <Part kind="space-goals" size={size} space={data.space} hint={`${plural(g.daysLeft, 'day')} left in ${g.year}`} more={{ href: `${data.space.href}/goals?year=${g.year}`, text: 'All goals' }}>
+    <Part kind="space-goals" size={size} space={data.space} hint={`${plural(g.daysLeft, 'day')} left in ${g.year}`} more={{ href: `${data.space.href}/goals?year=${g.year}`, text: 'Goals' }}>
       {g.rows.length ? <Few items={g.rows} keep={keep('space-goals', size, g.rows.length)} word="goals">{(rows) => <GoalBars g={{ ...g, rows }} />}</Few> : <EmptyState spot="space-goals" size={size} />}
     </Part>
   );
@@ -171,6 +246,14 @@ export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goa
 export function DecidedWidget({ data, size }: { readonly data: WidgetData['space-decided']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-decided" size={size} icon="record" why={data.missing} />;
   const r = data.room;
+  if (size === 's') {
+    const rows: MiniRow[] = [...r.ruling.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: 'Your ruling', tone: 'ask' as const })), ...r.decided.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: calendarDay(d.on) }))];
+    return (
+      <Part kind="space-decided" size={size} space={data.space} more={{ href: `${data.space.href}/records`, text: 'Records' }}>
+        {rows.length ? <Mini rows={rows.slice(0, SMALL)} /> : <None>Nothing accepted this week, and nothing waits on you.</None>}
+      </Part>
+    );
+  }
   return (
     <Part kind="space-decided" size={size} space={data.space} count={r.decidedTotal} hint={`this week, ${r.accepted} in all${r.proposed ? `, ${r.proposed} proposed` : ''}`} more={{ href: `${data.space.href}/records`, text: 'Records' }}>
       {r.decided.length ? (
@@ -300,14 +383,55 @@ export function AgentsPart({ data, size }: { readonly data: WidgetData['space-ag
 export function OrdersWidget({ data, size }: { readonly data: WidgetData['space-orders']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-orders" size={size} icon="send" why={data.missing} />;
   const v = data.orders;
+  const more = { href: `${data.space.href}/orchestrate`, text: 'Orchestrate' };
+  if (size === 's') {
+    const moving = v.rows.filter((o) => o.move && o.move !== 'held').slice(0, SMALL);
+    return (
+      <Part kind="space-orders" size={size} space={data.space} more={more}>
+        {moving.length ? <Mini rows={moving.map((o) => ({ key: o.key, href: o.href, title: o.title, word: o.move === 'person' ? MOVE_CHIP.person : orderAt(o), tone: o.move === 'person' ? 'ask' : undefined }))} /> : <None>No order moves on its work now.</None>}
+      </Part>
+    );
+  }
   return (
-    <Part kind="space-orders" size={size} space={data.space} hint={`on its work: ${movesText(v)}`}>
+    <Part kind="space-orders" size={size} space={data.space} hint={`on its work: ${movesText(v)}`} more={more}>
       {v.rows.length ? (
         <Few items={v.rows} keep={keep('space-orders', size, v.rows.length)} word="orders">
           {(rows) => <OrderList v={{ ...v, rows }} />}
         </Few>
       ) : (
         <None>No orders wait on its work.</None>
+      )}
+    </Part>
+  );
+}
+
+/** What was filed this week, newest first, each with who filed it. */
+export function IncomingWidget({ data, size }: { readonly data: WidgetData['space-incoming']; readonly size: WidgetSize }) {
+  if (isUnread(data)) return <Missing kind="space-incoming" size={size} icon="inbox" why={data.missing} />;
+  const r = data.room;
+  const rows = r.incoming.slice(0, keep('space-incoming', size, r.incoming.length));
+  return (
+    <Part kind="space-incoming" size={size} space={data.space} {...(r.incomingTotal ? { hint: `${r.incomingTotal} this week` } : {})} more={{ href: `${data.space.href}?tab=work`, text: 'Work' }}>
+      {rows.length ? <Mini rows={rows.map((x) => ({ key: x.key, href: itemHref(x.workspace, x.key), title: x.title, word: x.asker ? nameOf(x.asker) : 'The hub' }))} /> : <None>Nothing was filed this week.</None>}
+    </Part>
+  );
+}
+
+/** The middle time from filed to shipped, against the same span before it. */
+export function LeadWidget({ data, size }: { readonly data: WidgetData['space-lead']; readonly size: WidgetSize }) {
+  if (isUnread(data)) return <Missing kind="space-lead" size={size} icon="clock" why={data.missing} />;
+  const l = data.room.lead;
+  const days = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const then = l?.before === undefined ? '' : l.before === l.days ? ` The same as the ${LEAD_DAYS} days before.` : ` ${l.days < l.before ? 'Down' : 'Up'} from ${l.before}.`;
+  return (
+    <Part kind="space-lead" size={size} space={data.space} more={{ href: `${data.space.href}?tab=analytics`, text: 'Analytics' }}>
+      {l ? (
+        <>
+          <p className="ov-big">{days(l.days)}</p>
+          <p className="ov-line">{`Filed to shipped, last ${LEAD_DAYS} days.${then}`}</p>
+        </>
+      ) : (
+        <EmptyState spot="space-lead" size={size} />
       )}
     </Part>
   );
