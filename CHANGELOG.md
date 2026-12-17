@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.48.0](https://github.com/orchard-suite/vantage/compare/v7.47.1...v7.48.0) (2026-12-17)
+
+### Features
+
+* **vantage:** split the rail into three parts ([0ee13f7](https://github.com/orchard-suite/vantage/commit/0ee13f7149b85e28eebc1736f4bb05350d36c948))
+
 ## [7.47.1](https://github.com/orchard-suite/vantage/compare/v7.47.0...v7.47.1) (2026-12-17)
 
 ### Bug Fixes
