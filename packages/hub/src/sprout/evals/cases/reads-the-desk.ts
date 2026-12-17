@@ -1,7 +1,8 @@
 import { personPrincipal } from '../../../models/desk.ts';
 import { put } from '../../../tracking/write.ts';
 import { ask } from '../../../tracking/questions.ts';
-import { claimDay, readModel, sdkAsk } from '../../desk-read-run.ts';
+import { claimDay, sdkAsk } from '../../desk-read-run.ts';
+import { readModel } from '../../read-model.ts';
 import { readDeskOf, type CardRead } from '../../desk-read.ts';
 import type { SproutCase } from '../case.ts';
 import { shop } from '../world.ts';

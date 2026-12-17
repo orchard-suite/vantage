@@ -12,8 +12,6 @@
  * Each press is an event that names who wrote the card, and a miss of
  * theirs (VAN-0014 point 9).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
@@ -41,10 +39,9 @@ import { approvalCards } from './approval-card.ts';
 import { explainedOf } from './card-facts.ts';
 import { cardBox } from '../tracking/card-box.ts';
 import { questionOf } from './stage.ts';
+import { COLD_READER } from './cold-reader.ts';
 
 /** The cold reader's instructions: the one file Explain and the daily eval run both read (VAN-0014). */
-export const COLD_READER_FILE = join(import.meta.dir, 'cold-reader.md');
-export const COLD_READER = readFileSync(COLD_READER_FILE, 'utf8');
 
 /** Whom a press is left for when no run works the item. */
 const SPROUT = 'sprout';

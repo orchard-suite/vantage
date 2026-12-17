@@ -19,7 +19,7 @@ export const sizeOverrun: Detector = {
       out.push({
         subject: `${s.scope ?? ''}:${s.kind}:${s.size}`,
         scope: s.scope,
-        title: `${s.over} of ${s.finished} ${listAddress(s.kind)} items sized ${s.size} took more than one run`,
+        title: `${s.over} of ${s.finished} items in ${s.name} sized ${s.size} took an agent more than one try`,
         lead: `A size promises one sitting, and this one no longer fits it here. Split items of size ${s.size}, or change what the size means.`,
         severity: share >= 0.75 ? 'medium' : 'low',
         evidence: [

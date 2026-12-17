@@ -12,7 +12,7 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { insideWords } from './lint.ts';
 import { writingSetting, type Writing } from './settings.ts';
-import { judgeAtDoor } from './title-judge.ts';
+import { judgeAtDoor, type TitleShape } from './title-judge.ts';
 
 /** A key such as SHOP-2001, with or without its title after it. */
 const KEY = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/g;
@@ -52,10 +52,11 @@ export function titleRefusal(faults: readonly string[]): string | undefined {
 
 /**
  * Refuses an agent's new or changed titles that hold a fault, with the fix,
- * and then those the title judge reads as unclear, with what it took them
- * to mean. A person's title, and words copied from another system, pass.
+ * and then those the title judge reads as unclear, by what they are, with
+ * what it took them to mean. A person's title, and words copied from
+ * another system, pass.
  */
-export async function refuseHardTitles(ctx: AppContext, p: Principal, titles: readonly (string | undefined)[]): Promise<void> {
+export async function refuseHardTitles(ctx: AppContext, p: Principal, titles: readonly (string | undefined)[], shape: TitleShape): Promise<void> {
   const given = titles.filter((t): t is string => !!t?.trim());
   if (!given.length || !isAgent(p) || p.mirror || p.module) return;
   const w = await writingSetting(ctx.db, p.orgId);
@@ -63,6 +64,6 @@ export async function refuseHardTitles(ctx: AppContext, p: Principal, titles: re
     const refusal = titleRefusal(titleFaults(w, t));
     if (refusal) throw badRequest(given.length > 1 ? `"${t}": ${refusal}` : refusal);
   }
-  const judged = await judgeAtDoor(ctx, p.orgId, given);
+  const judged = await judgeAtDoor(ctx, p.orgId, given, shape);
   if (judged) throw badRequest(`this title would stop a person new to the program: ${judged}. Then ${TITLE_WAY} (VAN-0023)`);
 }

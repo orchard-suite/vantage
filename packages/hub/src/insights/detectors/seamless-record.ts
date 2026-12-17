@@ -13,7 +13,7 @@ export const seamlessRecord: Detector = {
     f.health.seamless.map((r) => ({
       subject: r.record,
       scope: r.scope,
-      title: `${r.record} changes no seam on the spine`,
+      title: `${r.record} is cited nowhere in the program's design`,
       lead: `Only an idea that adds or changes a seam needs a record. Put it on the seam it changes, or file the idea as an item under its initiative.`,
       severity: 'low' as const,
       evidence: [

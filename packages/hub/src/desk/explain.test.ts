@@ -8,7 +8,8 @@ import { ask } from '../tracking/questions.ts';
 import { claim } from '../tracking/work.ts';
 import { put } from '../tracking/write.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
-import { COLD_READER, explainPass } from './explain.ts';
+import { explainPass } from './explain.ts';
+import { COLD_READER } from './cold-reader.ts';
 import { questionOf } from './stage.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';

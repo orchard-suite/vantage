@@ -74,7 +74,7 @@ describe('misses on cards', () => {
     ]);
     // The insight names that writer.
     const found = cardMisses.detect(await gatherFacts(t.ctx.db, org));
-    expect(found.map((f) => f.title)).toEqual(['claude-code on laptop-1 wrote the most cards people could not act on this week']);
+    expect(found.map((f) => f.title)).toEqual(['An agent wrote the most questions people could not act on this week']);
   });
 
   test("the daily cold reader reads each open card an agent wrote once, and one that fails counts against its writer (VAN-0014 point 5)", async () => {
@@ -145,11 +145,11 @@ describe('misses on cards', () => {
     const ask: JsonAsk = async (r) => {
       const n = (r.prompt.match(/<title n=/g) ?? []).length;
       const titles = [...r.prompt.matchAll(/<title n="(\d+)"[^>]*>\n?([^<\n]*)/g)].map((m) => m[2]!);
-      if ('verdicts' in (r.schema['properties'] as object)) return { verdicts: titles.map((x, i) => ({ n: i + 1, means: /cache/i.test(x) ? 'Something about a cache' : 'Shoppers see prices', clear: /cache/i.test(x) ? 2 : 5, unclear: [] })) };
+      if ('verdicts' in (r.schema['properties'] as object)) return { verdicts: titles.map((x, i) => ({ n: i + 1, means: /cache/i.test(x) ? 'Something about a cache' : 'Shoppers see prices', pass: !/cache/i.test(x), unclear: [] })) };
       return { titles: Array.from({ length: n }, (_, i) => ({ n: i + 1, title: `Shoppers see prices at once on page ${i + 1}` })) };
     };
     const ctx = { ...t.ctx, ai: undefined };
-    await writeTitleJudge(ctx, lead.principal, { model: 'claude-haiku-5-5', backlog: true }, 'api');
+    await writeTitleJudge(ctx, lead.principal, { on: true, backlog: true }, 'api');
     const s = await titleJudgeSetting(ctx, lead.principal.orgId);
     expect(s.by).toBe(lead.principal.userId);
     expect(await backlogCounts(ctx, lead.principal.orgId)).toEqual({ reworded: 0, left: 1 });

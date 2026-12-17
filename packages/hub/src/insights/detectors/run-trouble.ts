@@ -73,8 +73,8 @@ export const runTrouble: Detector = {
       out.push({
         subject: `${r.item}:${r.agent}`,
         scope: r.scope,
-        title: `${r.agent} failed ${n} times on ${r.item}`,
-        lead: 'The agent keeps taking this item and getting nothing done. It may need clearer steps, or a person.',
+        title: `An agent failed ${n} times on ${r.item}`,
+        lead: `${r.agent} keeps taking this item and getting nothing done. It may need clearer steps, or a person.`,
         severity: n >= TROUBLE_RUNS * 2 ? 'high' : 'medium',
         evidence: [
           { line: `${r.lapsed} time${r.lapsed === 1 ? '' : 's'} it stopped without saying what it did`, address: `${r.item}#history` },

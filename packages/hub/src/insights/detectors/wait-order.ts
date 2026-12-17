@@ -25,7 +25,7 @@ export const waitOrder: Detector = {
               {
                 subject: `${x.key} waits on ${w.key}`,
                 scope: r.scope,
-                title: later ? `${x.key} is in ${x.horizon} but waits on ${w.key}, in ${w.horizon}` : `${x.key} is placed before ${w.key}, which it waits on`,
+                title: `${x.key} is planned to start before work it waits on`,
                 lead: later ? `It cannot start before ${w.key}. Move ${w.key} up to ${x.horizon}, or ${x.key} back to ${w.horizon}.` : `It cannot start before ${w.key}. Place ${w.key} before it.`,
                 severity: 'medium',
                 evidence: [

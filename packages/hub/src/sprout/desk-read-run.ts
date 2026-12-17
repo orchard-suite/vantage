@@ -18,6 +18,7 @@ import { personPrincipal } from '../models/desk.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import type { Counted } from '../revise/prices.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
+import { readModel } from './read-model.ts';
 import { READ_OUT_TOKENS, readDeskOf, type ReadAnswer, type ReadAsk } from './desk-read.ts';
 
 /** The hour of a person's own morning from which their Desk is read. */
@@ -27,8 +28,6 @@ const EVERY_MS = 5 * 60_000;
 /** How long a claim that failed, or whose copy died, waits before it is taken again. */
 const RETRY_MINUTES = 30;
 
-/** Sprout's model for the read: the hub's, where it is Claude's; else Claude Code's default. */
-export const readModel = (model: string | undefined): string => (model && /^claude/i.test(model) ? model : 'sonnet');
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 

@@ -9,7 +9,8 @@
 import type { AppContext } from '../context.ts';
 import { explainPass } from '../desk/explain.ts';
 import { sproutConfigured } from './credential.ts';
-import { readModel, sdkAsk } from './desk-read-run.ts';
+import { sdkAsk } from './desk-read-run.ts';
+import { readModel } from './read-model.ts';
 import type { ReadAsk } from './desk-read.ts';
 
 /** How often a copy looks for presses to write. */

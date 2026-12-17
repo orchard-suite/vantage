@@ -18,7 +18,7 @@ export const estimateHigh: Detector = {
       out.push({
         subject: `${e.scope ?? ''}:${e.kind}`,
         scope: e.scope,
-        title: `${listAddress(e.kind)} estimates ran ${timesText(e.ratio)} the real time`,
+        title: `Estimates in ${e.name} ran ${timesText(e.ratio)} the time the work really took`,
         lead: `Agents here guess high. Read ${listAddress(e.kind)}#sizes and quote the agent time measured for the size, not a guess.`,
         severity: e.ratio >= ESTIMATE_HIGH * 2 ? 'medium' : 'low',
         evidence: [
