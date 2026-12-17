@@ -27,8 +27,8 @@ export function knownZone(name: string): boolean {
   }
 }
 
-/** The longest standing instructions a person keeps for their Sprout, in characters. */
-export const STANDING_MAX = 4000;
+/** The longest standing instructions a person keeps, in characters: the person's layer of their stack, the whole of what their laptop's agent was told in their own words (ORC-0080 point 7). */
+export const STANDING_MAX = 40000;
 
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */

@@ -1625,7 +1625,7 @@ export interface IndexTarget {
     opening the hub from outside it (a bookmark, a typed address) lands
     on the picked start page. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
-    (`sprout.instructions`, at most 4,000 characters), and the persona
+    (`sprout.instructions`, at most 40,000 characters: the person's layer of their stack, which holds what their laptop's agent is told in their own words), and the persona
     their conversations follow when they pick none (`sprout.persona`),
     and their default model (`sprout.model`). The page's Your tools
     section shows the packs the estate's Toolshed says they hold, on
