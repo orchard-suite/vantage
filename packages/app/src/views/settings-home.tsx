@@ -1,5 +1,5 @@
 /**
- * The Settings home, every settings page one row each, so a phone (where
+ * The Preferences home, every preferences page one row each, so a phone (where
  * the nav gives way to the page) drills in from here; and Notifications,
  * each kind of notice with the channel it reaches the reader on.
  */
@@ -34,7 +34,7 @@ const tile = (icon: IconName): ReactNode => <MarkTile tile={{ form: 'icon', icon
 export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-home'> }) {
   return (
     <>
-      <PageHeader tile={{ form: 'settings' }} title="Settings" sub={['Your account and the spaces you own.']} />
+      <PageHeader tile={{ form: 'settings' }} title="Preferences" sub={['Your account and the spaces you own.']} />
       <h2 className="st-hsec">Your account</h2>
       <div className="st-mg">
         {ACCOUNT_LINKS.map(([page, label, icon, href]) => (

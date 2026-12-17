@@ -149,7 +149,7 @@ export type Tile =
   | { readonly form: 'agent'; readonly label: string; readonly live?: boolean }
   | { readonly form: 'icon'; readonly icon: IconName };
 
-const TILE_ICON: Record<string, IconName> = { work: 'board', records: 'record', standard: 'standard', exception: 'shield', docs: 'book', desk: 'desk', floor: 'floor', library: 'book', search: 'search', settings: 'gear' };
+const TILE_ICON: Record<string, IconName> = { work: 'board', records: 'record', standard: 'standard', exception: 'shield', docs: 'book', desk: 'desk', floor: 'floor', library: 'book', search: 'search', settings: 'sliders' };
 
 /** The 28px mark tile at the head of a page. */
 export function MarkTile({ tile: t }: { readonly tile: Tile }) {

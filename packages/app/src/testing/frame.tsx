@@ -33,6 +33,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
         harbor: space('harbor', { kinds: [{ address: 'harbor/harbor-work', name: 'Harbor work', count: 4, goal: false }], registries: [{ prefix: 'HAR', name: 'Harbor records', count: 1, categories: [{ digit: 1, name: 'Platform' }] }] }),
       },
       badges: { inbox: 0, agents: 0 },
+      recent: [],
       facts: { agents: true, work: true, programs: true, goals: true },
       empty: emptyWords({}),
     },

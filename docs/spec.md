@@ -973,11 +973,20 @@ export interface IndexTarget {
   admin's or reader's wider reach opens a place a read names (a space, a
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
-- The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
-  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`),
-  Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
-  Sprout's working face while the dock is shut, and Settings and the
-  person's face at its foot. My work, Goals, Orchestrate, and Agents
+- The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044, VAN-5075):
+  a narrow rail in three parts above the person's face. The top keeps
+  Today, Inbox, and My work pinned, and Goals (`/goals`, VAN-5054),
+  Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`), and Library
+  scroll under them, fading where more waits. The middle pins two large
+  buttons: Spaces, which shows and hides the Spaces panel (lit while it
+  shows; `[` does the same), and Sprout, which opens and shuts the dock
+  (VAN-5042) and wears Sprout's working face while the dock is shut. The
+  bottom is Recent: the work items, records, and documents the person
+  opened, newest first, as small tiles that name the thing on hover.
+  Opening one again moves it to the top; it is never kept twice. The hub
+  keeps the last 30 per person (`recent_visits`), reads them through the
+  spaces the person may open now, and keeps no visit made while viewing
+  as someone else. A rail label's popup opens after 300 ms. My work, Goals, Orchestrate, and Agents
   show once they apply to the person (VAN-5066 point 2): My work once
   they own or hold an item, Goals once a goal they may see is set this
   year, Orchestrate once they lead a program or an agent works for them,
@@ -1007,12 +1016,12 @@ export interface IndexTarget {
   place, or a row in the panel, never both. The top bar holds the panel's
   toggle, the breadcrumb from the scope path (a key as a key chip), up to
   three page actions, the search field that opens the palette, and "+ New"
-  that opens create (not on Settings). On a narrow screen the breadcrumb
+  that opens create (not on Preferences or Admin). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
   page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More,
   each of the three that shows by the same rule; More opens those that do
-  not show, Agents, Library, and Settings, then Spaces (the panel as a
+  not show, Agents, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
   sheet) and New, and is lit on each of them, so every place stays a
   press away.
 - An empty spot says what would be there, how it fills, and one act
@@ -1636,8 +1645,10 @@ export interface IndexTarget {
   - First run: a person meets Today, as everyone does (VAN-5066); a
     space that holds nothing yet opens on what it can hold, each with its
     next move.
-- Hub, the Control room (`/hub`, VAN-5048): a rail place after Sprout for
-  org admins and org readers, under More on a phone. A headline names what
+- Admin's Control room (`/hub`, VAN-5048, VAN-5075): the first page of
+  Admin, opened from the person's menu by org admins and org readers, and
+  under More on a phone. It sits in Admin's own nav, beside every room.
+  A headline names what
   is wrong, each number a link that opens its box. The map holds boxes in
   three columns (what comes in: connectors, agents, people, tokens; what
   the hub does: workers, the agent door, the search index, the database,
@@ -1657,8 +1668,9 @@ export interface IndexTarget {
   with its imports and pins, the rendered pictures of every version kept,
   what connectors observed, voice walkthroughs, and workspace icons,
   summed per diagram, workspace, and owner) and what it records. Each
-  room carries a nav of every room under a way back to the Control room;
-  Settings holds only the reader's own account and spaces.
+  room carries Admin's nav: the Control room, then every room in three
+  groups (people and access; running; rules and money). Preferences holds
+  only the reader's own account and spaces.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
     every workspace in service ranked by bytes with its owner, diagrams,
@@ -1909,9 +1921,12 @@ export interface IndexTarget {
   makes, sees, and revokes their own under Tokens and connections (`/settings/tokens`),
   which also shows the ID their sign-in service gave them.
 - The person's menu: their face at the foot of the rail opens one menu
-  with their name and email, Settings, Tokens and connections, the API, Admin and View
-  as for admins, the look (Auto, Light, Dark), sign out, and the release
-  the hub runs.
+  with their name and email, Preferences (`/settings`), Admin for org
+  admins and readers (a flyout with the Control room and every room, by
+  group, so a room is one move away), the Timesheet, Tokens and
+  connections, the API, View as for admins, the look (Auto, Light, Dark),
+  sign out, and the release the hub runs (VAN-5075). The face is lit on
+  any Preferences or Admin page.
 - Connecting an agent: the Spaces panel's "Connect an agent" fold shows the
   ways the hub's operators set in `AGENT_SETUP`, one per assistant the
   organization offers: a command to copy (a plugin install for Claude Code)

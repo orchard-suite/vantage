@@ -89,7 +89,7 @@ import { cardPicture } from './card-picture.ts';
 import { journalModel, journalView } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
-import { HUB_CRUMB } from './settings-send.ts';
+import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
@@ -168,7 +168,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const h = page.view.head;
     const home = `/w/${encodeURIComponent(workspace.slug)}`;
     const board = page.empty || slug === OVERVIEW ? undefined : page.view.board.name;
-    const crumbs = [...(visiting ? [HUB_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), ...(board ? [{ label: h.name, href: home }, { label: board }] : [{ label: h.name }])];
+    const crumbs = [...(visiting ? [ADMIN_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), ...(board ? [{ label: h.name, href: home }, { label: board }] : [{ label: h.name }])];
     const base = { title: board ? `${board}, ${h.name}` : h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
     if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
     return sendPage(ctx, c, { ...base, view: { kind: 'room', ...page.view } });
@@ -206,7 +206,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);
     const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
-    const spaceCrumbs = [...(visiting ? [HUB_CRUMB] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
+    const spaceCrumbs = [...(visiting ? [ADMIN_CRUMB] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
     const partCrumbs = (label: string) => [...spaceCrumbs, { label }];
     const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const) };
     if (tab === 'journal') {
@@ -269,7 +269,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
     const view = recordView(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
   });
 
   app.route('/', hubRoutes(ctx));

@@ -1,6 +1,6 @@
 /**
- * The top bar over every page (VAN-5017): the Spaces panel's toggle, the
- * breadcrumb from the scope path, up to three page acts, the search field
+ * The top bar over every page (VAN-5017): the breadcrumb from the scope
+ * path (the Spaces panel opens from the rail, VAN-5075), up to three page acts, the search field
  * that opens the palette, and "+ New" that opens create. On a narrow screen
  * the breadcrumb keeps only the page's name, with a way back to its parent,
  * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
@@ -118,14 +118,11 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
-export function TopBar({ list, close, actions, comments, creates, settings, panelOpen, onPanel, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly panelOpen: boolean; readonly onPanel: () => void; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
   return (
     <header className="topbar">
-      <button type="button" className="ib panel-tg" aria-controls="spaces" aria-pressed={panelOpen} aria-label="Spaces" title="Spaces  [" onClick={onPanel}>
-        <Icon name="panel" size={16} />
-      </button>
       <nav className="crumb" aria-label="Breadcrumb">
         {list.map((c, i) => (
           <Fragment key={i}>

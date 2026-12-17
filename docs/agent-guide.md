@@ -6481,7 +6481,7 @@ policy.
 Some acts the hub refuses to every agent call, though they need only a
 person's hands: what to do is settled, and the person would press the
 button themselves. A person grants their agents one such act once, by
-their own hand in Settings, Agents (or Let my agents do this on a step's
+their own hand in Preferences, Agents (or Let my agents do this on a step's
 row), for every agent acting for them or for one agent. From then the
 hub lets those agents take it, and writes each time down on the grant:
 what, by which agent, in which run. The person revokes it there, and it

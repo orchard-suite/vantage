@@ -202,6 +202,8 @@ export const BRAND = {
 export const EASE = 'cubic-bezier(.2,.7,.2,1)';
 /** How long the camera glides to a new frame, in milliseconds. */
 export const GLIDE_MS = 450;
+/** How long a rail button waits under the pointer before its label shows, in milliseconds; its neighbors then show at once. */
+export const RAIL_TIP_MS = 300;
 /** How a quote's source shows when its link is followed, in milliseconds: two pulses, a hold, and a fade, once. */
 /** The pens for marks drawn on a picture. A mark is baked into the picture's pixels, so each pen is a fixed color; `accent` reads the theme's as it draws. */
 export const MARK_INK = { accent: 'var(--accent)', red: '#ef4444', orange: '#f59e0b', green: '#22c55e', white: '#ffffff', black: '#000000' } as const;

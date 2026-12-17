@@ -67,7 +67,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings', async (c) => {
     const p = signedIn(c);
     const owned = ownedTeamSpaces(await memberWorkspaces(ctx.db, p), p.userId).map((w) => ({ slug: w.slug, name: w.name }));
-    return sendSettings(ctx, c, p, { title: 'Settings', on: { account: 'menu' }, view: { kind: 'settings-home', owned } });
+    return sendSettings(ctx, c, p, { title: 'Preferences', on: { account: 'menu' }, view: { kind: 'settings-home', owned } });
   });
 
   app.get('/settings/preferences', async (c) => {
@@ -92,7 +92,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       : layered;
     const sprout = await sproutSettings(ctx.db, p.orgId);
     const view = prefsModel({ org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
-    const title = org ? 'Default preferences' : 'Preferences';
+    const title = org ? 'Default preferences' : 'General';
     return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config) }), view: { kind: 'prefs', ...view } }, desk);
   });
 

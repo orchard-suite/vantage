@@ -17,8 +17,10 @@ import { readerTheme } from '../theme.ts';
 import { appShellHtml } from './app-shell.ts';
 import { unauthorized } from '../http.ts';
 import { PAGE_HEADER } from './app-paths.ts';
+import { noteVisit } from './recent.ts';
+import type { RecentThing } from './recent-model.ts';
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'goals' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'hub' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'goals' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /**
  * The row of the open space a page is: its Overview, a kind's work, its
@@ -67,6 +69,8 @@ export interface PageModel {
   readonly query?: string;
   /** The Settings nav the page sits beside: every settings and admin page. */
   readonly settings?: SettingsNavModel;
+  /** The page is one thing the reader opened: Recent keeps it, and the rail moves it to the top (VAN-5075 point 4). */
+  readonly recent?: RecentThing;
   readonly view: View;
 }
 
@@ -78,8 +82,10 @@ export function wantsModel(c: Context<HubEnv>): boolean {
 /** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's counts when the page read it already. */
 export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
   const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
-  if (wantsModel(c)) return c.json(model, 200, headers);
   const p = c.get('principal');
+  // An admin viewing as someone only reads: their look leaves that person's Recent as it was.
+  if (p && model.recent && !p.viewAs) await noteVisit(ctx, p.orgId, p.userId, model.recent.kind, model.recent.id);
+  if (wantsModel(c)) return c.json(model, 200, headers);
   if (!p) throw unauthorized();
   const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
