@@ -63,10 +63,10 @@ describe('roadmap health facts', () => {
 
     const { raised } = await runDetectors(t.ctx, p.orgId, 'event');
     const titles = (await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title))).sort();
-    // The hub names each item by its title, never its key alone (VAN-0023).
-    expect(titles).toContain('"One-step form" is planned to start before work it waits on');
-    expect(titles.some((x) => /waits on ".*", which is dropped$/.test(x))).toBe(true);
-    expect(titles.some((x) => /^".*" is planned for now but has no size$/.test(x))).toBe(true);
+    // The hub names each item by what it is and its title, never its key alone (VAN-0023).
+    expect(titles).toContain('Roadmap item "One-step form" is planned to start before work it waits on');
+    expect(titles.some((x) => /waits on roadmap item ".*", which is dropped$/.test(x))).toBe(true);
+    expect(titles.some((x) => /^Roadmap item ".*" is planned for now but has no size$/.test(x))).toBe(true);
     expect(titles).toContain('Roadmap has 3 items in now and no order');
   });
 

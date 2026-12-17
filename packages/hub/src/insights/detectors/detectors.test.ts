@@ -1,5 +1,7 @@
 /** Each detector on fixture facts (VAN-3032): what it finds, what it leaves, and the facts it fingerprints. */
 import { describe, expect, test } from 'bun:test';
+// The list loads first, as the hub loads it: a detector reaches the write path, which reaches back to the list.
+import { DETECTORS } from './index.ts';
 import { fingerprint, type Facts } from '../detector.ts';
 import { ticketHold } from './ticket-hold.ts';
 import { runTrouble, tallyRuns } from './run-trouble.ts';
@@ -9,7 +11,6 @@ import { waitRise } from './wait-rise.ts';
 import { milestoneLate } from './milestone-late.ts';
 import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
-import { DETECTORS } from './index.ts';
 import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
@@ -138,7 +139,7 @@ describe('detectors', () => {
     expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, though it no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
-    expect(found[2]!.title).toBe('SHOP-2009 still uses the retired name "people: true"');
+    expect(found[2]!.title).toBe('SHOP-2009 still says "people: true", a name dropped for "who: [people]"');
     expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
     // A word of prose is rewritten by meaning, never swapped: "outcome" may be an initiative or a result.
     expect(found[3]!.fix).toBeUndefined();
