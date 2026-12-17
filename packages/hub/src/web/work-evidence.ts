@@ -1,7 +1,7 @@
 /**
  * What an item page says about where the item stands (VAN-3059, VAN-2031):
- * the evidence that carried its commits, as rows (each release, branch, and
- * deployment, newest first), and the approvals the reader may not make and
+ * the evidence that carried its commits, as rows (each release, branch,
+ * deployment, and pipeline whose tests passed, newest first), and the approvals the reader may not make and
  * why.
  */
 import type { LifecycleMove } from '@vantage/model';
@@ -11,7 +11,7 @@ import type { KindDef } from '../tracking/kinds.ts';
 import type { ItemState } from '../tracking/state.ts';
 
 export interface EvidenceRow {
-  readonly kind: 'release' | 'branch' | 'deployed';
+  readonly kind: 'release' | 'branch' | 'deployed' | 'tested';
   readonly name: string;
   readonly repository: string;
   readonly sha: string;
@@ -25,7 +25,7 @@ export function evidenceRows(links: ItemState['links']): EvidenceRow[] {
     if (l.rel !== 'proof') continue;
     const r = parseReleaseTarget(l.target);
     if (r) out.push({ kind: 'release', name: r.tag, repository: r.repository, sha: r.sha, at: r.at });
-    for (const kind of ['branch', 'deployed'] as const) {
+    for (const kind of ['branch', 'deployed', 'tested'] as const) {
       const c = parseCarrierTarget(kind, l.target);
       if (c) out.push({ kind, name: c.name, repository: c.repository, sha: c.sha, at: c.at });
     }

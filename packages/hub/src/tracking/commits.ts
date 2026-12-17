@@ -49,7 +49,7 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
       for (const key of commit.work ?? []) {
         const list = wanted.get(key) ?? [];
         const meets = (commit.meets ?? []).filter((m) => m.startsWith(`${key}#`)).map((m) => Number(m.slice(key.length + 1)));
-        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed, ...(meets.length ? { meets } : {}) });
+        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed, tested: commit.tested, ...(meets.length ? { meets } : {}) });
         wanted.set(key, list);
       }
       for (const key of commit.closes ?? []) closing.add(`${key}|${c.repository}@${commit.sha}`);
@@ -122,13 +122,13 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
             told.push({ before, after: s, data, actor: HUB });
           }
         }
-        // For a kind that draws a delivery path, the branches and deployments that carry the commit are proof too (VAN-3059), each linked once.
+        // For a kind that draws a delivery path, the branches, deployments, and passed tests that carry the commit are proof too (VAN-3059, VAN-3171), each linked once.
         const path = hasDeliveryPath(kind.definition);
-        for (const [kindOf, list] of [['branch', path ? (c.branches ?? []) : []], ['deployed', path ? (c.deployed ?? []).map((d) => ({ name: d.environment, at: d.at })) : []]] as const) {
+        for (const [kindOf, list] of [['branch', path ? (c.branches ?? []) : []], ['deployed', path ? (c.deployed ?? []).map((d) => ({ name: d.environment, at: d.at })) : []], ['tested', path ? (c.tested ?? []).map((t) => ({ name: t.pipeline, at: t.at })) : []]] as const) {
           for (const b of list) {
             const target = carrierTarget(kindOf, { repository: c.repository, name: b.name, at: b.at, sha: c.sha });
             if (s.links.some((l) => l.rel === 'proof' && l.target === target)) continue;
-            const line = `${s.key} has ${kindOf === 'branch' ? `branch ${b.name}` : `a deployment to ${b.name}`} as proof, carrying ${c.sha.slice(0, 8)}`;
+            const line = `${s.key} has ${kindOf === 'branch' ? `branch ${b.name}` : kindOf === 'deployed' ? `a deployment to ${b.name}` : `the passed tests of ${b.name}`} as proof, carrying ${c.sha.slice(0, 8)}`;
             s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: line, named });
             linked.push(line);
             if (!touched.includes(id)) touched.push(id);

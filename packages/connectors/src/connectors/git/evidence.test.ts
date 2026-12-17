@@ -31,7 +31,7 @@ test('a commit carries its branches and first deployment per environment, asking
       { repository: 'github.com/acme/other', environment: 'production', sha: D3, at: '2026-11-01T09:00:00Z' },
     ];
     const reader = { contains: async (branch: string, x: string) => branch === 'release/1' && x === B, isAncestor: ancestor };
-    const run = { repository: 'github.com/acme/shop', branch: 'main', others: ['release/1'], delivery: { branches: ['release/*'], environments: ['test', 'production', 'staging'], deployments }, observed: '2026-11-05T00:00:00.000Z', budget: { left: 100 } };
+    const run = { repository: 'github.com/acme/shop', branch: 'main', others: ['release/1'], delivery: { branches: ['release/*'], environments: ['test', 'production', 'staging'], deployments, tests: [] }, observed: '2026-11-05T00:00:00.000Z', budget: { left: 100 } };
     const got = await evidenceOf(reader, { sha: B, at: '2026-11-01T12:00:00.000Z' }, run);
     expect(got).toEqual({
       branches: [{ name: 'main', at: '2026-11-01T12:00:00.000Z' }, { name: 'release/1', at: '2026-11-05T00:00:00.000Z' }],
@@ -47,7 +47,7 @@ test('a commit carries its branches and first deployment per environment, asking
     let asked = 0;
     const reader = { contains: async () => true, isAncestor: async () => ((asked += 1), true) };
     const deployments = [{ repository: 'github.com/acme/shop', environment: 'test', sha: D1, at: '2026-10-01T00:00:00Z' }];
-    const run = { repository: 'github.com/acme/shop', branch: 'main', others: ['release/1'], delivery: { branches: [], environments: ['test'], deployments }, observed: '2026-11-05T00:00:00.000Z', budget: { left: 100 } };
+    const run = { repository: 'github.com/acme/shop', branch: 'main', others: ['release/1'], delivery: { branches: [], environments: ['test'], deployments, tests: [] }, observed: '2026-11-05T00:00:00.000Z', budget: { left: 100 } };
     expect((await evidenceOf(reader, { sha: A, at: '2026-11-01T00:00:00.000Z' }, run)).deployed).toBeUndefined();
     expect(asked).toBe(0);
     expect((await evidenceOf(reader, { sha: A }, { ...run, budget: { left: 0 } })).branches).toEqual([{ name: 'main', at: '2026-11-05T00:00:00.000Z' }]);
@@ -65,6 +65,30 @@ test('a commit carries its branches and first deployment per environment, asking
     expect(await reader.isAncestor(A, D2)).toBe(false);
     expect(ctx.log.records.some((r) => r.message === 'http request failed')).toBe(false);
   }
+});
+
+test('a commit carries, per pipeline glob, the first version that carries it whose tests in that pipeline all passed', async () => {
+  const tests = [
+    // Before the commit landed: never asked about.
+    { pipeline: 'shop-ci', sha: D1, at: '2026-10-30T00:00:00.000Z', passed: true },
+    // A version that carries it, but its tests failed.
+    { pipeline: 'shop-ci', sha: D2, at: '2026-11-02T00:00:00.000Z', passed: false },
+    { pipeline: 'shop-ci', sha: D3, at: '2026-11-03T00:00:00.000Z', passed: true },
+    { pipeline: 'shop-e2e', sha: D3, at: '2026-11-04T00:00:00.000Z', passed: true },
+  ];
+  let read = 0;
+  const run = { repository: 'github.com/acme/shop', branch: 'main', others: [], delivery: { branches: [], environments: [], deployments: [], tests: ['shop-ci', '*-e2e', 'nightly'] }, observed: '2026-11-05T00:00:00.000Z', budget: { left: 100 }, tests: async () => ((read += 1), tests) };
+  const got = await evidenceOf({ contains: async () => false, isAncestor: ancestor }, { sha: B, at: '2026-11-01T12:00:00.000Z' }, run);
+  expect(got.tested).toEqual([
+    { pipeline: 'shop-ci', at: '2026-11-03T00:00:00.000Z', revision: D3 },
+    { pipeline: 'shop-e2e', at: '2026-11-04T00:00:00.000Z', revision: D3 },
+  ]);
+  // What was found is kept and never asked again.
+  const left = run.budget.left;
+  expect((await evidenceOf({ contains: async () => false, isAncestor: ancestor }, { sha: B, at: '2026-11-01T12:00:00.000Z', ...got }, run)).tested).toEqual(got.tested);
+  expect(run.budget.left).toBe(left);
+  // A forge that keeps no test runs carries none.
+  expect((await evidenceOf({ contains: async () => false, isAncestor: ancestor }, { sha: B, at: '2026-11-01T12:00:00.000Z' }, { ...run, tests: undefined })).tested).toBeUndefined();
 });
 
 test('a run reads the keys and closing words a pull request names and the deployments the hub served, and keeps them', async () => {
@@ -87,6 +111,7 @@ test('a run reads the keys and closing words a pull request names and the deploy
       { repository: 'github.com/acme/shop', environment: 'production', sha: D1, at: '2026-11-02T00:00:00Z' },
       { repository: 'gitlab.com/acme/shop', environment: 'production', sha: D2, at: '2026-11-02T00:00:00Z' },
     ],
+    tests: [],
   });
   expect(served.delivery!.deployments.map((d) => d.repository)).toEqual(['github.com/acme/shop']);
   const kept = keptStore();

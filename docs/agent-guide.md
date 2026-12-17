@@ -9023,15 +9023,23 @@ document.
   any release the repository's own rule names, a landing too, as the
   bases do), `{deployment: production}`
   (a deployment to that tier, read from the catalog by an `orrery`
-  connector with `deployments` set), or `{check: signoff}` (a named
-  check the type declares passed for the item; guide#checks). A path names a tier, never an
+  connector with `deployments` set), `{check: signoff}` (a named
+  check the type declares passed for the item; guide#checks),
+  `{test: shop-*}` (a pipeline whose name the glob matches ran tests on
+  a version that carries the commit, and every one of its test runs
+  passed; the forge that ran it keeps them, read by the `git` connector
+  where the forge is Azure DevOps), or `{switch: production}` (a feature
+  switch whose `work` tag names the item is on for that tier, read from
+  the switch store by an `azure-app-configuration` connector; each
+  change is an event on the item). A path names a tier, never an
   environment's spelling (VAN-3171): the organization's tiers are
   `delivery.tiers` at `hub/settings` (test, staging, and production to
   start), and a kind that names any other is refused. Each catalog
   binding maps the names it reads to tiers once, under
-  `deployments.tiers` (`{prod-east: production, uat: test}`); a name that
+  `deployments.tiers` (`{prod-east: production, uat: test}`), and each
+  switch store binding its labels under `tiers` (`{Prod: production}`); a name that
   is a tier needs no entry, and a name that reaches no tier is a warning
-  on the run, its deployments read by no path. `undeployed: true` on a branch or
+  on the run, its deployments or switches read by no path. `undeployed: true` on a branch or
   release entry applies it only to a repository with no deployments, so
   a library ships on its release. An infrastructure apply the catalog
   records as a deployment is a deployment here: its `service`'s

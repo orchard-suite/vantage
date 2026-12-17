@@ -1,13 +1,15 @@
 /**
- * A commit's delivery evidence (VAN-3059): the branches that carry it and,
- * per environment a kind names, the first deployment that does. The hub
- * serves the branch globs, the environments, and the deployments the
- * catalog recorded; the forge says which carry the commit. What is found
- * never changes, so the caller keeps it and asks again only for what is
- * still missing.
+ * A commit's delivery evidence (VAN-3059): the branches that carry it,
+ * per environment a kind names, the first deployment that does, and per
+ * pipeline glob it names, the first version that carries it whose tests in
+ * that pipeline all passed (VAN-3171). The hub serves the branch globs,
+ * the environments, the deployments the catalog recorded, and the
+ * pipeline globs; the forge says which carry the commit, and keeps the
+ * test runs itself. What is found never changes, so the caller keeps it
+ * and asks again only for what is still missing.
  */
-import type { BranchCarry, Delivery, DeployCarry } from '../../batch.ts';
-import type { RepositoryReader } from './forge.ts';
+import type { BranchCarry, Delivery, DeployCarry, TestCarry } from '../../batch.ts';
+import type { ForgeTests, RepositoryReader } from './forge.ts';
 import { firstCarrier } from './releases.ts';
 
 /** The most branches a run checks a commit against, beside its own: twenty in all, as a batch allows. */
@@ -19,6 +21,7 @@ export const EVIDENCE_CALLS = 400;
 export interface Carried {
   readonly branches?: BranchCarry[] | undefined;
   readonly deployed?: DeployCarry[] | undefined;
+  readonly tested?: TestCarry[] | undefined;
 }
 
 /** The branches worth asking about: those a served glob matches, other than the run's own, at most BRANCHES_MAX. */
@@ -41,7 +44,7 @@ export interface Budget {
 export async function evidenceOf(
   reader: Pick<RepositoryReader, 'contains' | 'isAncestor'>,
   commit: { readonly sha: string; readonly at?: string | undefined } & Carried,
-  run: { readonly repository: string; readonly branch: string; readonly others: readonly string[]; readonly delivery: Delivery | undefined; readonly observed: string; readonly budget: Budget },
+  run: { readonly repository: string; readonly branch: string; readonly others: readonly string[]; readonly delivery: Delivery | undefined; readonly observed: string; readonly budget: Budget; readonly tests?: (() => Promise<readonly ForgeTests[]>) | undefined },
 ): Promise<Carried> {
   const branches: BranchCarry[] = [...(commit.branches ?? [])];
   if (!branches.some((b) => b.name === run.branch)) branches.unshift({ name: run.branch, at: commit.at ?? run.observed });
@@ -63,5 +66,19 @@ export async function evidenceOf(
     });
     if (found) deployed.push({ environment, at: found.at, revision: found.sha });
   }
-  return { branches: branches.slice(0, BRANCHES_MAX + 1), ...(deployed.length ? { deployed: deployed.slice(0, 20) } : {}) };
+  const tested: TestCarry[] = [...(commit.tested ?? [])];
+  for (const glob of run.delivery?.tests ?? []) {
+    const match = new Bun.Glob(glob);
+    if (!run.tests || tested.some((t) => match.match(t.pipeline)) || run.budget.left <= 0) continue;
+    // Tests that finished before the commit landed cannot have tested it.
+    const since = commit.at ?? '';
+    const refs = (await run.tests()).filter((t) => t.passed && t.at >= since && match.match(t.pipeline));
+    if (!refs.length) continue;
+    const found = await firstCarrier(refs, async (t) => {
+      run.budget.left--;
+      return reader.isAncestor(commit.sha, t.sha);
+    });
+    if (found) tested.push({ pipeline: found.pipeline, at: found.at, revision: found.sha });
+  }
+  return { branches: branches.slice(0, BRANCHES_MAX + 1), ...(deployed.length ? { deployed: deployed.slice(0, 20) } : {}), ...(tested.length ? { tested: tested.slice(0, 20) } : {}) };
 }

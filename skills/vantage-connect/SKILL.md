@@ -19,7 +19,7 @@ client), and reads exactly what that app may read. Scope the app to the
 smallest set of resources the diagram needs; that is the boundary.
 
 - **Types the runner knows** (`orrery`, `kubectl`, `cloudflare`,
-  `azure-resource-graph`, `http`, `jira`, `github`, `git`, `youtrack`): an author adds the connector to the
+  `azure-resource-graph`, `azure-app-configuration`, `http`, `jira`, `github`, `git`, `youtrack`): an author adds the connector to the
   space with its type, settings, the app's client id, and `every`
   (minutes between runs), with `vantage_connector_save` (the connector
   tools are called through `vantage_tool`); the same tool
@@ -129,6 +129,16 @@ format.
   (VAN-3171). A name that reaches no tier is a warning on the run. An
   infrastructure apply the catalog records as a deployment is read too,
   with who approved its run, which meets a gate whose role they hold.
+- A stage that names `{test: <pipeline glob>}` is read by the `git`
+  connector from the forge's own test runs: on Azure DevOps its token
+  needs Test Management (Read) too. A pipeline's tests pass on a version
+  when every test run it ran there passed (VAN-3171).
+- A stage that names `{switch: <tier>}` is read by an
+  `azure-app-configuration` connector: `stores` lists each store's
+  endpoint, `tiers` maps each label that is not a tier already
+  (`{Prod: production}`), and its app holds App Configuration Data
+  Reader. A feature flag names the items it ships in its `work` tag
+  (`SW-12, SW-14`); one that names none is not read.
 
 The boxes show a count and the panel lists the items. When a box should
 show items and does not, check that its entity carries the fact the items

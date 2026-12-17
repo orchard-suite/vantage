@@ -3,17 +3,21 @@
  * Services at `https://dev.azure.com/<organization>`, or a server's
  * collection URL, through the REST API at version 7.1. It signs in with a
  * personal access token held as the connector's secret (VAN-2002), sent as
- * basic auth with an empty user: Code (Read) reads commits, and Build
- * (Read) reads pipelines and their logs (VAN-3070). Without one it reads
+ * basic auth with an empty user: Code (Read) reads commits, Build (Read)
+ * reads pipelines and their logs (VAN-3070), and Test Management (Read)
+ * reads the test runs a pipeline ran (VAN-3171). Without one it reads
  * public projects only. A repository is named project/repository, under
  * the organization's host and path (`dev.azure.com/<organization>`).
  *
  * Azure DevOps answers no diff text, so a commit's files carry no patch.
  * It finds no build by commit either: a commit's pipelines are the
- * repository's newest builds whose source is that commit.
+ * repository's newest builds whose source is that commit. Test runs are
+ * kept per project, by when they last changed, each naming its build: a
+ * build of the repository has passed its tests when every run of it
+ * completed with every test passed or not applicable.
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
-import { authorOf, listed, PAGE, type Forge, type ForgePull, type RunState } from './forge.ts';
+import { authorOf, listed, PAGE, type Forge, type ForgePull, type ForgeTests, type RunState } from './forge.ts';
 
 const API = 'api-version=7.1';
 
@@ -49,6 +53,46 @@ interface Build {
   result?: string | null;
   sourceVersion?: string | null;
   finishTime?: string | null;
+  definition?: { name: string } | null;
+  repository?: { id: string } | null;
+}
+
+interface TestRun {
+  state: string;
+  completedDate?: string | null;
+  totalTests?: number | null;
+  passedTests?: number | null;
+  notApplicableTests?: number | null;
+  buildConfiguration?: { id: number } | null;
+}
+
+/** The longest span one test run query may cover. */
+const TEST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The most builds one call reads by id. */
+const BUILDS_PER_READ = 100;
+
+/** Whether a test run completed with every test passed or not applicable. */
+const runPassed = (r: TestRun): boolean => r.state === 'Completed' && (r.totalTests ?? 0) > 0 && (r.passedTests ?? 0) + (r.notApplicableTests ?? 0) === r.totalTests;
+
+/**
+ * Each build's tests from its test runs: when the last finished, and
+ * whether every one passed. A build with a run still going is left out.
+ */
+export function buildTests(runs: readonly TestRun[]): Map<number, { at: string; passed: boolean }> {
+  const out = new Map<number, { at: string; passed: boolean }>();
+  const going = new Set<number>();
+  for (const r of runs) {
+    const id = r.buildConfiguration?.id;
+    if (id === undefined) continue;
+    if (r.state !== 'Completed' && r.state !== 'Aborted' && r.state !== 'NeedsInvestigation') going.add(id);
+    const at = r.completedDate ? new Date(r.completedDate).toISOString() : '';
+    const was = out.get(id);
+    out.set(id, { at: was && was.at > at ? was.at : at, passed: (was?.passed ?? true) && runPassed(r) });
+  }
+  for (const id of going) out.delete(id);
+  for (const [id, t] of out) if (!t.at) out.delete(id);
+  return out;
 }
 
 interface TimelineRecord {
@@ -84,6 +128,32 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
   const { config, log } = ctx;
   const headers: Record<string, string> = config.token !== undefined ? { authorization: `Basic ${Buffer.from(`:${await ctx.secrets(config.token)}`).toString('base64')}` } : {};
   log.debug('azure devops sign-in', { as: config.token !== undefined ? 'token' : 'none' });
+  // A project's test runs are read once a run, for every repository in it.
+  const testRuns = new Map<string, Promise<TestRun[]>>();
+  const runsOf = (project: string, since: string): Promise<TestRun[]> => {
+    const key = `${project} ${since}`;
+    let found = testRuns.get(key);
+    if (!found) {
+      found = readTestRuns(project, since);
+      testRuns.set(key, found);
+    }
+    return found;
+  };
+  const readTestRuns = async (project: string, since: string): Promise<TestRun[]> => {
+    const out: TestRun[] = [];
+    const end = ctx.now().getTime();
+    for (let from = new Date(since).getTime(); from < end; from += TEST_WINDOW_MS) {
+      const to = new Date(Math.min(end, from + TEST_WINDOW_MS)).toISOString();
+      let token: string | null = null;
+      do {
+        const url = `${project}/_apis/test/runs?minLastUpdatedDate=${new Date(from).toISOString()}&maxLastUpdatedDate=${to}&includeRunDetails=true${token ? `&continuationToken=${encodeURIComponent(token)}` : ''}&${API}`;
+        const res = await fetchOk(ctx, url, { headers });
+        out.push(...((await res.json()) as { value: TestRun[] }).value);
+        token = res.headers.get('x-ms-continuationtoken');
+      } while (token);
+    }
+    return out;
+  };
   return {
     host: azureDevopsHost(base),
     async repository(path) {
@@ -171,6 +241,22 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
           return items.value.filter((x) => !x.isFolder && x.gitObjectType !== 'tree').map((x) => ({ path: x.path.replace(/^\//, ''), sha: x.objectId }));
         },
         file: async (ref, path) => (await get<{ content: string }>(`${repo}/items?path=${encodeURIComponent(`/${path}`)}&versionDescriptor.version=${encodeURIComponent(ref)}&includeContent=true`)).content,
+        async tests(since) {
+          const byBuild = buildTests(await runsOf(project, since));
+          if (!byBuild.size) return [];
+          const id = await repositoryId();
+          const ids = [...byBuild.keys()];
+          const out: ForgeTests[] = [];
+          for (let i = 0; i < ids.length; i += BUILDS_PER_READ) {
+            const builds = await get<{ value: Build[] }>(`${project}/_apis/build/builds?buildIds=${ids.slice(i, i + BUILDS_PER_READ).join(',')}`);
+            for (const b of builds.value) {
+              const t = byBuild.get(b.id);
+              if (!t || b.repository?.id !== id || !b.sourceVersion || !b.definition?.name) continue;
+              out.push({ pipeline: b.definition.name, sha: b.sourceVersion, at: t.at, passed: t.passed });
+            }
+          }
+          return out.sort((a, b) => a.at.localeCompare(b.at));
+        },
         async commit(sha) {
           const listed = seen.get(sha);
           const c = listed && !listed.commentTruncated ? listed : await get<AzureCommit>(`${repo}/commits/${sha}`);

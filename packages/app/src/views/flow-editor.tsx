@@ -32,7 +32,7 @@ export interface Draft {
   readonly fresh?: boolean;
 }
 
-const KINDS = { branch: 'A branch', release: 'A release tag', deployment: 'Deployed to', check: 'A check passes' } as const;
+const KINDS = { branch: 'A branch', release: 'A release tag', deployment: 'Deployed to', check: 'A check passes', test: 'Tests passed in', switch: 'Switched on for' } as const;
 type EvidenceKind = keyof typeof KINDS;
 const NAMED_BY: Readonly<Record<string, string>> = { author: 'anyone who writes the space', owner: "the item's owner", holder: 'whoever holds the item' };
 const OPENING = ['planned', 'building', 'delivery', 'dropped'];
@@ -40,7 +40,7 @@ const OPENING = ['planned', 'building', 'delivery', 'dropped'];
 /** One piece of evidence of a kind, with its value, keeping whether it counts only where nothing deploys. */
 function evidenceAs(kind: EvidenceKind, value: string, undeployed: boolean): Evidence {
   const flag = undeployed && (kind === 'branch' || kind === 'release') ? { undeployed: true as const } : {};
-  return kind === 'branch' ? { branch: value, ...flag } : kind === 'release' ? { release: value, ...flag } : kind === 'check' ? { check: value } : { deployment: value };
+  return kind === 'branch' ? { branch: value, ...flag } : kind === 'release' ? { release: value, ...flag } : kind === 'check' ? { check: value } : kind === 'test' ? { test: value } : kind === 'switch' ? { switch: value } : { deployment: value };
 }
 
 const kindOf = (e: Evidence): EvidenceKind => (Object.keys(KINDS) as EvidenceKind[]).find((k) => e[k] !== undefined) ?? 'deployment';
@@ -77,12 +77,12 @@ function EvidenceRow({ e, onSet, onRemove }: { readonly e: Evidence; readonly on
           </option>
         ))}
       </select>
-      <input className="field" value={value} placeholder={kind === 'deployment' ? 'production' : kind === 'release' ? 'v*' : kind === 'check' ? 'a check the kind declares' : 'main or release/*'} {...(kind === 'deployment' ? { list: 'fl-tiers' } : kind === 'check' ? { list: 'fl-checks' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
+      <input className="field" value={value} placeholder={kind === 'deployment' || kind === 'switch' ? 'production' : kind === 'release' ? 'v*' : kind === 'check' ? 'a check the kind declares' : kind === 'test' ? 'a pipeline, or *' : 'main or release/*'} {...(kind === 'deployment' || kind === 'switch' ? { list: 'fl-tiers' } : kind === 'check' ? { list: 'fl-checks' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
       <label>
         <input
           type="checkbox"
           checked={flag}
-          disabled={kind === 'deployment' || kind === 'check'}
+          disabled={kind !== 'branch' && kind !== 'release'}
           onChange={(x) => onSet(evidenceAs(kind, value, x.target.checked))}
         />
         only where nothing deploys

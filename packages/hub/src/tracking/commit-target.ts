@@ -7,7 +7,9 @@
  * landing names the branch as its tag. A branch that carries it, and a
  * deployment that carries it, are proof the same way, for a kind whose
  * states name them as evidence (VAN-3059): `branch:<repository>@<name>@<at>@<sha>`
- * and `deployed:<repository>@<environment>@<at>@<sha>`. A pipeline that
+ * and `deployed:<repository>@<environment>@<at>@<sha>`, and so is the first
+ * version a pipeline's tests all passed on that carries it (VAN-3171):
+ * `tested:<repository>@<pipeline>@<at>@<sha>`. A pipeline that
  * passed release-damnit verify for a commit named as a pipeline is proof
  * of its own (VAN-3070): `verified:<repository>@<pipeline>@<at>@<sha>`.
  */
@@ -24,6 +26,8 @@ export interface CommitProof {
   readonly branches?: readonly { readonly name: string; readonly at: string }[] | undefined;
   /** The first deployment to each environment that carried it. */
   readonly deployed?: readonly { readonly environment: string; readonly at: string }[] | undefined;
+  /** Per pipeline a kind names, the first version that carried it whose tests there all passed (VAN-3171). */
+  readonly tested?: readonly { readonly pipeline: string; readonly at: string }[] | undefined;
   /** It says the item is done: a closing word, or `KEY #done`. */
   readonly closes?: boolean | undefined;
   /** The places of the item's Done when lines it says it meets, from 1: its Meets line (VAN-3128). */
@@ -32,21 +36,21 @@ export interface CommitProof {
   readonly verified?: { readonly pipeline: string; readonly at: string } | undefined;
 }
 
-/** A branch or a deployment that carried one of an item's commits: where, which one, and since when. */
+/** A branch, a deployment, or a pipeline's passed tests that carried one of an item's commits: where, which one, and since when. */
 export interface CarriedProof {
   readonly repository: string;
-  /** The branch's name, or the environment's. */
+  /** The branch's name, the environment's, or the pipeline's. */
   readonly name: string;
   readonly at: string;
   readonly sha: string;
 }
 
-export type CarrierKind = 'branch' | 'deployed';
+export type CarrierKind = 'branch' | 'deployed' | 'tested';
 
 /** The name between the repository and the time may hold an `@` (a tag such as `@acme/ui@1.2.0`); the repository and the time never do. */
 const carrierPattern = (kind: CarrierKind): RegExp => new RegExp(`^${kind}:([^@]+)@(.+)@([^@]+)@([0-9a-f]{7,64})$`);
 
-export const isCarrierTarget = (target: string): boolean => target.startsWith('branch:') || target.startsWith('deployed:');
+export const isCarrierTarget = (target: string): boolean => target.startsWith('branch:') || target.startsWith('deployed:') || target.startsWith('tested:');
 
 export const carrierTarget = (kind: CarrierKind, c: CarriedProof): string => `${kind}:${c.repository}@${c.name}@${c.at}@${c.sha}`;
 
@@ -55,12 +59,14 @@ export function parseCarrierTarget(kind: CarrierKind, target: string): CarriedPr
   return m ? { repository: m[1]!, name: m[2]!, at: m[3]!, sha: m[4]! } : undefined;
 }
 
-/** A branch or a deployment in the words people use. */
+/** A branch, a deployment, or passed tests in the words people use. */
 export function carrierText(target: string): string {
   const b = parseCarrierTarget('branch', target);
   if (b) return `branch ${b.repository}@${b.name}, carrying ${b.sha.slice(0, 8)} since ${b.at.slice(0, 10)}`;
   const d = parseCarrierTarget('deployed', target);
-  return d ? `deployment of ${d.repository} to ${d.name}, carrying ${d.sha.slice(0, 8)}, on ${d.at.slice(0, 10)}` : 'a carrier';
+  if (d) return `deployment of ${d.repository} to ${d.name}, carrying ${d.sha.slice(0, 8)}, on ${d.at.slice(0, 10)}`;
+  const t = parseCarrierTarget('tested', target);
+  return t ? `tests of ${t.repository} in ${t.name} that passed, carrying ${t.sha.slice(0, 8)}, on ${t.at.slice(0, 10)}` : 'a carrier';
 }
 
 /** A release that carried one of an item's commits. */

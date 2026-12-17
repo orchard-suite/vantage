@@ -221,7 +221,7 @@ export interface ItemModel {
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
-const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to' } as const;
+const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to', tested: 'Tests passed in' } as const;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
 const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;

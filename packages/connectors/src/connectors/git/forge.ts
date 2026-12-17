@@ -5,7 +5,9 @@
  * tags, whether a tag carries a commit, the pull or merge requests that
  * brought a commit in, the branches, and whether one commit's history holds
  * another (VAN-3059), a commit's pipelines, their jobs, and a job's log
- * (VAN-3070), and the commits a landing brought to its branch. Each forge signs in its own way
+ * (VAN-3070), the commits a landing brought to its branch, and, where the
+ * forge keeps test runs, how a pipeline's tests ended on each version
+ * (VAN-3171). Each forge signs in its own way
  * and answers in its own shape; the connector reads them all the same.
  */
 
@@ -69,6 +71,20 @@ export interface RepositoryReader {
   tree(ref: string): Promise<ForgeFile[]>;
   /** One file's text at a ref. */
   file(ref: string, path: string): Promise<string>;
+  /**
+   * How the repository's pipelines' tests ended on each version, for the
+   * pipeline runs whose test runs finished since the time given (VAN-3171).
+   * Only a forge that keeps test runs has it.
+   */
+  tests?(since: string): Promise<ForgeTests[]>;
+}
+
+/** One pipeline run's tests on one version: the pipeline, the commit it built, when its last test run finished, and whether every one passed. */
+export interface ForgeTests {
+  readonly pipeline: string;
+  readonly sha: string;
+  readonly at: string;
+  readonly passed: boolean;
 }
 
 /** A file in a tree: its path from the root, and the hash of its contents. */

@@ -109,6 +109,28 @@ export const BranchCarrySchema = z.object({ name: z.string().min(1).max(200), at
 /** The first deployment to an environment that carries a commit (VAN-3059): the environment, when it finished, and the commit it ran. */
 export const DeployCarrySchema = z.object({ environment: z.string().min(1).max(100), at: z.string().datetime({ offset: true }), revision: z.string().regex(/^[0-9a-f]{7,64}$/) }).strict();
 
+/** The first version a pipeline's tests all passed on that carries a commit (VAN-3171): the pipeline, when its last run finished, and the commit it tested. */
+export const TestCarrySchema = z.object({ pipeline: z.string().min(1).max(200), at: z.string().datetime({ offset: true }), revision: z.string().regex(/^[0-9a-f]{7,64}$/) }).strict();
+
+/**
+ * A feature switch a switch store keeps (VAN-3171): its name, the label it
+ * is set under and the tier the binding maps that label to, whether it is
+ * on, and the items its work tag names. A switch that names no item is
+ * never sent.
+ */
+export const SwitchSchema = z
+  .object({
+    id: z.string().min(1).max(500).describe('Stable within the source: the store, the switch, and its label'),
+    name: z.string().min(1).max(200),
+    label: z.string().max(100).describe('The label it is set under, as the store names it; empty for none'),
+    tier: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe("The tier the source's binding maps the label to; absent when it maps none"),
+    on: z.boolean(),
+    items: z.array(z.string().regex(WORK_KEY)).min(1).max(50).describe('The item keys its work tag names'),
+    at: z.string().datetime({ offset: true }).describe('When the store last changed it'),
+    url: z.string().url().optional(),
+  })
+  .strict();
+
 /** One deployment a catalog recorded (VAN-3059): the commit an environment ran, from which repository, and when it finished. */
 /**
  * A named check the hub asks a run to call (VAN-3063): for an item, by its
@@ -170,12 +192,14 @@ export const DeliverySchema = z
       .max(5000)
       .default([])
       .describe('Succeeded deployments to those tiers of the repositories the connector reads, each `environment` the tier'),
+    tests: z.array(z.string().min(1).max(200)).max(50).default([]).describe('Globs of the pipelines whose passed tests a kind names as evidence (VAN-3171): the forge that ran them answers which carry a commit'),
   })
   .strict();
 
 const carried = {
   branches: z.array(BranchCarrySchema).max(20).optional().describe('The branches that carry it, for a commit that names an item: the run\'s own branch, and any the hub names as evidence'),
   deployed: z.array(DeployCarrySchema).max(20).optional().describe('Per tier the hub names, the first deployment that carries it'),
+  tested: z.array(TestCarrySchema).max(20).optional().describe('Per pipeline glob the hub names, the first version that carries it whose test runs in that pipeline all passed (VAN-3171)'),
 };
 
 /** What one commit changed: the files, each with the start of its diff, and the items it names. */
@@ -246,6 +270,7 @@ export const BatchSchema = z
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
+    switches: z.array(SwitchSchema).max(2000).optional().describe("The feature switches a switch store keeps that name items (VAN-3171); the hub keeps each change as an event on the items it names"),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     wiki: WikiSchema.optional().describe("A wiki mirror's space (VAN-3202): its whole tree on every run, and the text of the pages that changed; the hub writes them into the mirror's space"),
     setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
@@ -270,6 +295,8 @@ export type Deployment = z.output<typeof DeploymentSchema>;
 export type Delivery = z.output<typeof DeliverySchema>;
 export type BranchCarry = z.output<typeof BranchCarrySchema>;
 export type DeployCarry = z.output<typeof DeployCarrySchema>;
+export type TestCarry = z.output<typeof TestCarrySchema>;
+export type Switch = z.output<typeof SwitchSchema>;
 export type BatchInput = z.input<typeof BatchSchema>;
 export type RelationKind = (typeof RELATION_KINDS)[number];
 
@@ -312,6 +339,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const deployments = new Map<string, Deployment>();
   const tickets = new Map<string, Ticket>();
   const checks: CheckAnswer[] = [];
+  const switches = new Map<string, Switch>();
   const pages = new Map<string, WikiPage>();
   let wiki: Wiki | undefined;
   for (const b of batches) {
@@ -322,6 +350,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
     checks.push(...(b.checks ?? []));
     for (const t of b.tickets ?? []) tickets.set(t.key, t);
     for (const d of b.deployments ?? []) deployments.set(d.id, d);
+    for (const w of b.switches ?? []) switches.set(w.id, w);
     for (const c of b.changes ?? []) changes.set(c.repository, c);
     if (b.source !== first.source) throw new Error(`mergeBatches: sources differ (${first.source}, ${b.source})`);
     for (const e of b.entities) entities.set(e.id, e);
@@ -333,7 +362,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   // The newest setup a slice carried is the run's.
   const setup = batches.findLast((b) => b.setup)?.setup;
   const said = { ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
-  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}) };
+  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}), ...(switches.size ? { switches: [...switches.values()] } : {}) };
 }
 
 /** The most bytes a runner sends in one push; the hub refuses a body over 20 MB, and this leaves it room. */

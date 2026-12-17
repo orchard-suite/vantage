@@ -14,8 +14,20 @@ export interface CarrierProof {
   readonly releases: readonly ReleaseProof[];
   readonly branches: readonly CarriedProof[];
   readonly deployments: readonly CarriedProof[];
+  /** The first version per pipeline whose tests all passed that carried each commit (VAN-3171). */
+  readonly tests: readonly CarriedProof[];
   /** Each check's newest answer on the item (VAN-3063): a check is about the item, so it carries every commit at once. */
   readonly checks: readonly CheckResult[];
+  /** Each feature switch's newest state per tier on the item (VAN-3171): a switch is about the item, so it carries every commit at once. */
+  readonly switches: readonly SwitchState[];
+}
+
+/** A feature switch that names the item, as its newest change keeps it: on or off for a tier, and since when. */
+export interface SwitchState {
+  readonly name: string;
+  readonly tier: string;
+  readonly on: boolean;
+  readonly at: string;
 }
 
 /** A check's answer as an event on the item keeps it: whether it passed, when, and what it read. */
@@ -51,6 +63,8 @@ export const EVIDENCE_READERS: Readonly<Record<EvidenceKind, EvidenceReader>> = 
   release: { kind: 'release', carried: (v, c, p) => earliest(p.releases.filter((r) => same(c)(r) && glob(v, r.tag)).map((r) => r.at)) },
   deployment: { kind: 'deployment', carried: (v, c, p) => earliest(p.deployments.filter((d) => same(c)(d) && d.name === v.toLowerCase()).map((d) => d.at)) },
   check: { kind: 'check', carried: (v, _c, p) => passedAt(p.checks, v) },
+  test: { kind: 'test', carried: (v, c, p) => earliest(p.tests.filter((t) => same(c)(t) && glob(v, t.name)).map((t) => t.at)) },
+  switch: { kind: 'switch', carried: (v, _c, p) => earliest(p.switches.filter((s) => s.on && s.tier === v.toLowerCase()).map((s) => s.at)) },
 };
 
 /** When a check's newest answer passed, or nothing while it failed or never answered. */

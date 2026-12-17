@@ -1,10 +1,10 @@
 /**
  * The tiers a delivery path names (VAN-3171): an organization names its
  * own, and the hub starts it with test, staging, and production. A kind's
- * `deployment` evidence names one of them, and each catalog binding maps
- * the environment names it reads to them.
+ * `deployment` and `switch` evidence name one of them, and each catalog or
+ * switch store binding maps the names it reads to them.
  */
-import { DEFAULT_TIERS, evidenceOf } from '@vantage/model';
+import { DEFAULT_TIERS, evidenceOf, type EvidenceKind } from '@vantage/model';
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -25,10 +25,12 @@ export async function orgTiers(db: Db, orgId: string): Promise<string[]> {
   return parsed.success ? parsed.data : [...DEFAULT_TIERS];
 }
 
-/** The tiers a kind's path names. */
+/** The tiers a kind's path names, by a deployment or a switch. */
 export function tiersNamed(def: Pick<KindDef, 'states'>): string[] {
-  return def.states.flatMap((s) => (s.evidence ?? []).flatMap((e) => (evidenceOf(e).kind === 'deployment' ? [evidenceOf(e).value] : [])));
+  return def.states.flatMap((s) => (s.evidence ?? []).flatMap((e) => (TIERED.includes(evidenceOf(e).kind) ? [evidenceOf(e).value] : [])));
 }
+
+const TIERED: readonly EvidenceKind[] = ['deployment', 'switch'];
 
 /** Refuses a kind whose path names a tier the organization does not hold. */
 export async function checkTiers(db: Db, orgId: string, def: KindDef): Promise<void> {
@@ -36,7 +38,7 @@ export async function checkTiers(db: Db, orgId: string, def: KindDef): Promise<v
   if (!named.length) return;
   const held = await orgTiers(db, orgId);
   const stray = [...new Set(named.filter((t) => !held.includes(t)))];
-  if (stray.length) throw badRequest(`kind ${def.name} names deployment to ${stray.join(', ')}, which ${stray.length === 1 ? 'is not a tier' : 'are not tiers'} of this organization; a path names a tier (${held.join(', ')}), and each catalog binding maps its environments to them under deployments.tiers (VAN-3171)`);
+  if (stray.length) throw badRequest(`kind ${def.name} names ${stray.join(', ')}, which ${stray.length === 1 ? 'is not a tier' : 'are not tiers'} of this organization; a path names a tier (${held.join(', ')}), and each catalog or switch store binding maps its names to them under tiers (VAN-3171)`);
 }
 
 /** Keeps the organization's tiers; refuses to drop one a kind's path names. */

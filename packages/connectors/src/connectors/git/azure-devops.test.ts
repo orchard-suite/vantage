@@ -86,3 +86,40 @@ test('Azure DevOps is read with its token, oldest first, counting only the defau
   }
 });
 
+
+test("Azure DevOps answers each build's tests from the project's test runs: only the repository's builds, passed when every run passed, none while one runs", async () => {
+  const { azureDevopsForge, buildTests } = await import('./azure-devops.ts');
+  const run = (build: number, state: string, total: number, passed: number, at: string, notApplicable = 0) => ({ state, completedDate: at, totalTests: total, passedTests: passed, notApplicableTests: notApplicable, buildConfiguration: { id: build } });
+  // a build passes when every run of it completed with every test passed or not applicable, and waits while one still runs
+  {
+    const got = buildTests([run(1, 'Completed', 10, 10, '2026-11-02T10:00:00Z'), run(1, 'Completed', 4, 3, '2026-11-02T11:00:00Z', 1), run(2, 'Completed', 5, 4, '2026-11-02T10:00:00Z'), run(3, 'InProgress', 0, 0, ''), run(3, 'Completed', 2, 2, '2026-11-02T10:00:00Z'), { state: 'Completed', totalTests: 1, passedTests: 1 }]);
+    expect([...got]).toEqual([
+      [1, { at: '2026-11-02T11:00:00.000Z', passed: true }],
+      [2, { at: '2026-11-02T10:00:00.000Z', passed: false }],
+    ]);
+  }
+  // the project's runs are read in windows of a week, page by page, and joined to the builds of this repository alone
+  {
+    const project = `${base}/platform`;
+    const f = fixtureFetch(dir, [
+      { match: `${project}/_apis/test/runs?minLastUpdatedDate=2026-10-29T00:00:00.000Z&maxLastUpdatedDate=2026-11-05T00:00:00.000Z&includeRunDetails=true&api-version`, json: { value: [run(41, 'Completed', 3, 3, '2026-11-01T10:00:00Z')] }, headers: { 'x-ms-continuationtoken': 'next page' } },
+      { match: 'continuationToken=next%20page', json: { value: [run(42, 'Completed', 3, 2, '2026-11-02T10:00:00Z'), run(43, 'Completed', 1, 1, '2026-11-02T12:00:00Z')] } },
+      { match: `${project}/_apis/test/runs?minLastUpdatedDate=2026-11-05T00:00:00.000Z&maxLastUpdatedDate=2026-11-06T00:00:00.000Z`, json: { value: [run(44, 'Completed', 2, 2, '2026-11-05T10:00:00Z')] } },
+      { match: `${project}/_apis/build/builds?buildIds=41,42,43,44`, json: { value: [
+        { id: 41, status: 'completed', sourceVersion: a1, definition: { name: 'relay-ci' }, repository: { id: '5febef5a-833d-4e14-b9c0-14cb638f91e6' } },
+        { id: 42, status: 'completed', sourceVersion: c3, definition: { name: 'relay-ci' }, repository: { id: '5febef5a-833d-4e14-b9c0-14cb638f91e6' } },
+        { id: 43, status: 'completed', sourceVersion: c3, definition: { name: 'other-ci' }, repository: { id: 'another-repository' } },
+        { id: 44, status: 'completed', sourceVersion: c3, definition: { name: 'relay-e2e' }, repository: { id: '5febef5a-833d-4e14-b9c0-14cb638f91e6' } },
+      ] } },
+      { match: new RegExp(`${repo.replace(/[.]/g, '\\.')}\\?api-version=7\\.1$`), file: 'azure-devops-repository.json' },
+    ]);
+    const config = GitConfigSchema.parse({ forge: 'azure-devops', url: base, token: 'ADO_TOKEN', repositories: ['platform/relay'] });
+    const ctx = { ...fixtureContext(config, f.fetch, { ADO_TOKEN: 'pat-test' }), now: () => new Date('2026-11-06T00:00:00Z') };
+    const reader = await (await azureDevopsForge(ctx, base)).repository('platform/relay');
+    expect(await reader.tests!('2026-10-29T00:00:00.000Z')).toEqual([
+      { pipeline: 'relay-ci', sha: a1, at: '2026-11-01T10:00:00.000Z', passed: true },
+      { pipeline: 'relay-ci', sha: c3, at: '2026-11-02T10:00:00.000Z', passed: false },
+      { pipeline: 'relay-e2e', sha: c3, at: '2026-11-05T10:00:00.000Z', passed: true },
+    ]);
+  }
+});

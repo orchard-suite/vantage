@@ -14,7 +14,9 @@
  * releases by landing, the commit itself, named after the branch. It also
  * finds the
  * branches and deployments the hub serves that carry it (`./evidence.ts`,
- * VAN-3059), and keeps each once found. For a commit named as a pipeline,
+ * VAN-3059), and, where the forge keeps test runs, the first version of
+ * each pipeline the hub names whose tests all passed and that carries it
+ * (VAN-3171), and keeps each once found. For a commit named as a pipeline,
  * it reads whether the commit's pipeline passed release-damnit verify
  * (`./pipelines.ts`, VAN-3070). Each repository's history is bounded in size (`./bound.ts`),
  * in the batch and in what is kept. The changes say whether the branch is
@@ -30,7 +32,7 @@ import type { Batch, Changes, CheckedCommit } from '../../batch.ts';
 import { DeliverySchema, PATCH_MAX } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { githubSignIn, ONE_SIGN_IN, oneSignIn } from '../github/app.ts';
-import type { Forge, ForgeCommit, RepositoryReader } from './forge.ts';
+import type { Forge, ForgeCommit, ForgeTests, RepositoryReader } from './forge.ts';
 import { githubForge, repositoryHost } from './github.ts';
 import { gitlabForge, gitlabHost } from './gitlab.ts';
 import { azureDevopsForge, azureDevopsHost } from './azure-devops.ts';
@@ -42,6 +44,9 @@ import { pipelineVerdict } from './pipelines.ts';
 
 /** The most tags a run reads for releases. */
 const TAGS_MAX = 1000;
+
+/** How far back a run reads a forge's test runs; a commit's evidence, once found, is kept. */
+const TESTS_DAYS = 30;
 
 export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
 export { gitlabHost } from './gitlab.ts';
@@ -249,13 +254,17 @@ export const gitConnector: Connector<GitConfig> = {
       const repository = `${forge.host}/${repo}`;
       const others = config.delivery?.branches.length ? evidenceBranches(await reader.branches(1000), config.delivery.branches, branch) : [];
       const budget: Budget = { left: EVIDENCE_CALLS };
-      const evidence = { others, delivery: config.delivery, observed: ctx.now().toISOString(), budget };
+      // A forge that keeps test runs is read for them once a repository, and only when a kind names a pipeline's tests.
+      let tests: Promise<ForgeTests[]> | undefined;
+      const testsSince = new Date(ctx.now().getTime() - TESTS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      const readTests = reader.tests && config.delivery?.tests.length ? () => (tests ??= reader.tests!(testsSince)) : undefined;
+      const evidence = { others, delivery: config.delivery, observed: ctx.now().toISOString(), budget, tests: readTests };
       let carriedNew = 0;
       for (const s of seen) {
         if (!ofKinds(s.commit.work, config.delivery?.kinds).length) continue;
         const carried = await evidenceOf(reader, s.commit, { ...evidence, repository, branch });
-        const before = JSON.stringify([s.commit.branches ?? [], s.commit.deployed ?? []]);
-        if (JSON.stringify([carried.branches ?? [], carried.deployed ?? []]) === before) continue;
+        const before = JSON.stringify([s.commit.branches ?? [], s.commit.deployed ?? [], s.commit.tested ?? []]);
+        if (JSON.stringify([carried.branches ?? [], carried.deployed ?? [], carried.tested ?? []]) === before) continue;
         s.commit = { ...s.commit, ...carried };
         shipped.add(s.key);
         carriedNew++;
