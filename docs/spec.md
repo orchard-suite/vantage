@@ -4978,9 +4978,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   sends its tokens so far by kind for each model and its peak, the most
   context one of its turns read since the report before; totals, never
   words. The plugin's Stop hook (`scripts/session.sh spend`) sends it
-  from the session's transcripts at every stop, counted by
-  `scripts/spend.sh` with a shell and awk alone, as the rest of the hook,
-  so every machine the plugin runs on reports it. The hub prices it at API prices
+  from the transcripts of every session the run has had (a cleared
+  conversation goes on in the same run), counted by `scripts/spend.sh`
+  with a shell and awk alone, as the rest of the hook, so every machine
+  the plugin runs on reports it. Each session counts only the turns it
+  ran: a resumed session's transcript starts with copies of the turns
+  before it, stamped with the session that ran them, and counting those
+  again would report a day's spend more than once. A run's own person
+  can replace what it reported with a recount
+  (`POST /runs/<run>/spend/restate`, every report again, in order), which
+  mends a history counted wrong. The hub prices it at API prices
   and keeps each report that adds to the one before (`run_spend`); the
   difference between two reports counts against the items the run worked
   in that time, shared evenly, so an agent's folded run in an item's

@@ -8,7 +8,7 @@ import { claim } from './work.ts';
 import { beat } from './liveness.ts';
 import { floorRuns } from '../floor/read.ts';
 import { agentCards } from '../floor/agents.ts';
-import { reportSpend, runSpent, sharesOn, type SpendRow } from './spend.ts';
+import { reportSpend, restateSpend, runSpent, sharesOn, type SpendRow } from './spend.ts';
 import { liveSpent } from './budget.ts';
 import { personDays } from '../money/days.ts';
 
@@ -89,5 +89,18 @@ describe('what a run spent', () => {
     expect(days.map((d) => [d.day, d.usd])).toEqual([['2026-12-02', 6], ['2026-12-03', 6]]);
     const live = await liveSpent(t.ctx.db, me.principal.orgId, { house: true }, from, until);
     expect(days.reduce((s, d) => s + d.usd, 0)).toBe(live.usd);
+  });
+  test("a run's own person restates what it spent, and every read of its spend follows; nobody else can", async () => {
+    const { t, me, run } = await seeded();
+    await beat(t.ctx, run, undefined);
+    // Counted twice: $18 where the run spent $6.
+    expect(await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(3_000_000, 300_000)] })).toEqual({ kept: true, usd: 18 });
+    const other = await t.bearer('reader');
+    const reports = [{ at: '2026-12-02T15:00:00.000Z', usage: [opus(500_000, 50_000)] }, { at: '2026-12-03T15:00:00.000Z', usage: [opus(1_000_000, 100_000)] }, { at: '2999-01-01T00:00:00.000Z', usage: [opus(9_000_000, 0)] }];
+    expect(await restateSpend(t.ctx, other.principal, 'run-a', { reports })).toEqual({ restated: false });
+    expect(await restateSpend(t.ctx, me.principal, 'run-a', { reports })).toEqual({ restated: true, reports: 2, usd: 6 });
+    expect((await runSpent(t.ctx.db, me.principal.orgId, 'run-a'))?.usd).toBe(6);
+    const days = await personDays(t.ctx.db, me.principal.orgId, new Date('2026-12-01T06:00:00.000Z'), new Date('2026-12-04T06:00:00.000Z'), 'America/Chicago');
+    expect(days.map((d) => [d.day, d.usd])).toEqual([['2026-12-02', 3], ['2026-12-03', 3]]);
   });
 });

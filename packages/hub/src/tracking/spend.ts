@@ -30,6 +30,41 @@ export type SpendReport = z.output<typeof SpendSchema>;
 
 const total = (u: readonly ModelUse[]): number => u.reduce((s, m) => s + m.input + m.cacheWrite + m.cacheRead + m.output, 0);
 
+/** A run's reports counted again by its runtime: each its tokens so far, at the time it stood. */
+export const RestateSchema = z
+  .object({ reports: z.array(z.object({ at: z.string().datetime({ offset: true }), usage: z.array(ModelUseSchema).min(1).max(20), peak: z.number().int().min(0).max(1e9).optional() }).strict()).min(1).max(2000) })
+  .strict();
+export type Restatement = z.output<typeof RestateSchema>;
+
+/**
+ * Puts a run's reports in place of the ones it sent, when its runtime finds
+ * it counted wrong: the reports it keeps are what the run spent from then
+ * on, and every read of its spend reads them. Only the run's own person
+ * restates it. A report in the future, or one that adds nothing to the one
+ * before, is not kept.
+ */
+export async function restateSpend(ctx: AppContext, p: Principal, run: string, r: Restatement): Promise<{ readonly restated: boolean; readonly reports?: number; readonly usd?: number }> {
+  const known = await maybe<{ id: string }>(ctx.db, 'select id from runs where org_id = $1 and id = $2 and user_id = $3', [p.orgId, run, p.userId]);
+  if (!known) return { restated: false };
+  const prices = pricesOf(ctx.config);
+  const now = Date.now();
+  const kept: { at: string; usage: readonly ModelUse[]; tokens: number; usd: number; peak?: number | undefined }[] = [];
+  for (const x of [...r.reports].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    const tokens = total(x.usage);
+    if (Date.parse(x.at) > now || tokens <= (kept.at(-1)?.tokens ?? 0)) continue;
+    const usd = x.usage.reduce((s, m) => s + prices.cost(m.model, { input: m.input, output: m.output, cacheRead: m.cacheRead, cacheWrite: m.cacheWrite, cacheWrite1h: m.cacheWrite1h ?? 0 }), 0);
+    kept.push({ at: x.at, usage: x.usage, tokens, usd, peak: x.peak });
+  }
+  const before = await maybe<{ usd: string }>(ctx.db, 'select usd::text as usd from run_spend where org_id = $1 and run = $2 order by at desc limit 1', [p.orgId, run]);
+  await ctx.db.transaction(async (tx) => {
+    await tx.query('delete from run_spend where org_id = $1 and run = $2', [p.orgId, run]);
+    for (const k of kept) await tx.query('insert into run_spend (org_id, run, at, usage, tokens, usd, peak) values ($1, $2, $3, $4, $5, $6, $7)', [p.orgId, run, k.at, JSON.stringify(k.usage), k.tokens, k.usd, k.peak ?? null]);
+  });
+  const usd = kept.at(-1)?.usd ?? 0;
+  ctx.log.info('run.spend.restated', { run, reports: kept.length, usd: Number(usd.toFixed(6)), before: Number(before?.usd ?? 0) });
+  return { restated: true, reports: kept.length, usd };
+}
+
 /**
  * Keeps a run's report. Only the run's own person, or an agent for them,
  * reports it; a run the hub never saw, or a report that adds nothing since
