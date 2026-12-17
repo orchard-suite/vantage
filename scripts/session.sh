@@ -310,9 +310,8 @@ case "$cmd" in
     session="$(printf '%s' "$input" | vantage_field session_id)"
     transcript="$(printf '%s' "$input" | vantage_field transcript_path)"
     [ -n "$session" ] && [ -f "$transcript" ] || exit 0
-    js="$(command -v bun 2>/dev/null || command -v node 2>/dev/null)" || exit 0
     since="${XDG_CACHE_HOME:-$HOME/.cache}/vantage/spend/$(printf '%s' "$session" | tr -c 'A-Za-z0-9._-' _)"
-    out="$("$js" "$here/spend.mjs" "$transcript" "$(cat "$since" 2>/dev/null)" 2>/dev/null)" || exit 0
+    out="$(sh "$here/spend.sh" "$transcript" "$(cat "$since" 2>/dev/null)" 2>/dev/null)" || exit 0
     body="$(printf '%s\n' "$out" | sed -n 1p)"
     through="$(printf '%s\n' "$out" | sed -n 2p)"
     [ -n "$body" ] || exit 0

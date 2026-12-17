@@ -35,6 +35,7 @@ import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
+import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -353,10 +354,13 @@ async function seed(t: TestApp): Promise<void> {
   await seedDashboards((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, { platform: platform.slug, payments: payments.slug });
   await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   await seedDrift(t);
+  // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
+  const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
+  await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
 }
 
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV }, fetch: panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV }, fetch: moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);

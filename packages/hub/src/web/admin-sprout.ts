@@ -12,11 +12,15 @@ import type { SproutAdminData, UseLine } from './admin-sprout-data.ts';
 import { usd } from '../revise/prices.ts';
 import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
-import { tokens } from './admin-revisions.ts';
 import { sproutForm, type SproutForm } from './sprout-form.ts';
 import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
 import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
 import type { ToolsPage } from './tools.ts';
+
+/** A token count in a few characters: 1.2M, 48.5k, 900. */
+function tokens(n: number): string {
+  return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : String(n);
+}
 
 /** A fact in a line: what it is, what it says, and a note under it. */
 export interface SproutFact {

@@ -17,7 +17,7 @@ import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
 import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
-import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
+import { adminFootprint, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
 import { adminWorkspacesModel } from './admin.ts';
 import { adminHubModel, HUB_SETTINGS_TABS, hubSettingsHref } from './hub-settings-room.ts';
 import { noticesSetting } from '../notify/reach.ts';
@@ -35,13 +35,11 @@ import { lifecycleFacts } from './lifecycle-data.ts';
 import { lifecycleModel } from './lifecycle-room.ts';
 import { KEYS_TABS } from './keys-paths.ts';
 import { HUB } from './hub-routes.ts';
-import { adminSpendModel } from './admin-spend.ts';
 import { moneyFacts } from './money-data.ts';
-import { moneyModel } from './money.ts';
-import { spendView } from './admin-spend-data.ts';
+import { moneyCsv, moneyModel } from './money.ts';
 import { adminJobsPage, jobsHref, JOBS_TABS } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
-import { adminLoadModel, loadBudgetUse } from './admin-load.ts';
+import { adminLoadModel } from './admin-load.ts';
 import { healthFacts } from './health-data.ts';
 import { healthModel } from './health.ts';
 import { loadView, windowOf } from '../load/view.ts';
@@ -52,9 +50,7 @@ import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
-import { adminRevisionsModel } from './admin-revisions.ts';
 import { changesFilter, changesModel } from './changes.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { reachOf } from '../governance/access.ts';
@@ -186,34 +182,34 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 
-  app.get('/money', async (c) => {
-    const p = reads(c, 'money');
-    const range = c.req.query('months') === '12' ? 12 : 6;
+  /** The month a request names, this month when it names none or one still to come. */
+  const moneyMonth = (c: Context<HubEnv>): Date => {
     const now = monthStart();
     const picked = parseMonth(c.req.query('month') ?? '');
-    const month = picked && picked <= now ? picked : now;
-    const footprint = await adminFootprint(ctx.dbRead, p.orgId);
-    const [spend, facts, load, revisions] = await Promise.all([
-      spendView(ctx.dbRead, p.orgId, range, month),
-      moneyFacts(ctx, ctx.config, p, month),
-      loadView(ctx, p.orgId, windowOf(undefined)),
-      ctx.ai || sproutConfigured(ctx.config) ? adminRevisions(ctx.db, ctx.config, p.orgId, monthKey(month), footprint.people) : Promise.resolve(undefined),
-    ]);
-    return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money', money: moneyModel(facts, spend, loadBudgetUse(load), ctx.config.TIME_ZONE), spend: adminSpendModel(spend, range), use: adminRevisionsModel(revisions) });
+    return picked && picked <= now ? picked : now;
+  };
+
+  app.get('/money', async (c) => {
+    const p = reads(c, 'money');
+    return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money', money: moneyModel(await moneyFacts(ctx, p, moneyMonth(c))) });
   });
 
-  // Agent spend and Model use became the Money room; their old addresses still open it, at their part.
+  app.get('/money.csv', async (c) => {
+    const p = reads(c, 'money');
+    const month = moneyMonth(c);
+    return c.body(moneyCsv(await moneyFacts(ctx, p, month)), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-money-${monthKey(month)}.csv"` });
+  });
+
+  // Agent spend and Model use became the Money room; their old addresses still open it.
   const toMoney = (c: Context<HubEnv>, part: string): Response => {
     reads(c, 'money');
     const q = new URLSearchParams();
-    for (const k of ['month', 'months']) {
-      const v = c.req.query(k);
-      if (v) q.set(k, v);
-    }
-    return c.redirect(`/admin/money${q.size ? `?${q}` : ''}#${part}`, 301);
+    const month = c.req.query('month');
+    if (month) q.set('month', month);
+    return c.redirect(`/admin/money${q.size ? `?${q}` : ''}${part ? `#${part}` : ''}`, 301);
   };
-  app.get('/spend', (c) => toMoney(c, 'spend'));
-  app.get('/revisions', (c) => toMoney(c, 'mu'));
+  app.get('/spend', (c) => toMoney(c, ''));
+  app.get('/revisions', (c) => toMoney(c, 'limits'));
 
   app.get('/health', async (c) => {
     const p = reads(c, 'health');

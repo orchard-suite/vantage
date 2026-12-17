@@ -9,6 +9,8 @@ import { beat } from './liveness.ts';
 import { floorRuns } from '../floor/read.ts';
 import { agentCards } from '../floor/agents.ts';
 import { reportSpend, runSpent, sharesOn, type SpendRow } from './spend.ts';
+import { liveSpent } from './budget.ts';
+import { personDays } from '../money/days.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -72,5 +74,20 @@ describe('what a run spent', () => {
     // A report names its tokens by kind, never words.
     const bad = await t.app.request('/api/v1/runs/run-a/spend', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/json' }, body: JSON.stringify({ usage: [opus(1, 1)], text: 'what the session said' }) });
     expect(bad.status).toBe(400);
+  });
+  test("the Money room's days add up to the month's live spend, a run's report split by the day it came", async () => {
+    const { t, me, run } = await seeded();
+    await beat(t.ctx, run, undefined);
+    // A run reports what it has spent so far: $6 before the window, $12 the next day, $18 the day after.
+    for (const [n, at] of [[1, '2026-12-01T12:00:00.000Z'], [2, '2026-12-02T15:00:00.000Z'], [3, '2026-12-03T15:00:00.000Z']] as const) {
+      expect(await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(n * 1_000_000, n * 100_000)] })).toEqual({ kept: true, usd: n * 6 });
+      await t.ctx.db.query('update run_spend set at = $2 where run = $1 and usd = $3', ['run-a', at, n * 6]);
+    }
+    const from = new Date('2026-12-02T06:00:00.000Z');
+    const until = new Date('2026-12-04T06:00:00.000Z');
+    const days = await personDays(t.ctx.db, me.principal.orgId, from, until, 'America/Chicago');
+    expect(days.map((d) => [d.day, d.usd])).toEqual([['2026-12-02', 6], ['2026-12-03', 6]]);
+    const live = await liveSpent(t.ctx.db, me.principal.orgId, { house: true }, from, until);
+    expect(days.reduce((s, d) => s + d.usd, 0)).toBe(live.usd);
   });
 });

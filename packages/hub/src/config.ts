@@ -205,6 +205,10 @@ export const ConfigSchema = z
     SLIDE_RENDERER_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** A token the Dispatch desk issued; its name is the producer Dispatch shows. */
     DISPATCH_TOKEN: z.string().min(1).optional(),
+    /** Tally's API base (http://tally.example.svc:8081); with TALLY_TOKEN, the Money room reads what the AI gateway counted for each person and app, beside what their runs reported. Without both it shows only what runs reported. */
+    TALLY_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
+    /** A token Tally lets read its gateway keys (its GATEWAY_TOKENS holds the token's SHA-256). */
+    TALLY_TOKEN: z.string().min(1).optional(),
     /** The estate's broker (VAN-6002): azure-service-bus or http. With it, every item, proposal, insight, delegation, and status edition event goes onto it through the outbox. Unset, nothing is kept for one. */
     BROKER: z.string().min(1).optional(),
     /** The broker's settings as JSON, checked against the broker's own schema (docs/deploy.md, Events on the broker). */
@@ -247,6 +251,9 @@ export const ConfigSchema = z
     }
     if (Boolean(c.DISPATCH_URL) !== Boolean(c.DISPATCH_TOKEN)) {
       ctx.addIssue({ code: 'custom', path: ['DISPATCH_TOKEN'], message: 'DISPATCH_URL and DISPATCH_TOKEN go together' });
+    }
+    if (Boolean(c.TALLY_URL) !== Boolean(c.TALLY_TOKEN)) {
+      ctx.addIssue({ code: 'custom', path: ['TALLY_TOKEN'], message: 'TALLY_URL and TALLY_TOKEN go together' });
     }
     if (c.BROKER) {
       const broker = BROKERS.get(c.BROKER);

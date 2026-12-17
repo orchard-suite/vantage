@@ -11,16 +11,8 @@
  */
 import { whoOf, type Who } from '../auth/address.ts';
 import { type SystemRole } from '../auth/principal.ts';
-import type { Config } from '../config.ts';
 import type { Db } from '../db/db.ts';
-import type { RevisionsModel } from './admin-revisions.ts';
 import { deleteRule, type DeleteRule, type WorkspaceKind } from '../authz.ts';
-import { orgLimits, personLimits } from '../revise/limits.ts';
-import { providerConfigured } from '../revise/provider.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
-import { DEFAULT_RETENTION_DAYS, retentionDays } from '../sprout/retention.ts';
-import { monthlyTotals, usageForMonth } from '../revise/usage.ts';
-import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { tallies } from '../models/event-tallies.ts';
 
 export const DISK_PARTS = ['renders', 'history', 'observed', 'audio', 'icons', 'work', 'files'] as const;
@@ -341,22 +333,4 @@ export async function findDiagrams(db: Db, orgId: string, q: string): Promise<Fo
     [orgId, q.replace(/[\\%_]/g, (m) => `\\${m}`), ADMIN_DIAGRAM_LIMIT + 1],
   );
   return rows.map((r) => ({ id: r.id, slug: r.slug, name: r.name, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, maker: r.maker, updatedAt: r.updated_at }));
-}
-
-/** The Revisions page for the month a YYYY-MM names; this month when it names none or one still to come. */
-export async function adminRevisions(db: Db, config: Config, orgId: string, asked: string | undefined, people: readonly AdminPerson[]): Promise<RevisionsModel> {
-  const now = monthStart(new Date());
-  const picked = asked ? parseMonth(asked) : undefined;
-  const month = picked && picked <= now ? picked : now;
-  const [use, months, limits, own, keep] = await Promise.all([usageForMonth(db, orgId, month), monthlyTotals(db, orgId, month, 12), orgLimits(db, config, orgId), personLimits(db, orgId), sproutConfigured(config) ? retentionDays({ db }, orgId) : undefined]);
-  return {
-    month: monthKey(month),
-    people: use,
-    months,
-    limits,
-    own,
-    everyone: people.filter((p) => !p.disabled).map((p) => ({ id: p.id, name: p.name })),
-    revisions: providerConfigured(config),
-    ...(keep !== undefined ? { sprout: { days: keep, default: DEFAULT_RETENTION_DAYS } } : {}),
-  };
 }

@@ -1,0 +1,33 @@
+/** The Money room's read of the AI gateway from Tally (ORC-4016): a read that fails never shows a gateway that used nothing. */
+import { expect, test } from 'bun:test';
+import { testContext } from '../testing.ts';
+import { gatewayRead } from './gateway.ts';
+
+const MONTH = '2026-12';
+const KEYS = { month: MONTH, read: '2026-12-17T14:00:00.000Z', keys: [{ key: 'dev--ada--max', person: 'Ada@Example.com', cost: 40, days: [{ day: '2026-12-16', cost: 15 }, { day: '2026-12-17', cost: 25 }] }] };
+
+test('a gateway read that fails keeps the last good count with its error, and one never read says so', async () => {
+  let up = true;
+  const fetch = Object.assign(async () => (up ? Response.json(KEYS) : new Response('unavailable', { status: 503 })), { preconnect: () => undefined });
+  const ctx = await testContext({ env: { TALLY_URL: 'https://tally.example.com', TALLY_TOKEN: 'tally-token' }, fetch });
+  const t0 = Date.parse('2026-12-17T15:00:00.000Z');
+
+  const first = await gatewayRead(ctx, MONTH, t0);
+  expect(first).toMatchObject({ state: 'read', keys: [{ key: 'dev--ada--max', person: 'ada@example.com', usd: 40 }] });
+
+  // Tally goes down, and the count is due again: the room keeps the last count, and says why it is old.
+  up = false;
+  const later = await gatewayRead(ctx, MONTH, t0 + 10 * 60_000);
+  expect(later.state).toBe('read');
+  if (later.state !== 'read') return;
+  expect(later.keys[0]?.usd).toBe(40);
+  expect(later.read.toISOString()).toBe(KEYS.read);
+  expect(later.error).toBe('Tally answered 503');
+
+  // A month no read ever worked for is a failed read, never a month of zero.
+  expect(await gatewayRead(ctx, '2026-11', t0)).toEqual({ state: 'failed', error: 'Tally answered 503' });
+
+  // Tally answers again after the wait: the error clears.
+  up = true;
+  expect(await gatewayRead(ctx, MONTH, t0 + 12 * 60_000)).not.toHaveProperty('error');
+});
