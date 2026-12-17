@@ -221,13 +221,13 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   const app = new Hono<HubEnv>();
   const item = (c: Context<HubEnv>): string => decodeURIComponent(c.req.param('item') ?? '');
 
-  reg.add({ method: 'get', path: '/kinds', summary: 'describe: the kinds of item the caller may see', tag: 'items', auth: 'user' });
-  app.get('/kinds', async (c) => c.json({ kinds: (await kindsFor(ctx, principal(c))).map((k) => k.definition) }));
+  reg.add({ method: 'get', path: '/kinds', summary: 'describe: the kinds of item the caller may see, each with its address, the name a write files in it by', tag: 'items', auth: 'user' });
+  app.get('/kinds', async (c) => c.json({ kinds: (await kindsFor(ctx, principal(c))).map((k) => ({ address: k.address, ...k.definition })) }));
 
   reg.add({ method: 'get', path: '/kinds/:kind', summary: "describe: a kind's states, moves, labels, and roles, with a live count of items in each state", tag: 'items', params: ['kind'], auth: 'viewer' });
   app.get('/kinds/:kind', async (c) => {
     const { kind, counts } = await describeKind(ctx, principal(c), c.req.param('kind'));
-    return c.json({ kind: kind.definition, counts });
+    return c.json({ kind: { address: kind.address, ...kind.definition }, counts });
   });
 
   reg.add({ method: 'get', path: '/kinds/:kind/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['kind'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact'], auth: 'viewer' });
