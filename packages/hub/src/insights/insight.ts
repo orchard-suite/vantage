@@ -159,7 +159,7 @@ export async function endRetired(ctx: AppContext, orgId: string, retired: Readon
  * person's dismissal keeps the same facts from being raised again.
  * Answers its key, or nothing when it was not open.
  */
-async function dismissByHub(ctx: AppContext, orgId: string, insightId: string, note: string, why: string): Promise<string[]> {
+export async function dismissByHub(ctx: AppContext, orgId: string, insightId: string, note: string, why: string): Promise<string[]> {
   return itemTransaction(ctx.db, async (tx) => {
     const found = await openInsight(tx, insightId);
     if (!found) return [];

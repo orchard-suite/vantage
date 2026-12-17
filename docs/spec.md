@@ -3314,12 +3314,26 @@ by hand, and published in editions (VAN-3018). The code is
   a superseded record in its prose, names a declined or deprecated record
   in `related`, or uses a name a later record lists in `retires`. The
   record that did the replacing, and one that names the old one in
-  `supersedes`, `amends`, or `related`, are never flagged. Its body
-  carries the one patch that fixes it, and it ends by itself once the
-  record no longer says it. A person ends one with Update the link (that
+  `supersedes`, `amends`, or `related`, are never flagged. When the fix
+  is one exact edit, the hub makes it itself as a wording fix (its
+  revision is the hub's, and what a person said is untouched), and the
+  card is filed as news that ends at once, saying how to undo it
+  (VAN-3195). A retired word of prose needs judgment: its body carries
+  the edit to weigh, and it ends by itself once the record no longer
+  says it. A person ends one with Update the link (that
   patch as a wording fix, through `POST /api/v1/insights/<key>/settle`)
   or Keep as is (dismissed, with an optional reason), on the Desk's stage
   or on the card; the Desk groups a workspace's cards into one row.
+- **Finders keep a score** (VAN-3195). Each finding ends acted on,
+  dismissed, ignored (open 7 days), or ended by the hub because it no
+  longer holds. Over 30 days a finder with at least 10 verdicts and
+  fewer than 1 in 5 acted on is turned off (`finder_switches`), its open
+  cards dismissed with the reason, and each person who held one told.
+  `GET /api/v1/insights/finders` answers every finder's score by day;
+  `POST /api/v1/admin/finders/<id>/on` turns one on again. A roadmap
+  fault a write leaves is told in that write's answer (`Fix now:`),
+  never filed: an item under no initiative where its type's items sit
+  under one, an XL with no parts, an unsized item in now.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, the rules of the line's
   `checked_by` it bends (none is every rule; any other is refused), what

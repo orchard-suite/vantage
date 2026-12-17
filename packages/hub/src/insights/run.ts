@@ -11,6 +11,7 @@ import { gatherFacts } from './facts.ts';
 import { raiseFindings } from './raise.ts';
 import { refreshFacts } from '../analytics/count.ts';
 import { endGone, endRetired } from './insight.ts';
+import { judgeFinders, switchedOff } from './score.ts';
 
 export type RunBy = 'event' | 'net';
 
@@ -21,7 +22,12 @@ export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, de
   const facts = await gatherFacts(ctx.db, orgId, now);
   let findings = 0;
   const raised: string[] = [];
+  // A finder people keep leaving is turned off first, so it raises nothing more (VAN-3195).
+  const turned = await judgeFinders(ctx, orgId, detectors, now);
+  if (turned.length) ctx.log.info('insights.turned-off', { orgId, turned });
+  const off = await switchedOff(ctx.db, orgId);
   for (const d of detectors) {
+    if (off.has(d.id)) continue;
     const found = d.detect(facts);
     findings += found.length;
     raised.push(...(await raiseFindings(ctx, orgId, d, found, by, now)));

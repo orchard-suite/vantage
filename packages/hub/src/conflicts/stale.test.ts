@@ -10,7 +10,7 @@ import type { Facts } from '../insights/detector.ts';
 import { raiseFindings } from '../insights/raise.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
 
-const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
+const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] } };
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 /** A hub with an insight kind and the registry ARC, and a way to write an accepted record to it. */
@@ -34,7 +34,7 @@ async function seeded() {
 }
 
 describe('stale references', () => {
-  test('a citation of a superseded record and a retired name are filed with their fix, and end once fixed', async () => {
+  test('a citation of a superseded record and a retired name are fixed by the hub, and each card ends as news', async () => {
     const { t, ada, write } = await seeded();
     const bot = await agent(t, ada.headers);
     await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
@@ -48,16 +48,12 @@ describe('stale references', () => {
     const items = await Promise.all(raised.map(async (key) => (await findItem(t.ctx, ada.principal, key)).item));
     const byTitle = new Map(items.map((i) => [i.title, i]));
     expect([...byTitle.keys()].sort()).toEqual(['ARC-3002 still says `people: true`, which ARC-3004 retired', 'ARC-3005 still points to ARC-3001, which ARC-3003 replaced']);
+    // Each fix is one exact edit, so the hub made it itself and each card ended as news (VAN-3195).
+    for (const card of items) expect((await findItem(t.ctx, ada.principal, card.key)).item.class).toBe('done');
     const cites = byTitle.get('ARC-3005 still points to ARC-3001, which ARC-3003 replaced')!;
-    const body = await bodyOf(t.ctx, cites);
-    expect(body).toContain('## Acts');
-    expect(body).toContain('{"edits":[{"address":"ARC-3005","old":"ARC-3001","new":"ARC-3003","all":true}],"minor":true}');
-
-    // Accepting the fix is the one edit it names; the next run ends the insight by itself.
-    expect(await bot.call('vantage_patch', { edits: [{ address: 'ARC-3005', old: 'ARC-3001', new: 'ARC-3003', all: true }], minor: true })).toContain('saved ARC-3005');
-    await runDetectors(t.ctx, ada.principal.orgId, 'event');
-    expect((await findItem(t.ctx, ada.principal, cites.key)).item.class).toBe('done');
-    expect((await findItem(t.ctx, ada.principal, byTitle.get('ARC-3002 still says `people: true`, which ARC-3004 retired')!.key)).item.class).toBe('not-started');
+    expect(await bodyOf(t.ctx, cites)).toContain('To undo it, write ARC-3001 again where it now says ARC-3003.');
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3005#decision'] })).toContain('A claim follows the queue of ARC-3003.');
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3002#decision'] })).toContain('A move names its people with `who: [people]`.');
   }, 30_000);
 
   test('the record that replaced it, and one that names it on purpose, are never flagged; a card raised wrongly ends on the next run', async () => {

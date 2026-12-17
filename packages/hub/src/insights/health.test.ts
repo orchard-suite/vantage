@@ -14,7 +14,6 @@ const KINDS = [
   'title: Insights\nkind: { prefix: INS, name: Insights, base: insight }\nviews: []\n',
 ];
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
-const CODE = 'Orders pay in one step.\n\n### What this means for the code\n\n- The checkout posts once.';
 
 /** Ada's roadmap and insight kinds, and the ARC registry, with nothing in them. */
 const planning = world(async (t) => {
@@ -43,7 +42,12 @@ describe('roadmap health facts', () => {
     const outcome = await item('Shoppers pay in one step', { horizon: 'now', size: 'L' });
     const form = await item('One-step form', { horizon: 'now', size: 'M' }, outcome);
     const cache = await item('Cache the prices', { horizon: 'later', size: 'S' }, outcome);
-    const loose = await item('Refund page', { horizon: 'now' });
+    const refund = await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now' } }, 'loose');
+    const loose = refund.key;
+    // Filing never blocks (VAN-3186): the write lands and tells its writer the fix, naming the initiative to pick (VAN-3195).
+    expect(refund.line).toContain(`Fix now: ${loose} sits under no initiative`);
+    expect(refund.line).toContain(`${outcome} (Shoppers pay in one step)`);
+    expect(refund.line).toContain(`${loose} is in now with no size`);
     const old = await item('Old idea', { horizon: 'later' }, outcome);
     await link(t.ctx, p, form, { rel: 'waits-on', target: cache }, 'l1');
     await link(t.ctx, p, loose, { rel: 'waits-on', target: old }, 'l2');
@@ -61,17 +65,15 @@ describe('roadmap health facts', () => {
     const titles = (await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title))).sort();
     expect(titles).toContain(`${form} is in now but waits on ${cache}, in later`);
     expect(titles).toContain(`${loose} waits on ${old}, which is dropped`);
-    expect(titles).toContain(`${loose} serves no initiative`);
     expect(titles).toContain(`${loose} is planned for now but has no size`);
     expect(titles).toContain('Roadmap has 3 items in now and no order');
   });
 
-  test('an item its owner set aside asks nothing of the roadmap: it serves no initiative, and no finding says so', async () => {
+  test('an item its owner set aside asks nothing of the roadmap', async () => {
     const { t, p, ws } = await seeded();
     const outcome = (await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', labels: { horizon: 'now', size: 'L' } }, 'a1')).key;
     await put(t.ctx, p, { kind: 'RM', title: 'One-step form', owner: 'me', labels: { horizon: 'now', size: 'M' }, parent: outcome }, 'a2');
     const idle = (await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', labels: { horizon: 'next', size: 'S' } }, 'a3')).key;
-    const loose = (await put(t.ctx, p, { kind: 'RM', title: 'Gift cards', owner: 'me', labels: { horizon: 'next', size: 'S' } }, 'a4')).key;
     // Started once, then its owner set it aside.
     const id = (await findItem(t.ctx, p, idle)).item.id;
     await itemTransaction(t.ctx.db, async (tx) => {
@@ -80,22 +82,6 @@ describe('roadmap health facts', () => {
     await move(t.ctx, p, idle, { to: 'aside', note: 'Not this quarter.' }, 'a5');
     const rm = (await healthFacts(t.ctx.db, p.orgId)).roadmaps.find((r) => r.kind === `${ws}/roadmap`)!;
     expect(rm.items.map((x) => x.key)).not.toContain(idle);
-    const { raised } = await runDetectors(t.ctx, p.orgId, 'event');
-    const titles = await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title));
-    expect(titles).toContain(`${loose} serves no initiative`);
-    expect(titles).not.toContain(`${idle} serves no initiative`);
-  });
-
-  test('a record owes work when it says what it means for the code and no item links it, from the day its registry first tracked a record', async () => {
-    const { t, p, record } = await seeded();
-    await record('Before tracking', CODE, '2026-10-01');
-    await record('Tracked', CODE, '2026-11-01');
-    await record('Owes work', CODE, '2026-11-05');
-    await record('Writes down what stands', 'Orders pay in one step.', '2026-11-06');
-    const key = (await put(t.ctx, p, { kind: 'RM', title: 'Build the tracked one', owner: 'me', labels: { horizon: 'now', size: 'S' } }, 'w1')).key;
-    expect((await healthFacts(t.ctx.db, p.orgId)).owed).toEqual([]);
-    await link(t.ctx, p, key, { rel: 'decision', target: 'ARC-3002' }, 'd1');
-    expect((await healthFacts(t.ctx.db, p.orgId)).owed.map((r) => r.record)).toEqual(['ARC-3003']);
   });
 
   test('a record filed since the spine and cited on none of its seams is seamless; one before the spine, or on a seam, is not', async () => {
