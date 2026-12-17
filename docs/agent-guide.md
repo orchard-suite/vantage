@@ -2516,7 +2516,9 @@ widgets after it, to the next section, sit under it, and a reader folds
 it away. Any widget takes `title` and `subtitle` in place of its kind's
 name. A dashboard may set the `range` its panels read over (`24h`, `7d`,
 `30d`, `90d`, `1y`) and up to six `vars`, each a choice at the top of
-the page of the resources of one blueprint:
+the page of the resources of one blueprint. A panel may name its own
+`range`, read in place of the dashboard's whatever the reader picks, for a
+year of spend on a page of the last 30 days:
 
 ```yaml
 name: Service health
@@ -2569,7 +2571,9 @@ slice, `y` the number column or columns drawn, `split` the column whose
 values make the series, `total` how values that share a stop add up
 (`sum`, `avg`, `min`, `max`, `count`, `last`), `unit` what follows each
 number, `max` a gauge's most, and `rows` how many rows show or how many
-bars, slices, or series a chart keeps. With none named, a panel picks
+bars, slices, or series a chart keeps, and `names` the words a column
+reads by, its header, series, or caption, in place of its title
+(`names: { ai_cents: AI }`). With none named, a panel picks
 from its columns. An `x` that is a date reads over the dashboard's range:
 a `list` asks Orrery only for the rows inside it, a chart along time
 draws only those, and a `stat` with a date `x` adds up only those, so

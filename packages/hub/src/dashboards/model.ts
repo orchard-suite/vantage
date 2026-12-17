@@ -16,7 +16,8 @@
  * A panel (VAN-5072) names its source and view in place of a size, and
  * any widget may carry a title and a subtitle; a dashboard may name the
  * time range its numbers are read over, and choices at its top
- * (`range`, `vars`).
+ * (`range`, `vars`). A panel may name its own `range`, which it reads
+ * over in place of the dashboard's.
  *
  * The order of the list is the order on the page. A space's page opens on
  * its Overview, the dashboard at `overview` (VAN-5059 point 12): the hub
@@ -76,6 +77,7 @@ export const WidgetInSchema = z
     width: z.enum(WIDTHS).optional(),
     source: SourceSchema.optional(),
     view: ViewSchema.optional(),
+    range: z.enum(RANGES).optional(),
   })
   .strict();
 export type WidgetIn = z.infer<typeof WidgetInSchema>;
@@ -95,10 +97,10 @@ export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
   if (ref.length > 200) throw badRequest(`${at}: its ref is longer than 200 characters`);
   const panel = w.kind === 'panel';
   if (panel && !w.source) throw badRequest(`${at}: a panel names its source: list, trend, query, ask, dataset, vantage, or note`);
-  if (!panel && (w.source || w.view || w.width)) throw badRequest(`${at}: only a panel takes a source, a view, or a width; ${info.name} shows what its kind shows, at its size`);
+  if (!panel && (w.source || w.view || w.width || w.range)) throw badRequest(`${at}: only a panel takes a source, a view, a width, or a range; ${info.name} shows what its kind shows, at its size`);
   if (w.kind === 'section' && !w.title) throw badRequest(`${at}: a section is its title`);
   const words = { ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}) };
-  if (panel) return { kind: w.kind, size, ...words, width: w.width ?? '1/2', panel: { source: w.source!, view: w.view ?? viewFor(w.source!) } };
+  if (panel) return { kind: w.kind, size, ...words, width: w.width ?? '1/2', panel: { source: w.source!, view: w.view ?? viewFor(w.source!), ...(w.range ? { range: w.range } : {}) } };
   return { kind: w.kind, size, ...(ref ? { ref: info.ref === 'item' ? ref.toUpperCase() : ref } : {}), ...words };
 }
 
@@ -133,7 +135,7 @@ export const filtersOf = (f: { readonly range?: DashboardFilters['range'] | unde
 
 /** One widget as its text says it: what it sets, in the order a person reads it. */
 export function widgetText(w: DashboardWidget): WidgetIn {
-  if (w.panel) return { kind: w.kind, ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}), ...(w.width ? { width: w.width } : {}), source: w.panel.source, view: w.panel.view };
+  if (w.panel) return { kind: w.kind, ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}), ...(w.width ? { width: w.width } : {}), ...(w.panel.range ? { range: w.panel.range } : {}), source: w.panel.source, view: w.panel.view };
   return { kind: w.kind, size: w.size, ...(w.ref ? { ref: w.ref } : {}), ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}) };
 }
 

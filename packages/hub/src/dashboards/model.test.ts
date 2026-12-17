@@ -8,6 +8,11 @@ describe('a dashboard as text', () => {
     expect(d).toEqual({ name: 'Launch', widgets: [{ kind: 'asks', size: 'l' }, { kind: 'item', size: 's', ref: 'SHOP-12' }, { kind: 'orrery', size: 'l', ref: '42' }] });
     expect(parseDashboardText(dashboardText(d))).toEqual(d);
     expect(parseDashboardText('name: Empty\n').widgets).toEqual([]);
+    // A panel's own time range is kept through its text, so saving the page again never drops it.
+    const spend = parseDashboardText('name: Spend\nrange: 30d\nwidgets:\n  - kind: panel\n    range: 1y\n    source: { list: { blueprints: [cost] } }\n    view: { show: bars }\n');
+    expect(spend.widgets[0]!.panel!.range).toBe('1y');
+    expect(parseDashboardText(dashboardText(spend))).toEqual(spend);
+    expect(() => checkWidget({ kind: 'asks', range: '1y' })).toThrow(/only a panel/);
   });
 
   test('refuses a kind it does not know, a size it does not offer, and a ref where none belongs or is missing', () => {

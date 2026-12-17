@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.38.0](https://github.com/orchard-suite/vantage/compare/v7.37.0...v7.38.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a panel names its own columns ([313dbfe](https://github.com/orchard-suite/vantage/commit/313dbfede7b38b5890b86e9c51a6a7f9f794630a))
+
+### Bug Fixes
+
+* **vantage:** a panel's day is the reader's day ([2563516](https://github.com/orchard-suite/vantage/commit/25635161378a709a753763e37061424e1f110503))
+
+## [7.37.0](https://github.com/orchard-suite/vantage/compare/v7.36.3...v7.37.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a panel reads over its own range ([38ab882](https://github.com/orchard-suite/vantage/commit/38ab882d64f90d0dea708a419f4209192106c7a8))
+
 ## [7.36.3](https://github.com/orchard-suite/vantage/compare/v7.36.2...v7.36.3) (2026-12-17)
 
 ### Bug Fixes
