@@ -64,11 +64,10 @@ async function seeded() {
   };
   /** Who the order's card says moves next. */
   const card = async (key: string) => (await cardOf(t.ctx, p, await findItem(t.ctx, p, key))).moving;
-  /** The wake and the card agree: the order is its person's exactly when something waits on them. */
+  /** The wake names what waits on its person, and the order's own card never does: each of those is a card of its own (VAN-3188). */
   const agree = async (key: string) => {
     const mover = await card(key);
-    const yours = (await wake(key)).waits !== 'Waits on you: nothing.';
-    expect(mover?.kind === 'person' && mover.who === p.userId).toBe(yours);
+    expect(mover?.kind === 'person' && mover.who === p.userId).toBe(false);
   };
   return { t, p, bob: bob.principal, task, build, waitsOn, order, pass, wake, card, agree };
 }
@@ -93,9 +92,7 @@ describe("an order's wake says where each open goal stands", () => {
     expect(heard?.message).toContain(`which is yours to move`);
     // The Inbox asks for the step alone: the order has no move of its own to offer beside it.
     const { desk } = await readDesk(w.t.ctx, w.p, (slug) => slug);
-    const asked = JSON.stringify(desk);
-    expect(asked).toContain(`"${price}"`);
-    expect(asked).not.toContain(`"${key}"`);
+    expect(desk.rows.map((r) => r.key)).toEqual([price]);
   });
 
   test('a goal that waits only on work others move says who moves it, as the order its person holds', async () => {

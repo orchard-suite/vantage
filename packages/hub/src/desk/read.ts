@@ -46,17 +46,18 @@ async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[])
 
 /**
  * The orders among these that wait on the reader only for steps that are
- * rows here themselves. Such an order has no move of its own to offer, so
- * its steps stand for it, and the reader is never asked about it twice.
+ * rows of what waits on them. Such an order has no move of its own to
+ * offer, so its steps stand for it, waiting or stopped, and the reader is
+ * never asked about it twice (VAN-3188).
  */
-async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, rows: readonly Row[]): Promise<Set<string>> {
+async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, rows: readonly Row[], asked: readonly Row[]): Promise<Set<string>> {
   const out = new Set<string>();
-  const keys = new Set(rows.map((r) => r.key));
+  const keys = new Set(asked.map((r) => r.key));
   const kinds = keys.size
     ? await ctx.dbRead.query<{ key: string; definition: KindDef; goals: string[] | null }>(
         `select i.key, k.definition, (select array_agg(l.target) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and position(':' in l.target) = 0) as goals
            from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
-        [p.orgId, [...keys]],
+        [p.orgId, [...new Set(rows.map((r) => r.key))]],
       )
     : [];
   const byKey = new Map(rows.map((r) => [r.key, r]));
@@ -151,7 +152,7 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...unproven.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions, stepped, carried] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows)]);
+  const [weights, questions, stepped, carried] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, [...m.waiting.rows, ...m.stopped.rows], m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows)]);
   return { parts: { proposals, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
 }
 
