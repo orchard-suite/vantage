@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.66.0](https://github.com/orchard-suite/vantage/compare/v7.65.0...v7.66.0) (2026-12-17)
+
+### Features
+
+* **vantage:** space overview as small cards ([3524590](https://github.com/orchard-suite/vantage/commit/352459034acf1859f4cc3537cc2fbccc1ff2607c))
+
 ## [7.65.0](https://github.com/orchard-suite/vantage/compare/v7.64.1...v7.65.0) (2026-12-17)
 
 ### Features
