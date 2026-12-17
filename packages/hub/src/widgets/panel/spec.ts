@@ -20,6 +20,7 @@
  * (Markdown). Every Orrery source is read as the person (ORC-1012). Pure.
  */
 import { z } from 'zod';
+import type { Range } from '../../dashboards/range.ts';
 import { SHOWS, TOTALS, VANTAGE_METRICS } from './names.ts';
 
 const Id = z.string().trim().min(1).max(120);
@@ -61,4 +62,6 @@ export type PanelView = z.infer<typeof ViewSchema>;
 export interface PanelSpec {
   readonly source: PanelSource;
   readonly view: PanelView;
+  /** The time it reads over in place of the dashboard's, as a Grafana panel's own time range does. */
+  readonly range?: Range;
 }

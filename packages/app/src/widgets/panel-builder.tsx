@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { WidgetIn } from '../../../hub/src/dashboards/model.ts';
-import type { DashboardVar, Range } from '../../../hub/src/dashboards/range.ts';
+import { RANGES, RANGE_WORD, type DashboardVar, type Range } from '../../../hub/src/dashboards/range.ts';
 import type { Unread } from '../../../hub/src/web/today-model.ts';
 import type { PanelData } from '../../../hub/src/widgets/panel/frame.ts';
 import { type PanelSource, type PanelView } from '../../../hub/src/widgets/panel/spec.ts';
@@ -26,6 +26,8 @@ export interface Draft {
   readonly title?: string | undefined;
   readonly subtitle?: string | undefined;
   readonly width?: Width | undefined;
+  /** The time it reads over in place of the dashboard's. */
+  readonly range?: Range | undefined;
   readonly source?: PanelSource | undefined;
   readonly view?: PanelView | undefined;
 }
@@ -46,11 +48,11 @@ type Step = (typeof STEPS)[number];
 export function draftWidget(d: Draft): WidgetIn {
   const words = { ...(d.title ? { title: d.title } : {}), ...(d.subtitle ? { subtitle: d.subtitle } : {}) };
   if (d.kind === 'section') return { kind: 'section', ...words };
-  return { kind: 'panel', ...words, ...(d.width ? { width: d.width } : {}), ...(d.source ? { source: d.source } : {}), ...(d.view ? { view: d.view } : {}) };
+  return { kind: 'panel', ...words, ...(d.width ? { width: d.width } : {}), ...(d.range ? { range: d.range } : {}), ...(d.source ? { source: d.source } : {}), ...(d.view ? { view: d.view } : {}) };
 }
 
 /** A widget the hub checked, as a draft again. */
-const fromWidget = (w: WidgetIn): Draft => ({ kind: w.kind === 'section' ? 'section' : 'panel', title: w.title, subtitle: w.subtitle, width: w.width, source: w.source, view: w.view });
+const fromWidget = (w: WidgetIn): Draft => ({ kind: w.kind === 'section' ? 'section' : 'panel', title: w.title, subtitle: w.subtitle, width: w.width, range: w.range, source: w.source, view: w.view });
 
 /** The views a source can draw: a note draws as itself, and only a list draws Orrery's grid. */
 const showsFor = (s: PanelSource | undefined): readonly Show[] => (!s || 'note' in s ? [] : SHOWS.filter((v) => v !== 'grid' || 'list' in s || 'query' in s || 'ask' in s));
@@ -156,6 +158,21 @@ function WordsStep({ d, set }: { readonly d: Draft; readonly set: (d: Draft) => 
             {WIDTHS.map((w) => (
               <button key={w} type="button" role="radio" aria-checked={(d.width ?? '1/2') === w} className="pb-show" onClick={() => set({ ...d, width: w })}>
                 {WIDTH_WORD[w]}
+              </button>
+            ))}
+          </span>
+        </div>
+      ) : null}
+      {d.kind === 'panel' ? (
+        <div className="pb-f">
+          <span>Time</span>
+          <span className="pb-shows" role="radiogroup" aria-label="Time">
+            <button type="button" role="radio" aria-checked={!d.range} className="pb-show" onClick={() => set({ ...d, range: undefined })}>
+              The dashboard's
+            </button>
+            {RANGES.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={d.range === r} className="pb-show" onClick={() => set({ ...d, range: r })}>
+                {RANGE_WORD[r]}
               </button>
             ))}
           </span>

@@ -52,7 +52,8 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   return { ...got, ...(distribution !== undefined ? { distribution } : {}) };
 }
 
-export async function readPanel(env: WidgetEnv, spec: PanelSpec, f: PanelFilters = NO_FILTERS): Promise<PanelData | Unread> {
+export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFilters = NO_FILTERS): Promise<PanelData | Unread> {
+  const f = spec.range ? { ...given, range: spec.range } : given;
   const started = Date.now();
   const now = Date.now();
   const source = filled(spec.source, f.picks);

@@ -47,7 +47,7 @@ function thing(w: WidgetSlot): string | undefined {
 }
 const label = (w: WidgetSlot): string => w.title ?? [WIDGETS[w.kind].name, thing(w)].filter(Boolean).join(' ');
 /** A widget as a save sends it: what it points at, its words, and a panel's width, source, and view. */
-const keptOne = (w: WidgetSlot): WidgetIn => ({ kind: w.kind, ...(w.kind === 'panel' ? {} : { size: w.size }), ...(w.ref ? { ref: w.ref } : {}), ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}), ...(w.width ? { width: w.width } : {}), ...(w.panel ? { source: w.panel.source, view: w.panel.view } : {}) });
+const keptOne = (w: WidgetSlot): WidgetIn => ({ kind: w.kind, ...(w.kind === 'panel' ? {} : { size: w.size }), ...(w.ref ? { ref: w.ref } : {}), ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}), ...(w.width ? { width: w.width } : {}), ...(w.panel?.range ? { range: w.panel.range } : {}), ...(w.panel ? { source: w.panel.source, view: w.panel.view } : {}) });
 const kept = (ws: readonly WidgetSlot[]): WidgetIn[] => ws.map(keptOne);
 const draftOf = (w: WidgetSlot): Draft => ({ kind: w.kind === 'section' ? 'section' : 'panel', title: w.title, subtitle: w.subtitle, width: w.width, source: w.panel?.source, view: w.panel?.view });
 
