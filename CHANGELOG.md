@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.29.0](https://github.com/orchard-suite/vantage/compare/v7.28.1...v7.29.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a person may grant the reorganize act ([65d50c2](https://github.com/orchard-suite/vantage/commit/65d50c2cd81523f0a6cab9661a6b33ab2e01cc4e))
+
 ## [7.28.1](https://github.com/orchard-suite/vantage/compare/v7.28.0...v7.28.1) (2026-12-17)
 
 ### Bug Fixes
