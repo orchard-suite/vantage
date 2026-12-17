@@ -142,7 +142,14 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
     // A rewrite is taken only when it holds no fault and the judge passes it too.
     const fit = rewrites.map((r) => (r && r.length <= WRITTEN_TITLE_MAX && !titleFaults(w8, r).length ? r : undefined));
     const checks = fit.flatMap((r, k) => (r ? [{ k, title: r, where: open[k]!.w.where }] : []));
-    const again = checks.length ? await judgeTitles(ask, judge, checks) : [];
+    // A judge that skips a rewrite costs that round, never the turn's work.
+    const again = checks.length
+      ? await judgeTitles(ask, judge, checks).catch((err: unknown) => {
+          ctx.log.warn('title.backlog.rejudge', { round, error: (err as Error).message });
+          return undefined;
+        })
+      : [];
+    if (!again) continue;
     for (const [k, x] of open.entries()) {
       const r = rewrites[k];
       const c = checks.findIndex((y) => y.k === k);
