@@ -87,8 +87,13 @@ export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer
 export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';
 
-/** A row's mark, its tone, and its one word. */
+/** A row's mark, its tone, and its one word; a ruling that holds work says what it holds (VAN-0025). */
 export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; readonly word: string } {
+  const look = kindLook(r);
+  return r.holds?.length ? { ...look, word: `${look.word}, holds ${r.holds.length === 1 ? r.holds[0] : `${r.holds.length} items`}` } : look;
+}
+
+function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; readonly word: string } {
   switch (r.form) {
     case 'approval':
       return { glyph: 'approve', tone: 'amber', word: 'Approve' };
