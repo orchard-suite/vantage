@@ -1,4 +1,5 @@
 /** A panel in words, for an outline and the builder's summary (VAN-5072): what it reads, and how it draws it. Pure. */
+import { RANGE_WORD } from '../../dashboards/range.ts';
 import { CHART_WORD, isChartKind } from '@vantage/render/chart';
 import { type PanelSource, type PanelSpec, type PanelView } from './spec.ts';
 import { METRIC_WORD, sourceKind, ysOf, type Show, type SourceKind, type Total } from './names.ts';
@@ -19,7 +20,7 @@ export function viewWords(v: PanelView): string {
   return [what, ys.length ? `of ${ys.join(', ')}` : '', v.x ? `along ${v.x}` : '', v.split ? `split by ${v.split}` : ''].filter(Boolean).join(' ');
 }
 
-export const panelWords = (p: PanelSpec): string => (sourceKind(p.source) === 'note' ? 'a note' : `${sourceWords(p.source)}, drawn as ${viewWords(p.view)}`);
+export const panelWords = (p: PanelSpec): string => (sourceKind(p.source) === 'note' ? 'a note' : `${sourceWords(p.source)}, drawn as ${viewWords(p.view)}${p.range ? `, over the ${RANGE_WORD[p.range].toLowerCase()}` : ''}`);
 
 /** Each view's name in the builder. */
 export const SHOW_WORD: Readonly<Record<Show, string>> = { grid: "Orrery's grid", table: 'Table', list: 'List', stat: 'One number', gauge: 'Gauge', ...CHART_WORD };

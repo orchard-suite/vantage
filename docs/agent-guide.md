@@ -2516,7 +2516,9 @@ widgets after it, to the next section, sit under it, and a reader folds
 it away. Any widget takes `title` and `subtitle` in place of its kind's
 name. A dashboard may set the `range` its panels read over (`24h`, `7d`,
 `30d`, `90d`, `1y`) and up to six `vars`, each a choice at the top of
-the page of the resources of one blueprint:
+the page of the resources of one blueprint. A panel may name its own
+`range`, read in place of the dashboard's whatever the reader picks, for a
+year of spend on a page of the last 30 days:
 
 ```yaml
 name: Service health
