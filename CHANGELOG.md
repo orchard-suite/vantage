@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.44.0](https://github.com/orchard-suite/vantage/compare/v7.43.0...v7.44.0) (2026-12-17)
+
+### Features
+
+* **vantage:** the hub meets parts lines itself ([9229035](https://github.com/orchard-suite/vantage/commit/92290354f9ea4c72a495d47bbaa8665b67bb07f3))
+
 ## [7.43.0](https://github.com/orchard-suite/vantage/compare/v7.42.0...v7.43.0) (2026-12-17)
 
 ### Features
