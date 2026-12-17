@@ -62,7 +62,7 @@ describe('proposed records in the Inbox', () => {
     expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
   });
 
-  test('a choice of its ask rules it: the deciding one accepts and keeps the question and answer as said, another declines with it as the reason; an agent may not propose without an ask', async () => {
+  test('a choice of its ask rules it: the deciding one accepts and keeps the question and answer as said, another declines with it as the reason; an agent may not propose without an ask, or ask in words that stop its person', async () => {
     const s = await hub();
     const one = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const two = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
@@ -80,6 +80,7 @@ describe('proposed records in the Inbox', () => {
     const laptop = await createAgent(s.t.ctx.db, { orgId: s.me.principal.orgId, userId: s.me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-2' });
     const agent: Principal = { ...s.me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-2' }, surface: 'mcp' };
     await expect(createDecision(s.t.ctx, agent, 'SHOP', { ...RECORD, ask: undefined, status: 'proposed' })).rejects.toThrow(/send what it asks them/);
+    await expect(createDecision(s.t.ctx, agent, 'SHOP', { ...RECORD, ask: { ...ASK, question: 'Should SHOP-2001 own `orders.write`?' }, status: 'proposed' })).rejects.toThrow(/in its question, it names SHOP-2001 by key/);
   });
 
   test('a proposed successor supersedes only when accepted; a declined one leaves the old record standing', async () => {

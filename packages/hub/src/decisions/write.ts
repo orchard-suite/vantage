@@ -20,7 +20,7 @@ import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 import { badRequest, HttpError } from '../http.ts';
-import { ASK_SHAPE, type RecordAsk } from './ask.ts';
+import { ASK_SHAPE, refuseHardAsk, type RecordAsk } from './ask.ts';
 import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
@@ -200,6 +200,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const ref = `the new ${registry.prefix} record`;
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
   checkAsk(p, ref, v.status, v.ask ?? null);
+  await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
   await refuseHardTitles(ctx, p, [v.title]);
   const built = await checkBuilds(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds);
@@ -332,6 +333,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   }
   // A proposal asks its person a question; a write that makes one, or changes what it decides, brings its ask (VAN-0024).
   if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
+  if (v.ask && JSON.stringify(v.ask) !== JSON.stringify(row.ask)) await refuseHardAsk(ctx, p, refOf(row), v.ask);
   if (v.position !== undefined && position?.line !== row.position?.line) checkLine(refOf(row), position?.line, fields.title, fields.decision);
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
