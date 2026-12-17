@@ -4178,8 +4178,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   wrote that week as the cold reader (`desk/cold-titles.ts`,
   `GET /titles/unread`, `POST /titles/read`): one that fails is a
   `cold-title` miss against its writer, and its rewrite takes its place,
-  with a note that keeps the old title. `scripts/cold-cards.ts --all`
-  reads every open item and every record that waits on a ruling once.
+  with a note that keeps the old title; a rewrite the hub would not take
+  comes back with why. `scripts/cold-cards.ts --all` reads every open
+  item and every record that waits on a ruling, and offers a title that
+  failed again until a rewrite lands.
 - **Reshaping.** Work changes shape in one act each, through the gate
   (VAN-0007): an open criterion becomes a part under its item, and a
   part with no work of its own becomes its parent's last criterion and is
