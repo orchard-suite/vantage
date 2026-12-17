@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.22.0](https://github.com/orchard-suite/vantage/compare/v7.21.0...v7.22.0) (2026-12-17)
+
+### Features
+
+* **vantage:** grant acts once and ask steps at once ([a3828cf](https://github.com/orchard-suite/vantage/commit/a3828cf56739b6b9dd656789bdd2ddcdce63b4a3))
+
+### Bug Fixes
+
+* **vantage:** move sprout pin for supersede tool ([b76835e](https://github.com/orchard-suite/vantage/commit/b76835edfe73167e7003244fc8b6934b0ab082f3))
+
 ## [7.21.0](https://github.com/orchard-suite/vantage/compare/v7.20.1...v7.21.0) (2026-12-17)
 
 ### Features
