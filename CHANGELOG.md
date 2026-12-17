@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.74.2](https://github.com/orchard-suite/vantage/compare/v7.74.1...v7.74.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** orchestrate scrolls as one on a phone ([455f37c](https://github.com/orchard-suite/vantage/commit/455f37c03ccd728b90f797ce262eab14c6ad12d2))
+
 ## [7.74.1](https://github.com/orchard-suite/vantage/compare/v7.74.0...v7.74.1) (2026-12-17)
 
 ### Bug Fixes
