@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.26.3](https://github.com/orchard-suite/vantage/compare/v7.26.2...v7.26.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** judge titles in smaller batches ([c3b9ec1](https://github.com/orchard-suite/vantage/commit/c3b9ec1d4b787c310606fa4bf33f136d2bc4c0e4))
+
 ## [7.26.2](https://github.com/orchard-suite/vantage/compare/v7.26.1...v7.26.2) (2026-12-17)
 
 ### Bug Fixes
