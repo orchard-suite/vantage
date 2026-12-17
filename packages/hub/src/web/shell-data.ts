@@ -107,7 +107,7 @@ export interface ShellSpace {
   readonly mirror: boolean;
   /** The jobs the reader sees here and how many are on (VAN-3112); absent while none is installed. */
   readonly jobs?: { readonly installed: number; readonly on: number };
-  /** The reader owns, asked, or is named on an item here; read only for mirrors, which start hidden without it. */
+  /** The reader was granted it by name, or owns, asked, or is named on an item here; read only for mirrors, which start hidden without it (VAN-5017). */
   readonly held: boolean;
   /** The plans it marks as starters (VAN-0007), which create lists where people add work. */
   readonly starters?: readonly { readonly key: string; readonly title: string }[];
@@ -228,12 +228,15 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges, facts, empty, recent };
 }
 
-/** The workspaces among `ids` where the reader owns, holds, asked, or is delegated an item. */
+/** The workspaces among `ids` the reader was granted by name, or where they own, hold, ask, or are delegated an item. */
 async function heldIn(ctx: AppContext, p: Principal, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const rows = await ctx.dbRead.query<{ id: string }>(
+    // A grant by name is someone choosing this person for the space; a team's or the organization's grant is not.
     // item_named holds every person an item names: its owner, asker, delegate, and holders.
-    "select distinct i.workspace_id as id from item_named n join items i on i.id = n.item_id where n.subject_kind = 'user' and n.subject_id = $2 and i.org_id = $1 and i.workspace_id = any($3::text[])",
+    `select g.workspace_id as id from grants g where g.org_id = $1 and g.subject_kind = 'user' and g.subject_id = $2 and g.workspace_id = any($3::text[])
+     union
+     select i.workspace_id as id from item_named n join items i on i.id = n.item_id where n.subject_kind = 'user' and n.subject_id = $2 and i.org_id = $1 and i.workspace_id = any($3::text[])`,
     [p.orgId, p.userId, [...ids]],
   );
   return new Set(rows.map((r) => r.id));

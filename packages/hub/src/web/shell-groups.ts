@@ -8,7 +8,7 @@
  * (VAN-2025); a space's areas sit inside their space, by their names
  * (VAN-2033), or as rows of their own when the reader does not see the
  * space they belong to. What the reader hid,
- * and each mirror they hold nothing in, waits in the hidden list instead.
+ * and each mirror they hold nothing in and were not granted by name, waits in the hidden list instead.
  */
 import type { FrameWorkspace } from './frame-model.ts';
 import type { ShellScope, ShellSpace } from './shell-data.ts';
@@ -39,7 +39,7 @@ export interface PanelGroups {
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 const same = (a: string, b: string): boolean => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0;
 
-/** Whether the reader keeps this space out of sight: hidden by hand, or a mirror they hold nothing in and never chose to show. */
+/** Whether the reader keeps this space out of sight: hidden by hand, or a mirror they hold nothing in, were not granted by name, and never chose to show. */
 export function isHidden(slug: string, s: ShellSpace | undefined, hand: Prefs['spaces.hidden']): boolean {
   if (hand.hide.includes(slug)) return true;
   return s?.mirror === true && !s.held && !hand.show.includes(slug);
