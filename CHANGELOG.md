@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.78.0](https://github.com/orchard-suite/vantage/compare/v7.77.0...v7.78.0) (2026-12-17)
+
+### Features
+
+* **vantage:** stages read passed tests and switches ([4e18b67](https://github.com/orchard-suite/vantage/commit/4e18b676001c49040b69ba9a6ba9cdbef7a17995))
+
 ## [7.77.0](https://github.com/orchard-suite/vantage/compare/v7.76.0...v7.77.0) (2026-12-17)
 
 ### Features
