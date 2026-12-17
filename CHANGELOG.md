@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.26.0](https://github.com/orchard-suite/vantage/compare/v7.25.0...v7.26.0) (2026-12-17)
+
+### Features
+
+* **vantage:** records ask, blocked work says why ([cc2d2ba](https://github.com/orchard-suite/vantage/commit/cc2d2ba19a470b0f033ad3a5cdedf2239cb3e782))
+* **vantage:** hold a record's ask to the title rule ([39f19c0](https://github.com/orchard-suite/vantage/commit/39f19c01e06ecf8d20524e761bdded2a47b134aa))
+
 ## [7.25.0](https://github.com/orchard-suite/vantage/compare/v7.24.8...v7.25.0) (2026-12-17)
 
 ### Features
