@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.55.0](https://github.com/orchard-suite/vantage/compare/v7.54.0...v7.55.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one stack of layers and model locks ([b0e3407](https://github.com/orchard-suite/vantage/commit/b0e3407c40f51953266d810ebee61f522c25eb16))
+
 ## [7.54.0](https://github.com/orchard-suite/vantage/compare/v7.53.0...v7.54.0) (2026-12-17)
 
 ### Features
