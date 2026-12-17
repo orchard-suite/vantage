@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.45.0](https://github.com/orchard-suite/vantage/compare/v7.44.1...v7.45.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a count says what it counts ([687e56c](https://github.com/orchard-suite/vantage/commit/687e56cda62ec3d3a7d58b99602323a241017e27))
+
 ## [7.44.1](https://github.com/orchard-suite/vantage/compare/v7.44.0...v7.44.1) (2026-12-17)
 
 ### Bug Fixes
