@@ -37,7 +37,6 @@ import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { isMine, spaceName } from './library.ts';
 import { workView } from './work-page.ts';
-import { VIEW_TEXT } from './list/display.ts';
 import { importView } from './import-page.ts';
 import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
@@ -228,8 +227,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const declines = tab0.current && isRequest(tab0.current.definition) && workspace.role === 'author' ? await declinesByLine(ctx.dbRead, [workspace.id], tab0.current.id) : [];
     const work = declines.length ? { ...tab0, declines } : tab0;
     const kind = work.current;
-    const here = work.all?.lineup ? 'Lineup' : work.display ? VIEW_TEXT[work.display.view] : 'Work';
-    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && headKind(kind), here)], view: { kind: 'work', head, work: workView(workspace, work) } });
+    // The head's tabs name the look, so the crumbs stop at Work in every look.
+    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, undefined)], view: { kind: 'work', head, work: workView(workspace, work) } });
   });
 
   // A permanent link opens the thing wherever it is now (VAN-3045).

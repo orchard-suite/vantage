@@ -18,7 +18,7 @@ const shown = (d: Partial<Display>): Display => ({ view: 'list', group: 'state',
 describe('list rows', () => {
   // A row once laid its key, title, and pills into another list's columns, so the title took the key's 76px and each row grew hundreds of pixels tall.
   test('every cell sits in the grid column of its own name, and the title takes the flexible track', () => {
-    const template = /\.ls-rows\{display:grid;grid-template-columns:([^;}]+)/.exec(LIST_CSS)?.[1] ?? '';
+    const template = /\.ls-list\{display:grid;grid-template-columns:([^;}]+)/.exec(LIST_CSS)?.[1] ?? '';
     expect(template).toContain('[title] minmax(0,1fr)');
     for (const name of ROW_CELLS) {
       expect(template).toContain(`[${name}]`);

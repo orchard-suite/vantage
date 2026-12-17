@@ -62,7 +62,16 @@ export function initials(name: string): string {
   return (words.length > 1 ? letters.join('') : name.slice(0, 2)).toUpperCase();
 }
 
-/** Every person the organization names, by address, sorted by name: the choices a picker offers. */
+/**
+ * Every person the organization names, once each, by the address their
+ * account goes by, sorted by name: the choices a picker offers. A person
+ * known by several addresses is still one choice; the hub reads any of
+ * their addresses as them.
+ */
 export function everyone(): readonly { readonly address: string; readonly name: string }[] {
-  return [...known].map(([address, name]) => ({ address, name })).sort((a, b) => a.name.localeCompare(b.name));
+  const main = accounts.size ? new Set(accounts.values()) : undefined;
+  return [...known]
+    .filter(([address]) => !main || main.has(address))
+    .map(([address, name]) => ({ address, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

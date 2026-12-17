@@ -19,7 +19,7 @@ afterEach(() => {
   window.confirm = realConfirm;
 });
 
-const HEAD = { title: 'Shop roadmap', words: 'The steps for Shop roadmap', label: 'Views', tabs: [{ label: 'Board', href: '/w/harbor/work?kind=SHOP' }, { label: 'Lifecycle', href: '/w/harbor/flow/SHOP', current: true }] };
+const HEAD = { title: 'Shop roadmap', words: 'The steps for Shop roadmap', label: 'Views', tabs: [{ label: 'Board', href: '/w/harbor/work?kind=SHOP' }, { label: 'Lifecycle', href: '/w/harbor/flow/SHOP', current: true }], looks: [] };
 
 const VIEW: ViewOf<'flow'> = {
   kind: 'flow',

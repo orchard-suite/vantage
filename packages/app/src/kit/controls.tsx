@@ -38,6 +38,8 @@ export interface MenuItem {
   readonly icon?: IconName;
   /** A mark drawn before the label in place of an icon: a person's face, an agent's. */
   readonly lead?: ReactNode;
+  /** How many the choice holds, at the item's right. */
+  readonly count?: number;
 }
 
 /** A menu button: bordered, with a chevron, that opens a role=menu popover. A pick of a choice closes it and calls `onPick` with its value. */
@@ -70,9 +72,10 @@ export function MenuButton({ label, items, ariaLabel, align, onPick, current: sh
           const lead = i.lead ?? (i.icon ? <Icon name={i.icon} size={14} /> : null);
           if (i.href)
             return (
-              <a key={n} role="menuitem" href={i.href} onClick={close}>
+              <a key={n} role="menuitem" href={i.href} onClick={close} {...(i.checked ? { 'aria-current': 'true' as const } : {})}>
                 {lead}
                 {i.label}
+                {i.count !== undefined ? <span className="k">{i.count.toLocaleString('en-US')}</span> : null}
               </a>
             );
           return (
@@ -89,6 +92,7 @@ export function MenuButton({ label, items, ariaLabel, align, onPick, current: sh
             >
               {lead}
               {i.label}
+              {i.count !== undefined ? <span className="k">{i.count.toLocaleString('en-US')}</span> : null}
             </button>
           );
         })}
@@ -152,7 +156,7 @@ export function DisplayPop({ label = 'Display', icon = 'sliders', children }: { 
     <div className="pop-at" ref={at}>
       <button type="button" className="btn sm" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <Icon name={icon} size={14} />
-        {label}
+        <span className="pop-l">{label}</span>
       </button>
       <div className={`pop${open ? ' open' : ''}`} id={id} role="dialog" aria-label={`${label} options`}>
         {children}

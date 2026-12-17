@@ -1,6 +1,5 @@
 /** Workspaces and grants. */
 import { renameCode } from '../tracking/code-rename.ts';
-import { kindNamed } from '../tracking/kinds.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { SnoozeChoicesSchema } from '../desk/snooze.ts';
 import { Hono } from 'hono';
@@ -51,8 +50,6 @@ const Settings = z
     journalTokenWriters: z.enum(['off', 'on']).optional(),
     /** Where drift, review, and publication failures go; secrets by name. */
     notifications: NotificationSettingsSchema.optional(),
-    /** The board the space's Boards line opens (VAN-5034): a kind of the space, by prefix; null unpins it. */
-    board: z.string().trim().min(1).max(32).nullable().optional(),
     /** Who does each step of the space's work (VAN-3135): plan agent|person, check proof|agent|person; only its owner and Platform admins change it. */
     steps: StepLevelsSchema.optional(),
     /** The snooze choices its items offer (VAN-3141), replacing the hub's; a picked day is always offered too. Only its owner and Platform admins change it; null brings back the hub's. */
@@ -96,7 +93,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, leads: (await leadsOf(ctx.db, ws)).map((l) => l.email).filter((e): e is string => !!e), settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens, who does each step of its work). Only the space owner and Platform admins change deleteDiagrams, journal, and steps', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), board: a kind of the space by its slug, or null, snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, who does each step of its work). Only the space owner and Platform admins change deleteDiagrams, journal, and steps', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -112,10 +109,10 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     if (teamWriters !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins decide who writes its journal');
     if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal space's setting; a team journal's writers are journalMemberWriters and journalTokenWriters");
     if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal space lets background runs write its journal');
-    const pinned = typeof input.settings?.board === 'string' ? await kindNamed(ctx.db, p.orgId, input.settings.board, ws.slug) : undefined;
-    if (typeof input.settings?.board === 'string' && pinned?.workspace_id !== ws.id) throw badRequest(`${input.settings.board} is not a board of ${ws.slug}`);
-    const { board, snooze, status, ...rest } = input.settings ?? {};
+    const { snooze, status, ...rest } = input.settings ?? {};
     const settings: Record<string, unknown> = { ...ws.settings, ...rest };
+    // The Boards line went with VAN-5073: the board a space once pinned is dropped the next time it changes.
+    delete settings['board'];
     if (status !== undefined) {
       // Each part the caller leaves out stays as it was; null or empty clears it.
       const was = statusOf(ws.settings);
@@ -126,9 +123,6 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     }
     if (snooze === null) delete settings['snooze'];
     else if (snooze !== undefined) settings['snooze'] = snooze;
-    if (board === null) delete settings['board'];
-    // Kept as the kind's name in the space, whatever name the caller gave it.
-    else if (board !== undefined) settings['board'] = pinned ? pinned.address.slice(pinned.address.indexOf('/') + 1) : board;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
     // Let write, the journal job takes up the turns that waited while its writes would have been refused.
     if (input.settings?.journalBackgroundWriters === 'on' && ws.settings['journalBackgroundWriters'] !== 'on') await turnsSaved(ctx, p.orgId, p.userId);

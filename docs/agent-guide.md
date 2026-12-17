@@ -1353,11 +1353,11 @@ the look switch (Builders, Initiatives, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The same surface is
-three views of a roadmap type's Work tab, Builders, Initiatives, and
-Timeline, beside Focus, List, and Table, narrowed by the tab's filters; there the
-tab switches the look, and a person picks items for the tab's acts on
-many from any of the three. A work type's Work tab has Ranked in place
-of a backlog: its own items in the program's lineup, dragged to rank.
+Work tab's Plan look for a roadmap type, as Builders, Initiatives, and
+Timeline, beside List and Board, narrowed by the tab's query; there Plan
+switches the look, and a person picks items for the tab's acts on many
+from any of the three. On the Work tab a list sorted by rank stands for
+Ranked: a type's own items in the program's lineup, dragged to rank.
 The surface is also a space's or a person's Orchestrate page (VAN-3180). On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
@@ -1423,7 +1423,7 @@ forecast, and a link to its page. Its looks:
   orders type, an order already carries the initiative, or every part is
   at work or on an order already. Timeline's sheet on a top item holds
   the same Order it.
-- `ranked`: a work type's own Work tab, in place of a backlog, not
+- `ranked`: a roadmap view's look for sorting a backlog, not
   Orchestrate: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits
   on, how many it frees, and when it likely starts. Rails at the left join
@@ -4184,8 +4184,8 @@ the item that replaced it.
 - Every type has two more parts: `SW#overdue` and
   `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
-  `labels.due`. The Work tab marks overdue cards and rows and filters by
-  Overdue and Due soon.
+  `labels.due`. The Work tab marks overdue cards and rows, and its bar
+  takes `due: overdue` and `due: soon`.
 - The hub works out these facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (approved,
@@ -4221,18 +4221,42 @@ the item that replaced it.
   it means; the facts no item has share one `none` clause. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
-  tab has a chip for each. Nobody sets them; move, label, or link
+  tab's bar takes each. Nobody sets them; move, label, or link
   the item and the fact follows.
-- The Work tab narrows a type with the item query (see Queries below),
-  typed in its bar, where each clause stands as a chip a person changes
-  or removes (VAN-5044). Its views sit on its left: Moving now, Next,
-  Mine, and Everything, then the reader's own saved views and the ones
-  shared in the space; the bar saves what is typed as either. Each row
-  sits in one group, says how long since it last moved (late past a
-  week), and a list groups by any of its fields. A person who
-  writes the space selects many cards and assigns, delegates, moves,
-  or labels them at once: each card is its own call through the same
-  gate, and a refusal stays with its card.
+- A space's Work tab is one list of all its work (VAN-5073): every type
+  but the agents' watchlist, orders, proposals, insights, goals, and
+  milestones. It has three looks, List, Board, and Plan (a roadmap
+  type's Builders, Initiatives, and Timeline, and a department's
+  Lineup). A type is a clause of the item query (see Queries below),
+  never a place of its own: `kind: shop/work`. The query is typed in
+  its bar, where each clause stands as a chip in a person's words that
+  they change or remove (VAN-5044). Facets beside the bar (Kind, Filed
+  by, State, Working on it, Created) each write one clause and count each
+  choice. Its views run across the top: Incoming (filed in the last
+  seven days), Moving, Next up, Mine, and Everything, then the reader's
+  own saved views and the ones shared in the space; Save view keeps
+  what is typed as either. A link to the tab that names no query opens
+  on Incoming; an empty `query=` asks for everything. The list opens
+  grouped by the day each item was filed, newest first. Each day's head
+  is one sentence of what was filed and by whom, the most first, with
+  each person past the third counted together, and each name a link
+  that narrows the list to what that person filed; on its right it
+  says how many of the day's items an agent holds. Today shows its
+  first ten rows and every other day its first four; the rest fold
+  into one link to the whole day. One sentence beside the views counts
+  what the list holds by state, and the bar counts it. Rows open one
+  line tall (S: the title, then the type, filer, state, and who is
+  working on it, each in a column down the list; a blocked or failed
+  item says so in its state); M puts those facts on a second line and L
+  adds the labels on a third. How long since it moved is one of the
+  fields Display adds, and a list groups by any of its fields. A row leaves out
+  a field the query already fixes: the type under `kind:`, the filer
+  under `asker:`. Old links that name `&kind=` still open, with the
+  type moved into the query. A person who writes the space selects
+  many rows, or a day's rows with the box on its head, and acts on
+  them at once: across types they assign; within
+  one type they also move, delegate, or label. Each is its own call
+  through the same gate, and a refusal stays with its row.
 - `vantage_outline @me` is your person's own work across every
   space: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
@@ -4551,7 +4575,8 @@ base: goal owner: me label: year=2026
 price list kind: SW
 ```
 
-A clause is `field: value`; quote a value with spaces
+A clause is `field: value`; `@me`, `@today`, and `@yesterday` read as
+`me`, `today`, and `yesterday`. Quote a value with spaces
 (`label: "team=north east"`). A word with no field is searched for in the
 title, the labels, and the body. A `-` before a clause keeps the items it
 does not match. A comma names any of several: `state: doing,review`,
@@ -4582,10 +4607,10 @@ them makes alternatives, and parentheses group them:
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, or `waiting` (an open question on it, VAN-3137); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
-| `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
+| `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
-| `workspace` | the spaces that keep the items, by slug |
+| `workspace`, `space` | the spaces that keep the items, by slug |
 
 The answer is shaped by four more: `sort:` (`rank`, the type's order and
 the default for one type; `updated`, newest first and the default across
@@ -8717,7 +8742,7 @@ yet, ready once the steps above it clear.
 
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its
-work as a tree, every type it defines, the items at the top with their parts, the
+work, every type it defines, the items at the top with their parts, the
 levels joined by `part-of`. It is the query `space: <slug> parent:
 none`, so `GET /roadmap?query=space:shop parent:none` reads it, and
 any other query (`saved: <slug>` too) reads as a roadmap the same way.
@@ -8979,10 +9004,10 @@ document.
   the item's links mark the box `(box deleted)`. An `unlink` takes it away
   whether or not the box still exists.
 - People see a type's items on its document as a roadmap (see Roadmap
-  view), and on the space's Work tab,
-  `/w/<workspace>?tab=work&kind=PLAN`, as the same Builders, Initiatives,
-  and Timeline (`&view=schedule`, `initiatives`, `timeline`), or a list;
-  a work type's tab has Ranked (`&view=ranked`).
+  view), and on the space's Work tab with `kind: PLAN` in its query,
+  `/w/<workspace>?tab=work&query=kind:PLAN`, as Plan's Builders,
+  Initiatives, and Timeline (`&view=schedule`, `initiatives`,
+  `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: next`, and its order inside the horizon with `place`.

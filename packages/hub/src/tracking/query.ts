@@ -81,6 +81,9 @@ function tokens(text: string): Token[] {
   return out;
 }
 
+/** A field another tool names that means one of ours. */
+const FIELD_ALIAS: Readonly<Record<string, QueryField>> = { space: 'workspace' };
+
 const hint = 'fields: ' + QUERY_FIELDS.join(', ') + '; answer: ' + ANSWER_FIELDS.join(', ') + '; guide#queries';
 
 interface Answer {
@@ -166,9 +169,11 @@ function alternatives(toks: readonly Token[], at: { i: number }, depth: number, 
       answerWord(t, a);
       continue;
     }
-    if (!(QUERY_FIELDS as readonly string[]).includes(t.field)) throw badRequest(`${t.field} is not a field a query names; ${hint}`);
+    // The words people bring from other tools read as ours: space for workspace, @me and @today for me and today (VAN-5073).
+    const field = FIELD_ALIAS[t.field] ?? t.field;
+    if (!(QUERY_FIELDS as readonly string[]).includes(field)) throw badRequest(`${t.field} is not a field a query names; ${hint}`);
     if (!t.value) throw badRequest(`${t.field}: needs a value`);
-    cur.clauses.push({ field: t.field as QueryField, value: t.value, not: t.not });
+    cur.clauses.push({ field: field as QueryField, value: /^@(me|today|yesterday)$/.test(t.value) ? t.value.slice(1) : t.value, not: t.not });
   }
   if (isEmpty(cur)) {
     if (out.length) throw badRequest('or stands between two sets of clauses');
@@ -236,6 +241,8 @@ export function dateRange(field: string, value: string, today: string): { from?:
   const back = /^-(\d{1,4})d$/.exec(value);
   const shift = (d: string, n: number): string => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   if (back) return { from: shift(today, -Number(back[1])) };
+  if (value === 'today') return { from: today, to: shift(today, 1) };
+  if (value === 'yesterday') return { from: shift(today, -1), to: today };
   const range = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/.exec(value);
   if (range && (range[1] || range[2])) return { ...(range[1] ? { from: range[1] } : {}), ...(range[2] ? { to: shift(range[2], 1) } : {}) };
   const cmp = /^(>=|<=|>|<)(\d{4}-\d{2}-\d{2})$/.exec(value);
@@ -253,7 +260,7 @@ export function dateRange(field: string, value: string, today: string): { from?:
     }
   }
   if (day.test(value)) return { from: value, to: shift(value, 1) };
-  throw badRequest(`${field}: takes a day (2026-11-01), >=, >, <, or <= a day, a range (2026-11-01..2026-11-30), or -7d for the last seven days`);
+  throw badRequest(`${field}: takes today, yesterday, a day (2026-11-01), >=, >, <, or <= a day, a range (2026-11-01..2026-11-30), or -7d for the last seven days`);
 }
 
 /**

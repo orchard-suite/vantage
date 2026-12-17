@@ -1,10 +1,12 @@
 /**
- * The Display popover (VAN-5017): what the view shows, the reader's own
- * until an author sets it for everyone. Each change is saved to the
- * reader's preferences (one name per view, keyed by place) and the page
- * reads again; Reset drops the reader's own; an author sets the default for
- * everyone on the space. A view picked from the tabs is remembered once
- * the page has drawn it.
+ * The list's tools (VAN-5017, VAN-5073): Group, Sort, and the row size in
+ * the open, and the Display popover for the properties a row shows, Reset,
+ * and the default for everyone. A look is picked from the head's tabs, so
+ * the popover has no layout of its own. Each choice is the reader's own
+ * until an author sets it for everyone: it is saved to the reader's
+ * preferences (one name per view, keyed by place) and the page reads
+ * again. A view picked from the tabs is remembered once the page has drawn
+ * it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { VIEW_TEXT, type DisplayOptions, type ViewId } from '../../../../hub/src/web/list/display.ts';
@@ -52,18 +54,11 @@ export function useRememberBoard(place: string | undefined, id: string | undefin
   }, [place, id]);
 }
 
-const Row = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
-  <div className="pr">
-    <span>{label}</span>
-    {children}
-  </div>
-);
-
-export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonly pop: WorkPop }) {
+/** The choices that change the display, and what the last one said. */
+function useDisplay(pop: WorkPop) {
   const { refresh } = useActs();
   const [said, setSaid] = useState<string | null>(null);
   const d = pop.display;
-  const laid = d.view !== 'timeline';
   /** Draws the page again on the reader's display: the address no longer names a view. */
   const again = async (): Promise<void> => {
     const u = new URL(here(), location.origin);
@@ -95,6 +90,99 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
       .then(() => setSaid("Set as everyone's default. A reader's own choice still wins."))
       .catch((e: unknown) => setSaid(e instanceof Error ? e.message : 'That was not set.'));
   };
+  return { change, reset, share, said };
+}
+
+/** Group, Sort, and the row size, in the open beside the facets; then the Display popover. A board's columns are its lifecycle, so it groups nothing but its lanes. */
+export function ListTools({ o, pop }: { readonly o: DisplayOptions; readonly pop: WorkPop }) {
+  const { change, reset, share, said } = useDisplay(pop);
+  const d = pop.display;
+  if (d.view === 'timeline') return null;
+  const board = d.view === 'board';
+  const toggle = (id: string): void => {
+    const on = !d.props.includes(id);
+    const props = [...d.props.filter((x) => x !== id), ...(on ? [id] : [])].sort((a, b) => o.props.findIndex((p) => p.id === a) - o.props.findIndex((p) => p.id === b));
+    change({ props });
+  };
+  const group = o.groups.find((g) => g.id === d.group);
+  const order = o.orders.find((x) => x.id === d.order);
+  const note = d.source === 'mine' ? `Yours alone${pop.sharedApi ? ' until you set it for everyone' : ''}. Everyone's default: ${pop.sharedWords}.` : `Everyone's default: ${pop.sharedWords}. A change here is yours alone.`;
+  return (
+    <span className="lt">
+      {board ? (
+        <MenuButton
+          label="Lanes"
+          ariaLabel="Swimlanes"
+          current={`Lanes: ${d.lanes === 'none' ? 'none' : (o.groups.find((g) => g.id === d.lanes)?.text.toLowerCase() ?? d.lanes)}`}
+          items={[
+            { label: 'None', value: 'none', checked: d.lanes === 'none' },
+            ...o.groups.filter((g) => g.id !== 'none' && g.id !== d.group && g.id !== 'state' && g.id !== 'class').map((g) => ({ label: g.text, value: g.id, checked: g.id === d.lanes })),
+          ]}
+          onPick={(v) => change({ lanes: v })}
+        />
+      ) : (
+        <MenuButton label="Group" ariaLabel="Group by" current={`Group: ${group?.text.toLowerCase() ?? 'none'}`} items={o.groups.map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group }))} onPick={(v) => change({ group: v })} />
+      )}
+      <MenuButton label="Sort" ariaLabel="Sort by" current={`Sort: ${order?.text.toLowerCase() ?? d.order}`} items={o.orders.map((x) => ({ label: x.text, value: x.id, checked: x.id === d.order }))} onPick={(v) => change({ order: v })} />
+      <Segmented
+        label="Row size"
+        className="lt-size"
+        options={[
+          { label: 'S', value: 'compact', pressed: d.density === 'compact' },
+          { label: 'M', value: 'comfortable', pressed: d.density === 'comfortable' },
+          { label: 'L', value: 'roomy', pressed: d.density === 'roomy' },
+        ]}
+        onPick={(v) => change({ density: v })}
+      />
+      <DisplayPop label="Display">
+        <div className="disp">
+          <div className="pr">
+            <span>Shown on each row</span>
+          </div>
+          <div className="props" role="group" aria-label="Properties shown">
+            {o.props.map((p) => (
+              <button key={p.id} type="button" className="chip" aria-pressed={d.props.includes(p.id)} onClick={() => toggle(p.id)}>
+                {p.text}
+              </button>
+            ))}
+          </div>
+          <hr />
+          <div className="pf">
+            <button type="button" className="btn sm" disabled={d.source !== 'mine'} onClick={reset}>
+              Reset to default
+            </button>
+            {pop.sharedApi ? (
+              <button type="button" className="btn sm" onClick={share}>
+                Set default for everyone
+              </button>
+            ) : null}
+            {pop.lifecycle ? (
+              <a className="btn ghost sm" href={pop.lifecycle}>
+                Edit the lifecycle
+              </a>
+            ) : null}
+          </div>
+          <p className="pnote" role="status">
+            {said ?? note}
+          </p>
+        </div>
+      </DisplayPop>
+    </span>
+  );
+}
+
+const Row = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
+  <div className="pr">
+    <span>{label}</span>
+    {children}
+  </div>
+);
+
+/** The whole Display popover, layout and all, for a place whose looks are not tabs: the goals. */
+export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonly pop: WorkPop }) {
+  const { change, reset, share, said } = useDisplay(pop);
+  const d = pop.display;
+  const laid = d.view !== 'timeline';
   const toggle = (id: string): void => {
     const on = !d.props.includes(id);
     const props = [...d.props.filter((x) => x !== id), ...(on ? [id] : [])].sort((a, b) => o.props.findIndex((p) => p.id === a) - o.props.findIndex((p) => p.id === b));
@@ -107,23 +195,9 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
         <Row label="Layout">
           <MenuButton label={VIEW_TEXT[d.view]} ariaLabel="Layout" items={o.views.map((v) => ({ label: VIEW_TEXT[v], value: v, checked: v === d.view }))} onPick={(v) => change(null, v as ViewId)} />
         </Row>
-        {d.view === 'board' ? (
-          <Row label="Columns">
-            <span className="pr-fixed">The lifecycle</span>
-          </Row>
-        ) : laid && d.view !== 'table' && d.view !== 'tree' && d.view !== 'focus' ? (
+        {laid && d.view !== 'table' && d.view !== 'tree' ? (
           <Row label="Grouping">
             <MenuButton label="Grouping" ariaLabel="Grouping" items={o.groups.map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group }))} onPick={(v) => change({ group: v })} />
-          </Row>
-        ) : null}
-        {d.view === 'board' ? (
-          <Row label="Swimlanes">
-            <MenuButton
-              label="Swimlanes"
-              ariaLabel="Swimlanes"
-              items={[{ label: 'None', value: 'none', checked: d.lanes === 'none' }, ...o.groups.filter((g) => g.id !== 'none' && g.id !== d.group && g.id !== 'state' && g.id !== 'class').map((g) => ({ label: `By ${g.text.toLowerCase()}`, value: g.id, checked: g.id === d.lanes }))]}
-              onPick={(v) => change({ lanes: v })}
-            />
           </Row>
         ) : null}
         {laid ? (
@@ -138,6 +212,7 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
               options={[
                 { label: 'Comfortable', value: 'comfortable', pressed: d.density === 'comfortable' },
                 { label: 'Compact', value: 'compact', pressed: d.density === 'compact' },
+                { label: 'Roomy', value: 'roomy', pressed: d.density === 'roomy' },
               ]}
               onPick={(v) => change({ density: v })}
             />

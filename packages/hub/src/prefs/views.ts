@@ -11,5 +11,6 @@ export const isMounted = (v: string): v is MountedView => (MOUNTED as readonly s
 export type ViewId = (typeof VIEWS)[number];
 export const isView = (v: string | undefined): v is ViewId => (VIEWS as readonly string[]).includes(v ?? '');
 
-export const DENSITIES = ['comfortable', 'compact'] as const;
+/** Row sizes: compact is S, one line; comfortable is M, the facts on a second line; roomy is L, the labels on a third. */
+export const DENSITIES = ['comfortable', 'compact', 'roomy'] as const;
 export type Density = (typeof DENSITIES)[number];

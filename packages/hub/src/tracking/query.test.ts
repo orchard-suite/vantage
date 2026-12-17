@@ -111,6 +111,10 @@ describe('the item query', () => {
     expect(await keys('basket')).toEqual(['AUTH-2', 'AUTH-3']);
     expect(await keys('kind: SW created: -7d')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
     expect(await keys('kind: SW created: <2000-01-01')).toEqual([]);
+    // The words an agent brings from other tools (VAN-5073): space for workspace, @me and @today.
+    expect(await keys('kind: SW created: @today owner: @me')).toEqual(['AUTH-1']);
+    expect(await keys('kind: SW created: yesterday')).toEqual([]);
+    expect(parseQuery('space: shop').clauses[0]?.field).toBe('workspace');
   });
 
   test('answers a page with its total and the query that reads the next, and the columns it asks for', async () => {
@@ -270,9 +274,10 @@ describe('queries on the pages', () => {
     const tab = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
     expect(titles(tab)).toContain('Draw the basket');
     expect(titles(tab)).not.toContain('Price the basket');
-    expect(tab.filter.query).toBe('label: area=web');
+    // A kind is a clause of the query like any other (VAN-5073): an old kind link adds its clause.
+    expect(tab.filter.query).toBe('label: area=web kind: author/shop-work');
     const old = await work('/w/author?tab=work&kind=SW&look=list&label=area:web');
-    expect(old.filter.query).toBe('label: area=web');
+    expect(old.filter.query).toBe('label: area=web kind: author/shop-work');
     expect(titles(old)).not.toContain('Price the basket');
     const refused = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('colour: red')}`);
     expect(refused.filter.error).toContain('colour is not a field a query names');
@@ -282,7 +287,7 @@ describe('queries on the pages', () => {
     // Shared with the space, it lists for everyone who opens the space's Work tab.
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web', space: 'author' }) });
     expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => [q.text, q.shared])).toEqual([['Web work', true]]);
-    expect((await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web']]);
+    expect((await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web'], ['kind', 'author/shop-work']]);
     const roadmap = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
     expect([roadmap.look, roadmap.mount.query]).toEqual(['roadmap', { query: 'saved: web-work', title: 'Web work' }]);
     const saved = (await pageModel(t, '/queries/web-work?look=list', me.headers, 'query')).view;

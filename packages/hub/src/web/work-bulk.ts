@@ -12,9 +12,7 @@
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
-import type { DueFilter } from '../tracking/due.ts';
 import { allOf, parseQuery, queryText } from '../tracking/query.ts';
-import type { Fact } from '../tracking/facts.ts';
 import type { Mark } from './list/model.ts';
 
 /** What the tab is narrowed by, beside its state and due chips: the item query. */
@@ -38,14 +36,11 @@ export function filtersOf(q: Readonly<Record<string, string>>): WorkFilters {
 /** What the filter bar keeps when the query changes. */
 export interface FilterKeep {
   readonly view?: string | undefined;
-  readonly state?: string | undefined;
-  readonly due?: DueFilter | undefined;
-  readonly fact?: Fact | undefined;
   readonly look?: string | undefined;
 }
 
 /** A menu of links the bar offers beside the query, the one in force checked. */
-export type FilterMenu = readonly { readonly label: string; readonly href: string; readonly checked: boolean; readonly lead?: Mark }[];
+export type FilterMenu = readonly { readonly label: string; readonly href: string; readonly checked: boolean; readonly lead?: Mark; readonly n?: number }[];
 
 /** One clause of the query in force, as a chip: its field and value, the text it adds back, and the address without it. */
 export interface FilterToken {
@@ -54,6 +49,9 @@ export interface FilterToken {
   readonly not?: true;
   readonly text: string;
   readonly drop: string;
+  /** The field and the value as a person reads them: Filed by, and a name for an address. */
+  readonly label?: string;
+  readonly shown?: string;
 }
 
 /**
@@ -97,9 +95,6 @@ export interface FilterBar {
   readonly error?: string;
 }
 
-/** The label fields the input's hint names first, when the list reads them. */
-const HINTED = ['area', 'size', 'priority', 'horizon'];
-
 /**
  * A filter bar at any list: the query as chips, a plain GET to `action`
  * that keeps what the address names beside the query, and the menus
@@ -111,29 +106,16 @@ export function barAt(action: string, keep: Readonly<Record<string, string | und
   const without = (i: number): string => {
     const p = new URLSearchParams(kept);
     const rest = pieces.filter((_, j) => j !== i).map((x) => x.text).join(' ');
-    if (rest) p.set('query', rest);
+    p.set('query', rest);
     return `${action}?${p.toString()}`;
   };
   return { action, keep: kept, query: query ?? '', tokens: pieces.map((x, i) => ({ ...x, drop: without(i) })), hint, menus, ...(more.clear ? { clear: more.clear } : {}), ...(more.error ? { error: more.error } : {}) };
 }
 
-/**
- * The Work tab's filter bar: the item query, a menu of the kind's states,
- * its owners and holders, a menu of due dates for a kind that reads them,
- * and Clear.
- */
-export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string }, error?: string): FilterBar {
-  const labels = (k?.definition.labels ?? []).map((l) => l.name);
-  const hint = `Add a filter: ${[...HINTED.filter((n) => labels.includes(n)).map((n) => `${n}:`), 'holder:', 'state:'].slice(0, 3).join(', ')}`;
-  const named: [string, FilterMenu | undefined][] = [['Any state', menus.states], ['Any owner', menus.owner], ['Anyone working on it', menus.holder], ['Any due date', menus.due]];
-  return barAt(
-    `/w/${encodeURIComponent(ws.slug)}`,
-    { tab: 'work', kind: k ? k.address.slice(k.address.indexOf('/') + 1) : undefined, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact },
-    f.query,
-    hint,
-    named.filter((m): m is [string, FilterMenu] => Boolean(m[1]?.length)).map(([label, items]) => ({ label, items })),
-    { clear: menus.clear, error },
-  );
+/** The Work tab's query bar (VAN-5073): the query alone; its facets are work-facets.ts. */
+export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, f: WorkFilters, keep: FilterKeep, error?: string): FilterBar {
+  const query = f.query;
+  return barAt(`/w/${encodeURIComponent(ws.slug)}`, { tab: 'work', view: keep.view, look: keep.look }, query, 'Filter, or type a field like state:', [], { ...(query ? { clear: `/w/${encodeURIComponent(ws.slug)}?tab=work${keep.view ? `&view=${keep.view}` : ''}&query=` } : {}), error });
 }
 
 /** The bar of acts on the selected rows, as the page draws it: the states to move to, the labels to set, and which take numbers. */
@@ -143,6 +125,8 @@ export interface BulkBar {
   readonly numeric: readonly string[];
   /** The agent Hand to agents starts, by id and name; absent where no delegation covers the kind, and then the bar offers no hand-over (VAN-5043). */
   readonly hand?: { readonly agent: string; readonly name: string };
+  /** Across kinds, each kind's own bar by its address, for picked rows that are all of one kind. */
+  readonly byKind?: Readonly<Record<string, BulkBar>>;
 }
 
 /** The bar of acts on the selected rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are selected. */
@@ -155,26 +139,36 @@ export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly na
   };
 }
 
+/** The acts on items of several kinds: each kind has its own states and labels, so only Assign is shared. */
+export const SHARED_ACTS: BulkBar = { states: [], labels: [], numeric: [] };
+
 export const WORK_BULK_CSS = `
+.wq-ic{display:inline-flex;padding:0 2px 0 6px;color:var(--muted)}
 .wf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 420px;min-width:0;margin:0}
 .wq{flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:40px;padding:4px 6px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg)}
 .wq:focus-within{border-color:var(--ink2)}
+.wq-n{margin-left:auto;padding:0 8px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap;font-variant-numeric:tabular-nums}
 .wq-chip{display:inline-flex;align-items:stretch;max-width:100%;border-radius:var(--r-s);background:var(--press);color:var(--ink)}
 .wq-t{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 4px 0 8px;border:0;background:none;font:inherit;font-size:var(--fs-s);color:inherit;cursor:text;text-align:left;overflow-wrap:anywhere}
-.wq-t i{font-style:normal;color:var(--muted)}
+.wq-t i{font:var(--fs-s) var(--mono);font-style:normal;color:var(--accent-ink)}
 .wq-x{display:inline-flex;align-items:center;justify-content:center;min-width:28px;border-left:1px solid var(--line);color:var(--muted)}
 .wq-x:hover{color:var(--ink)}
 .wq-in{flex:1 1 180px;min-width:0;display:flex}
 .wq-in .field{width:100%;height:28px;border:0;background:none;box-shadow:none;outline:0}
 .wq-err{margin:0;color:var(--bad-ink);flex-basis:100%}
 .wq-say{color:var(--muted);font-size:var(--fs-s)}
-@media (max-width:640px){.wq-t,.wq-in .field{min-height:44px}.wq-x{min-width:44px}}
-.wb{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:30;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:calc(100% - 32px);padding:8px 12px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
+@media (max-width:640px){.wq-t,.wq-in .field{min-height:44px}.wq-x{min-width:44px}.wq-n,.wq>.btn{display:none}.wq-in{flex:1 1 0;min-width:24px}}
+.wb{position:sticky;align-self:center;bottom:16px;z-index:30;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:calc(100% - 32px);padding:6px 6px 6px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
 .wb[hidden]{display:none}
-.wb-g{display:flex;gap:6px;align-items:center}
-.wb-g .field{height:28px;width:150px}
+.wb-n{margin-right:6px;font-weight:var(--w-strong)}
+.wb .pop-at>.btn{gap:6px}
+.wb .pop{top:auto;bottom:calc(100% + 8px);left:50%;right:auto;transform:translateX(-50%);width:300px}
+.wb-pop{display:flex;flex-direction:column;gap:8px;padding:10px}
+.wb-pop .field{width:100%}
+.wb-to{display:flex;flex-wrap:wrap;gap:6px}
 .wb .select .menu{top:auto;bottom:calc(100% + 4px)}
 .wb-say{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-s);text-align:center}
 .wb-say:empty{display:none}
-@media (max-width:640px){.wb{left:8px;right:8px;transform:none;max-width:none;bottom:calc(72px + env(safe-area-inset-bottom))}.wb-g{flex:1 1 100%}.wb-g .field{flex:1;width:auto}}
+.work-page:has(.wb:not([hidden])) .ls-at{padding-bottom:64px}
+@media (max-width:640px){.wb{position:fixed;left:8px;right:8px;max-width:none;flex-wrap:nowrap;bottom:calc(72px + env(safe-area-inset-bottom))}.wb .pop-at>.btn{width:44px;height:44px;justify-content:center}.wb .pop-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wb .pop{position:fixed;left:8px;right:8px;width:auto;transform:none;bottom:calc(136px + env(safe-area-inset-bottom))}}
 `;

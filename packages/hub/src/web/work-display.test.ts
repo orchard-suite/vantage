@@ -13,11 +13,11 @@ describe('the work display', () => {
     await t.json(`/api/v1/workspaces/${ws}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: grace.principal.userId }) });
     expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop kind', yaml: KIND }) })).status).toBe(201);
     const share = (who: { headers: Record<string, string> }, list: string, body: unknown) => t.json(`/api/v1/workspaces/${ws}/displays/${list}`, { method: 'PUT', headers: who.headers, body: JSON.stringify(body) });
-    expect((await share(grace, 'SHOP', { view: 'table', display: { order: 'updated' } })).status).toBe(403);
-    expect((await share(ada, 'NOPE', { view: 'table', display: {} })).status).toBe(400);
-    expect((await share(ada, 'SHOP', { view: 'table', display: { order: 'updated' } })).status).toBe(200);
+    expect((await share(grace, 'SHOP', { view: 'board', display: { order: 'updated' } })).status).toBe(403);
+    expect((await share(ada, 'NOPE', { view: 'board', display: {} })).status).toBe(400);
+    expect((await share(ada, 'SHOP', { view: 'board', display: { order: 'updated' } })).status).toBe(200);
     const view = async () => (await workPage(t, `/w/${ws}?tab=work&kind=SHOP`, grace.headers)).list?.display;
-    expect(await view()).toMatchObject({ view: 'table', order: 'updated' });
+    expect(await view()).toMatchObject({ view: 'board', order: 'updated' });
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: grace.headers, body: JSON.stringify({ 'display.view': { [`${ws}/shop-kind`]: 'list' } }) });
     expect((await view())?.view).toBe('list');
   });

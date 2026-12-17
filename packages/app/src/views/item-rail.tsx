@@ -23,7 +23,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 const SHOWN = 5;
 
 /** The side rows the rail's own facts already say. */
-const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
+const SAID = new Set(['Owner', 'Assignee', 'Working on it', 'Asked by', 'Filed by', 'Reporter', 'State', 'Size', 'Horizon', 'When']);
 
 /** The day it starts and the day it is due (VAN-3140): one fact, and for a reader who may set them, one form that sends both. */
 function Days({ m }: { readonly m: ItemModel }) {
@@ -205,7 +205,7 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />
-        <Fact label="Asked by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
+        <Fact label="Filed by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
         {m.choices.some((c) => c.name === 'size') ? null : <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>}
         {m.horizon && !m.choices.some((c) => c.name === 'horizon') ? (
           <Fact label="Planned for">

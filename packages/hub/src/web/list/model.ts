@@ -11,7 +11,6 @@ import type { RoadmapLook } from '@vantage/model';
 import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, MountedView, ViewId } from './display.ts';
-import type { Focus } from '../work-focus.ts';
 import type { Parts } from '../../tracking/goal-parts.ts';
 import type { PaceMark, Past } from '../../tracking/goal-pace.ts';
 import type { Look } from '../../tracking/look.ts';
@@ -30,8 +29,8 @@ export type Mark =
 export type Cell =
   /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it; `hue` leads it with a dot of a group's own color, the same for every row of the group. */
   | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late'; readonly title?: string; readonly icon?: 'clock'; readonly hue?: Hue }
-  /** A person's face and name. */
-  | { readonly kind: 'person'; readonly who: string }
+  /** A person's face and name; `href` makes the name a link, to the list narrowed to them; `you` names the reader "You", as the day's sentence does. */
+  | { readonly kind: 'person'; readonly who: string; readonly href?: string; readonly you?: true }
   /** An agent's face and name; live while it beats. */
   | { readonly kind: 'agent'; readonly who: string; readonly live: boolean }
   /** Nobody, with its empty face. */
@@ -126,12 +125,22 @@ export interface Group {
   readonly limit?: { readonly most: number; readonly now: number };
   /** A line under its head: what its column shows. */
   readonly note?: string;
+  /** A short fact at the head's right, in the accent: how many of its rows an agent holds. */
+  readonly aside?: string;
   /** Dropping a row here changes the row: the call the page makes, or the calls, for a cell of a column and a lane. */
   readonly drop?: Drop | readonly Drop[];
   /** A set-aside group: a board folds it to a narrow strip. */
   readonly folded?: boolean;
   /** Where the rest of it is, when the list shows only part of it. */
   readonly more?: { readonly text: string; readonly href: string };
+  /** What the group holds, in one sentence a head reads out, its names links that narrow the list (VAN-5073). */
+  readonly say?: readonly SayPart[];
+}
+
+/** A piece of a group's sentence: words, or words that link. */
+export interface SayPart {
+  readonly text: string;
+  readonly href?: string;
 }
 
 /** What a drop asks the hub for: a move to a state, or a label set to a value (empty clears it). */
@@ -194,10 +203,11 @@ export interface ListSource {
   readonly mount?: Readonly<Partial<Record<MountedView, RoadmapMount>>>;
   /** What the list says when nothing matches. */
   readonly empty: Prose;
-  /** Where the rest is when the list shows a page. */
+  /** What the list says of the rest when it shows a page, and where the rest is when a link reads it. */
   readonly more?: string;
-  /** The Focus view's sections and shelf; its rows are the ones above. */
-  readonly focus?: Focus;
+  readonly moreHref?: string;
+  /** Properties the query already fixes, which every row would repeat: the rows leave them out. */
+  readonly fixed?: readonly string[];
   /**
    * The tree lays its top rows out in this grouping's groups, each after the
    * first under its name; absent, it is one tree. `line` keeps every row to
@@ -209,8 +219,8 @@ export interface ListSource {
   readonly tree?: { readonly group: string; readonly line?: boolean; readonly head?: string };
 }
 
-/** The cells a list row draws, each in the grid column of its own name (look.ts). */
-export const ROW_CELLS = ['pick', 'mark', 'key', 'title', 'props'] as const;
+/** The cells a list row draws, each in the grid column of its own name (look.ts); each property shown then takes a column of its own after the title. */
+export const ROW_CELLS = ['pick', 'mark', 'key', 'title'] as const;
 
 /** The rows of each group of a grouping, in the grouping's order; a grouping of none is one group of all. */
 export function grouped(rows: readonly ListRow[], g: Grouping | undefined): { group: Group; rows: ListRow[] }[] {

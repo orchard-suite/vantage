@@ -99,12 +99,12 @@ export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undef
   };
 }
 
-/** The bar above a board, as the page draws it: the view picker, Mine, what the open view is, and an author's save and remove. */
+/** The bar above a board, as the page draws it: the view picker, who made the open view, and an author's save and remove. The reader's own slice is the Work tab's Mine view (VAN-3101). */
 export interface BoardBar {
   readonly label: string;
   readonly views: readonly { readonly label: string; readonly href: string }[];
-  readonly mine: { readonly href: string; readonly on: boolean };
-  readonly said: string;
+  /** Who made the open view; absent on the whole board. */
+  readonly said?: string;
   /** Where an author saves the board as it stands as a view, and what it saves. */
   readonly save?: { readonly api: string; readonly now: { readonly query?: string; readonly lanes?: string; readonly props: readonly string[]; readonly order: string; readonly done?: string } };
   readonly remove?: { readonly url: string; readonly name: string };
@@ -112,15 +112,14 @@ export interface BoardBar {
   readonly remember?: string;
 }
 
-/** The bar above a board: the view picker, Mine, and an author's save and remove. */
+/** The bar above a board: the view picker, who made the open view, and an author's save and remove. */
 export function boardBar(bv: BoardViews, href: (keep: { bv?: string; mine?: string }) => string, now: { readonly query?: string | undefined; readonly lanes: string; readonly props: readonly string[]; readonly order: string }): BoardBar {
   const a = bv.active;
   const views = [{ label: 'Whole board', href: href({ bv: 'all', ...(bv.mine ? { mine: '1' } : {}) }) }, ...bv.views.map((v) => ({ label: v.name, href: href({ bv: v.id, ...(bv.mine ? { mine: '1' } : {}) }) }))];
   return {
     label: `View: ${a ? a.name : 'Whole board'}`,
     views,
-    mine: { href: href({ ...(a ? { bv: a.id } : { bv: 'all' }), ...(bv.mine ? {} : { mine: '1' }) }), on: bv.mine },
-    said: a ? `Shared by everyone here. Made by ${a.byName}${a.opened ? `, last opened ${a.opened}` : ''}.` : 'All items. Saved views are shared.',
+    ...(a ? { said: `Made by ${a.byName}${a.opened ? `, last opened ${a.opened}` : ''}.` } : {}),
     ...(bv.api ? { save: { api: bv.api, now: { ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order, ...(a?.done ? { done: a.done } : {}) } } } : {}),
     ...(bv.api && a && a.by !== SHIPPED_BY ? { remove: { url: `${bv.api}/views/${a.id}`, name: a.name } } : {}),
     ...(bv.remember ? { remember: bv.remember } : {}),

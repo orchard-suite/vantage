@@ -994,13 +994,10 @@ export interface IndexTarget {
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
-  and search, the palette, and links still find them. The open space shows its Overview; its Boards, one per kind,
-  named without the space's own name,
-  and folded unless the page is one of them; a space whose author pinned
-  a board (`settings.board`, VAN-5034) makes Boards a link to that board,
-  with the boards under it while one is open; a starred document names
+  and search, the palette, and links still find them. The open space shows its Overview; one Work line, its
+  whole work list, with no count, since the list's own head says what it holds (VAN-5073); a starred document names
   its space only when the names differ; its Goals (one line
-  for every kind built on goal, which leaves the Boards, to
+  for every kind built on goal, which leaves the Work line, to
   `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
@@ -3441,8 +3438,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   top outcomes first and every level once a lane opens. Finished work
   stays 90 days behind today. A person's is their own: Orchestrate on the
   rail (`/orchestrate`). A space's is its Orchestrate line in the
-  Spaces panel (`/w/<space>/orchestrate`), above its Boards, which its roadmap
-  kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
+  Spaces panel (`/w/<space>/orchestrate`), above its Work line, whose
+  count its roadmap kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
   milestones, agents at work, what waits on the reader, done history
   with each item's grade, and gaps are layers a reader toggles. Gaps
@@ -3865,7 +3862,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waits-on link to an item not done or parked, or a ticket not closed)
   are read from the item and its kind, never stored. The lists and the
   roadmap answer `fact=`, a kind's outline counts each and lists it as a
-  part, and the Work tab has a chip for each (VAN-3071). Orphan (under
+  part, and the Work tab's bar takes each as `is:` (VAN-3071). Orphan (under
   way, unheld, every commit released, and nothing names whose turn it
   is) reads two counts the row keeps, worked out from the body and the
   ticks on every write: open lines, and open lines a commit or a check
@@ -4299,8 +4296,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
   in the hub's time zone, and neither once the item is done or parked.
   The lists answer `due=soon` and `due=overdue`; the card shows the date
-  and whether it is overdue; the Work tab marks overdue items and filters
-  by them; a kind's outline counts them. One function names the items
+  and whether it is overdue; the Work tab marks overdue items and its
+  bar takes `due:`; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
   notices. A module's other labels stay unread (VAN-3025, VAN-3005).
 - **Snooze.** A person takes an open item off their own Desk and lists
@@ -4446,7 +4443,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   parts to run in order with Start here on each after the first, what
   it crosses, and Order it or the order that carries it. `GET
   /schedule?item=<key>` reads it, with that item as an initiative of
-  its own. Ranked, on a work kind's Work tab, is each program's open work as
+  its own. Ranked, a roadmap view's look, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers
@@ -4464,8 +4461,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Opening an outcome draws its path: its parts as stops in the order they
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
-  roadmap kind's Work tab draws the same surface as three of its views,
-  Builders, Initiatives, and Timeline, beside Focus, List, and Table, so a
+  roadmap kind's Work tab draws the same surface as Plan's three looks,
+  Builders, Initiatives, and Timeline, beside List and Board, so a
   kind reads the same everywhere and no second page shows the same items
   (VAN-3168). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
@@ -5516,30 +5513,37 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (the records under `waiting.records`, the other systems' approvals
   under `elsewhere`); the
   lists also filter by `watcher`, `working` (live runs of a person's
-  agents), and `open`. The Work tab narrows a kind with the item query,
-  its state and due menus, and the fact chips in its head, and a person
+  agents), and `open`. The Work tab narrows its list with the item query
+  and the facets beside its bar, and a person
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
-- **One list engine** (VAN-5017). Every view of the Work tab is one
-  engine drawing the same rows: Focus, List, Board, Table, and Tree on
-  the server, and Builders, Initiatives, Ranked, and Timeline from the roadmap
-  surface. A roadmap kind shows Builders, Initiatives, and Timeline beside
-  Focus, List, and Table, and no board (VAN-3125, VAN-3168). A work kind
-  keeps its Board, and its backlog is the same Ranked view, its own
-  items in the program's one order, dragged to rank. Picking several
-  items for a bulk act works in every view, the roadmap's three included. Every Work tab, a kind's and all of a space's work,
-  opens on Focus: what waits on the reader (their Desk's rows in that
-  space, each with what it asks), what moves now, and what is up and not
-  started, a few rows each with its count and a link to all of it, then a
-  shelf of counts for the rest (each later horizon, no horizon, done, set
-  aside), each a link to its list. A board's columns are its
+- **One list engine** (VAN-5017, VAN-5073). A space's Work tab is one
+  list of all its work, every kind but the agents' watchlist, orders,
+  proposals, insights, goals, and milestones (VAN-3201). A kind is a
+  clause of its query, never a place: no panel line, list, or board is
+  named for one. It has three looks drawn by one engine from the same
+  rows: List and Board on the server, and Plan, the roadmap surface's
+  Builders, Initiatives, and Timeline, for a roadmap kind (VAN-3125,
+  VAN-3168), with a department's Lineup. A list sorted by rank stands
+  for Ranked. Picking several items for a bulk act works in every look.
+  Views run across the top (Incoming, Moving, Next up, Mine,
+  Everything, then saved ones), each with its count; facets beside the
+  bar (Kind, Filed by, State, Working on it, Created) each write one clause.
+  The tab opens on Incoming. The list groups by the day each item was
+  filed, each day's head a sentence of what was filed and by whom (past
+  three filers, the rest counted together), each name a link to what
+  that person filed, and how many an agent holds; today shows ten rows
+  and other days four before the rest fold into a link. A row's
+  properties share columns down the whole list at size S, where it
+  opens; at M they fold under its title, L adds its labels, and a field
+  the query fixes is left out. A board's columns are its
   lifecycle for everyone (VAN-3101), its done columns only this
   week's (VAN-3060). A board
   carries shared named views that everyone picks from: each sets a query,
   swimlanes, card fields, order, and density, and may fold states into
   named columns that hold every state once; a person keeps only the view
-  they opened last (`board.view`) and their density, and Mine shows them
-  their own items. A writer adds an item in place with a column's or a
+  they opened last (`board.view`) and their density, and the Work tab's
+  Mine view shows them their own items. A writer adds an item in place with a column's or a
   cell's plus. A state's `limit` (or a view column's) caps work in flight:
   past it every board marks it, a person's move still lands, and the agent
   queue gives out no item whose work would start in a full state.
