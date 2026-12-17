@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
-import { changedInputs, changedInTree, heldItem, heldTitle, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
+import { changedInputs, changedInTree, heldItem, HELD_TITLE, proposalOf, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
@@ -148,7 +149,7 @@ describe('an eval run of main', () => {
     expect(await runAfter(work, before, m.deps)).toBeUndefined();
   });
 
-  test('a case that stays low holds the branch and files one work item, until the inputs change again', async () => {
+  test('a case that stays low holds the branch and proposes one work item, until the inputs change again', async () => {
     const m = machine((name) => (name === 'decide-asks-who' ? 0.3 : 1));
     const before = git('rev-parse', 'HEAD');
     const held = evaluated();
@@ -163,7 +164,7 @@ describe('an eval run of main', () => {
     expect(promote(repo, before)).toBeUndefined();
     expect(evaluated()).toBe(held);
     expect(m.filed.length).toBe(1);
-    expect(m.filed[0]).toContain('title: "Agents keep the last good Vantage plugin until 1 agent test passes again"');
+    expect(m.filed[0]).toContain(`title: "${HELD_TITLE}"`);
     expect(m.filed[0]).toContain('- `decide-asks-who` scored 0.30 over 3 runs. Its bar is 0.70.');
     expect(m.filed[0]).toContain('- `skills/decide/SKILL.md`');
     // No dash a person would read as a pause: the item is text for people.
@@ -202,11 +203,17 @@ describe('an eval run of main', () => {
   test('the item of a held version has a title the hub takes, and names its cases in its body', () => {
     const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
     const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
-    expect(text).toContain('title: "Agents keep the last good Vantage plugin until 5 agent tests pass again"');
-    expect(heldTitle(1)).toBe('Agents keep the last good Vantage plugin until 1 agent test passes again');
+    expect(text).toContain(`title: "${HELD_TITLE}"`);
     expect(text).toContain('found 5 cases below their own recent scores');
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
+  });
+
+  test('the proposal of a held item is one the hub reads, and creates the item whole', () => {
+    const failed = [{ name: 'a', score: 0.3, runs: 3, bar: 0.7, ok: false }];
+    const item = heldItem('1234567890abcdef', undefined, ['skills/decide/SKILL.md'], failed, '~/reports');
+    const block = parseProposal(proposalOf('shop/work/shop-roadmap', item));
+    expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { size: 'S', short: 'Evals fell at 12345678', horizon: 'next' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
   });
 });
 
