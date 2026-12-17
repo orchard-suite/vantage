@@ -64,7 +64,7 @@ import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
 import { ApiView } from './api.tsx';
-import { AgentsView, FloorView } from './floor.tsx';
+import { AgentsView } from './floor.tsx';
 import { AgentView } from './agent.tsx';
 import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
@@ -141,7 +141,6 @@ const VIEWS: Views = {
   'new-kind': NewKindView,
   import: ImportView,
   api: ApiView,
-  floor: FloorView,
   agents: AgentsView,
   agent: AgentView,
   delegation: DelegationView,

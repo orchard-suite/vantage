@@ -65,7 +65,6 @@ import type { ConflictPage } from './conflict-page.ts';
 import type { FlowView, NewKindView } from './flow-page.ts';
 import type { ImportView } from './import-page.ts';
 import type { ApiView } from './api-page.ts';
-import type { FloorView } from './floor-page.ts';
 import type { AgentsView, AgentView } from './agents-page.ts';
 import type { DelegationView } from './delegation-editor.ts';
 import type { RunView } from './run-page.ts';
@@ -136,7 +135,6 @@ export type View =
   | ({ readonly kind: 'new-kind' } & NewKindView)
   | ({ readonly kind: 'import' } & ImportView)
   | ({ readonly kind: 'api' } & ApiView)
-  | ({ readonly kind: 'floor' } & FloorView)
   | ({ readonly kind: 'agents' } & AgentsView)
   | ({ readonly kind: 'agent' } & AgentView)
   | ({ readonly kind: 'delegation' } & DelegationView)

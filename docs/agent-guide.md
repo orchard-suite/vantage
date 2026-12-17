@@ -1891,9 +1891,13 @@ its timeline.
 
 #### Agents {#word-agents}
 
-The page with every agent run: what each one did today and what stopped.
+Every agent run: what each one did today and what stopped. It has no
+place of its own (VANW-1516). The day is Today at the top of Builders on
+Orchestrate, a stopped run is also an ask in its person's Inbox, and the
+list of agents is under Settings.
 
-- **In files:** `/floor`
+- **In files:** `/orchestrate?roadmap=schedule`, `/orchestrate/today`,
+  `/settings/agents`; the old `/floor` and `/agents` lead there
 
 #### Library {#word-library}
 
@@ -5619,11 +5623,12 @@ runs.
   there.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
-  and a person sees them on Agents (`/floor`): today as one timeline, a
+  and a person sees them in Today at the top of Builders on Orchestrate
+  (`/orchestrate?roadmap=schedule`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
-  waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, and the jobs no person started apart. A session has a lane only once it claimed an item (VAN-3169): one that claimed nothing is a conversation, kept as a run and shown on Agents to nobody. The page has Steer, Stop, Resume, and Restart on the
-  lane; any day that is over at `/floor?day=2026-11-29`; runs that stopped on an earlier day in a side panel; each run's
-  page at `/runs/<run>` and each agent's at `/agents/<agent>`.
+  waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, and the jobs no person started apart. A session has a lane only once it claimed an item (VAN-3169): one that claimed nothing is a conversation, kept as a run and shown in Today to nobody. The page has Steer, Stop, Resume, and Restart on the
+  lane; any day that is over at `/orchestrate?roadmap=schedule&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
+  page at `/runs/<run>`, every agent at `/settings/agents`, and each agent's at `/agents/<agent>`.
 
 ### The hub keeps the books
 
@@ -10018,7 +10023,8 @@ and let the rest go, and take the delegation back
 **Stop a conversation you did not open** the same way: write to it with
 the client's own tool to finish the piece it is on, put its state on the
 hub, and stop; then take the item's delegation back. Never end its
-process. A run the hub shows stops at once from the Floor (`/floor`);
+process. A run the hub shows stops at once from Builders on Orchestrate
+(`/orchestrate?roadmap=schedule`);
 give the person that link when it must stop now.
 
 **When an item ships**, trust the hub over any report: the item's state,

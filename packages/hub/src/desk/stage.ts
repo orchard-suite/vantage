@@ -48,7 +48,8 @@ export interface Act {
   /** The key that runs it on a desktop: a approves, d declines or sends back. */
   readonly key?: 'a' | 'd' | 'n';
   readonly icon: 'check' | 'left' | 'close' | 'chat' | 'enter';
-  readonly method: 'POST';
+  /** A move, an answer, or a release posts; a hand-back to an agent puts the item's field. */
+  readonly method: 'POST' | 'PUT';
   readonly api: string;
   readonly body: Readonly<Record<string, unknown>>;
   /** The body field the note box fills, as a dotted path; with `needsNote` the act waits for words. */
@@ -390,6 +391,8 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   if (start) acts.push(moveAct(move, start, { label: start.label[0]!.toUpperCase() + start.label.slice(1), key: 'a', icon: 'check', primary: true }));
   else if (row.form === 'unproven' && back) acts.push({ label: 'Not done, reopen it', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
+  // A stopped run's item starts again with the agent that stopped, where it stopped, as Builders' Restart does; only its owner hands an item to an agent.
+  if (row.form === 'stopped' && f.item.resume && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId) acts.push({ label: 'Start it again', icon: 'enter', method: 'PUT', api: '/api/v1/items', body: { item: row.key, delegate: f.item.resume.agentId }, result: 'its agent starts on it again next time' });
   if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Give it back', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
   return { form: 'check', row, item, run: await x.run(f), proof, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };

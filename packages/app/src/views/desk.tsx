@@ -11,7 +11,7 @@
  * opens. j and k step through the rows.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
@@ -130,7 +130,7 @@ function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; read
   );
 }
 
-/** Upkeep in batches: how many of each kind, the keys, and one act that clears them all in one call; a page with its own heading leaves out this one. */
+/** Upkeep in batches: how many of each kind, the keys, each opening its own card with its acts, and one act that clears them all in one call; a page with its own heading leaves out this one. */
 export function Upkeep({ batches, here, head = true }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here; readonly head?: boolean }) {
   const { refresh, say } = useActs();
   const [busy, setBusy] = useState<string | null>(null);
@@ -162,7 +162,17 @@ export function Upkeep({ batches, here, head = true }: { readonly batches: reado
               <b>{b.n}</b>
               {b.title}
             </span>
-            <span className="ib-bl">{b.line}</span>
+            <span className="ib-bl">
+              {b.cards.slice(0, 3).map((c, i) => (
+                <Fragment key={c.key}>
+                  {i ? ', ' : ''}
+                  <a href={hrefOf(here, c.open)} title={`Open ${c.key} on its own, with its acts`}>
+                    {c.key}
+                  </a>
+                </Fragment>
+              ))}
+              {b.cards.length > 3 ? `, and ${b.cards.length - 3} more` : ''}
+            </span>
             <button type="button" className="btn sm" disabled={busy !== null} title={`${b.act}: ${b.result}`} onClick={() => clear(b)}>
               {b.act}
             </button>

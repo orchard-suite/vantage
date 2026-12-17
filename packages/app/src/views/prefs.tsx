@@ -34,7 +34,6 @@ const SHOW_HIDE = [
   ['hide', 'Hide'],
 ] as const;
 const APPLIES = [['applies', 'Once it applies'], ['show', 'Show'], ['hide', 'Hide']] as const;
-const AGENTS = [['applies', 'Once it applies'], ['show', 'Show'], ['badged', 'When badged'], ['hide', 'Hide']] as const;
 
 function ThemeCard({ t, on, pick }: { readonly t: ReaderTheme; readonly on: boolean; readonly pick: (t: ReaderTheme) => void }) {
   const sk = (look: 'light' | 'dark', half = false): ReactNode => (
@@ -155,9 +154,6 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
       </Row>
       <Row label={<><Icon name="road" size={14} />Orchestrate in the rail</>} small="Once it applies shows it when you lead a program or an agent works for you." mark={<Mark m={m} s={s} name="rail.orchestrate" />}>
         <Pick s={s} name="rail.orchestrate" label="Orchestrate in the rail" options={APPLIES} current={p['rail.orchestrate']} />
-      </Row>
-      <Row label={<><Icon name="floor" size={14} />Agents in the rail</>} small="Once it applies shows it when an agent works for you; when badged, only while one is at work." mark={<Mark m={m} s={s} name="rail.agents" />}>
-        <Pick s={s} name="rail.agents" label="Agents in the rail" options={AGENTS} current={p['rail.agents']} />
       </Row>
       <Row label={<><Icon name="book" size={14} />Library in the rail</>} mark={<Mark m={m} s={s} name="rail.library" />}>
         <Pick s={s} name="rail.library" label="Library in the rail" options={SHOW_HIDE} current={p['rail.library']} />

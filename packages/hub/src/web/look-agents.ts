@@ -2,6 +2,10 @@
 export const AGENTS_CSS = `
 .fl-page{display:flex;flex-direction:column;gap:20px;min-width:0}
 .fl-floor{gap:0}
+.bt-today{flex:none;height:44vh;min-height:220px;border-bottom:1px solid var(--line)}
+.bt-today .fl-bar{padding:6px 16px}
+.bt-today .fl-line{font-size:var(--fs-m);font-weight:590}
+.bt-h{margin-right:10px;font-weight:650}
 .fl-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
 .fl-line{flex:0 1 auto;min-width:0;margin:0;font:590 var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight);color:var(--ink);white-space:nowrap}
 .fl-n{font-weight:inherit}

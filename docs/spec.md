@@ -977,7 +977,7 @@ export interface IndexTarget {
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044, VAN-5075):
   a narrow rail in three parts above the person's face. The top keeps
   Today, Inbox, and My work pinned, and Goals (`/goals`, VAN-5054),
-  Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`), and Library
+  Orchestrate (`/orchestrate`, VAN-3180), and Library
   scroll under them, fading where more waits. The middle pins two large
   buttons: Spaces, which shows and hides the Spaces panel (lit while it
   shows; `[` does the same), and Sprout, which opens and shuts the dock
@@ -987,14 +987,15 @@ export interface IndexTarget {
   Opening one again moves it to the top; it is never kept twice. The hub
   keeps the last 30 per person (`recent_visits`), reads them through the
   spaces the person may open now, and keeps no visit made while viewing
-  as someone else. A rail label's popup opens after 300 ms. My work, Goals, Orchestrate, and Agents
+  as someone else. A rail label's popup opens after 300 ms. My work, Goals, and Orchestrate
   show once they apply to the person (VAN-5066 point 2): My work once
   they own or hold an item, Goals once a goal they may see is set this
-  year, Orchestrate once they lead a program or an agent works for them,
-  Agents once an agent works for them; each person, or an admin for
-  everyone, may show one always or hide it (`rail.mine`, `rail.goals`,
-  `rail.orchestrate`, `rail.agents`), and the place the person is on
-  always shows. Nothing floats over the content; beside it the Spaces panel, a flat list: the
+  year, Orchestrate once they lead a program or an agent works for them;
+  each person, or an admin for everyone, may show one always or hide it
+  (`rail.mine`, `rail.goals`, `rail.orchestrate`), and the place the
+  person is on always shows. There is no Agents place (VANW-1516): the
+  agents' day is Builders' Today on Orchestrate, and the list of agents is
+  under Settings. Nothing floats over the content; beside it the Spaces panel, a flat list: the
   person's own space (with no star: it always sits first), Starred, then,
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
@@ -1022,12 +1023,12 @@ export interface IndexTarget {
   search field is its icon. On a phone a bottom bar, the same on every
   page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More,
   each of the three that shows by the same rule; More opens those that do
-  not show, Agents, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
+  not show, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
   sheet) and New, and is lit on each of them, so every place stays a
   press away.
 - An empty spot says what would be there, how it fills, and one act
   (VAN-5066 point 1): every widget kind, and the Inbox, My work, Goals,
-  Orchestrate, Agents, and Library, carries its words in the hub
+  Orchestrate, and Library, carries its words in the hub
   (`widgets/empty.ts`), a full record over its keys so a new one cannot
   build without them. The act hands Sprout's open conversation a question
   for the person to send, or links a page. An empty widget never draws a
@@ -1184,7 +1185,9 @@ export interface IndexTarget {
   Upkeep (what the hub found to
   tidy: shipped and unclosed, runs that stopped, old
   links, what Vantage noticed, done but unproven, and due soon) shows as
-  one batch per kind, each a sentence that counts it and one act that
+  one batch per kind, each a sentence that counts it, its keys, each of
+  which opens its own card with its own acts (a run that stopped offers
+  Start it again there, VANW-1516), and one act that
   clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
   start, close, give back, update the links, dismiss, or snooze), and
   never counts toward the asks or the page title, nor toward the badge
@@ -1605,9 +1608,9 @@ export interface IndexTarget {
     sizes its kind offers; and the
     lens My work opens in. Each pick saves at once to the account. Then
     the look (on the account), and
-    in the preference store density, My work, Goals, Orchestrate, Agents,
-    and Library in the rail (the first four also "once it applies", the
-    default, and Agents "when badged") and Starred in
+    in the preference store density, My work, Goals, Orchestrate, and
+    Library in the rail (the first three also "once it applies", the
+    default) and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
     read in rows, and key hints; and the person's deputy. A person's own
@@ -1634,7 +1637,7 @@ export interface IndexTarget {
     refused). The standing instructions ride on no page's frame.
   - The rail's badges: Inbox counts the asks that wait on the reader as the
     Inbox counts them, with upkeep only for a person whose badge counts it
-    (`badge.counts`), and Agents the reader's agents at work now, both read
+    (`badge.counts`), and Orchestrate the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
     other systems hold, as last read, beside it; a page that read the
     queue (Today, the Inbox) hands in the count it read, so nothing is read twice.
@@ -4644,8 +4647,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader's own runs; without it, everyone's runs, holding only items
   the reader may open, so a run that worked nothing they may open is not
   listed.
-- **The Floor and agents as members (VAN-5017).** `/floor` is Agents
-  (VAN-5044, VANW-1357), one screen: one line of how many runs work now,
+- **The Floor and agents as members (VAN-5017).** The agents' day is
+  Today at the top of Builders on Orchestrate (`/orchestrate?roadmap=schedule`,
+  VANW-1516; the page reads it at `/orchestrate/today` only while Builders
+  shows), and the old Agents addresses (`/floor`, VAN-5044, VANW-1357) lead
+  there with the same narrowing: one line of how many runs work now,
   wait on the reader, wait on someone else, and stopped, and how many ran
   today, each count in its state's color; then the day, midnight to
   midnight in the estate's time zone, the working hours (8 AM to 5 PM)
@@ -4697,6 +4703,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   day, each with its last act and Restart. It narrows by the person the agents act for, a
   program's scope, or a space. The old Runs addresses (`/runs/~`,
   `/runs/estate`, `/runs/<scope>`, a workspace's Runs tab) lead there. A
+  run that stopped before it finished is also an ask in its person's
+  Inbox, with its acts there: Start it again hands its item back to the
+  run's own agent. A
   person steers a run (a note on the item it claims), stops it (every
   claim it holds ends as `stopped`), or resumes one a person stopped while
   it still beats (its fence lifts and it may claim those items again),
@@ -4704,7 +4713,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   on its next beat, once. An agent steers one too, with a note on the
   item addressed to the run (`to: run`, the run whose claim holds it, or a
   run by its id): the run hears a note addressed to it whoever wrote it,
-  and never its own. `/agents` lists every agent the reader may see
+  and never its own. Agents under Settings (`/settings/agents`; the old
+  `/agents` leads there) lists every agent the reader may see
   (theirs, those whose runs they can read, every one for an admin) with
   what it holds, how it stands, and this month's spend; `/agents/<agent>`
   shows its runs, its spend by day, and its standing delegations. A
@@ -4849,7 +4859,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   call, its person's while a tool asks them something (a question, a
   plan to approve, a secret) and once a turn ends with nothing left for
   the agent; a live run whose turn is its person's, with no act since,
-  reads on the Agents page as waiting on them, not working. The hooks
+  reads in Builders' Today as waiting on them, not working. The hooks
   report each commit git prints for a session's shell call that commits
   (`POST /session/commits`, VANW-1426). A commit the git connector reads
   that a live run reported making claims each item it names that nobody
@@ -5065,8 +5075,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   in that time, shared evenly, so an agent's folded run in an item's
   activity says how it ended, how long it took, its steps, what it spent,
   and its peak (VAN-5017); an agent's line that stands alone says what its
-  run spent by then. The Agents page counts the same reports in a run's
-  spend and an agent's month.
+  run spent by then. A run's page and the agents list count the same
+  reports in a run's spend and an agent's month.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries
   of the catalog's `agent_template` blueprint, which the runtime writes,
   and each is a named agent here. With `CATALOG_ASK`, any item may run

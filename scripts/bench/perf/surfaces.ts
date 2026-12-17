@@ -94,7 +94,7 @@ export const SURFACES: readonly Surface[] = [
   { id: 'schedule', name: "A space's schedule", who: 'person', routes: ['GET /api/v1/schedule'], steps: (s) => [[get(`/api/v1/schedule?space=${s.workspace}`)]] },
   { id: 'goals', name: 'Goals', who: 'person', routes: ['GET /goals'], steps: () => [[page('/goals')]] },
   { id: 'space-goals', name: "A space's goals", who: 'person', routes: ['GET /w/:workspace/goals'], steps: (s) => [[page(`/w/${s.workspace}/goals`)]] },
-  { id: 'floor', name: 'The floor: agents at work', who: 'person', routes: ['GET /floor'], steps: () => [[page('/floor')]] },
+  { id: 'floor', name: "Builders' Today: agents at work", who: 'person', routes: ['GET /orchestrate/today'], steps: () => [[get('/orchestrate/today')]] },
   { id: 'program', name: 'A program', who: 'person', routes: ['GET /program/:scope'], steps: (s) => [[page(`/program/${enc(s.program)}`)]] },
   { id: 'library', name: 'Library', who: 'person', routes: ['GET /library'], steps: () => [[page('/library')]] },
   { id: 'search', name: 'Search', who: 'person', routes: ['GET /search', 'GET /api/v1/search'], steps: (s) => [[page(`/search?q=${enc(s.word)}`)]] },

@@ -37,7 +37,7 @@ function Agents({ m }: { readonly m: Tokens }) {
         <h2 id="h-agents">Your agents</h2>
         <span className="n">{m.agents.length}</span>
         <span className="sp" />
-        <a className="btn sm" href="/agents">
+        <a className="btn sm" href="/settings/agents">
           Open Agents
           <Icon name="right" size={13} />
         </a>

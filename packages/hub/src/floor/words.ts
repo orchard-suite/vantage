@@ -48,3 +48,6 @@ export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: num
   for (const r of runs) if (r.spend) by.set(r.spend.currency, (by.get(r.spend.currency) ?? 0) + r.spend.amount);
   return [...by].map(([currency, amount]) => ({ currency, amount }));
 }
+
+/** Where the day's runs live: Orchestrate's Builders, a person's own or a space's (VAN-5059 point 4). */
+export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?roadmap=schedule`;

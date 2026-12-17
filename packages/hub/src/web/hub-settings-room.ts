@@ -88,7 +88,6 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['rail.mine', 'My work in the rail', applies],
   ['rail.goals', 'Goals in the rail', applies],
   ['rail.orchestrate', 'Orchestrate in the rail', applies],
-  ['rail.agents', 'Agents in the rail', [...applies, badged[1]!]],
   ['rail.library', 'Library in the rail', shown],
   ['panel.starred', 'Starred in the Spaces panel', shown],
   ['spaces.open', 'The Spaces panel', [{ value: true, label: 'Open' }, { value: false, label: 'Folded away' }]],

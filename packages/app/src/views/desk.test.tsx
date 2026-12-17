@@ -75,17 +75,19 @@ const updates = (o: Partial<ViewOf<'desk'>> = {}): ViewOf<'desk'> => desk({ tab:
 
 describe('the Inbox', () => {
 
-  test('keeps upkeep apart in batches, each cleared by one act in one call', async () => {
+  test('keeps upkeep apart in batches, each key opening its own card, each batch cleared by one act in one call', async () => {
     const { sent } = wire({ form: 'orphan', done: 7, refused: [] });
     const said: string[] = [];
     let refreshed = 0;
-    const upkeep = [{ form: 'orphan' as const, n: 7, title: 'shipped, and nobody closed them', line: 'SW-1, SW-2, SW-3, and 4 more', act: 'Close all 7', result: 'each is reported done', keys: [] }];
+    const keys = ['SW-1', 'SW-2', 'SW-3', 'SW-4', 'SW-5', 'SW-6', 'SW-7'];
+    const upkeep = [{ form: 'orphan' as const, n: 7, title: 'shipped, and nobody closed them', line: 'SW-1, SW-2, SW-3, and 4 more', act: 'Close all 7', result: 'each is reported done', keys, cards: keys.map((key) => ({ key, open: `check:${key}` })) }];
     const { container, getByText } = drawIn(
       <ActsContext.Provider value={acts({ say: (t) => void said.push(t), refresh: async () => void refreshed++ })}>
         <DeskView view={desk({ upkeep })} />
       </ActsContext.Provider>,
     );
     expect(container.querySelector('.ib-batch')?.textContent).toBe('7shipped, and nobody closed themSW-1, SW-2, SW-3, and 4 moreClose all 7');
+    expect([...container.querySelectorAll('.ib-bl a')].map((x) => x.getAttribute('href'))).toEqual(['/inbox?open=check%3ASW-1', '/inbox?open=check%3ASW-2', '/inbox?open=check%3ASW-3']);
     fireEvent.click(getByText('Close all 7'));
     await settle();
     expect(sent).toHaveLength(1);

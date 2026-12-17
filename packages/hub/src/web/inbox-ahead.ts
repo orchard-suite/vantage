@@ -7,6 +7,7 @@
 import type { Desk } from '../desk/queue.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { deskHref, type AheadFact } from './desk-model.ts';
+import { buildersHref } from '../floor/words.ts';
 
 /** My work's address, where what is coming lives. */
 export const MINE = '/mine';
@@ -15,10 +16,10 @@ export const MINE = '/mine';
 export function aheadOf(desk: Desk, mine: Pick<Mine, 'running' | 'stopped' | 'due' | 'owned' | 'load'>): AheadFact[] {
   const freed = desk.rows.filter((r) => r.form === 'freed').length;
   const out: AheadFact[] = [];
-  if (mine.running.total) out.push({ n: String(mine.running.total), text: mine.running.total === 1 ? 'with an agent now' : 'with agents now', href: '/floor' });
+  if (mine.running.total) out.push({ n: String(mine.running.total), text: mine.running.total === 1 ? 'with an agent now' : 'with agents now', href: buildersHref() });
   if (freed) out.push({ n: String(freed), text: 'free to start', href: deskHref('needs', undefined, { lane: 'start' }) });
   if (mine.due.total) out.push({ n: String(mine.due.total), text: 'due soon or late', href: MINE });
-  if (mine.stopped.total) out.push({ n: String(mine.stopped.total), text: mine.stopped.total === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished', href: '/floor' });
+  if (mine.stopped.total) out.push({ n: String(mine.stopped.total), text: mine.stopped.total === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished', href: buildersHref() });
   // An order its machine holds is a row of what the reader waits on, with the rest of it (ORC-4026 point 6).
   const waits = desk.waits?.total ?? 0;
   if (waits) out.push({ n: String(waits), text: 'you wait on others for', href: deskHref('waits') });

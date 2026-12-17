@@ -11,7 +11,7 @@
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
 
-export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
+export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
 /** An admin room is a row of the roles table (VAN-2034). */
 export type AdminPage = Room;
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin page: the Control room or a room. */
@@ -21,6 +21,7 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, st
   ['preferences', 'General', 'sliders', '/settings/preferences'],
   ['notifications', 'Notifications', 'bell', '/settings/notifications'],
   ['tokens', 'Tokens and connections', 'link', '/settings/tokens'],
+  ['agents', 'Agents', 'bot', '/settings/agents'],
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
@@ -56,6 +57,7 @@ export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu'>, string>
   preferences: 'The look, density, dates, names, start page, and your deputy',
   notifications: 'What reaches your email, and what waits in the Inbox',
   tokens: 'Your agents, tokens, apps, and how to connect an agent',
+  agents: 'Every agent in the hub as a member: whom it acts for, where it runs, and how it stands',
   jobs: 'The agent jobs that work for you or in your spaces, and their switches',
 };
 

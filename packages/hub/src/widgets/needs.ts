@@ -12,5 +12,5 @@ export type Facts = Readonly<Record<Exclude<Need, 'always'>, boolean>>;
 export const meets = (need: Need, f: Facts): boolean => need === 'always' || f[need];
 
 /** The rail places that show only once they apply, each with what it needs. */
-export const RAIL_NEEDS = { mine: (f: Facts) => f.work, goals: (f: Facts) => f.goals, orchestrate: (f: Facts) => f.programs || f.agents, agents: (f: Facts) => f.agents } as const;
+export const RAIL_NEEDS = { mine: (f: Facts) => f.work, goals: (f: Facts) => f.goals, orchestrate: (f: Facts) => f.programs || f.agents } as const;
 export type QuietPlace = keyof typeof RAIL_NEEDS;

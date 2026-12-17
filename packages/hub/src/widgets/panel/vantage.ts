@@ -11,6 +11,7 @@ import { shippedLately } from '../../desk/panel.ts';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import type { Frame } from './frame.ts';
 import { METRIC_WORD, type VantageMetric } from './names.ts';
+import { buildersHref } from '../../floor/words.ts';
 
 /** Every day of the range, oldest first, so a quiet day shows as zero and not as missing. */
 function days(since: number, now: number, zone: string): string[] {
@@ -37,10 +38,10 @@ export async function vantageFrame(ctx: AppContext, p: Principal, metric: Vantag
   if (metric === 'agent-runs') {
     const got = new Map((await floorCounts(ctx, p, new Date(since), zone, 'day')).map((r) => [r.key, r.n]));
     const all = days(since, now, zone);
-    return { title, href: '/floor', frame: { columns: [{ id: 'day', title: 'Day', kind: 'datetime' }, { id: 'n', title: 'Runs', kind: 'number' }], rows: all.map((d) => ({ key: d, values: [d, got.get(d) ?? 0] })), kept: all.length } };
+    return { title, href: buildersHref(), frame: { columns: [{ id: 'day', title: 'Day', kind: 'datetime' }, { id: 'n', title: 'Runs', kind: 'number' }], rows: all.map((d) => ({ key: d, values: [d, got.get(d) ?? 0] })), kept: all.length } };
   }
   const by = metric === 'agent-runs-by-job' ? 'job' : 'state';
   const rows = (await floorCounts(ctx, p, new Date(since), zone, by)).sort((a, b) => b.n - a.n);
   const named = by === 'job' ? rows : [...rows.reduce((m, r) => m.set(ENDED_WORD[r.key] ?? r.key, (m.get(ENDED_WORD[r.key] ?? r.key) ?? 0) + r.n), new Map<string, number>())].map(([key, n]) => ({ key, n }));
-  return { title, href: '/floor', frame: counted(by === 'job' ? 'Job' : 'How it ended', named) };
+  return { title, href: buildersHref(), frame: counted(by === 'job' ? 'Job' : 'How it ended', named) };
 }

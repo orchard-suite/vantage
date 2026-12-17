@@ -35,6 +35,7 @@ import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 
@@ -151,7 +152,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       ? (file ? batch([file]).then((made) => made[0]?.key) : Promise.resolve(undefined)).then((made) =>
           batch([...(made ? [{ verb: 'link', key: `${key}:link:came-from`, item: made, rel: 'came-from', target: r.key }] : []), ...needsBatch(a, r.key, words, vals, key).actions]).then(() => ({})),
         )
-      : send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
+      : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
@@ -329,7 +330,7 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
           <>
             {' '}
             <a className="link" href={said.href}>
-              {said.href === '/floor' ? 'Open Agents' : 'See the agent\'s work'}
+              {said.href === buildersHref() ? 'Open Builders' : 'See the agent\'s work'}
             </a>
           </>
         ) : null}

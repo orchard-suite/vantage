@@ -30,12 +30,12 @@ import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
 
 /** Where each rail place opens. */
-export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', orchestrate: '/orchestrate', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
+export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', orchestrate: '/orchestrate', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
 
 export type RailPlace = keyof typeof RAIL;
 
 /** The places the phone's More holds; More is lit on each. */
-const IN_MORE: readonly RailPlace[] = ['agents', 'library', 'hub', 'settings'];
+const IN_MORE: readonly RailPlace[] = ['library', 'hub', 'settings'];
 
 /** Whether an address is Sprout's full-screen view or one of its conversations. */
 export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
@@ -55,9 +55,8 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
     case 'goals':
       return 'goals';
     case 'map':
-      return 'orchestrate';
     case 'runs':
-      return 'agents';
+      return 'orchestrate';
     case 'library':
     case 'shared':
     case 'starred':
@@ -227,7 +226,7 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
 }
 
 /** The places a reader may keep off the rail. */
-type Optional = 'inbox' | 'mine' | 'goals' | 'orchestrate' | 'agents' | 'library';
+type Optional = 'inbox' | 'mine' | 'goals' | 'orchestrate' | 'library';
 
 /**
  * Whether a place shows: the place the reader is on always does; else as
@@ -237,7 +236,7 @@ type Optional = 'inbox' | 'mine' | 'goals' | 'orchestrate' | 'agents' | 'library
 export function showsPlace(shell: FrameModel['shell'], place: Optional, on: RailPlace | undefined): boolean {
   if (on === place) return true;
   const pick = shell.prefs[`rail.${place}`] ?? 'show';
-  if (pick === 'badged') return (place === 'inbox' || place === 'agents') && shell.badges[place] > 0;
+  if (pick === 'badged') return place === 'inbox' && shell.badges.inbox > 0;
   if (pick === 'applies') return place !== 'inbox' && place !== 'library' && RAIL_NEEDS[place](shell.facts);
   return pick === 'show';
 }
@@ -255,7 +254,7 @@ export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly fra
   const badges = frame.shell.badges;
   const shown = (place: Optional): boolean => showsPlace(frame.shell, place, on);
   const more = useMoreBelow<HTMLDivElement>();
-  const lower = [shown('goals') ? <RailLink key="goals" place="goals" icon="target" label="Goals" on={on} /> : null, shown('orchestrate') ? <RailLink key="orchestrate" place="orchestrate" icon="road" label="Orchestrate" on={on} /> : null, shown('agents') ? <RailLink key="agents" place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null, shown('library') ? <RailLink key="library" place="library" icon="book" label="Library" on={on} /> : null].filter(Boolean);
+  const lower = [shown('goals') ? <RailLink key="goals" place="goals" icon="target" label="Goals" on={on} /> : null, shown('orchestrate') ? <RailLink key="orchestrate" place="orchestrate" icon="road" label="Orchestrate" on={on} badge={badges.agents} says="of your agents at work" /> : null, shown('library') ? <RailLink key="library" place="library" icon="book" label="Library" on={on} /> : null].filter(Boolean);
   const names = new Map(frame.workspaces.map((w) => [w.slug, w.name]));
   return (
     <RailTips>
@@ -308,8 +307,8 @@ const BAR = [
   ['orchestrate', 'road', 'Orchestrate'],
 ] as const satisfies readonly (readonly [RailPlace, IconName, string])[];
 
-/** More on the phone's bar: the bar's places that do not show, Agents, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
-function More({ on, away, agents, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: readonly (typeof BAR)[number][]; readonly agents: number; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+/** More on the phone's bar: the bar's places that do not show, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
+function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: readonly (typeof BAR)[number][]; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), at);
@@ -329,13 +328,11 @@ function More({ on, away, agents, hub, creates, onPanel, onCreate }: { readonly 
     <div className="tb-more" ref={at}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} {...(lit ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
         <Icon name="more" size={20} />
-        {tabBadge(agents)}
         <span>More</span>
       </button>
       {open ? (
         <div className="menu tb-sheet open" role="menu" aria-label="More">
           {away.map(([place, icon, label]) => link(place, icon, label))}
-          {link('agents', 'floor', 'Agents', agents)}
           {link('library', 'book', 'Library')}
           {hub ? link('hub', 'shield', 'Admin') : null}
           {link('settings', 'sliders', 'Preferences')}
@@ -372,9 +369,9 @@ export function TabBar({ on, shell, sprout, hub, creates, onPanel, onCreate }: {
     <nav className="tabbar" aria-label="Main">
       {tab('today', 'home', 'Today')}
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
-      {BAR.filter((b) => !away.includes(b)).map(([place, icon, label]) => tab(place, icon, label))}
+      {BAR.filter((b) => !away.includes(b)).map(([place, icon, label]) => tab(place, icon, label, place === 'orchestrate' ? badges.agents : 0))}
       {sprout}
-      <More on={on} away={away} agents={badges.agents} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
+      <More on={on} away={away} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>
   );
 }

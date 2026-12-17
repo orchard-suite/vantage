@@ -59,14 +59,13 @@ export const PREFS = {
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).
   'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
-  /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. My work, Goals, Orchestrate, and Agents: shown once they apply to the person (VAN-5066 point 2), always, or never; Agents also only while one is at work. Library, and Starred in the Spaces panel: shown or hidden. */
+  /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. My work, Goals, and Orchestrate: shown once they apply to the person (VAN-5066 point 2), always, or never. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   /** What the Inbox's badge counts (VAN-5044 point 3): the real asks alone, or the asks and the upkeep the hub noticed. */
   'badge.counts': { schema: z.enum(['asks', 'all']), fallback: 'asks' },
   'rail.mine': { schema: QUIET, fallback: 'applies' },
   'rail.goals': { schema: QUIET, fallback: 'applies' },
   'rail.orchestrate': { schema: QUIET, fallback: 'applies' },
-  'rail.agents': { schema: z.enum(['applies', 'show', 'badged', 'hide']), fallback: 'applies' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */

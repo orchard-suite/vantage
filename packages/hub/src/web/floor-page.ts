@@ -34,7 +34,14 @@ export interface FilterOption {
 /** How the day's lanes group: one list, or under each program. */
 export type FloorGroup = 'none' | 'program';
 
+/** The Orchestrate page the day of runs sits on: its path, and the address's own words it keeps (its mode). */
+export interface FloorAt {
+  readonly path: string;
+  readonly keep: Readonly<Record<string, string>>;
+}
+
 export interface FloorInput {
+  readonly at: FloorAt;
   readonly runs: readonly FloorRun[];
   /** When each run held its items. */
   readonly spans: readonly RunSpan[];
@@ -133,11 +140,14 @@ export interface FloorView {
 export const STOPPED_SHOWN = 8;
 export const DELIVERED_SHOWN = 8;
 
-/** The Floor's address with one filter changed; an empty value drops it. */
-export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group'> & { readonly dayKey?: string; readonly todayKey?: string }, change: Partial<Record<'owner' | 'scope' | 'space' | 'group' | 'day', string>>): string {
-  const next = { owner: v.owner, scope: v.scope, space: v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
+/** Whether the page is a space's Orchestrate, which names its space in its path. */
+const spacePage = (at: FloorAt): boolean => at.path.startsWith('/w/');
+
+/** Builders' address on Orchestrate with one filter of the day changed; an empty value drops it. */
+export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'at'> & { readonly dayKey?: string; readonly todayKey?: string }, change: Partial<Record<'owner' | 'scope' | 'space' | 'group' | 'day', string>>): string {
+  const next = { ...v.at.keep, roadmap: 'schedule', owner: v.owner, scope: v.scope, space: spacePage(v.at) ? '' : v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
   const q = Object.entries(next).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join('&');
-  return `/floor${q ? `?${q}` : ''}`;
+  return `${v.at.path}?${q}`;
 }
 
 /** Whom a waiting run waits on: its question's owner, else the person it acts for. */
@@ -203,7 +213,7 @@ export function ownerOptions(owners: readonly FloorChoice[], owner: string, href
 }
 
 /** The pager over the days agents worked: the nearest such day on each side, and today after the last. */
-export function dayPager(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'dayKey' | 'todayKey' | 'active'>): DayPager {
+export function dayPager(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'dayKey' | 'todayKey' | 'active' | 'at'>): DayPager {
   const at = (day: string): string => floorHref(v, { day: day === v.todayKey ? '' : day });
   const words = (day: string): string => {
     const t = dayText(day, v.todayKey);
@@ -236,7 +246,7 @@ export function floorView(v: FloorInput): FloorView {
       { label: 'By program', href: floorHref(v, { group: 'program' }), pressed: v.group === 'program' },
     ],
     group: v.group,
-    ...(v.space ? { narrowed: { name: v.spaceName ?? v.space, every: floorHref(v, { space: '' }) } } : {}),
+    ...(v.space && !spacePage(v.at) ? { narrowed: { name: v.spaceName ?? v.space, every: floorHref(v, { space: '' }) } } : {}),
     day: dayLine(v.runs, v.spans, v.marks, v.programOf, v.reader, v.day, v.now),
     pager: dayPager(v),
     earlier: earlier.slice(0, STOPPED_SHOWN).map(stoppedRow),

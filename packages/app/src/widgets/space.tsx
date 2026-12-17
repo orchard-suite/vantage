@@ -34,6 +34,7 @@ import { movesText, OrderList } from '../views/orders.tsx';
 import { Few, Head, Instrument, type More } from './frame.tsx';
 import { GoalBars } from './instruments.tsx';
 import { Missing } from './pinned.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
 export const SpaceHere = createContext<string | undefined>(undefined);
@@ -278,7 +279,7 @@ export function AgentsPart({ data, size }: { readonly data: WidgetData['space-ag
   if (isUnread(data)) return <Missing kind="space-agents" size={size} icon="bot" why={data.missing} />;
   const runs = data.room.agents;
   return (
-    <Part kind="space-agents" size={size} space={data.space} hint="since last night, newest first" more={{ href: `/floor?space=${encodeURIComponent(data.space.slug)}`, text: 'Agents' }}>
+    <Part kind="space-agents" size={size} space={data.space} hint="since last night, newest first" more={{ href: buildersHref(data.space.slug), text: 'Orchestrate' }}>
       {runs.length ? (
         <Few items={runs} keep={keep('space-agents', size, runs.length)} word="runs">
           {(shown) => (

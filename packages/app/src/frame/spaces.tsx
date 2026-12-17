@@ -29,6 +29,7 @@ import { AgentBox } from './agent-box.tsx';
 import { useFollowHere } from './follow-here.ts';
 import { StarredSpaces } from './starred.tsx';
 import { RailTip, RailTips } from './rail-tip.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
 export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
@@ -105,7 +106,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const regs = s?.registries ?? [];
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
   const parts: [string, string][] = [...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics'], ['showcases', 'Showcases']] as [string, string][]) : []), ['settings', 'Settings']];
-  const partHref = (t: string): string => (t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : t === 'showcases' ? `/w/${encodeURIComponent(w.slug)}/showcases` : tab(t));
+  const partHref = (t: string): string => (t === 'runs' ? buildersHref(w.slug) : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : t === 'showcases' ? `/w/${encodeURIComponent(w.slug)}/showcases` : tab(t));
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
