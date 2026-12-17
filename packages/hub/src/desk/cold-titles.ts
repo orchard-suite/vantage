@@ -112,7 +112,7 @@ async function writerOf(ctx: AppContext, orgId: string, what: Titled, id: string
 }
 
 const keep = (ctx: AppContext, orgId: string, id: string, title: string, pass: boolean, why: string): Promise<{ id: string }[]> =>
-  ctx.db.query<{ id: string }>('insert into title_reads (id, org_id, target_id, title, pass, why) values ($1, $2, $3, $4, $5, $6) on conflict (target_id, title) do nothing returning id', [`tread_${randomId()}`, orgId, id, title, pass, why.slice(0, WHY_MAX)]);
+  ctx.db.query<{ id: string }>('insert into title_reads (id, org_id, target_id, title, pass, why) values ($1, $2, $3, $4, $5, $6) on conflict (target_id, title) do update set pass = true, why = excluded.why where excluded.pass and not title_reads.pass returning id', [`tread_${randomId()}`, orgId, id, title, pass, why.slice(0, WHY_MAX)]);
 
 /**
  * Keeps the reader's verdict on one title, once. A fail is a miss against

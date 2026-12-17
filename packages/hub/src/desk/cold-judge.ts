@@ -39,6 +39,8 @@ export interface TitleToJudge {
   readonly what: 'item' | 'record';
   readonly where: string;
   readonly opening: string;
+  /** Why the hub would not take this reader's last rewrite, so the next one mends it. */
+  readonly refused?: string | undefined;
 }
 
 export interface TitleVerdict extends Verdict {
@@ -52,7 +54,7 @@ Judge each title below, following "Judging a title". For each one that fails, wr
 
 /** Judges many titles in one call. A reply that is no array of verdicts throws: the machinery failed, and nothing was judged. */
 export async function titleJudge(ask: ReadAsk, model: string, titles: readonly TitleToJudge[]): Promise<{ readonly verdicts: TitleVerdict[]; readonly answer: ReadAnswer }> {
-  const prompt = titles.map((t, i) => `<title n="${i + 1}" is="${t.what === 'record' ? 'a decision record' : 'a work item'}" where="${t.where.replace(/"/g, "'")}">\n${t.title}\n<under>${t.opening}</under>\n</title>`).join('\n');
+  const prompt = titles.map((t, i) => `<title n="${i + 1}" is="${t.what === 'record' ? 'a decision record' : 'a work item'}" where="${t.where.replace(/"/g, "'")}">\n${t.title}\n<under>${t.opening}</under>${t.refused ? `\n<refused>Your last rewrite was refused: ${t.refused}</refused>` : ''}\n</title>`).join('\n');
   const answer = await ask({ model, system: `${COLD_READER}\n\n${TITLE_JOB}`, prompt });
   const json = /\[[\s\S]*\]/.exec(answer.text)?.[0];
   const rows = json ? (JSON.parse(json) as { n?: unknown; pass?: unknown; why?: unknown; title?: unknown }[]) : [];
