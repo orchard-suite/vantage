@@ -1,17 +1,19 @@
 /**
- * Agents (VAN-5017, VAN-5044 point 5, VANW-1357, VANW-1365): one screen. One sentence
+ * Builders' Today on Orchestrate (VAN-5017, VAN-5059 point 4): one sentence
  * of how many runs work now, wait on a person, and stopped, and how many
  * ran today; the filters (whose agents, which program, one list or by
  * program); and the day, every run of today as a lane with its acts on it.
- * What is not today's waits in a side panel: the reader's delivered jobs
- * and the runs that stopped on an earlier day. Beside it, every agent as a
- * member, in a list the reader narrows by owner and status.
+ * What is not today's waits in a side panel, Earlier runs: the reader's
+ * delivered jobs and the runs that stopped on an earlier day. Every agent
+ * as a member is a list in Settings, which the reader narrows by owner and
+ * status.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useRef, useState, type ReactNode } from 'react';
 import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { StoppedRow, DeliveredRow } from '../../../hub/src/web/floor-page.ts';
+import type { FloorView } from '../../../hub/src/web/floor-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Segmented, useDismiss } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -58,11 +60,11 @@ function Delivered({ r }: { readonly r: DeliveredRow }) {
 }
 
 /** The side panel: what is not today's. */
-function Past({ m, onClose, inside }: { readonly m: ViewOf<'floor'>; readonly onClose: () => void; readonly inside: React.RefObject<HTMLElement | null> }) {
+function Past({ m, onClose, inside }: { readonly m: FloorView; readonly onClose: () => void; readonly inside: React.RefObject<HTMLElement | null> }) {
   const panel = useRef<HTMLElement>(null);
   useDismiss(true, onClose, panel, inside);
   return (
-    <aside className="fl-past" ref={panel} role="dialog" aria-label="Delivered and stopped earlier">
+    <aside className="fl-past" ref={panel} role="dialog" aria-label="Earlier runs: delivered and stopped earlier">
       <div className="fl-past-h">
         <h2>Delivered</h2>
         <button type="button" className="btn ghost sm icon" aria-label="Close" onClick={onClose}>
@@ -93,22 +95,26 @@ function Past({ m, onClose, inside }: { readonly m: ViewOf<'floor'>; readonly on
   );
 }
 
-export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
+/** Builders' Today: the day's runs, each a lane with its acts, over the schedule of what builds next. */
+export function BuildersToday({ m }: { readonly m: FloorView }) {
   const { shell } = useFrame();
   const [past, setPast] = useState(false);
   const [home, setHome] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
   return (
-    <div className="fl-page fl-floor fills">
+    <section className="fl-page fl-floor bt-today" aria-label="Today">
       <header className="fl-bar">
-        <h1 className="fl-line">{m.head.map((p, i) => (p.tone ? <b key={i} className={`fl-n ${p.tone}`}>{p.text}</b> : <span key={i}>{p.text}</span>))}</h1>
+        <h2 className="fl-line">
+          <span className="bt-h">Today</span>
+          {m.head.map((p, i) => (p.tone ? <b key={i} className={`fl-n ${p.tone}`}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+        </h2>
         <div className="fl-tools">
           <Pager p={m.pager} onNow={() => setHome(home + 1)} />
           <Picker label="Owner" options={m.owners} />
           {m.programs.length ? <Picker label="Program" options={m.programs} /> : null}
           <Segmented label="Group the lanes" options={m.groups} />
           <button type="button" className="btn sm" ref={toggle} aria-expanded={past} onClick={() => setPast(!past)}>
-            Delivered
+            Earlier runs
             <span className="fl-cnt">{m.delivered.length}</span>
             {m.earlier.length ? <span className="fl-cnt stopped">{`${m.earlier.length + m.earlierMore} stopped earlier`}</span> : null}
           </button>
@@ -121,16 +127,16 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
         </p>
       ) : null}
       {m.cut ? <p className="fl-note fl-narrow">{`This day has more runs than one page draws. Its newest ${m.cut} are here; narrow it by owner or program for the rest.`}</p> : null}
-      {/* A person no agent has worked for reads what this page holds and how it fills, not an empty day (VAN-5066). */}
+      {/* A person no agent has worked for reads what this holds and how it fills, not an empty day (VAN-5066). */}
       {!shell.facts.agents && !m.filtered && !m.day.rows.length && !m.day.jobs.length && !m.delivered.length ? (
-        <EmptyState spot="agents-page" size="l" />
+        <EmptyState spot="agents-page" size="m" />
       ) : (
         <div className="fl-body">
           <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
           {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

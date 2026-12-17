@@ -37,7 +37,6 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Go to the Inbox', icon: 'inbox', href: RAIL.inbox },
   { label: 'Go to My work', icon: 'clock', href: RAIL.mine },
   { label: 'Go to Orchestrate', icon: 'road', href: RAIL.orchestrate },
-  { label: 'Go to Agents', icon: 'floor', href: RAIL.agents },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
   { label: 'Open my starred documents', icon: 'star', href: '/library?show=starred' },
   { label: 'Go to Preferences', icon: 'sliders', href: RAIL.settings },

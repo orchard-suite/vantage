@@ -19,6 +19,7 @@ import { FloorCard } from './floor-card.tsx';
 import { CritPicture } from './crit-picture.tsx';
 import { FeedbackOpener } from './feedback-form.tsx';
 import { Delivered } from './desk-delivered.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 export type SidePart = 'shipped' | 'working' | 'delivered' | 'timeline';
 export const SIDE_PARTS: readonly { readonly part: SidePart; readonly label: string }[] = [
@@ -123,7 +124,7 @@ function Working({ m }: { readonly m: DeskModel }) {
       <p className="df-sum">
         <span>{f.working.length ? `${f.working.length} at work` : 'Nobody at work'}</span>
         {spend ? <span className="df-spend">{spend}</span> : null}
-        <a className="link" href={RAIL.agents}>
+        <a className="link" href={buildersHref()}>
           All runs
         </a>
       </p>

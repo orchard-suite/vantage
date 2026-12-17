@@ -1,6 +1,6 @@
-/** The Floor (VAN-5017): which sessions get a lane, and who may see a run or an agent. */
+/** Builders' Today on Orchestrate (VAN-5017, VAN-5059): which sessions get a lane, and who may see a run or an agent. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, world } from '../testing.ts';
+import { pageModel, world, type TestApp } from '../testing.ts';
 import type { FloorView } from './floor-page.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -41,24 +41,41 @@ const shop = world(async (t) => {
 
 const lanes = (v: FloorView): string[] => v.day.rows.map((r) => r.id).sort();
 
-describe('the Floor', () => {
+/** The day as Orchestrate reads it, with the filters after `?`. */
+async function today(t: TestApp, who: Record<string, string>, q = ''): Promise<FloorView> {
+  const r = await t.json(`/orchestrate/today${q ? `?${q}` : ''}`, { headers: who });
+  expect(r.status).toBe(200);
+  return r.body as unknown as FloorView;
+}
+
+describe("Builders' Today", () => {
   test('a session has a lane once it claimed: a conversation has none, a job is apart, and owner and program narrow it (VANW-1416)', async () => {
     const t = await shop();
-    const floor = async (path: string) => (await pageModel(t, path, t.made.ada, 'floor')).view;
-    const v = await floor('/floor');
+    const floor = async (q = '') => today(t, t.made.ada, q);
+    const v = await floor();
     expect(v.day.rows.map((r) => [r.id, r.key, r.state, r.claimed])).toEqual([['run-a', 'ADA-1', 'working', true], ['run-b', 'ADA-2', 'finished', false]]);
     expect(v.day.jobs.map((r) => [r.id, r.job, r.title, r.key])).toEqual([['job-ins_1-01', 'routine', 'close-shipped', 'ADA-2']]);
-    expect(lanes(await floor('/floor?scope=shop'))).toEqual(['run-a', 'run-b']);
-    expect(lanes(await floor('/floor?scope=yard'))).toEqual([]);
-    expect(lanes(await floor('/floor?owner=me'))).toEqual(['run-a', 'run-b']);
+    expect(lanes(await floor('scope=shop'))).toEqual(['run-a', 'run-b']);
+    expect(lanes(await floor('scope=yard'))).toEqual([]);
+    expect(lanes(await floor('owner=me'))).toEqual(['run-a', 'run-b']);
   });
 
-  test("a reader who sees none of a run's items sees no lane, no agent, no conversation, and no program", async () => {
+  test("a session with no claim shows to its own person and to nobody else: a reader who sees none of its items sees no lane, no agent, no conversation, and no program", async () => {
     const t = await shop();
-    const v = (await pageModel(t, '/floor', t.made.grace, 'floor')).view;
+    expect((await today(t, t.made.ada)).day.rows.find((r) => r.id === 'run-b')?.claimed).toBe(false);
+    const v = await today(t, t.made.grace);
     expect([v.day.rows, v.day.jobs, v.earlier, v.programs]).toEqual([[], [], [], []]);
-    expect((await pageModel(t, '/agents', t.made.grace, 'agents')).view.rows).toEqual([]);
+    expect((await pageModel(t, '/settings/agents', t.made.grace, 'agents')).view.rows).toEqual([]);
     for (const path of [`/agents/${t.made.agent}`, '/runs/sess-1', '/runs/run-a']) expect([path, (await t.app.request(path, { headers: t.made.grace })).status]).toEqual([path, 404]);
     expect((await t.app.request('/runs/sess-1', { headers: t.made.ada })).status).toBe(200);
+  });
+
+  test('an old Agents address opens Builders on Orchestrate, with the same narrowing', async () => {
+    const t = await shop();
+    const at = async (path: string) => (await t.app.request(path, { headers: t.made.ada })).headers.get('location');
+    expect(await at('/floor?owner=me')).toBe('/orchestrate?owner=me&roadmap=schedule');
+    expect(await at('/floor?space=shop&day=2026-01-02')).toBe('/w/shop/orchestrate?day=2026-01-02&roadmap=schedule');
+    // The day's own links stay on the page they sit on.
+    expect((await today(t, t.made.ada, 'at=/orchestrate&mode=ours')).groups[1]?.href).toBe('/orchestrate?mode=ours&roadmap=schedule&group=program');
   });
 });

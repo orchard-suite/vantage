@@ -21,6 +21,7 @@ import { Pop, type Picked } from './day-pop.tsx';
 import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
 import { usePhotos } from './day-photos.ts';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** Each stretch's width on a desk and on a phone, in pixels. */
 const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 96 };
@@ -307,7 +308,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
                 name="Agents"
                 sub={
                   runs.more ? (
-                    <a className="rb-more" href="/floor" title={`${runs.more} not drawn here`}>
+                    <a className="rb-more" href={buildersHref()} title={`${runs.more} not drawn here`}>
                       {plural(counted('run'), 'run')}
                     </a>
                   ) : (

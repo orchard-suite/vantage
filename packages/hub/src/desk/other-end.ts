@@ -26,6 +26,7 @@ import { aheadLine, aheadOf, becomes } from './ahead.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { freesOnClose } from '../tracking/facts.ts';
 import { workerOf } from '../tracking/mover.ts';
+import { buildersHref } from '../floor/words.ts';
 
 /** Where the work on the other end is now. */
 export type Where = 'running' | 'waiting' | 'stopped' | 'ended' | 'person' | 'nobody';
@@ -184,7 +185,7 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   }
   if (worker?.kind === 'run' && s.live) return { reach: 'run', before: `${word} goes to the agent on ${s.live.runtime} working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, href: runHref(worker.who) };
   const fires = await routineFor(ctx, f, e);
-  if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it under Agents.`, href: '/floor' };
+  if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it on Orchestrate, under Builders.`, href: buildersHref() };
   if (e.type === 'answered') {
     const back = await answerGoes(ctx, s, word);
     if (back) return back;

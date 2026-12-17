@@ -121,7 +121,6 @@ export const DECLARATIONS: Declarations = {
   'new-kind': page('flow'),
   import: page('import'),
   api: page('api'),
-  floor: page('floor'),
   agents: page('agents'),
   agent: page('agent'),
   delegation: page('delegation'),

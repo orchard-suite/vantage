@@ -60,7 +60,7 @@ describe('Today', () => {
       counts: { asks: 3, behind: 2 },
       programs: [{ scope: 'beacon', name: 'Beacon', href: '/program/beacon', grade: 'watch', why: 'two items are late', split: { 'not-started': 1, 'in-progress': 1, done: 0, parked: 0 } }],
       agents: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: '2026-12-09T00:00:00Z', text: 'failed', href: '/' }], total: 1, working: 0, waiting: 0, stopped: 0, failed: 1 },
-      upkeep: [{ form: 'freed', n: 4, title: 'are free to start', line: 'SW-1', act: 'Start all 4', result: '', keys: ['SW-1'] }],
+      upkeep: [{ form: 'freed', n: 4, title: 'are free to start', line: 'SW-1', act: 'Start all 4', result: '', keys: ['SW-1'], cards: [{ key: 'SW-1', open: 'check:SW-1' }] }],
     });
     expect(busy).toEqual(['Why are 2 goals behind pace?', 'What does Beacon need from me?', 'Why did Budget agent fail?', 'Plan the 4 items that are free to start']);
   });

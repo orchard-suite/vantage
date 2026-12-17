@@ -28,6 +28,7 @@ import { DisplayPop } from '../kit/controls.tsx';
 import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
 import { HomeTabsBar } from './home-tabs.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** The line: the date, then each count that matters as a link to what it counts. */
 function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
@@ -61,7 +62,7 @@ function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>;
           </a>
         ) : null}
         {stopped ? (
-          <a className="warn" href={shows('agents') ? '#agents' : '/floor'}>
+          <a className="warn" href={shows('agents') ? '#agents' : buildersHref()}>
             <b>{stopped}</b>
             {stopped === 1 ? 'agent stopped' : 'agents stopped'}
           </a>

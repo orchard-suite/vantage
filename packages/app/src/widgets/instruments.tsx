@@ -14,6 +14,7 @@ import { Ago } from '../views/desk-marks.tsx';
 import { Upkeep } from '../views/desk.tsx';
 import { Few, Instrument, Spark } from './frame.tsx';
 import { useApplies } from '../kit/empty-state.tsx';
+import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** How many rows an instrument lists before the rest wait behind a press, so the side ends near the asks. */
 const KEEP = 4;
@@ -75,9 +76,9 @@ export function AgentsWidget({ data, size }: { readonly data: WidgetData['agents
   const runs = [...data.runs].sort((a, b) => RUN_FIRST[a.state] - RUN_FIRST[b.state]);
   const applies = useApplies('agents');
   return (
-    <Instrument kind="agents" size={size} icon="bot" empty={!applies && !data.runs.length} n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: '/floor', text: 'Agents' }}>
+    <Instrument kind="agents" size={size} icon="bot" empty={!applies && !data.runs.length} n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: buildersHref(), text: 'Orchestrate' }}>
       {data.runs.length ? (
-        <Few items={runs} keep={KEEP} word="runs" beyond={{ total: data.total, href: '/floor', where: 'Agents' }}>
+        <Few items={runs} keep={KEEP} word="runs" beyond={{ total: data.total, href: buildersHref(), where: 'Orchestrate' }}>
           {(shown) => (
             <ul className="wg-runs">
               {shown.map((r) => (

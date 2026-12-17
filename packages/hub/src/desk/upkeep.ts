@@ -32,6 +32,8 @@ export interface UpkeepBatch {
   /** What the act does, beside its button (VAN-5039). */
   readonly result: string;
   readonly keys: readonly string[];
+  /** Each key with the Inbox row that opens its card; a key a row stands for with others opens that row. */
+  readonly cards: readonly { readonly key: string; readonly open: string }[];
 }
 
 const WORDS: Record<UpkeepForm, { title: (n: number) => string; act: (n: number) => string; result: string }> = {
@@ -58,8 +60,9 @@ export function upkeepBatches(rows: readonly DeskRow[]): UpkeepBatch[] {
     if (!of.length) return [];
     const w = WORDS[form];
     // A row that stands for several findings counts each, so the act names what it clears.
-    const keys = of.flatMap((r) => [r.key, ...(r.more ?? [])]);
-    return [{ form, n: keys.length, title: w.title(keys.length), line: keyLine(keys), act: w.act(keys.length), result: w.result, keys }];
+    const cards = of.flatMap((r) => [r.key, ...(r.more ?? [])].map((key) => ({ key, open: r.id })));
+    const keys = cards.map((c) => c.key);
+    return [{ form, n: keys.length, title: w.title(keys.length), line: keyLine(keys), act: w.act(keys.length), result: w.result, keys, cards }];
   });
 }
 

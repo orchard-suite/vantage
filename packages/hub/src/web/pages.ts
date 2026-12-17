@@ -91,6 +91,7 @@ import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
+import { buildersHref } from '../floor/words.ts';
 /** The looks that were Work's Plan, as a link named them: Orchestrate's now (VAN-3180). */
 const PLAN_LOOK: ReadonlySet<string> = new Set(['initiatives', 'schedule', 'builders', 'timeline', 'path']);
 
@@ -198,7 +199,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const visiting = !workspaces.some((w) => w.id === workspace.id);
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
-    if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
+    if (asked === 'runs') return c.redirect(buildersHref(workspace.slug), 301);
     const tab: 'journal' | 'work' | 'analytics' | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
