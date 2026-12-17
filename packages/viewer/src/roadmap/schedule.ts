@@ -198,14 +198,14 @@ function freeSlot(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTML
   const tray = linesOf(host, p);
   const lines = tray.filter((t) => handOutOf(host, p, t, l));
   if (l.held || !hand || !lines.length) {
-    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free slot. ${l.held} ` : hand && p.steer ? `Free slot. ${tray[0] ? dropLine(p, tray[0], l).says : 'Nothing in the tray is ready to hand out.'}` : 'Free slot.');
+    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free. ${l.held} ` : hand && p.steer ? `Free. ${tray[0] ? dropLine(p, tray[0], l).says : 'Nothing ready to start fits here.'}` : 'Free.');
     if (l.held) slot.append(p.until ? untilWords(p.until) : 'Nothing new starts here until it lifts.');
     slot.dataset['free'] = l.id;
     return slot;
   }
   const el = h('div', 'sc-free open');
   el.dataset['free'] = l.id;
-  const pick = h('button', 'sc-free-pick', 'Free slot. Pick a line to hand out, or drop one here.');
+  const pick = h('button', 'sc-free-pick', 'Free. Drop work here, or pick a line to start.');
   pick.type = 'button';
   pick.setAttribute('aria-expanded', 'false');
   const list = h('div', 'sc-pick');
@@ -243,7 +243,7 @@ export function renderDock(host: ScheduleHost): HTMLElement | undefined {
     const said = !p.steer ? 'You may read this program, not steer it.'
       : p.lanes.some((l) => l.held) ? 'No free slot while the limit holds.'
       : !slot ? 'Every slot has a builder; a line starts when one frees up.'
-      : out.some(Boolean) ? 'Hand one out, or drag it onto a free slot.'
+      : out.some(Boolean) ? 'Drag one onto a free slot, or hand it out.'
       : dropLine(p, lines[0]!, slot).says;
     head.append(h('b', undefined, `${p.name} · ${lines.length} line${lines.length === 1 ? '' : 's'}`), h('span', undefined, said));
     sec.appendChild(head);
@@ -252,7 +252,7 @@ export function renderDock(host: ScheduleHost): HTMLElement | undefined {
   });
   if (!parts.length) return undefined;
   const el = h('div', 'sc-dock');
-  el.append(h('h2', 'sc-dock-head', 'Ready to hand out'), ...parts);
+  el.append(h('h2', 'sc-dock-head', 'Ready to start'), ...parts);
   return el;
 }
 
@@ -331,7 +331,7 @@ function phone(host: ScheduleHost, open: readonly ScheduleProgram[], folded: rea
     }
     const lines = p.tray.filter((t) => matches(host.words, t.key, t.title));
     if (lines.length) {
-      sec.appendChild(h('span', 'sc-kind', `Ready to hand out · ${lines.length} line${lines.length === 1 ? '' : 's'}`));
+      sec.appendChild(h('span', 'sc-kind', `Ready to start · ${lines.length} line${lines.length === 1 ? '' : 's'}`));
       for (const t of lines.slice(0, PHONE_LINES)) sec.appendChild(lineCard(host, t, handOutOf(host, p, t, openSlot(p))));
       if (lines.length > PHONE_LINES) sec.appendChild(h('span', 'sc-sum', `+${lines.length - PHONE_LINES} more lines`));
     }

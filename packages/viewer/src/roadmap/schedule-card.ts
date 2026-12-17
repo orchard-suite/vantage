@@ -105,7 +105,7 @@ export function scheduleCard(c: ScheduleCard, host: CardHost, opts: { readonly l
 export function laneHead(l: ScheduleLane, p: ScheduleProgram): HTMLElement {
   const el = h('div', 'sc-lane-head');
   if (l.kind === 'free') {
-    el.append(h('b', 'sc-name', 'Free slot'), h('span', 'sc-who', l.held ? 'Held by the limit.' : 'No builder now.'));
+    el.append(h('b', 'sc-name', 'Free'), h('span', 'sc-who', l.held ? 'Held by the limit.' : 'No builder now. Drop work here.'));
     return el;
   }
   const kind = l.kind === 'order' ? 'Order' : 'Walk-in';

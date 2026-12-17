@@ -4,7 +4,9 @@
  * ran today; the filters (whose agents, which program, one list or by
  * program); and the day, every run of today as a lane with its acts on it.
  * What is not today's waits in a side panel, Earlier runs: the reader's
- * delivered jobs and the runs that stopped on an earlier day. Every agent
+ * delivered jobs and the runs that stopped on an earlier day. A run's
+ * link opens the run beside the day, its log and what it changed, with
+ * Stop while it holds an item, its item, and its full page. Every agent
  * as a member is a list in Settings, which the reader narrows by owner and
  * status.
  */
@@ -20,6 +22,10 @@ import { Icon } from '../kit/icon.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { AgentFace, KeyChip, PersonLine, PageHeader } from '../kit/marks.tsx';
 import { Day, RestartButton } from './floor-day.tsx';
+import { DeskPeek, usePeek } from './desk-peek.tsx';
+import type { DayRow } from '../../../hub/src/web/floor-day.ts';
+import { send } from '../lib/api.ts';
+import { useActs } from '../lib/acts.tsx';
 import { Pager } from './floor-pager.tsx';
 
 /** A row of filters under its label. */
@@ -96,8 +102,47 @@ function Past({ m, onClose, inside }: { readonly m: FloorView; readonly onClose:
 }
 
 /** Builders' Today: the day's runs, each a lane with its acts, over the schedule of what builds next. */
+/** The run a plain click on a run's link opens beside the day; a modifier, or a new tab, goes to its page. */
+function runLink(e: React.MouseEvent): string | undefined {
+  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return undefined;
+  const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
+  if (!a || a.target === '_blank') return undefined;
+  const url = new URL(a.href, location.href);
+  return url.origin === location.origin && url.pathname.startsWith('/runs/') ? url.pathname : undefined;
+}
+
+/** The acts on the run beside the day: Stop while it holds an item, and its item. */
+function RunActs({ r }: { readonly r: DayRow }) {
+  const { refresh, say } = useActs();
+  const [busy, setBusy] = useState(false);
+  const stop = (): void => {
+    setBusy(true);
+    send('POST', `/api/v1/runs/${encodeURIComponent(r.id)}/stop`)
+      .then(() => refresh())
+      .catch((e: Error) => say(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      {r.claimed ? (
+        <button type="button" className="btn sm" disabled={busy} title={`Stop ${r.key ?? r.title}`} onClick={stop}>
+          <Icon name="stop" size={12} />
+          Stop
+        </button>
+      ) : null}
+      {r.itemHref ? (
+        <a className="btn sm" href={r.itemHref}>
+          Open item
+        </a>
+      ) : null}
+    </>
+  );
+}
+
 export function BuildersToday({ m }: { readonly m: FloorView }) {
   const { shell } = useFrame();
+  const [run, setRun] = usePeek(m.pager.day);
+  const row = run ? [...m.day.rows, ...m.day.jobs].find((r) => r.href === run) : undefined;
   const [past, setPast] = useState(false);
   const [home, setHome] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -131,9 +176,18 @@ export function BuildersToday({ m }: { readonly m: FloorView }) {
       {!shell.facts.agents && !m.filtered && !m.day.rows.length && !m.day.jobs.length && !m.delivered.length ? (
         <EmptyState spot="agents-page" size="m" />
       ) : (
-        <div className="fl-body">
+        <div
+          className="fl-body"
+          onClick={(e) => {
+            const to = runLink(e);
+            if (!to) return;
+            e.preventDefault();
+            setRun(to);
+          }}
+        >
           <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
           {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
+          {run ? <DeskPeek href={run} onClose={() => setRun(undefined)} label="The run, beside the day" title="This run" open="Full log" acts={row ? <RunActs r={row} /> : null} /> : null}
         </div>
       )}
     </section>
