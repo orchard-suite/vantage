@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.8](https://github.com/orchard-suite/vantage/compare/v7.24.7...v7.24.8) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a finder's state in one word ([41bdc6f](https://github.com/orchard-suite/vantage/commit/41bdc6f93dab255c9ca04e9eb14aa697804b530e))
+
 ## [7.24.7](https://github.com/orchard-suite/vantage/compare/v7.24.6...v7.24.7) (2026-12-17)
 
 ### Bug Fixes
