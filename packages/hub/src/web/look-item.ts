@@ -81,8 +81,9 @@ export const ITEM_CSS = `
 .ic-track .now i{background:var(--ink)}
 .ic-track span{overflow-wrap:anywhere}
 .ic-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:var(--r-pill);background:var(--line2)}
-.ic-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto 1fr;gap:34px 56px;align-items:start;margin-top:12px}
-.ic-rail{grid-column:2;grid-row:1 / span 2;margin-top:-11px}
+.ic-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto 1fr;gap:34px 56px;align-items:start}
+.ic-rail{grid-column:2;grid-row:1 / span 2}
+.ic-front{display:flex;flex-direction:column;gap:20px;min-width:0}
 .ic-log{grid-column:1;min-width:0}
 
 .ic-work{display:flex;flex-direction:column;gap:34px;min-width:0}
@@ -282,6 +283,8 @@ form.it-note .field{flex:1 1 220px;height:30px}
 @media (hover:hover){.item-parts li{position:relative}.item-parts li>.btn{position:absolute;right:10px;top:50%;translate:0 -50%;background:var(--panel);opacity:0}.item-parts li:hover>.btn,.item-parts li:focus-within>.btn{opacity:1}.item-parts li>.work-error:empty{display:none}}
 .item-parts .m.sets{color:var(--ink2)}
 .item-parts .m.when{justify-self:end}
+.item-parts .part-go{grid-column:7;display:inline-flex;align-items:center;gap:8px;justify-self:end}
+.item-parts .part-go .work-error:empty{display:none}
 .work-part,.work-unknown,.work-stamp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .work-part .field,.work-unknown .field,.work-stamp .field{height:30px;min-width:min(200px,100%)}
 .ih{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;min-width:0}

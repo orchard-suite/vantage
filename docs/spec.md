@@ -4557,7 +4557,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   sheet, and the item page. An open item with parts opens its page with
   its run sheet (VAN-3181): its standing, parts done, the part at work
   and its builder, the agent time left, what shipped and when, the
-  parts to run in order with Start here on each after the first, what
+  parts to run in order with Start here on each after the first (its
+  Parts list offers the same Start on each ready part), what
   it crosses, and Order it or the order that carries it. `GET
   /schedule?item=<key>` reads it, with that item as an initiative of
   its own. Ranked, a roadmap view's look, is each program's open work as

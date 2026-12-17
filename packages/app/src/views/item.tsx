@@ -5,10 +5,12 @@
  * where it stands and whose move it is, in a sentence, with every move the
  * gate opens to the reader as a button and the track of its kind's states;
  * beside it, what the move needs from elsewhere: a parent whose move is
- * the reader's, and the open work it waits on. Under them the work sits in
- * a column (its live run, what the work is, Done when, parts, files, and
- * its activity, open) beside a rail of its facts, when it should be done,
- * and its links. Every button calls the same verbs the API and the agents
+ * the reader's, and the open work it waits on. One layout for every kind:
+ * all of it sits in a column (the head, what waits on the reader, its
+ * start, its run, the moves, what the work is, Done when, parts, files,
+ * and its activity, open) beside a rail of its facts, when it should be
+ * done, and its links, from the top. A part that is ready has Start, the
+ * same order its run sheet opens. Every button calls the same verbs the API and the agents
  * call; a peek of the Work tab draws the same view.
  */
 import { ItemTitle } from './item-title.tsx';
@@ -38,6 +40,7 @@ import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
 import { AtWork, atWork } from './item-at-work.tsx';
 import { StartBox } from './item-start.tsx';
+import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -318,6 +321,16 @@ function Sec({ id, title, n, children }: { readonly id: string; readonly title: 
 /** A forecast cannot hold while the item waits on an answer or on work not started (VAN-3147). */
 const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.agents.runs.question.step ? 'It waits on you to do a step' : 'It waits on your answer') : m.waits ? 'It waits on other work' : null);
 
+type Ask = NonNullable<Sheet['order']>;
+
+/** Each part that is ready to start, and the order that starts it: the first from the whole initiative, each after it from the top. None once an order carries it. */
+function partStarts(m: ItemModel): ReadonlyMap<string, Ask> | undefined {
+  const r = m.run;
+  if (!r || r.carried) return undefined;
+  const first = r.next.find((p) => !p.live);
+  return new Map(r.next.flatMap((p): [string, Ask][] => (p.live ? [] : p.start ? [[p.key, p.start]] : p === first && r.order ? [[p.key, r.order]] : [])));
+}
+
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   // An order is not a work item: it has a page of its own (VAN-5049).
@@ -328,39 +341,41 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
   const bodyLast = !!m.parts && m.body?.kind !== 'insight' && !m.body?.prose;
   return (
     <div className="case item-case">
-      <header className="ic-head">
-        {m.partOf ? <ParentLine p={m.partOf} /> : null}
-        <ItemTitle m={m} />
-        <p className="ic-meta">
-          <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
-          <span>{m.kind}</span>
-          {m.flow ? (
-            <a className="ic-flow" href={m.flow.href}>
-              {m.flow.text}
-            </a>
-          ) : null}
-          {m.plan ? <a href={m.plan}>Open in plan</a> : null}
-          {m.source ? (
-            <span className="ic-src">
-              <span className="src-mark" title={m.source.said} role="img" aria-label={m.source.said}>
-                <Icon name="jira" size={14} />
-              </span>
-              <a className="link" href={m.source.url}>
-                {m.source.ticket}
-              </a>
-            </span>
-          ) : null}
-        </p>
-      </header>
-      {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
-      <YourMove item={m} />
-      {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}
-      {m.blockers ? <StartBox s={m.blockers} run={m.run} api={m.api} {...(m.start ? { start: m.start } : {})} /> : null}
-      <AtWork m={m} />
-      {m.run ? <RunSheet r={m.run} /> : null}
-      <Band m={m} />
       <div className="ic-body">
         <div className="ic-work">
+          <div className="ic-front">
+            <header className="ic-head">
+              {m.partOf ? <ParentLine p={m.partOf} /> : null}
+              <ItemTitle m={m} />
+              <p className="ic-meta">
+                <KeyChip k={m.key} {...(m.href ? { href: m.href } : {})} />
+                <span>{m.kind}</span>
+                {m.flow ? (
+                  <a className="ic-flow" href={m.flow.href}>
+                    {m.flow.text}
+                  </a>
+                ) : null}
+                {m.plan ? <a href={m.plan}>Open in plan</a> : null}
+                {m.source ? (
+                  <span className="ic-src">
+                    <span className="src-mark" title={m.source.said} role="img" aria-label={m.source.said}>
+                      <Icon name="jira" size={14} />
+                    </span>
+                    <a className="link" href={m.source.url}>
+                      {m.source.ticket}
+                    </a>
+                  </span>
+                ) : null}
+              </p>
+            </header>
+            {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
+            <YourMove item={m} />
+            {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}
+            {m.blockers ? <StartBox s={m.blockers} run={m.run} api={m.api} {...(m.start ? { start: m.start } : {})} /> : null}
+            <AtWork m={m} />
+            {m.run ? <RunSheet r={m.run} /> : null}
+            <Band m={m} />
+          </div>
           {runs && !atWork(m) ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
           {m.stale ? <Stale s={m.stale} /> : null}
           {m.failed ? <Failed f={m.failed} /> : null}
@@ -370,7 +385,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {bodyLast ? null : body}
           {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} sealed={m.hero?.look === 'certified'} /> : null}
           {m.goal ? <GoalSection g={m.goal} /> : null}
-          {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} me={m.me} /> : null}
+          {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} me={m.me} starts={partStarts(m)} /> : null}
           {bodyLast ? body : null}
           {m.steps ? <Steps s={m.steps} /> : null}
           {m.frontier ? <Frontier f={m.frontier} /> : null}
