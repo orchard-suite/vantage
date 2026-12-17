@@ -13,7 +13,7 @@ import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, MountedView, ViewId } from './display.ts';
 import type { Focus } from '../work-focus.ts';
 import type { Parts } from '../../tracking/goal-parts.ts';
-import type { PaceMark } from '../../tracking/goal-pace.ts';
+import type { PaceMark, Past } from '../../tracking/goal-pace.ts';
 import type { Look } from '../../tracking/look.ts';
 
 /** A ring's class: the state class of an item. */
@@ -44,8 +44,8 @@ export type Cell =
   | { readonly kind: 'key'; readonly key: string }
   /** What it waits on, flagged. */
   | { readonly kind: 'waits'; readonly keys: readonly string[] }
-  /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` says its measure, when it has gone past its target. */
-  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: string };
+  /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` is its measure, when it has gone past its target: the share it reached, over 1, and in words. */
+  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past };
 
 /** A group's color, from the path palette: one a status never uses. */
 export const HUES = ['blue', 'violet', 'teal', 'pink', 'slate'] as const;
@@ -58,12 +58,18 @@ export function hueOf(id: string): Hue {
   return HUES[h % HUES.length]!;
 }
 
-/** A short badge at a row's front in place of its ring: a goal's shape, O or KR. `strong` fills it. */
+/** A short badge at a row's front in place of its ring: a goal's shape, O or KR, in its shape's own color. */
 export interface RowBadge {
   readonly text: string;
   /** The badge's whole word, for its hover and a reader that cannot see it. */
   readonly title: string;
-  readonly strong?: boolean;
+  readonly tone: 'violet' | 'amber';
+}
+
+/** A small pill after a row's title, with its whole words on hover. */
+export interface RowTag {
+  readonly text: string;
+  readonly title: string;
 }
 
 /** The quiet line under a row's title. */
@@ -86,6 +92,10 @@ export interface ListRow {
   readonly look?: Look;
   /** A badge drawn in place of its ring. */
   readonly badge?: RowBadge;
+  /** A pill after its title. */
+  readonly tag?: RowTag;
+  /** The tree draws it a shade stronger, as an Objective above its Key Results. */
+  readonly strong?: boolean;
   /** Its key chip's hover card line: its state in words. */
   readonly line: string;
   readonly sub?: RowSub;
@@ -136,6 +146,10 @@ export interface Grouping extends Choice {
 export interface Prop extends Choice {
   /** The table's column width, as a grid track. */
   readonly track?: string;
+  /** Its column's head in the tree, where that says more than its name. */
+  readonly head?: string;
+  /** Its column's width in a one-line tree, where that differs from the table's. */
+  readonly line?: string;
 }
 
 /** Where the roadmap surface mounts, for a view the engine does not lay out itself: the kind, what it draws (VAN-3125), the filters, and the live stream. */
@@ -186,12 +200,13 @@ export interface ListSource {
   readonly focus?: Focus;
   /**
    * The tree lays its top rows out in this grouping's groups, each after the
-   * first under its name; absent, it is one tree. `fit` holds the tree to
-   * its width while its columns have room: a title wraps instead of pushing
-   * the columns off the side. Where they have none, each row stacks: its
-   * title, then its cells below it.
+   * first under its name; absent, it is one tree. `line` keeps every row to
+   * one line, each value in its own column, so the eye runs down a column
+   * across the whole set: where the columns have no room the tree scrolls
+   * sideways, and only on a phone does a row stack. `head` names the title
+   * column.
    */
-  readonly tree?: { readonly group: string; readonly fit?: boolean };
+  readonly tree?: { readonly group: string; readonly line?: boolean; readonly head?: string };
 }
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts). */

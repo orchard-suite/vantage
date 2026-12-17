@@ -14,7 +14,7 @@ import type { Drop, Group, Grouping, ListRow } from '../../../../hub/src/web/lis
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { useList } from './acts.tsx';
-import { CellView, MarkView, PropCells, RowKey, RowMark, SubLine } from './cells.tsx';
+import { CellView, MarkView, PropCells, RowKey, RowMark, RowTagView, SubLine } from './cells.tsx';
 import { PickBox, usePeekRow } from './rows.tsx';
 
 /** A column's limit on work in flight, marked when it is past it; a person's move still lands. */
@@ -211,7 +211,9 @@ export function TreeRows() {
     kids.get(up)!.push(r);
   }
   const props = l.d.props.map((id) => l.src.props.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
-  const tracks = ['minmax(280px,3fr)', ...props.map((p) => p.track ?? 'minmax(96px,1fr)')];
+  const line = l.src.tree?.line === true;
+  // A one-line tree hands its title every pixel the columns leave, and never less than the longest title.
+  const tracks = line ? ['minmax(max-content,1fr)', ...props.map((p) => p.line ?? p.track ?? 'max-content')] : ['minmax(280px,3fr)', ...props.map((p) => p.track ?? 'minmax(96px,1fr)')];
   const seen = new Set<string>();
   const rows: { r: ListRow; depth: number; under: readonly string[]; parent: boolean; head?: Group }[] = [];
   const walk = (r: ListRow, depth: number, under: readonly string[], head?: Group): void => {
@@ -226,7 +228,7 @@ export function TreeRows() {
   grouped(kids.get('') ?? [], by).forEach((part, n) => part.rows.forEach((r, i) => walk(r, 0, [], n > 0 && i === 0 ? part.group : undefined)));
   const fold = (key: string): void => setShut((s) => (s.has(key) ? new Set([...s].filter((k) => k !== key)) : new Set([...s, key])));
   return (
-    <div className={`ls ls-tree${l.src.tree?.fit ? ' fit' : ''} ${l.d.density}`}>
+    <div className={`ls ls-tree${line ? ' line' : ''} ${l.d.density}`}>
       <div className="tr-tools">
         <button type="button" className="btn sm" onClick={() => setShut(new Set())}>
           Expand all
@@ -237,10 +239,10 @@ export function TreeRows() {
       </div>
       <div className="tb" role="treegrid" aria-label={l.src.label} style={{ '--tb-cols': tracks.join(' ') } as CSSProperties}>
         <div className="tb-r tb-h" role="row">
-          <span role="columnheader">Title</span>
+          <span role="columnheader">{l.src.tree?.head ?? 'Title'}</span>
           {props.map((p) => (
             <span key={p.id} role="columnheader">
-              {p.text}
+              {p.head ?? p.text}
             </span>
           ))}
         </div>
@@ -267,7 +269,7 @@ function TreeRow({ r, depth, hidden, parent, open, fold, props }: { readonly r: 
   const l = useList();
   const { className, ...drag } = l.row(r);
   return (
-    <div className={`tb-r tr-r${r.quiet ? ' quiet' : ''}${className}`} role="row" data-depth={depth} style={{ '--depth': depth } as CSSProperties} hidden={hidden} {...usePeekRow(r)} {...drag}>
+    <div className={`tb-r tr-r${r.quiet ? ' quiet' : ''}${r.strong ? ' tr-strong' : ''}${className}`} role="row" data-depth={depth} style={{ '--depth': depth } as CSSProperties} hidden={hidden} {...usePeekRow(r)} {...drag}>
       <span role="cell" className="tr-title">
         {parent ? (
           <button type="button" className="tr-tog" aria-expanded={open} aria-label={`Fold the parts of ${r.key}`} onClick={fold}>
@@ -281,6 +283,7 @@ function TreeRow({ r, depth, hidden, parent, open, fold, props }: { readonly r: 
         </span>
         <span className="tr-words">
           <RowKey r={r} /> <span className="ls-t">{r.title}</span>
+          <RowTagView r={r} />
           {r.sub ? <SubLine s={r.sub} /> : null}
         </span>
       </span>

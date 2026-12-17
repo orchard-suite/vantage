@@ -96,19 +96,21 @@ export const LIST_CSS = `
 .tb-title{display:flex;gap:8px;align-items:flex-start;max-width:520px}
 .tb-mark{display:flex;align-items:center;height:20px;flex:none}
 .ls.compact .tb-r>span{padding-top:5px;padding-bottom:5px}
-.ls-tree.fit>.tb{min-width:min-content}
-.ls-tree.fit{container:tree/inline-size}
-@container tree (max-width:760px){
-.ls-tree.fit>.tb{display:block;min-width:0}
-.ls-tree.fit .tb-h{display:none}
-.ls-tree.fit .tb-r.tr-group{display:block}
-.ls-tree.fit .tr-group>span{flex-wrap:wrap}
-.ls-tree.fit .tr-group b{white-space:nowrap}
-.ls-tree.fit .tb-r.tr-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 12px 10px calc(38px + var(--depth) * 16px)}
-.ls-tree.fit .tb-r.tr-r>span{padding:0}
-.ls-tree.fit .tb-r.tr-r>span:empty{display:none}
-.ls-tree.fit .tr-r>.tr-title{flex:1 1 100%;margin-left:-26px;padding-left:0!important}
-.ls-tree.fit .tr-r>span:has(.gl-bar){flex:1 1 220px}
+.ls-tree.line .tb-r{align-items:center}
+.ls-tree.line .tb-r>span{padding-top:12px;padding-bottom:12px}
+.ls-tree.line .tr-words{white-space:nowrap;overflow-wrap:normal}
+.ls-tree.line .tr-strong{background:color-mix(in srgb,var(--panel) 60%,var(--raise))}
+.ls-tree.line .tr-strong .ls-t{font-weight:var(--w-medium)}
+@container main (max-width:640px){
+.ls-tree.line>.tb{display:block;min-width:0}
+.ls-tree.line .tb-h{display:none}
+.ls-tree.line .tb-r.tr-group{display:block}
+.ls-tree.line .tb-r.tr-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 14px}
+.ls-tree.line .tb-r.tr-r>span{padding:0}
+.ls-tree.line .tb-r.tr-r>span:empty{display:none}
+.ls-tree.line .tr-r>.tr-title{flex:1 1 100%;padding-left:calc(var(--depth) * 12px)!important}
+.ls-tree.line .tr-words{white-space:normal;overflow-wrap:anywhere}
+.ls-tree.line .tr-r>span:has(.gl-bar){flex:1 1 100%}
 }
 .tr-tools{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--line)}
 .tr-title{display:flex;gap:6px;align-items:flex-start;padding-left:calc(12px + var(--depth) * 22px)!important}
@@ -119,7 +121,9 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .tr-words{min-width:0;overflow-wrap:anywhere}
 .tr-words .ls-sub{display:block}
 .row-badge{display:inline-grid;place-items:center;height:20px;min-width:26px;padding:0 5px;flex:none;border-radius:var(--r-xs);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-strong) var(--fs-xs) var(--font);letter-spacing:.02em}
-.row-badge.strong{background:var(--press);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.row-badge.violet{background:color-mix(in srgb,var(--path-violet) 18%,var(--panel));color:color-mix(in srgb,var(--path-violet) 65%,var(--ink));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--path-violet) 40%,var(--panel))}
+.row-badge.amber{background:color-mix(in srgb,var(--path-amber) 14%,var(--panel));color:color-mix(in srgb,var(--path-amber) 55%,var(--ink));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--path-amber) 40%,var(--panel))}
+.row-tag{display:inline-block;margin-left:8px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .hue-dot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:var(--r-2xs);flex:none}
 .tr-group{background:var(--sunken)}
 .tr-group>span{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-size:var(--fs-s);color:var(--muted)}

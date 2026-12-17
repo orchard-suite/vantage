@@ -120,12 +120,20 @@ export function PropCells({ r, d, only, except }: { readonly r: ListRow; readonl
 /** A row's mark: its badge where it carries one, else its ring. */
 export const RowMark = ({ r }: { readonly r: ListRow }) =>
   r.badge ? (
-    <span className={`row-badge${r.badge.strong ? ' strong' : ''}`} title={r.badge.title} aria-label={r.badge.title}>
+    <span className={`row-badge ${r.badge.tone}`} title={r.badge.title} aria-label={r.badge.title}>
       {r.badge.text}
     </span>
   ) : (
     <Ring cls={r.cls} look={r.look} />
   );
+
+/** The pill after a row's title, where it carries one. */
+export const RowTagView = ({ r }: { readonly r: ListRow }) =>
+  r.tag ? (
+    <span className="row-tag" title={r.tag.title}>
+      {r.tag.text}
+    </span>
+  ) : null;
 
 /** A row's key chip, with its hover card. */
 export const RowKey = ({ r }: { readonly r: ListRow }) =>

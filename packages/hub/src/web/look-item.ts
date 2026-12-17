@@ -322,10 +322,11 @@ export const GOAL_CSS = `
 .gl-bar{--gl-c:var(--accent);--gl-ink:var(--ink2);display:inline-flex;align-items:center;gap:8px;min-width:140px}
 .gl-bar.met,.gl-bar.track,.gl.met,.gl.track{--gl-c:var(--path-emerald);--gl-ink:var(--health-ok)}
 .gl-bar.risk,.gl.risk{--gl-c:var(--path-amber);--gl-ink:var(--health-risk)}
-.gl-track{position:relative;display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
-.gl-pace{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.gl-track{position:relative;display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well)}
+.gl-fill{position:absolute;inset:0;display:flex;border-radius:inherit;overflow:hidden}
+.gl-pace{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:var(--r-2xs);background:var(--ink)}
 .gl-gap{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--gl-c) 70%,transparent) 0 3px,transparent 3px 6px)}
-.gl-past{width:0;height:0;margin-left:-6px;border-left:6px solid var(--gl-c);border-top:5px solid transparent;border-bottom:5px solid transparent;flex:none}
+.gl-past{position:absolute;right:-7px;top:50%;margin-top:-5px;width:0;height:0;border-left:6px solid var(--gl-c);border-top:5px solid transparent;border-bottom:5px solid transparent}
 .gl-st{display:inline-flex;align-items:center;gap:5px;color:var(--gl-ink);font-size:var(--fs-s);white-space:nowrap}
 .gl-st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gl-c)}
 .gl-pacew.behind{color:var(--warn-ink)}
