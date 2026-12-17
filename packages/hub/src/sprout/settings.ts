@@ -103,7 +103,8 @@ export const SproutSettingsSchema = z
     hosts: z
       .object({
         own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
-        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation that names an agent template its person holds in a sandbox of its own, behind the gate; a conversation that names none stays in the hub, the assistant; off by default"),
+        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation that names an agent template its person holds in a sandbox of its own, behind the gate; a conversation that names none stays in the hub, the assistant, unless template names one; off by default"),
+        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080): every conversation then runs on the shared host, equipped as the person's laptop is, and the hub's own engine runs none. Each person must hold it"),
       })
       .strict()
       .default({ own_machines: false, shared: false })
@@ -138,7 +139,7 @@ interface Stored {
   readonly seat?: SeatSettings;
   readonly records?: Records;
   readonly desk_read?: DeskReadSettings;
-  readonly hosts?: { readonly own_machines: boolean; readonly shared?: boolean };
+  readonly hosts?: { readonly own_machines: boolean; readonly shared?: boolean; readonly template?: string | undefined };
   readonly persona?: string;
 }
 
@@ -156,12 +157,14 @@ export interface SproutConfig {
   readonly ownMachines: boolean;
   /** The shared host runs a conversation that names an agent template its person holds. */
   readonly sharedHost: boolean;
+  /** The template a conversation runs on, on the shared host, when its person names none (ORC-0080). */
+  readonly hostTemplate?: string;
 }
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
-  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false };
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}) };
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
@@ -217,7 +220,7 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
   const [s, teams, sync, limits, keep, stored, policy] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>, hubPolicy(ctx, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost, ...(stored?.hosts?.template ? { template: stored.hosts.template } : {}) }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
   const room = can(p, 'sprout', 'read');
   const text = `${header(room ? sync : undefined, room ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };

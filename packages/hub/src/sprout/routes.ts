@@ -26,7 +26,7 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { defaultModel, startConversation } from './start.ts';
+import { defaultModel, defaultPlace, startConversation } from './start.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -174,7 +174,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const input = await body(c, NewSchema);
     // The person's conversation for today: found, or made by their first message of the day (VAN-5042 point 5).
     if (input.today) {
-      const { row, made } = await today(ctx, o, input.model ?? defaultModel(ctx), input.zone);
+      // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).
+      const place = await defaultPlace(ctx, c.get('principal')!, o);
+      const { row, made } = await today(ctx, o, input.model ?? defaultModel(ctx), input.zone, { ...(place.host ? { host: place.host } : {}), ...(place.template ? { template: place.template.name } : {}) });
       if (made) {
         ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, day: row.day });
         ctx.metrics.sproutOpened.add(1, { from: 'day' });

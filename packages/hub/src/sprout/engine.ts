@@ -14,9 +14,8 @@
  * them; a turn whose copy died is taken up once its lease runs out. A copy
  * that lost a lease lets that session go and writes nothing more. A web
  * copy runs no session: it holds the engine's front, which only passes a
- * stop or an answer on. With SPROUT_RUNS_IN=graft, each process runs in
- * Graft's seats' engine instead (seats.ts, ORC-0071), and a copy holds only
- * its pipe; the slots, leases, and line stay as they are.
+ * stop or an answer on. An estate that runs Graft runs Sprout there, on the
+ * shared host (ORC-0080), and this engine runs none of its conversations.
  */
 import { mkdir, rm } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
@@ -44,7 +43,6 @@ import type { Session, StartSession } from './session.ts';
 import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
 import { conversationById, dropWaiting, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
-import { startSeat } from './seats.ts';
 import { hubPolicy } from '../hub-settings.ts';
 
 /** Tokens a conversation reaches before it is compacted (VAN-5042 point 8). */
@@ -171,7 +169,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         runner,
         idleMs: ctx.config.SPROUT_IDLE_SECONDS * 1000,
         allow: async (card) => {
-          if (ctx.config.SPROUT_RUNS_IN === 'hub' && !sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
+          if (!sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
           const a = await allowance(ctx.db, ctx.config, row.org_id, row.user_id);
           const no = refusal(a);
           if (no) return { refused: no.message };
@@ -344,13 +342,10 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
 export function claudeSession(ctx: AppContext): StartSession {
   const store = transcriptStore(ctx.db);
   return async (input, o) => {
-    // In Graft, the process holds no credential of the hub's: the gate gives it the model under the seat's own secret (ORC-0071).
-    const row = ctx.config.SPROUT_RUNS_IN === 'graft' ? await conversationById(ctx.db, o.conversationId) : undefined;
-    const seat = row ? await startSeat(ctx, row, o.background) : undefined;
-    const key = seat ? undefined : await currentKey(ctx.config);
-    if (!seat && !key) throw new Error('Sprout has no model credential.');
-    const home = seat ? seat.home : join(tmpdir(), 'sprout', o.conversationId);
-    const cwd = seat ? join(seat.home, 'work') : join(tmpdir(), 'sprout-work');
+    const key = await currentKey(ctx.config);
+    if (!key) throw new Error('Sprout has no model credential.');
+    const home = join(tmpdir(), 'sprout', o.conversationId);
+    const cwd = join(tmpdir(), 'sprout-work');
     await Promise.all([mkdir(home, { recursive: true }), mkdir(cwd, { recursive: true })]);
     // Each session writes its skills afresh, in its own home, which goes when it closes.
     const plugins = await writePlugins(join(home, 'plugins'), o.door.skills ?? []);
@@ -371,8 +366,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         settings: { autoCompactWindow: COMPACT_AT, disableSkillShellExecution: true, disableBundledSkills: true },
         systemPrompt: [sproutInstructions({ ...o.person, web: o.door.web !== undefined }, o.door.outside), skillsNote(o.door.skills ?? []), o.door.web?.note].filter(Boolean).join('\n\n'),
         cwd,
-        env: processEnv(home, key ? credentialEnv(ctx.config, key) : {}, process.env, ctx.config.SPROUT_CACHE),
-        ...(seat ? { spawnClaudeCodeProcess: seat.spawn } : {}),
+        env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,
         includePartialMessages: true,
         // Claude Code's guess at the person's next message, offered as ghost text in the box.
@@ -392,7 +386,6 @@ export function claudeSession(ctx: AppContext): StartSession {
       close: () => {
         q.close();
         void rm(home, { recursive: true, force: true });
-        void seat?.close();
       },
     };
     return session;

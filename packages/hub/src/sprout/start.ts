@@ -13,6 +13,8 @@ import { aboutOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import type { AboutRef } from './contract.ts';
 import { advance } from './hosted.ts';
 import { heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
+import { heldTemplate } from '../catalog/templates.ts';
+import { sproutSettings } from './settings.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** What a person asks for when they start a conversation. */
@@ -40,33 +42,51 @@ export interface Started {
   readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'new';
 }
 
+/** Where a conversation runs and on which template: a host, or none for the hub. */
+export interface Place {
+  readonly host?: string;
+  readonly template?: Usable;
+}
+
+/**
+ * Where a conversation its person names no template for runs: on the shared
+ * host, on the estate's template for it, where the estate names one
+ * (ORC-0080); else in the hub, the assistant every person has.
+ */
+export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner): Promise<Place> {
+  const s = await sproutSettings(ctx.db, o.orgId);
+  return s.hostTemplate ? { host: SHARED_HOST, template: await heldTemplate(ctx, p, s.hostTemplate) } : {};
+}
+
 /**
  * Where a new conversation runs: the machine named, which must be one its
  * person named; else the shared host, for a template its person holds,
- * where the estate runs one; else the hub. The shared host runs Claude Code
- * with a shell and files, so it runs only what a template its person holds
- * says, never a chat that names none (ORC-0077 point 13).
+ * where the estate runs one; else the estate's own template for a
+ * conversation that names none; else the hub. The shared host runs Claude
+ * Code with a shell and files, so it runs only what a template its person
+ * holds says (ORC-0077 point 13).
  */
-async function hostFor(ctx: AppContext, o: Owner, machine: string | undefined, template: Usable | undefined): Promise<string | undefined> {
+async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string | undefined, template: Usable | undefined): Promise<Place> {
   if (machine !== undefined && machine !== SHARED_HOST) {
     if (template) throw badRequest('a machine of your own runs the agent it has; an agent template runs on the shared host');
     await heldHost(ctx.db, { ...o, machine });
-    return machine;
+    return { host: machine };
   }
   if (!template) {
-    if (machine === SHARED_HOST) throw badRequest('the shared host runs an agent template you hold: name one');
-    return undefined;
+    const place = await defaultPlace(ctx, p, o);
+    if (machine === SHARED_HOST && !place.template) throw badRequest('the shared host runs an agent template you hold: name one');
+    return place;
   }
   if (!(await sharedHost(ctx.db, o.orgId))) throw badRequest('this hub runs no shared host; an admin turns it on in Sprout\'s settings (hosts.shared)');
-  return SHARED_HOST;
+  return { host: SHARED_HOST, template };
 }
 
 /** Starts a conversation for its person, on the host it belongs on, with what it was opened from. */
 export async function startConversation(ctx: AppContext, p: Principal, o: Owner, open: Opening): Promise<Started> {
   // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
   const about = open.about ? await aboutOf(ctx, p, open.about) : undefined;
-  const host = await hostFor(ctx, o, open.host, open.template);
-  const row = await createConversation(ctx.db, o, open.model, host, open.template?.name);
+  const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
+  const row = await createConversation(ctx.db, o, open.model, host, template?.name);
   // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
   // A step's button does the step's work, so the agent speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
