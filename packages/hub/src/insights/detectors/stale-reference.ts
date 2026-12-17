@@ -17,11 +17,14 @@ const fixOf = (s: StaleRef): Fix | undefined => {
   return { address: s.record, old: s.cited, new: s.use!, all: true, why: `Write ${s.use} where ${s.record} says ${s.cited}${s.by ? `, as ${s.by} decided` : ''}.` };
 };
 
+/** A name as the record writes it, in quotes unless it already is in quotes or code. */
+const quoted = (name: string | undefined): string => (name && /^[`"]/.test(name) ? name : `"${name ?? ''}"`);
+
 /** What it says, in plain words for a person: the title, and the one line under it. */
 const wordsOf = (s: StaleRef): { title: string; lead: string } => {
   if (s.why === 'superseded') return { title: `${s.record} still points to ${s.cited}, now replaced`, lead: `Point it to ${s.use}, or keep it if the mention is history.` };
   if (s.why === 'withdrawn') return { title: `${s.record} still lists ${s.cited} as related, though it no longer holds`, lead: `Take ${s.cited} off its related records, or keep it if the link is history.` };
-  return { title: `${s.record} still uses the retired name ${/^[`"]/.test(s.cited) ? s.cited : `"${s.cited}"`}`, lead: `${s.by ? `${s.by} retired it. ` : ''}Rewrite each sentence with ${s.use} where it means the retired idea, or keep it if it means something else, quotes a person, or is history.` };
+  return { title: `${s.record} still says ${quoted(s.cited)}, a name dropped for ${quoted(s.use)}`, lead: `${s.by ? `${s.by} retired it. ` : ''}Rewrite each sentence with ${s.use} where it means the retired idea, or keep it if it means something else, quotes a person, or is history.` };
 };
 
 /** The finding for one stale reference. */

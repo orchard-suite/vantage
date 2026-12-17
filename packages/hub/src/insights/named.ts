@@ -1,10 +1,10 @@
 /**
  * The hub writes an insight's title for a person new to the program
  * (VAN-0023): every item or record its detector names by key is named by
- * its own title, whole, which a newcomer can read, while the title stays
- * one line a newcomer reads at once; past that, by what it is ("a roadmap
- * item", "a decision record"), and the body names it. A key the hub cannot
- * find stays as it is.
+ * what it is and its own title, whole ("decision record "Claims expire""),
+ * which a newcomer can read, while the title stays one line a newcomer
+ * reads at once; past that, by what it is alone ("a decision record"), and
+ * the body names it. A key the hub cannot find stays as it is.
  */
 import type { Db } from '../db/db.ts';
 import { WRITTEN_TITLE_MAX } from '../tracking/state.ts';
@@ -46,12 +46,12 @@ export async function titlesOf(db: Db, orgId: string, keys: readonly string[]): 
 
 const KEY = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 
-/** A title with each key named: by its title, whole, while the line fits; else by what it is. */
+/** A title with each key named: by what it is and its title, whole, while the line fits; else by what it is. */
 export async function namedTitle(db: Db, orgId: string, title: string): Promise<string> {
   if (!keysIn(title).length) return title;
   const names = await titlesOf(db, orgId, keysIn(title));
   const whole = new Set<string>();
-  const write = (): string => title.replace(KEY, (k) => (whole.has(k) ? `"${names.get(k)!.title}"` : (names.get(k)?.noun ?? k)));
+  const write = (): string => title.replace(KEY, (k) => (whole.has(k) ? `${names.get(k)!.noun.replace(/^an? /, '')} "${names.get(k)!.title}"` : (names.get(k)?.noun ?? k)));
   for (const k of keysIn(title).filter((x) => names.has(x))) {
     whole.add(k);
     if (write().length > WRITTEN_TITLE_MAX) whole.delete(k);
