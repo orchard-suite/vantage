@@ -44,10 +44,11 @@ export interface MirrorRow {
   readonly workspace_id: string;
   readonly org_id: string;
   readonly source_id: string | null;
-  readonly tracker: 'jira';
+  readonly tracker: 'jira' | 'confluence';
   readonly site: string;
   readonly project: string;
-  readonly kind_id: string;
+  /** The type its items take; a Confluence mirror whose mapping makes no item has none. */
+  readonly kind_id: string | null;
   readonly mapping: string;
   readonly live: boolean;
   readonly started_by: string | null;
@@ -88,7 +89,7 @@ export interface MirrorResult {
 const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates'];
 
 /** The tracker's own words for where the mirror reads, as an item's body says it came from. */
-export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${trackerName(m.tracker)} ${m.site} project ${m.project}`;
+export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${trackerName(m.tracker)} ${m.site} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project}`;
 
 /** The connector's app, writing its own workspace: the one writer a live mirror takes. */
 export function writerOf(source: Pick<SourceRow, 'id' | 'org_id'>, m: MirrorRow): Principal {
@@ -344,21 +345,22 @@ export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow 
 /** Every tracker field the source's live mirror's mapping names, custom fields among them, for its connector to read; none when it writes no live mirror. */
 export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> {
   const m = await liveMirrorBySource(db, sourceId);
-  return m ? mappedFields(parseMapping(m.mapping)) : [];
+  return m?.tracker === 'jira' ? mappedFields(parseMapping(m.mapping)) : [];
 }
 
 /**
  * Writes one batch of a mirror's tickets into its workspace (VAN-3076), read by a run that began at `observed`:
  * each ticket a tracker event named is read, and each change no event named is reported as missed.
+ * A Confluence mirror's template pages come as tickets too, each placed by its rule's own mapping (VAN-3202).
  */
-export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[], observed = new Date().toISOString()): Promise<MirrorResult> {
+export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[], observed = new Date().toISOString(), rule?: Mapping): Promise<MirrorResult> {
   const empty = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0, linked: 0, unmapped: {}, missed: [] };
   const m = await liveMirrorBySource(ctx.db, source.id);
   if (!m) return { ...empty, warnings: [`${source.slug} sent ${tickets.length} tickets, but it writes no live mirror; they were not written`] };
-  const found = await kindById(ctx.db, m.kind_id);
-  if (!found) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
+  const found = m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
+  if (!found || !m.kind_id) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
   const p = writerOf(source, m);
-  const { mapping } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), found.address.split('/')[0]);
+  const { mapping } = await inKindTerms(ctx.db, m.org_id, rule ?? parseMapping(m.mapping), found.address.split('/')[0]);
   const warnings: string[] = [];
   // A custom field's label is declared by the first value Jira sends for it, before any ticket is written with it.
   const declared = await declareSeenLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
@@ -388,8 +390,9 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
     }
     if (out.created + out.changed > was) moved.push(t);
   }
-  const missed = await missedChanges(ctx.db, m.workspace_id, moved);
-  await readHeard(ctx.db, m.workspace_id, tickets.map((t) => t.key), observed);
+  // A wiki says nothing of its changes as they happen: only a tracker's tickets are heard of.
+  const missed = m.tracker === 'jira' ? await missedChanges(ctx.db, m.workspace_id, moved) : [];
+  if (m.tracker === 'jira') await readHeard(ctx.db, m.workspace_id, tickets.map((t) => t.key), observed);
   if (missed.length) {
     warnings.push(`${missed.length} changed tickets were read with no tracker event naming them: ${missed.slice(0, 10).join(', ')}`);
     ctx.log.warn('mirror.events.missed', { workspaceId: m.workspace_id, sourceId: source.id, missed: missed.length, keys: missed.slice(0, 20) });
@@ -397,7 +400,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   await keepLinks(ctx.db, m.workspace_id, tickets);
   const linked = await reconcileLinks(r, tickets.map((t) => t.key));
   // What the mapping could not place stays said until the mapping changes: each value with the count from the last run that met it.
-  await ctx.db.query("update workspace_mirrors set unmapped = $2 where workspace_id = $1", [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, r.u))]);
+  if (!rule) await ctx.db.query("update workspace_mirrors set unmapped = $2 where workspace_id = $1", [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, r.u))]);
   ctx.log.info('mirror.written', { workspaceId: m.workspace_id, sourceId: source.id, tickets: tickets.length, ...out, linked, unmapped: Object.keys(r.u).length, failed: warnings.length });
   return { ...out, linked, unmapped: r.u, missed, warnings };
 }

@@ -46,7 +46,7 @@ export function checkPush(input: PushInput): PushOutput {
   if (!checked.ok) return checked;
   // Every text a source brings in passes the secret guard before it is stored at all (VANW-909).
   const { batch, tally } = maskBatch(checked.batch);
-  const warnings = tally.count ? [...checked.warnings, `masked ${tally.count} values shaped like a secret; rotate them where they came from${tally.tickets.size ? ` (tickets ${[...tally.tickets.keys()].slice(0, 10).join(', ')})` : ''}`] : checked.warnings;
+  const warnings = tally.count ? [...checked.warnings, `masked ${tally.count} values shaped like a secret; rotate them where they came from${tally.tickets.size ? ` (tickets ${[...tally.tickets.keys()].slice(0, 10).join(', ')})` : ''}${tally.pages.size ? ` (pages ${[...tally.pages.keys()].slice(0, 10).join(', ')})` : ''}`] : checked.warnings;
   const { shape } = checked;
   const stored: StoredPush = { batch, warnings, startedAt: input.receivedAt, who: input.who };
   return { ok: true, shape, stored: JSON.stringify(stored), entities: batch.entities.length, relations: batch.relations.length, partial: batch.partial ?? false, observed: batch.observed, warnings };

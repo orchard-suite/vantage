@@ -1,0 +1,72 @@
+/**
+ * A Confluence mirror's mapping (VAN-3202). It names which pages are
+ * template pages, kept as items of the mirror's own type rather than as
+ * pages: each rule matches by a title pattern, by the page or folder a page
+ * sits under at any depth, or both, and places what the page holds as an
+ * import mapping places a ticket (`tracking/import-map.ts`), its fields
+ * being the page's headings and the cells of its two-column tables. A page
+ * no rule matches is a page. A mapping with no rules keeps every page as a
+ * page and makes no item.
+ */
+import { parse } from 'yaml';
+import { z } from 'zod';
+import type { WikiNode } from '@vantage/connectors';
+import { HttpError } from '../http.ts';
+import { checkMapping, type Mapping } from '../tracking/import-map.ts';
+
+const MatchSchema = z
+  .object({
+    title: z.string().trim().min(1).optional().describe('A title pattern; * stands for any words: "Release approval: *"'),
+    under: z.string().trim().min(1).optional().describe('The title or the id of a page or folder the page sits under, at any depth'),
+  })
+  .strict()
+  .refine((m) => m.title !== undefined || m.under !== undefined, 'a match names a title, a page it sits under, or both');
+
+export type WikiMatch = z.output<typeof MatchSchema>;
+
+export interface WikiRule {
+  readonly match: WikiMatch;
+  readonly mapping: Mapping;
+}
+
+export interface WikiMapping {
+  readonly items: readonly WikiRule[];
+}
+
+const RuleSchema = z.object({ match: MatchSchema }).passthrough();
+const WikiMappingSchema = z.object({ items: z.array(RuleSchema).max(50).default([]) }).strict();
+
+/** A rule's own placement, with the state field a template page seldom has made optional. */
+const ruleMapping = (rest: Record<string, unknown>): Mapping => checkMapping({ state: 'Status', states: {}, ...rest });
+
+/** The mapping a Confluence mirror keeps, read; throws 400 with the reason when it is not one. */
+export function parseWikiMapping(text: string): WikiMapping {
+  let raw: unknown;
+  try {
+    raw = text.trim() ? parse(text) : {};
+  } catch (err) {
+    throw new HttpError(400, `the mapping is not YAML: ${(err as Error).message}`);
+  }
+  const got = WikiMappingSchema.safeParse(raw ?? {});
+  if (!got.success) throw new HttpError(400, `the mapping does not fit: ${got.error.issues.map((i) => `${i.path.join('.') || 'mapping'}: ${i.message}`).join('; ')}`);
+  return { items: got.data.items.map(({ match, ...rest }) => ({ match, mapping: ruleMapping(rest) })) };
+}
+
+/** A title pattern as a test: case and spacing aside, * stands for anything. */
+function titleTest(pattern: string): RegExp {
+  const parts = pattern.trim().toLowerCase().split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  return new RegExp(`^${parts.join('.*')}$`);
+}
+
+const sameTitle = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Which rule, if any, makes a node an item; the first that matches wins. */
+export function ruleFor(rules: readonly WikiRule[], node: WikiNode, byId: ReadonlyMap<string, WikiNode>): WikiRule | undefined {
+  if (node.kind !== 'page' || node.restricted) return undefined;
+  const above: WikiNode[] = [];
+  for (let at = node.parent ? byId.get(node.parent) : undefined, seen = new Set<string>(); at && !seen.has(at.id); at = at.parent ? byId.get(at.parent) : undefined) {
+    seen.add(at.id);
+    above.push(at);
+  }
+  return rules.find(({ match }) => (match.title === undefined || titleTest(match.title).test(node.title.trim().toLowerCase())) && (match.under === undefined || above.some((a) => a.id === match.under || sameTitle(a.title, match.under!))));
+}

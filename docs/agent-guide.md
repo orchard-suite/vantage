@@ -10443,6 +10443,89 @@ to that link.
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done.
 
+### Mirroring a Confluence space into a space
+
+A team's Confluence space can be mirrored into a space of its own the same
+way (VAN-3202), so its pages live in Vantage before the team switches
+over: people and agents read them here, and Orrery and other readers take
+them from Vantage. It is a mirror like a Jira one: locked, written only by
+its `confluence-mirror` connector, cut over with `"action": "cutover"`,
+copied once with `"once": "archive"`, and set beside a native space with
+`sister`. What the Jira mirror section says of the lock, the connector
+behind it, members, a sister, cutover, and a copy holds here too.
+
+- **Set one up.** Make the space, then a `confluence-mirror` connector
+  there. Its settings are `url` (the site, `https://example.atlassian.net`),
+  `space` (the space key), `email`, and `token`, an API token as a Key
+  Vault secret URL. Then turn it on:
+
+  ```json
+  {"action": "mirror", "slug": "payments-wiki", "connector": "wiki", "kind": "REL", "sister": "payments", "mapping": "<the YAML below>"}
+  ```
+
+  A mapping of `items: []` keeps every page as a page and needs no type.
+- **Pages.** Each page becomes a document of its own with one page,
+  named by its title. The tree carries over: a Confluence folder, and a
+  page with pages under it, becomes a folder of the same name holding
+  that page's document first and its children after, in Confluence's
+  order; the home page sits at the top. A link to a page of the space
+  points at its document (`view:<slug>>page`); a link to a page the
+  mirror does not keep points back at Confluence. A picture the page
+  shows is kept with it, and any other file up to 2 MB is kept as an
+  artifact; a larger one stays a link to Confluence. Every page gets
+  its document as soon as the tree names it, so links land even before
+  its text arrives. A page renamed or moved keeps its document; a page
+  deleted in Confluence stays as it was.
+- **Template pages as items.** A page made from a template (a release
+  approval, a change request) can become an item of the space's one
+  type instead of a page, so its values can be searched and counted. A
+  rule matches pages by a title pattern (`*` stands for any words), by
+  the page or folder they sit under at any depth, or both, and places
+  what the page holds as the import mapping places a ticket. A page's
+  fields are its headings (the text under each) and the cells of its
+  tables of two columns (each row a name and its value), or of a table
+  with one row under its heading row; a date reads as a date and a
+  status as a choice. The first rule that matches wins.
+
+  ```yaml
+  items:
+    - match: { under: Release approvals }      # or title: "Release approval: *"
+      state: Approved
+      states:
+        REL: { APPROVED: done, PENDING: open, REJECTED: dropped }
+      labels:
+        App: { label: app }
+        Release date: { label: release_date }
+        Approver: { label: approver }
+        Project number: { label: project_number }
+        Comments: { section: Comments }
+  ```
+
+  A field a rule uses for the state is a label too when `labels` names
+  it. A tracker key a template page names (`PAY-7`) relates its item to
+  that item wherever the organization keeps it, such as in a Jira
+  mirror. Another URL stays a link.
+- **Restricted pages never come across** (VAN-2033). A page Confluence
+  restricts, and every page under it, carries no title, text, or file;
+  a page whose restriction cannot be read counts as restricted. Every
+  run re-reads the restrictions of the pages that changed, and every
+  page once a day; a page restricted after it came across has its text
+  taken out. The mirror's answer counts them (`wiki.restricted`), and the
+  space's Settings say how many were left out.
+- **Secrets never come across.** Every page passes the secret guard
+  before it is stored. The pages that held one are listed in the
+  mirror's answer (`wiki.masked`, each with its count) and on Settings:
+  rotate the values in Confluence.
+- **Reads.** The first run reads every page; after that, each run reads
+  the whole page list (so moves, renames, and deletes show) and the text
+  of only the pages whose version moved, at most 400 a run. A large
+  space comes across over several runs; the run that reads the last page
+  says it read them all, which is when a copy finishes. Comments and
+  page history are not carried.
+- **Cutover.** `"action": "cutover"` stops the connector and the space
+  takes writes. Make the Confluence space read-only in Confluence, so
+  nobody keeps writing there.
+
 ### A space's owner {#a-workspace-s-owner}
 
 A team space's owner and Platform admins set its rules: its delete rule,

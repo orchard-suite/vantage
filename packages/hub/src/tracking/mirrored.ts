@@ -29,7 +29,7 @@ export async function liveMirrors(db: Db, workspaceIds: readonly string[]): Prom
   return new Set(rows.map((r) => r.id));
 }
 
-const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira' };
+const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira', confluence: 'Confluence' };
 
 /** A tracker's name as people say it. */
 export const trackerName = (tracker: string): string => TRACKER[tracker] ?? tracker;
