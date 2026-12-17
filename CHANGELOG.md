@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.60.1](https://github.com/orchard-suite/vantage/compare/v7.60.0...v7.60.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a stack file may start at home ([a4dcb55](https://github.com/orchard-suite/vantage/commit/a4dcb55fa70ed3af2b3d877cede993c1a996e608))
+
 ## [7.60.0](https://github.com/orchard-suite/vantage/compare/v7.59.0...v7.60.0) (2026-12-17)
 
 ### Features
