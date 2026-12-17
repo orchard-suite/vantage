@@ -11,9 +11,8 @@
 //   bun sessions-join.mjs [--dry] [--days <n>] [--projects <folder>]
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transcriptsOf } from './spend.mjs';
 
 const ITEM = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 /** How far past each end of a call an event may sit, since the two machines' clocks differ a little: measured on two hubs, 99 in 100 events sit inside the call that made them with none. */
@@ -24,6 +23,17 @@ const SESSIONS = 100;
 const PIECES = 500;
 
 const MINUTE = 60_000;
+
+/**
+ * A session's transcript, then each of its helper agents' beside it.
+ * @param {string} transcript
+ * @returns {string[]}
+ */
+function transcriptsOf(transcript) {
+  const helpers = join(dirname(transcript), basename(transcript, '.jsonl'), 'subagents');
+  const more = existsSync(helpers) ? readdirSync(helpers).filter((f) => f.endsWith('.jsonl')).sort().map((f) => join(helpers, f)) : [];
+  return [transcript, ...more].map((f) => readFileSync(f, 'utf8'));
+}
 
 const keysIn = (text) => new Set(text.match(ITEM) ?? []);
 /** Whether a shell command speaks to the hub: it names the hub's host, its saved login, or one of its tools, or runs the hub's own command. A folder named for the hub says nothing. */
