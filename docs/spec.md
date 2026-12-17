@@ -1004,7 +1004,7 @@ export interface IndexTarget {
   under the nearest scope above the program; a space no scope owns sits
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
-  in starts hidden; hidden spaces wait under Show hidden at the foot,
+  in and were not granted by name starts hidden; hidden spaces wait under Show hidden at the foot,
   and search, the palette, and links still find them. The open space shows its Overview; one Work line, its
   whole work list, with no count, since the list's own head says what it holds (VAN-5073); a starred document names
   its space only when the names differ; its Goals (one line

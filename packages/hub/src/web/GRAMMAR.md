@@ -91,8 +91,8 @@ inherits them without asking:
 - **Key hints.** The shell carries `data-keys="off"`; a `kbd` inside a
   button hides.
 - **Hidden spaces.** `spaces.hidden` holds the spaces the reader hid and
-  the mirrors they chose to show; a mirror they hold nothing in starts
-  hidden (`shell-groups.ts`).
+  the mirrors they chose to show; a mirror they were not granted by name
+  and hold nothing in starts hidden (`shell-groups.ts`).
 - **The rail.** Desk, Floor, and Library leave the rail, and Starred the
   Spaces panel, when the reader hides them; Desk and Floor may show only
   while their badge counts something (`rail-badges.ts`, read with the
