@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.52.0](https://github.com/orchard-suite/vantage/compare/v7.51.0...v7.52.0) (2026-12-17)
+
+### Features
+
+* **vantage:** open orchestrate on initiatives ([57c09ea](https://github.com/orchard-suite/vantage/commit/57c09eaf6b1ff3ee5e76eadbf0eca13990ad9a52))
+
 ## [7.51.0](https://github.com/orchard-suite/vantage/compare/v7.50.0...v7.51.0) (2026-12-17)
 
 ### Features
