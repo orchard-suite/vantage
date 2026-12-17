@@ -48,6 +48,19 @@ export const TODAY_CSS = `
 .td-page.editing .td-main,.td-page.editing .td-side,.td-page.editing .td-foot{gap:24px}
 .wg-sz{margin-right:auto}
 .wg{min-width:0;scroll-margin-top:16px}
+.wg-mini{list-style:none;margin:6px 0 0;padding:0}
+.wg-mini li{display:flex;align-items:baseline;gap:10px;padding:8px 0;font-size:var(--fs-s)}
+.wg-mini li+li{border-top:1px solid var(--line)}
+.wg-mini .ring,.wg-mini .wg-hd{flex:none;align-self:center}
+.wg-mini .key{flex:none}
+.wg-mini a:not(.key){flex:1 1 auto;min-width:0;min-height:24px;line-height:24px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.wg-mini a:not(.key):hover{text-decoration:underline;text-underline-offset:3px}
+.wg-mini .wg-w{flex:none;color:var(--muted);white-space:nowrap}
+.wg-mini .wg-w[data-tone=ask]{color:var(--accent-ink)}
+.wg-mini .wg-w[data-tone=late]{color:var(--warn-ink)}
+.wg-hd{width:9px;height:9px;border-radius:var(--r-pill);background:var(--health-ok)}
+.wg-hd.g-warn{background:var(--health-risk)}
+.wg-hd.g-bad{background:var(--health-off)}
 .wg-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:28px}
 .wg-name{display:inline-flex;align-items:center;gap:7px;margin:0;font:var(--w-medium) var(--fs-s)/1 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted)}
 .wg-name>svg{color:var(--faint)}
@@ -92,7 +105,7 @@ export const TODAY_CSS = `
 .wg-stack{display:flex;gap:2px;width:96px;height:8px;border-radius:var(--r-pill);overflow:hidden}
 .wg-stack i{min-width:3px}
 .wg-stack .t-ok{background:var(--health-ok)}.wg-stack .t-blue{background:var(--path-blue)}.wg-stack .t-violet{background:var(--path-violet)}.wg-stack .t-slate{background:var(--line2)}.wg-stack .t-faint{background:var(--faint)}
-.wg-runs,.wg-ships,.wg-progs,.ak-list,.td-goals{list-style:none;margin:0;padding:0}
+.wg-runs,.ak-list,.td-goals{list-style:none;margin:0;padding:0}
 .wg-runs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--fs-s)}
 .wg-runs li:last-child{border-bottom:0}
 .wg-rs{display:inline-flex;align-items:center;gap:6px;min-width:66px;font:var(--w-medium) var(--fs-xs)/1 var(--font);color:var(--muted)}
@@ -102,14 +115,6 @@ export const TODAY_CSS = `
 .wg-rt{color:var(--ink2);overflow-wrap:anywhere}
 .wg-rt a{font-weight:var(--w-medium);color:var(--ink);text-decoration:none}
 .wg-rt a:hover{text-decoration:underline;text-underline-offset:3px}
-.wg-ships li{display:grid;grid-template-columns:14px auto minmax(0,1fr);align-items:baseline;gap:8px;padding:6px 0;font-size:var(--fs-s)}
-.wg-ships li>svg{align-self:center;color:var(--ok-ink)}
-.wg-ships li>a:last-child{color:var(--ink2);text-decoration:none;overflow-wrap:anywhere}
-.wg-ships li>a:last-child:hover{color:var(--ink);text-decoration:underline}
-.wg-progs li{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
-.wg-progs li:last-child{border-bottom:0}
-.wg-progs p{margin:0;font-size:var(--fs-s);line-height:1.5;color:var(--ink2)}
-.wg-progs p a{font:400 var(--fs-xl)/1.2 var(--display);color:var(--ink);text-decoration:none}
 .wg-grade{font-weight:var(--w-medium)}
 .wg-grade.g-ok{color:var(--ok-ink)}.wg-grade.g-warn{color:var(--warn-ink)}.wg-grade.g-bad{color:var(--bad-ink)}
 .wg-split{display:flex;flex-direction:column;gap:5px}
@@ -259,7 +264,7 @@ export const TODAY_CSS = `
 .td-page>.wg-day{order:2}
 .td-side{order:3}
 .ak-acts .btn,.tw-q,.tw-ask,.td-line>.btn,.ak-lane{min-height:40px}
-.wg-more,.wg-rt a,.wg-ships li>a,.td-goals a{display:inline-flex;align-items:center;min-height:24px}
+.wg-more,.wg-rt a,.td-goals a{display:inline-flex;align-items:center;min-height:24px}
 .ak-rt{min-height:26px;padding:4px 0}
 .td-arrow,.td-x,.wg-x{min-height:44px;width:44px}
 .td-rh{flex-wrap:wrap}

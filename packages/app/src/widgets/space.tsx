@@ -41,6 +41,7 @@ import { buildersHref } from '../../../hub/src/floor/words.ts';
 import { MOVE_CHIP } from '../../../hub/src/web/order-words.ts';
 import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
 import { orderAt } from '../views/orders.tsx';
+import { Mini, goalRow, type MiniRow } from './mini.tsx';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
 export const SpaceHere = createContext<string | undefined>(undefined);
@@ -50,30 +51,6 @@ const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-wo
 /** How many rows a small card shows. */
 const SMALL = 3;
 const keep = (kind: SpaceKind, size: WidgetSize, all: number): number => (size === 'l' ? all : size === 's' ? SMALL : KEEP[kind]);
-
-/** A row of a small card: its title as a link, and one word on where it stands. */
-interface MiniRow {
-  readonly key: string;
-  readonly href: string;
-  readonly title: string;
-  readonly word: string;
-  readonly tone?: 'ask' | 'late' | undefined;
-}
-
-function Mini({ rows }: { readonly rows: readonly MiniRow[] }) {
-  return (
-    <ul className="ov-mini">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <a href={r.href}>{r.title}</a>
-          <span className="ov-w" data-tone={r.tone}>
-            {r.word}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** One part's frame: its header, naming its space when it is not the page's own. */
 function Part({ kind, size, space, title, count, hint, more, children }: { readonly kind: SpaceKind; readonly size: WidgetSize; readonly space: SpaceRef; readonly title?: string; readonly count?: number; readonly hint?: string | undefined; readonly more?: More; readonly children: ReactNode }) {
@@ -233,7 +210,7 @@ export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goa
   if (size === 's')
     return (
       <Part kind="space-goals" size={size} space={data.space} more={{ href: `${data.space.href}/goals`, text: 'Goals' }}>
-        {g.rows.length ? <Mini rows={g.rows.slice(0, SMALL).map((x) => ({ key: x.key, href: x.href, title: x.title, word: `${Math.round(x.progress * 100)}%`, tone: x.behind ? 'late' : undefined }))} /> : <EmptyState spot="space-goals" size={size} />}
+        {g.rows.length ? <Mini rows={g.rows.slice(0, SMALL).map(goalRow)} /> : <EmptyState spot="space-goals" size={size} />}
       </Part>
     );
   return (
@@ -412,7 +389,7 @@ export function IncomingWidget({ data, size }: { readonly data: WidgetData['spac
   const rows = r.incoming.slice(0, keep('space-incoming', size, r.incoming.length));
   return (
     <Part kind="space-incoming" size={size} space={data.space} {...(r.incomingTotal ? { hint: `${r.incomingTotal} this week` } : {})} more={{ href: `${data.space.href}?tab=work`, text: 'Work' }}>
-      {rows.length ? <Mini rows={rows.map((x) => ({ key: x.key, href: itemHref(x.workspace, x.key), title: x.title, word: x.asker ? nameOf(x.asker) : 'The hub' }))} /> : <None>Nothing was filed this week.</None>}
+      {rows.length ? <Mini rows={rows.map((x) => ({ key: x.key, href: itemHref(x.workspace, x.key), title: x.title, word: x.asker ? nameOf(x.asker) : 'The hub', ring: x.class }))} /> : <None>Nothing was filed this week.</None>}
     </Part>
   );
 }

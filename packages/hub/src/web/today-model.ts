@@ -17,6 +17,7 @@ import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/k
 import type { HomeTabs } from './dashboard-model.ts';
 import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
+import type { StateClass } from '@vantage/model';
 import type { PanelData } from '../widgets/panel/frame.ts';
 import type { PanelSpec } from '../widgets/panel/spec.ts';
 import type { Width } from '../widgets/panel/names.ts';
@@ -55,11 +56,13 @@ export interface TodayGoal {
   /** How much of its own period has passed, 0 to 1; absent for a goal with no period, which is never behind. */
   readonly pace?: number;
   readonly behind: boolean;
+  /** Its state's class, for its ring. */
+  readonly class?: StateClass;
 }
 
 /** A goal as Today's bars draw it: its progress, and its own pace as its card reads it. */
-export function todayGoal(r: { readonly key: string; readonly title: string; readonly workspace: string; readonly goal: Pick<GoalView, 'progress' | 'pace' | 'behind'> }): TodayGoal {
-  return { key: r.key, title: r.title, href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`, progress: r.goal.progress ?? 0, ...(r.goal.pace !== undefined ? { pace: r.goal.pace } : {}), behind: r.goal.behind === true };
+export function todayGoal(r: { readonly key: string; readonly title: string; readonly workspace: string; readonly class?: StateClass; readonly goal: Pick<GoalView, 'progress' | 'pace' | 'behind'> }): TodayGoal {
+  return { key: r.key, title: r.title, href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`, progress: r.goal.progress ?? 0, ...(r.goal.pace !== undefined ? { pace: r.goal.pace } : {}), behind: r.goal.behind === true, ...(r.class ? { class: r.class } : {}) };
 }
 
 /** One run of the reader's since yesterday: an agent's or a job's. */
