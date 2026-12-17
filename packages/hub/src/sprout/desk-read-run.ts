@@ -40,7 +40,7 @@ export function sdkAsk(ctx: Pick<AppContext, 'config'>): ReadAsk {
     const home = mkdtempSync(join(tmpdir(), 'sprout-desk-'));
     try {
       let out: ReadAnswer | undefined;
-      const env = { ...processEnv(home, credentialEnv(ctx.config, key), process.env, '5m'), CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(READ_OUT_TOKENS) };
+      const env = { ...processEnv(home, credentialEnv(ctx.config, key), process.env, '5m'), CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(req.maxTokens ?? READ_OUT_TOKENS) };
       for await (const m of query({ prompt: req.prompt, options: { model: req.model, tools: [], settingSources: [], maxTurns: 1, cwd: home, env, systemPrompt: req.system } })) {
         if (m.type !== 'result') continue;
         if (m.subtype !== 'success') throw new Error(`the read ended with ${m.subtype}`);

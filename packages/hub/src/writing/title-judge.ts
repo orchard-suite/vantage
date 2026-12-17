@@ -75,7 +75,7 @@ export function jsonAsk(ctx: Pick<AppContext, 'ai' | 'config'>): JsonAsk | undef
   const once = async (r: Parameters<JsonAsk>[0]): Promise<unknown> => {
     // Loaded on first use: the Claude Code runner pulls in much of the hub.
     const { sdkAsk } = await import('../sprout/desk-read-run.ts');
-    const { text } = await sdkAsk(ctx)({ model: r.model, system: `${r.system}\n\nAnswer with only JSON that matches this schema, and no other text: ${JSON.stringify(r.schema)}`, prompt: r.prompt });
+    const { text } = await sdkAsk(ctx)({ model: r.model, system: `${r.system}\n\nAnswer with only JSON that matches this schema, and no other text: ${JSON.stringify(r.schema)}`, prompt: r.prompt, maxTokens: r.maxTokens });
     const json = /[[{][\s\S]*[\]}]/.exec(text)?.[0];
     if (!json) throw new Error(`the model gave no JSON: ${text.slice(0, 200)}`);
     return JSON.parse(json) as unknown;
