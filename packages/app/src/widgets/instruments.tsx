@@ -10,10 +10,10 @@ import type { TodayGoals, TodayProgram, TodayRun, WidgetData } from '../../../hu
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { deskHref, INBOX } from '../../../hub/src/web/desk-model.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
 import { Ago } from '../views/desk-marks.tsx';
 import { Upkeep } from '../views/desk.tsx';
 import { Few, Instrument, Spark } from './frame.tsx';
+import { Mini, goalRow } from './mini.tsx';
 import { useApplies } from '../kit/empty-state.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
@@ -177,7 +177,7 @@ export function GoalsWidget({ data, size }: { readonly data: WidgetData['goals']
     >
       {data.rows.length ? (
         <Few items={[...data.rows].sort((a, b) => Number(b.behind) - Number(a.behind))} keep={KEEP} word="goals">
-          {(shown) => <GoalBars g={{ ...data, rows: shown }} />}
+          {(shown) => <Mini rows={shown.map(goalRow)} />}
         </Few>
       ) : null}
     </Instrument>
@@ -237,24 +237,14 @@ export function ShippedWidget({ data, size }: { readonly data: WidgetData['shipp
     >
       {data.rows.length ? (
         <Few items={data.rows} keep={KEEP} word="shipped">
-          {(shown) => (
-            <ul className="wg-ships">
-              {shown.map((x) => (
-                <li key={x.key}>
-                  <Icon name="check" size={12} />
-                  <KeyChip k={x.key} href={x.href} />
-                  <a href={x.href}>{x.title}</a>
-                </li>
-              ))}
-            </ul>
-          )}
+          {(shown) => <Mini rows={shown.map((x) => ({ key: x.key, href: x.href, title: x.title, ring: 'done', keyed: true }))} />}
         </Few>
       ) : null}
     </Instrument>
   );
 }
 
-export const GRADE: Readonly<Record<TodayProgram['grade'], string>> = {
+export const GRADE: Readonly<Record<TodayProgram['grade'], 'ok' | 'warn' | 'bad'>> = {
   'on track': 'ok',
   watch: 'warn',
   'at risk': 'bad',
@@ -315,19 +305,7 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
     >
       {data.rows.length ? (
         <Few items={data.rows} keep={3} word="programs">
-          {(shown) => (
-            <ul className="wg-progs">
-              {shown.map((p) => (
-                <li key={p.scope}>
-                  <p>
-                    <a href={p.href}>{p.name}</a> is <span className={`wg-grade g-${GRADE[p.grade]}`}>{p.grade === 'watch' ? 'on watch' : p.grade}</span>
-                    {p.why ? `: ${p.why}` : '.'}
-                  </p>
-                  <Split s={p.split} />
-                </li>
-              ))}
-            </ul>
-          )}
+          {(shown) => <Mini rows={shown.map((p) => ({ key: p.scope, href: p.href, title: p.name, word: p.grade === 'on track' ? 'On track' : `${p.grade === 'watch' ? 'On watch' : 'At risk'}${p.why ? `: ${p.why}` : ''}`, tone: p.grade === 'on track' ? undefined : 'late', health: GRADE[p.grade] }))} />}
         </Few>
       ) : null}
     </Instrument>

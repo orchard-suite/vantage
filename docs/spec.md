@@ -1304,11 +1304,14 @@ export interface IndexTarget {
   day draws it; what their jobs delivered today, newest first, each
   opening what it made, one not yet opened marked new, and More opening
   Delivered in the Inbox (VAN-5071); the year's
-  goals, each a bar with a tick at its own period's pace (VAN-3159), one
-  more than 12 points under it reading behind, and a goal with no period
-  drawn with no tick; upkeep in batches; what shipped today by hour; and
-  each program the person stewards, as a sentence with its health and a
-  bar of its work by class. The side keeps each instrument, in rank
+  goals, one more than 12 points under its own period's pace (VAN-3159)
+  reading behind; upkeep in batches; what shipped today by hour; and
+  each program the person stewards, with its health and why. A widget
+  that lists goals, items, or programs, on Today, a dashboard, or a
+  space's Overview, draws one small row: the row its home draws, folded
+  to a card's width, with the item's ring (a program's health dot), its
+  key where it is an item, its title as a link, and one word on where it
+  stands (a goal's progress, marked behind). The side keeps each instrument, in rank
   order, while it still ends near the asks; one that would run it past
   moves to a row under both columns, so neither column ends in a void,
   and Customize holds that placement still while the person arranges. Past 1500 pixels the asks keep a

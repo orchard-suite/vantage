@@ -48,14 +48,6 @@ export const ROOM_CSS = `
 .ov-split [data-i="2"],.ov-leg [data-i="2"]{background:var(--line2)}
 .ov-split [data-review],.ov-leg [data-review]{background:var(--accent)}
 .ov-line{margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
-.ov-mini{list-style:none;margin:6px 0 0;padding:0}
-.ov-mini li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:8px 0;font-size:var(--fs-s)}
-.ov-mini li+li{border-top:1px solid var(--line)}
-.ov-mini a{min-width:0;min-height:24px;line-height:24px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
-.ov-mini a:hover{text-decoration:underline;text-underline-offset:3px}
-.ov-mini .ov-w{color:var(--muted);white-space:nowrap}
-.ov-mini .ov-w[data-tone=ask]{color:var(--accent-ink)}
-.ov-mini .ov-w[data-tone=late]{color:var(--warn-ink)}
 .ov-none{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .wg-sp .ov-next li:last-child,.wg-sp .ov-dec li:last-child,.wg-sp .ov-runs li:last-child,.wg-sp .ov-docs.one li:last-child{border-bottom:0}
 .ov-docs.one{grid-template-columns:minmax(0,1fr)}
