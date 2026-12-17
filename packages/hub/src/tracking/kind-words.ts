@@ -15,3 +15,6 @@ export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { requ
  * reads as their agents' watchlist, never as work of their own.
  */
 export const kindWord = (name: string, job: BaseKind | undefined): string => (job && ONE_PER_SPACE[job]) ?? name;
+
+/** How one thing of a job reads, where its list's name is no plural of it: one follow-up on the Agent watchlist is an agent watch. */
+export const ONE_OF_JOB: Readonly<Partial<Record<BaseKind, { readonly one: string; readonly many: string }>>> = { 'follow-up': { one: 'Agent watch', many: 'Agent watches' } };

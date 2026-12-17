@@ -7114,9 +7114,9 @@ kind: { name: Agent watchlist, base: follow-up }
 
 - A person reads it as their **Agent watchlist**: what their agents
   keep an eye on for them, never work of their own. The Spaces panel
-  shows it on a line of its own, below the space's boards, and its page
-  is titled Agent watchlist whatever the type is named. Say "your agent
-  watchlist" to a person, never "your follow-ups".
+  shows it on a line of its own, below the space's boards, whatever the
+  type is named, and one thing on it reads as an agent watch. Say "your agent watchlist" to a person, never "your
+  follow-ups".
 - Its entries never count in the person's My work, due list, or Inbox
   (VAN-3201). You read the watchlist and act on it; the person does not.
 - Its labels: `way` (`waiting`: someone owes the person), `who` (the
