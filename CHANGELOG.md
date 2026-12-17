@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.36.0](https://github.com/orchard-suite/vantage/compare/v7.35.4...v7.36.0) (2026-12-17)
+
+### Features
+
+* **vantage:** read where an item or record stands ([0ea5943](https://github.com/orchard-suite/vantage/commit/0ea594332de88c7faa9e752e81b27c78c258ca1d))
+
 ## [7.35.4](https://github.com/orchard-suite/vantage/compare/v7.35.3...v7.35.4) (2026-12-17)
 
 ### Bug Fixes
