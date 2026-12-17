@@ -46,6 +46,8 @@ export interface FindQuery {
   /** `me`, a person's email, or `none`. */
   readonly holder?: string;
   readonly asker?: string;
+  /** The key an item keeps from the system it came from: exact, or every key that starts with what comes before a closing `*` (`PEW-*`). */
+  readonly ref?: string;
   /** `me`, a person's email, team:<slug>, or `none`. */
   readonly owner?: string;
   /** A scope's id: the items in it and in every scope under it. */
@@ -145,6 +147,10 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.holder === 'none') where.push("i.holders = '[]'::jsonb");
   else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
   if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
+  if (q.ref) {
+    const prefix = q.ref.endsWith('*');
+    add((n) => (prefix ? `starts_with(i.ref, $${n})` : `i.ref = $${n}`), prefix ? q.ref.slice(0, -1) : q.ref);
+  }
   if (q.watcher) add((n) => `i.watchers ? $${n}`, await person(q.watcher));
   // A run that ended or went quiet works nothing, though the pass has not yet ended its claim (VAN-3080).
   if (q.resuming) add((n) => `(i.resume_until > now() and (i.claim_user is null or i.claim_until <= now()) and exists (select 1 from agents a where a.id = i.resume_agent and a.user_id = $${n}))`, await person(q.resuming));

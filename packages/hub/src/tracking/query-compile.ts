@@ -81,6 +81,8 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { holder: v };
     case 'asker':
       return { asker: v };
+    case 'ref':
+      return { ref: v };
     case 'watcher':
       return { watcher: v };
     case 'working':

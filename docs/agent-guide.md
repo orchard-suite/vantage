@@ -4696,6 +4696,7 @@ them makes alternatives, and parentheses group them:
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
 | `holder` | `me`, an email, or `none` |
 | `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `ref` | the key an item keeps from where it came from, such as another hub's request: `ref: OPS-12`, or `ref: OPS-*` for every key that starts `OPS-` |
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
@@ -4720,8 +4721,9 @@ soonest first; `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
-`parent`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `proof`,
-`owner`, `scope`, `asker`, `created`, `moved`, `forecast`), `limit:` (at
+`parent`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
+`proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
+`limit:` (at
 most 100, 40 by default), and `page:`.
 
 - The query is the address, after `?`:
