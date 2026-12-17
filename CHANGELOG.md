@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.34.4](https://github.com/orchard-suite/vantage/compare/v7.34.3...v7.34.4) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the backlog works three batches at once ([fff879e](https://github.com/orchard-suite/vantage/commit/fff879ec867fe0ef50525d7d5cfb4c043694b2c1))
+
 ## [7.34.3](https://github.com/orchard-suite/vantage/compare/v7.34.2...v7.34.3) (2026-12-17)
 
 ### Bug Fixes
