@@ -40,6 +40,10 @@ export interface FrictionModel {
 const NEED_WORDS: Readonly<Record<Need, string>> = { ruling: 'Ruling', choice: 'Choice', step: 'Step only you can do', person: "A person's ask", unsorted: 'Unsorted', bookkeeping: 'Bookkeeping' };
 const ORDER: readonly Need[] = ['ruling', 'choice', 'step', 'person', 'unsorted', 'bookkeeping'];
 
+/** A step's need in the page's words. */
+const STEP_WORDS: Readonly<Record<string, string>> = { 'sign-in': 'Your sign-in', act: 'An act you keep', hands: 'Your hands', unnamed: 'Not named' };
+const stepWords = (k: string): string => STEP_WORDS[k] ?? k;
+
 const short = (day: string): string => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 const rate = (n: number | null): string => (n === null ? 'none' : n.toFixed(1));
 const share = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}%` : 'none');
@@ -91,7 +95,7 @@ function charts(s: Score): FrictionChart[] {
     {
       title: 'Steps asked of you, by kind',
       kind: 'stacked-bars',
-      data: { labels, series: (stepKinds.length ? stepKinds : ['unnamed']).map((k) => series(k === 'unnamed' ? 'No kind named' : k, s.days, (d) => d.steps[k] ?? 0)) },
+      data: { labels, series: (stepKinds.length ? stepKinds : ['unnamed']).map((k) => series(stepWords(k), s.days, (d) => d.steps[k] ?? 0)) },
       turned: turnedOf(s, ['steps']),
     },
     {
@@ -116,7 +120,7 @@ export function frictionModel(s: Score, finders: Finders | null): FrictionModel 
     tiles: tiles(s, finders),
     charts: charts(s),
     kinds: s.kinds.map((k) => ({ what: k.what, need: NEED_WORDS[k.need], n: k.n })),
-    steps: [...steps].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind: kind === 'unnamed' ? 'No kind named' : kind, n })),
+    steps: [...steps].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind: stepWords(kind), n })),
     finders: finders ? finders.map((f) => ({ about: f.about, made: f.made, acted: f.acted, dismissed: f.dismissed, ignored: f.ignored, off: f.off?.reason ?? null })) : null,
     releases: s.releases.map((r) => ({ version: r.version, day: short(r.day) })),
     zone: s.zone,

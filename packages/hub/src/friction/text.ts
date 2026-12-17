@@ -45,7 +45,7 @@ export function frictionText(s: Score, f: Finders | null): string {
   L.push('', '## Steps', '');
   const kinds = new Map<string, number>();
   for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) kinds.set(k, (kinds.get(k) ?? 0) + n);
-  L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k === 'unnamed' ? 'no kind named' : k}: ${n}`) : ['None.']));
+  L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k === 'unnamed' ? 'not named' : k}: ${n}`) : ['None.']));
   L.push('', '## Filed', '', '| Day | Filed | Closed the same day | Share |', '|---|---|---|---|');
   for (const d of s.days) if (d.filed) L.push(`| ${d.day} | ${d.filed} | ${d.sameDay} | ${share(d.sameDay, d.filed)} |`);
   L.push('', '## Finders', '');

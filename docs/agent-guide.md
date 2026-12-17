@@ -8998,7 +8998,8 @@ person reads their own, at `/friction` or `vantage_read friction`.
   a turn counts once the journal plugin says how many questions the
   agent asked in it (`asked` on the turn); until then the chat rate
   reads not counted, never none.
-- Steps asked of them, by the step's kind; items filed each day, by
+- Steps asked of them, by what each needs (`sign-in`, `act`, or
+  `hands`; a step from before steps said reads not named); items filed each day, by
   them or their agents, and how many closed that same day; each
   upkeep finder's made, acted, dismissed, and ignored counts; and
   how their runs ended: finished, stopped, sent back, restarted.

@@ -26,7 +26,7 @@ export const MEASURE = {
   told: 'told',
   /** Questions asked of the person on items, by what they ask. */
   itemAsked: 'item-asked',
-  /** Steps asked of the person, by their kind. */
+  /** Steps asked of the person, by what each needs of them: their sign-in, an act, their hands, or unnamed before steps said. */
   step: 'step',
   /** Items the person or their agents filed, by the kind's root. */
   filed: 'filed',
@@ -58,7 +58,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
     `select ${DAY('at')} as day,
             case when data->>'asks' in ('ruling', 'choice', 'yours') then data->>'asks' when data->>'step' = 'true' then 'yours'
                  when actor_kind = 'agent' then 'unsorted' when actor_kind = 'user' then 'person' else 'hub' end as part,
-            case when data->>'asks' = 'yours' or data->>'step' = 'true' then coalesce(data->>'kind', 'unnamed') end as kind,
+            case when data->>'asks' = 'yours' or data->>'step' = 'true' then coalesce(data->>'needs', 'unnamed') end as kind,
             count(*)::int as n
        from item_events where org_id = $1 and type = 'asked' and at >= $4 and data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
       group by 1, 2, 3`,
