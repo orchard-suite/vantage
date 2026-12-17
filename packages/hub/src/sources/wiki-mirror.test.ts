@@ -241,3 +241,59 @@ describe('every page a real space holds saves (VAN-3202)', () => {
     expect(await text(s, by('Screenshots'))).toContain(`[shot-9.png](${SITE}/wiki/download/att69)`);
   });
 });
+
+/** One rule for every release approval folder a space keeps, this year's and the next. */
+const CAB_MAPPING = `
+items:
+  - match: { under: "*CAB and Release Management*" }
+    labels:
+      App: { label: app }
+`;
+
+describe('a pattern under a rule catches every folder that shares a phrase (VAN-3202)', () => {
+  test('only leaf pages below any matching folder become items, once each, and a page kept before becomes its item', async () => {
+    const s = await payments();
+    const tree: NonNullable<Wiki['tree']> = [
+      node('3001', 'Ops'),
+      { id: '3002', kind: 'folder', title: 'Shop CAB and Release Management', parent: '3001', url: url('3002') },
+      node('3003', '2026 - Shop CAB and Release Management', { parent: '3001' }),
+      node('3004', 'Q1', { parent: '3003' }),
+      node('3005', 'Beacon 2.4', { parent: '3004' }),
+      node('3006', 'Beacon 2.3', { parent: '3002' }),
+      node('3007', 'Kiosk - CAB and Release Management - v1 release', { parent: '3001' }),
+      node('3008', 'Kiosk 1.0', { parent: '3007' }),
+      node('3009', 'Notes', { parent: '3001' }),
+    ];
+    const pages = [
+      ...tree.filter((n) => n.kind === 'page' && n.id !== '3009').map((n) => page(n.id, n.title, 'The approval.', { fields: { App: { type: 'text', value: n.title } } })),
+      page('3009', 'Notes', 'See [the Beacon approval](wiki:3005).'),
+    ];
+    const wiki: Wiki = { system: 'confluence', site: SITE, space: { key: 'PAY', name: 'Payments', home: '3001' }, tree, pages };
+    const items = () => s.ctx.db.query<{ ref: string; key: string; labels: Record<string, unknown> }>('select ref, key, labels from item_rows where workspace_id = $1 order by ref', [s.made.workspaceId]);
+    // Mirrored first with no rule, so every page is a page; then the rule comes, and the next full read meets it.
+    await s.ctx.db.query("update workspace_mirrors set mapping = 'items: []' where source_id = 'cm1'");
+    await push(s, wiki);
+    expect((await docs(s)).map((d) => d.name)).toContain('Beacon 2.4');
+    await s.ctx.db.query("update workspace_mirrors set mapping = $1 where source_id = 'cm1'", [CAB_MAPPING]);
+    expect(await push(s, wiki)).toEqual([]);
+    expect(await push(s, wiki)).toEqual([]);
+    const got = await items();
+    expect(got.map((i) => [i.ref, i.labels['app']])).toEqual([
+      ['3005', 'Beacon 2.4'],
+      ['3006', 'Beacon 2.3'],
+      ['3008', 'Kiosk 1.0'],
+    ]);
+    // The pages with pages under them stay folders and pages, whatever their titles say.
+    const names = (await docs(s)).map((d) => d.name);
+    expect(names).toEqual(expect.arrayContaining(['2026 - Shop CAB and Release Management', 'Q1', 'Kiosk - CAB and Release Management - v1 release', 'Notes']));
+    // The page kept before is its item now: its document is gone, and a link to it names the item.
+    expect(names).not.toContain('Beacon 2.4');
+    const notes = (await docs(s)).find((d) => d.name === 'Notes')!;
+    expect(await text(s, notes.id)).toContain(`the Beacon approval (${got[0]!.key})`);
+    // A leaf that pages come to sit under is a page again, and the run names the item it was.
+    const grown = { ...wiki, tree: [...tree, node('3010', 'Rollback plan', { parent: '3005' })], pages: [] };
+    expect(await push(s, grown)).toEqual([`Beacon 2.4: no rule makes it an item now, so it is a page again; its item ${got[0]!.key} stays until a person discards it`]);
+    expect((await docs(s)).map((d) => d.name)).toContain('Beacon 2.4');
+    expect(await items()).toHaveLength(3);
+  });
+});

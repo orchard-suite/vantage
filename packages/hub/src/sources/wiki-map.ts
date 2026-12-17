@@ -2,11 +2,13 @@
  * A Confluence mirror's mapping (VAN-3202). It names which pages are
  * template pages, kept as items of the mirror's own type rather than as
  * pages: each rule matches by a title pattern, by the page or folder a page
- * sits under at any depth, or both, and places what the page holds as an
- * import mapping places a ticket (`tracking/import-map.ts`), its fields
- * being the page's headings and the cells of its two-column tables. A page
- * no rule matches is a page. A mapping with no rules keeps every page as a
- * page and makes no item.
+ * sits under at any depth (a title pattern too, or an id), or both, and
+ * places what the page holds as an import mapping places a ticket
+ * (`tracking/import-map.ts`), its fields being the page's headings and the
+ * cells of its two-column tables. Only a leaf page is ever an item: a page
+ * with pages under it is part of the tree, a folder, whatever its title. A
+ * page no rule matches is a page. A mapping with no rules keeps every page
+ * as a page and makes no item.
  */
 import { parse } from 'yaml';
 import { z } from 'zod';
@@ -17,7 +19,7 @@ import { checkMapping, type Mapping } from '../tracking/import-map.ts';
 const MatchSchema = z
   .object({
     title: z.string().trim().min(1).optional().describe('A title pattern; * stands for any words: "Release approval: *"'),
-    under: z.string().trim().min(1).optional().describe('The title or the id of a page or folder the page sits under, at any depth'),
+    under: z.string().trim().min(1).optional().describe('A page or folder the page sits under, at any depth: its id, or a title pattern where * stands for any words: "*CAB and Release Management*"'),
   })
   .strict()
   .refine((m) => m.title !== undefined || m.under !== undefined, 'a match names a title, a page it sits under, or both');
@@ -54,21 +56,39 @@ export function parseWikiMapping(text: string): WikiMapping {
   return { items: got.data.items.map(({ match, ...rest }) => ({ match, mapping: ruleMapping(rest), stated: 'state' in rest })) };
 }
 
+const tests = new Map<string, RegExp>();
+
 /** A title pattern as a test: case and spacing aside, * stands for anything. */
 function titleTest(pattern: string): RegExp {
-  const parts = pattern.trim().toLowerCase().split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
-  return new RegExp(`^${parts.join('.*')}$`);
+  let got = tests.get(pattern);
+  if (!got) {
+    const parts = pattern.trim().toLowerCase().split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+    got = new RegExp(`^${parts.join('.*')}$`);
+    tests.set(pattern, got);
+  }
+  return got;
 }
 
-const sameTitle = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The nodes with nodes under them, by tree: a node among them is a folder of the tree, never an item. */
+const parentsOf = new WeakMap<ReadonlyMap<string, WikiNode>, ReadonlySet<string>>();
 
-/** Which rule, if any, makes a node an item; the first that matches wins. */
+function parents(byId: ReadonlyMap<string, WikiNode>): ReadonlySet<string> {
+  let got = parentsOf.get(byId);
+  if (!got) {
+    got = new Set([...byId.values()].flatMap((n) => (n.parent && !n.restricted ? [n.parent] : [])));
+    parentsOf.set(byId, got);
+  }
+  return got;
+}
+
+/** Which rule, if any, makes a node an item; the first that matches wins. Only a leaf page is ever one. */
 export function ruleFor(rules: readonly WikiRule[], node: WikiNode, byId: ReadonlyMap<string, WikiNode>): WikiRule | undefined {
-  if (node.kind !== 'page' || node.restricted) return undefined;
+  if (node.kind !== 'page' || node.restricted || parents(byId).has(node.id)) return undefined;
   const above: WikiNode[] = [];
   for (let at = node.parent ? byId.get(node.parent) : undefined, seen = new Set<string>(); at && !seen.has(at.id); at = at.parent ? byId.get(at.parent) : undefined) {
     seen.add(at.id);
     above.push(at);
   }
-  return rules.find(({ match }) => (match.title === undefined || titleTest(match.title).test(node.title.trim().toLowerCase())) && (match.under === undefined || above.some((a) => a.id === match.under || sameTitle(a.title, match.under!))));
+  const titled = (pattern: string | undefined, title: string): boolean => pattern === undefined || titleTest(pattern).test(title.trim().toLowerCase());
+  return rules.find(({ match: { title, under } }) => titled(title, node.title) && (under === undefined || above.some((a) => a.id === under || titled(under, a.title))));
 }

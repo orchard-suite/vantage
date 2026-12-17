@@ -201,13 +201,46 @@ class Reader {
   }
 }
 
-/** A heading or a cell's words as a field's name: one line, without a closing colon. */
-const nameOf = (s: string): string =>
-  s
-    .replace(/[*_`~]/g, '')
+/** What a node says as plain words: no heading marks, no bold, no link, one line. */
+function plain(n: AdfNode): string {
+  switch (n.type) {
+    case 'text':
+      return n.text ?? '';
+    case 'hardBreak':
+      return ' ';
+    case 'mention':
+    case 'emoji':
+    case 'status':
+      return str(n.attrs?.['text']);
+    case 'date':
+      return dayOf(n.attrs?.['timestamp']);
+    default:
+      return (n.content ?? []).map(plain).join(n.content?.some((c) => c.type === 'text') ? '' : ' ');
+  }
+}
+
+/** A heading's or a cell's plain words as a field's name: one line, without a closing colon. */
+const nameOf = (nodes: readonly AdfNode[] | undefined): string =>
+  (nodes ?? [])
+    .map(plain)
+    .join(' ')
     .replace(/\s+/g, ' ')
     .replace(/:\s*$/, '')
     .trim();
+
+/** A cell's blocks, less the empty paragraphs an editor leaves. */
+const filled = (cell: AdfNode): AdfNode[] => (cell.content ?? []).filter((b) => !(b.type === 'paragraph' && !plain(b).trim()));
+
+/** A cell that names rather than holds: a header cell, or one whose only words are a heading or bold. */
+function naming(cell: AdfNode | undefined): boolean {
+  if (!cell) return false;
+  if (cell.type === 'tableHeader') return true;
+  const blocks = filled(cell);
+  if (blocks.length !== 1) return false;
+  if (blocks[0]!.type === 'heading') return true;
+  const words = (blocks[0]!.type === 'paragraph' ? (blocks[0]!.content ?? []) : []).filter((n) => !(n.type === 'text' && !n.text?.trim()));
+  return words.length > 0 && words.every((n) => n.type === 'text' && n.marks?.some((m) => m.type === 'strong'));
+}
 
 /** The blocks of a page in reading order, with layouts, expands, and macros that hold content opened up. */
 function flat(nodes: readonly AdfNode[]): AdfNode[] {
@@ -223,23 +256,29 @@ function cellValue(r: Reader, cell: AdfNode): TicketValue | undefined {
   }
   if (inline.length === 1 && inline[0]!.type === 'status') return { type: 'choice', values: [str(inline[0]!.attrs?.['text'])] };
   if (inline.length && inline.every((n) => n.type === 'mention')) return { type: 'people', people: inline.map((m) => ({ login: str(m.attrs?.['id']), name: str(m.attrs?.['text']).replace(/^@/, '') })) };
-  const value = r.blocks(cell.content ?? []).trim();
+  // A value set as a heading is its words, as a name is.
+  const blocks = filled(cell);
+  const value = (blocks.length === 1 && blocks[0]!.type === 'heading' ? nameOf(blocks[0]!.content) : r.blocks(cell.content ?? [])).trim();
   return value ? { type: 'text', value } : undefined;
 }
 
-/** The fields a table holds: each row of two cells, or each column of a table with one row under its heading row. */
+/**
+ * The fields a table holds: each row of two cells, or each column of a table with one row under its heading row. A
+ * two-column table's first row of header cells is its heading row (Field, Details), never a field of its own.
+ */
 function tableFields(r: Reader, table: AdfNode, out: Record<string, TicketValue>): void {
   const rows = (table.content ?? []).map((row) => row.content ?? []);
-  // A heading row over rows that start with no heading is a list of things, one per row: it holds no field but one row's.
-  const headed = rows.length > 1 && rows[0]!.every((c) => c.type === 'tableHeader') && rows[1]![0]?.type !== 'tableHeader';
+  const heading = rows.length > 1 && rows[0]!.every((c) => c.type === 'tableHeader');
+  // A heading row over rows that start with no name is a list of things, one per row: it holds no field but one row's.
+  const headed = heading && !naming(rows[1]![0]);
   if (headed && rows.length > 2) return;
   const put = (name: string, v: TicketValue | undefined): void => {
     if (name && v && !(name in out)) out[name] = v;
   };
   if (!headed && rows.length && rows.every((row) => row.length === 2)) {
-    for (const [k, v] of rows) put(nameOf(r.blocks(k!.content ?? [])), cellValue(r, v!));
+    for (const [k, v] of rows.slice(heading ? 1 : 0)) put(nameOf(k!.content), cellValue(r, v!));
   } else if (rows.length === 2 && rows[0]!.length === rows[1]!.length) {
-    rows[0]!.forEach((k, i) => put(nameOf(r.blocks(k.content ?? [])), cellValue(r, rows[1]![i]!)));
+    rows[0]!.forEach((k, i) => put(nameOf(k.content), cellValue(r, rows[1]![i]!)));
   }
 }
 
@@ -256,7 +295,7 @@ export function readAdf(doc: unknown, links: AdfLinks): AdfRead {
     const level = Number(b.attrs?.['level'] ?? 1);
     const end = seq.findIndex((x, j) => j > i && x.type === 'heading' && Number(x.attrs?.['level'] ?? 1) <= level);
     const value = r.blocks(seq.slice(i + 1, end < 0 ? undefined : end)).trim();
-    const name = nameOf(r.inline(b.content));
+    const name = nameOf(b.content);
     if (name && value && !(name in fields)) fields[name] = { type: 'text', value };
   });
   return { body, fields, keys: [...r.keys].sort() };
