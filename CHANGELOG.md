@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.71.0](https://github.com/orchard-suite/vantage/compare/v7.70.0...v7.71.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one query language in the palette ([ca20b68](https://github.com/orchard-suite/vantage/commit/ca20b687ea07aa6db32055c1de82a46d889486b0))
+
+### Bug Fixes
+
+* **vantage:** read retractions by item, many items ([199aabc](https://github.com/orchard-suite/vantage/commit/199aabc6a0f407afb2bba6988c4688c11b2ef27b))
+
 ## [7.70.0](https://github.com/orchard-suite/vantage/compare/v7.69.1...v7.70.0) (2026-12-17)
 
 ### Features
