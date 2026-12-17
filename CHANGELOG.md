@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.5](https://github.com/orchard-suite/vantage/compare/v7.31.4...v7.31.5) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** goals tree rows share one height ([560196b](https://github.com/orchard-suite/vantage/commit/560196b841b2f21d47bda24ea1ab8ed41be56f2b))
+
 ## [7.31.4](https://github.com/orchard-suite/vantage/compare/v7.31.3...v7.31.4) (2026-12-17)
 
 ### Bug Fixes
