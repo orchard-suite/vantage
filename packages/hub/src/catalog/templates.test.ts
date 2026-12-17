@@ -11,6 +11,7 @@ import { findItem } from '../tracking/access.ts';
 import { endRun } from '../tracking/liveness.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
+import { nameHost } from '../sprout/hosts.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 const WORK = `title: Customer work
@@ -128,6 +129,14 @@ describe('agent templates on an item', () => {
     const down = await seeded({ down: true });
     await shared(down);
     expect(await itemPart(down.t.ctx, down.bob.principal, brief, 'templates')).toContain('down for upkeep');
+    // A machine of the owner's never takes the kind's template's place as the default while the catalog is down.
+    const sprout = (await down.t.json('/api/v1/text/read?address=sprout', { headers: down.ada.headers })).body['text'] as string;
+    expect((await down.t.json('/api/v1/text/write', { method: 'POST', headers: down.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: sprout.replace('own_machines: false', 'own_machines: true') }] }) })).status).toBe(200);
+    await nameHost(down.t.ctx.db, { orgId: down.bob.principal.orgId, userId: down.bob.principal.userId, machine: 'laptop-1' });
+    const offer = (await (await down.t.app.request(`/api/v1/items/${brief}/templates`, { headers: down.browser('bob@example.com') })).json()) as { picks: { host: string }[]; default?: unknown; says?: string };
+    expect(offer.picks.map((x) => x.host)).toEqual(['laptop-1']);
+    expect(offer.default).toBeUndefined();
+    expect(offer.says).toContain('down for upkeep');
   });
 
   test('Start runs each kind of item on the template its kind names, on the shared host, and a second press answers the run that works', async () => {

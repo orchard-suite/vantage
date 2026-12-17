@@ -295,17 +295,17 @@ export function StartMenu({ api, start, wait = false, from = dock }: { readonly 
           {`${r.state === 'working' ? 'Join' : 'Open'} ${r.title || 'the conversation'}`}
         </button>
       ))}
+      {start.says ? <p className="item-quiet">{start.says}</p> : null}
       {start.default ? (
         <button type="button" className="btn sm" disabled={busy || wait} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
           <Icon name="play" size={14} />
           {`Start on ${start.default.title}`}
         </button>
       ) : null}
-      {others.length || (!start.default && (start.picks.length || start.says)) ? (
+      {others.length || (!start.default && start.picks.length) ? (
         <details className="item-more item-hand item-start">
           <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start an agent'}</summary>
           <div className="menu" role="menu">
-            {start.says ? <p className="item-quiet">{start.says}</p> : null}
             {others.map((x) => (
               <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={busy || wait} onClick={() => run(x)}>
                 {`Start on ${x.title}`}
