@@ -15,7 +15,7 @@
  * whose transcript is ready costs no call the next minute.
  */
 import type { Activity, DaySource, DayWindow, JoinsOn, ProductCall, ShowAs, TranscriptState } from '../activity.ts';
-import { addressOf, all, domainsOf, mailIn, mailOut, managerOf, nameOf, outsideOf, pairReplies, sendersOf, utc, wellKnown, type Address } from './microsoft-mail.ts';
+import { addressOf, all, domainsOf, mailIn, mailOut, managerOf, nameOf, outsideOf, pairReplies, selfOf, sendersOf, utc, wellKnown, type Address, type Self } from './microsoft-mail.ts';
 
 export const GRAPH = 'graph.microsoft.com';
 /** How long after a meeting ends Teams may still post its transcript; past it, a meeting with none was not recorded. */
@@ -165,8 +165,8 @@ export async function transcriptOf(call: ProductCall, joinUrl: string, start: st
  * A meeting names the people in it other than the person, its organizer first and no room, and, with the
  * organization's domains, the directory id of each of the first it shows a face for.
  */
-export async function calendar(call: ProductCall, w: DayWindow, now: number, person?: string, domains: ReadonlySet<string> = new Set()): Promise<Activity[]> {
-  const me = person?.toLowerCase();
+export async function calendar(call: ProductCall, w: DayWindow, now: number, self: Self, domains: ReadonlySet<string> = new Set()): Promise<Activity[]> {
+  const mine = (a: Address | undefined): boolean => self.addresses.has(addressOf(a));
   const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink', $orderby: 'start/dateTime', $top: '100' })).filter(held);
   // The addresses of the people each meeting shows a face for, by its id.
   const shown = new Map<string, string[]>();
@@ -177,11 +177,11 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, per
       const end = allDay ? iso(w.end) : utc(e.end!.dateTime);
       const show = e.showAs ? SHOW[e.showAs] : undefined;
       const join = joinOf(e);
-      const others = (e.attendees ?? []).filter((a) => a.type !== 'resource' && addressOf(a) !== me);
+      const others = (e.attendees ?? []).filter((a) => a.type !== 'resource' && !mine(a));
       const base = { id: `meeting:${e.id}`, at, end, title: e.subject || '(no title)', ...(show ? { show } : {}), ...(e.webLink ? { href: e.webLink } : {}) };
-      if (allDay || show === 'oof' || (!join && !others.length)) return { ...base, kind: 'entry', who: e.organizer && e.organizer.emailAddress?.address?.toLowerCase() !== me ? [nameOf(e.organizer)] : [], ...(allDay ? { allDay } : {}) };
+      if (allDay || show === 'oof' || (!join && !others.length)) return { ...base, kind: 'entry', who: e.organizer && !mine(e.organizer) ? [nameOf(e.organizer)] : [], ...(allDay ? { allDay } : {}) };
       if (show === 'free') return undefined;
-      const people = [...(e.organizer && addressOf(e.organizer) !== me ? [e.organizer] : []), ...others].filter((a, i, all) => all.findIndex((b) => (addressOf(b) || nameOf(b)) === (addressOf(a) || nameOf(a))) === i);
+      const people = [...(e.organizer && !mine(e.organizer) ? [e.organizer] : []), ...others].filter((a, i, all) => all.findIndex((b) => (addressOf(b) || nameOf(b)) === (addressOf(a) || nameOf(a))) === i);
       // A Teams meeting that has started may have a transcript; another app's never reaches Graph.
       const t = join?.joins === 'teams' && Date.parse(at) <= now ? await transcriptOf(call, join.join, at, end, now).catch(() => undefined) : undefined;
       shown.set(base.id, people.slice(0, FACES).map(addressOf));
@@ -200,12 +200,12 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, per
 }
 
 /** The Teams calls the person's chats hold in the window: each one a call-ended event, with its length and who was on it. Calls held in a meeting's chat are its meeting. */
-export async function calls(call: ProductCall, w: DayWindow, person: string | undefined): Promise<Activity[]> {
+export async function calls(call: ProductCall, w: DayWindow, self: Self): Promise<Activity[]> {
   const chats = (await call('/v1.0/me/chats', { $expand: 'members,lastMessagePreview', $orderby: 'lastMessagePreview/createdDateTime desc', $top: '50' })).body as List<Chat>;
   const recent = (chats.value ?? []).filter((c) => (c.chatType === 'oneOnOne' || c.chatType === 'group') && Date.parse(c.lastMessagePreview?.createdDateTime ?? '') >= w.start.getTime()).slice(0, CHATS);
   const found = await Promise.all(
     recent.map(async (c): Promise<Activity[]> => {
-      const me = c.members?.find((m) => person && m.email?.toLowerCase() === person.toLowerCase())?.userId;
+      const me = self.id ?? c.members?.find((m) => m.email && self.addresses.has(m.email.toLowerCase()))?.userId;
       const msgs = await all<ChatMessage>(call, `/v1.0/me/chats/${encodeURIComponent(c.id)}/messages`, { $filter: `lastModifiedDateTime gt ${iso(w.start)} and lastModifiedDateTime lt ${iso(w.end)}`, $orderby: 'lastModifiedDateTime desc', $top: '50' });
       return msgs
         .filter((m) => m.messageType === 'systemEventMessage' && m.eventDetail?.['@odata.type'] === '#microsoft.graph.callEndedEventMessageDetail' && m.eventDetail.callEventType !== 'meeting' && m.createdDateTime)
@@ -231,9 +231,9 @@ export const microsoftSource: DaySource = {
     if (!call) return { activity: [], gap: tools.gap ?? 'unreached' };
     const now = Date.now();
     // What marks a mail is read beside the day; one that cannot be read leaves its mark off, never the mail.
-    const [folders, domains, manager] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call)]);
+    const [folders, domains, manager, self] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call), selfOf(call, tools.person)]);
     // Each part stands alone: one the person's tools cannot reach leaves the rest of the day.
-    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, tools.person, domains), calls(call, w, tools.person)]);
+    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, self, domains), calls(call, w, self)]);
     const names = ['mail in', 'mail sent', 'calendar', 'calls'];
     parts.forEach((r, i) => r.status === 'rejected' && ctx.log.warn('day.part.failed', { source: 'microsoft', part: names[i], userId: p.userId, error: (r.reason as Error).message }));
     const failed = parts.every((r) => r.status === 'rejected');

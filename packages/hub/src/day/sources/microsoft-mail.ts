@@ -125,6 +125,21 @@ export async function sendersOf(call: ProductCall, addresses: readonly string[])
   return out;
 }
 
+/** Who the person is on Graph: their directory id, and every address mail reaches them at, lower case. */
+export interface Self {
+  readonly id?: string;
+  readonly addresses: ReadonlySet<string>;
+}
+
+/** The person as Graph knows them: a meeting or a chat may name them by any address their mailbox holds, not only the one they sign in with; their sign-in address alone when Graph cannot say. */
+export async function selfOf(call: ProductCall, person: string | undefined): Promise<Self> {
+  const got = await call('/v1.0/me', { $select: 'id,mail,userPrincipalName,proxyAddresses' }).catch(() => undefined);
+  const me = got && got.status < 300 ? (got.body as { id?: string; mail?: string | null; userPrincipalName?: string; proxyAddresses?: readonly string[] }) : {};
+  const smtp = (me.proxyAddresses ?? []).filter((a) => /^smtp:/i.test(a)).map((a) => a.slice(5));
+  const addresses = new Set([person, me.mail, me.userPrincipalName, ...smtp].flatMap((a) => (a ? [a.toLowerCase()] : [])));
+  return { ...(me.id ? { id: me.id } : {}), addresses };
+}
+
 /** The person's manager's address, lower case; none when they have none or it cannot be read. */
 export async function managerOf(call: ProductCall): Promise<string | undefined> {
   const got = await call('/v1.0/me/manager', { $select: 'mail,userPrincipalName' }).catch(() => undefined);

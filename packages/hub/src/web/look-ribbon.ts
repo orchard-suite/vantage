@@ -77,7 +77,7 @@ export const RIBBON_CSS = `
 .rb-ev.mid{padding:0 7px}
 .rb-ev.tiny{padding:0 3px;align-items:center}
 .rb-r2 .rb-join{display:inline-block;margin:0;height:18px;padding:0 8px;line-height:18px}
-.rb-faces{display:flex;align-items:center;min-width:0}
+.rb-faces{flex:none;display:flex;align-items:center}
 .rb-mf{flex:none;box-sizing:border-box;width:22px;height:22px;margin-left:-6px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:color-mix(in srgb,var(--k) 30%,var(--panel));box-shadow:0 0 0 2px var(--panel);color:var(--ink);font:var(--w-strong) 9px/1 var(--font);font-style:normal;letter-spacing:.02em}
 .rb-mf:first-child{margin-left:0}
 .rb-mf img{width:100%;height:100%;object-fit:cover}
