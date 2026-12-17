@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.1](https://github.com/orchard-suite/vantage/compare/v7.24.0...v7.24.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** an item's run undo honors a grant ([e1e33b4](https://github.com/orchard-suite/vantage/commit/e1e33b4c7c72f09de1370d24bfd65587e5a4c530))
+
 ## [7.24.0](https://github.com/orchard-suite/vantage/compare/v7.23.2...v7.24.0) (2026-12-17)
 
 ### Features
