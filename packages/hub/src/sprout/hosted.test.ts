@@ -1,4 +1,5 @@
 /** A conversation that runs on a host (ORC-0077): its person's own machine, or the shared host, through the hub's routes with the reference host at the line's end. */
+import { writePrefs } from '../prefs/repo.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, QUESTION_ASKED, ReferenceHost } from '@vantage/host';
@@ -402,6 +403,14 @@ describe('the shared host', () => {
     expect(h.inner.woken).toEqual([]);
     // Each turn counts against its person's allowance, as a turn the hub runs does.
     expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, run.id].sort());
+
+    // The runtime reads a person's own conversation back with the model it runs on now and its person's stack (ORC-0080).
+    const [benRow] = await h.t.ctx.db.query<{ id: string }>("select id from users where email = 'ben@example.com'");
+    await writePrefs(h.t.ctx.db, benRow!.id, { 'sprout.instructions': 'Call me Ben.', 'sprout.model': 'ben-model' });
+    const back = (await (await h.t.app.request(`/api/v1/sprout/shared/${chat.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } })).json()) as { model: string; stack?: { text: string; parts: { layer: string; name: string; version: string }[] } };
+    expect(back.model).toBe('ben-model');
+    expect(back.stack?.parts).toEqual([{ layer: 'person', name: 'standing', version: expect.any(String) }]);
+    expect(back.stack?.text).toContain('Call me Ben.');
 
     // A quiet conversation's files are the runtime's to keep and read back, never a person's, and they go with the conversation.
     const files = (as: Readonly<Record<string, string>>, method: 'GET' | 'PUT', body?: Uint8Array) => h.t.app.request(`/api/v1/sprout/shared/${chat.id}/files`, { method, headers: { ...as, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin }, ...(body ? { body: body as BodyInit } : {}) });
