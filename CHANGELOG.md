@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.19.2](https://github.com/orchard-suite/vantage/compare/v7.19.1...v7.19.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a money chart reads in dollars ([771d9dc](https://github.com/orchard-suite/vantage/commit/771d9dc326d91b05a4bfd995a5c052c11ef9b242))
+
 ## [7.19.1](https://github.com/orchard-suite/vantage/compare/v7.19.0...v7.19.1) (2026-12-17)
 
 ### Bug Fixes
