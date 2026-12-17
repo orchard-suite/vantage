@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.35.3](https://github.com/orchard-suite/vantage/compare/v7.35.2...v7.35.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** every mirrored confluence page saves ([94c646e](https://github.com/orchard-suite/vantage/commit/94c646ed5ce319c9ccfecf9a7487e35e67d94400))
+
 ## [7.35.2](https://github.com/orchard-suite/vantage/compare/v7.35.1...v7.35.2) (2026-12-17)
 
 ### Bug Fixes
