@@ -20,9 +20,10 @@ interface StackAnswer {
   readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[];
 }
 
-/** The user memory file the stack is written into. */
+/** The user memory file the stack is written into; a leading ~ is the home folder, as settings that set it write it. */
 export function stackInto(env: Record<string, string | undefined> = process.env): string {
-  return env['VANTAGE_STACK_INTO'] || join(homedir(), '.claude', 'CLAUDE.md');
+  const named = env['VANTAGE_STACK_INTO'];
+  return named ? named.replace(/^~(?=\/|$)/, homedir()) : join(homedir(), '.claude', 'CLAUDE.md');
 }
 
 /**
