@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.57.0](https://github.com/orchard-suite/vantage/compare/v7.56.0...v7.57.0) (2026-12-17)
+
+### Features
+
+* **vantage:** fold agents into builders ([9b651ae](https://github.com/orchard-suite/vantage/commit/9b651ae074a3fc29cb66bbd67c88e60890c592d5))
+
 ## [7.56.0](https://github.com/orchard-suite/vantage/compare/v7.55.2...v7.56.0) (2026-12-17)
 
 ### Features
