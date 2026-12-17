@@ -5870,15 +5870,17 @@ person (their persona, then their standing instructions). Each part
 carries its version, so a session can say which it ran.
 
 On a laptop, the plugin's session-start hook reads your stack from the
-hub you are signed in to and keeps a copy at
-`~/.cache/vantage/stack/<hub>/_.md`; in a repository its estate maps to
-a space, also `<space>.md`, which adds that space's domains and its own
-layer. Your user memory loads the copy with an import line,
-`@~/.cache/vantage/stack/<hub>/_.md`. The hook says one line: its
-version and path, or how old the copy is when the hub does not answer.
-When it says the text changed since the session loaded it, read the
-file: it replaces what was loaded. `vantage stack [--space <slug>]` does
-the same by hand.
+hub you are signed in to, keeps a copy at
+`~/.cache/vantage/stack/<hub>/_.md`, and writes it between two marker
+lines into your user memory (`~/.claude/CLAUDE.md`, or the file
+`VANTAGE_STACK_INTO` names), so every session after this one loads it.
+The rest of that file is yours and stays as it is; edit the stack in the
+hub, never between the markers. In a repository its estate maps to a
+space, it also keeps `<space>.md`, which adds that space's domains and
+its own layer. The hook says one line: its version and path, or how old
+the copy is when the hub does not answer. When it says the text changed
+since the session loaded it, read the file: it replaces what was loaded.
+`vantage stack [--space <slug>] [--into <file>]` does the same by hand.
 
 #### Its model
 
