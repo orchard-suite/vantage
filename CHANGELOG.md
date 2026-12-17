@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.41.1](https://github.com/orchard-suite/vantage/compare/v7.41.0...v7.41.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** judge titles as the cold reader ([cd95278](https://github.com/orchard-suite/vantage/commit/cd9527835a17bb0055d5f2998a6dbfac9de2d4fd))
+
 ## [7.41.0](https://github.com/orchard-suite/vantage/compare/v7.40.0...v7.41.0) (2026-12-17)
 
 ### Features
