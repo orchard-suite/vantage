@@ -5,15 +5,18 @@
  * a page with its own.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { CreateOpen } from '../frame/create.tsx';
 
 export interface Acts {
   readonly act: (name: string) => void;
+  /** Opens create, filled in as given. */
+  readonly create: (open: CreateOpen) => void;
   readonly say: (text: string) => void;
   /** Reads the page and the frame again, after a change the page made. */
   readonly refresh: () => Promise<void>;
 }
 
-const quiet: Acts = { act: () => undefined, say: () => undefined, refresh: async () => undefined };
+const quiet: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => undefined };
 
 export const ActsContext = createContext<Acts>(quiet);
 

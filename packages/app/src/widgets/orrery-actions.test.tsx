@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 const refreshed: number[] = [];
-const acts = (): Acts => ({ act: () => undefined, say: () => undefined, refresh: async () => void refreshed.push(1) });
+const acts = (): Acts => ({ act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed.push(1) });
 const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 const drawn = (slot: WidgetSlot) =>
   drawIn(

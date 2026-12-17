@@ -2445,6 +2445,31 @@ space, so fix those by hand. A deleted document's address answers
 410 with where its views went (`details.went`), when a split recorded
 them.
 
+### Links that start an act {#go-links}
+
+A door outside the hub (the Outlook button, a bookmark, a message you
+write a person) starts an act with one address: `/go/<act>?<inputs>`
+(VAN-5076). The link only fills in a page; the person presses Send or
+Create, so a link never acts as them, and it never carries a credential:
+their browser signs them in. `/go` with no act lists every act.
+
+| Act | What it opens | Inputs |
+|---|---|---|
+| `tell` | Their conversation of the day, their chief of staff, with the inputs in its draft | `say`, `mail`, `subject`, `from`, `url`, `item` |
+| `ask` | A new conversation with Sprout, with the inputs in its draft | the same |
+| `file` | The create form for a new item, filled in | `kind`, `title`, `say`, `mail`, `subject`, `from`, `url` |
+
+- Inputs point at things: `mail` is an email's Internet message id
+  (`<...@...>`), `url` a page, `item` a key, `kind` a work type's address
+  (`shop/work/bugs`). `say` is the person's own words. `subject` and
+  `from` only name an email, so they come with `mail`.
+- An email's draft line says how to read it as the person, with their
+  Microsoft tools at the gate: `GET /me/messages?$filter=internetMessageId
+  eq '<id>'`. The hub keeps no copy of their mail.
+- An input an act does not take, or one that is not what it says, opens
+  a page that says why and lists the acts. Build the address with
+  `goLink` (`packages/hub/src/go/acts.ts`); never by hand.
+
 ## Dashboards
 
 A dashboard is a name and widgets in order, each at a size its kind

@@ -34,7 +34,7 @@ afterEach(() => {
   globalThis.fetch = real;
 });
 
-const acts = (): Acts => ({ act: () => undefined, say: () => undefined, refresh: async () => undefined });
+const acts = (): Acts => ({ act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => undefined });
 const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 describe('a dashboard', () => {

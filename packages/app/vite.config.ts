@@ -29,6 +29,6 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     sourcemap: true,
-    rollupOptions: { input: ['src/main.tsx', 'src/office/main.tsx'] },
+    rollupOptions: { input: ['src/main.tsx', 'src/office/main.tsx', 'src/office/commands.ts'] },
   },
 });

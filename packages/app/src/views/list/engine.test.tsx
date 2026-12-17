@@ -21,7 +21,7 @@ function draw(src: ListSource, d: Display, picked: ReadonlySet<string> = new Set
   let refreshed = 0;
   const said: string[] = [];
   const picks: [string, boolean][] = [];
-  const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
+  const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
   const r = drawIn(
     <ActsContext.Provider value={acts}>
       <ListEngine src={src} d={d} picked={picked} pick={(k, on) => picks.push([k, on])} clear={() => undefined} say={(t) => said.push(t)} />

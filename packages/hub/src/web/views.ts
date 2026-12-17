@@ -28,6 +28,7 @@ import type { MapModel } from './map-page.ts';
 import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
 import type { TimeModel } from './time-model.ts';
+import type { GoView } from '../go/routes.ts';
 import type { AdminJobsPage, JobsPage, SpaceJobsPage } from './jobs.ts';
 import type { ShowcasePage, ShowcasesPage } from './showcases-page.ts';
 import type { FilesView, FileView } from './files-routes.ts';
@@ -144,6 +145,7 @@ export type View =
   | ({ readonly kind: 'sprout-records' } & SproutRecordsView)
   | ({ readonly kind: 'files' } & FilesView)
   | ({ readonly kind: 'file' } & FileView)
+  | ({ readonly kind: 'go' } & GoView)
   | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];

@@ -28,6 +28,7 @@ import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
+import { goRoutes } from '../go/routes.ts';
 import { withHosts } from '../sprout/hosted-engine.ts';
 import { recordRoutes } from '../sprout/record-routes.ts';
 import type { ListModels } from '../sprout/models.ts';
@@ -119,6 +120,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   const sprout = opts.sprout ?? sproutParts(ctx);
   app.route('/', recordRoutes(ctx));
   app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists, sprout.models));
+  app.route('/', goRoutes(ctx));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));
   app.notFound((c) => (isPageRequest(c) ? pageError(c, ctx.config, 404) : c.json({ error: 'not found', path: c.req.path }, 404)));

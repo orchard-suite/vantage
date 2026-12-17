@@ -2,17 +2,38 @@
  * The Outlook add-in that puts Sprout beside a mail (VAN-5030 point 4, the
  * third door). It opens the same pane as Word and PowerPoint, from a
  * button on a message being read or written, and signs in through the
- * same dialog. Like the others it is written for one hub, with an id of
- * its own.
+ * same dialog. On a message being read, a second button sends it to
+ * Vantage: it opens the hub's front door for the message in the person's
+ * browser (VAN-5076), and signs in to nothing itself. Like the others it is
+ * written for one hub, with an id of its own.
  */
 import { hubGuid, PANE_PATH, xml } from './manifest.ts';
+import { COMMANDS_PATH, SEND_FUNCTION } from './send.ts';
 
 export const OUTLOOK_MANIFEST_PATH = '/office/outlook.xml';
 
 /** The add-in's id: the same every time for one hub, and never the Word and PowerPoint add-in's. */
 export const outlookId = (publicUrl: string): string => hubGuid('vantage-outlook-addin', publicUrl);
 
-/** One button that opens the pane, on a surface Outlook names: a message read, or one being written. */
+/** The button that sends the message being read to Vantage. */
+const send = `
+                <Control xsi:type="Button" id="vantage.read.send">
+                  <Label resid="send.label"/>
+                  <Supertip>
+                    <Title resid="send.label"/>
+                    <Description resid="send.tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="sprout.icon"/>
+                    <bt:Image size="32" resid="sprout.icon"/>
+                    <bt:Image size="80" resid="sprout.icon"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>${SEND_FUNCTION}</FunctionName>
+                  </Action>
+                </Control>`;
+
+/** The buttons on a surface Outlook names: the pane's on a message read or one being written, and the send button on one read. */
 function button(surface: 'MessageReadCommandSurface' | 'MessageComposeCommandSurface'): string {
   const id = surface === 'MessageReadCommandSurface' ? 'read' : 'compose';
   return `
@@ -34,7 +55,7 @@ function button(surface: 'MessageReadCommandSurface' | 'MessageComposeCommandSur
                   <Action xsi:type="ShowTaskpane">
                     <SourceLocation resid="sprout.pane"/>
                   </Action>
-                </Control>
+                </Control>${id === 'read' ? send : ''}
               </Group>
             </OfficeTab>
           </ExtensionPoint>`;
@@ -53,7 +74,7 @@ export function outlookManifest(publicUrl: string, version: string): string {
   <ProviderName>Vantage</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Sprout"/>
-  <Description DefaultValue="Ask Sprout beside a mail, with the same conversations and tools as in your hub."/>
+  <Description DefaultValue="Send a mail to your chief of staff in Vantage, or ask Sprout beside it, with the same conversations and tools as in your hub."/>
   <IconUrl DefaultValue="${at('/icon-192.png')}"/>
   <HighResolutionIconUrl DefaultValue="${at('/icon-512.png')}"/>
   <SupportUrl DefaultValue="${at('/')}"/>
@@ -90,7 +111,8 @@ export function outlookManifest(publicUrl: string, version: string): string {
     </Requirements>
     <Hosts>
       <Host xsi:type="MailHost">
-        <DesktopFormFactor>${button('MessageReadCommandSurface')}${button('MessageComposeCommandSurface')}
+        <DesktopFormFactor>
+          <FunctionFile resid="vantage.commands"/>${button('MessageReadCommandSurface')}${button('MessageComposeCommandSurface')}
         </DesktopFormFactor>
       </Host>
     </Hosts>
@@ -100,12 +122,15 @@ export function outlookManifest(publicUrl: string, version: string): string {
       </bt:Images>
       <bt:Urls>
         <bt:Url id="sprout.pane" DefaultValue="${at(PANE_PATH)}"/>
+        <bt:Url id="vantage.commands" DefaultValue="${at(COMMANDS_PATH)}"/>
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="sprout.label" DefaultValue="Sprout"/>
+        <bt:String id="send.label" DefaultValue="Send to Vantage"/>
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="sprout.tip" DefaultValue="Ask Sprout beside this mail."/>
+        <bt:String id="send.tip" DefaultValue="Opens Vantage with this mail in your chief of staff's draft, for you to send."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

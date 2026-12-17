@@ -52,7 +52,7 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
 
 function draw(m: WorkModel) {
   let refreshed = 0;
-  const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
+  const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
   const r = drawIn(
     <ActsContext.Provider value={acts}>
       <WorkView view={{ kind: 'work', head, work: m }} />
