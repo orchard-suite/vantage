@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.0](https://github.com/orchard-suite/vantage/compare/v7.23.2...v7.24.0) (2026-12-17)
+
+### Features
+
+* **vantage:** keep each person's friction score ([7a5bd75](https://github.com/orchard-suite/vantage/commit/7a5bd75c570d5abed9b5411d5fa69e4781e9b859))
+* **vantage:** count steps by what they need ([ff9eee5](https://github.com/orchard-suite/vantage/commit/ff9eee5c55c069735dc035fd087f9de8e4c53343))
+
+### Bug Fixes
+
+* **vantage:** friction page words and catalog ([ebe3007](https://github.com/orchard-suite/vantage/commit/ebe300793103e5c71864fea4530648b29ce8d97f))
+
 ## [7.23.2](https://github.com/orchard-suite/vantage/compare/v7.23.1...v7.23.2) (2026-12-17)
 
 ### Bug Fixes
