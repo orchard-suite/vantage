@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.35.2](https://github.com/orchard-suite/vantage/compare/v7.35.1...v7.35.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** day line names a watch by its job ([d4aeb69](https://github.com/orchard-suite/vantage/commit/d4aeb69f0aba4b05911a88529afaa6efd511853f))
+
 ## [7.35.1](https://github.com/orchard-suite/vantage/compare/v7.35.0...v7.35.1) (2026-12-17)
 
 ### Bug Fixes
