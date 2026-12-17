@@ -47,6 +47,8 @@ import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
 import { AdminArea } from './admin-areas.tsx';
 import { AdminMoney } from './admin-money.tsx';
+import { AdminMoneyJobs } from './money-jobs.tsx';
+import { AdminMoneyJob } from './money-job.tsx';
 import { AdminChanges } from './admin-changes.tsx';
 import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
@@ -118,6 +120,8 @@ const VIEWS: Views = {
   'admin-data': AdminData,
   'admin-hub': AdminHub,
   'admin-money': AdminMoney,
+  'admin-money-jobs': AdminMoneyJobs,
+  'admin-money-job': AdminMoneyJob,
   'admin-health': AdminHealth,
   'admin-workspace': AdminWorkspace,
   'admin-area': AdminArea,

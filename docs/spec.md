@@ -1812,6 +1812,24 @@ export interface IndexTarget {
     every order start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
+    Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs
+    the Jobs room meters (VAN-3082), each with its cost, its job
+    version, and its model, by day and hour in the estate's zone. A job
+    is its template, across every space it is installed in. A bar for
+    each day is split by job; a day that cost at least three times a
+    usual day, and five dollars more, is a jump, and it names the job
+    behind it and one of three causes: a new version whose runs cost
+    more, more runs at the usual price, or costlier runs on the same
+    version. Runs with no price are one row that says what spend they
+    hide. Each job's row shows its runs a day and each run's cost
+    against its usual, with a mark where each version first ran, red
+    when that version's runs cost more. A job opens its own page
+    (`/admin/money/jobs/:template`): every run's cost against its
+    versions, its runs each day, the hours it starts in, and its latest
+    runs. Whoever acts in the Jobs room changes how it runs there, on
+    every space it runs in: what it does, its model, its budget, what
+    it adds to its instructions, and a fixed schedule. The month's runs
+    download as CSV (`/admin/money/jobs.csv?month=`).
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,

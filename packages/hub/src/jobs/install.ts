@@ -224,6 +224,18 @@ export async function installById(db: Db, orgId: string, id: string, lock = fals
   return r ? fromRow(r) : undefined;
 }
 
+/** The installs named, removed ones too: a month's runs name the install that made them. */
+export async function installsByIds(db: Db, orgId: string, ids: readonly string[]): Promise<Install[]> {
+  if (!ids.length) return [];
+  return (await db.query<Row>('select * from job_installs where org_id = $1 and id = any($2::text[]) order by installed_at', [orgId, [...ids]])).map(fromRow);
+}
+
+/** Every install of the templates named, in every space. */
+export async function installsOfTemplates(db: Db, orgId: string, templates: readonly string[]): Promise<Install[]> {
+  if (!templates.length) return [];
+  return (await db.query<Row>('select * from job_installs where org_id = $1 and template = any($2::text[]) order by installed_at', [orgId, [...templates]])).map(fromRow);
+}
+
 /** The installs not removed: in one organization, or in one workspace. */
 export async function liveInstalls(db: Db, orgId: string, workspaceId?: string): Promise<Install[]> {
   const rows = workspaceId

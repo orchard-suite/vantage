@@ -105,6 +105,8 @@ export const DECLARATIONS: Declarations = {
   'admin-workspace': page('admin'),
   'admin-area': page('admin'),
   'admin-money': page('admin'),
+  'admin-money-jobs': page('admin'),
+  'admin-money-job': page('admin'),
   'admin-changes': page('admin'),
   'admin-sprout': page('admin'),
   'admin-health': page('admin'),

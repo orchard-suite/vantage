@@ -47,7 +47,9 @@ import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminAreaModel, AreaLine, FoldOffer } from './admin-areas.ts';
 import type { AdminPersonModel } from './admin-person.ts';
-import type { MoneyModel } from './money.ts';
+import type { MoneyHead, MoneyModel } from './money.ts';
+import type { MoneyJobsModel } from './money-jobs.ts';
+import type { JobPageModel } from './money-job.ts';
 import type { HealthRoomModel } from './admin-load.ts';
 import type { OrgModel } from './organization.ts';
 import type { ChangesModel } from './changes-shape.ts';
@@ -114,6 +116,8 @@ export type View =
   | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money'; readonly money: MoneyModel }
+  | { readonly kind: 'admin-money-jobs'; readonly money: MoneyHead; readonly jobs: MoneyJobsModel }
+  | { readonly kind: 'admin-money-job'; readonly job: JobPageModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | ({ readonly kind: 'admin-workspace'; readonly areas?: readonly AreaLine[]; readonly fold?: FoldOffer } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-area' } & AdminAreaModel)

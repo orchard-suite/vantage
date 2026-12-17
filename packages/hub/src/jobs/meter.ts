@@ -23,7 +23,7 @@ export const METER_TTL_MS = 60_000;
 /** How many months a meter reads back. */
 export const METER_MONTHS = 6;
 
-const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id', 'started_at', 'ended_at', 'summary', 'url', 'log_url', 'held'] as const;
+const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id', 'started_at', 'ended_at', 'summary', 'url', 'log_url', 'held', 'version', 'model'] as const;
 
 /** One run of an installed job, as the catalog has it. */
 export interface JobRun {
@@ -45,6 +45,9 @@ export interface JobRun {
   readonly log: string | null;
   /** Why the runtime holds it back from starting, while it waits its turn. */
   readonly held: string | null;
+  /** The job version it ran and its model, when the runtime said. */
+  readonly version?: number;
+  readonly model?: string;
 }
 
 /** What one install's runs did, over the months the meter reads. */
@@ -77,6 +80,8 @@ const cache = new Map<string, { at: number; runs: Runs }>();
 export const forgetRuns = (): void => cache.clear();
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);
+/** A run's version and model, each only when the runtime said. */
+const withOf = (version: number | null, model: string | null): Pick<JobRun, 'version' | 'model'> => ({ ...(version !== null ? { version } : {}), ...(model ? { model } : {}) });
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
@@ -107,11 +112,11 @@ export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()):
     const ours = new Set((await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1', [orgId])).map((r) => r.id));
     const rows: JobRun[] = [];
     for (const r of answer.rows) {
-      const [install, person, state, cost, at, run, started, ended, summary, url, log, held] = COLUMNS.map((_, n) => r.values[n]);
+      const [install, person, state, cost, at, run, started, ended, summary, url, log, held, version, model] = COLUMNS.map((_, n) => r.values[n]);
       const id = text(install);
       const when = text(at);
       if (!id || !when || !ours.has(id)) continue;
-      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run), started: text(started), ended: text(ended), summary: text(summary), url: text(url), log: text(log), held: text(held) });
+      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run), started: text(started), ended: text(ended), summary: text(summary), url: text(url), log: text(log), held: text(held), ...withOf(num(version), text(model)) });
     }
     if (answer.truncated) log.warn('jobs.meter.truncated', { rows: rows.length });
     log.info('jobs.meter.read', { rows: rows.length, ms: Date.now() - started });
