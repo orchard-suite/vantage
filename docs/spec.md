@@ -4543,13 +4543,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   part of its initiative before it, dropped on a free slot, opens the
   order sheet to start the initiative from the top, never an order for
   the part alone. Initiatives is each program's initiatives as rows in
-  the order they run, each its standing in a word, its parts done of
-  the total, what it waits on outside, and its open parts as a line of
-  stops in run order (the part at work, the next, a part blocked
-  outside), with its agent time left and the order that carries it or
-  Order it. A row opens to what runs next, what shipped and when, and
-  what it crosses. Order it opens one order of the program's orders
-  kind that waits on the initiative; pressing a stop past the first
+  the order they run, grouped by program or by horizon, each its
+  standing in a word, its parts done of the total, what it waits on
+  outside, and its parts as a chain of chips (its newest shipped, then
+  its open parts in run order: the part at work, the next, a part
+  blocked outside), with its agent time left and one act: Open order,
+  Answer for a part that asks a question, or Start. A row opens to what
+  runs next, what shipped and when, and what it crosses. Start opens one
+  order of the program's orders kind that waits on the initiative;
+  pressing a chip past the first
   starts it from the top, one order that waits on every part up to it,
   in order. One planner answers both for the look, the drag, Timeline's
   sheet, and the item page. An open item with parts opens its page with

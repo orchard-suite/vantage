@@ -9,7 +9,7 @@ import type { RoadmapSource, Steering } from './source.ts';
 withDom();
 
 describe('a part in the middle starts only from the top (VAN-5063)', () => {
-  test('Order it asks for the whole initiative, and a stop in the middle asks from the top, never for the part alone', () => {
+  test('Start asks for the whole initiative, and a stop in the middle asks from the top, never for the part alone', () => {
     const asked: [string, string, string | undefined][] = [];
     const el = renderInitiatives({ data: SCHEDULE_FIXTURE, toggle: () => undefined, order: (p, k, up) => void asked.push([p, k, up]) });
     el.querySelector<HTMLButtonElement>('[data-stream="SW-50"] .in-order')!.click();

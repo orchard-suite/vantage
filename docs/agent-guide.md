@@ -1403,27 +1403,30 @@ forecast, and a link to its page. Its looks:
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
 - `initiatives`: each program's initiatives, its open top items, as
-  rows in the order they run (VAN-3180). A row names the initiative, its
+  rows in the order they run (VAN-3180), one band for each program, or
+  with Group set to Horizon one band for each horizon across programs,
+  each row naming its program. A row names the initiative, its
   standing in a word (Moving, Paused, Blocked, Not started),
   where Moving means a builder or a person is on a part or on the
   initiative itself, and the item's own page says the same word; then
-  its parts done of the total and a meter of what shipped, and the work
-  outside it that it waits on. Then its open parts as a line of stops in
-  the order they run: the part at work filled, the next one ringed, a
-  part that waits outside red. Each program's stops share one step, so a
-  longer line means more left to do. The row ends with the agent time
-  left, likely and late, and the order that carries it, or Order it.
-  Pressing the title opens the row: what runs next in order, what
-  shipped and when, and the work it crosses. Order it opens the order
-  sheet: the parts in the order they run, their agent time, and their
-  waits outside, then Open the order, which opens one order of the
-  program's orders type that waits on the initiative (VAN-5063).
-  Pressing a stop past the first opens the same sheet to start from the
-  top: one order that waits on every part up to it, in order. Neither
-  offers itself when the reader may not steer, the program has no
-  orders type, an order already carries the initiative, or every part is
-  at work or on an order already. Timeline's sheet on a top item holds
-  the same Order it.
+  its parts done of the total, and the work outside it that it waits on.
+  Then its parts as a chain of chips: the two newest shipped, then each
+  open part in the order they run, the part at work in the accent, the
+  next one outlined, a part started and paused amber, and a part that
+  waits outside red and dashed; past six chips the rest are a count. The
+  row ends with the agent time left, likely and late, and one act: Open
+  order when an order carries the initiative, Answer when a part asks a
+  question (it opens that part), or Start. Pressing the title opens the
+  row: what runs next in order, what shipped and when, and the work it
+  crosses. Start opens the order sheet: the parts in the order they run,
+  their agent time, and their waits outside, then Open the order, which
+  opens one order of the program's orders type that waits on the
+  initiative (VAN-5063). Pressing a chip past the first opens the same
+  sheet to start from the top: one order that waits on every part up to
+  it, in order. Neither offers itself when the reader may not steer, the
+  program has no orders type, an order already carries the initiative,
+  or every part is at work or on an order already. Timeline's sheet on a
+  top item holds Order it, which opens the same sheet.
 - `ranked`: a roadmap view's look for sorting a backlog, not
   Orchestrate: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits

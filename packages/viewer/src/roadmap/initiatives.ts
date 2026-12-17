@@ -1,14 +1,16 @@
 /**
  * The Initiatives look (VAN-3180): each program is a band of its
- * initiatives, numbered in its lineup (VAN-5055). An initiative is one
- * line: a meter of the parts that shipped, then a stop for each open part
- * in the order they run, marked at work, next, planned, started and at
- * rest, or waiting on work outside. The line says how it stands in a
- * word, its parts done of the total, the agent time it likely still takes,
- * and what it waits on outside itself, by name. Each line orders the
- * initiative whole, or names the order that carries it; a stop starts its
- * part from the top (VAN-5063). Opening a line lists what runs next, what
- * shipped and when, and what crosses other work.
+ * initiatives, numbered in its lineup (VAN-5055), or grouped by horizon
+ * across programs. An initiative is one line: its parts as a chain of
+ * chips, the newest shipped first, then each open part in the order they
+ * run, marked at work, next, planned, paused, or waiting on
+ * work outside. The line says how it stands in a word, its parts done of
+ * the total, the agent time it likely still takes, and what it waits on
+ * outside itself, by name. Each line has one act: Start orders the
+ * initiative whole, Open order opens the order that carries it, and
+ * Answer opens the part that asks a question; a chip starts its part from
+ * the top (VAN-5063). Opening a line lists what runs next, what shipped
+ * and when, and what crosses other work.
  */
 import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, type Crossing, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream } from '@vantage/layout/core';
 import { h } from '../dom.ts';
@@ -26,7 +28,22 @@ export interface InitiativesHost {
   toggle(stream: string): void;
   /** Opens the order sheet: the initiative whole, or from its top up to `upTo`. */
   order?(program: string, stream: string, upTo?: string): void;
+  /** The bands: each program in its lineup, or each horizon across programs. */
+  readonly group?: InitiativesGroup;
+  regroup?(g: InitiativesGroup): void;
 }
+
+export const INITIATIVES_GROUPS = [
+  ['program', 'Program'],
+  ['horizon', 'Horizon'],
+] as const;
+export type InitiativesGroup = (typeof INITIATIVES_GROUPS)[number][0];
+
+/** How many shipped parts a chain shows before its open ones, and how many chips in all before it counts the rest. */
+const SHIPPED_CHIPS = 2;
+const CHIPS = 6;
+/** The horizons a team names most, in the order they come; any other follows in the order it is met. */
+const HORIZONS = ['now', 'next', 'later'];
 
 /** How many parts each list of an opened line shows before it counts the rest. */
 const LISTED = 8;
@@ -61,8 +78,12 @@ const listed = (names: readonly string[]): string => (names.length < 3 ? names.j
 export function renderInitiatives(host: InitiativesHost): HTMLElement {
   const shown = host.data.programs.filter((p) => !host.program || p.id === host.program);
   const out = h('div', 'in');
-  out.appendChild(legend());
+  out.appendChild(legend(host));
   if (!shown.length) out.appendChild(h('p', 'rm-none', 'No program here has open work.'));
+  if (host.group === 'horizon') {
+    for (const b of horizons(host, shown)) out.appendChild(b);
+    return out;
+  }
   // A program with no initiative takes one quiet line, not a band, unless it is the one asked for.
   const bare = shown.length > 1 ? shown.filter((p) => !p.streams.length) : [];
   for (const p of shown) if (!bare.includes(p)) out.appendChild(band(host, p));
@@ -70,26 +91,69 @@ export function renderInitiatives(host: InitiativesHost): HTMLElement {
   return out;
 }
 
-function legend(): HTMLElement {
+/** What the chips mean, each as a chip, and the switch between the bands. */
+function legend(host: InitiativesHost): HTMLElement {
   const el = h('div', 'in-legend');
-  el.setAttribute('aria-label', 'What the marks mean');
-  for (const [cls, word] of MARKS) {
-    const s = h('span');
-    s.append(cls === 'done' ? h('i', 'in-meter-key') : h('i', `in-stop ${cls}`.trim()), document.createTextNode(word));
-    el.appendChild(s);
+  const marks = h('div', 'in-marks');
+  marks.setAttribute('aria-label', 'What the chips mean');
+  for (const [cls, word] of MARKS) marks.appendChild(h('span', `in-stop ${cls}`.trim(), word));
+  el.appendChild(marks);
+  const regroup = host.regroup;
+  if (regroup) {
+    const seg = h('div', 'in-group');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Group the initiatives');
+    seg.appendChild(h('span', 'in-group-l', 'Group'));
+    for (const [id, word] of INITIATIVES_GROUPS) {
+      const b = h('button', 'in-group-b', word);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String((host.group ?? 'program') === id));
+      b.addEventListener('click', () => regroup(id));
+      seg.appendChild(b);
+    }
+    el.appendChild(seg);
   }
   return el;
+}
+
+/** An initiative with the program it belongs to. */
+interface Entry {
+  readonly p: ScheduleProgram;
+  readonly s: ScheduleStream;
+  readonly run: readonly ScheduleCard[];
+}
+
+const moves = (e: Entry): boolean => standingOf(e.run, e.s).word === 'Moving';
+const found = (host: InitiativesHost, p: ScheduleProgram): Entry[] => p.streams.filter((s) => matches(host.words, s.key, s.title, s.short, ...runOf(p, s.key).flatMap((c) => [c.key, c.title]))).map((s) => ({ p, s, run: runOf(p, s.key) }));
+
+/** A band for each horizon, across every program shown, in flight first within each; an initiative with none comes last. */
+function horizons(host: InitiativesHost, shown: readonly ScheduleProgram[]): HTMLElement[] {
+  const all = shown.flatMap((p) => found(host, p));
+  if (!all.length) return [h('p', 'in-none', 'No initiative here has open parts.')];
+  const met = [...new Set(all.map((e) => e.s.horizon ?? ''))];
+  const rank = (x: string): number => (x === '' ? 99 : HORIZONS.includes(x.toLowerCase()) ? HORIZONS.indexOf(x.toLowerCase()) : 3 + met.indexOf(x));
+  return met
+    .sort((a, b) => rank(a) - rank(b))
+    .map((hz) => {
+      const lines = all.filter((e) => (e.s.horizon ?? '') === hz).sort((a, b) => Number(moves(b)) - Number(moves(a)));
+      const sec = h('section', 'in-prog');
+      sec.dataset['horizon'] = hz;
+      const head = h('header', 'in-prog-head');
+      head.append(h('h2', undefined, hz ? hz[0]!.toUpperCase() + hz.slice(1) : 'No horizon'), h('span', 'in-prog-sub', `${plural(lines.length, 'initiative')} · ${lines.filter(moves).length} moving`));
+      sec.appendChild(head);
+      const rows = h('ol', 'in-rows');
+      lines.forEach((e, n) => rows.appendChild(row(host, e.p, e.s, e.run, n + 1, true)));
+      sec.appendChild(rows);
+      return sec;
+    });
 }
 
 /** A program's band: its name, what moves, and its initiatives in order. */
 function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
   const sec = h('section', 'in-prog');
   sec.dataset['program'] = p.id;
-  const found = p.streams.filter((s) => matches(host.words, s.key, s.title, s.short, ...runOf(p, s.key).flatMap((c) => [c.key, c.title])));
-  const runs = new Map(found.map((s) => [s.key, runOf(p, s.key)]));
   // What is in flight comes first (VAN-3164); the rest keep the lineup's order.
-  const moves = (s: ScheduleStream): boolean => standingOf(runs.get(s.key)!, s).word === 'Moving';
-  const lines = [...found].sort((a, b) => Number(moves(b)) - Number(moves(a)));
+  const lines = found(host, p).sort((a, b) => Number(moves(b)) - Number(moves(a)));
   const moving = lines.filter(moves).length;
   const builders = p.lanes.filter((l) => l.builder?.live).length;
   const free = p.lanes.filter((l) => l.kind === 'free' && !l.held).length;
@@ -101,12 +165,8 @@ function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
   head.firstElementChild!.appendChild(name);
   sec.appendChild(head);
   if (!lines.length) return sec;
-  // One step per program, so a stop is the same size on every line and a longer line reads as more left to do.
-  const most = Math.max(1, ...lines.map((s) => runs.get(s.key)!.length));
-  sec.style.setProperty('--in-n', String(most));
-  if (most > 24) sec.classList.add('dense');
   const rows = h('ol', 'in-rows');
-  lines.forEach((s, n) => rows.appendChild(row(host, p, s, runs.get(s.key)!, n + 1)));
+  lines.forEach((e, n) => rows.appendChild(row(host, p, e.s, e.run, n + 1, false)));
   sec.appendChild(rows);
   const loose = Object.values(p.cards).filter((c) => !c.stream).length;
   if (loose && !host.words) sec.appendChild(h('p', 'in-loose', `${plural(loose, 'open item')} ${loose === 1 ? 'sits' : 'sit'} under no initiative. Builders shows ${loose === 1 ? 'it' : 'them'}.`));
@@ -114,7 +174,7 @@ function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
 }
 
 /** One initiative's line, and its three lists when it is open. */
-function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: readonly ScheduleCard[], n: number): HTMLElement {
+function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: readonly ScheduleCard[], n: number, across: boolean): HTMLElement {
   const standing = standingOf(run, s);
   const parts = partsOf(s, run);
   const left = workLeft(run);
@@ -136,27 +196,33 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   if (s.url && key instanceof HTMLAnchorElement) key.href = s.url;
   const word = h('span', `in-standing ${standing.tone}`);
   word.append(h('i'), document.createTextNode(standing.word));
-  meta.append(key, word, h('span', 'in-count', `${parts.done} of ${parts.total} done`));
+  meta.append(...(across ? [h('span', 'in-from', p.name)] : []), key, word, h('span', 'in-count', `${parts.done} of ${parts.total} done`));
   name.append(title, meta);
   // Two parts that wait on one thing name it once.
   const named = [...new Map(waits.map((w) => [w.key, w])).values()];
   if (named.length) name.appendChild(h('p', 'in-waits', `Waits on ${named.slice(0, NAMED).map((w) => (w.title ? `${w.key} (${w.title})` : w.key)).join(', ')}${named.length > NAMED ? `, and ${named.length - NAMED} more` : ''}`));
   li.appendChild(name);
 
-  li.appendChild(meter(parts));
   li.appendChild(track(host, p, s, run, outside));
 
   const end = h('div', 'in-end');
   end.appendChild(h('span', 'in-left', run.length ? `Likely ${minutesText(left.likely)}` : 'Nothing left'));
   if (run.length) end.lastElementChild!.appendChild(h('small', undefined, ` · late ${minutesText(left.late)}`));
+  const asks = run.find((c) => c.says?.includes('asks a question') && c.url);
   if (s.order) {
-    const by = h(s.order.url ? 'a' : 'span', 'in-carried', `In ${s.order.key}`);
+    const by = h(s.order.url ? 'a' : 'span', 'sc-act in-carried', 'Open order');
     if (s.order.url && by instanceof HTMLAnchorElement) by.href = s.order.url;
     by.title = `${s.order.key} (${s.order.title}) carries this initiative`;
     end.appendChild(by);
+  } else if (asks) {
+    const go = h('a', 'sc-act in-answer', 'Answer');
+    if (go instanceof HTMLAnchorElement) go.href = asks.url!;
+    go.title = `${asks.key} asks a question before it can go on`;
+    end.appendChild(go);
   } else if (host.order && p.steer && p.orders && run.length) {
-    const go = h('button', 'sc-act primary in-order', 'Order it');
+    const go = h('button', 'sc-act primary in-order', 'Start');
     go.type = 'button';
+    go.title = 'Order the initiative whole, from its first part';
     go.addEventListener('click', () => host.order!(p.id, s.key));
     end.appendChild(go);
   }
@@ -165,42 +231,40 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   return li;
 }
 
-/** The parts that shipped, as a short meter of done over the total. */
-function meter(parts: { readonly done: number; readonly total: number }): HTMLElement {
-  const el = h('div', 'in-meter');
-  const bar = h('i');
-  const fill = h('b');
-  fill.style.width = `${parts.total ? Math.round((parts.done / parts.total) * 100) : 0}%`;
-  bar.appendChild(fill);
-  el.append(bar, h('span', undefined, parts.done ? `${parts.done} shipped` : 'none shipped'));
-  return el;
-}
-
-/** A stop per open part, in the order they run; a press starts the part from the top. */
+/** The chain: the newest shipped parts, then a chip per open part in the order they run; a press starts the part from the top. */
 function track(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: readonly ScheduleCard[], outside: ReadonlySet<string>): HTMLElement {
   const el = h('div', 'in-track');
   const stops = h('div', 'in-stops');
+  const link = (): void => void stops.appendChild(h('u', 'in-link'));
+  const done = s.recent.slice(0, SHIPPED_CHIPS).reverse();
+  for (const r of done) {
+    const chip = h(r.url ? 'a' : 'span', 'in-stop done', r.title);
+    if (r.url && chip instanceof HTMLAnchorElement) chip.href = r.url;
+    chip.title = `${r.title}\nShipped ${day(r.at)}`;
+    if (stops.children.length) link();
+    stops.appendChild(chip);
+  }
   // A part is at work when a builder or a person is on it.
   const at = (c: ScheduleCard): boolean => Boolean(c.live || c.held);
   const anyLive = run.some(at);
   const firstOpen = run.findIndex((c) => !at(c));
-  run.forEach((c, i) => {
+  const shown = run.slice(0, Math.max(1, CHIPS - done.length));
+  shown.forEach((c, i) => {
     const mark = markOf(c, i === firstOpen && !anyLive, outside);
-    const stop = h('button', `in-stop ${mark.cls}`.trim());
+    const stop = h('button', `in-stop ${mark.cls}`.trim(), c.short ?? c.title);
     stop.type = 'button';
     stop.dataset['key'] = c.key;
     const ahead = run.slice(0, i).filter((x) => !x.live).length;
     const does = c.live ? 'A builder works it now.' : c.held ? 'Someone is on it now.' : !host.order || !p.steer ? '' : ahead ? `Press to start from the top: ${plural(ahead, 'part')} ${ahead === 1 ? 'runs' : 'run'} before it.` : 'Press to start it: it is first in line.';
     stop.title = `${c.key} ${c.short ?? c.title}\n${mark.word}${does ? `\n${does}` : ''}`;
     stop.setAttribute('aria-label', `${c.key} ${c.short ?? c.title}, ${mark.word.toLowerCase()}`);
-    if (at(c)) stop.appendChild(h('span', 'in-here', 'at work'));
-    else if (i === firstOpen && !anyLive) stop.appendChild(h('span', 'in-here in-soon', 'next'));
     stop.disabled = !at(c) && (!host.order || !p.steer);
     stop.addEventListener('click', () => (at(c) ? host.toggle(s.key) : host.order?.(p.id, s.key, c.key)));
+    if (stops.children.length) link();
     stops.appendChild(stop);
   });
-  const more = Math.max(0, s.open - run.length);
-  if (more) stops.appendChild(h('span', 'in-more', `+${more}`));
+  const more = Math.max(0, s.open - shown.length);
+  if (more) stops.appendChild(h('span', 'in-more', `+${more} more`));
   el.appendChild(stops);
   return el;
 }

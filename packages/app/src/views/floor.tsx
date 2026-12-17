@@ -187,7 +187,7 @@ export function BuildersToday({ m }: { readonly m: FloorView }) {
         >
           <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
           {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
-          {run ? <DeskPeek href={run} onClose={() => setRun(undefined)} label="The run, beside the day" title="This run" open="Full log" acts={row ? <RunActs r={row} /> : null} /> : null}
+          {run ? <DeskPeek href={run} onClose={() => setRun(undefined)} label="The agent's work, beside the day" title="The agent's work" open="Full log" acts={row ? <RunActs r={row} /> : null} /> : null}
         </div>
       )}
     </section>

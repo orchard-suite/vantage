@@ -19,7 +19,7 @@ import { fillCardSheet } from './card-sheet.ts';
 import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
-import { renderInitiatives } from './initiatives.ts';
+import { INITIATIVES_GROUPS, renderInitiatives, type InitiativesGroup } from './initiatives.ts';
 import { IN_CSS } from './initiatives-styles.ts';
 import { fillOrderPick, fillOrderSheet } from './order-sheet.ts';
 import { ORDER_EVENT } from './events.ts';
@@ -73,6 +73,9 @@ const INITIATIVES_HELP = 'Each line is an initiative, numbered in its program\'s
 const PHONE = '(max-width: 760px)';
 /** Where the page keeps whether the Schedule's shipped column is open. */
 const SHIPPED_KEY = 'vantage.schedule.shipped';
+/** How the reader last grouped Initiatives. */
+const GROUP_KEY = 'vantage.initiatives.group';
+const groupOf = (v: string | undefined): InitiativesGroup => INITIATIVES_GROUPS.find(([id]) => id === v)?.[0] ?? 'program';
 const NO_SCHEDULE: ScheduleData = { now: new Date(0).toISOString(), programs: [], moves: [], times: '' };
 
 export class RoadmapSurface {
@@ -266,7 +269,7 @@ export class RoadmapSurface {
     const host = { data: d, ...shipped, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
     if (this.look === 'initiatives') {
       this.bar?.explain(INITIATIVES_HELP);
-      const lines = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()) };
+      const lines = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()), group: groupOf(recall(GROUP_KEY)), regroup: (g: InitiativesGroup) => (remember(GROUP_KEY, g), this.drawSchedule()) };
       this.body.replaceChildren(renderInitiatives(this.source.steer ? { ...lines, order: (p: string, k: string, upTo?: string) => this.order(p, k, upTo) } : lines));
     } else {
       this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
