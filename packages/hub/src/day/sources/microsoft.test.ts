@@ -165,12 +165,23 @@ describe('the Microsoft 365 source', () => {
       ['meeting', 'Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'busy', 'teams', 'ready', ['Dee', 'Eve'], 'https://outlook.example.com/e1', undefined],
       ['entry', 'Holiday', '2026-12-11T06:00:00.000Z', '2026-12-12T06:00:00.000Z', 'free', undefined, undefined, [], undefined, true],
       ['entry', 'Sick time', '2026-12-11T13:00:00.000Z', '2026-12-11T21:00:00.000Z', 'oof', undefined, undefined, ['Payroll'], undefined, undefined],
-      ['meeting', 'Vendor review', '2026-12-11T17:00:00.000Z', '2026-12-11T18:00:00.000Z', 'tentative', 'zoom', undefined, ['someone', 'Hal'], undefined, undefined],
+      ['meeting', 'Vendor review', '2026-12-11T17:00:00.000Z', '2026-12-11T18:00:00.000Z', 'tentative', 'zoom', undefined, ['Hal'], undefined, undefined],
     ]);
     expect(got[0]!.join).toBe(JOIN);
     const before = asked.length;
     await calendar(call, W, NOW, 'user@example.com');
     expect(asked.slice(before).map((a) => a.path)).toEqual(['/v1.0/me/calendarView']);
+  });
+
+  test("a meeting's faces line up with who it names, leaving out the person and its room, and a face that is no colleague's is null", async () => {
+    const at = (address: string, name: string, type?: string): object => ({ emailAddress: { name, address }, ...(type ? { type } : {}) });
+    const { call, asked } = recorded({
+      '/v1.0/me/calendarView': { value: [{ id: 'e7', subject: 'Ember planning', start: { dateTime: '2026-12-11T15:00:00' }, end: { dateTime: '2026-12-11T15:30:00' }, isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: JOIN }, organizer: at('user@example.com', 'Sam'), attendees: [at('room-4@example.com', 'Room 4', 'resource'), at('user@example.com', 'Sam'), at('hal@globex.example', 'Hal'), at('ada@example.com', 'Ada'), at('team@example.com', 'Team'), at('bob@example.com', 'Bob')] }] },
+      '/v1.0/users': { value: [{ id: '11111111-1111-1111-1111-111111111111', givenName: 'Ada', surname: 'Lovelace', mail: 'ada@example.com' }, { id: '22222222-2222-2222-2222-222222222222', mail: 'team@example.com' }] },
+    });
+    const [m] = await calendar(call, { ...W }, Date.parse('2026-12-11T14:00:00Z'), 'user@example.com', new Set(['example.com']));
+    expect([m!.who, m!.people, m!.faces]).toEqual([['Hal', 'Ada', 'Team', 'Bob'], 5, [null, '11111111-1111-1111-1111-111111111111', null]]);
+    expect(asked.filter((x) => x.path === '/v1.0/users').map((x) => x.query!['$filter'])).toEqual(["mail in ('ada@example.com','team@example.com')"]);
   });
 
   test("a sitting of a recurring meeting opens its own transcript, never an older sitting's", async () => {

@@ -60,7 +60,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   const acts = [...activityOf(m.fold.chapters), ...m.fold.beside];
   const of = (...kinds: readonly Activity['kind'][]) => acts.filter((a) => kinds.includes(a.kind));
   const cal = of('meeting', 'call', 'entry');
-  const photos = usePhotos([...of('mail-in'), ...of('mail-out')]);
+  const photos = usePhotos([...of('meeting'), ...of('mail-in'), ...of('mail-out')]);
   const nowAt = now ? min(now) : undefined;
   const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
   const axis = axisOf({

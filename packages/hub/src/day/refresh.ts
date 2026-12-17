@@ -13,6 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { HttpError } from '../http.ts';
 import { FRESH_MS, KEEP_DAYS, LOOKING_MS, WARM_DAYS, WARM_MS, keepCopy, keepFaces, keptFaces } from './copy.ts';
+import { photoIdsOf } from './activity.ts';
 import { PHOTOS_AT_ONCE, readPhotos } from './photos.ts';
 import { readLive, SOURCES, windowOf } from './read.ts';
 
@@ -60,7 +61,7 @@ export async function refreshCopies(ctx: AppContext): Promise<number> {
         const reads = await readLive(ctx, p, windowOf(row.day), live);
         await keepCopy(ctx.db, p, row.day, reads, false);
         if (reads.some((r) => r.gap === 'off' || r.gap === 'sign-in')) await ctx.db.query('delete from day_photos where user_id = $1', [p.userId]);
-        else await readFaces(ctx, p, [...new Set(reads.flatMap((r) => r.activity.flatMap((a) => (a.photo ? [a.photo] : []))))]);
+        else await readFaces(ctx, p, [...new Set(reads.flatMap((r) => r.activity.flatMap(photoIdsOf)))]);
       } catch (err) {
         log.warn('day.copy.failed', { userId: row.user_id, day: row.day, error: (err as Error).message });
       }

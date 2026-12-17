@@ -46,7 +46,7 @@ interface Message {
 type List<T> = { readonly value?: readonly T[]; readonly '@odata.nextLink'?: string };
 
 export const nameOf = (a: Address | undefined): string => a?.emailAddress?.name || a?.emailAddress?.address || 'someone';
-const addressOf = (a: Address | undefined): string => a?.emailAddress?.address?.toLowerCase() ?? '';
+export const addressOf = (a: Address | undefined): string => a?.emailAddress?.address?.toLowerCase() ?? '';
 /** Graph's times are UTC, with no zone mark when no zone is asked for. */
 export const utc = (t: string): string => new Date(/[zZ]|[+-]\d\d:\d\d$/.test(t) ? t : `${t}Z`).toISOString();
 const iso = (d: Date): string => d.toISOString();

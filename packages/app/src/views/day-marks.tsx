@@ -2,7 +2,9 @@
  * Your day's lanes, each a track on the elastic axis (`day-axis.ts`).
  * Calendar: a strip of what the calendar says the person is (out of
  * office, busy, tentative) for each entry that is no meeting, and under it
- * each meeting and call, as wide as its title needs. Mail: a dot for each
+ * each meeting and call, from its start to its end. A box that has room
+ * for its title says it; a shorter one shows the faces of who it is with,
+ * and the shortest one face, each with a count of the rest. Mail: a dot for each
  * mail that came, above the line, and each sent, below it, a dashed arc
  * from a reply to what it answers. A colleague's mail, in or sent, is their
  * face, ringed in its lane's color with an arrow for its way; a dot's ring,
@@ -41,11 +43,23 @@ export interface LaneIn {
 /** The calendar's strip, and each meeting's row, in pixels. */
 const STRIP_H = 24;
 const MEET_ROW = 48;
-const MEET_MIN = 150;
-/** About how wide one letter of a title is, the room a meeting's icon and padding take, and its Join chip's. */
+/** The room between two meetings back to back, and the least a meeting is drawn at. */
+const MEET_GAP = 3;
+const MEET_MIN = 18;
+/** At this width a meeting always says its title; below the next its box holds no second line. */
+const TITLE_AT = 140;
+const LINES_AT = 64;
+/** About how wide one letter of a title is, and the room a meeting's icon and padding take. */
 const LETTER = 6.8;
 const MEET_PAD = 44;
-const JOIN_W = 56;
+/** The padding beside a meeting's faces, in a box with two lines and in one without. */
+const FACES_PAD = 14;
+const FACE_PAD = 6;
+/** A face, the step to the next one, the most a box shows, and the room its count of the rest takes. */
+const FACE = 22;
+const FACE_STEP = 16;
+const FACES = 3;
+const MORE_W = 24;
 /** The mail lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
 export const MAIL_H = 72;
 const MID = 46;
@@ -73,11 +87,13 @@ export function calendarLane({ cal, l }: { readonly cal: readonly Activity[]; re
     .map((a) => {
       const left = l.x(l.min(a.at));
       const soon = !!a.join && l.nowAt !== undefined && l.min(a.at) - l.nowAt <= JOIN_EARLY_MIN && l.min(a.end ?? a.at) > l.nowAt;
-      const need = talkName(a).length * LETTER + MEET_PAD + (soon ? JOIN_W : 0);
-      return { a, left, right: left + Math.max(l.x(l.min(a.end ?? a.at)) - left - 3, need, MEET_MIN), soon };
+      return { a, left, right: left + Math.max(l.x(l.min(a.end ?? a.at)) - left - MEET_GAP, MEET_MIN), soon };
     })
     .sort((p, q) => p.left - q.left);
-  const rows = rowsByPixels(talks.map((t) => ({ l: t.left, r: t.right })));
+  const rows = rowsByPixels(
+    talks.map((t) => ({ l: t.left, r: t.right })),
+    MEET_GAP,
+  );
   const top = entries.length ? STRIP_H + 4 : 6;
   const height = talks.length ? top + rows.count * MEET_ROW : top + 2;
   return (
@@ -95,25 +111,64 @@ export function calendarLane({ cal, l }: { readonly cal: readonly Activity[]; re
       {talks.map(({ a, left, right, soon }, i) => {
         const later = l.nowAt !== undefined && l.min(a.at) > l.nowAt;
         const where = a.kind === 'call' ? minutesWord(l.min(a.end ?? a.at) - l.min(a.at)) : `${a.joins ? APP[a.joins] : 'In person'}${a.show === 'tentative' ? ' · Tentative' : ''}`;
+        const w = right - left;
+        const titled = w >= TITLE_AT || !a.who.length || (w >= LINES_AT && talkName(a).length * LETTER + MEET_PAD <= w);
+        const lines = w >= LINES_AT;
+        const icon = <Icon name={a.kind === 'call' ? 'phone' : 'video'} size={13} />;
         return (
-          <button key={a.id} type="button" className={`rb-ev dk-${a.kind}${later ? ' later' : ''}${a.show === 'tentative' ? ' tent' : ''}`} style={{ left: px(left), width: px(right - left), top: top + rows.rows[i]! * MEET_ROW }} {...l.mark(a.id, [a], `${calWord(a)}: ${talkName(a)}, ${l.clock(a.at)} to ${l.clock(a.end ?? a.at)}`)}>
+          <button key={a.id} type="button" className={`rb-ev dk-${a.kind}${later ? ' later' : ''}${a.show === 'tentative' ? ' tent' : ''}${w >= TITLE_AT ? '' : lines ? ' mid' : ' tiny'}`} style={{ left: px(left), width: px(w), top: top + rows.rows[i]! * MEET_ROW }} {...l.mark(a.id, [a], `${calWord(a)}: ${talkName(a)}, ${l.clock(a.at)} to ${l.clock(a.end ?? a.at)}, ${where}`)}>
             <span className="rb-r1">
-              <Icon name={a.kind === 'call' ? 'phone' : 'video'} size={13} />
-              <span className="rb-et">{talkName(a)}</span>
-              {soon ? <span className="rb-join">Join</span> : null}
-              {a.transcript === 'ready' ? (
+              {titled ? (
+                <>
+                  {icon}
+                  {lines ? <span className="rb-et">{talkName(a)}</span> : null}
+                </>
+              ) : (
+                <Faces a={a} room={w - (lines ? FACES_PAD : FACE_PAD)} photos={l.photos} />
+              )}
+              {soon && w >= TITLE_AT ? <span className="rb-join">Join</span> : null}
+              {a.transcript === 'ready' && w >= TITLE_AT ? (
                 <span className="rb-tx" title="Transcript ready">
                   <Icon name="quote" size={10} />
                 </span>
               ) : null}
             </span>
-            <span className="rb-r2">
-              {l.clock(a.at)} to {l.clock(a.end ?? a.at)} · {where}
-            </span>
+            {!lines ? null : w >= TITLE_AT ? (
+              <span className="rb-r2">
+                {l.clock(a.at)} to {l.clock(a.end ?? a.at)} · {where}
+              </span>
+            ) : (
+              <span className="rb-r2">{soon ? <span className="rb-join">Join</span> : `${bare(l.clock(a.at))} to ${bare(l.clock(a.end ?? a.at))}`}</span>
+            )}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** A time with no half of the day and no :00, for a box too short to say more: 9:30, 10. */
+const bare = (t: string): string => t.replace(/\s?[AP]M$/, '').replace(/:00$/, '');
+
+/** The faces of who a meeting is with, as many as the room takes up to three, and a count of the rest when it has room beside them. */
+function Faces({ a, room, photos }: { readonly a: Activity; readonly room: number; readonly photos: LaneIn['photos'] }) {
+  const all = Math.max(a.who.length, (a.people ?? a.who.length + 1) - 1);
+  const fits = (k: number): boolean => FACE + FACE_STEP * (k - 1) + (all > k ? MORE_W : 0) <= room;
+  let k = Math.min(FACES, a.who.length);
+  while (k > 1 && !fits(k)) k--;
+  return (
+    <span className="rb-faces">
+      {a.who.slice(0, k).map((name, i) => {
+        const id = a.faces?.[i];
+        const photo = id ? photos.get(id) : undefined;
+        return (
+          <i key={i} className="rb-mf" aria-hidden="true">
+            {photo ? <img src={photo} alt="" /> : initials(name)}
+          </i>
+        );
+      })}
+      {all > k && fits(k) ? <span className="rb-more">+{all - k}</span> : null}
+    </span>
   );
 }
 

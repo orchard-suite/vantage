@@ -47,8 +47,10 @@ export interface Activity {
   readonly title: string;
   /** Who else was in it: a mail's sender or first recipients, a meeting's people. */
   readonly who: readonly string[];
-  /** How many people a meeting held, when more than `who` names. */
+  /** How many people a meeting or a call held, the person among them. */
   readonly people?: number;
+  /** A meeting: the directory id of each of its first people, in `who`'s order, for their photo; null for one who is no colleague. */
+  readonly faces?: readonly (string | null)[];
   /** Where it lives: the mail in Outlook, the meeting in Teams, the item on its page. */
   readonly href?: string;
   /** A meeting's transcript, when the source can tell. */
@@ -96,6 +98,9 @@ export interface Activity {
 }
 
 /** The instants a day runs between, in the estate's calendar, and the day it is. */
+/** Every colleague's photo id a mark draws: a mail's sender or first recipient, a meeting's faces. */
+export const photoIdsOf = (a: Activity): string[] => [...(a.photo ? [a.photo] : []), ...(a.faces ?? []).filter((f): f is string => !!f)];
+
 export interface DayWindow {
   readonly day: string;
   readonly start: Date;
