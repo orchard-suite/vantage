@@ -36,6 +36,7 @@ import type { Lane } from '../render/pool.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { enqueue, type JobLog } from './jobs.ts';
 import { lockItems } from '../tracking/feed.ts';
+import { keepReview } from './doc-review.ts';
 
 export const DOC_CHANNEL_PREFIX = 'vantage_doc';
 
@@ -247,7 +248,9 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
   if (out.kind === 'skipped') {
     // A matching digest means this release would draw the same picture, so the render counts as this release's.
     await ctx.db.query('update render_states set renderer = $2 where version_hash = $1', [version.hash, RENDERER]);
+    await ctx.db.query('update versions set errors = $2 where hash = $1', [version.hash, out.errors]);
     const driftChanged = await storeDrift(ctx, doc, version, out.drift);
+    await keepReview(ctx, doc, version, { drift: out.drift.counts, by: opts.trigger, observed: observed.model });
     opts.jlog.add('info', 'inputs match the last render; nothing drawn', { digest: out.digest, driftChanged });
     log.info('render.skipped', { hash: version.hash, digest: out.digest, ms: drawMs, driftChanged, drift: out.drift.counts });
     return { hash: version.hash, artifacts: 0, reused: true, skipped: true, errors: out.errors, drift: out.drift.counts, driftChanged, sources: observed.sources };
@@ -255,6 +258,7 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
 
   const stored = await storeRender(ctx, doc, version, out, source, { jlog: opts.jlog, log });
   await notifyDocument(ctx, doc.id, version.id, version.hash);
+  await keepReview(ctx, doc, version, { drift: out.drift.counts, by: opts.trigger, observed: observed.model });
   const pictureMs = Date.now() - started;
   ctx.metrics.renderPass.record(pictureMs / 1000, { pass: 'picture', trigger: opts.trigger });
   if (opts.trigger === 'save' && !previous) ctx.metrics.firstPicture.record((Date.now() - version.created_at.getTime()) / 1000);
@@ -362,7 +366,7 @@ async function storeRender(ctx: AppContext, doc: DocumentRow, version: VersionRo
          on conflict (version_hash) do update set render_id = excluded.render_id, digest = excluded.digest, views = excluded.views, renderer = excluded.renderer, updated_at = now()`,
       [version.hash, renderId, out.digest, out.kind === 'rendered' ? JSON.stringify(views) : null, RENDERER],
     );
-    await tx.query('update versions set scores = $2 where hash = $1', [version.hash, JSON.stringify(scores)]);
+    await tx.query('update versions set scores = $2, errors = $3 where hash = $1', [version.hash, JSON.stringify(scores), out.errors]);
     driftChanged = await storeDrift(ctx, doc, version, out.drift, tx, told);
   });
   await tellReworked(ctx, told);

@@ -18,7 +18,8 @@ import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/d
 import { orgTiers, unmapped } from '../tracking/tiers.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
-import { keepHistory } from './history.ts';
+import { keepHistory, readHistory } from './history.ts';
+import { missedPushes } from './forge-heard.ts';
 import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
@@ -72,6 +73,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     log.info('ingest.wiki', { folders: wiki.folders, made: wiki.made, written: wiki.written, items: wiki.items, restricted: wiki.restricted });
   }
   if (input.batch.changes?.length) {
+    // A head that moved with no push heard since the read before is a missed forge event, kept on this run's warnings.
+    const reads = await Promise.all(input.batch.changes.map(async (now) => ({ before: await readHistory(ctx, source.org_id, now.repository), now })));
+    warnings.push(...(await missedPushes(ctx, source.org_id, reads)));
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);
     // Every commit on a default branch counts for its author by day (VAN-3098), named item or not.
     const counted = await keepCommits(ctx.db, source, input.batch.changes);

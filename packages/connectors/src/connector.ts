@@ -111,6 +111,8 @@ export interface Connector<C = unknown> {
   readKeys?(config: C, keys: readonly string[], net: boolean): C;
   /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
   readsRepository?(config: C, repository: string): boolean;
+  /** For a kind that reads code: the branch this config reads, when it names one; otherwise each repository's default branch. */
+  readsBranch?(config: C): string | undefined;
   /**
    * The config with commits people named as proof added, each as
    * host/owner/name@sha: the run checks each is on the branch it reads and

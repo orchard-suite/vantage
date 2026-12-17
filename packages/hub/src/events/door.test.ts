@@ -4,6 +4,7 @@ import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
 import { parseCloudEvent } from './envelope.ts';
+import { gitConnector, type Connector } from '@vantage/connectors';
 
 const ASKS = `title: Shop requests
 kind: { prefix: ASK, name: Shop requests, base: request, labels: [{ name: offering, type: text }, { name: way, type: choice, choices: [ask_us, talk_to_us] }] }
@@ -92,6 +93,32 @@ describe('the event door', () => {
     expect(old.body['error']).toContain('not a CloudEvents 1.0 event');
     expect((await send(forms, event({ id: 'e4', type: 'vantage.item.moved' }))).status).toBe(400);
     expect(await filed()).toBe(0);
+  });
+});
+
+/** A forwarder app and a git connector that reads shop/web on main from the hub. */
+const forwarder = world(async (t) => {
+  const admin = await t.bearer('admin', { admin: true });
+  const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config: { repositories: ['shop/web'], branch: 'main' }, clientId: 'c-git' }) })).status).toBe(201);
+  await t.ctx.db.query('update sources set every_minutes = 60, enabled = true');
+  expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'fwd', name: 'Forwarder', workspace: ws.slug, kinds: [] }) })).status).toBe(200);
+  return {};
+}, { connectors: [gitConnector as Connector] });
+
+describe('a forge push', () => {
+  test('runs each git connector that reads the repository on the branch pushed, and data with no repository is refused', async () => {
+    const t = await forwarder();
+    const fwd = await t.connector('fwd', { roles: [TEST_MODULE_ROLE] });
+    const send = (id: string, data: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...fwd, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: 'app:fwd', type: 'vantage.forge.pushed', data }) });
+    const runs = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'connector-run'"))[0]!.n;
+    expect((await send('e1', { repository: 'github.com/shop/web', branch: 'feature' })).body).toMatchObject({ event: 'heard', connectors: 0 });
+    expect(await runs()).toBe(0);
+    const pushed = await send('e2', { repository: 'github.com/shop/web', branch: 'main' });
+    expect(pushed.status).toBe(202);
+    expect(pushed.body).toMatchObject({ event: 'heard', connectors: 1 });
+    expect(await runs()).toBe(1);
+    expect((await send('e3', { branch: 'main' })).status).toBe(400);
   });
 });
 

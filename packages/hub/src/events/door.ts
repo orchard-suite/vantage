@@ -19,7 +19,9 @@
  * (Orchard decision 1008, point 3). Any registered app may send it. So may
  * it send a tracker's event that tickets changed: each live mirror of their
  * project reads them again from the tracker (VAN-3076), and nothing the
- * event says is placed.
+ * event says is placed. A forge's event that a repository was pushed to is
+ * the same kind of hint: each git connector that reads the repository runs
+ * now, and reads it again before anything is kept (`sources/forge-heard.ts`).
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -37,6 +39,7 @@ import { personByAddress } from '../auth/people.ts';
 import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
 import { hearRuns, RUNS_EVENT } from '../catalog/runs.ts';
 import { hearTickets, TRACKER_EVENT } from '../sources/mirror-heard.ts';
+import { FORGE_EVENT, hearPush } from '../sources/forge-heard.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -62,10 +65,18 @@ const WaitsData = z.object({ people: z.array(z.string().min(3).max(320)).min(1).
 
 const RunsData = z.object({ runs: z.array(z.string().min(1).max(100)).min(1).max(1_000) }).strict();
 
+const ForgeData = z
+  .object({
+    /** The repository as host/owner/name, a GitLab project by its full path after the host. */
+    repository: z.string().regex(/^[^/\s]+(\/[^/\s]+){2,}$/, 'host/owner/name').max(300),
+    branch: z.string().min(1).max(250).optional(),
+  })
+  .strict();
+
 const TrackerData = z.object({ site: z.url().max(500), keys: z.array(z.string().min(3).max(100)).min(1).max(1_000) }).strict();
 
 /** What the door did with one event: a request filed, or the people whose approvals it reads again. */
-export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number };
+export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number };
 
 /** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
 export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
@@ -102,7 +113,14 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
     ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: changed.data.keys.length, ...heard });
     return { event: 'heard', ...heard };
   }
-  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, or ${TRACKER_EVENT}, not ${event.type}`);
+  if (event.type === FORGE_EVENT) {
+    const pushed = ForgeData.safeParse(event.data);
+    if (!pushed.success) throw badRequest(`a ${FORGE_EVENT} event's data is { repository, branch }: the repository as host/owner/name, and the branch pushed to: ${pushed.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+    const heard = await hearPush(ctx, p.orgId, pushed.data.repository, pushed.data.branch);
+    ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, repository: pushed.data.repository, ...heard });
+    return { event: 'heard', ...heard };
+  }
+  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, or ${FORGE_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;

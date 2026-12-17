@@ -6004,10 +6004,28 @@ same anchors the page draws).
   report is past the threshold; a render digest keeps the stale mark, not
   the time.
 - The drift view renders disagreements with highlights and a narrative.
-- Scheduled review: a worker job that re-validates every
-  set, computes score and drift deltas, and files notifications. When an
-  agent is connected and the workspace allows it, the job hands the review
-  to the agent through MCP as a comment thread it can act on.
+- Each document keeps its own review: its head's version, problem count,
+  mean layout score, drift, and the grade of each bound box. Every draw of
+  the head writes it (a save, an overlay, a release redraw), so the review
+  comes from the event that changed the document, and a changed problem
+  count tells the space at once. Drift keeps its own notice from the
+  overlay.
+- The nightly review (`REVIEW_CRON`) is the net under those events
+  (Orchard decision 1008, point 3). It works each document out again and
+  compares with its kept review. A different version, problem count, or
+  drift, on a document with no draw queued, is a missed event: logged as
+  `review.events.missed`, kept on the run's summary as `missed`, and told
+  to the space in one notice. Roadmap items it works out again from their
+  proof are missed events too. Freshness is about time itself, so it
+  stays on the clock: a document whose bound boxes turned fresh or stale
+  since its head was drawn gets an overlay.
+- A forge push reaches the event door as `vantage.forge.pushed`, data
+  `{ repository, branch }` (host/owner/name). It is a hint: each git
+  connector that reads the repository, on that branch when both name one,
+  runs at once and reads the repository again; its interval is the net.
+  A run that finds a repository's head moved with no push heard since the
+  read before reports a missed event (`forge.events.missed`, on the run's
+  warnings). A repository that never heard a push reports nothing.
 - A connector has a slug, unique in its workspace; every observed key is
   `slug:id`, and a document binds to a connector of its own workspace by
   that prefix. A run queues an overlay only for the documents of the

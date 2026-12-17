@@ -194,6 +194,7 @@ export const gitConnector: Connector<GitConfig> = {
   id: 'git',
   configSchema: GitConfigSchema,
   readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === repository),
+  readsBranch: (config) => config.branch,
   checkCommits: (config, commits, verify = []) => {
     const check = [...new Set([...(config.check ?? []), ...commits, ...verify])].slice(0, 200);
     const pipelines = [...new Set([...(config.verify ?? []), ...verify])].filter((c) => check.includes(c));
