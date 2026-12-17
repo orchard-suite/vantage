@@ -27,6 +27,8 @@ import { replay, type EventData, type ItemState } from './state.ts';
 import { routineOfRun } from './routine.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { overrides } from '../roles.ts';
+import { agentAct, usedGrant } from '../grants/write.ts';
+import type { Grant } from '../grants/store.ts';
 
 /** The most of a run's changes one undo reverses; the answer names the call for the rest. */
 export const UNDO_MAX = 200;
@@ -186,15 +188,16 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
   }
 }
 
-/** Whether the caller may undo the run: its person, the grantor of the delegation whose routine fired it, or an admin. */
-async function mayUndo(ctx: AppContext, p: Principal, run: string): Promise<void> {
-  if (p.module || p.agent) throw forbidden("undoing a run is a person's act; an agent or an app never makes it");
+/** Whether the caller may undo the run: its person, the grantor of the delegation whose job fired it, or an admin; an agent only under its person's grant, which it answers. */
+async function mayUndo(ctx: AppContext, p: Principal, run: string): Promise<Grant | null> {
+  const grant = await agentAct(ctx, p, 'undo-run', "undoing a run is a person's act; an agent or an app never makes it");
   const r = await maybe<{ user_id: string | null }>(ctx.db, 'select user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
   if (!r) throw new HttpError(404, `no run ${run}; vantage_read runs/~ lists the runs in your spaces`);
-  if (overrides(p) || r.user_id === p.userId) return;
+  if (overrides(p) || r.user_id === p.userId) return grant;
   const fired = await routineOfRun(ctx.db, p.orgId, run);
   const grantor = fired ? (await maybe<{ granted_by: string }>(ctx.db, 'select granted_by from standing_delegations where id = $1', [fired.routine.delegationId]))?.granted_by : undefined;
   if (grantor !== p.userId) throw forbidden(`run ${run} is undone by the person it acted for, the person whose delegation set it to work, or an admin`);
+  return grant;
 }
 
 interface Item {
@@ -211,8 +214,8 @@ export interface UndoScope {
 }
 
 /** What undoing the run would do, change by change, newest first. `picked` names positions to undo even where someone changed the field since. */
-export async function undoPlan(ctx: AppContext, p: Principal, run: string, picked?: readonly number[], scope: UndoScope = {}): Promise<{ changes: UndoChange[]; items: Map<string, Item>; more: number }> {
-  if (!scope.vouched) await mayUndo(ctx, p, run);
+export async function undoPlan(ctx: AppContext, p: Principal, run: string, picked?: readonly number[], scope: UndoScope = {}): Promise<{ changes: UndoChange[]; items: Map<string, Item>; more: number; grant: Grant | null }> {
+  const grant = scope.vouched ? null : await mayUndo(ctx, p, run);
   const own = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
     `select e.position, e.item_id, i.key, e.data, e.at from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
       where ($3::text is null or e.item_id = $3) and (not $4::boolean or e.type = 'ticked') and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
@@ -283,7 +286,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
     }
     changes.push({ ...base, reverse, ...(since ? { since } : {}) });
   }
-  return { changes, items, more };
+  return { changes, items, more, grant };
 }
 
 /** The plan in lines, for a preview and for the answer of an undo. */
@@ -320,7 +323,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
   const positions = chosen.flatMap((c) => [c.position, ...(c.also ?? [])]);
   const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, positions]);
   const idAt = new Map(ids.map((r) => [Number(r.position), r.id]));
-  return commit({ ctx, p, key }, undefined, async (tx) => {
+  const answer = await commit({ ctx, p, key }, undefined, async (tx) => {
     const events: Pending[] = chosen.map((c) => ({ id: byKey.get(c.key)!.found.item.id, data: c.reverse! }));
     for (const k of new Set(chosen.map((c) => c.key))) {
       const n = chosen.filter((c) => c.key === k).length;
@@ -329,4 +332,6 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
     for (const at of positions) await tx.query('insert into undone_events (event_id, org_id, run, by_event, by_user) values ($1, $2, $3, $4, $5) on conflict do nothing', [idAt.get(at), p.orgId, run, undo, p.userId]);
     return { events, line: lines.join('\n'), key: chosen[0]!.key, named: namedFor };
   });
+  await usedGrant(ctx, p, plan.grant, `undid ${chosen.length} changes of runs/${run}`);
+  return answer;
 }
