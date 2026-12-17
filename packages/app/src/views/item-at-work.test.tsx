@@ -90,6 +90,24 @@ describe('an item agents work', () => {
     expect(sent.filter((x) => x.method === 'PUT')).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'shop/orders', title: 'Cache the price list', waits: ['SW-5', 'SW-6', 'SW-7'] } }]);
   });
 
+  test('an item with no order is started at the end of what stops it, once the rows above clear', async () => {
+    const sent = wire();
+    const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
+    const start = { picks: [pick, { host: 'laptop-1', title: 'Your machine, laptop-1' }], default: pick };
+    const blockers = { head: 'Not ready to start: 1 thing first', ready: false, go: false, time: 'Done in an hour.', steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
+    const waiting = draw(item({ blockers, start }));
+    const go = waiting.querySelector('.item-case > section.blk .blk-go')!;
+    expect(go.querySelector('.blk-said')!.textContent).toBe('When the step above is done, come back and start it here.');
+    expect(go.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+    const ready = draw(item({ blockers: { ...blockers, head: 'Nothing stops it', ready: true, steps: [] }, start }));
+    const button = ready.querySelector<HTMLButtonElement>('.item-case > section.blk .blk-go button')!;
+    expect(button.textContent).toBe('Start on builder');
+    fireEvent.click(button);
+    await settle();
+    expect(sent.filter((x) => x.method === 'POST')[0]).toMatchObject({ url: `${api}/start`, body: {} });
+    expect([...ready.querySelectorAll('button')].filter((b) => b.textContent === 'Start on builder')).toHaveLength(1);
+  });
+
   test('an order nothing can start says so on its own page, with the fix', () => {
     const c = draw(
       item({

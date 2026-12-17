@@ -469,6 +469,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),
+    ...(m.start ? { start: m.start } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,

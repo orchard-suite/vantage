@@ -6,7 +6,8 @@
  * with the one question card; anything else opens where it is done, or
  * only waits. The start comes last, in the same box: Order it, for an
  * initiative whose line waits on its hand-out, ready once the rows above
- * it clear.
+ * it clear; for any other item, Start, on an agent template or a machine,
+ * which waits for the rows above in the same way.
  */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { RunRef } from '../../../hub/src/web/item-run.ts';
@@ -14,6 +15,7 @@ import { Icon } from '../kit/icon.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useOrder } from './item-run.tsx';
+import { StartMenu } from './item-runs.tsx';
 
 type Start = NonNullable<ItemModel['blockers']>;
 type Sheet = NonNullable<ItemModel['run']>;
@@ -43,10 +45,10 @@ function Go({ run, ready, left }: { readonly run: Sheet; readonly ready: boolean
   );
 }
 
-export function StartBox({ s, run }: { readonly s: Start; readonly run?: Sheet | undefined }) {
+export function StartBox({ s, run, api, start }: { readonly s: Start; readonly run?: Sheet | undefined; readonly api: string; readonly start?: ItemModel['start'] }) {
   const go = s.go && run;
   // Nothing stops it and nothing waits to be started: the work moves, and its sheet or forecast says how.
-  if (!s.steps.length && !go && !s.handout) return null;
+  if (!s.steps.length && !go && !s.handout && !start) return null;
   return (
     <section className={`blk${s.ready ? ' ready' : ''}`} aria-labelledby="go-h">
       <h2 className="blk-head" id="go-h">
@@ -76,6 +78,11 @@ export function StartBox({ s, run }: { readonly s: Start; readonly run?: Sheet |
       {go ? (
         <div className="blk-go">
           <Go run={run} ready={s.ready} left={s.steps.length} />
+        </div>
+      ) : start ? (
+        <div className="blk-go">
+          {s.steps.length ? <p className="blk-said">{`When the ${s.steps.length === 1 ? 'step above is' : `${s.steps.length} steps above are`} done, come back and start it here.`}</p> : null}
+          <StartMenu api={api} start={start} wait={s.steps.length > 0} />
         </div>
       ) : null}
       <p className="blk-time">{s.time}</p>

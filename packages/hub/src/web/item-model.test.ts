@@ -83,6 +83,14 @@ describe('an item page in plain words', () => {
     expect(prop(m, 'Working')).toEqual({ kind: 'agent', who: 'an agent for user@example.com', words: 'an agent for user, until today, 8:40 PM CST' });
   });
 
+  test('it carries Start, beside what stops the item, so the page can offer both', () => {
+    const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
+    const blockers = { head: 'Nothing stops it', ready: true, steps: [], go: false, time: 'Done in an hour.' };
+    const m = itemModel(WS, base(card(), { start: { picks: [pick], default: pick }, blockers }));
+    expect(m.start).toEqual({ picks: [pick], default: pick });
+    expect(m.blockers).toEqual(blockers);
+  });
+
   test('its head says where it stands and who works it in a sentence: the run at work, a paused run, the people on it, or nobody', () => {
     setSystemTime(new Date('2026-12-01T18:00:00Z'));
     setTimeZone('America/Chicago');

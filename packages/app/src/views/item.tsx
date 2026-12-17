@@ -285,7 +285,7 @@ function Band({ m }: { readonly m: ItemModel }) {
               <Icon name="close" size={14} />
             </ActButton>
           ) : null}
-          <StartMenu api={m.api} start={m.start} />
+          {m.blockers ? null : <StartMenu api={m.api} start={m.start} />}
           {m.chart ? (
             <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what">
               <Icon name="layers" size={14} />
@@ -355,7 +355,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
       <YourMove item={m} />
       {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}
-      {m.blockers ? <StartBox s={m.blockers} run={m.run} /> : null}
+      {m.blockers ? <StartBox s={m.blockers} run={m.run} api={m.api} {...(m.start ? { start: m.start } : {})} /> : null}
       <AtWork m={m} />
       {m.run ? <RunSheet r={m.run} /> : null}
       <Band m={m} />
