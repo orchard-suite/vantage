@@ -150,7 +150,19 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
     return { frame, title, ...(href ? { href } : {}) };
   }
   const got = await askQuery(r, spec, limit);
-  return { ...got, title, ...(href ? { href } : {}) };
+  // A column read only to sort by is not shown.
+  const sortedOnly = new Set(sort.map((x) => x.column).filter((c) => !shown.includes(c) && !drawn.includes(c)));
+  return { ...(sortedOnly.size ? withoutColumns(got, sortedOnly) : got), title, ...(href ? { href } : {}) };
+}
+
+/** An answer and its frame without the columns named. */
+function withoutColumns(got: { readonly frame: Frame; readonly answer: Answer }, drop: ReadonlySet<string>): { readonly frame: Frame; readonly answer: Answer } {
+  const keep = got.answer.columns.map((c, i) => (drop.has(c.id) ? -1 : i)).filter((i) => i >= 0);
+  const pick = <T,>(values: readonly T[]): T[] => keep.map((i) => values[i]!);
+  return {
+    frame: { ...got.frame, columns: pick(got.frame.columns), rows: got.frame.rows.map((row) => ({ ...row, values: pick(row.values) })) },
+    answer: { ...got.answer, columns: pick(got.answer.columns), rows: got.answer.rows.map((row) => ({ ...row, values: pick(row.values) })) },
+  };
 }
 
 /** A condition as Orrery's grid writes it, whose value is always text: a list as JSON, a number or a yes or no as its word. */
