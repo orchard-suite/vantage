@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.19.1](https://github.com/orchard-suite/vantage/compare/v7.19.0...v7.19.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** hide a panel's sort-only column ([078f3d7](https://github.com/orchard-suite/vantage/commit/078f3d703f729786a0810b4b2b488c2e06674273))
+
 ## [7.19.0](https://github.com/orchard-suite/vantage/compare/v7.18.4...v7.19.0) (2026-12-17)
 
 ### Features
