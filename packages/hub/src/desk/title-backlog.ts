@@ -87,7 +87,7 @@ async function rewrite(ask: JsonAsk, model: string, failed: readonly { readonly 
   const prompt = failed
     .map(({ w, j, refused }, i) => `<title n="${i + 1}" is="${w.what === 'record' ? 'a decision record' : 'a work item'}" where="${w.where.replace(/"/g, "'")}">\n${w.title}\n<newcomer>${j.means}${j.unclear.length ? `; did not know ${j.unclear.join(', ')}` : ''}</newcomer>${refused ? `\n<refused>${refused}</refused>` : ''}\n<under>${w.opening.replace(/\s+/g, ' ')}</under>\n</title>`)
     .join('\n');
-  const raw = (await ask({ model, system: `${COLD_READER}\n\n${REWRITE_JOB}`, prompt, schema: REWRITES, maxTokens: 300 + 80 * failed.length })) as { titles?: { n?: unknown; title?: unknown }[] } | unknown[];
+  const raw = (await ask({ model, system: `${COLD_READER}\n\n${REWRITE_JOB}`, prompt, schema: REWRITES, maxTokens: 4_000 + 300 * failed.length })) as { titles?: { n?: unknown; title?: unknown }[] } | unknown[];
   const rows = Array.isArray(raw) ? (raw as { n?: unknown; title?: unknown }[]) : (raw.titles ?? []);
   return failed.map((_, i) => {
     const t = rows.find((r) => r.n === i + 1)?.title;
