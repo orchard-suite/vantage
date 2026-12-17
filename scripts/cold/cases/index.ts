@@ -1,6 +1,7 @@
 /** The cold reader's cases, by name. A new case is a file here and a line in this list. */
 import type { ColdCase } from '../case.ts';
 import firstVisit from './first-visit.ts';
+import goalsPage from './goals-page.ts';
 import hubAsksDroppedWork from './hub-asks-dropped-work.ts';
 import hubAsksOrphan from './hub-asks-orphan.ts';
 import hubAsksPersonLine from './hub-asks-person-line.ts';
@@ -9,11 +10,17 @@ import hubAsksRunEndedBadly from './hub-asks-run-ended-badly.ts';
 import hubAsksStoppedGoal from './hub-asks-stopped-goal.ts';
 import inboxPage from './inbox-page.ts';
 import itemPageWithAQuestion from './item-page-with-a-question.ts';
+import libraryPage from './library-page.ts';
+import myWorkPage from './my-work-page.ts';
 import oldWhoOwnsCard from './old-who-owns-card.ts';
+import recordPage from './record-page.ts';
+import spaceOverviewPage from './space-overview-page.ts';
 import todayPage from './today-page.ts';
+import workListPage from './work-list-page.ts';
 
 export const CASES: Readonly<Record<string, ColdCase>> = {
   'first-visit': firstVisit,
+  'goals-page': goalsPage,
   'hub-asks-dropped-work': hubAsksDroppedWork,
   'hub-asks-orphan': hubAsksOrphan,
   'hub-asks-person-line': hubAsksPersonLine,
@@ -22,6 +29,11 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'hub-asks-stopped-goal': hubAsksStoppedGoal,
   'inbox-page': inboxPage,
   'item-page-with-a-question': itemPageWithAQuestion,
+  'library-page': libraryPage,
+  'my-work-page': myWorkPage,
   'old-who-owns-card': oldWhoOwnsCard,
+  'record-page': recordPage,
+  'space-overview-page': spaceOverviewPage,
   'today-page': todayPage,
+  'work-list-page': workListPage,
 };

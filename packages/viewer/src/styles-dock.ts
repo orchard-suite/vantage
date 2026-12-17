@@ -55,7 +55,6 @@ export const DOCK_STYLES = `
 .v-about .v-chips{margin-top:0}
 .v-about .v-btn{margin-left:auto;height:28px}
 .v-compose{padding-top:12px;border-top:1px solid var(--line)}
-.v-revise-error{margin:6px 0;padding:8px 10px;border-radius:var(--r-m);color:var(--bad-ink);background:var(--bad-bg);font-size:var(--fs-s)}
 .v-resolved{margin:6px 0}
 .v-resolved summary{font-size:var(--fs-s);color:var(--muted);cursor:pointer;padding:4px 0;border-radius:var(--r-xs)}
 .v-versions{list-style:none;margin:0 -8px;padding:0}

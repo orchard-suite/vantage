@@ -94,6 +94,47 @@ function added(sel: string): string[] {
   return out;
 }
 
+/** Each style rule as its selector and its declarations, at any depth of at-rules. */
+function rules(css: string): [string, Map<string, string>][] {
+  const out: [string, Map<string, string>][] = [];
+  const re = /([^{}@;]+)\{([^{}]*)\}/g;
+  for (const m of css.matchAll(re)) {
+    const decls = new Map<string, string>();
+    for (const d of m[2]!.split(';')) {
+      const at = d.indexOf(':');
+      if (at > 0) decls.set(d.slice(0, at).trim(), d.slice(at + 1).trim());
+    }
+    out.push([m[1]!.trim(), decls]);
+  }
+  return out;
+}
+
+/** What keeps the alert's words on one line (VAN-5067 point 3), and what would let them run to a second. */
+const ONE_LINE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'alert-t': { 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' },
+  'alert-line': { 'flex-wrap': 'nowrap' },
+};
+
+/** Each place a sheet lets a closed alert's line grow past one line. */
+function secondLines(sheets: readonly [string, string][]): string[] {
+  const out: string[] = [];
+  for (const [f, css] of sheets)
+    for (const [sel, decls] of rules(css))
+      for (const one of split(sel)) {
+        // An alert opened on demand shows its words whole: that is the one place they wrap.
+        if (one.includes('.alert.open')) continue;
+        for (const [part, keep] of Object.entries(ONE_LINE)) {
+          if (!new RegExp(`\\.${part}(?![\\w-])`).test(one)) continue;
+          for (const [prop, value] of Object.entries(keep)) {
+            const set = decls.get(prop);
+            if (set !== undefined && set.replace(/\s*!important$/, '') !== value) out.push(`${one} sets ${prop}:${set} (${f})`);
+          }
+          if (decls.has('-webkit-line-clamp') || decls.has('line-clamp')) out.push(`${one} clamps its lines (${f})`);
+        }
+      }
+  return out;
+}
+
 describe('the hub sheet', () => {
   test('never adds another file\'s part name to a part', () => {
     const bare = new Map<string, string>();
@@ -117,5 +158,17 @@ describe('the hub sheet', () => {
   test('styles each bare class from one file', () => {
     const shared = [...owners()].filter(([, files]) => files.size > 1).map(([name, files]) => `.${name}: ${[...files].sort().join(', ')}`);
     expect(shared).toEqual([]);
+  });
+
+  test('keeps the alert to one line', () => {
+    const kit = allSheets().find(([f]) => f === 'kit')![1];
+    // The kit's alert keeps its words on one line, ending in an ellipsis.
+    for (const [part, keep] of Object.entries(ONE_LINE)) {
+      const own = rules(kit).find(([sel]) => sel === `.${part}`)?.[1];
+      for (const [prop, value] of Object.entries(keep)) expect(`.${part} ${prop}:${own?.get(prop)}`).toBe(`.${part} ${prop}:${value}`);
+    }
+    // No sheet lets it run to a second line; the guard would catch one that did.
+    expect(secondLines(allSheets())).toEqual([]);
+    expect(secondLines([['look-x.ts', '.x .alert-t{white-space:normal}.alert.open .alert-t{white-space:normal}']])).toEqual(['.x .alert-t sets white-space:normal (look-x.ts)']);
   });
 });

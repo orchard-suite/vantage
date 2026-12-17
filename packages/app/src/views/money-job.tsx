@@ -3,6 +3,7 @@
  * with its versions, its runs each day, the hours it starts in, its latest
  * runs, and how it runs, opened in place from its three buttons.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -160,7 +161,7 @@ function HowItRuns({ s, focus }: { readonly s: JobSettingsModel; readonly focus:
       <button className="mn-btn primary" type="submit" disabled={w.busy}>
         Save
       </button>
-      {w.error ? <small className="mj-err">{w.error}</small> : null}
+      <WriteError text={w.error ?? null} />
                 </div>
     </form>
   );

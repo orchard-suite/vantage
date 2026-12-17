@@ -65,7 +65,6 @@ export const DASHBOARD_CSS = `
 .wgal-which label{display:flex;flex:1 1 220px;flex-direction:column;gap:4px;min-width:0;font-size:var(--fs-s);color:var(--muted)}
 .wgal-which .field{max-width:none}
 .wgal-acts{display:inline-flex;gap:6px}
-.wgal-err{color:var(--warn-ink)}
 .wgal-wait{color:var(--faint)}
 .wg-pt{display:block;min-height:24px;margin:6px 0 0;font:400 var(--fs-xl)/1.25 var(--display);color:var(--ink);text-decoration:none;overflow-wrap:anywhere;text-wrap:pretty}
 .wg-pt:hover{text-decoration:underline;text-underline-offset:3px}

@@ -162,7 +162,6 @@ export const MONEY_CSS = `
 .mj-fields label>span:first-child{font-size:var(--fs-m);color:var(--muted)}
 .mj-cron{display:flex;flex-direction:column;gap:4px}
 .mj-cron small,.mj-sched{font-size:13px;color:var(--ink2)}
-.mj-err{color:var(--bad-ink)}
 .mn-foot{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:12px;margin:0}
 @media (max-width:760px){
 .mj-table:not(.mj-latest){display:none}

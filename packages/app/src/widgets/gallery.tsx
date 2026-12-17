@@ -45,7 +45,7 @@ function Which({ kind, add, back }: { readonly kind: WidgetKind; readonly add: (
         {ref === 'item' ? (
           <input className="field" name="ref" required autoFocus placeholder="SHOP-12" autoComplete="off" />
         ) : typeof choices === 'string' ? (
-          <span className="wgal-err">{choices}</span>
+          <span className="f-error">{choices}</span>
         ) : !choices ? (
           <span className="wgal-wait">Loading</span>
         ) : choices.length ? (
@@ -57,7 +57,7 @@ function Which({ kind, add, back }: { readonly kind: WidgetKind; readonly add: (
             ))}
           </select>
         ) : (
-          <span className="wgal-err">{REF_WORDS[ref].none}</span>
+          <span className="f-error">{REF_WORDS[ref].none}</span>
         )}
       </label>
       <span className="wgal-acts">

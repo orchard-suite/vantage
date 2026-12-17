@@ -82,7 +82,7 @@ export function HealthParts({ h }: { readonly h: HealthModel }) {
             {h.failed.map((f) => (
               <li key={f.kind} className="bad">
                 <b>{f.kind}</b>
-                <span className="hl-err">{f.error}</span>
+                <span className="hl-said">{f.error}</span>
                 <span className="hl-num">
                   {f.n === 1 ? 'once' : `${f.n} times`}, last {f.at}
                 </span>

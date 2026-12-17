@@ -5,6 +5,7 @@
 import { HubError, type HubClient } from './hub.ts';
 import { Dialog } from './dialog.ts';
 import { h } from './dom.ts';
+import { alertEl } from './editor/alert.ts';
 
 export class DeleteDialog {
   private readonly dialog: Dialog;
@@ -13,9 +14,7 @@ export class DeleteDialog {
 
   constructor(private readonly hub: HubClient, docTitle: string, private readonly next: string) {
     this.dialog = new Dialog(`Delete ${docTitle}?`, 'Its history, comments, guest links, and publications go with it. You cannot undo this.');
-    this.error = h('p', 'v-revise-error');
-    this.error.setAttribute('role', 'alert');
-    this.error.hidden = true;
+    this.error = h('div');
     this.dialog.body.appendChild(this.error);
     const keep = h('button', 'btn', 'Keep it');
     keep.type = 'button';
@@ -28,7 +27,7 @@ export class DeleteDialog {
   }
 
   open(): void {
-    this.error.hidden = true;
+    this.error.replaceChildren();
     this.go.disabled = false;
     this.dialog.open();
   }
@@ -39,8 +38,7 @@ export class DeleteDialog {
       await this.hub.deleteDocument();
       location.href = this.next;
     } catch (err) {
-      this.error.textContent = err instanceof HubError ? err.message : 'The hub did not answer. Try again.';
-      this.error.hidden = false;
+      this.error.replaceChildren(alertEl('bad', [err instanceof HubError ? err.message : 'The hub did not answer. Try again.']));
       this.go.disabled = false;
     }
   }

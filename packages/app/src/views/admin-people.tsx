@@ -4,6 +4,7 @@
  * every agent with its person, tokens, delegations, routines, and when it
  * was last seen, renamed and revoked in place; and the teams, kept here.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { AgentLine, PeopleModel, PersonLine, TeamLine } from '../../../hub/src/web/people-room.ts';
@@ -124,7 +125,7 @@ function Agent({ a }: { readonly a: AgentLine }) {
         </span>
         <Rename a={a} />
       </div>
-      {a.unnamed ? <p className="pa-warn">It goes by its app's id. Give it a name people can read.</p> : null}
+      {a.unnamed ? <Alert tone="warn" closable={false}>It goes by its app's id. Give it a name people can read.</Alert> : null}
       <div className="pa-agent-body">
         <div>
           <h4>Tokens</h4>

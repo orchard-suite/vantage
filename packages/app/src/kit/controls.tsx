@@ -174,12 +174,14 @@ export function HelpPop({ label = 'About this page', children }: { readonly labe
   useDismiss(open, () => setOpen(false), at);
   return (
     <span className="pop-at help-at" ref={at}>
-      <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button type="button" className="ib help-b" aria-label={label} title={label} aria-expanded={open} {...(open ? { 'aria-controls': id } : {})} onClick={() => setOpen(!open)}>
         <Icon name="info" size={15} />
       </button>
-      <span className={`pop help-pop${open ? ' open' : ''}`} id={id} role="dialog" aria-label={label}>
-        {children}
-      </span>
+      {open ? (
+        <span className="pop help-pop open" id={id} role="dialog" aria-label={label}>
+          {children}
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -22,7 +22,6 @@ export const PEOPLE_CSS = `
 .pa-agent-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .pa-agent-head .pa-who{flex:1 1 220px}
 .pa-agent-head .pa-facts{flex:1 1 200px}
-.pa-warn{margin:0;color:var(--warn-ink);font-size:var(--fs-s)}
 .pa-agent-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 20px}
 .pa-agent-body h4{margin:0 0 6px;font:var(--w-medium) var(--fs-s)/1.3 var(--font);color:var(--ink2)}
 .pa-agent-body ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}

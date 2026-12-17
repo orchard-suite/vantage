@@ -75,7 +75,7 @@ export function mountNewPage(root: HTMLElement, o: NewPageOptions): () => void {
     for (const x of d.slice(0, LISTED)) {
       const line = x.line;
       const words = (x.path ? `${x.path}: ` : '') + x.message;
-      notes.append(alertEl(x.severity === 'error' ? 'bad' : 'warn', line !== undefined ? [el('span', 'ln', `Line ${line}`), ' ', words] : [words], line !== undefined ? () => editor.goTo(line) : undefined));
+      notes.append(alertEl(x.severity === 'error' ? 'bad' : 'warn', line !== undefined ? [el('span', 'ln', `Line ${line}`), ' ', words] : [words], line !== undefined ? { press: () => editor.goTo(line) } : {}));
     }
     for (const n of layout) notes.append(el('div', 'note', n));
   };

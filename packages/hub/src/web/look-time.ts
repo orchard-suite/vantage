@@ -1,7 +1,7 @@
 /** The timesheet page (app/src/views/time.tsx): the week's grid by charge line, the suggestions, adding time, and a month's calendar. It reuses the Runs tab's bar and boxes. */
 export const TIME_CSS = `
 .ts .phead .pacts{display:flex;gap:8px;align-items:center}
-.ts-warn{color:var(--warn-ink);font-weight:590}
+.ts-short{color:var(--warn-ink);font-weight:590}
 .ts-box{padding:0;overflow:hidden}
 .ts-scroll{overflow-x:auto}
 .ts-grid{width:100%;border-collapse:collapse;font-size:var(--fs-s);font-variant-numeric:tabular-nums}

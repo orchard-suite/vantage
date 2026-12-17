@@ -15,10 +15,7 @@ export const EDIT_STYLES = `
 .v-edit-score[data-tone=ok]{background:var(--ok-bg);color:var(--ok-ink)}
 .v-edit-score[data-tone=warn]{background:var(--warn-bg);color:var(--warn-ink)}
 .v-edit-score[data-tone=bad]{background:var(--bad-bg);color:var(--bad-ink)}
-.v-edit-banner{display:none;padding:10px 14px;border-bottom:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s)}
-.v-edit-banner.show{display:block}
-.v-edit-banner p{margin:0 0 8px}
-.v-edit-banner p:last-child{margin:0}
+.v-edit-said:not(:empty){padding:8px 14px 0}
 .v-edit-code{flex:1;min-height:0;display:flex}
 .v-edit-code>.cm-editor{flex:1;min-width:0}
 .v-edit-notes{display:flex;flex-direction:column;gap:4px;max-height:28%;overflow:auto;padding:8px 10px;border-top:1px solid var(--line)}
