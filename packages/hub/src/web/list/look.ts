@@ -97,7 +97,7 @@ export const LIST_CSS = `
 .tb-mark{display:flex;align-items:center;height:20px;flex:none}
 .ls.compact .tb-r>span{padding-top:5px;padding-bottom:5px}
 .ls-tree.line .tb-r{align-items:center}
-.ls-tree.line .tb-r>span{padding-top:12px;padding-bottom:12px}
+.ls-tree.line .tb-r.tr-r>span{display:flex;align-items:center;min-height:44px;padding-top:10px;padding-bottom:10px}
 .ls-tree.line .tr-words{white-space:nowrap;overflow-wrap:normal}
 .ls-tree.line .tr-strong{background:color-mix(in srgb,var(--panel) 60%,var(--raise))}
 .ls-tree.line .tr-strong .ls-t{font-weight:var(--w-medium)}
@@ -106,7 +106,7 @@ export const LIST_CSS = `
 .ls-tree.line .tb-h{display:none}
 .ls-tree.line .tb-r.tr-group{display:block}
 .ls-tree.line .tb-r.tr-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 14px}
-.ls-tree.line .tb-r.tr-r>span{padding:0}
+.ls-tree.line .tb-r.tr-r>span{padding:0;min-height:0}
 .ls-tree.line .tb-r.tr-r>span:empty{display:none}
 .ls-tree.line .tr-r>.tr-title{flex:1 1 100%;padding-left:calc(var(--depth) * 12px)!important}
 .ls-tree.line .tr-words{white-space:normal;overflow-wrap:anywhere}
