@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.75.0](https://github.com/orchard-suite/vantage/compare/v7.74.2...v7.75.0) (2026-12-17)
+
+### Features
+
+* **vantage:** review documents from their events ([e4a1d92](https://github.com/orchard-suite/vantage/commit/e4a1d924211bdad3f30164c226910a35da869822))
+
+### Bug Fixes
+
+* **vantage:** read hub commands as they come on linux ([6330888](https://github.com/orchard-suite/vantage/commit/6330888e1cab96a5e17f666b9e5305e6222cab06))
+* **vantage:** start eval runs without loading the hub ([69704d8](https://github.com/orchard-suite/vantage/commit/69704d8348ac8cae84155a3baab788b0fdc001dc))
+* **vantage:** hold slower machines to the test limits ([e519503](https://github.com/orchard-suite/vantage/commit/e519503d5f2fc622689855706b2245d73ffc8785))
+
 ## [7.74.2](https://github.com/orchard-suite/vantage/compare/v7.74.1...v7.74.2) (2026-12-17)
 
 ### Bug Fixes
