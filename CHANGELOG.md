@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.25.0](https://github.com/orchard-suite/vantage/compare/v7.24.8...v7.25.0) (2026-12-17)
+
+### Features
+
+* **vantage:** titles a newcomer reads at once ([eee807f](https://github.com/orchard-suite/vantage/commit/eee807f7b1a1605ead763a81a1b2e15f24be3e83))
+
 ## [7.24.8](https://github.com/orchard-suite/vantage/compare/v7.24.7...v7.24.8) (2026-12-17)
 
 ### Bug Fixes
