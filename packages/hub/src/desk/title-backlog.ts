@@ -33,6 +33,8 @@ const TRIES = 2;
 const OPENING_MAX = 500;
 /** Rounds the writer gets in one turn. */
 const ROUNDS = 3;
+/** Batches one turn works at once. */
+const LANES = 3;
 
 interface Waiting {
   readonly what: Titled;
@@ -114,24 +116,41 @@ export interface TitleTurn {
   readonly done: boolean;
 }
 
-/** One turn of one organization's backlog: reads a batch, mends what fails, and turns the backlog off when nothing is left. */
-export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSetting, ask: JsonAsk, memory: Map<string, { tries: number; refused?: string }>): Promise<TitleTurn> {
-  const judge = s.model!;
-  const writer = ctx.ai ? ctx.ai.defaultModel : readModel(ctx.config.AI_MODEL);
+/**
+ * One turn of one organization's backlog: picks up to `lanes` batches that
+ * share no title, works them at once, and turns the backlog off when
+ * nothing is left. A turn waits mostly on the model, so lanes are its pace.
+ */
+export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSetting, ask: JsonAsk, memory: Map<string, { tries: number; refused?: string }>, lanes = 1): Promise<TitleTurn> {
   const given = [...memory].filter(([, m]) => m.tries >= TRIES).map(([id]) => id);
-  const batch = await waiting(ctx, p.orgId, given, BATCH, s.reach === 'open');
-  if (!batch.length) {
+  const batches: Waiting[][] = [];
+  for (let i = 0; i < lanes; i++) {
+    const batch = await waiting(ctx, p.orgId, [...given, ...batches.flat().map((w) => w.id)], BATCH, s.reach === 'open');
+    if (!batch.length) break;
+    batches.push(batch);
+  }
+  if (!batches.length) {
     await writeTitleJudgeState(ctx, p.orgId, { ...s, backlog: false });
     ctx.log.info('title.backlog.done', { org: p.orgId, left: given.length });
     return { read: 0, mended: 0, done: true };
   }
+  const worked = await Promise.allSettled(batches.map((b) => workBatch(ctx, p, s, ask, memory, b)));
+  for (const r of worked) if (r.status === 'rejected') ctx.log.error('title.backlog.failed', { error: r.reason });
+  const done = worked.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  return { read: done.reduce((n, t) => n + t.read, 0), mended: done.reduce((n, t) => n + t.mended, 0), done: false };
+}
+
+/** Reads one batch and mends what fails. */
+async function workBatch(ctx: AppContext, p: Principal, s: TitleJudgeSetting, ask: JsonAsk, memory: Map<string, { tries: number; refused?: string }>, batch: readonly Waiting[]): Promise<{ read: number; mended: number }> {
+  const judge = s.model!;
+  const writer = ctx.ai ? ctx.ai.defaultModel : readModel(ctx.config.AI_MODEL);
   const bar = barOf(s, judge);
   const judged = await judgeTitles(ask, judge, batch);
   // A try counts once the judge answered: a judge that failed is no read.
   for (const w of batch) memory.set(w.id, { ...memory.get(w.id), tries: (memory.get(w.id)?.tries ?? 0) + 1 });
   const failed = batch.map((w, i) => ({ w, j: judged[i]!, refused: memory.get(w.id)?.refused })).filter((x) => x.j.clear < bar);
   for (const [i, w] of batch.entries()) if (judged[i]!.clear >= bar) await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: true, why: `clear ${judged[i]!.clear} of 5: ${judged[i]!.means}` }).catch((err: unknown) => ctx.log.warn('title.backlog.keep', { ref: w.ref, error: (err as Error).message }));
-  if (!failed.length) return { read: batch.length, mended: 0, done: false };
+  if (!failed.length) return { read: batch.length, mended: 0 };
   const w8 = await writingSetting(ctx.db, p.orgId);
   // The writer gets a few rounds in one turn, each told why its last rewrite was not taken.
   const taken = new Map<number, string>();
@@ -173,7 +192,7 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
     }
   }
   ctx.log.info('title.backlog.turn', { org: p.orgId, read: batch.length, failed: failed.length, mended });
-  return { read: batch.length, mended, done: false };
+  return { read: batch.length, mended };
 }
 
 export interface TitleBacklog {
@@ -195,7 +214,7 @@ export function titleBacklog(ctx: AppContext, me = `copy-${process.pid}-${Math.r
       const p = s.model && s.by ? await personPrincipal(ctx.db, s.by) : undefined;
       if (!p || !(await lease(ctx, id, me))) continue;
       if (!memory.has(id)) memory.set(id, new Map());
-      await backlogTurn(ctx, p, s, ask, memory.get(id)!);
+      await backlogTurn(ctx, p, s, ask, memory.get(id)!, LANES);
     }
   };
   const tick = (): void => {
