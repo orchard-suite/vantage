@@ -47,7 +47,20 @@ export interface ConfluenceFolder {
   readonly parentId?: string | null;
   readonly parentType?: string | null;
   readonly position?: number | null;
+  /** ISO time it was made. */
+  readonly createdAt?: string;
   readonly _links?: { readonly webui?: string };
+}
+
+/** A folder as Confluence answers it: its time is milliseconds since the epoch, where a page's is ISO text. */
+interface FolderAnswer extends Omit<ConfluenceFolder, 'createdAt'> {
+  readonly createdAt?: string | number | null;
+}
+
+/** A time Confluence gave, in either of its shapes, as ISO text; undefined when it is neither. */
+function isoTime(at: string | number | null | undefined): string | undefined {
+  const ms = typeof at === 'number' ? at : typeof at === 'string' ? Date.parse(at) : Number.NaN;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
 }
 
 export interface ConfluenceAttachment {
@@ -123,7 +136,9 @@ export async function confluence(given: Ctx, s: ConfluenceSignIn): Promise<Confl
     bodies: (ids) => all<ConfluencePage>(`${api}/pages?id=${ids.join(',')}&body-format=atlas_doc_format&limit=250`),
     async folder(id) {
       try {
-        return await get<ConfluenceFolder>(`${api}/folders/${id}`, [404]);
+        const { createdAt, ...folder } = await get<FolderAnswer>(`${api}/folders/${id}`, [404]);
+        const at = isoTime(createdAt);
+        return { ...folder, ...(at ? { createdAt: at } : {}) };
       } catch (err) {
         if (err instanceof HttpError && err.status === 404) return undefined;
         throw err;

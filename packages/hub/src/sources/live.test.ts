@@ -227,7 +227,11 @@ describe('connectors', () => {
     expect(backstage.shape).toBe('backstage');
     expect(await t.ctx.blob.list('batches/')).toEqual([]);
 
-    expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers, body: JSON.stringify({ entities: [{ id: 'x' }] }) })).status).toBe(400);
+    // A refused batch says where it fails and what the schema wanted, never the value sent, so a runner's log can name the cause.
+    const refused = await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers, body: JSON.stringify({ partial: true, entities: [], wiki: { system: 'confluence', site: 'https://example.atlassian.net', space: { key: 'PAY', name: 'Payments' }, pages: [{ id: '1', title: 'secret-value', url: 'u', version: 1, created: 't', updated: 't', body: '', fields: { 'Release date': { type: 'secret-value' } }, keys: [], attachments: [] }] } }) });
+    expect(refused.status).toBe(400);
+    expect(String(refused.body['error'])).toStartWith('invalid batch: wiki.pages.0.fields.*');
+    expect(JSON.stringify(refused.body)).not.toContain('secret-value');
     expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers: author.headers, body: JSON.stringify({ entities: [] }) })).status).toBe(403);
     expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers: { authorization: 'Bearer vst_nothing' }, body: JSON.stringify({ entities: [] }) })).status).toBe(401);
     expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers: await t.connector('c-push', {}).then((h) => h), body: JSON.stringify({ partial: true, entities: [] }) })).status).toBe(202);

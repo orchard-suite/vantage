@@ -125,7 +125,7 @@ async function readTree(ctx: ConnectorContext<ConfluenceMirrorConfig>, c: Conflu
     const url = `${site}/wiki${n._links?.webui ?? `/pages/viewpage.action?pageId=${n.id}`}`;
     if (restricted.has(n.id)) return { id: n.id, kind, title: '', ...(parent ? { parent } : {}), url: `${site}/wiki/pages/viewpage.action?pageId=${n.id}`, restricted: true };
     const version = 'version' in n ? n.version?.number : undefined;
-    const created = 'createdAt' in n ? n.createdAt : undefined;
+    const created = n.createdAt;
     return { id: n.id, kind, title: n.title, ...(parent ? { parent } : {}), ...(typeof n.position === 'number' ? { place: n.position } : {}), ...(version ? { version } : {}), ...(created ? { created } : {}), url };
   };
   return { nodes: [...[...folders.values()].map((f) => node(f, 'folder')), ...pages.map((p) => node(p, 'page'))], pages, restricted };

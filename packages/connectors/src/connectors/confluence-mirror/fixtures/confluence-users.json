@@ -16,6 +16,20 @@
       "email": "",
       "publicName": "Bob Example",
       "displayName": "Bob Example"
+    },
+    {
+      "type": "app",
+      "accountId": "acct-bot",
+      "accountType": "app",
+      "accountStatus": "active",
+      "email": "",
+      "publicName": "Automation for Confluence",
+      "displayName": "Automation for Confluence",
+      "isExternalCollaborator": false,
+      "profilePicture": {
+        "path": "/p.png"
+      },
+      "timeZone": null
     }
   ],
   "_links": {}

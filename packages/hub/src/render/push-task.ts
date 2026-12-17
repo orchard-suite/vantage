@@ -36,6 +36,20 @@ export type PushOutput =
   | { readonly ok: true; readonly shape: 'batch' | 'backstage'; readonly stored: string; readonly entities: number; readonly relations: number; readonly partial: boolean; readonly observed: string; readonly warnings: readonly string[] }
   | { readonly ok: false; readonly error: string; readonly issues: readonly string[] };
 
+/** The most failures a refused batch lists, and the most its one-line reason names. */
+const ISSUES_MAX = 20;
+const ISSUES_SAID = 3;
+
+/**
+ * One failure as where it is and what the schema wanted, never the value
+ * sent: a key of the batch's own data (a field's heading) shows as `*`, so
+ * nothing a page or a ticket holds reaches a log.
+ */
+function issueText(i: z.core.$ZodIssue): string {
+  const path = i.path.map((k) => (typeof k === 'number' ? String(k) : typeof k === 'string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k) ? k : '*')).join('.');
+  return `${path || 'batch'}: ${i.message}`;
+}
+
 function looksBackstage(raw: unknown): boolean {
   const first = Array.isArray(raw) ? raw[0] : raw;
   return typeof first === 'object' && first !== null && 'apiVersion' in first;
@@ -68,7 +82,10 @@ function check(input: PushInput): { ok: true; shape: 'batch' | 'backstage'; batc
     }
   }
   const parsed = PushBatchSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: 'invalid batch', issues: parsed.error.issues.slice(0, 100).map((i) => `${i.path.join('.') || 'batch'}: ${i.message}`) };
+  if (!parsed.success) {
+    const issues = parsed.error.issues.slice(0, ISSUES_MAX).map(issueText);
+    return { ok: false, error: `invalid batch: ${issues.slice(0, ISSUES_SAID).join('; ')}${parsed.error.issues.length > ISSUES_SAID ? ` (and ${parsed.error.issues.length - ISSUES_SAID} more)` : ''}`, issues };
+  }
   const warnings = parsed.data.source !== undefined && parsed.data.source !== input.slug ? [`batch names source ${parsed.data.source}; stored under ${input.slug}`] : [];
   return { ok: true, shape: 'batch', batch: { ...parsed.data, source: input.slug, observed: parsed.data.observed ?? input.receivedAt }, warnings };
 }
