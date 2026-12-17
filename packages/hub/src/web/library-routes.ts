@@ -36,9 +36,9 @@ export function replacedBy(path: string, q: Readonly<Record<string, string | und
     const show = q['show'];
     if (show === 'all' || show === 'starred' || show === 'shared') {
       const p = new URLSearchParams();
-      if (show !== 'all') p.set('show', show);
       if (q['in']) p.set('space', q['in']);
-      if (q['sort'] === 'name') p.set('sort', 'name');
+      const words = [show !== 'all' ? `is: ${show}` : '', q['sort'] === 'name' ? 'sort: key' : ''].filter(Boolean).join(' ');
+      if (words) p.set('query', words);
       const s = p.toString();
       return s ? `/library?${s}` : '/library';
     }
@@ -74,7 +74,8 @@ export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
     const [scopes, favorites] = await Promise.all([readerScopes(ctx, p.orgId, workspaces), keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined)]);
     const starredSpaces = favorites ? favoriteList(favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
     const [bundles, records] = await Promise.all([here ? [] : libraryBundles(ctx, p), decidedLately(ctx, p)]);
-    const model = libraryModel({ userId: p.userId, admin: overrides(p), workspaces, documents, query, scopes, starredSpaces, ...(folders ? { folders } : {}), bundles, records, todayStart: startOfToday() });
+    const typed = c.req.query('query');
+    const model = libraryModel({ userId: p.userId, admin: overrides(p), workspaces, documents, query, ...(typed ? { typed } : {}), scopes, starredSpaces, ...(folders ? { folders } : {}), bundles, records, todayStart: startOfToday() });
     const title = libraryTitle(query, here ? model.spaces.find((s) => s.slug === here.slug) : undefined);
     ctx.log.debug('library.render', { userId: p.userId, documents: documents.length, kind: query.kind ?? null, space: query.space ?? null, show: query.show ?? null });
     // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs row lit.

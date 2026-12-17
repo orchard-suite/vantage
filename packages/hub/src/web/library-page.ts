@@ -12,7 +12,9 @@ import type { ShellScope } from './shell-data.ts';
 import type { BundleCard } from '../bundles/cards.ts';
 import { partsLabel } from '../documents/form-words.ts';
 import { isMine, isOwn, spaceName } from './library.ts';
-import type { LibraryDoc, LibraryForm, LibraryModel, LibraryQuery, LibraryRecord, LibrarySpace } from './library-model.ts';
+import { LIBRARY_HINT, LIBRARY_VIEWS, libraryHref, libraryText, type LibraryDoc, type LibraryForm, type LibraryModel, type LibraryQuery, type LibraryRecord, type LibrarySpace } from './library-model.ts';
+import { barAt, type FilterBar } from './work-bulk.ts';
+import type { WorkViews } from './work-saved.ts';
 
 export interface LibrarySource {
   readonly userId: string;
@@ -20,6 +22,8 @@ export interface LibrarySource {
   readonly workspaces: readonly AccessibleWorkspace[];
   readonly documents: readonly HomeDocument[];
   readonly query: LibraryQuery;
+  /** The bar's query as the reader typed it, shown again when it does not read. */
+  readonly typed?: string;
   /** The scopes above the reader's spaces, for where each sits. */
   readonly scopes: readonly ShellScope[];
   /** The reader's starred spaces, in their order. */
@@ -63,8 +67,22 @@ function doc(d: HomeDocument, w: AccessibleWorkspace, m: LibrarySource): Library
     rendered: d.rendered,
     drift: d.drift,
     sources: d.sources,
+    mine: d.createdBy === m.userId,
     deletable: mayDeleteDocument({ userId: m.userId, ...(m.admin ? { system: 'platform' as const } : {}) }, w, d.createdBy),
   };
+}
+
+/** The query bar: what the filters say, or what was typed when it does not read; the space, folder, and look are the place it keeps. */
+function bar(m: LibrarySource): FilterBar {
+  const q = m.query;
+  const text = q.error ? (m.typed ?? '') : libraryText(q);
+  return barAt('/library', { space: q.space, folder: q.folder, look: q.look === 'tiles' ? 'tiles' : undefined }, text, `Filter, or type a field: ${LIBRARY_HINT}`, [], { clear: text ? libraryHref(q, { query: '' }) : undefined, error: q.error });
+}
+
+/** The views across the top, the one the bar holds marked; Save view is not the Library's. */
+function views(q: LibraryQuery): WorkViews {
+  const now = q.error ? undefined : libraryText(q);
+  return { built: LIBRARY_VIEWS.map((v) => ({ text: v.text, href: libraryHref(q, { query: v.query }), on: now === v.query })), saved: [] };
 }
 
 export function libraryModel(m: LibrarySource): LibraryModel {
@@ -82,5 +100,7 @@ export function libraryModel(m: LibrarySource): LibraryModel {
     starredSpaces: m.starredSpaces,
     ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, leaf: f.leaf, parent: f.parent, count: f.count, tree: f.tree })) } : {}),
     bundles: m.bundles,
+    bar: bar(m),
+    views: views(m.query),
   };
 }

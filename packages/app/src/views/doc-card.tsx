@@ -202,3 +202,38 @@ export function DocRow({ d, spaceName, folders, restricted }: { readonly d: Libr
     </li>
   );
 }
+
+/** A document as a tile, for the Library's Tiles look: its picture, its name, where it is, who changed it last, and when. */
+export function DocTile({ d, spaceName, folders, restricted }: { readonly d: LibraryDoc; readonly spaceName: string; readonly folders: readonly LibraryFolder[] | undefined; readonly restricted: boolean }) {
+  const url = docUrl(d.space, d.slug);
+  return (
+    <li className="ltile">
+      <a className="cover" href={url} aria-label={`Open ${d.name}`} />
+      <div className={`ltile-thumb${d.thumb ? '' : ' none'}`}>
+        {d.thumb ? (
+          <img src={`${url}/thumb.svg`} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span className="ltile-mark">
+            <Icon name={FORM_ICON[d.form]} size={28} />
+          </span>
+        )}
+        <StatusPill d={d} />
+      </div>
+      <div className="ltile-body">
+        <span className="ltile-name">
+          <Icon name={FORM_ICON[d.form]} size={14} />
+          <span title={d.name}>{d.name}</span>
+        </span>
+        <span className="ltile-foot">
+          <span>{spaceName}</span>
+          {d.who ? <span className="nm">{firstName(d.who)}</span> : null}
+          <When at={d.updatedAt} />
+        </span>
+      </div>
+      <div className="ltile-acts">
+        <MoreMenu d={d} folders={folders} restricted={restricted} />
+        <StarButton d={d} />
+      </div>
+    </li>
+  );
+}
