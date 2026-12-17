@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.31.0](https://github.com/orchard-suite/vantage/compare/v7.30.0...v7.31.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a waiting decision holds its ground ([bbc1014](https://github.com/orchard-suite/vantage/commit/bbc1014b460283791b6b7851e686e1245ac572e8))
+
 ## [7.30.0](https://github.com/orchard-suite/vantage/compare/v7.29.1...v7.30.0) (2026-12-17)
 
 ### Features
