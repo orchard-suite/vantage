@@ -247,7 +247,7 @@ carry() {
   c_off=0
   c_greeted=""
   c_curl=""
-  c_awk=""
+  c_reader=""
   c_more=""
   c_tick=0
   c_beat=0
@@ -304,8 +304,9 @@ carry() {
       fi
       if [ "$c_tick" -ge "$c_retry" ]; then
         : > "$c/head"
-        awk '/^data: / { print substr($0, 7); fflush() }' < "$c/down" >&3 &
-        c_awk=$!
+        # A shell read takes each line as it comes; an awk that reads in blocks (mawk) would hold a command until more followed.
+        while IFS= read -r c_line; do case "$c_line" in 'data: '*) printf '%s\n' "${c_line#data: }" ;; esac; done < "$c/down" >&3 &
+        c_reader=$!
         printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -N -K - -D "$c/head" -H 'accept: text/event-stream' "$n_url/api/v1/hosts/$n_at/frames" > "$c/down" 2>/dev/null &
         c_curl=$!
       fi
@@ -321,7 +322,7 @@ carry() {
   done
   trap 'exit 0' TERM INT
   [ -z "$c_curl" ] || kill "$c_curl" 2>/dev/null
-  [ -z "$c_awk" ] || kill "$c_awk" 2>/dev/null
+  [ -z "$c_reader" ] || kill "$c_reader" 2>/dev/null
   # The host's input ends, and it has ten seconds to end itself.
   exec 3>&-
   c_n=0
