@@ -51,7 +51,10 @@ request often names a fix; say the problem that fix answers.
 
 **In Shaping**, the design comes first, in the item's body: the one
 general way, what changes, what is reworked, what retires, and the
-records it owes. Then check that fix against the lines.
+records it owes. Then check that fix against the lines. Then read the
+item's title as a person brand new to the program would
+(`guide#writing-a-title`), and rewrite it in place when it does not say,
+in everyday words, what is true once the shaped fix is done.
 
 ## 4. Write the verdict
 

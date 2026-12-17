@@ -104,7 +104,9 @@ Each step is a proposal the person can change, never a silent choice.
    never does? Write it as a `## Done when` list: on an agentic work
    type, approval into ready needs one, a `size`, and every unknown the
    item waits on answered (VAN-0007). Write the whole item as
-   `guide#writing-an-item` says, read once a session: an opening that
+   `guide#writing-an-item` says, read once a session, with its title as
+   `guide#writing-a-title` says (a newcomer reads it once and knows what
+   is true when it is done): an opening that
    says what changes and for whom, why, then Done when in plain lines
    with each exact check nested under its line.
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
@@ -204,7 +206,8 @@ initiative it serves, and who owns it are your picks, shown in the table.
 Write only after the person says yes, and only what they agreed to:
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
-  plain line, at most 80 characters, `guide#writing-for-a-person`),
+  plain line, at most 80 characters, that a newcomer understands at once,
+  `guide#writing-a-title`),
   `labels`, `parent` (the item it is part of), and the initiative as its
   body. Many items at once, where `vantage_checkout` is among your tools: check out the list
   and write files under `work/<space>/<kind>/`, then `vantage_sync`.

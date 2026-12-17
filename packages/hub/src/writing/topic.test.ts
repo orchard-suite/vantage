@@ -13,7 +13,7 @@ describe('the writing topic is drawn from the rules (VAN-3150)', () => {
     const guide = guideWith(guideText(), w);
     const topic = guide.slice(guide.indexOf('### Writing an item'));
     expect(topic.startsWith(writingTopic(w))).toBe(true);
-    expect(topic).toContain('- A title is at most 50 characters.');
+    expect(topic).toContain('- A title is at most 50 characters,');
     expect(topic).toContain('## Details');
     expect(topic).not.toContain('**Examples.**');
     expect(guide.replace(writingTopic(w), DEFAULT_TOPIC)).toBe(guideText());

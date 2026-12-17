@@ -10,6 +10,7 @@
  */
 import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
+import { refuseHardTitles } from '../writing/title.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -110,6 +111,7 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   closePath(def, s, act.do === 'merge');
   if (act.do === 'split') {
     if (act.into.length < 2 || act.into.length > SPLIT_MAX) throw badRequest(`a split makes 2 to ${SPLIT_MAX} items`);
+    await refuseHardTitles(ctx, p, act.into.map((x) => x.title));
     const links: ItemLink[][] = [];
     for (const piece of act.into) {
       if (!piece.title.trim()) throw badRequest(`each piece has a title; ${WRITTEN_TITLE_RULE}`);

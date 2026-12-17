@@ -40,7 +40,7 @@ export async function proposeSetup(ctx: AppContext, p: Principal, ws: Space, cha
   const reason = `${by} changed the ${setupWhat(change)} of ${ws.slug}, which only its leads change (VAN-3179). A lead accepts it, and it saves as their own change, or declines it with a note.`;
   const block = stringify({ reason, evidence: [], changes: [change] }, { lineWidth: 0 });
   const body = `${reason}\n\nIts leads: ${leadNames(all)}.\n\n\`\`\`proposal\n${block.trimEnd()}\n\`\`\`\n`;
-  const made = await put(ctx, p, { kind: kind.address, title: titleOf(change), body, ...(owner ? { owner } : {}) }, undefined);
+  const made = await put(ctx, p, { kind: kind.address, title: titleOf(change), byHub: true, body, ...(owner ? { owner } : {}) }, undefined);
   ctx.log.info('setup.proposed', { workspaceId: ws.id, key: made.key, change: change.do });
   return made.key;
 }

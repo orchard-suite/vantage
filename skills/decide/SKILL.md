@@ -155,6 +155,10 @@ a record each.
 - **Category**: the digit whose name fits the decision's domain.
 - **Dates**: the decision date, and Last updated as `updatedOn`, both as
   the local date (`YYYY-MM-DD`) in the estate's zone.
+- **Title**: what was decided, in one sentence a person brand new to the
+  program understands at once: real names, an example in place of an
+  inside word, no key or code (`guide#writing-a-title`). The hub refuses
+  a title with a key, code, or an inside word, and says the fix.
 - **Context**: why a decision was needed. The forces and the facts.
 - **Decision**: only what your person decided, in their words
   (`guide#a-records-two-parts`). It alone binds. A short ruling makes a
@@ -247,7 +251,8 @@ same pass as the record.
    first, and widen an item that covers it rather than add a second.
    With none, file one item on the roadmap type for the whole of what
    the decision owes: a `vantage_write` to the type, with what done
-   looks like, written as `guide#writing-an-item` says. File no parts
+   looks like, written as `guide#writing-an-item` and
+   `guide#writing-a-title` say. File no parts
    under it: its parts are shaped when someone takes it up.
 4. **Link both ways.** Link the item to the record
    (`vantage_item`, `link: {rel: decision}`), and the boxes it adds,

@@ -79,7 +79,7 @@ it would reopen, each reopening a challenge on its record
   alignment that fits stands on it. One that goes against a line is a
   question for the owner.
   Accepting it is filing work: with `file`, write the item `came-from`
-  it, as `guide#writing-an-item` says, and move the request to
+  it, as `guide#writing-an-item` and `guide#writing-a-title` say, and move the request to
   `accepted` with a note; without, propose the item.
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
@@ -89,7 +89,11 @@ it would reopen, each reopening a challenge on its record
   a slip calls for the replan of "Keep the plan true". Only its owner dismisses one, with a reason: ask them when
   nothing should follow.
   Found something no detector did? File an insight with its evidence.
-- **Triage a new item** on the event that files it. Place it under the
+- **Triage a new item** on the event that files it. First read its title
+  as a person brand new to the program would (`guide#writing-a-title`):
+  one that does not say what is true when it is done, what goes wrong,
+  or what was decided, in everyday words, you rewrite in place (`title:`
+  on the item; the key and history stay). Place it under the
   parent it serves (`split`: a `part-of` link), link what it waits on
   and the record that decided it (`link`), set its place in its horizon
   (`order`), and set its size yourself: a size is yours under any policy,

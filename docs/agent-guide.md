@@ -4606,10 +4606,12 @@ read (VAN-0010). Write every title, run summary, handoff, note, and
 question for them: what it is, whether it worked, and what they do next.
 Small words, short sentences, one fact per sentence.
 
-- **A title is one line, at most 80 characters.** Say the result a person
-  sees: "Search finds what you may open". The detail goes in the body. An
-  item's title and body follow its organization's own rules too, which
-  may ask for less: `guide#writing-an-item`.
+- **A title is one line, at most 80 characters, that a person new to the
+  program understands at once.** Say the result a person sees: "Search
+  finds what you may open". The detail goes in the body. How to write
+  one: `guide#writing-a-title`. An item's title and body follow its
+  organization's own rules too, which may ask for less:
+  `guide#writing-an-item`.
 - **A run summary is at most 400 characters.** What changed, whether it
   works, and what the reader does next. Small words, short sentences, one
   fact per sentence. Explain a big word right after you use it.
@@ -4679,6 +4681,70 @@ Bad:  Your move. Nobody holds it. Nothing starts a run. To start one, take it yo
 Good: Your move. Is the plan ready to build? Your note is kept. No agent will read it: none is set to pick this up.
 ```
 
+### Writing a title
+
+A title is read alone, in a list of hundreds, by someone who reads it
+once and decides from it (VAN-0023). Write every title of an item, a
+goal, and a record so a person brand new to the program knows exactly
+what it means, from the title alone.
+
+**One plain sentence, shaped by what the thing is.** No user-story
+template ("As a shopper, I want ..."): it is long, and it puts its form
+before its point.
+
+- **A change** (a feature, a task, a goal, a request): what is true when
+  it is done, and for whom. "Shoppers see their total at once at
+  checkout."
+- **A fault** (a bug, an incident): what goes wrong, where, and when.
+  Never the fix. "Checkout shows a total of $0 after a coupon is removed."
+- **A decision record**: what was decided, in one sentence. "A team's
+  automation rules from Jira move to Vantage and run as fixed steps, with
+  no AI."
+
+**For every title.**
+
+- Name real things a newcomer knows: the product, the team, a tool by
+  its name (Jira, Slack, a phone).
+- Give an example in place of an inside word: "rules like 'close the
+  parent when its last part closes'", never "tracker rules".
+- No key, file, command, or code. Name what that work is in words, and
+  link it in the body.
+- No word only the team uses, and no word that needs the glossary.
+- Say the result, never the work: not "Investigate", "Refactor", or
+  "Clean up". For a question, say what we will know.
+- One thing, at most 80 characters. Split work that does two things.
+
+The standards behind it: the Federal Plain Language Guidelines for the
+words, Mozilla's bug-writing guidelines for a fault, and Linear's method
+for a change.
+
+```text
+Bad:  A tracker's rule becomes a rule on the work type that the hub runs with no model
+Good: A team's automation rules from Jira move to Vantage and run as fixed steps, with no AI
+
+Bad:  Slice 10: The zoom
+Good: Players can zoom out and see the whole board at once
+
+Bad:  Investigate SHOP-12 price cache misses
+Good: Checkout shows yesterday's price after a price changes
+```
+
+**What the hub does.** A new or changed title from an agent is refused
+when it holds a key, code or a path, a tag such as `[infra]` or `feat:`,
+an opening that names the work ("Investigate", "Refactor"), or one of the
+organization's inside words (`guide#writing-an-item`). The refusal names
+each fault and its fix; write the title again, once. A person's title is
+warned, never refused, and words copied from another tracker are never
+checked. Every day the cold reader reads each title agents wrote that
+week as a newcomer would. A title it cannot read is a miss against its
+writer, and the hub takes the reader's rewrite in its place, with a note
+that keeps the old title.
+
+**When you meet one that fails.** Sorting new work, shaping it, or
+reading a list, fix a title a newcomer could not read: change it in place
+(`title:` on the item, or the record's title). The key and the history
+stay.
+
 ### Writing an item
 
 An item is read by people before any agent works it: in the Inbox, on a
@@ -4724,7 +4790,7 @@ title: <what is true when it is done, in the reader's words>
 - One item, one change. Split work that does two things.
 - Leave out a section with nothing to say. A small item can be three lines.
 
-**The hub's own words.** A person never reads these; say the everyday words.
+**The hub's own words.** A person never reads these; say the everyday words. An agent's title that uses one is refused (`guide#writing-a-title`).
 
 - triage: sort
 - triaging: being sorted
@@ -4736,10 +4802,21 @@ title: <what is true when it is done, in the reader's words>
 - horizon: when it is planned
 - its kind: its type of work
 - its owner: who answers for it
+- the hub: Vantage
+- estate: the company's systems
+- steward: who looks after it
+- footing: what it stands on
+- frontier: what can start next
+- orphan: part of nothing
+- done when: what done means
+- criterion: check
+- criteria: checks
+- handout: what an agent was handed
+- no model: no AI
 
-**The limits.** A write past one comes back with what reads hard; the hub never refuses it for this.
+**The limits.** A write past one comes back with what reads hard; the hub never refuses a body for this.
 
-- A title is at most 65 characters.
+- A title is at most 65 characters, written as `guide#writing-a-title` says.
 - The opening, before the first section, is at most 160 characters.
 - A line of Done when is at most 25 words, with no code; its exact check is a bullet under it.
 - Above `## For the agent`, a record or an item is never named by its key alone: `SHOP-2001 (Prices come from one cache)`.

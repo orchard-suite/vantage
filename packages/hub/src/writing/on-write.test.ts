@@ -35,6 +35,21 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(edited.line).toContain('SHOP-2001 is named by key alone');
   });
 
+  test("an agent's title a newcomer cannot read is refused with its fix; a person's is kept and warned (VAN-0023)", async () => {
+    const { t, p } = await world();
+    const agent = { ...p, surface: 'mcp' as const };
+    const bad = 'A rule on the work type that the hub runs with no model';
+    await expect(put(t.ctx, agent, { kind: 'SW', title: bad }, 'a1')).rejects.toThrow(/would stop a person new to the program: 1\) "the hub" is the hub's word; say "Vantage"; 2\) "no model" is the hub's word; say "no AI"/);
+    await expect(put(t.ctx, agent, { kind: 'SW', title: 'Investigate SHOP-12 cache misses' }, 'a2')).rejects.toThrow(/names SHOP-12 by key.*opens with "Investigate"/);
+    await expect(put(t.ctx, agent, { kind: 'SW', title: 'feat(api): `prices.ts` reads the cache' }, 'a3')).rejects.toThrow(/holds code.*opens with a tag/);
+    const plain = await put(t.ctx, agent, { kind: 'SW', title: 'Checkout shows a total of $0 after a coupon is removed' }, 'a4');
+    expect(plain.status).toBe('done');
+    await expect(put(t.ctx, agent, { item: plain.key, title: bad }, 'a5')).rejects.toThrow(/would stop a person new/);
+    const person = await put(t.ctx, p, { kind: 'SW', title: bad }, 'a6');
+    expect(person.status).toBe('done');
+    expect(person.line).toContain('"the hub" is the hub\'s word; say "Vantage"');
+  });
+
   test('a Platform admin sets the rules and goes back to the defaults; nobody else may', async () => {
     const { t, p, other, admin } = await world();
     const before = await t.json('/api/v1/admin/writing', { headers: admin });
@@ -45,13 +60,13 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(saved.body['status']).toBe('saved');
     expect((await put(t.ctx, p, { kind: 'SW', title: 'Prices show at once for every shopper' }, 'k4')).line).toContain('the title is 37 characters; keep it to 30');
     const guide = await read(t.ctx, p, ['guide#writing-an-item']);
-    expect(guide.text).toContain('- A title is at most 30 characters.');
+    expect(guide.text).toContain('- A title is at most 30 characters,');
     expect(guide.text).toContain('## Details');
     const off = await t.json('/api/v1/admin/writing', { method: 'PUT', headers: admin, body: JSON.stringify({ ...writing, warn: false }) });
     expect(off.body['status']).toBe('saved');
     expect((await put(t.ctx, p, { kind: 'SW', title: 'Prices show at once for every shopper', body: HARD }, 'k5')).line).not.toContain('reads hard');
     expect((await t.json('/api/v1/admin/writing', { method: 'PUT', headers: admin, body: JSON.stringify({ ...writing, sections: { why: 'Done when', out: 'Out', agent: 'Details' } }) })).status).toBe(400);
     expect((await t.json('/api/v1/admin/writing', { method: 'PUT', headers: admin, body: JSON.stringify({ reset: true }) })).body['status']).toBe('saved');
-    expect((await read(t.ctx, p, ['guide#writing-an-item'])).text).toContain('- A title is at most 65 characters.');
+    expect((await read(t.ctx, p, ['guide#writing-an-item'])).text).toContain('- A title is at most 65 characters,');
   });
 });

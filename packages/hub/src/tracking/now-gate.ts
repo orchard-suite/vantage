@@ -157,7 +157,7 @@ export async function askNow(ctx: AppContext, p: Principal, f: Found, key: strin
   let last: unknown;
   for (const kind of await proposalKinds(ctx, p, f)) {
     try {
-      const made = await put(ctx, p, { kind, title: `Move ${s.key} into now`, owner, scope: s.scope, body }, key && `${key}:now`);
+      const made = await put(ctx, p, { kind, title: `Move ${s.key} into now`, byHub: true, owner, scope: s.scope, body }, key && `${key}:now`);
       ctx.log.info('roadmap.now-asked', { item: s.key, proposal: made.key, full: !!full });
       return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them in their Inbox (VAN-3164)${full ? `; ${full}` : ''}` };
     } catch (err) {

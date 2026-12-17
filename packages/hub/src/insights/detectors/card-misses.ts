@@ -27,6 +27,7 @@ export const cardMisses: Detector = {
       ...(top.by['question-back'] ? [count(top.by['question-back'], 'drew a question back', 'drew a question back')] : []),
       ...(top.by['refused-ask'] ? [count(top.by['refused-ask'], 'was refused as asked', 'were refused as asked')] : []),
       ...(top.by['cold-read'] ? [count(top.by['cold-read'], 'failed the daily read', 'failed the daily read')] : []),
+      ...(top.by['cold-title'] ? [count(top.by['cold-title'], 'had a title a newcomer could not read', 'had titles a newcomer could not read')] : []),
     ].join(', ');
     return [
       {

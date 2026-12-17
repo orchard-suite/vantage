@@ -13,7 +13,7 @@ export async function fileOrder(ctx: AppContext, p: Principal, workspaceId: stri
   let last: unknown;
   for (const s of spaces) {
     try {
-      const made = await put(ctx, p, { kind: `${s.slug}/orders`, title: order.title, ...(order.scope ? { scope: order.scope } : {}), ...(order.body ? { body: order.body } : {}), labels: { ...order.labels }, ...(order.waits?.length ? { waits: order.waits } : {}) }, key);
+      const made = await put(ctx, p, { kind: `${s.slug}/orders`, title: order.title, byHub: true, ...(order.scope ? { scope: order.scope } : {}), ...(order.body ? { body: order.body } : {}), labels: { ...order.labels }, ...(order.waits?.length ? { waits: order.waits } : {}) }, key);
       return made.key;
     } catch (err) {
       last = err;

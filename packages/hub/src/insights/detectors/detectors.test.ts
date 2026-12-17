@@ -194,7 +194,7 @@ describe('detectors', () => {
 
 
   test('card-misses: one writer at the same step never raises a second finding, and one miss alone raises none', async () => {
-    const one = (name: string, misses: number) => facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: { explain: misses, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0 }, items: [] }] });
+    const one = (name: string, misses: number) => facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: { explain: misses, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 }, items: [] }] });
     expect(cardMisses.detect(one('a', 1))).toEqual([]);
     const fp = async (name: string, misses: number) => fingerprint('card-misses', cardMisses.detect(one(name, misses))[0]!);
     expect(await fp('a', 2)).toBe(await fp('a', 4));
