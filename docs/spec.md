@@ -4050,8 +4050,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   watch whose check day passed with nothing moving since is dropped by
   the hub with a note, at each worker start and each maintenance pass.
   A person reads the kind as their Agent watchlist: the Spaces panel
-  shows it on a line of its own below the space's boards, and its page
-  is titled so. A person's own decisions are records in their own
+  shows it on a line of its own below the space's boards, and one
+  thing on it reads as an agent watch. A person's own decisions are records in their own
   workspace's registry; neither is a companion page.
 - **Who makes an item.** People, connectors, imports, and the hub make
   items. An agent in a conversation its person opened acts as that
