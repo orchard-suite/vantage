@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.2](https://github.com/orchard-suite/vantage/compare/v7.24.1...v7.24.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** orders hold items, not goals ([21a57b5](https://github.com/orchard-suite/vantage/commit/21a57b51db26aadb4c6362c22bbf4da6212f383e))
+
 ## [7.24.1](https://github.com/orchard-suite/vantage/compare/v7.24.0...v7.24.1) (2026-12-17)
 
 ### Bug Fixes
