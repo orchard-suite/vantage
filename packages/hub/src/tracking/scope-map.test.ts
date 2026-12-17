@@ -1,4 +1,4 @@
-/** The Map (VAN-3126): a person's or a space's roadmap, a lane per program, Mine or Everything. */
+/** The Map (VAN-3126): a person's or a space's roadmap, a lane per program, Mine, Ours, or Everything. */
 import { describe, expect, test } from 'bun:test';
 import { personCheck, world, type TestApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -59,6 +59,9 @@ describe('a person’s map', () => {
     expect(mine.lanes.map((l) => l.text)).toEqual(['Docking', 'Shipping']);
     const all = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' });
     expect(keysIn(all)).toEqual(['DKR-1', 'SHR-1']);
+    // Ours is the plan of the programs she belongs to, which here is every one; its address reads the same.
+    expect(keysIn(await mapOf(t.ctx, ada.principal, personal, { mode: 'ours' }))).toEqual(['DKR-1', 'SHR-1']);
+    expect((await read(t.ctx, ada.principal, [`${personal}#orchestrate:ours`])).text).toContain(', Ours:');
     expect(all.lanes.find((l) => l.id === 'p-ships')).toMatchObject({ drawn: 1, work: 3 });
     expect(all.lanes.find((l) => l.id === 'space:loose')).toMatchObject({ kind: 'space', drawn: 0, work: 1 });
     const lane = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });

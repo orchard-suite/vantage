@@ -1,10 +1,11 @@
 /**
  * Orchestrate (VAN-3126, VAN-3180): a person's own at /orchestrate, on the
  * rail, and a space's at /w/<space>/orchestrate, its line in the Spaces
- * panel. Each switches between Mine (Ours for a space) and Everything, and
- * between Builders, Initiatives, and Timeline. The roadmap bundle reads the
- * space's map itself, so the page carries only where and how. The old
- * /map addresses open the same pages.
+ * panel. A person's switches between Mine, Ours, and Everything, a space's
+ * between Ours and Everything, and each between Initiatives, Builders, and
+ * Timeline. It opens on Initiatives, with the orders in motion above it.
+ * The roadmap bundle reads the space's map itself, so the page carries
+ * where, how, and the orders. The old /map addresses open the same pages.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -14,8 +15,11 @@ import { accessibleWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage } from './app-page.ts';
 import { isMine, spaceName } from './library.ts';
 import type { RoadmapMount } from './list/model.ts';
+import { mapModeOf, type MapMode } from '../tracking/scope-map.ts';
+import { ordersView, type OrdersView } from './orders-model.ts';
+import type { PageAction } from './app-page.ts';
 
-export type MapPageMode = 'mine' | 'everything';
+export type MapPageMode = MapMode;
 
 export interface MapModel {
   readonly title: string;
@@ -25,42 +29,52 @@ export interface MapModel {
   /** One line under the title: what the mode on draws. */
   readonly about: string;
   readonly mount: RoadmapMount;
+  /** The orders the reader sees here: a person's own, or those on a space's work. */
+  readonly orders: OrdersView;
 }
 
+/** The page's own act: Order opens the picker on the roadmap, which starts an initiative from its top. */
+export const ORDER_ACT: PageAction = { label: 'Order', icon: 'plus', primary: true, act: 'order' };
+
 /** Where Orchestrate lives: the reader's own at /orchestrate, a space's under it. */
-export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode): string => `${ws ? `/w/${encodeURIComponent(ws.slug)}/orchestrate` : '/orchestrate'}${mode === 'everything' ? '?mode=everything' : ''}`;
+export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode): string => `${ws ? `/w/${encodeURIComponent(ws.slug)}/orchestrate` : '/orchestrate'}${mode === 'mine' || (ws && mode === 'ours') ? '' : `?mode=${mode}`}`;
 
 /** The page's title, on the rail and in a space. */
 export const ORCHESTRATE = 'Orchestrate';
 
-const ABOUT: Record<'person' | 'space', Record<MapPageMode, string>> = {
+const LOOKS = 'Initiatives orders a whole initiative; Builders shows who builds what today; Timeline puts them on one calendar.';
+
+const ABOUT: Record<'person' | 'space', Partial<Record<MapPageMode, string>>> = {
   person: {
-    mine: 'Who builds what for you now and next, under each program you own, hold, or asked for, and what waits on you. Initiatives orders a whole initiative; Timeline puts them on one calendar.',
-    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Initiatives orders a whole initiative; Timeline puts them on one calendar.',
+    mine: `The work you own, hold, or asked for, and what waits on you. ${LOOKS}`,
+    ours: `The plan of every program you belong to, and what waits on you. ${LOOKS}`,
+    everything: `The plan of every program you may see. ${LOOKS}`,
   },
   space: {
-    mine: "Who builds what for this space's people now and next, under each program. Initiatives orders a whole initiative; Timeline puts them on one calendar.",
-    everything: "Everything in this space's area: who builds what now and next. Initiatives orders a whole initiative; Timeline puts them on one calendar.",
+    ours: `The work that serves this space, at every level. ${LOOKS}`,
+    everything: `The plan under this space's area. ${LOOKS}`,
   },
 };
 
-/** The page around a map: its title, its two modes, and the mount the bundle reads it through. */
-export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPageMode, title: string): MapModel {
+const MODE_WORD: Record<MapPageMode, string> = { mine: 'Mine', ours: 'Ours', everything: 'Everything' };
+
+/** The page around a map: its title, its modes, the mount the bundle reads it through, and the orders. A space has no Mine: its Mine is its Ours. */
+export function mapModel(ws: AccessibleWorkspace, person: boolean, asked: MapPageMode, title: string, orders: OrdersView): MapModel {
   const whose = person ? 'person' : 'space';
   const at = person ? undefined : ws;
+  const mode = !person && asked === 'mine' ? 'ours' : asked;
+  const ids: readonly MapPageMode[] = person ? ['mine', 'ours', 'everything'] : ['ours', 'everything'];
   return {
     title,
     whose,
-    modes: [
-      { id: 'mine', text: person ? 'Mine' : 'Ours', href: mapHref(at, 'mine'), on: mode === 'mine' },
-      { id: 'everything', text: 'Everything', href: mapHref(at, 'everything'), on: mode === 'everything' },
-    ],
-    about: ABOUT[whose][mode],
-    mount: { kind: '', title, look: 'schedule', query: {}, pick: false, map: { space: ws.slug, mode } },
+    modes: ids.map((id) => ({ id, text: MODE_WORD[id], href: mapHref(at, id), on: mode === id })),
+    about: ABOUT[whose][mode] ?? '',
+    mount: { kind: '', title, look: 'initiatives', query: {}, pick: false, map: { space: ws.slug, mode } },
+    orders,
   };
 }
 
-const modeOf = (asked: string | undefined): MapPageMode => (asked === 'everything' ? 'everything' : 'mine');
+const modeOf = mapModeOf;
 
 export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -71,7 +85,8 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => isMine(w, p.userId));
     if (!own) throw new HttpError(404, 'you have no personal space yet, so nothing of your own to orchestrate');
     const mode = modeOf(c.req.query('mode'));
-    return sendPage(ctx, c, { title: ORCHESTRATE, place: { kind: 'map' }, crumbs: [{ label: ORCHESTRATE }], view: { kind: 'map', ...mapModel(own, true, mode, ORCHESTRATE) } });
+    const orders = await ordersView(ctx, p, { person: true });
+    return sendPage(ctx, c, { title: ORCHESTRATE, place: { kind: 'map' }, crumbs: [{ label: ORCHESTRATE }], actions: [ORDER_ACT], view: { kind: 'map', ...mapModel(own, true, mode, ORCHESTRATE, orders) } });
   });
 
   app.get('/w/:workspace/orchestrate', async (c) => {
@@ -86,7 +101,8 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     if (ws.kind === 'area') throw new HttpError(404, 'an area has no Orchestrate of its own; open its space');
     const name = spaceName(ws, p.userId);
     const crumbs = [{ label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: ORCHESTRATE }];
-    return sendPage(ctx, c, { title: `${ORCHESTRATE} · ${name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, ORCHESTRATE) } });
+    const orders = await ordersView(ctx, p, { workspace: ws.id });
+    return sendPage(ctx, c, { title: `${ORCHESTRATE} · ${name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, actions: [ORDER_ACT], view: { kind: 'map', ...mapModel(ws, false, mode, ORCHESTRATE, orders) } });
   });
 
   // The old Map addresses open Orchestrate, keeping what they asked for.

@@ -21,7 +21,8 @@ import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
 import { renderInitiatives } from './initiatives.ts';
 import { IN_CSS } from './initiatives-styles.ts';
-import { fillOrderSheet } from './order-sheet.ts';
+import { fillOrderPick, fillOrderSheet } from './order-sheet.ts';
+import { ORDER_EVENT } from './events.ts';
 import { renderRanked } from './ranked.ts';
 import { renderDock, renderSchedule, scheduleLegend } from './schedule.ts';
 import { SC_CSS } from './schedule-styles.ts';
@@ -150,11 +151,14 @@ export class RoadmapSurface {
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
+    // The page's own Order act opens the picker, on a surface that may hand work out.
+    if (source.steer && source.schedule) addEventListener(ORDER_EVENT, this.pickOrder);
   }
 
-  /** Stops it: a read in flight is dropped, and it stops watching the picks. */
+  /** Stops it: a read in flight is dropped, and it stops watching the picks and the page. */
   close(): void {
     this.reading++;
+    removeEventListener(ORDER_EVENT, this.pickOrder);
     this.unwatch?.();
     this.bar?.close();
     if (this.opts.barAt) this.bar?.el.remove();
@@ -297,16 +301,28 @@ export class RoadmapSurface {
     this.say(`${stream} has no open part on this schedule.`);
   }
 
+  /** Opens the sheet that picks an initiative to order, reading the schedule when the look has none. */
+  private readonly pickOrder = (): void => {
+    void this.withSchedule().then((d) => d && fillOrderPick(this.sheet, d, (p, k) => this.order(p, k), () => this.closeSheet()));
+  };
+
+  /** The schedule, read when the look has none; none when it cannot be read, said on the page. */
+  private async withSchedule(): Promise<ScheduleData | undefined> {
+    const read = this.source.schedule;
+    if (!read) return undefined;
+    try {
+      return (this.sched ??= await read());
+    } catch (err) {
+      this.say(err instanceof Error ? err.message : 'The schedule could not be read.');
+      return undefined;
+    }
+  }
+
   /** Opens the order sheet for an initiative from Timeline's sheet, reading the schedule when the look has none. */
   private async orderFrom(key: string): Promise<void> {
-    const read = this.source.schedule;
-    if (!read) return;
-    try {
-      this.sched ??= await read();
-    } catch (err) {
-      return this.say(err instanceof Error ? err.message : 'The schedule could not be read.');
-    }
-    const p = this.sched.programs.find((x) => x.streams.some((s) => s.key === key));
+    const d = await this.withSchedule();
+    if (!d) return;
+    const p = d.programs.find((x) => x.streams.some((s) => s.key === key));
     if (!p) return this.say(`${key} is part of a larger initiative, or has no open part a builder can take. Order it from Initiatives.`);
     this.order(p.id, key);
   }

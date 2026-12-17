@@ -3456,11 +3456,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   one timeline with a lane per program, each counting its open work.
   A person's Mine is the work they own, hold, or asked for, with their
   agents' work and what waits on them, in the workspaces they belong to
-  (an admin's reach is not their plan). A space's Ours is all the work
-  that serves it, at every level, under its scope (else the space
-  alone), never its members' work elsewhere; Everything
-  is every program the person belongs to, or under the space's scope,
-  top outcomes first and every level once a lane opens. Finished work
+  (an admin's reach is not their plan); their Ours is the plan of every
+  program they belong to, and their Everything the plan of every program
+  they may see. A space's Ours is all the work that serves it, at every
+  level, under its scope (else the space alone), never its members' work
+  elsewhere, and its Everything the plan under its scope. A plan draws
+  top outcomes first and every level once a lane opens. The page opens
+  on Initiatives, with the orders in motion above it, each with its act,
+  and an Order act that picks an initiative and orders it whole. Finished work
   stays 90 days behind today. A person's is their own: Orchestrate on the
   rail (`/orchestrate`). A space's is its Orchestrate line in the
   Spaces panel (`/w/<space>/orchestrate`), above its Work line, whose
@@ -4497,7 +4500,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws its items as a list and links to the
-  space's Orchestrate, the one page that draws Builders, Initiatives, and
+  space's Orchestrate, the one page that draws Initiatives, Builders, and
   Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each

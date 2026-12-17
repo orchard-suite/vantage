@@ -13,10 +13,10 @@ import { clock } from './schedule-card.ts';
 /** The looks a bar marks: the three the switch offers, and Ranked, which a work type's Work tab names (VAN-3168). */
 export type BarLook = 'schedule' | 'initiatives' | 'ranked' | 'timeline';
 
-/** The looks the switch offers on Orchestrate (VAN-3180): Builders is the schedule of the builders. */
+/** The looks the switch offers on Orchestrate (VAN-3180), Initiatives first: Builders is the schedule of the builders. */
 export const BAR_LOOKS: readonly { readonly id: BarLook; readonly text: string }[] = [
-  { id: 'schedule', text: 'Builders' },
   { id: 'initiatives', text: 'Initiatives' },
+  { id: 'schedule', text: 'Builders' },
   { id: 'timeline', text: 'Timeline' },
 ];
 
