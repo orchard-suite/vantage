@@ -179,7 +179,7 @@ export function Revoke({ label, url }: { readonly label: string; readonly url: s
   );
 }
 
-export const Note = ({ children, over }: { readonly children: ReactNode; readonly over?: boolean }) => <p className={`st-note st-pad${over ? ' st-over' : ''}`}>{children}</p>;
+export const Note = ({ children }: { readonly children: ReactNode }) => <p className="st-note st-pad">{children}</p>;
 
 /** What a settings call does once the hub takes it: read the page again (the default), say a word, or open another page. */
 export type Then = { readonly say: string } | { readonly go: string };

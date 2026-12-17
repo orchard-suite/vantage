@@ -35,8 +35,7 @@ export const ITEM_CSS = `
 .ic-says{margin:0;font:var(--w-medium) var(--fs-xl)/1.45 var(--font);color:var(--ink);text-wrap:pretty}
 .ic-ask{margin:-4px 0 0;color:var(--ink2);font-size:var(--fs-l)}
 .ic-now .it-moves{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 0}
-.ic-now>form,.ic-now>.work-error{margin:0}
-.ic-now>.work-error:empty{display:none}
+.ic-now>form,.ic-now>.alert{margin:0}
 .ic-now .it-moves>.item-more:first-child{margin-left:0}
 .ic-move.quiet .ic-now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:24px}
 .ic-move.quiet .ic-now>*{grid-column:1}
@@ -58,7 +57,6 @@ export const ITEM_CSS = `
 .ic-tools .btn:hover,.ic-tools details[open]>.btn{background:var(--hover);color:var(--ink)}
 .ic-tools>.ic-menu>summary{width:30px;padding:0;justify-content:center}
 .ic-tools>.item-more>.menu{right:0;left:auto}
-.ic-now .it-moves>.work-error:empty{display:none}
 .ic-work .rec-body>:last-child,.ic-work .rec-body>:last-child>:last-child{margin-bottom:0}
 .it-moves>#stamp[open]{flex-basis:100%}
 .ic-also{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-m)}
@@ -158,7 +156,7 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .blk-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:12px;border-top:1px solid var(--line)}
 .blk-said{margin:0;flex:1 1 280px;color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
 .blk-said a{color:inherit}
-.blk-go .work-error{flex-basis:100%;margin:0}
+.blk-go>.alert{flex-basis:100%;margin:0}
 .blk-time{margin:0;color:var(--muted);font-size:var(--fs-s)}
 @media (max-width:640px){.blk{padding:14px}.blk-steps>li{grid-template-columns:24px minmax(0,1fr)}.blk-steps>li>.btn{grid-column:2;justify-self:start}}
 @container main (max-width:1100px){
@@ -209,10 +207,6 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .ic-parent .t{flex:1 1 calc(100% - 96px)}
 .ic-parent .ic-up-st{flex:0 1 auto;padding:0;border-left:0}
 }
-.item-wait{padding:12px 16px;border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink);line-height:1.45}
-.item-wait b{display:block;margin-bottom:2px}
-.item-wait a{color:inherit}
-.item-wait ul{margin:4px 0 6px;padding-left:18px}
 .ins-card .ins-lead{font-size:var(--fs-l);line-height:1.45;margin:0 0 12px;text-wrap:pretty}
 .ins-card .ins-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
 .ins-card .ins-place{color:var(--muted);font-size:var(--fs-s);margin:8px 0 16px}
@@ -280,11 +274,10 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .item-parts .m{color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .item-parts .pill{grid-column:3}
 /* With a pointer, Detach shows over the row's end only on hover, so the date keeps the table's right edge. */
-@media (hover:hover){.item-parts li{position:relative}.item-parts li>.btn{position:absolute;right:10px;top:50%;translate:0 -50%;background:var(--panel);opacity:0}.item-parts li:hover>.btn,.item-parts li:focus-within>.btn{opacity:1}.item-parts li>.work-error:empty{display:none}}
+@media (hover:hover){.item-parts li{position:relative}.item-parts li>.btn{position:absolute;right:10px;top:50%;translate:0 -50%;background:var(--panel);opacity:0}.item-parts li:hover>.btn,.item-parts li:focus-within>.btn{opacity:1}}
 .item-parts .m.sets{color:var(--ink2)}
 .item-parts .m.when{justify-self:end}
 .item-parts .part-go{grid-column:7;display:inline-flex;align-items:center;gap:8px;justify-self:end}
-.item-parts .part-go .work-error:empty{display:none}
 .work-part,.work-unknown,.work-stamp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .work-part .field,.work-unknown .field,.work-stamp .field{height:30px;min-width:min(200px,100%)}
 .ih{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;min-width:0}
@@ -369,7 +362,7 @@ export const GOAL_CSS = `
 .gl-conf.low{color:var(--bad-ink)}
 .gl-sure{margin:0 0 10px;font-size:var(--fs-s)}
 .gl-conf-pick{display:inline-flex;gap:4px}
-.gl-warn{margin:6px 0;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s)}
+.gl-flag{color:var(--warn-ink);font-size:var(--fs-s)}
 .gl h3{margin:14px 0 6px;font-size:var(--fs-m)}
 .gl-line{margin:0 0 12px}
 .gl-steps{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -390,7 +383,7 @@ export const GOAL_CSS = `
 .gl-key{margin:4px 0 0}
 .gl-kids .t,.gl-row .t{flex:1;min-width:min(200px,100%)}
 .gl-kids .m,.gl-row .m{color:var(--muted);font-size:var(--fs-s)}
-.gl-row .gl-warn{flex-basis:100%;margin:0}
+.gl-row .gl-flag{flex-basis:100%;margin:0}
 .gl-up{margin:0 0 10px;font-size:var(--fs-s);color:var(--ink2)}
 .gl-boards{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:var(--fs-s)}
 .gl-total{margin:0 0 10px;font-size:var(--fs-s);color:var(--ink2)}
@@ -408,7 +401,7 @@ export const GOAL_CSS = `
 .gp-goal-head h2{flex:1;min-width:min(200px,100%);margin:0;font-size:var(--fs-m)}
 .gp-goal-head .k{font:510 var(--fs-s) var(--mono)}
 .gp-goal-head .m{color:var(--muted);font-size:var(--fs-s)}
-.gp-goal .gl-warn,.gp-goal .gl-form{margin:0}
+.gp-goal .gl-form{margin:0}
 .gp-sent{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-s);color:var(--ok-ink)}
 .gp-sent.changed{color:var(--warn-ink)}
 .gp-field{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}

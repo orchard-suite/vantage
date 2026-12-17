@@ -4,6 +4,7 @@
  * and Personal, with their review weights (VAN-3108). Each bar is measured
  * progress plus what the owner adds (VAN-3105).
  */
+import { Alert } from '../kit/alert.tsx';
 import type { CSSProperties } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { GoalLine, GoalsBody } from '../../../hub/src/web/goal-view.ts';
@@ -33,7 +34,7 @@ function Line({ g }: { readonly g: GoalLine }) {
       </span>
       {g.confidence ? <ConfidenceMark level={g.confidence.level} day={g.confidence.day} short /> : null}
       <ProgressBar p={g.parts} label={g.key} pace={g.pace} />
-      {g.warn ? <span className="gl-warn">{g.warn}</span> : null}
+      {g.warn ? <span className="gl-flag">{g.warn}</span> : null}
     </li>
   );
 }
@@ -68,9 +69,7 @@ function Body({ b, year }: { readonly b: GoalsBody; readonly year: number }) {
         {b.readOnly ? ' You read these as their manager; only they change them.' : ''}
       </p>
       {b.warn ? (
-        <p className="gl-warn" role="note">
-          Weights: {b.warn}.
-        </p>
+        <Alert tone="warn">{`Weights: ${b.warn}.`}</Alert>
       ) : null}
       {b.packs.length ? (
         <p className="gl-boards" aria-label="Each checkpoint's pack, ready to copy">

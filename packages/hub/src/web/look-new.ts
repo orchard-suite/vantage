@@ -47,7 +47,7 @@ export const NEW_CSS = `
 .new-prev .bar2 .score[data-tone=ok]{background:var(--ok-bg);color:var(--ok-ink)}
 .new-prev .bar2 .score[data-tone=warn]{background:var(--warn-bg);color:var(--warn-ink)}
 .new-prev .bar2 .score[data-tone=bad]{background:var(--bad-bg);color:var(--bad-ink)}
-.new-notes button.banner{font:inherit;text-align:left;cursor:pointer;width:100%}
+
 .new-notes .ln{font:590 11px var(--mono);flex:none;padding-top:1px}
 .new-notes .note{font-size:12px;color:var(--muted);padding:0 2px}
 .new>.seg{align-self:flex-start}
@@ -58,7 +58,7 @@ export const NEW_CSS = `
 .new-gen-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .new-gen-row select.field{width:auto;max-width:260px}
 .new-gen-row .f-hint{margin:0}
-.f-hint.bad{color:var(--bad-ink)}.f-hint.warn{color:var(--warn-ink)}
+.f-hint.warn{color:var(--warn-ink)}
 #new-draft:empty{display:none}
 .new-notes{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
 .new-notes:empty{display:none}

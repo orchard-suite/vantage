@@ -14,6 +14,7 @@
  * person may close for good, so the top of the page stays the day's
  * (VAN-5067).
  */
+import { Alert } from '../kit/alert.tsx';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
@@ -136,28 +137,11 @@ function Tools({ hidden, notYet, show, early, reset, undo }: { readonly hidden: 
 }
 
 /** One line of help while customizing, closed for good with its x. */
-function Help() {
-  const [shut, setShut] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(HELP_SHUT) === '1');
-  if (shut) return null;
-  return (
-    <p className="td-help" role="note">
-      <Icon name="sliders" size={13} />
-      <span>Each widget has its own size and Hide. The hub places them.</span>
-      <button
-        type="button"
-        className="ib"
-        aria-label="Close this help"
-        title="Close this help"
-        onClick={() => {
-          localStorage.setItem(HELP_SHUT, '1');
-          setShut(true);
-        }}
-      >
-        <Icon name="close" size={13} />
-      </button>
-    </p>
-  );
-}
+const Help = () => (
+  <Alert icon="sliders" keep={HELP_SHUT}>
+    Each widget has its own size and Hide. The hub places them.
+  </Alert>
+);
 
 /** How far the side may run past the asks before its last instrument moves under both columns. */
 const SLACK = 48;

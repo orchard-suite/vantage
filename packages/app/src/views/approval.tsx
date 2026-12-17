@@ -4,6 +4,7 @@
  * reader. An act runs the record's own action for them; the Desk opens
  * after. A refusal stays on the form, in the system's own words.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { Fragment, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ApprovalAct } from '../../../hub/src/web/approval-model.ts';
@@ -87,11 +88,7 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
           {m.acts.map((a, i) => (
             <Act key={a.id} k={m.key} a={a} i={i} w={w} source={m.source} />
           ))}
-          {w.error ? (
-            <p className="work-error" role="alert">
-              {w.error}
-            </p>
-          ) : null}
+          <WriteError text={w.error} />
           <p className="ap-hint">You act as yourself. {m.source} decides by its own rules.</p>
         </div>
       ) : (

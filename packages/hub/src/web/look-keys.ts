@@ -8,9 +8,7 @@ export const KEYS_CSS = `
 .ky-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--fs-s)}
 .ky-row .field{width:auto;min-width:140px}
 .ky-check{display:inline-flex;gap:6px;align-items:center;color:var(--ink2)}
-.ky-plan{border:1px solid var(--line2);border-radius:var(--r-m);background:var(--accent-soft);padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:var(--fs-s)}
-.ky-plan ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
-.ky-acts{display:flex;flex-wrap:wrap;gap:8px}
+
 .ky-list{list-style:none;margin:0;padding:0;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
 .ky-token,.ky-secret{display:grid;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .ky-token{grid-template-columns:minmax(180px,1.2fr) minmax(180px,1.3fr) 120px minmax(200px,1fr) auto}

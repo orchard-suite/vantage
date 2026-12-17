@@ -66,7 +66,7 @@ export function prefAttrs(frame: FrameModel): Record<string, string> {
 function Refusal({ status, message, again }: { readonly status: number; readonly message?: string | undefined; readonly again?: () => void }) {
   const w = errorWords(status);
   return (
-    <div className="empty-state" role="alert">
+    <div className="empty-state">
       <div>
         <div className="title">{w.title}</div>
         <p>{message ? `${message.charAt(0).toUpperCase()}${message.slice(1)}.` : w.text}</p>

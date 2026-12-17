@@ -49,7 +49,7 @@ export const CASE_CSS = `
 .cs-alts>summary>span{color:var(--muted)}
 .cs-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cs-btns .dec-decline>form{display:flex;gap:6px;margin-top:6px}
-.cs-btns .work-error{flex-basis:100%;margin:0}
+.cs-btns>.alert{flex-basis:100%;margin:0}
 .cs-btns .dec-suggested,.dec-row-rule .dec-suggested{flex-basis:100%;margin:0;font-size:var(--fs-s);line-height:1.5;overflow-wrap:anywhere}
 .cs-btns .dec-decline>form .field{flex:1 1 auto;min-width:0}
 .tl{display:flex;flex-direction:column;gap:10px}

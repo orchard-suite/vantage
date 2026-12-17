@@ -4,6 +4,7 @@
  * each binds there and where it reaches; and a department's front page,
  * its domain lines, its people, its programs, and its workspaces' names.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { CSSProperties } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { PageHeader, PersonLine } from '../kit/marks.tsx';
@@ -15,9 +16,7 @@ export function StandardsView({ view: m }: { readonly view: ViewOf<'standards'> 
     <div className="standard library">
       <PageHeader tile={{ form: 'standard' }} title={m.title} sub={[m.sub]} />
       {m.withheld ? (
-        <div className="banner">
-          <span>{m.withheld}</span>
-        </div>
+        <Alert tone="warn">{m.withheld}</Alert>
       ) : null}
       <div className="sd-body">
         <div className="sd-main">

@@ -5,6 +5,7 @@
  * to open it in its app. A file's row and its page drag into the chat's
  * box as a mention, so Sprout reads it at its address.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useEffect, useState, type DragEvent, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { FileRow, FileView as Shown } from '../../../hub/src/files/store.ts';
@@ -76,9 +77,7 @@ export function FilesView({ view: m }: { readonly view: ViewOf<'files'> }) {
           Looking in your store.
         </p>
       ) : 'error' in found ? (
-        <p className="fl-said" role="alert">
-          {found.error}
-        </p>
+        <Alert tone="bad" closable={false}>{found.error}</Alert>
       ) : found.files.length ? (
         <ul className="fl-list" aria-label="Files found">
           {found.files.map((f) => (
@@ -119,9 +118,7 @@ export function FileView({ view: m }: { readonly view: ViewOf<'file'> }) {
     return (
       <div className="st-body wide">
         <PageHeader tile={{ form: 'icon', icon: 'page' }} title="This file could not be shown" />
-        <p className="fl-said" role="alert">
-          {shown.error}
-        </p>
+        <Alert tone="bad" closable={false}>{shown.error}</Alert>
       </div>
     );
   }

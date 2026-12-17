@@ -6,6 +6,7 @@
  * what was read, beside the hub's links to the catalog; publications sit on
  * a tab of their own with their last send.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ConnectorsModel, OpenConnector, ReadLine } from '../../../hub/src/web/connectors-room.ts';
 import { PageHeader } from '../kit/marks.tsx';
@@ -24,13 +25,25 @@ function Read({ r, open }: { readonly r: ReadLine; readonly open: boolean }) {
           <span>{r.line}</span>
           <Time at={r.at}>{at(r.at)}</Time>
         </summary>
-        {r.error ? <pre className="cn-err">{r.error}</pre> : null}
+        {r.error ? (
+          <Alert tone="bad" closable={false} more={<pre className="cn-log">{r.error}</pre>}>
+            {r.error.split('\n')[0]}
+          </Alert>
+        ) : null}
         {r.warnings.length ? (
-          <ul className="cn-warn">
-            {r.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
+          <Alert
+            tone="warn"
+            closable={false}
+            more={
+              <ul>
+                {r.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            }
+          >
+            {r.warnings.length === 1 ? r.warnings[0] : `${r.warnings.length} warnings`}
+          </Alert>
         ) : null}
         {!r.error && !r.warnings.length ? <p className="cn-none">Nothing went wrong.</p> : null}
       </details>

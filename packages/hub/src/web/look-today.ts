@@ -25,8 +25,6 @@ export const TODAY_CSS = `
 .td-more li+li{border-top:1px solid var(--line)}
 .td-more li>span{flex:1;min-width:0}
 .td-more b{color:var(--ink);font-weight:var(--w-medium)}
-.td-help{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-s);color:var(--muted)}
-.td-help>span{flex:1;min-width:0}
 .es{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
 .es p{margin:0;font-size:var(--fs-s);line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}
 .es .es-what{color:var(--ink2)}

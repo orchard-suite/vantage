@@ -4,6 +4,7 @@
  * the page and the frame after a change. The App provides it; a test draws
  * a page with its own.
  */
+import { Alert } from '../kit/alert.tsx';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { CreateOpen } from '../frame/create.tsx';
 
@@ -37,8 +38,12 @@ export function useToast(): { readonly text: string | null; readonly say: (text:
 
 export function Toast({ text }: { readonly text: string | null }) {
   return (
-    <div className="toast toast-float" role="status" hidden={text === null}>
-      <span>{text}</span>
+    <div className="toast-float" hidden={text === null}>
+      {text !== null ? (
+        <Alert tone="ok" live>
+          {text}
+        </Alert>
+      ) : null}
     </div>
   );
 }

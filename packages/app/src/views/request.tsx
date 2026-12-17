@@ -3,6 +3,7 @@
  * the asker needs, filed as a put of the kind through the same verb every
  * door calls, then opened.
  */
+import { WriteError } from '../kit/controls.tsx';
 import type { FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -38,11 +39,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
           <Icon name="plus" size={15} />
           File the request
         </button>
-        {w.error ? (
-          <p className="work-error" role="alert">
-            {w.error}
-          </p>
-        ) : null}
+        <WriteError text={w.error} />
       </form>
     </>
   );

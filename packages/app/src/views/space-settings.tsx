@@ -6,6 +6,7 @@
  * which parts the reader sees and which they may change; a restricted area
  * keeps only its name and place, its journal, and its activity (VAN-2025).
  */
+import { Alert } from '../kit/alert.tsx';
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { spaceApi } from '../../../hub/src/web/space-words.ts';
@@ -424,10 +425,9 @@ function ActivitySec({ list }: { readonly list: Space['activity'] }) {
 /** Why a locked space takes no change: a live copy from a tracker, or read-only. */
 function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
   return (
-    <p className="ws-lock" role="note">
-      <Icon name="lock" size={15} />
+    <Alert tone="info" icon="lock" closable={false}>
       {'mirror' in l ? (
-        <span>
+        <>
           Copied from {l.mirror.tracker} project <b>{l.mirror.project}</b>. Edit it there until you switch over.
           {l.mirror.sister ? (
             <>
@@ -435,11 +435,11 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
               New work goes in <a href={`/w/${encodeURIComponent(l.mirror.sister.slug)}`}>{l.mirror.sister.name}</a>.
             </>
           ) : null}
-        </span>
+        </>
       ) : (
-        <span>Read-only. Its owner or a Platform admin can turn this off in Settings.</span>
+        'Read-only. Its owner or a Platform admin can turn this off in Settings.'
       )}
-    </p>
+    </Alert>
   );
 }
 

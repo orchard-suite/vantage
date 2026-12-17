@@ -26,7 +26,7 @@ export function GoView({ view }: { readonly view: ViewOf<'go'> }) {
   }, [plan, acts]);
   if (plan) return null;
   return (
-    <div className="empty-state" role="alert">
+    <div className="empty-state">
       <div>
         <div className="title">This link starts no act</div>
         <p>{view.refused ? `${view.refused.charAt(0).toUpperCase()}${view.refused.slice(1)}.` : null} A link here reads /go/ and one of these:</p>

@@ -6,6 +6,7 @@
  * page and changes nothing. A weekly check-in lists only the goals that
  * need their owner, each with the one click that says how sure they are.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PackFieldModel, PackGoalModel } from '../../../hub/src/web/goal-pack-view.ts';
@@ -112,12 +113,7 @@ function Goal({ g, m }: { readonly g: PackGoalModel; readonly m: Pack }) {
         ) : null}
       </header>
       {g.stale ? (
-        <p className="gl-warn" role="note">
-          Look first: {g.stale}.{' '}
-          <a className="link" href={g.url}>
-            Measure it
-          </a>
-        </p>
+        <Alert tone="warn" act={<a href={g.url}>Measure it</a>}>{`Look first: ${g.stale}.`}</Alert>
       ) : null}
       {g.unsure ? m.readOnly ? <p className="gl-none">They have not said how sure they are of it this week.</p> : <ConfidenceForm api={itemApi(g.key)} id={`-${g.key}`} /> : null}
       {g.silent ? <p className="gl-none">No draft yet: nothing was noted or measured on it since the last checkpoint.</p> : null}

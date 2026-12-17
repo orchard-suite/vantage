@@ -3,6 +3,7 @@
  * switch for the whole organization, at one version, and the workspace
  * templates installed into workspaces.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useState } from 'react';
 import type { ToolCheck } from '../../../hub/src/live/check.ts';
 import type { SwitchRow, ToolsPage } from '../../../hub/src/web/tools.ts';
@@ -68,9 +69,9 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
     <>
       <p className="sec-note">The outside tools Sprout has for a person. Every call is made as that person, never past what they may do. {m.summary}</p>
       {m.notes.map((n, i) => (
-        <p key={i} className="st-note st-over">
+        <Alert key={i} tone="warn">
           {n}
-        </p>
+        </Alert>
       ))}
       <Sec id="personal" title="For everyone" lead="A personal template names tools over one person's own things: their mail, their calendar, their files. One switch turns it on for the whole organization, at the version you read. A newer version serves nobody until you turn it on.">
         {m.personal.length ? (

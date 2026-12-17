@@ -9,6 +9,7 @@
  * wears its shared views above it; picked rows raise the bar of acts on
  * many.
  */
+import { Alert } from '../kit/alert.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
@@ -133,9 +134,7 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
             <span className="sp" />
             {w.pop && w.list && !w.lineup ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
           </div>
-          <p className="ls-say" role="alert" hidden={!said}>
-            {said}
-          </p>
+          {said ? <Alert live>{said}</Alert> : null}
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
           {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}
           <p className="none-here">

@@ -8,6 +8,7 @@
  * reader keeps: by when, by whose move, or by program. Work in review
  * rises as one sentence with one act; Later says what its pile lacks.
  */
+import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -118,9 +119,7 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
       <Cards c={m.list.cards} orders={m.orders} />
       <GoalLine g={m.goals} />
       <FilterBarView key={m.filter.query} f={m.filter} after={<Segmented label="Lay out by, kept for you" options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />} />
-      <p className="ls-say" role="alert" hidden={!said}>
-        {said}
-      </p>
+      {said ? <Alert live>{said}</Alert> : null}
       <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />
     </div>
   );

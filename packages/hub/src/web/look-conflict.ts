@@ -51,7 +51,7 @@ export const CONFLICT_CSS = `
 .cf-note{display:flex;gap:8px}
 .cf-note .field{flex:1}
 .cf-waits{font-size:14px;color:var(--ink2)}
-.cf-dock .work-error{margin:0}
+.cf-dock .alert{margin:0}
 @media (max-width:640px){
 .cf-lead{font-size:21px;line-height:28px}
 .cf-dock{bottom:calc(61px + env(safe-area-inset-bottom));margin:0 -16px;border-width:1px 0 0;border-radius:0;box-shadow:none}

@@ -2,6 +2,8 @@
  * The job pages (VAN-3106, VAN-3112): Your jobs under Settings, a space's
  * Jobs, and the admin's Jobs, each built on the same job rows.
  */
+import { WriteError } from "../kit/controls.tsx";
+import { Alert } from "../kit/alert.tsx";
 import type { FormEvent, ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
 import type { Share } from "../../../hub/src/web/jobs.ts";
@@ -13,9 +15,7 @@ import { Note, Sec } from "../kit/settings.tsx";
 import { useWrite } from "../lib/write.ts";
 
 const MeterError = ({ error }: { readonly error?: string }) =>
-  error ? (
-    <p className="st-note st-over">The meter could not be read: {error}.</p>
-  ) : null;
+  error ? <Alert tone="bad">{`The meter could not be read: ${error}.`}</Alert> : null;
 
 export function JobsView({ view: m }: { readonly view: ViewOf<"jobs"> }) {
   return (
@@ -170,7 +170,7 @@ function JobForm({
       <button className="btn sm primary" type="submit" disabled={w.busy}>
         {button}
       </button>
-      {w.error ? <small className="st-over">{w.error}</small> : null}
+      <WriteError text={w.error ?? null} />
     </form>
   );
 }
@@ -190,7 +190,7 @@ function Offer({
       </Note>
     );
   if (o.kind === "error")
-    return <Note over>The catalog did not answer: {o.error}.</Note>;
+    return <Alert tone="bad">{`The catalog did not answer: ${o.error}.`}</Alert>;
   return (
     <>
       <JobForm

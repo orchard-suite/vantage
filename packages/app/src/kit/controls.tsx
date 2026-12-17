@@ -3,6 +3,7 @@
  * and the Display popover. Each closes on Escape and on a click outside, and
  * a menu moves with the arrow keys. Never a native select.
  */
+import { Alert } from './alert.tsx';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './icon.tsx';
 
@@ -181,11 +182,12 @@ export function CopyButton({ text, label, className = 'ib', children }: { readon
 }
 
 /** Where a write's refusal shows, in the hub's own words; hidden while there is none. */
-export const WriteError = ({ text }: { readonly text: string | null }) => (
-  <p className="work-error" role="alert" hidden={!text}>
-    {text}
-  </p>
-);
+export const WriteError = ({ text }: { readonly text: string | null }) =>
+  text ? (
+    <Alert tone="bad" live>
+      {text}
+    </Alert>
+  ) : null;
 
 /** An on and off switch: a button with role=switch, drawn by its state. */
 export const Switch = ({ on, label, disabled, onFlip }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onFlip: (on: boolean) => void }) => (

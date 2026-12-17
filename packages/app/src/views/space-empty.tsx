@@ -3,6 +3,7 @@
  * with the way to start it, and who is in it. A restricted area holds only
  * its person's documents (VAN-2025), so it offers only those.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { send } from '../lib/api.ts';
@@ -53,9 +54,7 @@ function MakeRegistry({ slug }: { readonly slug: string }) {
       <button className="btn" type="submit">
         Make a decision list
       </button>
-      <p className="st-note bad" role="alert" hidden={say === null}>
-        {say}
-      </p>
+      <WriteError text={say ?? null} />
     </form>
   );
 }

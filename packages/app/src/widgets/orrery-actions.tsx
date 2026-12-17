@@ -6,6 +6,7 @@
  * name; any other form opens in Orrery. What the run did shows in place,
  * with a link to it in Orrery.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ActionForm, OrreryAction, OrreryActions, Unread } from '../../../hub/src/web/today-model.ts';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
@@ -166,11 +167,7 @@ export function RunDialog({ id, title, close }: { readonly id: string; readonly 
             </span>
           </form>
         ) : null}
-        {w.error ? (
-          <p className="wg-miss" role="alert">
-            {w.error}
-          </p>
-        ) : null}
+        <WriteError text={w.error ?? null} />
       </div>
     </dialog>
   );

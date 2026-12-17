@@ -8,6 +8,7 @@
  * (VAN-0007) is a name and a starter, in a new space or one the reader
  * writes; the hub writes the kinds behind it.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
@@ -287,9 +288,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
             </p>
           </div>
         ) : null}
-        <p className="f-hint bad" role="alert" hidden={say === null}>
-          {say}
-        </p>
+        <WriteError text={say ?? null} />
         <div className="sf">
           <span className="sp" />
           <button type="button" className="btn" onClick={onClose}>

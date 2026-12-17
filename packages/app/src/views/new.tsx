@@ -153,7 +153,7 @@ export function NewView({ view: m }: { readonly view: New }) {
             <div className="new-notes" id="new-notes" aria-live="polite" />
           </section>
         </div>
-        <div id="new-error" role="alert" />
+        <div id="new-error" />
         <footer className="new-foot">
           <span className="f-hint">Agents can keep editing it too: the file lives in the space like any other diagram.</span>
           <a className="btn" href="/">

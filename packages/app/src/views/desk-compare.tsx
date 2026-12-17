@@ -4,6 +4,7 @@
  * marked. Its three acts are the hub's: keep the first and fold the other
  * in, keep the other instead, or say they are different work.
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState } from 'react';
 import type { Repeat } from '../../../hub/src/web/desk-stage-model.ts';
 import type { Twin, TwinAct } from '../../../hub/src/desk/repeats.ts';
@@ -16,7 +17,7 @@ import { Icon } from '../kit/icon.tsx';
 export function RepeatLine({ r, onCompare }: { readonly r: Repeat; readonly onCompare: () => void }) {
   const o = r.other;
   return (
-    <p className="sg-twin" role="note">
+    <p className="sg-twin">
       <span className="sg-twin-eq" aria-hidden="true">
         =
       </span>
@@ -97,11 +98,7 @@ export function Compare({ r, onDone, onBack }: { readonly r: Repeat; readonly on
         </button>
       </div>
       <p className="cmp-says">{`The one you fold in closes as a repeat. Its notes and links move to the one you keep.`}</p>
-      {err ? (
-        <p className="sg-err" role="alert">
-          {err}
-        </p>
-      ) : null}
+      <WriteError text={err ?? null} />
     </div>
   );
 }

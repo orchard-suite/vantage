@@ -5,6 +5,7 @@
  * model API) Describe it, whose draft lands in the same editor unsaved.
  * The app draws the page and mounts this on it; the answer takes it down.
  */
+import { alertEl } from './alert.ts';
 import { createCodeEditor, type CodeEditor } from './code.ts';
 import { errorCount, placeDiagnostics, type DraftDiagnostic } from './marks.ts';
 import { Describe, inside, type DescribeSetup } from './describe.ts';
@@ -72,15 +73,9 @@ export function mountNewPage(root: HTMLElement, o: NewPageOptions): () => void {
   const list = (d: readonly DraftDiagnostic[], layout: readonly string[]): void => {
     notes.replaceChildren();
     for (const x of d.slice(0, LISTED)) {
-      const b = el(x.line !== undefined ? 'button' : 'div', `banner ${x.severity === 'error' ? 'bad' : 'warn'}`);
-      if (x.line !== undefined) {
-        const line = x.line;
-        b.setAttribute('type', 'button');
-        b.addEventListener('click', () => editor.goTo(line));
-        b.append(el('span', 'ln', `Line ${line}`));
-      }
-      b.append(el('span', undefined, (x.path ? `${x.path}: ` : '') + x.message));
-      notes.append(b);
+      const line = x.line;
+      const words = (x.path ? `${x.path}: ` : '') + x.message;
+      notes.append(alertEl(x.severity === 'error' ? 'bad' : 'warn', line !== undefined ? [el('span', 'ln', `Line ${line}`), ' ', words] : [words], line !== undefined ? () => editor.goTo(line) : undefined));
     }
     for (const n of layout) notes.append(el('div', 'note', n));
   };
@@ -143,9 +138,7 @@ export function mountNewPage(root: HTMLElement, o: NewPageOptions): () => void {
         if (!gone) o.opened(`/w/${encodeURIComponent(ws.value)}/${encodeURIComponent(j.document.slug)}`);
       })
       .catch((x: unknown) => {
-        const a = el('div', 'banner bad');
-        a.append(el('span', undefined, (x as Error).message));
-        err.append(a);
+        err.append(alertEl('bad', [(x as Error).message]));
         go.disabled = false;
         go.textContent = label();
       });

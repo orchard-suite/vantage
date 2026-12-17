@@ -3,6 +3,7 @@
  * acts by where they stand. A steward also sees who asked and its public
  * sites, with what is held off them (VAN-3089).
  */
+import { WriteError } from '../kit/controls.tsx';
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { STANDING_WORDS } from '../../../hub/src/bundles/cards.ts';
@@ -219,11 +220,7 @@ export function BundleView({ view: m }: { readonly view: Model }) {
           ) : null}
         </aside>
       </div>
-      {error ? (
-        <p className="work-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <WriteError text={error} />
     </div>
   );
 }

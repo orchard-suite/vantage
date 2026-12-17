@@ -4,6 +4,7 @@
  * fields to measure and attest it, its owner's attestations, its children
  * by share, and what works toward it.
  */
+import { Alert } from '../kit/alert.tsx';
 import type { FormEvent } from 'react';
 import type { GoalModel } from '../../../hub/src/web/goal-model.ts';
 import { partsWords, pct, totalOf, type Parts } from '../../../hub/src/tracking/goal-parts.ts';
@@ -200,14 +201,10 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
       {g.attests ? <GoalForm api={g.api} kind="attest" placeholder="Points to add" /> : null}
       {g.source ? <p className="gl-src">{g.source}</p> : null}
       {g.weights ? (
-        <p className="gl-warn" role="note">
-          Weights: {g.weights}.
-        </p>
+        <Alert tone="warn">{`Weights: ${g.weights}.`}</Alert>
       ) : null}
       {g.category ? (
-        <p className="gl-warn" role="note">
-          {g.category}.
-        </p>
+        <Alert tone="warn">{`${g.category}.`}</Alert>
       ) : null}
       {g.vouched ? (
         <>
