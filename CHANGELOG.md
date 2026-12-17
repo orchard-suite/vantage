@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.64.1](https://github.com/orchard-suite/vantage/compare/v7.64.0...v7.64.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** load the run lane without the engine ([c713364](https://github.com/orchard-suite/vantage/commit/c713364e03520daa971d92ffb73c1aa9ba254b2e))
+
 ## [7.64.0](https://github.com/orchard-suite/vantage/compare/v7.63.0...v7.64.0) (2026-12-17)
 
 ### Features
