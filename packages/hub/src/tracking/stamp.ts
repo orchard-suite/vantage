@@ -140,7 +140,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       // A copy is new work: it passes the gate into now as any new item does (VAN-3164), and an outcome only its owner puts in now waits in next.
       landsIn(def, labels, text ?? undefined, parent !== null);
       if (labels['horizon'] === 'now' && parent === null && gatesNow(def) && !saysYes(p, s.owner)) labels['horizon'] = 'next';
-      const bodyId = text?.trim() ? await saveBody(tx, id, text) : null;
+      const bodyId = text?.trim() ? await saveBody(tx, p.orgId, id, text) : null;
       const start = startState(def);
       const title = parent === null && input.title ? input.title.trim() : s.title;
       const m = members.get(f.kind.id)!;

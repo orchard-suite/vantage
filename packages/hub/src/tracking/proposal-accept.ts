@@ -117,7 +117,7 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   landsIn(def, labels, c.body, !!c.parent);
   checkDates(def, labels);
   const start = startState(def);
-  const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, id, c.body) : null;
+  const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, p.orgId, id, c.body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, members);
   return {
     key,

@@ -3144,10 +3144,13 @@ read for that write and never kept. A wording fix (`minor: true`) is not
 checked. A clash you cannot settle by naming is a conflict.
 
 **Say what it shakes.** A change to what a record decides, or its
-acceptance, can move approved work that rests on it. The write is refused
-until its header marks each such item you write, `touches: { SW-12:
-holds }` or `reshape`, and it is read for that write and never kept
-(guide#working-with-items).
+acceptance, can move approved work that rests on it. A new record
+accepted with `amends` or `supersedes` moves the open work that rests on
+those records too, planned or approved. The write is refused until its
+header marks each such item you write, `touches: { SW-12: holds }` or
+`reshape`, and it is read for that write and never kept
+(guide#working-with-items). While a record is proposed, it holds that
+work instead (guide#a-decision-holds-its-ground).
 
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
@@ -4305,7 +4308,9 @@ the item that replaced it.
   write shakes. Work in a space you do not write goes stale for its
   owner, as does work under a wording fix (`minor`), a ruling on a
   record's page, or a proposed revision; a person sees the list on the
-  record's page before they accept it.
+  record's page before they accept it. Work a waiting decision held
+  goes back to be shaped when it is ruled
+  (guide#a-decision-holds-its-ground).
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
@@ -9097,6 +9102,43 @@ asks them, and the work goes on by itself.
   change the work to fit; on one no agent works, the hub asks its owner
   what follows (VAN-3162).
 - Unlink it by the same citation.
+
+#### A decision holds its ground
+
+A decision that waits on a person holds the work on its own ground, and
+only that work (VAN-0025). Nobody links it: the hub finds it.
+
+- Its ground is what its ruling would change: the records a proposed
+  record amends or supersedes, an accepted record with a revision
+  waiting, and the record an open clash's pick would amend, or every
+  record the clash names.
+- The work on that ground is each open item that rests on one of those
+  records: it or its parent links the record as its `decision`, or its
+  body cites it. Work on any other ground starts freely.
+- A held item is blocked like any wait. Its page says which decision
+  holds it and why, its next turn names the ruling, and one not started
+  cannot be approved or started until the ruling.
+- The write that proposes a record, or files a clash, says what it
+  holds. Read each item. One that stands however it is ruled leaves the
+  hold once: `{"item": "SW-12", "holds": {"change": "SHOP-2001",
+  "note": "<why>"}}`, or `"change": "conflicts/61"` for a clash.
+- When it is ruled, the work hears it. A ruling that changes the ground
+  (the record accepted, its revision accepted, the clash settled) sends
+  each held item back to `shaping` with the ruling on its page; where
+  that move is not the ruler's, its owner gets the reason. Any other
+  ruling frees it. The sessions that waited wake.
+- On the Inbox and Today, a ruling that holds work comes before every
+  approval, and names the work it holds.
+
+**A pivot is ruled where it is made.** When your person changes their
+mind in the conversation, the ruling happens there. Put the change to
+them in plain words, with your pick. Then write the record accepted,
+with their words in `said:` (guide#a-records-two-parts), `amends` or
+`supersedes` naming the record it changes, and `touches` marking each
+open item that rests on the old way, planned or approved: `reshape` for
+work that would now be built the old way, `holds` for work that stands.
+Never write it proposed and send them to the hub to rule it again.
+Write it proposed only when they have not decided.
 
 #### The session that waited resumes
 

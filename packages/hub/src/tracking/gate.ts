@@ -369,6 +369,11 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (lacks.length) return refuse(`${move.label ?? `the move to ${to}`} needs ${lacks.map((w) => w.why).join('; and ')}`, lacks[0]!.say);
   // Work starts only on ground that still holds (VAN-0007): a stale item is judged before anyone builds it.
   if (given.ground.stale && classOf(def, item.state) === 'not-started' && classOf(def, to) === 'in-progress') return refuse(`${item.key} is stale: what its approval rests on moved since (read ${item.key}#footing), so it cannot start until its owner says it still holds (holds) or sends it back to be shaped`, 'What it rests on changed. Check it still holds first.');
+  // A decision that waits on its ground rules first (VAN-0025): the work does not start, and its plan is not approved, until it is ruled.
+  if (given.ground.held.length && classOf(def, item.state) === 'not-started' && (move.approval || classOf(def, to) === 'in-progress')) {
+    const on = given.ground.held.join(' and ');
+    return refuse(`${on} waits on a ruling and would change what ${item.key} rests on, so ${move.approval ? 'approving it' : 'starting it'} waits for that ruling: rule ${on} first, or say ${item.key} stands however it is ruled with holds: {change: "${given.ground.held[0]}"} (guide#a-decision-holds-its-ground)`, `Rule ${on} first: it would change this work.`);
+  }
   // A pass with a criterion still open says why in its note (VAN-0007).
   const unmet = given.ground.open;
   if (unmet.length && passes(def, move) && !given.note?.trim()) return refuse(`${item.key} has ${unmet.length === 1 ? 'a criterion' : `${unmet.length} criteria`} of its Done when open (${unmet.join('; ')}); ${move.label ?? 'this move'} with one open needs a note that says why, or tick each with its evidence first`, 'Say why it passes with a criterion still open.');

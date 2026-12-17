@@ -62,6 +62,7 @@ import type { MoveInput } from './move-shape.ts';
 import { shapeLines } from './roadmap-shape.ts';
 import { judgeNow, landsIn, throughNow } from './now-gate.ts';
 import { stillAsked } from './still-asked.ts';
+import { indexItem } from '../decisions/citations.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -293,7 +294,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const id = randomId();
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
-    const bodyId = input.body !== undefined ? await saveBody(tx, id, input.body) : null;
+    const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
     const start = startState(def);
     const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
@@ -339,7 +340,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
       const current = (s.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text : undefined) ?? '';
       const next = input.edits ? editBody(s.key, current, input.edits) : input.body!;
       refusePersonLines(s.key, current, next);
-      if (current !== next) set.bodyId = await saveBody(tx, s.id, next);
+      if (current !== next) set.bodyId = await saveBody(tx, p.orgId, s.id, next);
     }
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
@@ -414,9 +415,11 @@ export function placedEvents(id: string, p: Placement): { id: string; data: Even
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
 }
 
-export async function saveBody(tx: Db, itemId: string, text: string): Promise<string> {
+/** Keeps a new body for an item, and the records it cites in the citation index (VAN-0025). */
+export async function saveBody(tx: Db, orgId: string, itemId: string, text: string): Promise<string> {
   const id = randomId();
   await tx.query('insert into item_bodies (id, item_id, text) values ($1, $2, $3)', [id, itemId, text]);
+  await indexItem(tx, orgId, itemId, id, text);
   return id;
 }
 

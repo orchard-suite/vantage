@@ -18,7 +18,7 @@ import { laidOut, streamKinds } from './next.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
 import { sizesOf, type SizeRow } from './sizes.ts';
-import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 
 /** The most items one path reads; a path past it says so. */
 export const PATH_ITEMS = 2_000;
@@ -44,7 +44,7 @@ interface Row {
   readonly asked: boolean;
   readonly gate: boolean;
   readonly visible: boolean;
-  readonly waits: { target: string; name: string; item: boolean }[];
+  readonly waits: { target: string; name: string; item: boolean; held: boolean }[];
 }
 
 /** These items and every open item under them, with what each waits on and is not closed, and whether the reader may see it. */
@@ -53,14 +53,18 @@ async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vi
     `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, w.slug as workspace, i.labels ->> 'size' as size,
             case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
-            (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target)) order by l.target), '[]'::json)
-               from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits
+            (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
+               from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
        from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.id in (select id from t)`,
     [orgId, [...ids], ...vis.params],
   );
 }
 
-const waitOf = (w: Row['waits'][number]): PathWait => (w.item ? { kind: 'item', id: w.target } : w.target.startsWith('record:') ? { kind: 'record', name: w.name } : { kind: 'outside', name: w.name });
+/** A decision that waits on a person: a record not ruled, or a clash not settled. */
+const DECISION_WAIT = /^(record|conflict):/;
+
+const waitOf = (w: Row['waits'][number]): PathWait =>
+  w.item ? { kind: 'item', id: w.target } : DECISION_WAIT.test(w.target) ? { kind: 'record', name: w.name, ...(w.held ? { held: true as const } : {}) } : { kind: 'outside', name: w.name };
 
 /** The path to an item's done, as the reader may see it. */
 export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<{ path: Path; items: ReadonlyMap<string, PathItem>; capped: boolean }> {
@@ -197,7 +201,7 @@ export function personLine(s: PersonStep, name: (id: string) => string, lineName
     case 'question':
       return `answer the open question on ${name(s.id)}`;
     case 'record':
-      return `rule ${text(s.name)}: ${name(s.for)} waits on it`;
+      return s.held ? `rule ${text(s.name)}: it would change what ${name(s.for)} is built on, so it holds it` : `rule ${text(s.name)}: ${name(s.for)} waits on it`;
     case 'held':
       return `${name(s.id)} is held by ${text(s.by)}`;
     case 'day':

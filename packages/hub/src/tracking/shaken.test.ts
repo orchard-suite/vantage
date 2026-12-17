@@ -18,18 +18,20 @@ describe('a record change that shakes approved work', () => {
     await updateDecision(s.t.ctx, s.p, s.one.ref, { decision: 'Only the Shop API writes orders, always.', minor: true });
     const no = await refusal(updateDecision(s.t.ctx, s.p, s.one.ref, NEW_RULE));
     expect(no.status).toBe(400);
-    expect(no.message).toContain('touches: { AUTH-2: holds }');
+    // Planned work on the record is asked about beside approved work (VAN-0025).
+    expect(no.message).toContain('2 open items rest on, approved or planned: AUTH-1');
+    expect(no.message).toContain('AUTH-2 Cache the prices');
     expect((await s.item()).footing).not.toBeNull();
-    const stray = await refusal(updateDecision(s.t.ctx, s.p, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-2': 'holds', 'AUTH-1': 'holds' } }));
+    const stray = await refusal(updateDecision(s.t.ctx, s.p, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'holds', 'AUTH-2': 'holds', 'AUTH-9': 'holds' } }));
     expect(stray.status).toBe(400);
   });
 
   test('holds lands the change and keeps the item offered; reshape sends it back to be shaped; a ruling marks nothing and leaves it stale', async () => {
     const held = await approved();
-    await updateDecision(held.t.ctx, held.p, held.one.ref, { ...NEW_RULE, touches: { 'AUTH-2': 'holds' } });
+    await updateDecision(held.t.ctx, held.p, held.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'holds', 'AUTH-2': 'holds' } });
     expect([await held.stale(), (await held.item()).state]).toEqual([[], 'ready']);
     const reshaped = await approved();
-    await updateDecision(reshaped.t.ctx, reshaped.p, reshaped.one.ref, { ...NEW_RULE, touches: { 'AUTH-2': 'reshape' } });
+    await updateDecision(reshaped.t.ctx, reshaped.p, reshaped.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'holds', 'AUTH-2': 'reshape' } });
     expect([await reshaped.stale(), (await reshaped.item()).state]).toEqual([[], 'shaping']);
     const ruled = await approved();
     await ruled.ruled(ruled.one.ref, NEW_RULE);
@@ -41,9 +43,9 @@ describe('a record change that shakes approved work', () => {
     const edit = { address: s.one.ref, old: 'Only the Shop API writes orders.', new: 'Orders go through a queue now.' };
     const [no] = await patch(s.t.ctx, s.p, [edit], { surface: 'mcp', message: 'orders queue first' });
     expect(no!.status).toBe('refused');
-    expect(no!.message).toContain('touches: { AUTH-2: holds }');
+    expect(no!.message).toContain('touches: { AUTH-1: holds }');
     const { text, version } = await readThing(s.t.ctx, s.p, parseAddress(s.one.ref));
-    const marked = text.replace('Only the Shop API writes orders.', 'Orders go through a queue now.').replace(/^status: (.*)$/m, 'status: $1\ntouches: { AUTH-2: reshape }');
+    const marked = text.replace('Only the Shop API writes orders.', 'Orders go through a queue now.').replace(/^status: (.*)$/m, 'status: $1\ntouches: { AUTH-1: holds, AUTH-2: reshape }');
     const [ok] = await write(s.t.ctx, s.p, [{ address: s.one.ref, text: marked, base: version }], undefined, { surface: 'mcp', message: 'orders queue first' });
     expect(ok!.status).toBe('saved');
     expect((await s.item()).state).toBe('shaping');

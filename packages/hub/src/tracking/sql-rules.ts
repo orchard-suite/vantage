@@ -28,17 +28,56 @@ export const stepPartSql = (parentSql: string): string =>
 /** SQL for whether the catalog run an `item_links` row (aliased `l`) names has not ended, as the hub last read it (ORC-1019). */
 export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 from catalog_runs cr where cr.run_id = split_part(l.target, '#', 2) and cr.ended_at is not null and cr.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 
-/** SQL for whether the record an `item_links` row (aliased `l`) names is still proposed: a ruling ends the wait, however it went (VAN-3156). */
-export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 from decisions d where d.id = substr(l.target, 8) and d.status = 'proposed'))`;
+/** SQL for whether the record an `item_links` row (aliased `l`) names is still unruled: proposed, or accepted with a revision waiting (VAN-3156, VAN-0025). */
+export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 from decisions d where d.id = substr(l.target, 8) and (d.status = 'proposed' or (d.status = 'accepted' and d.revision is not null))))`;
+
+/** SQL for whether the clash a held row (aliased `l`) names still waits (VAN-0025). */
+const CLASH_OPEN = `(l.target like 'conflict:%' and exists (select 1 from standard_conflicts c where c.number = substr(l.target, 10)::int and c.state = 'open' and c.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 
 /**
- * SQL for whether what an `item_links` row (aliased `l`) names is still open: an item not done or parked, a ticket not closed, a
- * catalog run not ended, or a record not ruled. Every reader of an open wait composes this one rule (VAN-3156).
+ * SQL for whether what a wait row (aliased `l`) names is still open: an item not done or parked, a ticket not closed, a
+ * catalog run not ended, a record not ruled, or a clash not settled. Every reader of an open wait composes this one rule (VAN-3156).
  */
-export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${RECORD_UNRULED} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
+export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${RECORD_UNRULED} or ${CLASH_OPEN} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
 
-/** SQL for what an `item_links` row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, or the ticket or run as linked. */
-export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), l.target)`;
+/** SQL for what a wait row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, a clash's address, or the ticket or run as linked. */
+export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, l.target)`;
+
+/**
+ * SQL rows (item_id, record_id): the records an open item rests on (VAN-0025). The records it or its parent
+ * links as their decision, and the records its own body cites, as the citation index keeps them. Read, never stored.
+ * An item the hub filed itself (a check, an insight, a checkpoint's ask) is about a record, never built on one, so it rests on none.
+ */
+export const ITEM_GROUND = `(select g.item_id, g.record_id from (select l.item_id, l.target as record_id from item_links l where l.rel = 'decision'
+  union select c.id, l.target from item_rows c join item_links l on l.item_id = c.parent_id and l.rel = 'decision'
+  union select k.source_id, k.target_id from links k where k.source_kind = 'item' and k.rel = 'cites' and k.target_id is not null) g
+  where not exists (select 1 from item_events ce where ce.item_id = g.item_id and ce.type = 'created' and ce.actor_kind = 'system'))`;
+
+/**
+ * SQL rows (org_id, target, record_id): each decision that waits on a person, and the records its ruling would
+ * change (VAN-0025). A proposed record changes what it amends and what it supersedes; a revision waiting on an
+ * accepted record changes that record; an open clash changes the record its pick amends, or every record it names.
+ */
+export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, x.id as record_id from decisions d
+    cross join lateral (select jsonb_array_elements_text(d.amends) as id union select d.supersedes_id where d.supersedes_id is not null) x where d.status = 'proposed'
+  union all select d.org_id, 'record:' || d.id, d.id from decisions d where d.status = 'accepted' and d.revision is not null
+  union all select c.org_id, 'conflict:' || c.number, x.id from standard_conflicts c
+    cross join lateral jsonb_array_elements_text(case when c.pick ->> 'way' = 'amend' and c.pick ? 'amend' then jsonb_build_array(c.pick ->> 'amend') else c.lines end) x(id)
+    where c.state = 'open' and c.kind = 'records')`;
+
+/**
+ * SQL rows (item_id, target): the open items a waiting decision holds (VAN-0025). It holds the work that rests on
+ * a record its ruling would change, and nothing else, until it is ruled or someone says the work stands either way.
+ */
+export const HELD = `(select distinct g.item_id, w.target from ${WAITING_GROUND} w join ${ITEM_GROUND} g on g.record_id = w.record_id
+  join item_rows hi on hi.id = g.item_id and hi.org_id = w.org_id and hi.class not in ('done', 'parked') and hi.discarded is null
+  where not exists (select 1 from item_events se where se.item_id = g.item_id and se.type = 'stood' and se.data ->> 'on' = w.target))`;
+
+/**
+ * SQL rows (item_id, rel, target) of every wait an item has: the `waits-on` links it holds, and each hold a
+ * waiting decision puts on it as `held`. Every reader of an item's waits reads them from here, as `l`.
+ */
+export const WAIT_LINKS = `(select item_id, rel, target from item_links where rel = 'waits-on' union all select item_id, 'held', target from ${HELD} h)`;
 
 /** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
 export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;

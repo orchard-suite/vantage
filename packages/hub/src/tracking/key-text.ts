@@ -128,7 +128,7 @@ async function itemText(db: Db, orgId: string, re: string, r: (t: string) => str
       const title = r(s.title);
       const text = body === undefined ? undefined : r(body);
       if (title === s.title && text === body) return;
-      const bodyId = text !== undefined && text !== body ? await saveBody(tx, id, text) : undefined;
+      const bodyId = text !== undefined && text !== body ? await saveBody(tx, orgId, id, text) : undefined;
       await append(tx, { orgId, itemId: id, before: s, data: { type: 'changed', ...(title !== s.title ? { title } : {}), ...(bodyId ? { bodyId } : {}) }, actor: HUB, key: undefined, answer: `${s.key} names its items by the keys they carry now`, named: await named(tx, s.kindId) });
       n++;
     });

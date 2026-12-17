@@ -19,6 +19,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { placedById, placedByIds, refOf, setRevision, type PlacedRow } from './repo.ts';
 import { present, recordUrl, requireDecision } from './read.ts';
 import { remember, updateDecision, whoOf } from './write.ts';
+import { heldBy, settleHeld } from '../tracking/held.ts';
 import { rulePromotion } from './move.ts';
 import type { Decision, DecisionPatch } from './types.ts';
 import { addressesOf } from '../auth/people.ts';
@@ -246,10 +247,13 @@ async function ruleRevision(ctx: AppContext, p: Principal, row: PlacedRow, rulin
   const at = refOf(row);
   const by = (await maybe<{ label: string }>(ctx.db, 'select coalesce(lower(email), display_name, subject) as label from users where id = $1', [r.by]))?.label ?? 'someone no longer on the hub';
   if ('decline' in ruling) {
+    const held = await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`);
     await ctx.db.transaction(async (tx) => {
       await setRevision(tx, row.id, null);
       await remember(ctx, tx, p, row.id, `revision by ${by} declined: ${ruling.decline}${helped}`, 'decision.revision.decline');
     });
+    // The record stands as it was, so the work its revision held goes on as planned (VAN-0025).
+    await settleHeld(ctx, p, held, false, `the revision of ${at} was declined`);
     return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
   }
   const [inForce] = await present(ctx, p, [row]);

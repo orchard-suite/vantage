@@ -78,6 +78,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `opened "${line(d.text)}" again${d.note ? `: ${line(d.note)}` : ''}`;
     case 'rechecked':
       return `checked it still holds after what it rests on changed${d.note ? `: ${line(d.note)}` : ''}`;
+    case 'stood':
+      return `said it stands however ${d.name} is ruled${d.note ? `: ${line(d.note)}` : ''}`;
     case 'mirrored': {
       const parts = [d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'who asked' : '', d.bodyId ? 'description' : ''].filter(Boolean);
       return `updated from its tracker${d.state !== undefined ? `, now ${stateWords(d.state)}` : ''}${parts.length ? `: ${parts.join(', ')}` : ''}`;

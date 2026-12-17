@@ -3889,6 +3889,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for each record and item above it that changed, the text approved
   beside the text now: each record revision keeps the substance the
   record had once it was written, so the pinned text is found again.
+- **A decision holds its ground.** A decision that waits on a person
+  holds the open work on its own ground, and nothing else (VAN-0025).
+  Its ground is what its ruling would change: the records a proposed
+  record amends or supersedes, an accepted record with a revision
+  waiting, the record an open records clash's pick amends, or every
+  record the clash names. The work on it is each open item that links
+  one of those records as its `decision`, under a parent that does, or
+  cites it in its body; item bodies go into the citation index (`links`,
+  `source_kind` item) as they are saved. The hold is read, never stored
+  (`HELD`), and is a wait like any other (`WAIT_LINKS` beside
+  `waits-on`), so the queue, the blocked fact, the next turn, the path,
+  the frontier, the forecast, and the item page read it with the rest.
+  The gate refuses approving or starting held work not started. An item
+  that stands however it is ruled leaves the hold with one `stood` event
+  through the `holds` verb, naming the decision. A ruling that changes
+  the ground (accepted, a revision accepted, a clash settled) reshapes
+  the held work as `touches: reshape` would; any other ruling frees it;
+  both wake the sessions that waited. A record created accepted with
+  `amends` or `supersedes` shakes the open work on those records,
+  planned or approved, and takes `touches`. On the Inbox a ruling that
+  holds work leads the Approve lane, ahead of every approval, and names
+  what it holds.
 - **The recheck job.** A workspace job on `{"on": "stale"}` is the net
   under the writers' marks. Every write that can move what an approval
   rests on (an item event, a record, a document save, an edition) queues

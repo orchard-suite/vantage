@@ -249,7 +249,7 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       // The item takes the ticket's own number when its key carries the series' code and the number is free (VAN-3052).
       const { series, number, key } = await mint(tx, w.kind, t.key);
       const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null, w.asker);
-      const bodyId = def.owner ? null : await saveBody(tx, id, body);
+      const bodyId = def.owner ? null : await saveBody(tx, r.m.org_id, id, body);
       const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.owner, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
       out.created++;
       return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
@@ -262,7 +262,7 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       // An item keeps the owner its tracker last named until the tracker names another: no fallback ever takes it (VAN-3090).
       ...(w.owner && !sameOwner(w.owner, before.owner) ? { owner: w.owner } : {}),
       ...(w.asker && w.asker !== before.askerId ? { askerId: w.asker } : {}),
-      ...(!def.owner && had !== body ? { bodyId: await saveBody(tx, id, body) } : {}),
+      ...(!def.owner && had !== body ? { bodyId: await saveBody(tx, r.m.org_id, id, body) } : {}),
     };
     const events = [...(Object.keys(change).length ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...change } }] : []), ...after];
     if (events.length) out.changed++;

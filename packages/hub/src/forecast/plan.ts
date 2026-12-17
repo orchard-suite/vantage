@@ -12,7 +12,7 @@ import { NOT_WORK } from './not-work.ts';
 import { dayOf } from '../day.ts';
 import { HUB_VERSION } from '../version.ts';
 import { parseTicket } from '../tracking/tickets.ts';
-import { OPEN_WAIT, WAIT_NAME } from '../tracking/sql-rules.ts';
+import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanLine, type PlanMilestone } from './simulate.ts';
 import { laidOut } from '../tracking/next.ts';
@@ -101,7 +101,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
     lineOf,
   );
   const ids = rows.map((r) => r.id);
-  const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean; name: string }>(`select l.item_id, l.target, ${OPEN_WAIT} as open, ${WAIT_NAME} as name from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
+  const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean; name: string }>(`select l.item_id, l.target, ${OPEN_WAIT} as open, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();
   for (const r of rows) if (r.parent_id) (parts.get(r.parent_id) ?? parts.set(r.parent_id, []).get(r.parent_id)!).push(r.id);
   const waits = new Map<string, typeof links>();

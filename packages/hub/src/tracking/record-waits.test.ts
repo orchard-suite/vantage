@@ -11,6 +11,7 @@ import { frontierOf } from './frontier.ts';
 import { queue } from './queue.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { NOBODY_LOOKED } from './waited.ts';
+import { holds } from './recheck.ts';
 import { link, put } from './write.ts';
 
 
@@ -114,5 +115,31 @@ describe('an item that waits on a proposed record', () => {
     expect(frontier.waits.map((x) => x.on)).toEqual([[w.proposed.ref]]);
     await link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: w.proposed.ref, remove: true }, 'l2');
     expect(await hasFact(w.t.ctx.db, (await w.item()).id, 'blocked')).toBe(false);
+  });
+});
+
+describe('a decision holds its ground (VAN-0025)', () => {
+  test('a proposed record holds only the work that cites what it amends; work that stands leaves; accepting it sends the rest back', async () => {
+    const w = await seeded();
+    const make = async (status: 'accepted' | 'proposed', amends: string[] = []): Promise<Decision> => {
+      const r = await w.t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: w.t.made.ada.headers, body: JSON.stringify({ ...RECORD, status, amends, deciders: ['ada@example.com'] }) });
+      expect(r.status).toBe(201);
+      return r.body['decision'] as Decision;
+    };
+    const ground = await make('accepted');
+    await put(w.t.ctx, w.p, { kind: 'SW', title: 'Route the refunds through the Shop API', owner: 'me', body: `Built on ${ground.ref}.` }, 'p2');
+    await put(w.t.ctx, w.p, { kind: 'SW', title: 'Log every orders write', owner: 'me', body: `Follows ${ground.ref}.` }, 'p3');
+    const pivot = await make('proposed', [ground.ref]);
+    const id = async (key: string) => (await findItem(w.t.ctx, w.p, key)).item.id;
+    const blocked = async (key: string) => hasFact(w.t.ctx.db, await id(key), 'blocked');
+    // Nobody linked a wait: the hub found the work by what it cites, and left the unrelated item alone.
+    expect([await blocked('ADA-1'), await blocked('ADA-2'), await blocked('ADA-3')]).toEqual([false, true, true]);
+    await holds(w.t.ctx, w.p, 'ADA-3', { change: pivot.ref, note: 'Logging stands either way.' }, 'h1');
+    expect(await blocked('ADA-3')).toBe(false);
+    await ruleDecision(w.t.ctx, w.p, pivot.ref, { accept: true });
+    expect(await blocked('ADA-2')).toBe(false);
+    const said = async (key: string) => (await w.t.ctx.db.query<{ text: string }>("select coalesce(e.data ->> 'note', e.data ->> 'text', '') as text from item_events e where e.item_id = $1 and e.type in ('noted', 'moved')", [await id(key)])).map((e) => e.text).join('\n');
+    expect(await said('ADA-2')).toContain(pivot.ref);
+    expect(await said('ADA-3')).not.toContain(pivot.ref);
   });
 });

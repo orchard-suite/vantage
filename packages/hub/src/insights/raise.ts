@@ -131,7 +131,7 @@ async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Fin
     const kind = await kindById(tx, s.kindId);
     if (!kind) return false;
     const members = await membersOf(tx, orgId, kind.definition);
-    const data: EventData = { type: 'changed', ...(s.title !== title ? { title } : {}), bodyId: await saveBody(tx, s.id, body) };
+    const data: EventData = { type: 'changed', ...(s.title !== title ? { title } : {}), bodyId: await saveBody(tx, orgId, s.id, body) };
     await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} reworded as ${detector.id} says it now`, named: (x) => namedBy(kind.definition, x, members) });
     return true;
   });
@@ -178,7 +178,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       await holdSubject(tx, orgId, detector.id, subject);
       if (!wanted((await priorsOf(tx, orgId, detector.id, subject)).get(subject) ?? [], fp)) return undefined;
       const { series, number, key } = await mint(tx, kind);
-      const bodyId = await saveBody(tx, id, findingBody(detector, g, by, today, key));
+      const bodyId = await saveBody(tx, orgId, id, findingBody(detector, g, by, today, key));
       const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject, severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });

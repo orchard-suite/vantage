@@ -25,15 +25,18 @@ export function standOf(r: Pick<DeskRow, 'form' | 'agent' | 'class'>): 0 | 1 | 2
   return 2;
 }
 
+/** 0 for a ruling that holds work, which comes before the approvals that wait on it (VAN-0025). */
+const rulesFirst = (r: Pick<DeskRow, 'holds'>): 0 | 1 => (r.holds?.length ? 0 : 1);
+
 /** 0 for an ask in the Approve lane, which leads every other (VAN-5024): a person keeps approvals at zero. */
 const approveFirst = (r: Pick<DeskRow, 'lane'>): 0 | 1 => (r.lane === 'approve' ? 0 : 1);
 
 /**
- * The order of the asks, on Today and inside each Inbox lane: every
- * approval first, then where each stands in the work, then the row that
+ * The order of the asks, on Today and inside each Inbox lane: a ruling
+ * that holds work first, then every approval, then where each stands in the work, then the row that
  * moves the most work, then the nearest milestone, then the one that has
  * waited longest. Inside one lane the first step is the same for every row.
  */
 export function byWeight(a: DeskRow, b: DeskRow): number {
-  return approveFirst(a) - approveFirst(b) || standOf(a) - standOf(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
+  return rulesFirst(a) - rulesFirst(b) || approveFirst(a) - approveFirst(b) || standOf(a) - standOf(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
 }

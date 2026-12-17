@@ -51,6 +51,7 @@ import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
 import { OPS, headingOf, isPagesDocument, pagesYaml, refuseOpsJournal } from '../journal/ops.ts';
 import type { AwayData } from '../documents/away.ts';
 import { standingTogether } from './together.ts';
+import { markedText, proposalHolds } from '../tracking/held.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -135,8 +136,8 @@ const TITLED = /^title:[ \t]*\S/m;
 
 async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: ChangeOptions): Promise<ChangeResult> {
   if (w.create) {
-    const d = await createDecision(ctx, p, w.target, createInput(parseRecordText(w.text)), { as: w.as });
-    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}` };
+    const input = createInput(parseRecordText(w.text)), d = await createDecision(ctx, p, w.target, input, { as: w.as });
+    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}${await proposalHolds(ctx, p.orgId, d)}${markedText(input.touches)}` };
   }
   const at = await recordAt(ctx, p, w.target, 'author');
   const current = recordText(at.decision);
@@ -159,8 +160,7 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
     return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `proposed a revision of ${d.ref} (${d.revision.fields.join(', ')}): you may not change it alone, so it waits on ${rulers}, who accept it in place or decline it at its link. The record in force is unchanged until then; tell your person it waits` };
   }
   const fields = Object.keys(patch).filter((k) => k !== 'changes' && k !== 'touches');
-  const marked = patch.touches ? `; ${Object.entries(patch.touches).map(([k, m]) => (m === 'holds' ? `${k} still holds` : `${k} goes back to be shaped`)).join(', ')}` : '';
-  return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${fields.join(', ')}); last updated ${d.updatedOn}${marked}` };
+  return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${fields.join(', ')}); last updated ${d.updatedOn}${markedText(patch.touches)}` };
 }
 
 async function commitScopes(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {

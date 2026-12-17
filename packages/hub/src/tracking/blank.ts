@@ -29,7 +29,8 @@ export function blank(d: EventData): EventData {
       const { reason: _reason, ...rest } = d;
       return rest;
     }
-    case 'rechecked': {
+    case 'rechecked':
+    case 'stood': {
       const { note: _note, ...rest } = d;
       return rest;
     }

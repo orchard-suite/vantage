@@ -198,6 +198,8 @@ export const DecisionCreateSchema = z
     updatedOn: Day.optional(),
     design: fields.design.default(''),
     said: fields.said.default([]),
+    /** Write only, never kept: on a record accepted as it is written, the writer's mark on each open item that rests on a record it amends (VAN-0025). */
+    touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
     batch: fields.batch.optional(),
     ask: fields.ask.optional(),
     alternatives: fields.alternatives.default([]),

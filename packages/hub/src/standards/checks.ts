@@ -14,6 +14,7 @@ import { append, type Actor } from '../tracking/store.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { personByAddress } from '../auth/people.ts';
 import { holdSubject } from '../tracking/feed.ts';
+import { saveBody } from '../tracking/write.ts';
 
 /** One thing the hub asks an agent or a steward to look at. */
 export interface Filing {
@@ -46,8 +47,7 @@ export async function fileChecks(tx: Db, orgId: string, prefix: string | undefin
     if (open) continue;
     const { series, number, key } = await mint(tx, kind);
     const id = randomId();
-    const bodyId = randomId();
-    await tx.query('insert into item_bodies (id, item_id, text) values ($1, $2, $3)', [bodyId, id, f.body]);
+    const bodyId = await saveBody(tx, orgId, id, f.body);
     const start = startState(def);
     const holders = [...new Set((await Promise.all((f.stewards ?? []).map((x) => memberOf(tx, orgId, x)))).filter((x): x is string => x !== undefined))];
     const events = [

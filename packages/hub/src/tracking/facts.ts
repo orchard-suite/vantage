@@ -35,7 +35,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { OPEN_WAIT, STALE, stepPartSql } from './sql-rules.ts';
+import { OPEN_WAIT, STALE, WAIT_LINKS, stepPartSql } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
@@ -101,7 +101,7 @@ export const WAITS = waitsSql();
 
 /** The waits rule, leaving out a wait on the item whose id is `beside`: what still holds the item once that one closes. */
 export function waitsSql(beside?: string): string {
-  return `(${DATE_WAIT} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on'${beside ? ` and l.target <> ${beside}` : ''} and ${OPEN_WAIT}))`;
+  return `(${DATE_WAIT} or exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id${beside ? ` and l.target <> ${beside}` : ''} and ${OPEN_WAIT}))`;
 }
 
 /** The open items that wait on this one and on nothing else open: what closing it frees, by key. */
