@@ -7546,14 +7546,16 @@ the goal's own page, under Line of sight.
   (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
   page lists their reports. A goal the reader may not open is counted.
 - **The Goals place** (VAN-5054) is goals across every space you
-  may see, cut by a switch: `goals/mine` is the goals you own; then each
-  scope on your own chain in the scope tree, nearest first, by its own
-  name and id (`goals/checkout`, with every scope under it); then
-  `goals/everyone`, every goal you may see. Your chain starts at the
+  may see, cut by a switch: `goals/everyone`, every goal you may see;
+  then each scope on your own chain in the scope tree, from the top down,
+  by its own name and id (`goals/checkout`, with every scope under it);
+  then `goals/mine`, the goals you own. The switch lists only a cut that
+  holds a goal you may see that year; an address may still name another
+  of your cuts, which reads empty. Your chain starts at the
   scopes whose sign-in groups hold you and the scopes you steward, and
   climbs to the root. The hub names no level of its own: where your
   chain reaches the tree's one root, everyone goes by that root's name.
-  With no scope tree the switch is Mine and Everyone. `goals` alone is
+  With no scope tree the switch is Everyone and Mine. `goals` alone is
   the cut the place opens on: Mine for a person, their scope for its
   steward, and for a person who owns no goal that year the nearest cut
   up their chain that holds one (VAN-5066), which Today's Goals reads

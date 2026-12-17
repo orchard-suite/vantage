@@ -5375,13 +5375,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checkpoints, or the months of its two reviews when it lists none, and
   its words for a goal by its shape. The Goals place (VAN-5054) at
   `/goals`, on the rail after My work, is goals across every workspace
-  the reader may see, cut by a switch: Mine, then each scope on the
-  reader's own chain in the scope tree by its own name, nearest first,
-  up to everyone, which goes by the tree's one root's name where the
-  chain reaches it. A reader's chain starts at the scopes whose sign-in
+  the reader may see, cut by a switch: everyone, which goes by the
+  tree's one root's name where the chain reaches it, then each scope on
+  the reader's own chain in the scope tree by its own name, from the top
+  down, then Mine. The switch lists only a cut that holds a goal the
+  reader may see that year, so no choice opens on an empty page. A reader's chain starts at the scopes whose sign-in
   groups hold them and the scopes they steward; with no tree the switch
-  is Mine and Everyone. It opens on Mine for a person and on their scope
-  for its steward; a person who owns no goal for the year opens on the
+  is Everyone and Mine. It opens on Mine for a person and on their scope
+  for its steward, where that holds goals; a person who owns no goal for the year opens on the
   nearest cut up their chain that holds one (VAN-5066 point 3), so a
   leader whose teams set goals sees them all the way down, and Today's
   Goals reads the same cut, named by it. A person who may see no goal at
