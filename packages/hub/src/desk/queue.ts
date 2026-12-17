@@ -40,7 +40,7 @@ import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
+export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -81,6 +81,8 @@ export interface DeskRow {
   readonly class?: Row['class'];
   /** For a row that stands for several findings: the others, by key, so an act on the batch reaches every one. */
   readonly more?: readonly string[];
+  /** For a batch of records: each record's key, so the card rules every one as itself. */
+  readonly records?: readonly string[];
 }
 
 /** A row before it is weighed. */
@@ -169,6 +171,41 @@ export const asksSomething = (text: string): boolean => text.includes('?');
 function recordRow(r: WaitingRecord, names: DeskInput['names']): Bare {
   const what = r.revision ? 'revision' : r.promotion ? 'move' : 'proposed record';
   return { id: `record:${r.ref}`, lane: 'decide', form: 'record', key: r.ref, keyHref: r.url, title: r.lead || r.title, what, who: r.by ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), space: names(r.workspace), at: r.updated, href: r.url };
+}
+
+/** A batch's address on the Desk: its registry and its name. */
+export const batchId = (registry: string, batch: string): string => `batch:${registry}:${batch}`;
+
+/** The registry and name a batch row's id holds. */
+export function batchOf(id: string): { readonly registry: string; readonly batch: string } | null {
+  const m = /^batch:([^:]+):(.+)$/s.exec(id);
+  return m ? { registry: m[1]!, batch: m[2]! } : null;
+}
+
+/**
+ * The records that wait on the reader as rows: records drafted in one batch,
+ * in one registry, are one row that names them all, ruled on one card; a
+ * record drafted alone, or the only one of its batch that waits, is its own.
+ */
+function recordRows(records: readonly WaitingRecord[], names: DeskInput['names']): Bare[] {
+  const batches = new Map<string, WaitingRecord[]>();
+  for (const r of records) if (r.batch && !r.revision && !r.promotion) batches.set(batchId(r.registry, r.batch), [...(batches.get(batchId(r.registry, r.batch)) ?? []), r]);
+  const out: Bare[] = [];
+  const done = new Set<string>();
+  for (const r of records) {
+    const id = r.batch && !r.revision && !r.promotion ? batchId(r.registry, r.batch) : null;
+    const group = id ? batches.get(id)! : [];
+    if (!id || group.length < 2) {
+      out.push(recordRow(r, names));
+      continue;
+    }
+    if (done.has(id)) continue;
+    done.add(id);
+    const href = `/?open=${encodeURIComponent(id)}`;
+    const oldest = group.reduce((a, b) => (a.updated <= b.updated ? a : b));
+    out.push({ id, lane: 'decide', form: 'batch', key: `${group.length} records`, keyHref: href, title: r.batch!, what: `${group.length} proposed records`, who: r.by ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), space: names(r.workspace), at: oldest.updated, href, records: group.map((g) => g.ref).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) });
+  }
+  return out;
 }
 
 /** Who found a conflict, as its card names them: the agent that filed it, the person it was filed for, or the hub when nobody did. */
@@ -262,14 +299,14 @@ export function deskQueue(i: DeskInput): Desk {
   const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
-      const k = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
+      const k = r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
     });
   // A record weighs the open items that name it as their decision, so its weight is found by its id.
   const recordIds = new Map(w.records.rows.map((r) => [r.ref, r.id]));
-  const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
+  const decide = once([...w.conflicts.rows.map(conflictRow), ...recordRows(w.records.rows, i.names)]).map((r) => (r.form === 'record' ? weigh(r, recordIds.get(r.key)) : r));
   // An item free to start reads as that, not as one more move that waits on its owner.
   const freed = new Set(i.freed.map((r) => r.key));
   const asked = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question');

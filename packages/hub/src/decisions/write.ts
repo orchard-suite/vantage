@@ -217,6 +217,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decision: v.decision,
       design: v.design,
       said: v.said,
+      batch: v.batch ?? null,
       consequences: v.consequences,
       alternatives: v.alternatives,
       related,
@@ -280,7 +281,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
   const people = await recordPeople(ctx.db, p.orgId, { deciders: v.deciders, authors: v.authors, owner: v.owner ? [v.owner] : undefined });
   const owner = v.owner === undefined ? row.owner : (people.owner?.[0] ?? null);
-  const next = { status, owner, decision: v.decision, consequences: v.consequences, position: v.position, said: v.said };
+  const next = { status, owner, deciders: people.deciders, decision: v.decision, consequences: v.consequences, position: v.position, said: v.said };
   let ruledNote = '';
   // A change to an accepted record its writer may not make alone waits as a revision its rulers accept in place (VAN-3087).
   let refusal: HttpError | undefined;
@@ -306,6 +307,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     decision: v.decision ?? row.decision,
     design: v.design ?? row.design,
     said: v.said ?? row.said,
+    batch: v.batch === undefined ? row.batch : v.batch,
     consequences: v.consequences ?? row.consequences,
     alternatives: v.alternatives ?? row.alternatives,
     related: v.related ? await relatedIds(ctx.db, p.orgId, registry, v.related) : row.related,
@@ -372,7 +374,7 @@ export interface UpdateOptions {
 }
 
 /** What a write to a record does that only its rulers may do (VAN-2016), in the order the gate asks. */
-function rulingActs(row: PlacedRow, next: { status: string; owner: string | null; decision: string | undefined; consequences: string | undefined; position: Position | null | undefined; said?: readonly string[] | undefined }): RulingAct[] {
+function rulingActs(row: PlacedRow, next: { status: string; owner: string | null; deciders?: readonly string[] | undefined; decision: string | undefined; consequences: string | undefined; position: Position | null | undefined; said?: readonly string[] | undefined }): RulingAct[] {
   const acts: RulingAct[] = [];
   if (next.status !== row.status) {
     if (next.status === 'accepted') acts.push('accept');
@@ -380,6 +382,8 @@ function rulingActs(row: PlacedRow, next: { status: string; owner: string | null
     else if (row.status === 'accepted' || next.status === 'deprecated' || next.status === 'superseded') acts.push('retire');
   }
   if ((next.owner ?? null) !== (row.owner ?? null)) acts.push('owner');
+  // Who decides a record is who it waits on, so naming others sends it to them (VAN-3073 as amended).
+  if (next.deciders !== undefined && JSON.stringify(next.deciders) !== JSON.stringify(row.deciders)) acts.push('send');
   const amended =
     (next.decision !== undefined && next.decision !== row.decision) ||
     (next.consequences !== undefined && next.consequences !== row.consequences) ||
@@ -500,6 +504,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     decision: row.decision,
     design: row.design,
     said: row.said,
+    batch: row.batch,
     consequences: row.consequences,
     alternatives: row.alternatives,
     related: row.related,

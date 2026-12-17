@@ -2979,7 +2979,8 @@ the systems they decide about (VAN-3001).
   links; the decision date, Last updated (today in the hub's `TIME_ZONE`
   when a write leaves it out), its authors (who drafted it; the writer
   when a write names none), its owner (one person whose authority it
-  needs, VAN-3073), and the people who took part (`deciders`);
+  needs, VAN-3073), the people who decide it (`deciders`, VAN-3197),
+  the `batch` it was drafted in, when it was one of several;
   Context, Decision, Consequences, and Alternatives considered (each with
   why it was rejected) as Markdown; related records; an optional position,
   the line it sets for its scope's standard (VAN-3018); and links to the
@@ -3006,11 +3007,18 @@ the systems they decide about (VAN-3001).
   workspace (`ruling_policies`) and read nearest first down the tree
   (workspace, its owner scope and each above, the kind of its own scope,
   the estate), field by field; a `locked` layer holds for every layer
-  under it. With no layer naming rulers, a proposed record with an owner
-  waits on its owner alone, also before they sign in; one with none waits
-  on its decision makers who are people on the hub, by email or by the
-  name the hub shows for them, ignoring case, else its registry's
-  workspace owner, else the org's admins. A deputy (`deputies`) rules for
+  under it. With no layer naming rulers, a proposed record waits on the
+  people it names in `deciders` who are on the hub, by email or by the
+  name the hub shows for them, ignoring case (VAN-3197); one that names
+  nobody there waits on its owner, also before they sign in, else its
+  registry's workspace owner, else the org's admins. A pending promotion
+  waits on its new owner. A change to `deciders` is a ruling act (send):
+  only a ruler makes it, and the record then waits on the people it
+  names. Records of one registry that name the same `batch` and wait on
+  one person, two or more, are one Inbox card with a table of the
+  records; one act (`POST /registries/:prefix/batch/rule`, `accept`,
+  `decline`, or `send`, on every row or the rows named) rules the ticked
+  rows, each through its own gate, and reports each it could not. A deputy (`deputies`) rules for
   a ruler until a date, and a proposal past `escalate_days` also waits on
   the rulers of the layer above. A ruler accepts or declines, with a note,
   in one act: `POST /decisions/:ref/rule` (`accept: true`, or `decline`),

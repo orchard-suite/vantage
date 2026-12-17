@@ -28,7 +28,7 @@ const md = (what: string) => z.string().describe(`${what}, as Markdown. Plain wo
 
 const body = {
   title: z.string().describe('What was decided, as a short sentence a reader can scan'),
-  deciders: z.array(z.string()).optional().describe('The people who took part in the decision, by name. Ask when you do not know; never guess.'),
+  deciders: z.array(z.string()).optional().describe('The people who decide it, by name; a proposed record waits on them, else on its owner. Ask when you do not know; never guess.'),
   authors: z.array(z.string()).optional().describe('Who drafted it, by email or name; the person you act for when absent'),
   owner: z.string().optional().describe("The one person whose authority it needs, by email; only their approval accepts a proposed record. Its scope's steward when absent"),
   decidedOn: Day.describe('The day the decision was made, YYYY-MM-DD'),

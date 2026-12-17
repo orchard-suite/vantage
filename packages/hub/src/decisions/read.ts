@@ -170,6 +170,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       decision: row.decision,
       design: row.design ?? '',
       said: row.said ?? [],
+      batch: row.batch ?? null,
       unproven: unproven.get(row.id) ?? null,
       challenges: (challenged.get(row.id) ?? []).map((c) => ({ number: c.number, passage: c.quote, better: 'words' in c.better ? c.better.words : null, by: 'by' in c.better ? stub(c.better.by) : null, reason: c.reason, declined: c.declined, filed: c.filed })),
       consequences: row.consequences,

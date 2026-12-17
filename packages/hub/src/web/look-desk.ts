@@ -166,6 +166,10 @@ export const DESK_CSS = `
 .sg-against{background:var(--sunken);border-left:3px solid var(--warn-line)}
 .sg-warn{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
 .sg-changes{display:grid;gap:8px}
+.sg-bt{width:100%;border-collapse:collapse;font-size:var(--fs-s)}
+.sg-bt th,.sg-bt td{padding:8px 8px 8px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.sg-bt th{color:var(--muted);font-size:var(--fs-xs);font-weight:var(--w-medium);border-top:0}
+.sg-bt tr.off td{color:var(--faint)}
 .sg-change{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;cursor:pointer;min-width:0}
 .sg-change.ch-drop{border-color:var(--bad-line);background:var(--bad-bg)}
 .sg-change.ch-done{border-color:var(--ok-line);background:var(--ok-bg)}

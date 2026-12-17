@@ -1,6 +1,6 @@
 /**
  * What each kind of row shows on the Desk's stage (VAN-5017): a record its
- * whole case (desk-record.tsx); a conflict its fix; a question the item it
+ * whole case (desk-record.tsx); a batch of records its table (desk-batch.tsx); a conflict its fix; a question the item it
  * is on; a proposal its changes as cards, old to new, each with a tick; a
  * move the item and the move that waits; a check the finished item and
  * what proves it.
@@ -19,6 +19,7 @@ import { FixCards, FixHeadline } from './conflict-fix.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { RecordCase } from './desk-record.tsx';
+import { BatchTable } from './desk-batch.tsx';
 
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
 const Out = ({ l }: { readonly l: string }) =>
@@ -211,6 +212,8 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
   switch (s.form) {
     case 'record':
       return <RecordCase s={s} />;
+    case 'batch':
+      return <BatchTable s={s} ticks={ticks} />;
     case 'conflict':
       return (
         <>

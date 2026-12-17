@@ -321,5 +321,5 @@ export function policiesOutline(doc: PoliciesDoc): string[] {
     ...Object.entries(doc.workspaces ?? {}).map(([k, x]) => line(`workspaces.${k}`, x)),
     ...(doc.deputies ?? []).map((d) => `deputies  ${d.deputy} for ${d.for} until ${d.until}`),
   ];
-  return out.length ? out : ['no layer sets a ruling policy: every record waits on its owner, its decision makers, its space owner, or the admins (VAN-3073)'];
+  return out.length ? out : ['no layer sets a ruling policy: every record waits on the people it names to decide it, else its owner, its space owner, or the admins (VAN-3197)'];
 }
