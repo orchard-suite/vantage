@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { pageFailed, pageRefused, pageShown } from './telemetry.ts';
+import { pageFailed, pageRefused, pageShown, writeStarted } from './telemetry.ts';
 
 type Call = readonly [string, ...unknown[]];
 
@@ -32,11 +32,28 @@ describe("the app's telemetry", () => {
     ]);
   });
 
+  test("a write's events name its route, never a key, an id, a name, or a query", () => {
+    const calls = listen();
+    writeStarted('PUT', '/api/v1/items')('landed', 200);
+    writeStarted('POST', '/api/v1/admin/teams/platform/members/ada?as=sam')('refused', 403);
+    writeStarted('POST', 'https://hub.example/api/v1/items/SHOP-12/move')('failed');
+    const said = calls.map((c) => [c[1], (c[2] as Record<string, string>).route, (c[2] as Record<string, string>).outcome, (c[2] as Record<string, string>).status]);
+    expect(said).toEqual([
+      ['write.start', '/api/v1/items', undefined, undefined],
+      ['write.end', '/api/v1/items', 'landed', '200'],
+      ['write.start', '/api/v1/admin/:x/:x/:x/:x', undefined, undefined],
+      ['write.end', '/api/v1/admin/:x/:x/:x/:x', 'refused', '403'],
+      ['write.start', '/api/v1/items/:x/:x', undefined, undefined],
+      ['write.end', '/api/v1/items/:x/:x', 'failed', undefined],
+    ]);
+  });
+
   test('with no telemetry script, nothing is sent and nothing throws', () => {
     expect(() => {
       pageShown('desk', false, 1);
       pageRefused(500);
       pageFailed(new Error('x'), 'desk');
+      writeStarted('PUT', '/api/v1/items')('landed', 200);
     }).not.toThrow();
   });
 });

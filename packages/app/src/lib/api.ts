@@ -1,12 +1,14 @@
 /**
  * How the app talks to the hub: a page's model by its address, and a write
  * through the hub's API with the session's CSRF token. A refusal throws the
- * hub's own words.
+ * hub's own words. Each write tells the telemetry when it leaves and how it
+ * ended, so a press that never became a write shows, and so does a write
+ * that never came back.
  */
 import type { PageModel } from '../../../hub/src/web/app-page.ts';
 import { PAGE_HEADER } from '../../../hub/src/web/app-paths.ts';
 import { hubFetch } from './door.ts';
-
+import { writeStarted } from './telemetry.ts';
 
 let csrf: string | undefined;
 
@@ -37,34 +39,43 @@ function refusal(status: number, body: { error?: string; details?: { say?: strin
   return new Refused(status, body.details?.say ?? body.error ?? 'That did not work.', body.details);
 }
 
-/** Sends JSON and reads the answer; a refusal throws. `extra` adds headers, such as an item write's Idempotency-Key. */
-export async function send<T = Record<string, unknown>>(method: string, url: string, body?: unknown, extra: Readonly<Record<string, string>> = {}): Promise<T> {
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json', ...extra };
+/** The headers every write carries: the session's CSRF token, and `extra`, such as an item write's Idempotency-Key. */
+function writeHeaders(base: Readonly<Record<string, string>>, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...base, ...extra };
   if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await hubFetch(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return headers;
+}
+
+/** Sends a call and reads its JSON answer; a refusal throws. A write tells the telemetry when it leaves and how it ended; a read has its own span. */
+async function answer<T>(url: string, init: RequestInit & { readonly method: string }): Promise<T> {
+  const ended = init.method === 'GET' ? undefined : writeStarted(init.method, url);
+  let r: Response;
+  try {
+    r = await hubFetch(url, init);
+  } catch (e) {
+    ended?.('failed');
+    throw e;
+  }
+  ended?.(r.ok ? 'landed' : 'refused', r.status);
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
+}
+
+/** Sends JSON and reads the answer; a refusal throws. `extra` adds headers, such as an item write's Idempotency-Key. */
+export function send<T = Record<string, unknown>>(method: string, url: string, body?: unknown, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+  const headers = writeHeaders({ 'content-type': 'application/json', accept: 'application/json' }, extra);
+  return answer<T>(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 
 /** Sends a file's bytes as they are and reads the answer; a refusal throws. */
-export async function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
-  const headers: Record<string, string> = { 'content-type': 'application/octet-stream', accept: 'application/json' };
-  if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await hubFetch(url, { method: 'POST', headers, body: bytes });
-  const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
-  if (!r.ok) throw refusal(r.status, j);
-  return j;
+export function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
+  return answer<T>(url, { method: 'POST', headers: writeHeaders({ 'content-type': 'application/octet-stream', accept: 'application/json' }), body: bytes });
 }
 
 /** Sends form data, files and all, and reads the answer; a refusal throws. `extra` adds headers, such as an Idempotency-Key. */
-export async function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<string, string>> = {}): Promise<T> {
-  const headers: Record<string, string> = { accept: 'application/json', ...extra };
-  if (csrf) headers['x-csrf-token'] = csrf;
-  const r = await hubFetch(url, { method: 'POST', headers, body: form });
-  const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
-  if (!r.ok) throw refusal(r.status, j);
-  return j;
+export function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+  return answer<T>(url, { method: 'POST', headers: writeHeaders({ accept: 'application/json' }, extra), body: form });
 }
 
 /** Reads JSON from the hub; a refusal throws. */
