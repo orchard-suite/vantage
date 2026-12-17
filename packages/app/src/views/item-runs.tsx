@@ -269,7 +269,7 @@ export function Runs({ p }: { readonly p: RunsShown }) {
  * press takes the default; the menu beside it picks another. The run opens
  * in Sprout, already at work.
  */
-export function StartMenu({ api, start, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly from?: DockStore }) {
+export function StartMenu({ api, start, wait = false, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly wait?: boolean; readonly from?: DockStore }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!start) return null;
@@ -296,7 +296,7 @@ export function StartMenu({ api, start, from = dock }: { readonly api: string; r
         </button>
       ))}
       {start.default ? (
-        <button type="button" className="btn sm" disabled={busy} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
+        <button type="button" className="btn sm" disabled={busy || wait} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
           <Icon name="play" size={14} />
           {`Start on ${start.default.title}`}
         </button>
@@ -307,7 +307,7 @@ export function StartMenu({ api, start, from = dock }: { readonly api: string; r
           <div className="menu" role="menu">
             {start.says ? <p className="item-quiet">{start.says}</p> : null}
             {others.map((x) => (
-              <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={busy} onClick={() => run(x)}>
+              <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={busy || wait} onClick={() => run(x)}>
                 {`Start on ${x.title}`}
               </button>
             ))}
