@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.3](https://github.com/orchard-suite/vantage/compare/v7.24.2...v7.24.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** one card kind however many it counts ([dbff715](https://github.com/orchard-suite/vantage/commit/dbff715a0376e82c7ec12cfd2c314c99cacf87c1))
+
 ## [7.24.2](https://github.com/orchard-suite/vantage/compare/v7.24.1...v7.24.2) (2026-12-17)
 
 ### Bug Fixes
