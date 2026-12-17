@@ -46,7 +46,7 @@ describe('misses on cards', () => {
     await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', SHAPE);
     await ask(t.ctx, agent, 'ADA-2', 'Which page shows the prices?', 'a2', { ...SHAPE, header: 'Page' });
     expect(ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a3', { header: 'Region' })).rejects.toThrow('a question says why');
-    expect(await writerMisses(t.ctx.db, org)).toEqual([{ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 1, by: { explain: 0, 'question-back': 0, 'refused-ask': 1, 'cold-read': 0 }, items: ['ADA-1'] }]);
+    expect(await writerMisses(t.ctx.db, org)).toEqual([{ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 1, by: { explain: 0, 'question-back': 0, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 }, items: ['ADA-1'] }]);
 
     // The person leaves a card for a conversation: the question stays open, and the card's writer takes the miss.
     const id = await cardId('ADA-2');
@@ -64,11 +64,11 @@ describe('misses on cards', () => {
 
     const [top, ...rest] = await writerMisses(t.ctx.db, org);
     expect(rest).toEqual([]);
-    expect(top).toEqual({ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 2, by: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0 }, items: ['ADA-1', 'ADA-2'] });
+    expect(top).toEqual({ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 2, by: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 }, items: ['ADA-1', 'ADA-2'] });
     // The telemetry reads the same week by kind of writer: questions beside misses, so a board draws misses per hundred.
     expect(await cardMeasures(t.ctx.db)).toEqual([
-      { org, writer: 'agent', questions: 2, misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0 } },
-      { org, writer: 'hub', questions: 1, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0 } },
+      { org, writer: 'agent', questions: 2, misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 } },
+      { org, writer: 'hub', questions: 1, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
     ]);
     // The insight names that writer.
     const found = cardMisses.detect(await gatherFacts(t.ctx.db, org));
@@ -98,5 +98,26 @@ describe('misses on cards', () => {
     expect((await keep(lead.headers, false)).status).toBe(204);
     expect(await t.ctx.db.query('select miss, writer_kind, writer_name from card_misses')).toEqual([{ miss: 'cold-read', writer_kind: 'agent', writer_name: 'claude-code on laptop-1' }]);
     expect(await t.ctx.db.query('select pass from card_reads')).toEqual([{ pass: false }]);
+  });
+  test("the daily reader reads each title an agent wrote once; one that fails counts against its writer and takes the reader's rewrite (VAN-0023)", async () => {
+    const { t, ada, agent } = await world();
+    const lead = await t.bearer('lead', { admin: true });
+    const made = await put(t.ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'a1');
+    const unread = async (all = false) => ((await t.json(`/api/v1/titles/unread${all ? '?all=true' : ''}`, { headers: lead.headers })).body['titles'] as { ref: string }[]).map((x) => x.ref);
+    // A person's own titles wait for the one run over the whole backlog.
+    expect(await unread()).toEqual([made.key]);
+    expect(await unread(true)).toEqual(['ADA-1', 'ADA-2', made.key]);
+    const bob = await t.bearer('bob', { admin: false });
+    expect((await t.json('/api/v1/titles/unread', { headers: bob.headers })).status).toBe(403);
+    const read = (title: string) => t.json('/api/v1/titles/read', { method: 'POST', headers: lead.headers, body: JSON.stringify({ what: 'item', ref: made.key, title, pass: false, why: '"cache path" names no result', rewrite: 'Shoppers see prices at once, read from the cache' }) });
+    expect((await read('Prices ride the cache path')).body['done']).toBe('mended');
+    const f = await findItem(t.ctx, ada.principal, made.key);
+    expect(f.item.title).toBe('Shoppers see prices at once, read from the cache');
+    const [kept] = await t.ctx.db.query<{ data: { text: string } }>("select data from item_events where item_id = $1 and type = 'noted'", [f.item.id]);
+    expect(kept!.data.text).toContain('It was: "Prices ride the cache path"');
+    expect(await t.ctx.db.query('select miss, writer_kind, writer_name from card_misses')).toEqual([{ miss: 'cold-title', writer_kind: 'agent', writer_name: 'claude-code on laptop-1' }]);
+    // The rewrite is read, and a verdict on words the item no longer holds is refused.
+    expect(await unread()).toEqual([]);
+    expect((await read('Prices ride the cache path')).status).toBe(409);
   });
 });

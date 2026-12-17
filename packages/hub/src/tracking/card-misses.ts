@@ -13,7 +13,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { maybe, type Db } from '../db/db.ts';
 import type { EventData } from './state.ts';
 
-export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read';
+export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read' | 'cold-title';
 /** Who wrote a card (VAN-0014 point 9). */
 export type CardWriter = Extract<EventData, { type: 'explain-asked' }>['writer'];
 export type Writer = CardWriter;
@@ -73,7 +73,7 @@ export interface CardMeasure {
   readonly misses: Readonly<Record<Miss, number>>;
 }
 
-export const MISSES: readonly Miss[] = ['explain', 'question-back', 'refused-ask', 'cold-read'];
+export const MISSES: readonly Miss[] = ['explain', 'question-back', 'refused-ask', 'cold-read', 'cold-title'];
 
 /** The measures behind the card telemetry: the last week's questions and misses, by organization and kind of writer. */
 export async function cardMeasures(db: Db): Promise<CardMeasure[]> {
@@ -82,7 +82,7 @@ export async function cardMeasures(db: Db): Promise<CardMeasure[]> {
   const out = new Map<string, { org: string; writer: WriterKind; questions: number; misses: Record<Miss, number> }>();
   const at = (org: string, writer: WriterKind) => {
     const k = `${org} ${writer}`;
-    if (!out.has(k)) out.set(k, { org, writer, questions: 0, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0 } });
+    if (!out.has(k)) out.set(k, { org, writer, questions: 0, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } });
     return out.get(k)!;
   };
   for (const r of asked) at(r.org, r.kind).questions = Number(r.n);
@@ -113,7 +113,7 @@ export async function writerMisses(db: Db, orgId: string): Promise<WriterMisses[
   const out = new Map<string, { writer: Writer; questions: number; misses: number; by: Record<Miss, number>; items: string[] }>();
   for (const r of missed) {
     const k = `${r.kind} ${r.name}`;
-    const w = out.get(k) ?? { writer: { kind: r.kind, name: r.name }, questions: questions.get(k) ?? 0, misses: 0, by: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0 }, items: [] };
+    const w = out.get(k) ?? { writer: { kind: r.kind, name: r.name }, questions: questions.get(k) ?? 0, misses: 0, by: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 }, items: [] };
     w.misses += Number(r.n);
     w.by[r.miss] = Number(r.n);
     w.items = [...new Set([...w.items, ...(r.items ?? [])])].sort().slice(0, 3);

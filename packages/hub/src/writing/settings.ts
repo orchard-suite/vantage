@@ -94,6 +94,18 @@ export const DEFAULT_PLAIN: Readonly<Record<string, string>> = {
   horizon: 'when it is planned',
   'its kind': 'its type of work',
   'its owner': 'who answers for it',
+  // A newcomer meets these in titles (VAN-0023): each needs the glossary.
+  'the hub': 'Vantage',
+  estate: "the company's systems",
+  steward: 'who looks after it',
+  footing: 'what it stands on',
+  frontier: 'what can start next',
+  orphan: 'part of nothing',
+  'done when': 'what done means',
+  criterion: 'check',
+  criteria: 'checks',
+  handout: 'what an agent was handed',
+  'no model': 'no AI',
 };
 
 export const WritingSchema = z

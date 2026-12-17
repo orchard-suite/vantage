@@ -55,7 +55,8 @@ release.
 **Asked for work with no item: build it and file nothing.** No item
 before, none after. The journal keeps what happened, and git keeps what
 changed. File an item only when your person asks for one ("track this",
-"file it for later"): write it as `guide#writing-an-item` says, in the
+"file it for later"): write it as `guide#writing-an-item` says, with a title as
+`guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
 scopes/<program>` names it), and stop.
 

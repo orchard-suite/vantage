@@ -113,7 +113,7 @@ describe('insights', () => {
     const row = await createAgent(t.ctx.db, { orgId: a.orgId, userId: a.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
     const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
     await grantStanding(t.ctx, a, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
-    expect((await put(t.ctx, bot, { kind: 'INS', title: 'Three runs failed on SW-9', labels: { severity: 'medium', subject: 'SW-9' }, body: 'Evidence: `SW-9#history`.' }, 'f1')).line).toContain('created ADA-3');
+    expect((await put(t.ctx, bot, { kind: 'INS', title: 'Three runs failed on the price cache work', labels: { severity: 'medium', subject: 'SW-9' }, body: 'Evidence: `SW-9#history`.' }, 'f1')).line).toContain('created ADA-3');
     expect((await findItem(t.ctx, a, 'ADA-3')).item.owner).toEqual({ kind: 'user', id: a.userId });
     const open = await openInsights(t.ctx, a, 'payments');
     expect(open.total).toBe(3);

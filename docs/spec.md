@@ -4150,8 +4150,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   organization reads that topic in the guide. A new item, or a change to
   its title or body, answers with what reads hard (a long title or
   opening, code in the opening, a long or coded Done when line, a bare
-  key a person cannot read); the write is never refused, and the org may
+  key a person cannot read); the body is never refused, and the org may
   turn the warning off. Mirrored items and copies are not warned on.
+- **How a title is written** (VAN-0023). Every title of an item, a goal,
+  and a record is one plain sentence a person new to the program
+  understands at once: a change says what is true when it is done, a
+  fault what goes wrong and when, a record what was decided
+  (`guide#writing-a-title`). An agent's new or changed title is refused,
+  with each fix, when it holds a key, code or a path, a tag, an opening
+  that names the work, or an inside word (`writing/title.ts`); a person's
+  is warned, and words copied from another system or built by the hub
+  (`byHub`) are not checked. The daily eval run reads each title agents
+  wrote that week as the cold reader (`desk/cold-titles.ts`,
+  `GET /titles/unread`, `POST /titles/read`): one that fails is a
+  `cold-title` miss against its writer, and its rewrite takes its place,
+  with a note that keeps the old title. `scripts/cold-cards.ts --all`
+  reads every open item and every record that waits on a ruling once.
 - **Reshaping.** Work changes shape in one act each, through the gate
   (VAN-0007): an open criterion becomes a part under its item, and a
   part with no work of its own becomes its parent's last criterion and is

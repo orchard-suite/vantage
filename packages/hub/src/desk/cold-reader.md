@@ -102,3 +102,40 @@ name it as one that could be plainer, and pass.
 A page with nothing waiting passes when it says so plainly. The names of
 buttons and tabs are part of the page: one the reader could not guess
 the effect of fails point 3.
+
+## Judging a title
+
+A title is read alone, in a list of hundreds, by a program manager who
+reads it once and moves on (VAN-0023). Read it as a person brand new to
+the program: they know the business, the program's own name and the
+products it names, and the tools everyone knows (Jira, Slack, a phone, a
+deploy), and nothing the team says on the inside.
+
+From the title alone, the reader must be able to say in their own words:
+
+- for a change: what will be true when it is done, and for whom;
+- for a fault: what goes wrong, and when;
+- for a decision record: what was decided.
+
+- Pass: they could. A title is not better for being long, and a plain
+  short title passes.
+- Fail: they could not. Quote the words that stopped them: a word only
+  the team uses, an idea named with no example, a key, a name of code, or
+  two things at once.
+
+Where you are given the lines under the title, they are only for writing
+a better one. Never pass a title because the lines under it explain it.
+
+## Writing a title
+
+When a title fails, write the one that passes, from the lines under it.
+One plain sentence, at most 80 characters. Name real things the reader
+knows (the product, the team, a tool by its name). Give an example in
+place of an inside word. No key, file, command, or code, and no word
+from the list above. Say what is true when it is done, what goes wrong,
+or what was decided, and never the work ("Investigate", "Refactor").
+
+```text
+Fails: A tracker's rule becomes a rule on the work type that the hub runs with no model
+Passes: A team's automation rules from Jira move to Vantage and run as fixed steps, with no AI
+```

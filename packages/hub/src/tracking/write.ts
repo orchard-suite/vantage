@@ -56,6 +56,7 @@ import { itemTransaction } from './feed.ts';
 import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
+import { refuseHardTitles } from '../writing/title.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
 import { shapeLines } from './roadmap-shape.ts';
@@ -208,6 +209,8 @@ export interface PutInput {
   readonly asker?: string | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */
   readonly copied?: boolean | undefined;
+  /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
+  readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
   /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's items come this way. */
@@ -234,6 +237,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
+  // An agent's new or changed title is one a newcomer can read (VAN-0023).
+  if (!input.copied && !input.byHub && input.title !== found?.item.title) await refuseHardTitles(ctx, p, [input.title]);
   if (found) {
     // An item named with another kind of its space becomes that kind and keeps its key (VAN-3144).
     const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
