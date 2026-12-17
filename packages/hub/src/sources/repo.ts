@@ -63,6 +63,9 @@ export interface RunCounts {
   readonly itemsOpened?: number;
   readonly itemsClosed?: number;
   readonly documentsOverlaid: number;
+  /** A wiki mirror's pages written as documents, and its template pages written as items, in this run. */
+  readonly pagesWritten?: number;
+  readonly pagesAsItems?: number;
 }
 
 export interface SourceRunRow {

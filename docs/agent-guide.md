@@ -10507,9 +10507,14 @@ behind it, members, a sister, cutover, and a copy holds here too.
   that page's document first and its children after, in Confluence's
   order; the home page sits at the top. A link to a page of the space
   points at its document (`view:<slug>>page`); a link to a page the
-  mirror does not keep points back at Confluence. A picture the page
-  shows is kept with it, and any other file up to 2 MB is kept as an
-  artifact; a larger one stays a link to Confluence. Every page gets
+  mirror does not keep points back at Confluence. Every picture of the
+  page is kept with it and shown: where the text shows it, or under
+  Files at the end when only a macro or nothing showed it. Any other
+  file up to 2 MB is kept as an artifact; a larger one stays a link to
+  Confluence. A picture by an address on the site reads from the site;
+  one no address reaches, and a link to a heading the page does not
+  hold, keep only their words, so a page never fails to save over what
+  Confluence wrote. Every page gets
   its document as soon as the tree names it, so links land even before
   its text arrives. A page renamed or moved keeps its document; a page
   deleted in Confluence stays as it was.
@@ -10539,7 +10544,7 @@ behind it, members, a sister, cutover, and a copy holds here too.
   ```
 
   A field a rule uses for the state is a label too when `labels` names
-  it. A tracker key a template page names (`PAY-7`) relates its item to
+  it; a rule that names no `state` places none and warns of none. A tracker key a template page names (`PAY-7`) relates its item to
   that item wherever the organization keeps it, such as in a Jira
   mirror. Another URL stays a link.
 - **Restricted pages never come across** (VAN-2033). A page Confluence
@@ -10557,7 +10562,9 @@ behind it, members, a sister, cutover, and a copy holds here too.
   the whole page list (so moves, renames, and deletes show) and the text
   of only the pages whose version moved, at most 400 a run. A large
   space comes across over several runs; the run that reads the last page
-  says it read them all, which is when a copy finishes. Comments and
+  says it read them all, which is when a copy finishes. Each run counts
+  the pages it wrote and the template pages it wrote as items
+  (`pages=` and `items=` on the connector's runs). Comments and
   page history are not carried.
 - **Cutover.** `"action": "cutover"` stops the connector and the space
   takes writes. Make the Confluence space read-only in Confluence, so

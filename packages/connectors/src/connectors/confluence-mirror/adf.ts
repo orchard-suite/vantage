@@ -72,9 +72,11 @@ class Reader {
 
   media(n: AdfNode): string {
     const a = n.attrs ?? {};
-    if (a['type'] === 'external') return `![${str(a['alt'])}](${str(a['url'])})`;
+    // A picture's words end at a bracket and its address at a space, so neither is left to break it.
+    const alt = str(a['alt']).replace(/\s+/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')');
+    if (a['type'] === 'external') return `![${alt}](${str(a['url']).replace(/ /g, '%20')})`;
     const f = this.links.file(str(a['id']));
-    return f ? `![${str(a['alt']) || f.name}](attachment:${f.id})` : str(a['alt']);
+    return f ? `![${alt || f.name.replace(/\[/g, '(').replace(/\]/g, ')')}](attachment:${f.id})` : alt;
   }
 
   macro(n: AdfNode, cell: boolean): string {
