@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.60.0](https://github.com/orchard-suite/vantage/compare/v7.59.0...v7.60.0) (2026-12-17)
+
+### Features
+
+* **vantage:** add a jobs tab to money ([df81e63](https://github.com/orchard-suite/vantage/commit/df81e63f3542568065c412ef178a0cf9eaef82a5))
+
+### Bug Fixes
+
+* **vantage:** keep admin estate tokens on own spaces ([8514ac4](https://github.com/orchard-suite/vantage/commit/8514ac4fb245fcd0a2de2202446cfe04de43281e))
+
 ## [7.59.0](https://github.com/orchard-suite/vantage/compare/v7.58.0...v7.59.0) (2026-12-17)
 
 ### Features
