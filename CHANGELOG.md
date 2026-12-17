@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.61.1](https://github.com/orchard-suite/vantage/compare/v7.61.0...v7.61.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** leave you out of your meeting faces ([ffad52b](https://github.com/orchard-suite/vantage/commit/ffad52b6b476ed4f2ed9a42cb48e4a2a9f92c558))
+* **vantage:** keep the doc test off the network ([2f61f80](https://github.com/orchard-suite/vantage/commit/2f61f80b81e200081b40035e98113dddbf52aa83))
+
 ## [7.61.0](https://github.com/orchard-suite/vantage/compare/v7.60.1...v7.61.0) (2026-12-17)
 
 ### Features
