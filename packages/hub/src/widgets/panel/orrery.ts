@@ -142,7 +142,7 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
   if (add && view) {
     // Orrery adds every row up, so the answer needs none of them.
     const answer = await r.call('POST', '/v1/query?shaped=true&limit=1', spec);
-    return { ...addedFrame(answer, add, view), title, ...(href ? { href } : {}) };
+    return { ...addedFrame(answer, add, view), title, ...(href ? { href } : {}), ...(range.length ? { ranged: true } : {}) };
   }
   if (along) {
     // Every row, as read and unshaped, of only the columns the chart draws.
@@ -154,12 +154,12 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
       return { id: c.id, title: c.title, ...(f ? { kind: f.type } : {}), ...(f?.money ? { money: f.money } : {}) };
     };
     const frame: Frame = { columns: raw.columns.map(column), rows: raw.rows.map((row, i) => ({ key: `${i}`, values: row.values })), kept: raw.rows.length };
-    return { frame, title, ...(href ? { href } : {}) };
+    return { frame, title, ...(href ? { href } : {}), ...(range.length ? { ranged: true } : {}) };
   }
   const got = await askQuery(r, spec, limit);
   // A column read only to sort by is not shown.
   const sortedOnly = new Set(sort.map((x) => x.column).filter((c) => !shown.includes(c) && !drawn.includes(c)));
-  return { ...(sortedOnly.size ? withoutColumns(got, sortedOnly) : got), title, ...(href ? { href } : {}) };
+  return { ...(sortedOnly.size ? withoutColumns(got, sortedOnly) : got), title, ...(href ? { href } : {}), ...(range.length ? { ranged: true } : {}) };
 }
 
 /** An answer and its frame without the columns named. */

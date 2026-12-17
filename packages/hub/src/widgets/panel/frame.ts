@@ -58,6 +58,8 @@ export interface PanelData {
   readonly href?: string;
   readonly show: Show;
   readonly range: Range;
+  /** The range cut what it shows, so its head says which range. */
+  readonly ranged?: boolean;
   readonly frame?: Frame;
   readonly chart?: ChartData;
   readonly stat?: PanelStat;

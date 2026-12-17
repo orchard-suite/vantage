@@ -96,4 +96,7 @@ test('a list asks Orrery in its own words: every condition value as text, and ev
   const view = { show: 'bars', x: 'month', y: 'cost_cents', total: 'sum' } as const;
   const spend = await listQuery(plain, { blueprints: ['spend'] }, 6, { field: 'month', range: '1y' }, view);
   expect('frame' in spend && shapeFrame(spend.frame, view, O).chart).toMatchObject({ prefix: '$', series: [{ values: [7910.89] }] });
+  // The range cut it, so its head says which range; a list counted whole says none.
+  expect(spend.ranged).toBe(true);
+  expect(got.ranged).toBeUndefined();
 });

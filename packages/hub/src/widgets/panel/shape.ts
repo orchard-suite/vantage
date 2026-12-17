@@ -79,15 +79,17 @@ function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefi
 }
 
 /** A chart from rows: x stops from one column, a series for each split value or each y. */
-function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
+/** Whether column `xi` holds a time in every row, so the range cuts the rows along it. */
+const alongTime = (f: Frame, xi: number): boolean => xi >= 0 && f.rows.length > 0 && f.rows.every((r) => typeof r.values[xi] === 'string' && ISO.test(String(r.values[xi])));
+
+function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: ChartData; readonly along: boolean } {
   const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
   const firstNumber = f.columns.findIndex(numeric);
   const yIdx = ys.length ? ys : firstNumber >= 0 ? [firstNumber] : [];
   const total: Total = v.total ?? (yIdx.length ? 'sum' : 'count');
   const xi = v.x !== undefined ? index(f, v.x) : Math.max(0, f.columns.findIndex((c, i) => !numeric(c) && !yIdx.includes(i)));
   const si = index(f, v.split);
-  const all = f.rows.map((r) => r.values[xi]);
-  const timeX = all.length > 0 && all.every((x) => typeof x === 'string' && ISO.test(x));
+  const timeX = alongTime(f, xi);
   // Along time, only the rows inside the range draw.
   const rows = timeX ? inRange(f.rows, xi, o) : f.rows;
   const xs = rows.map((r) => r.values[xi]);
@@ -137,9 +139,9 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
   const money = total === 'count' ? undefined : f.columns[yIdx[0] ?? -1]?.money;
   if (money) {
     const { scale, symbol } = moneyOf(money);
-    return { labels, series: series.map((s) => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) })), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) };
+    return { chart: { labels, series: series.map((s) => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) })), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
-  return { labels, series, ...(v.unit ? { unit: v.unit } : {}) };
+  return { chart: { labels, series, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }
 
 /** The rows whose time, in column `xi`, falls inside the range. */
@@ -165,7 +167,7 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   }
   // A stat that names a date column as x adds up only the rows inside the range.
   const xi = v.x !== undefined ? index(f, v.x) : -1;
-  const rows = xi >= 0 && f.rows.every((r) => typeof r.values[xi] === 'string' && ISO.test(String(r.values[xi]))) ? inRange(f.rows, xi, o) : f.rows;
+  const rows = alongTime(f, xi) ? inRange(f.rows, xi, o) : f.rows;
   const values = rows.map((r) => numberOf(r.values[yi])).filter((n): n is number => n !== null);
   const value = v.total ? add(v.total === 'count' ? rows.map(() => 1) : values, v.total) : yi < 0 ? (xi >= 0 ? rows.length : f.kept) : (values[0] ?? null);
   const text = value === null ? 'None' : col?.money ? numberText(value, col.money) : `${compact(value)}${unit}`;
@@ -184,15 +186,21 @@ function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
   return { ...f, rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })) };
 }
 
-export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat'> {
+/** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'ranged'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
   const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   const f = v.values ? withWords(named, v.values) : named;
-  if (v.show === 'stat' || v.show === 'gauge') return { stat: statOf(f, v, o) };
+  if (v.show === 'stat' || v.show === 'gauge') {
+    const stat = statOf(f, v, o);
+    return { stat, ...(stat.spark !== undefined || (v.x !== undefined && alongTime(f, index(f, v.x))) ? { ranged: true } : {}) };
+  }
   if (isChartKind(v.show)) {
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
     const trends = ti >= 0 && f.rows.some((r) => isTrend(r.values[ti]));
-    return { chart: trends ? trendChart(f, ti, o, v.unit) : rowsChart(f, v, o) };
+    if (trends) return { chart: trendChart(f, ti, o, v.unit), ranged: true };
+    const { chart, along } = rowsChart(f, v, o);
+    return { chart, ...(along ? { ranged: true } : {}) };
   }
   return { frame: { ...f, rows: f.rows.slice(0, shownRows(v) ?? TABLE_ROWS) } };
 }
