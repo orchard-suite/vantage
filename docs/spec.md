@@ -2851,9 +2851,10 @@ export interface IndexTarget {
   after its own instructions and records with each session. The plugin's
   session-start hook (`scripts/stack-check.sh`, `vantage stack`) keeps a
   copy on the laptop at `~/.cache/vantage/stack/<hub>/_.md` (and
-  `<space>.md` in a mapped repository), which the person's user memory
-  imports (`@~/.cache/vantage/stack/<hub>/_.md`); when the hub does not
-  answer, the copy stays and the hook says how old it is, and when the
+  `<space>.md` in a mapped repository) and writes the general one between
+  two marker lines into the user memory file the runtime loads
+  (`~/.claude/CLAUDE.md`, or `VANTAGE_STACK_INTO`), leaving the rest of
+  the file as it is; when the hub does not answer, the copy stays and the hook says how old it is, and when the
   text changed since the session loaded it, the hook says to read it.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its

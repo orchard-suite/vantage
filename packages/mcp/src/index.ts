@@ -6,7 +6,7 @@ export { beatNews, createBridge, createLocalDoor, DOOR_HEADER, handoutFrom, IMPO
 export { costCommand, parseCost, sessionRun, type CostOf, type Metered, type RunCost } from './run-cost.ts';
 export { checkout, copies, stampText, sync, type Copy, type TextApi } from './workcopy.ts';
 export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.ts';
-export { refreshStack, stackCachePath } from './stack-copy.ts';
+export { refreshStack, stackCachePath, stackInto } from './stack-copy.ts';
 export { age, cachedStandards, refreshStandard, staleCopies, standardCacheDir, standardCacheRoot, type StandardHub } from './standard-copy.ts';
 export { claimsLines } from './claims-line.ts';
 export { hubConfigPath, loginToHub, readHubLink, removeHubLink, writeHubLink, type DeviceStart, type HubLink, type LoginOptions } from './hub.ts';
