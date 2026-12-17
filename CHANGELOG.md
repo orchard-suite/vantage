@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.45.2](https://github.com/orchard-suite/vantage/compare/v7.45.1...v7.45.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a panel names its range only if cut ([e64538f](https://github.com/orchard-suite/vantage/commit/e64538f98a0329af225a920aa4bf32dc080cff75))
+
 ## [7.45.1](https://github.com/orchard-suite/vantage/compare/v7.45.0...v7.45.1) (2026-12-17)
 
 ### Bug Fixes
