@@ -84,6 +84,14 @@ function tokens(text: string): Token[] {
 /** A field another tool names that means one of ours. */
 const FIELD_ALIAS: Readonly<Record<string, QueryField>> = { space: 'workspace' };
 
+/** Whether text names a set by its clauses and not only by words: it holds a field a clause may name, as `state: ready`. A sentence with a colon in it is not a query. */
+export function readsAsQuery(text: string): boolean {
+  return [...text.matchAll(/(?:^|[\s(])-?([a-z][\w-]*):/gi)].some((m) => {
+    const f = m[1]!.toLowerCase();
+    return (QUERY_FIELDS as readonly string[]).includes(f) || (ANSWER_FIELDS as readonly string[]).includes(f) || f in FIELD_ALIAS;
+  });
+}
+
 const hint = 'fields: ' + QUERY_FIELDS.join(', ') + '; answer: ' + ANSWER_FIELDS.join(', ') + '; guide#queries';
 
 interface Answer {

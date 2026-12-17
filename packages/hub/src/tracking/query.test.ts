@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { bare, pageModel, workPage, world, type TestApp } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
-import { allOf, parseQuery, queryText } from './query.ts';
+import { allOf, parseQuery, queryText, readsAsQuery } from './query.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -39,6 +39,9 @@ async function seeded() {
 }
 
 describe('the item query', () => {
+  test('a sentence with a colon is a question for Sprout, never a query the palette runs', () => {
+    expect([readsAsQuery('state: ready space: platform'), readsAsQuery('-state: done'), readsAsQuery('Note: the cart breaks on checkout'), readsAsQuery('why is BCN-4 late')]).toEqual([true, true, false, false]);
+  });
   test('reads fields, quoted values, a leading - , words, the answer fields, and a change after |', () => {
     const q = parseQuery('owner: me -state: done label: "size=M" price list sort: -age columns: parent,waits-on page: 2 | move: doing note: "all at once"');
     expect(q.clauses).toEqual([

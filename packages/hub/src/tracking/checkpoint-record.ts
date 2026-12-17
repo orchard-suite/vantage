@@ -58,6 +58,6 @@ export interface Moved {
 /** Where each goal's record last moved; a goal nobody noted or measured has none. */
 export async function movedAt(db: Db, ids: readonly string[]): Promise<Map<string, Moved>> {
   if (!ids.length) return new Map();
-  const rows = await db.query<{ id: string; position: string; at: Date }>(`select e.item_id as id, max(e.position) as position, max(e.at) as at from item_events e where e.item_id = any($1::text[]) and ${EVIDENCE('e')} and ${UNRETRACTED('e')} group by e.item_id`, [[...ids]]);
+  const rows = await db.query<{ id: string; position: string; at: Date }>(`select e.item_id as id, max(e.position) as position, max(e.at) as at from item_events e where e.item_id = any($1::text[]) and ${EVIDENCE('e')} and ${UNRETRACTED('e', '$1::text[]')} group by e.item_id`, [[...ids]]);
   return new Map(rows.map((r) => [r.id, { position: Number(r.position), day: new Date(r.at).toISOString().slice(0, 10) }]));
 }

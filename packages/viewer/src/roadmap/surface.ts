@@ -24,7 +24,8 @@ import { IN_CSS } from './initiatives-styles.ts';
 import { fillOrderPick, fillOrderSheet } from './order-sheet.ts';
 import { ORDER_EVENT } from './events.ts';
 import { renderRanked } from './ranked.ts';
-import { renderDock, renderSchedule, scheduleLegend } from './schedule.ts';
+import { renderDock, renderSchedule, scheduleLegend, type Find } from './schedule.ts';
+import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
@@ -57,6 +58,14 @@ export interface SurfaceOptions {
   readonly onPlace?: (id: string | undefined) => void;
   /** A page's own bar: the look bar joins it, so the page spends one row on controls. */
   readonly barAt?: HTMLElement;
+  /** What the find opens on: words a key or a title holds, or a query in the words every list bar takes (VAN-3042). */
+  readonly find?: string;
+  /** Told when the reader changes the find, so a page can keep it in its address. */
+  readonly onFind?: (text: string | undefined) => void;
+  /** An item whose order sheet opens once the schedule is read: an initiative whole, a part from the top of its initiative (VAN-5063). */
+  readonly start?: string;
+  /** Told when that sheet closes, so a page can drop the start from its address and a reload opens no sheet. */
+  readonly onStarted?: () => void;
 }
 
 function css(): void {
@@ -90,7 +99,13 @@ export class RoadmapSurface {
   private look: RoadmapLook;
   private sched: ScheduleData | undefined;
   private program: string | undefined;
-  private words: string | undefined;
+  private words: Find | undefined;
+  /** Counts the finds asked, so a query's keys that arrive after a newer find are dropped. */
+  private finding = 0;
+  /** The sheet open now is the start the page asked for. */
+  private starting = false;
+  /** It was taken down: a read that lands after opens nothing. */
+  private shut = false;
   private phone = false;
   private readonly bar: LookBar | undefined;
   private scale: Scale | undefined;
@@ -128,10 +143,12 @@ export class RoadmapSurface {
     this.sheet.setAttribute('aria-label', 'Item');
     this.look = opts.look;
     const nudge = async (run: string, key: string): Promise<string | undefined> => (source.steer ? source.steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.');
-    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()), nudge }, this.barLook(), { switch: !opts.view }) : undefined;
+    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => void this.filter(program, words), nudge }, this.barLook(), { switch: !opts.view }) : undefined;
     const picks = opts.picks;
     this.unwatch = picks?.watch(() => syncPicks(this.el, picks));
     if (this.bar && opts.barAt) this.bar.joinInto(opts.barAt);
+    if (opts.find) (this.bar?.find(opts.find), void this.filter(undefined, opts.find));
+    if (opts.start) void this.start(opts.start);
     this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.error, stage, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     if (typeof matchMedia === 'function') {
@@ -160,6 +177,7 @@ export class RoadmapSurface {
 
   /** Stops it: a read in flight is dropped, and it stops watching the picks and the page. */
   close(): void {
+    this.shut = true;
     this.reading++;
     removeEventListener(ORDER_EVENT, this.pickOrder);
     this.unwatch?.();
@@ -302,6 +320,37 @@ export class RoadmapSurface {
     if (fillOrderSheet(this.sheet, d, p, stream, upTo, { send, close: () => this.closeSheet() })) return;
     this.closeSheet();
     this.say(`${stream} has no open part on this schedule.`);
+  }
+
+  /** Narrows the looks to a program and a find: words match a key or a title here, and a query is read by the hub into the keys it names. */
+  private async filter(program: string | undefined, text: string | undefined): Promise<void> {
+    this.program = program;
+    this.opts.onFind?.(text);
+    const ask = ++this.finding;
+    if (!text || !readsAsQuery(text)) return ((this.words = text), this.draw());
+    try {
+      const keys = await this.source.find(text);
+      if (ask !== this.finding) return;
+      this.words = keys;
+      this.error.hidden = true;
+    } catch (err) {
+      if (ask !== this.finding) return;
+      this.say(err instanceof Error ? err.message : 'The query could not be read.');
+    }
+    this.draw();
+  }
+
+  /** Opens the order sheet for one item: an initiative whole, a part from the top of its initiative up to it. */
+  private async start(key: string): Promise<void> {
+    const d = await this.withSchedule();
+    if (!d || this.shut) return;
+    const whole = d.programs.find((x) => x.streams.some((s) => s.key === key));
+    const part = d.programs.find((x) => x.cards[key]?.stream);
+    if (whole) this.order(whole.id, key);
+    else if (part) this.order(part.id, part.cards[key]!.stream!, key);
+    else this.say(`${key} has no open part a builder can take here.`);
+    this.starting = !this.sheet.hidden;
+    if (!this.starting) this.opts.onStarted?.();
   }
 
   /** Opens the sheet that picks an initiative to order, reading the schedule when the look has none. */
@@ -477,6 +526,7 @@ export class RoadmapSurface {
   }
 
   private closeSheet(): void {
+    if (this.starting) ((this.starting = false), this.opts.onStarted?.());
     this.openKey = undefined;
     this.sheet.classList.remove('in-order');
     this.sheet.setAttribute('aria-label', 'Item');

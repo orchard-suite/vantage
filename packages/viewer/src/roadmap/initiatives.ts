@@ -14,14 +14,14 @@
  */
 import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, type Crossing, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream } from '@vantage/layout/core';
 import { h } from '../dom.ts';
-import { matches } from './schedule.ts';
+import { matches, type Find } from './schedule.ts';
 
 export interface InitiativesHost {
   readonly data: ScheduleData;
   /** Only this program, when the filter names one. */
   readonly program?: string;
-  /** Only initiatives whose key or title, or a part's, holds these words. */
-  readonly words?: string;
+  /** Only initiatives the reader's find matches, by their own key or title or a part's. */
+  readonly words?: Find;
   /** The line opened to its three lists. */
   readonly opened?: string;
   /** Opens or closes a line. */

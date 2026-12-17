@@ -17,6 +17,8 @@ export interface RoadmapSource {
   date(key: string, start: string, end: string): Promise<string | undefined>;
   /** One item as the roadmap knows it, for the sheet a schedule card opens. */
   one(key: string): Promise<RoadmapData>;
+  /** The keys of the items a query names (VAN-3042), for a find written as a query; throws with the hub's words when it cannot read the query. */
+  find(query: string): Promise<ReadonlySet<string>>;
   /** The schedule of its builders (VAN-3166); absent where the mount has no program to draw. */
   schedule?(): Promise<ScheduleData>;
   /** The steering writes a drag on the schedule makes; each answers why when the hub refuses. */
@@ -48,6 +50,23 @@ async function readOne(api: string, key: string): Promise<RoadmapData> {
   const res = await fetch(`${api}/roadmap?${new URLSearchParams({ query: `key: ${key}` }).toString()}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
   if (!res.ok) throw new Error(`${key} could not be read (${res.status}).`);
   return (await res.json()) as RoadmapData;
+}
+
+/** How many pages of a query a find reads, at the hub's most rows a page. */
+const FIND_PAGES = 5;
+
+/** The keys a query names, a page at a time, up to FIND_PAGES pages. */
+async function readFind(api: string, query: string): Promise<ReadonlySet<string>> {
+  const keys = new Set<string>();
+  let next: string | undefined = /(^|\s)limit:/.test(query) ? query : `${query} limit: 100`;
+  for (let i = 0; next && i < FIND_PAGES; i++) {
+    const res = await fetch(`${api}/items?${new URLSearchParams({ query: next, fields: 'key' }).toString()}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    const j = (await res.json().catch(() => ({}))) as { rows?: { key: string }[]; next?: string; message?: string; error?: string };
+    if (!res.ok) throw new Error(j.message ?? j.error ?? `The query could not be read (${res.status}).`);
+    for (const r of j.rows ?? []) keys.add(r.key);
+    next = j.next;
+  }
+  return keys;
 }
 
 /** The steering writes, through the same verbs every caller uses. */
@@ -98,6 +117,7 @@ export function mapSource(api: string, map: MapOf, csrf: string | undefined): Ro
     },
     place: async () => 'A map is read here; order the work on its own roadmap.',
     one: (key) => readOne(api, key),
+    find: (query) => readFind(api, query),
     date: dateOf(api, csrf),
     schedule: () => readSchedule(api, { space: map.space, mode: map.mode }),
     steer: steeringOf(api, csrf),
@@ -122,6 +142,7 @@ export function hubSource(api: string, prefix: string, query: Readonly<Record<st
     },
     date: dateOf(api, csrf),
     one: (key) => readOne(api, key),
+    find: (query) => readFind(api, query),
     async place(key, horizon, place, lineup) {
       const put = (method: string, path: string, body: unknown): Promise<string | undefined> => send(api, csrf, method, path, body);
       const labels = horizon === undefined ? {} : { labels: { horizon: horizon || null } };

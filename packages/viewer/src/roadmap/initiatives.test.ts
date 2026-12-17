@@ -21,7 +21,7 @@ describe('a part in the middle starts only from the top (VAN-5063)', () => {
     const { RoadmapSurface } = await import('./surface.ts');
     const handed: (readonly string[])[] = [];
     const steer: Steering = { moveGoal: async () => undefined, handOut: async (_k, _t, goals) => void handed.push(goals), nudge: async () => undefined };
-    const src: RoadmapSource = { read: async () => ROADMAP_FIXTURE, one: async () => ROADMAP_FIXTURE, schedule: async () => SCHEDULE_FIXTURE, place: async () => undefined, date: async () => undefined, steer };
+    const src: RoadmapSource = { read: async () => ROADMAP_FIXTURE, one: async () => ROADMAP_FIXTURE, schedule: async () => SCHEDULE_FIXTURE, place: async () => undefined, date: async () => undefined, find: async () => new Set(), steer };
     const s = new RoadmapSurface(src, { look: 'initiatives' });
     document.body.append(s.el);
     await s.load();

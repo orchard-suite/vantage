@@ -1054,6 +1054,17 @@ export interface IndexTarget {
   kind with its count, narrowed to a space on request; documents and
   records match by name and by their text, with the passage under the
   title. It replaced the home page's `/?q=`, which is sent there.
+  A phrase that reads as a query (it names a field, as `state: ready
+  space: platform`) takes the words every list bar takes (VAN-3042): the
+  palette lists the items it names under how many there are, in the
+  kind's name when they share one, and says why when the hub cannot read
+  it. Enter opens the chosen item; Cmd Enter starts it on Orchestrate's
+  order sheet (an initiative whole, a part from the top of its
+  initiative); Tab puts the whole query on the list on the page; and Go
+  to opens Orchestrate with the query as its filter. Orchestrate's find
+  takes the same words: plain words match a key or a title, and a query
+  narrows the looks to the items it names. Its address keeps the find as
+  `find=`, and `start=<key>` opens that item's order sheet once.
 - The Library (`/library`) is one list of every document the person may
   open and the records decided lately: shared documents that changed
   today, then the records accepted lately (newest decision first), then
