@@ -39,20 +39,23 @@ export interface Settled {
   readonly left: number;
 }
 
-/** Moves one item to another kind of its space, as the hub; false when it cannot go there yet. */
-async function moveTo(tx: Db, orgId: string, itemId: string, to: KindRow, why: string): Promise<boolean> {
+/** What one move came to: moved, already there (another worker of the release moved it first), or left for the next start. */
+type Moved = 'moved' | 'there' | 'left';
+
+/** Moves one item to another kind of its space, as the hub. */
+async function moveTo(tx: Db, orgId: string, itemId: string, to: KindRow, why: string): Promise<Moved> {
   await lockItems(tx, [itemId]);
   const s = await stateById(tx, itemId, true);
-  if (!s || s.kindId === to.id) return false;
+  if (!s || s.kindId === to.id) return 'there';
   const parent = s.links.find((l) => l.rel === 'part-of')?.target;
   if (parent) {
     const pk = await maybe<Pick<KindRow, 'definition'>>(tx, 'select k.definition from items i join item_kinds k on k.id = i.kind_id where i.id = $1', [parent]);
-    if (pk && !takesPart(pk, to)) return false;
+    if (pk && !takesPart(pk, to)) return 'left';
   }
   const at = stateIn(to, s.state, s.class);
   const members = await membersOf(tx, orgId, to.definition);
   await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'rekinded', kindId: to.id, from: s.kindId, state: at.id, class: at.class }, actor: HUB, key: undefined, answer: `${s.key} is now ${to.definition.name}: ${why}`, named: (x) => namedBy(to.definition, x, members) });
-  return true;
+  return 'moved';
 }
 
 /** Gives each space the rows sit in the lists the hub gives every space, so an item has a Tasks and a Work list to move to. */
@@ -73,10 +76,10 @@ async function moveUnknowns(ctx: AppContext): Promise<{ moved: number; left: num
       const kinds = await kindsIn(tx, r.org_id, [r.workspace_id]);
       const hand = r.by !== null && BY_HAND.has(r.by);
       const to = hand ? taskKindIn(kinds) : (workKindIn(kinds) ?? taskKindIn(kinds));
-      return to ? moveTo(tx, r.org_id, r.id, to, hand ? 'a question its owner answers by hand is on their to-do (VAN-3201)' : 'a question answered by research or a prototype is work (VAN-3201)') : false;
+      return to ? moveTo(tx, r.org_id, r.id, to, hand ? 'a question its owner answers by hand is on their to-do (VAN-3201)' : 'a question answered by research or a prototype is work (VAN-3201)') : 'left';
     });
-    if (ok) moved++;
-    else left++;
+    if (ok === 'moved') moved++;
+    else if (ok === 'left') left++;
   }
   return { moved, left };
 }
@@ -92,10 +95,10 @@ async function moveOwed(ctx: AppContext): Promise<{ moved: number; left: number 
   for (const r of rows) {
     const ok = await itemTransaction(ctx.db, async (tx) => {
       const to = taskKindIn(await kindsIn(tx, r.org_id, [r.workspace_id]));
-      return to ? moveTo(tx, r.org_id, r.id, to, 'what you owe is a task, not a watch your agents keep (VAN-3201)') : false;
+      return to ? moveTo(tx, r.org_id, r.id, to, 'what you owe is a task, not a watch your agents keep (VAN-3201)') : 'left';
     });
-    if (ok) moved++;
-    else left++;
+    if (ok === 'moved') moved++;
+    else if (ok === 'left') left++;
   }
   return { moved, left };
 }
