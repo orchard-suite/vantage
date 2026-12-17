@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.40.0](https://github.com/orchard-suite/vantage/compare/v7.39.3...v7.40.0) (2026-12-17)
+
+### Features
+
+* **vantage:** show gateway use beside reports ([000c980](https://github.com/orchard-suite/vantage/commit/000c9805db99856cdf19017440f24633d1bc27c5))
+
+### Bug Fixes
+
+* **vantage:** report session spend without bun ([d779570](https://github.com/orchard-suite/vantage/commit/d7795708d11a21846799570bc451e4c965cf50f1))
+
 ## [7.39.3](https://github.com/orchard-suite/vantage/compare/v7.39.2...v7.39.3) (2026-12-17)
 
 ### Bug Fixes
