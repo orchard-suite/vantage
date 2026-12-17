@@ -5,9 +5,11 @@
  * make (its states, which a drop moves an item to; its owner and holder;
  * each choice label, which a drop sets), and the orders the item query
  * reads. With no kind picked, the source spans the space's kinds and
- * groups by state class, since states are each kind's own.
+ * groups by state class, since states are each kind's own. Every row says
+ * who filed it and on what day, so the list groups by the day filed
+ * (work-day.ts) and narrows by its filer (VAN-5073).
  */
-import { roleWords, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { jobOf, roleWords, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { lookOf } from '../tracking/look.ts';
 import { shownStates } from '../tracking/steps.ts';
 import type { StepLevel } from '@vantage/model';
@@ -15,9 +17,10 @@ import type { Row } from '../tracking/read.ts';
 import { nameOf } from './people.ts';
 import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
-import type { Cell, Group, Grouping, ListRow, Mark, Prop, RowSub } from './list/model.ts';
+import { hueOf, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
+import { kindWords } from './work-day.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
@@ -60,10 +63,11 @@ const labelsOf = (k: KindDef | undefined) => k?.labels ?? [];
 export function itemProps(k: KindDef | undefined): Prop[] {
   const labels = labelsOf(k).filter((l) => l.name !== 'due').map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), track: 'minmax(72px,auto)' }));
   return [
+    ...(k ? [] : [{ id: 'kind', text: 'Type', track: 'minmax(72px,auto)' }]),
+    { id: 'asker', text: 'Filed by', track: 'minmax(110px,auto)' },
     { id: 'state', text: 'State', track: 'minmax(110px,auto)' },
     { id: 'owner', text: roleWords(k).owner, track: 'minmax(110px,auto)' },
     { id: 'holder', text: 'Working on it', track: 'minmax(120px,auto)' },
-    ...(k ? [] : [{ id: 'kind', text: 'Type', track: 'minmax(72px,auto)' }]),
     ...labels,
     { id: 'due', text: 'Due', track: 'minmax(90px,auto)' },
     { id: 'forecast', text: 'Forecast', track: 'minmax(96px,auto)' },
@@ -71,6 +75,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
     { id: 'waits', text: 'Blocked', track: 'minmax(110px,auto)' },
     { id: 'failed', text: 'Failed', track: 'minmax(72px,auto)' },
+    { id: 'created', text: 'Filed', track: 'minmax(80px,auto)' },
     { id: 'updated', text: 'Updated', track: 'minmax(80px,auto)' },
     { id: 'age', text: 'Since it moved', track: 'minmax(56px,auto)' },
   ];
@@ -92,11 +97,12 @@ const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const nobodyGroup: Group = { id: '', text: 'Nobody' };
+  const askers = seen((r) => r.asker ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const states: Grouping | undefined = k && {
     id: 'state',
     text: 'State',
@@ -116,7 +122,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, parents, ...(k ? [] : [{ id: 'kind', text: 'Type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, parents, ...(k ? [] : [{ id: 'kind', text: 'Type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */
@@ -131,11 +137,15 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const cols = r.columns ?? {};
   const parent = parentOf(r);
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
-  const holder: Cell = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : face(r.holders[0]);
+  // No one holding it leaves the cell empty: an empty ring on most rows says nothing. A finished item is no one's to work on.
+  const closed = r.class === 'done' || r.class === 'parked';
+  const holder: Cell | undefined = closed ? undefined : r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? face(r.holders[0]) : undefined;
+  // At S the state carries what stops it: a failed delivery, or the items it waits on (the item page's blocked line, in a word).
+  const state: Cell = r.failed ? { kind: 'pill', tone: 'bad', text: `${stateText}, failed`, title: `${r.failed.what}, at ${r.failed.stage}` } : waits.length ? text(`${stateText}, blocked`, { tone: 'late', title: `Waits on ${waits.join(', ')}` }) : text(stateText);
   const cells: Record<string, Cell> = {
-    state: text(stateText),
+    state,
     owner: face(r.owner),
-    holder,
+    ...(holder ? { holder } : {}),
     updated: text(shortDay(r.updated), { title: `Changed ${r.updated}` }),
     ...(r.due ? { due: duePillOf(r) ?? text(shortDay(r.due.date)) } : {}),
     ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}` }) } : {}),
@@ -144,23 +154,25 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
     // Failed delivery marks the card until newer evidence for its stage succeeds (VAN-3064).
     ...(r.failed ? { failed: { kind: 'pill', tone: 'bad', text: 'Failed', title: `${r.failed.what}, at ${r.failed.stage}` } } : {}),
-    kind: text(r.kindName),
+    kind: text(kindWords(r.kindName, own ? jobOf(own) : undefined).one, { hue: hueOf(r.kind) }),
+    asker: r.asker ? face(r.asker) : text('The hub', { title: 'The hub made it' }),
+    created: text(shortDay(r.created), { title: `Filed ${r.created}` }),
   };
   const age = ageCell(cols['moved'], r.class, today);
   if (age) cells['age'] = age;
   const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
-  const brief: Record<string, Cell> = { holder: r.agent ? { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } : faceOf(r.holders[0]), owner: faceOf(r.owner) };
-  for (const l of labelsOf(k)) {
+  const brief: Record<string, Cell> = { ...(closed ? {} : r.agent ? { holder: { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } } : r.holders[0] ? { holder: faceOf(r.holders[0]) } : {}), owner: faceOf(r.owner) };
+  for (const l of labelsOf(own)) {
     const v = r.labels[l.name];
     if (v === undefined || v === null || l.name === 'due') continue;
     cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
   }
-  const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind };
+  const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind, asker: r.asker ?? '', created: r.created };
   for (const l of labelsOf(k)) if (l.name !== 'due') groups[`l-${l.name}`] = labelText(r.labels[l.name]);
   groups['parent'] = parent ?? '';
-  // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017).
+  // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;
-  const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.run ? { kind: 'run', text: r.run } : r.resume ? { kind: 'text', text: r.resume } : undefined;
+  const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.resume ? { kind: 'text', text: r.resume } : undefined;
   return {
     key: r.key,
     title: r.title,
@@ -178,7 +190,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   };
 }
 
-/** What a list of items can show and what it opens on: Focus, what needs the reader and what moves, for a kind and for all of a space's work alike (VAN-3145); the timeline, the board, and the tree are a tab away. */
+/** What a list of items can show and what it opens on: the list by the day filed, for a kind and for all of a space's work alike (VAN-5073); the board and the plan are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {
   const def = k?.definition;
   const horizon = def?.labels.some((l) => l.name === 'horizon' && l.type === 'choice');
@@ -191,13 +203,12 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
     props: props.map((p) => ({ id: p.id, text: p.text })),
     columns: def ? 'state' : 'class',
     fallback: {
-      view: views.includes('focus') ? 'focus' : (views[0] ?? 'list'),
-      base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable' },
+      view: views[0] ?? 'list',
+      // The list opens on what came in: by the day filed, newest first, each row with its kind, filer, state, and holder (VAN-5073).
+      base: { group: 'created', order: 'created', props: base(['kind', 'asker', 'state', 'holder']), density: 'compact' },
       views: {
         // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
-        board: { group: def ? 'state' : 'class', ...(horizon ? { lanes: 'l-horizon' } : {}) },
-        table: { order: def ? 'rank' : 'updated', props: base(['state', 'owner', 'holder', 'l-size', 'l-priority', 'l-horizon', 'kind', 'due', 'forecast', 'waits', 'updated', 'age']) },
-        tree: { props: base(['kind', 'state', 'parts', 'holder', 'forecast']) },
+        board: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable', ...(horizon ? { lanes: 'l-horizon' } : {}) },
       },
     },
   };

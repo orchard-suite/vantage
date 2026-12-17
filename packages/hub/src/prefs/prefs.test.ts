@@ -76,7 +76,7 @@ describe('preferences', () => {
     const put = (body: unknown) => t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify(body) });
     expect((await put({ 'display.view': { 'beacon/BCN': 'board' }, 'display.board': { 'beacon/BCN': { group: 'owner', props: ['size'], density: 'compact' } } })).status).toBe(200);
     expect((await put({ 'display.board': { 'not a place': { group: 'owner' } } })).status).toBe(400);
-    expect((await put({ 'display.table': { 'beacon/*': { density: 'roomy' } } })).status).toBe(400);
+    expect((await put({ 'display.table': { 'beacon/*': { density: 'huge' } } })).status).toBe(400);
     const prefs = await readPrefs(t.ctx.db, me.principal.userId);
     expect(mineAt(prefs, 'beacon/BCN')).toEqual({ view: 'board', views: { board: { group: 'owner', props: ['size'], density: 'compact' } } });
     expect(mineAt(prefs, 'beacon/*')).toEqual({});

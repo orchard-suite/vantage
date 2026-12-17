@@ -1,33 +1,40 @@
 /**
- * Tracked work in the browser: the Work tab of a space, one kind or all of
- * them, as the list engine draws it (VAN-5017) under one head: the view
- * tabs, one filter bar, and the Display popover. Each view is a display of
- * the same rows; a row opens in the peek, and the peek opens the item's
- * page. This lays the tab out as data; the app draws it.
+ * Tracked work in the browser: the Work tab of a space, as the list engine
+ * draws it (VAN-5017, VAN-5073) under one head: three looks (List, Board,
+ * Plan), the views across the top, one query bar with its facets, and the
+ * Display popover. A kind is a clause of the query, so one list holds all
+ * of a space's work. Each look is a display of the same rows; a row opens
+ * in the peek, and the peek opens the item's page. This lays the tab out
+ * as data; the app draws it.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { itemUrl } from './work-views.ts';
-import { type DueFilter } from '../tracking/due.ts';
-import { FACT_TEXT, type Fact } from '../tracking/facts.ts';
-import { bulkBar, filterBar, type BulkBar, type FilterBar, type FilterMenu, type WorkFilters } from './work-bulk.ts';
+import { jobOf } from '../tracking/kinds.ts';
+import type { ItemState } from '../tracking/state.ts';
+import { bulkBar, filterBar, SHARED_ACTS, type BulkBar, type FilterBar, type WorkFilters } from './work-bulk.ts';
+import { facetsOf, type Facet, type FacetCounts } from './work-facets.ts';
+import { kindWords } from './work-day.ts';
+import { nameOf } from './people.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { LinePressure } from '../tracking/align.ts';
-import { displayWords, isMounted, type Display, type Source, type ViewId } from './list/display.ts';
+import { isMounted, type Display, type Source, type ViewId } from './list/display.ts';
 import type { ListSource, RoadmapMount } from './list/model.ts';
-import { headKind, viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
-import { whoMenus, type Who } from './work-who.ts';
+import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
+import type { Who } from './work-who.ts';
 import { workViews, type WorkViews } from './work-saved.ts';
 import { boardBar, type BoardBar, type BoardViews } from './work-board-views.ts';
 
 export { itemUrl };
 
 export interface WorkTabModel {
+  /** The kinds the list reads: every kind of the space but the agents' watchlist. */
   readonly kinds: readonly KindRow[];
+  /** The kind the query names, when it names one. */
   readonly current?: KindRow;
-  /** With no kind picked: all the space's work across its kinds, as the query that names it (VAN-3068). */
+  /** With no kind named: all the space's work across its kinds, as the query that names it (VAN-3068). */
   readonly all?: {
     readonly query: string;
     /** The department scope it opens on, for a space whose owner scope has scopes under it (VAN-3086). */
@@ -54,35 +61,30 @@ export interface WorkTabModel {
   readonly lineupMount?: RoadmapMount;
   /** Every item of the kind, or of the space, before any narrowing. */
   readonly all_items: number;
-  /** How many match the narrowing in force. */
+  /** How many match the query in force. */
   readonly matched: number;
-  readonly state?: string | undefined;
-  readonly due?: DueFilter | undefined;
-  readonly dueCounts?: { readonly overdue: number; readonly soon: number };
-  readonly fact?: Fact | undefined;
-  readonly factCounts: Readonly<Partial<Record<Fact, number>>>;
+  /** What matches, by state for one kind or by state class, when the query narrows the list. */
+  readonly tally?: Readonly<Record<string, number>>;
+  /** The kind's items by state, or the space's by state class. */
+  readonly counts: Readonly<Record<string, number>>;
+  readonly facetCounts?: FacetCounts;
   /** For a request kind its reader writes: its declined items by the line each quotes (VAN-3149). */
   readonly declines?: readonly LinePressure[];
-  readonly counts: Readonly<Record<string, number>>;
-  /** The people and agents the Owner and Holder menus offer. */
+  /** The people and agents the Holder facet offers. */
   readonly who?: Who;
+  /** The reader, by the address their items name them by. */
+  readonly me: string;
   readonly author: boolean;
-  /** The agent that starts on an item of the kind handed to agents; absent where no delegation covers it (VAN-5043). */
-  readonly starts?: { readonly agent: string; readonly name: string };
+  /** For each kind the rows hold, by its address, the agent that starts on an item handed to agents; a kind no delegation covers is absent (VAN-5043). */
+  readonly starts?: Readonly<Record<string, { readonly agent: string; readonly name: string }>>;
   readonly filters: WorkFilters;
+  /** The query is Incoming because the address named none. */
+  readonly defaulted?: true;
   /** The saved views the tab lists: the reader's own and those shared in the space. */
   readonly saved: readonly SavedQuery[];
-  /** How many each view the hub keeps holds, by its id. */
+  /** How many each view the hub keeps holds, by its id, and how many were filed today. */
   readonly viewCounts?: Readonly<Record<string, number>>;
   readonly error?: string | undefined;
-}
-
-/** A fact the hub works out, as a chip that narrows the list to it, or lets go when it already does. */
-export interface WorkFact {
-  readonly text: string;
-  readonly tone: '' | 'bad' | 'warn' | 'ok';
-  readonly href: string;
-  readonly on: boolean;
 }
 
 /** The Display popover's data: where the display is kept, how it settled, and everyone's default. */
@@ -91,6 +93,14 @@ export interface WorkPop {
   readonly display: Display & { readonly source: Source };
   readonly sharedWords: string;
   readonly sharedApi?: string;
+  /** Where a kind's lifecycle is changed, for the one kind the list shows. */
+  readonly lifecycle?: string;
+}
+
+/** What the list holds when the query narrows it, in one sentence and one bar of its states. */
+export interface WorkTally {
+  readonly text: string;
+  readonly parts: readonly { readonly text: string; readonly n: number; readonly cls: ItemState['class'] }[];
 }
 
 /** The Work tab as the app draws it. */
@@ -98,12 +108,12 @@ export interface WorkView {
   readonly head: WorkHeadModel;
   /** The space has no work list yet: where to make one. */
   readonly none?: { readonly href: string };
-  readonly facts: readonly WorkFact[];
-  /** The facts in words, for a phone. */
-  readonly factWords: string;
   readonly filter: FilterBar;
-  /** The views down the left, and Save view. */
+  /** The facets beside the bar: Kind, Filed by, State, Holder, Filed. */
+  readonly facets: readonly Facet[];
+  /** The views across the top, and Save view. */
   readonly views: WorkViews;
+  readonly tally?: WorkTally;
   readonly pop?: WorkPop;
   /** A request kind's front door, by its space (VAN-3029). */
   readonly door?: { readonly slug: string; /** The lines its declines quote, the most hit first, each with the declined requests that quote it. */ readonly declines?: readonly { readonly ref: string; readonly quote: string; readonly n: number; readonly keys: readonly { readonly key: string; readonly href: string }[] }[] };
@@ -115,70 +125,61 @@ export interface WorkView {
   readonly remember?: ViewId;
 }
 
-const FACT_TONE: Record<Fact, WorkFact['tone']> = { blocked: 'bad', waiting: 'warn', freed: 'ok', stale: 'bad', released: 'warn', orphan: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
+const CLASS_TEXT: Readonly<Record<ItemState['class'], string>> = { 'not-started': 'not started', 'in-progress': 'in progress', done: 'done', parked: 'set aside' };
+const CLASS_ORDER: readonly ItemState['class'][] = ['not-started', 'in-progress', 'done', 'parked'];
 
-/** The facts the hub works out, each a chip that narrows the list to it, and the same in words for a phone. */
-function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { chips: WorkFact[]; words: string } {
-  const k = m.current?.address;
-  const keep = { query: m.filters.query, state: m.state };
-  const chips: WorkFact[] = [];
-  const words: string[] = [];
-  for (const [f, n] of Object.entries(m.factCounts) as [Fact, number][]) {
-    if (!n && f !== 'blocked') continue;
-    const on = m.fact === f;
-    chips.push({ text: `${n} ${FACT_TEXT[f].toLowerCase()}`, tone: FACT_TONE[f], href: viewHref(ws, k, view, { ...keep, due: m.due, fact: on ? undefined : f }), on });
-    if (n) words.push(`${n} ${FACT_TEXT[f].toLowerCase()}`);
-  }
-  const dc = m.dueCounts;
-  if (dc) {
-    for (const [d, n, tone, text] of [['overdue', dc.overdue, 'bad', 'overdue'], ['soon', dc.soon, 'warn', 'due soon']] as const) {
-      if (!n) continue;
-      const on = m.due === d;
-      chips.push({ text: `${n} ${text}`, tone, href: viewHref(ws, k, view, { ...keep, fact: m.fact, due: on ? undefined : d }), on });
-      words.push(`${n} ${text}`);
-    }
-  }
-  return { chips, words: words.join(', ') };
+/** The sentence a narrowed list opens with: how many match, then how many stand in each state, in the lifecycle's order. */
+function tallyOf(m: WorkTabModel): WorkTally | undefined {
+  if (!m.tally) return undefined;
+  const states = m.current?.definition.states;
+  const parts = (states ? states.map((s) => ({ text: s.text.toLowerCase(), n: m.tally![s.id] ?? 0, cls: s.class })) : CLASS_ORDER.map((c) => ({ text: CLASS_TEXT[c], n: m.tally![c] ?? 0, cls: c }))).filter((x) => x.n);
+  // The bar counts the list; the sentence says only how it splits.
+  if (!parts.length) return undefined;
+  return { text: parts.length === 1 ? `All ${parts[0]!.text}` : parts.map((x) => `${x.n.toLocaleString('en-US')} ${x.text}`).join(', '), parts };
 }
 
-/** The menus beside the query: the kind's states and its due dates, each a link that keeps the rest. */
-function menus(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { states?: FilterMenu; due?: FilterMenu; owner?: FilterMenu; holder?: FilterMenu; clear?: string } {
-  const k = m.current;
-  const keep = { query: m.filters.query, fact: m.fact };
-  const states: FilterMenu | undefined = k && [{ label: 'Any state', href: viewHref(ws, k.address, view, { ...keep, due: m.due }), checked: !m.state }, ...k.definition.states.map((s) => ({ label: `${s.text} ${m.counts[s.id] ?? 0}`, href: viewHref(ws, k.address, view, { ...keep, due: m.due, state: s.id }), checked: m.state === s.id }))];
-  const due: FilterMenu | undefined = m.dueCounts && [{ label: 'Any due date', href: viewHref(ws, k?.address, view, { ...keep, state: m.state }), checked: !m.due }, { label: `Overdue ${m.dueCounts.overdue}`, href: viewHref(ws, k?.address, view, { ...keep, state: m.state, due: 'overdue' }), checked: m.due === 'overdue' }, { label: `Due soon ${m.dueCounts.soon}`, href: viewHref(ws, k?.address, view, { ...keep, state: m.state, due: 'soon' }), checked: m.due === 'soon' }];
-  const narrowed = m.filters.query || m.state || m.due || m.fact;
-  // People and agents side by side: who owns it, who holds it, which agent works it (VAN-5017).
-  const who = m.who && whoMenus(m.who, m.filters.query, (query) => viewHref(ws, k?.address, view, { query, state: m.state, due: m.due, fact: m.fact }));
-  return { ...(states ? { states } : {}), ...(who ? who : {}), ...(due ? { due } : {}), ...(narrowed ? { clear: viewHref(ws, k?.address, view) } : {}) };
+/** The words a field reads as on its chip, and the value as a person reads it: a kind by its word, a person by their name. */
+function tokenWords(m: WorkTabModel, field: string | undefined, value: string): { label?: string; shown?: string } {
+  if (field === 'kind') {
+    const k = m.kinds.find((x) => x.address === value) ?? m.current;
+    return { label: 'Kind', ...(k ? { shown: kindWords(k.name, jobOf(k.definition)).many } : {}) };
+  }
+  if (field === 'asker' || field === 'holder' || field === 'owner') return { label: field === 'asker' ? 'Filed by' : field === 'holder' ? 'Working on it' : 'Owner', shown: value === 'me' || value === m.me ? 'You' : value === 'none' ? 'Nobody' : nameOf(value) };
+  if (field === 'created') return { label: 'Created', shown: value.replace(/^-(\d+)d$/, 'last $1 days') };
+  if (field === 'class') return { label: 'State', shown: CLASS_TEXT[value as ItemState['class']] ?? value };
+  if (field === 'state') return { label: 'State', shown: m.current?.definition.states.find((s) => s.id === value)?.text ?? value };
+  return {};
 }
 
-/** The Work tab, laid out: its head, filters, display, and the rows in the view the display names. */
+/** The Work tab, laid out: its head, the views, the bar and its facets, and the rows in the look the display names. */
 export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const cur = m.current;
   const d = m.display;
   const src = m.source;
   const view = d?.view;
-  const kind = cur ? headKind(cur) : undefined;
-  const narrowed = [m.filters.query, m.state, m.due, m.fact].filter(Boolean).length;
-  // A shared view and Mine narrow the board too, and the count says which (VAN-3101).
-  const sliced = m.boardViews && d?.view === 'board' ? [m.boardViews.active ? `in ${m.boardViews.active.name}` : '', m.boardViews.mine ? 'yours' : ''].filter(Boolean).join(', ') : '';
-  const count = narrowed ? `${m.matched} of ${m.all_items} match the filter` : sliced ? `${m.matched} of ${m.all_items} ${sliced}` : `${m.all_items} item${m.all_items === 1 ? '' : 's'}`;
-  const words = m.all?.lineup ? (m.all.steer ? `${count}, in the order agents take them` : count) : src && d ? `${count}, ${displayWords(src.options, d)}` : count;
-  const tabs = workTabList(ws, kind, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.filters.query } });
-  const head = workHeadModel({ ...(kind ? { kind } : {}), spaceName: ws.name, words, tabs });
-  const f = facts(ws, m, view);
-  const filter = filterBar(ws, cur, m.filters, { view, state: m.state, due: m.due, fact: m.fact, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, menus(ws, m, view), m.error);
-  const views = workViews(ws, cur?.address, view, m.filters.query, m.viewCounts ?? {}, m.saved);
-  const base = { head, facts: f.chips, factWords: f.words, filter, views };
+  const word = cur ? kindWords(cur.name, jobOf(cur.definition)).many : undefined;
+  const today = m.viewCounts?.['today'];
+  const words = [ws.name, `${m.all_items.toLocaleString('en-US')} ${word ? (cur && kindWords(cur.name, jobOf(cur.definition)).common ? word.toLowerCase() : word) : m.all_items === 1 ? 'item' : 'items'}`].join(' · ');
+  const at = (query: string | undefined): string => viewHref(ws, undefined, view, { query });
+  const tabs = workTabList(ws, undefined, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.defaulted ? undefined : m.filters.query } });
+  const head = { ...workHeadModel({ spaceName: ws.name, words, tabs }), ...(today ? { today: { text: `${today} filed today`, href: viewHref(ws, undefined, 'list', { query: 'created: today' }) } } : {}) };
+  const bar = filterBar(ws, m.filters, { view, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, m.error);
+  const filter: FilterBar = { ...bar, tokens: bar.tokens.map((t) => ({ ...t, ...tokenWords(m, t.field, t.value) })) };
+  const facets = m.facetCounts ? facetsOf({ kinds: m.kinds, current: cur, query: m.filters.query, counts: m.facetCounts, who: m.who, me: m.me, href: at }) : [];
+  const views = workViews(ws, undefined, view, m.filters.query, m.viewCounts ?? {}, m.saved);
+  const tally = tallyOf(m);
+  const base = { head, filter, facets, views, ...(tally ? { tally } : {}) };
   if (!cur && !m.all) return { ...base, none: { href: `/w/${encodeURIComponent(ws.slug)}/flow/new` } };
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;
-  const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, cur?.address, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
-  const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'table' || isMounted(d.view)) ? bulkBar(cur, m.starts) : undefined;
+  const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, undefined, 'board', { query: m.filters.query, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
+  // Across kinds only Assign is shared; picked rows all of one kind get that kind's acts.
+  const byKind = (): BulkBar => ({ ...SHARED_ACTS, byKind: Object.fromEntries(m.kinds.filter((k) => src.rows.some((r) => r.groups['kind'] === k.address)).map((k) => [k.address, bulkBar(k, m.starts?.[k.address])])) });
+  const bulk = src.pick && (d.view === 'list' || d.view === 'board' || isMounted(d.view)) ? (cur ? bulkBar(cur, m.starts?.[cur.address]) : byKind()) : undefined;
+  const lifecycle = cur && m.author ? `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(cur.address.slice(cur.address.indexOf('/') + 1))}` : undefined;
   return {
     ...base,
-    pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}) },
+    pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}), ...(lifecycle ? { lifecycle } : {}) },
     // A space's request kind has a front door its members and filers file through, named for the space (VAN-3029, VAN-3103, VAN-2027).
     ...(cur && isRequest(cur.definition) ? { door: { slug: ws.slug, ...(m.declines?.length ? { declines: m.declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } : {}) } } : {}),
     list: { source: src, display: d },

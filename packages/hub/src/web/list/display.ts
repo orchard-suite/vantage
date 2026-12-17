@@ -69,7 +69,6 @@ export function displayWords(o: DisplayOptions, d: Display): string {
   const g = o.groups.find((x) => x.id === d.group);
   const by = g && g.id !== 'none' ? g.text.toLowerCase() : undefined;
   const lanes = d.lanes !== 'none' ? o.groups.find((x) => x.id === d.lanes)?.text.toLowerCase() : undefined;
-  if (d.view === 'focus') return 'what needs you first';
   if (d.view === 'board') return `board by ${by ?? 'state'}${lanes ? `, lanes by ${lanes}` : ''}`;
   if (d.view === 'list') return by ? `grouped by ${by}` : 'one list';
   if (d.view === 'table') return `sorted by ${(o.orders.find((x) => x.id === d.order)?.text ?? d.order).toLowerCase()}`;

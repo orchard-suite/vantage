@@ -14,6 +14,7 @@ import { requireDecision } from '../decisions/read.ts';
 import { blended, findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
+import { instantOf } from '../day.ts';
 import { factWhere, type Fact } from './facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
@@ -115,7 +116,7 @@ export interface FindQuery {
   readonly limit?: number;
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */
-  readonly countBy?: 'state' | 'class' | 'kind' | 'holder';
+  readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker';
 }
 
 /** A word of the hub's own vocabulary as a SQL literal; anything else is refused, so no caller's text reaches the statement. */
@@ -209,9 +210,11 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   }
   if (q.showcase) where.push(showcaseWhere(q.showcase));
   if (q.proof !== undefined) where.push(`${q.proof ? '' : 'not '}(exists (select 1 from items c where c.parent_id = i.id) or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'proof'))`);
+  // A day starts at midnight on the estate's clock, never at midnight UTC: an item filed this evening was filed today.
+  const start = (day: string): string => instantOf(Date.parse(`${day}T00:00:00Z`)).toISOString();
   for (const d of q.dates ?? []) {
-    if (d.from) add((n) => `${DATE_COLUMN[d.field]} >= $${n}::date`, d.from);
-    if (d.to) add((n) => `${DATE_COLUMN[d.field]} < $${n}::date`, d.to);
+    if (d.from) add((n) => `${DATE_COLUMN[d.field]} >= $${n}::timestamptz`, start(d.from));
+    if (d.to) add((n) => `${DATE_COLUMN[d.field]} < $${n}::timestamptz`, start(d.to));
   }
   if (q.after) {
     const m = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/.exec(q.after);

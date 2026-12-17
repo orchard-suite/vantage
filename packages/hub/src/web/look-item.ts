@@ -422,4 +422,10 @@ export const GOAL_CSS = `
 .gp-count{margin-right:auto;color:var(--muted);font-size:var(--fs-xs)}
 .gp-count.over{color:var(--bad-ink)}
 @media (max-width:640px){.gl-tiles{grid-template-columns:1fr}.gl-row{margin-left:calc(var(--depth) * 10px)}}
+/* A peek leads with who filed it, holds it, and owns it: the rail's facts rise above the body, and the rest of the rail follows it. */
+.peek-b .ic-track{display:none}
+.peek-b .ic-body>.ic-rail{display:contents}
+.peek-b .ic-rail>.ic-facts{order:-1;grid-column:1 / -1;grid-template-columns:120px minmax(0,1fr);margin-top:-12px}
+.peek-b .ic-rail>.ic-facts>.ic-fact:nth-child(2)>*{border-top:1px solid var(--line)}
+.peek-b .ic-rail>.ic-facts>.ic-fact:nth-child(odd)>dd{padding-right:0}
 `;

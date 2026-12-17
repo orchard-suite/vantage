@@ -52,7 +52,7 @@ export function withClause(query: string | undefined, drop: readonly string[], p
 }
 
 /** The value a clause of the query names, when it names one. */
-const valueOf = (query: string | undefined, field: string): string | undefined => {
+export const valueOf = (query: string | undefined, field: string): string | undefined => {
   const m = new RegExp(`(?:^|\\s)${field}:\\s*("[^"]*"|\\S+)`).exec(query ?? '');
   return m?.[1]?.replace(/^"|"$/g, '');
 };

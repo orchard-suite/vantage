@@ -28,6 +28,8 @@ export interface QueryAnswer {
   readonly pages: number;
   /** The query that reads the next page, while one is left. */
   readonly next?: string;
+  /** With a count by a field asked: how many match each value, the largest first. */
+  readonly counts?: Readonly<Record<string, number>>;
 }
 
 const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates' };
@@ -87,7 +89,7 @@ export async function runQuery(ctx: AppContext, p: Principal, text: string, opts
   const want = parsed.columns;
   const extra = await columnsOf(ctx, p, reach, r.rows.map((x) => x.key), want.filter((c) => c !== 'owner'));
   const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
-  return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}) };
+  return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}), ...(r.counts ? { counts: r.counts } : {}) };
 }
 
 /** The columns asked for, by key, for rows a surface read itself: the same answer a query's own columns give. */
