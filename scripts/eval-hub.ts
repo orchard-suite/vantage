@@ -39,17 +39,13 @@ import { caseHub, type Caller, type CaseHub } from '../packages/hub/src/evals/ca
 import { setTimeZone } from '../packages/hub/src/day.ts';
 
 export type { Caller, CaseHub };
+export { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, LOST_PATH, REPLY_FILE } from './eval-names.ts';
+import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, LOST_PATH, REPLY_FILE } from './eval-names.ts';
 
-/** The variable that names the eval hub's port, to the hub and to each case's scaffold. */
-export const EVAL_HUB_PORT_ENV = 'VANTAGE_EVAL_HUB_PORT';
-/** The file in the cases' folder that names the eval hub's port to each case's scaffold. */
-export const EVAL_HUB_PORT_FILE = '.port';
 /** The folder of the cases. */
 export const EVAL_DIR = join(import.meta.dir, '..', 'evals');
 /** The file in a run's workspace that holds the calls its hub took, for a grader to read. */
 export const CALLS_FILE = '.hub/calls.md';
-/** The file in a run's workspace that holds every reply the run sent, in order: the plugin's own stop hook keeps it there when the judge names it. It starts empty, so a run that never ended a turn is graded on no reply. */
-export const REPLY_FILE = '.hub/reply.md';
 /** The folder in a run's workspace that holds each file the run attached to an item, by its name, as text a grader reads. */
 export const FILES_DIR = '.hub/files';
 /** Where every seeded hub says it lives, so a link in an answer reads the same in every run. */
@@ -273,8 +269,6 @@ export function serveRun(t: Pick<TestApp, 'app'>, opts: RunOptions): ReturnType<
   });
 }
 
-/** The path that lists the runs whose hub stopped before its run was over, as a JSON list of `{ name, why }`. */
-export const LOST_PATH = '/lost';
 
 /** The header of a seed's answer that names the process that holds the run's hub. */
 export const PID_HEADER = 'x-hub-pid';

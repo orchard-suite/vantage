@@ -35,7 +35,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, LOST_PATH, REPLY_FILE } from './eval-hub.ts';
+import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, LOST_PATH, REPLY_FILE } from './eval-names.ts';
 import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
