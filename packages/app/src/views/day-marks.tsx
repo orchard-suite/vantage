@@ -2,9 +2,10 @@
  * Your day's lanes, each a track on the elastic axis (`day-axis.ts`).
  * Calendar: a strip of what the calendar says the person is (out of
  * office, busy, tentative) for each entry that is no meeting, and under it
- * each meeting and call, from its start to its end. A box that has room
- * for its title says it; a shorter one shows the faces of who it is with,
- * and the shortest one face, each with a count of the rest. Mail: a dot for each
+ * each meeting and call, from its start to its end, led by the faces of
+ * who it is with (never the person, whose calendar it is) and a count of
+ * the rest. A box with room says its title beside them; a shorter one
+ * shows only the faces, and the shortest one face. Mail: a dot for each
  * mail that came, above the line, and each sent, below it, a dashed arc
  * from a reply to what it answers. A colleague's mail, in or sent, is their
  * face, ringed in its lane's color with an arrow for its way; a dot's ring,
@@ -46,12 +47,9 @@ const MEET_ROW = 48;
 /** The room between two meetings back to back, and the least a meeting is drawn at. */
 const MEET_GAP = 3;
 const MEET_MIN = 18;
-/** At this width a meeting always says its title; below the next its box holds no second line. */
+/** At this width a meeting says its title beside its faces; below the next its box holds no second line. */
 const TITLE_AT = 140;
 const LINES_AT = 64;
-/** About how wide one letter of a title is, and the room a meeting's icon and padding take. */
-const LETTER = 6.8;
-const MEET_PAD = 44;
 /** The padding beside a meeting's faces, in a box with two lines and in one without. */
 const FACES_PAD = 14;
 const FACE_PAD = 6;
@@ -60,6 +58,8 @@ const FACE = 22;
 const FACE_STEP = 16;
 const FACES = 3;
 const MORE_W = 24;
+/** The most room faces take beside a title. */
+const FACES_ROOM = FACE + FACE_STEP * (FACES - 1) + MORE_W;
 /** The mail lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
 export const MAIL_H = 72;
 const MID = 46;
@@ -112,28 +112,22 @@ export function calendarLane({ cal, l }: { readonly cal: readonly Activity[]; re
         const later = l.nowAt !== undefined && l.min(a.at) > l.nowAt;
         const where = a.kind === 'call' ? minutesWord(l.min(a.end ?? a.at) - l.min(a.at)) : `${a.joins ? APP[a.joins] : 'In person'}${a.show === 'tentative' ? ' · Tentative' : ''}`;
         const w = right - left;
-        const titled = w >= TITLE_AT || !a.who.length || (w >= LINES_AT && talkName(a).length * LETTER + MEET_PAD <= w);
+        const wide = w >= TITLE_AT;
         const lines = w >= LINES_AT;
-        const icon = <Icon name={a.kind === 'call' ? 'phone' : 'video'} size={13} />;
+        const faces = a.who.length > 0;
         return (
-          <button key={a.id} type="button" className={`rb-ev dk-${a.kind}${later ? ' later' : ''}${a.show === 'tentative' ? ' tent' : ''}${w >= TITLE_AT ? '' : lines ? ' mid' : ' tiny'}`} style={{ left: px(left), width: px(w), top: top + rows.rows[i]! * MEET_ROW }} {...l.mark(a.id, [a], `${calWord(a)}: ${talkName(a)}, ${l.clock(a.at)} to ${l.clock(a.end ?? a.at)}, ${where}`)}>
+          <button key={a.id} type="button" className={`rb-ev dk-${a.kind}${later ? ' later' : ''}${a.show === 'tentative' ? ' tent' : ''}${wide ? '' : lines ? ' mid' : ' tiny'}`} style={{ left: px(left), width: px(w), top: top + rows.rows[i]! * MEET_ROW }} {...l.mark(a.id, [a], `${calWord(a)}: ${talkName(a)}, ${l.clock(a.at)} to ${l.clock(a.end ?? a.at)}, ${where}`)}>
             <span className="rb-r1">
-              {titled ? (
-                <>
-                  {icon}
-                  {lines ? <span className="rb-et">{talkName(a)}</span> : null}
-                </>
-              ) : (
-                <Faces a={a} room={w - (lines ? FACES_PAD : FACE_PAD)} photos={l.photos} />
-              )}
-              {soon && w >= TITLE_AT ? <span className="rb-join">Join</span> : null}
-              {a.transcript === 'ready' && w >= TITLE_AT ? (
+              {faces ? <Faces a={a} room={wide ? Math.min(w / 2, FACES_ROOM) : w - (lines ? FACES_PAD : FACE_PAD)} photos={l.photos} /> : <Icon name={a.kind === 'call' ? 'phone' : 'video'} size={13} />}
+              {wide || (!faces && lines) ? <span className="rb-et">{talkName(a)}</span> : null}
+              {soon && wide ? <span className="rb-join">Join</span> : null}
+              {a.transcript === 'ready' && wide ? (
                 <span className="rb-tx" title="Transcript ready">
                   <Icon name="quote" size={10} />
                 </span>
               ) : null}
             </span>
-            {!lines ? null : w >= TITLE_AT ? (
+            {!lines ? null : wide ? (
               <span className="rb-r2">
                 {l.clock(a.at)} to {l.clock(a.end ?? a.at)} · {where}
               </span>

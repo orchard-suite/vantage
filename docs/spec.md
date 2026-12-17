@@ -1229,10 +1229,11 @@ export interface IndexTarget {
   entry that is no meeting, drawn as it shows the person's time (out of
   office hatched, busy solid, tentative an outline), over a block for
   each meeting or Teams call at its length, naming the app it is joined
-  on with Join while it is on or about to start. A block too short for
-  its title shows the faces of who it is with in place of it, up to
-  three as room allows with a count of the rest, and the full title on
-  hover; an hour still to come that holds a meeting is as wide as a
+  on with Join while it is on or about to start. Each block leads with
+  the faces of who it is with, never the person, whose calendar it is:
+  up to three as room allows with a count of the rest. A block with
+  room says its title beside them; a shorter one shows only the faces,
+  with the full title on hover; an hour still to come that holds a meeting is as wide as a
   lived hour, so a short meeting keeps room for its faces. A Mail lane: each mail
   that came as a mark above a line and each one sent below it: a
   colleague's photo (their initials when they have none) when the

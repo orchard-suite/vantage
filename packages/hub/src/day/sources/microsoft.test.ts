@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { DayWindow, ProductAnswer, ProductCall } from '../activity.ts';
 import { calendar, calls, durationMs, forgetMeetings, joinOf, transcriptOf } from './microsoft.ts';
-import { domainsOf, forgetFolders, mailIn, mailOut, outsideOf, pairReplies } from './microsoft-mail.ts';
+import { domainsOf, forgetFolders, mailIn, mailOut, outsideOf, pairReplies, selfOf } from './microsoft-mail.ts';
 
 const W: DayWindow = { day: '2026-12-11', start: new Date('2026-12-11T06:00:00Z'), end: new Date('2026-12-12T06:00:00Z') };
 const NOW = Date.parse('2026-12-11T21:40:00Z');
 const JOIN = 'https://teams.example.com/l/meetup-join/ember';
+const ME = { addresses: new Set(['user@example.com']) };
 
 /** A product that answers recorded Graph bodies by path, and keeps each call it took. */
 function recorded(answers: Record<string, unknown>): { call: ProductCall; asked: { path: string; query?: Readonly<Record<string, string>> }[] } {
@@ -160,7 +161,7 @@ describe('the Microsoft 365 source', () => {
       ],
     };
     const { call, asked } = recorded({ '/v1.0/me/calendarView': events, '/v1.0/me/onlineMeetings': { value: [{ id: 'om1' }] }, '/v1.0/me/onlineMeetings/om1/transcripts': { value: [{ id: 't1', createdDateTime: '2026-12-11T20:03:00Z' }] } });
-    const got = await calendar(call, W, NOW, 'user@example.com');
+    const got = await calendar(call, W, NOW, ME);
     expect(got.map((m) => [m.kind, m.title, m.at, m.end, m.show, m.joins, m.transcript, m.who, m.href, m.allDay])).toEqual([
       ['meeting', 'Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'busy', 'teams', 'ready', ['Dee', 'Eve'], 'https://outlook.example.com/e1', undefined],
       ['entry', 'Holiday', '2026-12-11T06:00:00.000Z', '2026-12-12T06:00:00.000Z', 'free', undefined, undefined, [], undefined, true],
@@ -169,17 +170,18 @@ describe('the Microsoft 365 source', () => {
     ]);
     expect(got[0]!.join).toBe(JOIN);
     const before = asked.length;
-    await calendar(call, W, NOW, 'user@example.com');
+    await calendar(call, W, NOW, ME);
     expect(asked.slice(before).map((a) => a.path)).toEqual(['/v1.0/me/calendarView']);
   });
 
-  test("a meeting's faces line up with who it names, leaving out the person and its room, and a face that is no colleague's is null", async () => {
+  test("a meeting's faces line up with who it names, leaving out the person by any address their mailbox holds and its room, and a face that is no colleague's is null", async () => {
     const at = (address: string, name: string, type?: string): object => ({ emailAddress: { name, address }, ...(type ? { type } : {}) });
     const { call, asked } = recorded({
-      '/v1.0/me/calendarView': { value: [{ id: 'e7', subject: 'Ember planning', start: { dateTime: '2026-12-11T15:00:00' }, end: { dateTime: '2026-12-11T15:30:00' }, isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: JOIN }, organizer: at('user@example.com', 'Sam'), attendees: [at('room-4@example.com', 'Room 4', 'resource'), at('user@example.com', 'Sam'), at('hal@globex.example', 'Hal'), at('ada@example.com', 'Ada'), at('team@example.com', 'Team'), at('bob@example.com', 'Bob')] }] },
+      '/v1.0/me/calendarView': { value: [{ id: 'e7', subject: 'Ember planning', start: { dateTime: '2026-12-11T15:00:00' }, end: { dateTime: '2026-12-11T15:30:00' }, isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: JOIN }, organizer: at('user@example.com', 'Sam'), attendees: [at('room-4@example.com', 'Room 4', 'resource'), at('sam@legacy.example', 'Sam'), at('hal@globex.example', 'Hal'), at('ada@example.com', 'Ada'), at('team@example.com', 'Team'), at('bob@example.com', 'Bob')] }] },
       '/v1.0/users': { value: [{ id: '11111111-1111-1111-1111-111111111111', givenName: 'Ada', surname: 'Lovelace', mail: 'ada@example.com' }, { id: '22222222-2222-2222-2222-222222222222', mail: 'team@example.com' }] },
+      '/v1.0/me': { id: '33333333-3333-3333-3333-333333333333', mail: 'user@example.com', proxyAddresses: ['SMTP:user@example.com', 'smtp:sam@legacy.example', 'X500:/o=Initech'] },
     });
-    const [m] = await calendar(call, { ...W }, Date.parse('2026-12-11T14:00:00Z'), 'user@example.com', new Set(['example.com']));
+    const [m] = await calendar(call, W, Date.parse('2026-12-11T14:00:00Z'), await selfOf(call, 'user@example.com'), new Set(['example.com']));
     expect([m!.who, m!.people, m!.faces]).toEqual([['Hal', 'Ada', 'Team', 'Bob'], 5, [null, '11111111-1111-1111-1111-111111111111', null]]);
     expect(asked.filter((x) => x.path === '/v1.0/users').map((x) => x.query!['$filter'])).toEqual(["mail in ('ada@example.com','team@example.com')"]);
   });
@@ -219,7 +221,7 @@ describe('the Microsoft 365 source', () => {
         ],
       },
     });
-    expect(await calls(call, W, 'user@example.com')).toEqual([{ id: 'call:x1', kind: 'call', at: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:12:00.000Z', title: 'Hal', who: ['Hal'], people: 2, dir: 'out', href: 'https://teams.example.com/c1' }]);
+    expect(await calls(call, W, ME)).toEqual([{ id: 'call:x1', kind: 'call', at: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:12:00.000Z', title: 'Hal', who: ['Hal'], people: 2, dir: 'out', href: 'https://teams.example.com/c1' }]);
   });
 
   test('a call length reads as Teams writes it', () => {
