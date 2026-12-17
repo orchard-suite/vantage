@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.27.1](https://github.com/orchard-suite/vantage/compare/v7.27.0...v7.27.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** carry the restricted mark into journal ([a51e5e9](https://github.com/orchard-suite/vantage/commit/a51e5e97e63e24855cb5de78fb3708aa472c21b3))
+
 ## [7.27.0](https://github.com/orchard-suite/vantage/compare/v7.26.4...v7.27.0) (2026-12-17)
 
 ### Features
