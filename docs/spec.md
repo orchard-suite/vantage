@@ -1008,8 +1008,8 @@ export interface IndexTarget {
   and search, the palette, and links still find them. The open space shows its Overview; one Work line, its
   whole work list, with no count, since the list's own head says what it holds (VAN-5073); a starred document names
   its space only when the names differ; its Goals (one line
-  for every kind built on goal, which leaves the Work line, to
-  `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
+  for every kind built on goal, which leaves the Work line, to the
+  Goals place cut to the space, so there is one Goals page); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
   pages share. The panel folds from its toggle at the top bar's start or
@@ -5394,7 +5394,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   down, then Mine. The switch lists only a cut that holds a goal the
   reader may see that year, so no choice opens on an empty page. A reader's chain starts at the scopes whose sign-in
   groups hold them and the scopes they steward; with no tree the switch
-  is Everyone and Mine. It opens on Mine for a person and on their scope
+  is Everyone and Mine. A space's Goals line opens it on one more cut,
+  the space (`cut=space:<slug>`): the goals kept there; a person's own
+  personal space opens it on Mine, which carries their review (the
+  weights' sum, each checkpoint's pack, and their reports), and only a
+  report's personal space keeps a page of its own, for their manager to
+  read (VAN-3108). It opens on Mine for a person and on their scope
   for its steward, where that holds goals; a person who owns no goal for the year opens on the
   nearest cut up their chain that holds one (VAN-5066 point 3), so a
   leader whose teams set goals sees them all the way down, and Today's

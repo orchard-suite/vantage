@@ -15,6 +15,7 @@ import { ViewMenu, ViewTabs } from '../kit/view-tabs.tsx';
 import { FilterBarView, SaveView, ViewsAside } from './work-bars.tsx';
 import { DisplayPopover, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
+import type { GoalsReview } from '../../../hub/src/web/goals-review.ts';
 import { GoalsPicture } from './goals-picture.tsx';
 import { GoalsHeat } from './goals-heat.tsx';
 import { Picker } from '../kit/picker.tsx';
@@ -97,6 +98,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
             {said}
           </p>
           {m.picture ? <GoalsPicture p={m.picture} none={m.list.source.empty.html} say={setSaid} /> : m.heat ? <GoalsHeat h={m.heat} none={m.list.source.empty.html} /> : <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />}
+          {m.review ? <Review r={m.review} /> : null}
         </div>
       </div>
     </div>
@@ -104,3 +106,29 @@ function GoalsPlace({ m }: { readonly m: Place }) {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** The reader's review under Mine: how their weights add up, each checkpoint's pack, and their reports' goals. */
+function Review({ r }: { readonly r: GoalsReview }) {
+  return (
+    <section className="gpl-review" aria-label="Your review">
+      <p>
+        Review weights: <b>{r.weight}</b> of 100. {r.reviews}
+      </p>
+      {r.warn ? <p className="gl-warn">Weights: {r.warn}.</p> : null}
+      {r.packs.length || r.reports.length ? (
+        <p className="gl-boards">
+          {r.packs.map((k) => (
+            <a key={k.href} className="link" href={k.href}>
+              {k.name} pack
+            </a>
+          ))}
+          {r.reports.map((k) => (
+            <a key={k.href} className="link" href={k.href}>
+              {`${k.name}'s goals`}
+            </a>
+          ))}
+        </p>
+      ) : null}
+    </section>
+  );
+}

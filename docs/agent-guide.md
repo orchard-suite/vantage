@@ -7537,9 +7537,11 @@ the goal's own page, under Line of sight.
   part of with their shares, and its progress (`<workspace>#goals` is this year).
   It names the other years to read: each year the space holds goals
   in, and this year and next.
-  People read the same at `/w/<workspace>/goals?year=2027`, the space's
-  Goals line in the Spaces panel, and its Overview shows the year's goals,
-  each against its own period's pace; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
+  People read the same on the Goals place cut to the space
+  (`/goals?cut=space:<workspace>&year=2027`), where the space's Goals
+  line in the Spaces panel and `/w/<workspace>/goals` open, and its
+  Overview shows the year's goals, each against its own period's pace;
+  over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
 - **My goals.** On a personal space the same view is its owner's
   goals for the year, in every space (VAN-3108), in two groups:
   Department (goals in team spaces) and Personal (goals in their own
@@ -7547,12 +7549,13 @@ the goal's own page, under Line of sight.
   the view sums the weights and says when they miss 100, names the
   checkpoints of the review year and when each is due
   (guide#goal-checkpoints), and folds dropped goals away
-  (`?dropped=1` shows them). It is the personal space's Goals page,
-  its Spaces panel line, and its Overview; the answer's `person` block over
-  HTTP, and `~#goals:2027` in the text space. A manager reads each
-  direct report's at the report's personal space
-  (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
-  page lists their reports. A goal the reader may not open is counted.
+  (`?dropped=1` shows them). People read their own on the Goals place's
+  Mine cut, where their personal space's Goals line opens: its goals,
+  and under them the weights' sum, each checkpoint's pack, and their
+  reports; the answer's `person` block over HTTP, and `~#goals:2027` in
+  the text space. A manager reads each direct report's at the report's
+  personal space (`/w/<report>/goals`, `<report>#goals:2027`), read
+  only. A goal the reader may not open is counted.
 - **The Goals place** (VAN-5054) is goals across every space you
   may see, cut by a switch: `goals/everyone`, every goal you may see;
   then each scope on your own chain in the scope tree, from the top down,

@@ -22,6 +22,7 @@ import { goalSettings, SHAPE_WORDS } from './goal-settings.ts';
 import type { KindDef } from './kinds.ts';
 import { isOwner, stewardsOf } from './owner.ts';
 import { find, type Row } from './read.ts';
+import { workspaceAt } from '../text/workspace-at.ts';
 import { runQuery } from './query-read.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 
@@ -33,14 +34,18 @@ const LINE_DEPTH = 8;
 
 export const MINE_CUT = 'mine';
 export const EVERYONE_CUT = 'everyone';
+/** A space's cut is named `space:` and its slug: a space's Goals line opens the place on it, so there is one Goals page. */
+export const SPACE_CUT = 'space:';
 
 /** One choice of the switch. */
 export interface Cut {
   /** What an address names it by: `mine`, `everyone`, or a scope's id. */
   readonly id: string;
-  /** What the switch says: Mine, the scope's own name, or Everyone. */
+  /** What the switch says: Mine, the scope's own name, a space's name, or Everyone. */
   readonly name: string;
-  readonly kind: 'mine' | 'scope' | 'everyone';
+  readonly kind: 'mine' | 'scope' | 'space' | 'everyone';
+  /** The workspace whose goals a space's cut reads, by id. */
+  readonly workspace?: string;
   /** The scope whose goals it reads, with every scope under it. */
   readonly scope?: string;
   /** The scope's level in the estate's own word: team, department. */
@@ -134,7 +139,14 @@ export async function cutsFor(ctx: AppContext, p: Principal, year: number, named
   const mine = cs.cuts.find((c) => c.kind === 'mine')!;
   const everyone = cs.cuts.find((c) => c.kind === 'everyone')!;
   const [holding, ownsOne, seesOne] = await Promise.all([goalScopes(ctx, p, roots, year), holdsGoals(ctx, p, mine, year), holdsGoals(ctx, p, everyone, year)]);
-  return narrowed(cs, cutsHolding(tree, cs.cuts, holding, ownsOne, seesOne), named);
+  const out = narrowed(cs, cutsHolding(tree, cs.cuts, holding, ownsOne, seesOne), named);
+  return named?.startsWith(SPACE_CUT) ? { ...out, cuts: [...out.cuts, await spaceCut(ctx, p, named.slice(SPACE_CUT.length))] } : out;
+}
+
+/** A space's cut: the goals kept in the space, for a reader who may open it. */
+async function spaceCut(ctx: AppContext, p: Principal, slug: string): Promise<Cut> {
+  const ws = await workspaceAt(ctx, p, slug, 'viewer');
+  return { id: `${SPACE_CUT}${ws.slug}`, name: ws.name, kind: 'space', workspace: ws.id };
 }
 
 /** The switch for the caller before it knows which cuts hold goals, with the scope tree it was read from. */
@@ -204,7 +216,7 @@ export interface PlaceGoals {
 }
 
 /** What a cut narrows a read of goals to. */
-export const cutQuery = (cut: Cut, year: number): FindQuery => ({ bases: ['goal'], year, ...(cut.kind === 'mine' ? { owner: 'me' } : {}), ...(cut.scope ? { scope: cut.scope } : {}) });
+export const cutQuery = (cut: Cut, year: number): FindQuery => ({ bases: ['goal'], year, ...(cut.kind === 'mine' ? { owner: 'me' } : {}), ...(cut.scope ? { scope: cut.scope } : {}), ...(cut.workspace ? { workspaces: [cut.workspace] } : {}) });
 
 /** A cut's goals for a year, narrowed by the reader's filter, with the line above them. */
 export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: number, query?: string, reach: PlaceReach = {}): Promise<PlaceGoals> {
