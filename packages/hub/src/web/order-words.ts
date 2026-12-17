@@ -3,10 +3,10 @@ import type { OrderMove } from '../tracking/order.ts';
 import type { GoalLane } from './order-page.ts';
 
 /** Whose move, in words a person reads. */
-export const MOVE_WORD: Readonly<Record<OrderMove, string>> = { run: 'an agent works it', machine: 'waits on your machine', person: 'waits on you', proof: 'waits on proof' };
+export const MOVE_WORD: Readonly<Record<OrderMove, string>> = { run: 'an agent works it', machine: 'waits on your machine', person: 'waits on you', proof: 'waits on proof', held: 'paused by a limit' };
 
 /** The tone of a move: an agent working it, or the hub reading its proof, is fine; anything that waits on the person is theirs to look at. */
-export const MOVE_TONE: Readonly<Record<OrderMove, 'ok' | 'warn'>> = { run: 'ok', machine: 'warn', person: 'warn', proof: 'ok' };
+export const MOVE_TONE: Readonly<Record<OrderMove, 'ok' | 'warn'>> = { run: 'ok', machine: 'warn', person: 'warn', proof: 'ok', held: 'warn' };
 
 /** How many items of an order closed, in words. */
 export const goalsText = (g: { readonly done: number; readonly total: number }): string => (g.total ? `${g.done} of ${g.total} item${g.total === 1 ? '' : 's'} done` : 'no items yet');

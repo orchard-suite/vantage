@@ -25,6 +25,7 @@ import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
 import { overrides } from '../roles.ts';
 import { checkUntils } from './lift.ts';
+import { queueOrderPass } from '../tracking/order-check.ts';
 
 /** The address of every scope's steering. */
 export const STEERING = 'steering';
@@ -181,6 +182,8 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
       if (w.lineup === null) await tx.query('delete from steering where org_id = $1 and scope = $2', [p.orgId, w.id]);
       else await tx.query('insert into steering (org_id, scope, rules, lineup, set_by) values ($1, $2, $3, $4, $5) on conflict (org_id, scope) do update set rules = excluded.rules, lineup = excluded.lineup, set_by = excluded.set_by, set_at = now()', [p.orgId, w.id, JSON.stringify(w.rules), w.lineup, p.userId]);
     }
+    // An order a limit held looks again: the new limits may let it start (VAN-3200).
+    await queueOrderPass(tx, p.orgId);
     await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'steering.change', surface, target: STEERING, details: { scopes: changed, before: Object.fromEntries(changed.map((id) => [id, now.scopes?.[id] ?? null])), after: Object.fromEntries(changed.map((id) => [id, next[id] ?? null])) } });
   });
   ctx.metrics.steeringChanges.add(changed.length);
@@ -192,7 +195,7 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
 /** The outline of `steering`: one line per scope that steers. */
 export function steeringOutline(doc: SteeringDoc): string[] {
   const out = Object.entries(doc.scopes ?? {}).map(([id, x]) => {
-    const said = [x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
+    const said = [x.builders !== undefined ? `${x.builders} builder${x.builders === 1 ? '' : 's'} at once` : '', x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
     return `scopes.${id}  ${said.join('; ')}`;
   });
   return out.length ? out : ['no scope steers: the queue offers delegated work in its owners\' order: horizon, then priority, then place (guide#agents-on-items)'];

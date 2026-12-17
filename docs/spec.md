@@ -1791,7 +1791,11 @@ export interface IndexTarget {
     on each person's agents together (`PUT /api/v1/admin/limits`, and
     `person` and `house` lines at `budgets`); a run past one stops where
     an agent's own budget stops it: the queue gives no work, a claim is
-    refused, and a routine holds back.
+    refused, and a routine holds back. Both are fuses on every builder
+    (VAN-3200): read live from each run's own spend reports, they hold
+    every order start once tripped, tell each builder at work once, and
+    tell its person in one line with where the cap is raised. The month's
+    agent total reads the same live spend.
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,
@@ -4005,7 +4009,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   template's name, or `machine` for the person's own machine), `together`
   (`one at a time` or `together`), `from` (the hub stamps where it was
   written: `sprout:<conversation>` or `run:<run>`), `move` (whose move it
-  is: run, machine, person, or proof), and `tries`; the hub keeps the last
+  is: run, machine, person, proof, or held), and `tries`; the hub keeps the last
   three, and a writer's are dropped. With no owner named, the person who
   gave it owns it. Its lifecycle is open (in progress), done, and stopped
   (parked); only the hub finishes it, and its person stops or restarts it
@@ -4022,7 +4026,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   if nobody took it up. A question on a goal's part is the order's news
   and its person's move, as one on the goal is. A goal whose stream is full does not start: the order
   names what fills the stream under what waits on the person, and it is
-  their move. A goal whose every wait is the hub's own (built, its
+  their move. A goal past a fuse does not start (VAN-3200): steering's
+  `builders` on a scope above it, or the house's cap or its person's
+  limit; the order's move is held, its line says why, and every pass
+  carries a held order again, so it starts once the fuse lets go. A goal whose every wait is the hub's own (built, its
   commits waiting on a release) starts no worker: no person or agent
   moves it, and once every open goal stands so the order's move is
   `proof`, the hub's, until the proof arrives and the goal finishes. A goal said done is not said again for a move between done

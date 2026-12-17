@@ -9,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { standings, subjectKey, type Standing, type Subject } from '../tracking/budget.ts';
+import { liveSpent, standings, subjectKey, type Standing, type Subject } from '../tracking/budget.ts';
 import { acts } from '../models/agent-acts.ts';
 import type { Config } from '../config.ts';
 import { addMonths, monthKey, monthStart } from '../day.ts';
@@ -61,6 +61,8 @@ export interface MoneyFacts {
   /** Job runs this month, in US dollars, from the catalog's meter; null with no catalog. */
   readonly jobs: { readonly usd: number; readonly unpriced: number; readonly cap: number | null; readonly installs: readonly InstallFacts[] } | null;
   readonly caps: readonly CapFacts[];
+  /** What every agent run spent in the month, in US dollars, from its own spend reports (VAN-3200), and how many runs. */
+  readonly agents: { readonly usd: number; readonly runs: number };
   readonly outcomes: readonly OutcomeFacts[];
   readonly unpriced: readonly UnpricedAgent[];
   /** The model's limits now, and what the whole organization and each person spent of them this month. */
@@ -75,7 +77,7 @@ export async function moneyFacts(ctx: AppContext, config: Config, p: Principal, 
   const end = addMonths(month, 1);
   const key = monthKey(month);
   const now = monthStart(new Date());
-  const [model, jobs, caps, outcomes, unpriced, org, own, spentNow] = await Promise.all([
+  const [model, jobs, caps, outcomes, unpriced, org, own, spentNow, agents] = await Promise.all([
     db.query<{ sprout: boolean; usd: string }>("select kind = 'sprout' as sprout, coalesce(sum(cost_usd), 0)::text as usd from ai_use where org_id = $1 and created_at >= $2 and created_at < $3 group by 1", [p.orgId, month, end]),
     jobsFacts(ctx, p.orgId, key),
     capsFacts(ctx, p.orgId),
@@ -87,12 +89,14 @@ export async function moneyFacts(ctx: AppContext, config: Config, p: Principal, 
       'select r.user_id as id, coalesce(lower(u.email), u.display_name, u.subject) as name, sum(r.cost_usd)::text as usd from ai_use r join users u on u.id = r.user_id where r.org_id = $1 and r.created_at >= $2 group by 1, 2 order by 3 desc',
       [p.orgId, now],
     ),
+    liveSpent(db, p.orgId, { house: true }, month, end),
   ]);
   return {
     month: key,
     model: { usd: Number(model.find((r) => !r.sprout)?.usd ?? 0), sprout: Number(model.find((r) => r.sprout)?.usd ?? 0) },
     jobs,
     caps,
+    agents,
     outcomes,
     unpriced,
     limits: { org, own, total: spentNow.reduce((s, r) => s + Number(r.usd), 0), people: spentNow.map((r) => ({ id: r.id, name: r.name, usd: Number(r.usd) })) },
@@ -152,7 +156,7 @@ async function unpricedFacts(ctx: AppContext, orgId: string, from: Date, to: Dat
             (array_agg(i.key order by a.at desc))[1] as key, (array_agg(w.slug order by a.at desc))[1] as slug,
             array_agg(distinct coalesce(lower(u.email), u.display_name, u.subject)) filter (where u.id is not null) as people
        from ${acts('$1')} a join items i on i.id = a.item_id join workspaces w on w.id = i.workspace_id left join users u on u.id = a.actor_id
-      where a.type = 'ran' and not a.priced and a.at >= $2 and a.at < $3
+      where a.type = 'ran' and not a.priced and a.at >= $2 and a.at < $3 and not exists (select 1 from run_spend x where x.org_id = $1 and x.run = a.run)
       group by 1 order by 2 desc, 3 desc limit 50`,
     [orgId, from, to],
   );

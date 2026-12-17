@@ -89,7 +89,7 @@ export function moverOf(m: MoverInput): Mover {
   if (m.order && turn.person?.as !== 'answerer' && !(m.order.move === 'person' && turn.ruled)) {
     const at = m.order.at;
     if (m.order.move === 'person') return ownerMover(item.owner, at);
-    if (m.order.move === 'proof') return { kind: 'queue', who: HUB_QUEUE, since: at };
+    if (m.order.move === 'proof' || m.order.move === 'held') return { kind: 'queue', who: HUB_QUEUE, since: at };
     if (m.order.move === 'machine') return item.owner ? { kind: 'machine', who: item.owner.id, since: at } : { kind: 'nobody', fault: 'unowned', since: at };
     return { kind: 'run', who: typeof item.labels['seat'] === 'string' ? item.labels['seat'] : 'order', since: at };
   }

@@ -15,6 +15,8 @@ import { append, HUB, stateById } from './store.ts';
 import { listenerBeat } from './wake.ts';
 import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
 import { mine } from './mine.ts';
+import { claim } from './work.ts';
+import { putBudget, standings } from './budget.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
 import { moversOf } from './movers.ts';
 import type { EventData } from './state.ts';
@@ -272,5 +274,48 @@ describe('an order wakes the conversation that wrote it', () => {
     await w.pass();
     const heard = await w.t.ctx.db.query<{ id: string }>("select q.conversation_id as id from sprout_queue q where q.text like '%your order ' || $1 || ' %'", [browser]);
     expect(heard.map((q) => q.id)).toEqual([where[0]!.id]);
+  });
+});
+
+describe('fuses hold what an order starts (VAN-3200)', () => {
+  test('past the estate builder limit a start waits held, says what fills it, and starts once a builder lets go', async () => {
+    const w = await seeded();
+    await w.t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) values ($1, 'shop', 'Shop', 'department', '{}', '{}', 'hub')", [w.p.orgId]);
+    await w.t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup, set_by) values ($1, 'shop', '{"builders": 1}', '{}', $2)`, [w.p.orgId, w.p.userId]);
+    const first = await w.order(w.session, [w.one]);
+    await w.pass();
+    expect((await w.item(w.one)).delegate).toBeTruthy();
+    const second = await w.order(w.session, [w.two]);
+    await w.pass();
+    expect((await w.item(w.two)).delegate).toBeFalsy();
+    expect((await w.item(second)).labels['move']).toBe('held');
+    expect((await w.news(second, true)).at(-1)).toContain(`Paused: shop runs 1 builder at once, and ${w.one} (Cache the prices) is at work`);
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    await w.pass();
+    expect((await w.item(first)).state).toBe('done');
+    expect((await w.item(w.two)).delegate).toBeTruthy();
+    expect((await w.item(second)).labels['move']).toBe('machine');
+  });
+
+  test("the house's cap reads what runs spent so far, holds every start, tells the builder at work, and its person hears one line once", async () => {
+    const w = await seeded();
+    await claim(w.t.ctx, w.session, w.one, undefined, 'c1');
+    await w.t.ctx.db.query("insert into run_spend (org_id, run, usage, tokens, usd) values ($1, 'run-a', '[]', 1000, 2.5)", [w.p.orgId]);
+    await putBudget(w.t.ctx.db, w.p.orgId, { subject: { house: true }, measure: 'money', amount: 1, currency: 'USD', span: 'month', setBy: w.p.userId });
+    expect((await standings(w.t.ctx.db, w.p.orgId, [{ house: true }]))[0]!.spent).toBe(2.5);
+    const key = await w.order(w.session, [w.two]);
+    await w.pass();
+    await w.pass();
+    expect((await w.item(w.two)).delegate).toBeFalsy();
+    expect((await w.item(key)).labels['move']).toBe('held');
+    expect((await w.news(key, true)).at(-1)).toContain("Paused: the house's spend cap is reached, 1 USD this month, and 2.50 USD is used");
+    const told = await w.t.ctx.db.query<{ to: string }>("select e.data ->> 'to' as to from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'noted' and e.data ->> 'text' like 'The house''s spend cap is reached%'", [w.one]);
+    expect(told.map((r) => r.to)).toEqual(['run-a']);
+    const notes = await w.t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'refused'", [w.p.userId]);
+    expect(notes).toEqual([{ title: "Agents used 2.50 USD of the house's cap of 1 USD this month", body: 'No new builder starts until the month turns or an admin raises the cap.\n\n/admin/money#caps' }]);
+    // Raising the cap lets the held order start, with no other act.
+    await putBudget(w.t.ctx.db, w.p.orgId, { subject: { house: true }, measure: 'money', amount: 10, currency: 'USD', span: 'month', setBy: w.p.userId });
+    await w.pass();
+    expect((await w.item(w.two)).delegate).toBeTruthy();
   });
 });

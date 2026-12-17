@@ -16,6 +16,7 @@ export const LINEUP_MAX = 500;
 const cap = z.number().int().min(1).max(1000).describe('The most items in progress at once');
 const walkins = z.number().int().min(0).max(1000).describe('The most walk-in orders running at once: sessions that claimed work outside any order (VAN-3172)');
 const floor = z.number().int().min(0).max(1000).describe('At least this many moving while it has ready work');
+const builders = z.number().int().min(1).max(1000).describe('The most builders at work at once under the scope, across all its programs; on the root scope, the estate\'s (VAN-3200)');
 
 const why = z.string().trim().min(1).max(200).describe('Why the cap holds, in words a person reads on the roadmap: the record that set it, and when it lifts');
 
@@ -38,6 +39,7 @@ export const RulesSchema = z
     cap: cap.optional().describe('The cap of every program under the scope that names none of its own'),
     walkins: walkins.optional().describe('The walk-in limit of every program under the scope that names none of its own'),
     floor: floor.optional().describe('The floor of every program under the scope that names none of its own'),
+    builders: builders.optional(),
     why: why.optional(),
     until: until.optional().describe('What ends the default cap'),
     quiet_days: z.number().int().min(1).max(365).optional().describe('A program untouched this many days is flagged quiet'),
