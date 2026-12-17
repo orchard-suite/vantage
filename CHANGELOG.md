@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.44.1](https://github.com/orchard-suite/vantage/compare/v7.44.0...v7.44.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** skip a forked session's copied turns ([d624aa6](https://github.com/orchard-suite/vantage/commit/d624aa6c5a91cad8a20f63b0bc8133f5b23d40f0))
+* **vantage:** count only token-paid spend as used ([48a13fb](https://github.com/orchard-suite/vantage/commit/48a13fb9de16287bb9e6bbe60fee3fde6dc12be9))
+
 ## [7.44.0](https://github.com/orchard-suite/vantage/compare/v7.43.0...v7.44.0) (2026-12-17)
 
 ### Features
