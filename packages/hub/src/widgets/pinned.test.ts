@@ -68,4 +68,64 @@ describe('the widgets that point at one thing', () => {
     expect(await pinnedItem(t.ctx, ada.principal, 'SW-999', 's')).toMatchObject({ missing: expect.stringContaining('SW-999') });
     await t.ctx.db.close();
   });
+
+  test("a pinned saved query's small size shows the first row's numbers, each with the light Orrery gives its own budget, and none where it has no budget", async () => {
+    const usd = { kind: 'currency', currency: 'USD', minor: true };
+    const { t, ada } = await seeded({
+      json: {
+        columns: [{ id: 'title', title: 'Program' }, { id: 'month', title: 'This month', kind: 'number', format: usd }, { id: 'month_light', title: 'Month light', kind: 'enum', light: { of: 'month' } }, { id: 'year', title: 'Year to date', kind: 'number', format: usd }, { id: 'year_light', title: 'Year light', kind: 'enum', light: { of: 'year' } }, { id: 'seats', title: 'Seats', kind: 'number' }],
+        rows: [{ key: 'beacon', values: ['Beacon', 1_250_000, 'on_track', 9_800_000, 'off_track', 40] }],
+        kept: 1,
+      },
+    });
+    const got = await READS.orrery(envOf(t, ada), 's', 'q1', { kind: 'orrery', size: 's', ref: 'q1' });
+    expect('headline' in got && got.headline).toEqual([
+      { value: 1_250_000, text: '$12,500', caption: 'This month', light: 'ok' },
+      { value: 9_800_000, text: '$98,000', caption: 'Year to date', light: 'off' },
+      { value: 40, text: '40', caption: 'Seats' },
+    ]);
+    // Its medium size draws each light beside its number, never a threshold of its own.
+    const rows = await READS.orrery(envOf(t, ada), 'm', 'q1', { kind: 'orrery', size: 'm', ref: 'q1' });
+    expect('frame' in rows && rows.frame?.columns.filter((c) => c.kind === 'light').map((c) => c.lights)).toEqual(['month', 'year']);
+    await t.ctx.db.close();
+  });
+
+  test("a pinned saved query's large size draws a dated answer as a line with the budget Orrery holds each row to, and an undated one as rows", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const usd = { kind: 'currency', currency: 'USD', minor: true };
+    const { t, ada } = await seeded({
+      json: {
+        columns: [{ id: 'day', title: 'Day', kind: 'datetime' }, { id: 'spend', title: 'Spend', kind: 'number', format: usd, budget: { max: { column: 'budget' } } }, { id: 'budget', title: 'Budget', kind: 'number', format: usd }],
+        rows: [{ key: 'a', values: [day(3), 150_000, 155_000] }, { key: 'b', values: [day(2), 160_000, 155_000] }, { key: 'c', values: [day(1), 170_000, 175_000] }],
+        kept: 3,
+      },
+    });
+    const got = await READS.orrery(envOf(t, ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
+    expect('chart' in got && got.show).toBe('line');
+    expect('chart' in got && [got.chart?.series.map((s) => [s.name, s.values]), got.chart?.limits?.map((s) => [s.name, s.values])]).toEqual([[['Spend', [1500, 1600, 1700]]], [['Budget', [1550, 1550, 1750]]]]);
+    await t.ctx.db.close();
+    const plain = await seeded({ json: { columns: [{ id: 'title', title: 'Service' }, { id: 'open', title: 'Open', kind: 'number' }], rows: ROWS.map((r) => ({ key: r.key, values: [r.values[0], 3] })), kept: 9 } });
+    const rows = await READS.orrery(envOf(plain.t, plain.ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
+    expect('frame' in rows && [rows.show, rows.frame?.rows.length]).toEqual(['table', 9]);
+    await plain.t.ctx.db.close();
+  });
+
+  test('a panel of a trend field draws one series for each resource picked, read as the reader; a pick they may not open is left out', async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const trend = (a: number, b: number) => ({ points: [{ at: day(2), value: a }, { at: day(1), value: b }], unit: '%' });
+    const net = fakeFetch([
+      { match: '/v1/blueprints/service', json: { id: 'service', title: 'Service', fields: { failure_trend: { type: 'trend', title: 'Failure rate' } } } },
+      { match: '/v1/entities/service/orders-api', json: { key: 'orders-api', title: 'Orders API', fields: { failure_trend: trend(1, 2) } } },
+      { match: '/v1/entities/service/billing-api', json: { key: 'billing-api', title: 'Billing API', fields: { failure_trend: trend(3, 4) } } },
+      { match: '/v1/entities/service/payroll', status: 403, json: { error: 'ada@example.com may not open payroll' } },
+    ]);
+    const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+    const ada = await t.bearer('ada');
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+    const panel = { source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['orders-api', 'billing-api', 'payroll'] } }, view: { show: 'line' as const } };
+    const got = await READS.panel(envOf(t, ada), 'm', '', { kind: 'panel', size: 'm', panel });
+    expect('chart' in got && got.chart?.series.map((s) => [s.name, s.values])).toEqual([['Orders API', [1, 2]], ['Billing API', [3, 4]]]);
+    expect(net.calls.every((c) => c.url.includes('for=ada%40example.com'))).toBe(true);
+    await t.ctx.db.close();
+  });
 });

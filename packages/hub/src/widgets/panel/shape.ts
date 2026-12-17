@@ -8,7 +8,7 @@
  */
 import { compact, isChartKind, type ChartData, type ChartSeries } from '@vantage/render/chart';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
-import { cellText, isTrend, lightOf, moneyOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
+import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Bound, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
 
@@ -82,6 +82,16 @@ function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefi
 /** Whether column `xi` holds a time in every row, so the range cuts the rows along it. */
 const alongTime = (f: Frame, xi: number): boolean => xi >= 0 && f.rows.length > 0 && f.rows.every((r) => typeof r.values[xi] === 'string' && ISO.test(String(r.values[xi])));
 
+/** The line an answer draws over time, where one of its columns is dated: its numbers held to a budget, else its first numbers. */
+export function overTime(f: Frame): PanelView | undefined {
+  const xi = f.columns.findIndex((_, i) => alongTime(f, i));
+  if (xi < 0) return undefined;
+  const numbers = f.columns.filter((c, i) => i !== xi && numeric(c));
+  const held = numbers.filter((c) => c.budget?.max !== undefined);
+  const ys = (held.length ? held : numbers).slice(0, 4).map((c) => c.id);
+  return ys.length ? { show: 'line', x: f.columns[xi]!.id, y: ys.length === 1 ? ys[0]! : ys } : undefined;
+}
+
 function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: ChartData; readonly along: boolean } {
   const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
   const firstNumber = f.columns.findIndex(numeric);
@@ -100,6 +110,10 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: o.zone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
   const bucket = new Map<string, Map<string, number[]>>();
+  // Each y's budget at each stop, where Orrery holds it to one and nothing splits it: the bound read as the number is.
+  const held = si < 0 ? yIdx.flatMap((i) => (f.columns[i]?.budget?.max !== undefined ? [{ name: f.columns[i]!.title, bound: f.columns[i]!.budget!.max! }] : [])) : [];
+  const bounds = new Map<string, Map<string, number[]>>();
+  const boundAt = (b: Bound, r: Frame['rows'][number]): number | null => (typeof b === 'number' ? b : numberOf(r.values[index(f, b.column)]));
   const seriesTotal = new Map<string, number>();
   for (const r of rows) {
     const x = timeX ? stopOf(String(r.values[xi])) : cellText(r.values[xi], f.columns[xi]?.money) || 'None';
@@ -110,6 +124,12 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
       const at = bucket.get(x) ?? bucket.set(x, new Map()).get(x)!;
       (at.get(name) ?? at.set(name, []).get(name)!).push(n);
       seriesTotal.set(name, (seriesTotal.get(name) ?? 0) + n);
+    }
+    for (const h of held) {
+      const b = boundAt(h.bound, r);
+      if (b === null) continue;
+      const at = bounds.get(x) ?? bounds.set(x, new Map()).get(x)!;
+      (at.get(h.name) ?? at.set(h.name, []).get(h.name)!).push(b);
     }
   }
   const names = [...seriesTotal.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
@@ -128,6 +148,8 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
     const ns = typeof name === 'string' ? [name] : name;
     return add(xsAt.flatMap((xx) => ns.flatMap((nn) => bucket.get(xx)?.get(nn) ?? [])), total);
   };
+  // A bound the same for every row is that one amount; one each row holds adds up as its number does.
+  const limits: ChartSeries[] = held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) }));
   const series: ChartSeries[] = [...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])];
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
@@ -139,9 +161,10 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const money = total === 'count' ? undefined : f.columns[yIdx[0] ?? -1]?.money;
   if (money) {
     const { scale, symbol } = moneyOf(money);
-    return { chart: { labels, series: series.map((s) => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) })), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+    const scaled = (s: ChartSeries): ChartSeries => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) });
+    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
-  return { chart: { labels, series, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+  return { chart: { labels, series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }
 
 /** The rows whose time, in column `xi`, falls inside the range. */
@@ -156,8 +179,9 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   const col = f.columns[yi];
   const first = f.rows[0];
   const cell = first?.values[yi];
-  const li = f.columns.findIndex((c) => c.kind === 'light');
-  const light = li >= 0 ? lightOf(first?.values[li]) : undefined;
+  // Its own light, where Orrery judges this number against a budget; Vantage keeps no threshold of its own.
+  const li = col ? lightColumn(f, col.id) : -1;
+  const light = li >= 0 && !v.total ? lightOf(first?.values[li]) : undefined;
   const unit = v.unit ?? '';
   if (isTrend(cell)) {
     const from = o.now - RANGE_MS[o.range];
@@ -176,9 +200,28 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
 }
 
+/** How many numbers a headline shows. */
+const HEADLINE_MOST = 4;
+
+/** The first row's numbers, each large with its own light (VAN-5064 point 2): the columns the view names, else every number. */
+function headlineOf(f: Frame, v: PanelView): PanelStat[] {
+  const first = f.rows[0];
+  if (!first) return [];
+  const named = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
+  const picked = named.length ? named : f.columns.flatMap((c, i) => (numeric(c) ? [i] : []));
+  return picked.slice(0, HEADLINE_MOST).map((i) => {
+    const c = f.columns[i]!;
+    const n = numberOf(first.values[i]);
+    const li = lightColumn(f, c.id);
+    const light = li >= 0 ? lightOf(first.values[li]) : undefined;
+    const text = n === null ? 'None' : c.money ? numberText(n, c.money, true) : `${compact(n)}${v.unit ?? ''}`;
+    return { value: n, text, caption: c.title, ...(light ? { light } : {}) };
+  });
+}
+
 /** What the page draws for a frame, by the panel's view. */
 /** How many rows a view shows of all its source keeps: a table, a list, or the grid shows its rows and needs no more; a number or a chart reads them all. */
-export const shownRows = (v: PanelView): number | undefined => (v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
+export const shownRows = (v: PanelView): number | undefined => (v.show === 'headline' ? 1 : v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
 
 /** A value the view gives words reads by them wherever it shows, a slice, a series, or a cell; it is found as it would read (`Yes`, `None`). Numbers keep their own. */
 function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
@@ -187,10 +230,11 @@ function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
-export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'ranged'> {
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'ranged'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
   const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   const f = v.values ? withWords(named, v.values) : named;
+  if (v.show === 'headline') return { headline: headlineOf(f, v) };
   if (v.show === 'stat' || v.show === 'gauge') {
     const stat = statOf(f, v, o);
     return { stat, ...(stat.spark !== undefined || (v.x !== undefined && alongTime(f, index(f, v.x))) ? { ranged: true } : {}) };

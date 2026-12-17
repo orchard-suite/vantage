@@ -18,8 +18,8 @@ export const VANTAGE_METRICS = ['agent-runs', 'agent-runs-by-job', 'agent-runs-b
 export type VantageMetric = (typeof VANTAGE_METRICS)[number];
 export const METRIC_WORD: Readonly<Record<VantageMetric, string>> = { 'agent-runs': 'Agent runs a day', 'agent-runs-by-job': 'Agent runs by job', 'agent-runs-by-state': 'Agent runs by how they ended', shipped: 'Items shipped a day' };
 
-/** What a panel draws: a chart, Orrery's grid, a table, a list, one number, or a gauge. */
-export const SHOWS = ['grid', 'table', 'list', 'stat', 'gauge', ...CHART_KINDS] as const;
+/** What a panel draws: a chart, Orrery's grid, a table, a list, one number, the first row's numbers, or a gauge. */
+export const SHOWS = ['grid', 'table', 'list', 'stat', 'headline', 'gauge', ...CHART_KINDS] as const;
 export type Show = (typeof SHOWS)[number];
 
 /** How the values that share one x stop and one series add up. */

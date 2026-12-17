@@ -15,7 +15,7 @@ export function sourceWords(s: PanelSource): string {
 }
 
 export function viewWords(v: PanelView): string {
-  const what = isChartKind(v.show) ? `a ${CHART_WORD[v.show].toLowerCase()} chart` : v.show === 'grid' ? "Orrery's grid" : v.show === 'stat' ? 'one number' : `a ${v.show}`;
+  const what = isChartKind(v.show) ? `a ${CHART_WORD[v.show].toLowerCase()} chart` : v.show === 'grid' ? "Orrery's grid" : v.show === 'stat' ? 'one number' : v.show === 'headline' ? 'the first row\'s numbers' : `a ${v.show}`;
   const ys = ysOf(v);
   return [what, ys.length ? `of ${ys.join(', ')}` : '', v.x ? `along ${v.x}` : '', v.split ? `split by ${v.split}` : ''].filter(Boolean).join(' ');
 }
@@ -23,7 +23,7 @@ export function viewWords(v: PanelView): string {
 export const panelWords = (p: PanelSpec): string => (sourceKind(p.source) === 'note' ? 'a note' : `${sourceWords(p.source)}, drawn as ${viewWords(p.view)}${p.range ? `, over the ${RANGE_WORD[p.range].toLowerCase()}` : ''}`);
 
 /** Each view's name in the builder. */
-export const SHOW_WORD: Readonly<Record<Show, string>> = { grid: "Orrery's grid", table: 'Table', list: 'List', stat: 'One number', gauge: 'Gauge', ...CHART_WORD };
+export const SHOW_WORD: Readonly<Record<Show, string>> = { grid: "Orrery's grid", table: 'Table', list: 'List', stat: 'One number', headline: 'Headline numbers', gauge: 'Gauge', ...CHART_WORD };
 
 /** Each source's name in the builder, and what it reads. */
 export const SOURCE_WORD: Readonly<Record<SourceKind, { readonly name: string; readonly says: string }>> = {

@@ -6,7 +6,7 @@ const n = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1)
 
 function shape(s: Shape): string {
   if (s.kind === 'rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}"${s.rx ? ` rx="${s.rx}"` : ''} fill="${s.fill}"${s.opacity !== undefined ? ` fill-opacity="${s.opacity.toFixed(2)}"` : ''}/>`;
-  if (s.kind === 'path') return `<path d="${s.d}" fill="${s.fill ?? 'none'}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.width ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : ''}${s.opacity !== undefined ? ` fill-opacity="${s.opacity.toFixed(2)}"` : ''}/>`;
+  if (s.kind === 'path') return `<path d="${s.d}" fill="${s.fill ?? 'none'}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.width ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : ''}${s.dash ? ' stroke-dasharray="5 4"' : ''}${s.opacity !== undefined ? ` fill-opacity="${s.opacity.toFixed(2)}"` : ''}/>`;
   if (s.kind === 'line') return `<line x1="${n(s.x1)}" y1="${n(s.y1)}" x2="${n(s.x2)}" y2="${n(s.y2)}" stroke="${s.stroke}" stroke-width="${s.width ?? 1}"${s.dash ? ' stroke-dasharray="4 3"' : ''}/>`;
   return `<text x="${n(s.x)}" y="${n(s.y)}" font-size="${s.size}" fill="${s.fill}"${s.anchor ? ` text-anchor="${s.anchor}"` : ''}${s.weight ? ` font-weight="${s.weight}"` : ''}>${esc(s.text)}</text>`;
 }

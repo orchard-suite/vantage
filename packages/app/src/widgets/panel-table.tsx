@@ -25,14 +25,40 @@ export function Cell({ v, c }: { readonly v: unknown; readonly c: FrameColumn })
 
 const numeric = (c: FrameColumn): boolean => c.kind === 'number' || c.kind === 'trend' || c.money !== undefined;
 
+/** Each number column that a light judges, with that light's column: the light draws beside its number, never in a column of its own. */
+export function litNumbers(frame: Pick<Frame, 'columns'>): ReadonlyMap<number, number> {
+  const lit = new Map<number, number>();
+  frame.columns.forEach((c, i) => {
+    if (c.kind !== 'light' || c.lights === undefined) return;
+    const n = frame.columns.findIndex((x) => x.id === c.lights);
+    if (n >= 0) lit.set(n, i);
+  });
+  return lit;
+}
+
+/** A number and, where Orrery judges it against a budget, its light beside it. */
+export function LitCell({ v, c, light }: { readonly v: unknown; readonly c: FrameColumn; readonly light?: { readonly v: unknown; readonly c: FrameColumn } | undefined }) {
+  const word = light ? lightOf(light.v) : undefined;
+  if (!word) return <Cell v={v} c={c} />;
+  return (
+    <span className="pn-tl">
+      <Cell v={v} c={c} />
+      <span className={`pn-light ${word}`}>{LIGHT_WORD[word]}</span>
+    </span>
+  );
+}
+
 /** Rows as a table, its first column opening each row's thing. */
 export function PanelTable({ frame, wide }: { readonly frame: Frame; readonly wide?: boolean }) {
+  const lit = litNumbers(frame);
+  const drawn = new Set(lit.values());
+  const shown = frame.columns.map((c, i) => ({ c, i })).filter(({ i }) => !drawn.has(i));
   return (
     <div className={`pn-table${wide ? ' wide' : ''}`}>
       <table>
         <thead>
           <tr>
-            {frame.columns.map((c) => (
+            {shown.map(({ c }) => (
               <th key={c.id} className={numeric(c) ? 'n' : undefined}>
                 {c.title}
               </th>
@@ -42,17 +68,21 @@ export function PanelTable({ frame, wide }: { readonly frame: Frame; readonly wi
         <tbody>
           {frame.rows.map((r) => (
             <tr key={r.key}>
-              {frame.columns.map((c, i) => (
-                <td key={c.id} className={numeric(c) ? 'n' : undefined}>
-                  {i === 0 && r.href ? (
-                    <a href={r.href} target="_blank" rel="noreferrer">
-                      <Cell v={r.values[i]} c={c} />
-                    </a>
-                  ) : (
-                    <Cell v={r.values[i]} c={c} />
-                  )}
-                </td>
-              ))}
+              {shown.map(({ c, i }) => {
+                const li = lit.get(i);
+                const light = li === undefined ? undefined : { v: r.values[li], c: frame.columns[li]! };
+                return (
+                  <td key={c.id} className={numeric(c) ? 'n' : undefined}>
+                    {i === 0 && r.href ? (
+                      <a href={r.href} target="_blank" rel="noreferrer">
+                        <LitCell v={r.values[i]} c={c} light={light} />
+                      </a>
+                    ) : (
+                      <LitCell v={r.values[i]} c={c} light={light} />
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

@@ -9,7 +9,7 @@
 import { useMemo } from 'react';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { isUnread, type Unread } from '../../../hub/src/web/today-model.ts';
-import { cellText, type Frame, type PanelData, type PanelStat } from '../../../hub/src/widgets/panel/frame.ts';
+import { cellText, LIGHT_WORD, type Frame, type PanelData, type PanelStat } from '../../../hub/src/widgets/panel/frame.ts';
 import { RANGE_WORD } from '../../../hub/src/dashboards/range.ts';
 import { gauge, isChartKind, LIGHT_PAINT, seriesPaint } from '../../../render/src/chart/index.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
@@ -23,7 +23,7 @@ import { Cell, PanelTable, Spark } from './panel-table.tsx';
 /** How tall a chart draws in a panel. */
 export const CHART_HEIGHT = 220;
 
-const iconOf = (show: PanelData['show']): IconName => (isChartKind(show) ? 'chart' : show === 'stat' || show === 'gauge' ? 'target' : show === 'grid' || show === 'table' ? 'table' : 'list');
+const iconOf = (show: PanelData['show']): IconName => (isChartKind(show) ? 'chart' : show === 'stat' || show === 'headline' || show === 'gauge' ? 'target' : show === 'grid' || show === 'table' ? 'table' : 'list');
 
 /** Rows as a list: each row's first value, and its second at the end of the line. */
 function PanelList({ frame }: { readonly frame: Frame }) {
@@ -50,12 +50,22 @@ function PanelList({ frame }: { readonly frame: Frame }) {
   );
 }
 
+/** A number's light as its color and its word, as Orrery judged it; nothing where it has no budget. */
+function LightWord({ stat }: { readonly stat: PanelStat }) {
+  return stat.light ? <span className={`pn-light ${stat.light}`}>{LIGHT_WORD[stat.light]}</span> : null;
+}
+
 function Stat({ stat }: { readonly stat: PanelStat }) {
   const paint = stat.light ? LIGHT_PAINT[stat.light] : seriesPaint(0);
   return (
     <div className={`pn-stat${stat.light ? ` ${stat.light}` : ''}`}>
       <span className="pn-n">{stat.text}</span>
-      {stat.caption ? <span className="pn-cap">{stat.caption}</span> : null}
+      {stat.caption || stat.light ? (
+        <span className="pn-cap">
+          {stat.caption}
+          <LightWord stat={stat} />
+        </span>
+      ) : null}
       {stat.spark && stat.spark.length > 1 ? (
         <span className="pn-spark">
           <Spark values={stat.spark} paint={paint} />
@@ -75,8 +85,26 @@ function Gauge({ stat }: { readonly stat: PanelStat }) {
   );
 }
 
+/** The first row's numbers, each large with its light and the word for it, side by side. */
+export function Headline({ stats }: { readonly stats: readonly PanelStat[] }) {
+  return (
+    <div className="pn-head-n">
+      {stats.map((s, i) => (
+        <div key={`${s.caption ?? ''}${i}`} className={`pn-stat${s.light ? ` ${s.light}` : ''}`}>
+          <span className="pn-n">{s.text}</span>
+          <span className="pn-cap">
+            {s.caption}
+            <LightWord stat={s} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Body({ d }: { readonly d: PanelData }) {
   if (d.note !== undefined) return <ChatMarkdown className="pn-note" text={d.note} />;
+  if (d.headline) return <Headline stats={d.headline} />;
   if (d.stat) return d.show === 'gauge' ? <Gauge stat={d.stat} /> : <Stat stat={d.stat} />;
   if (d.chart && isChartKind(d.show)) return <Chart kind={d.show} data={d.chart} height={CHART_HEIGHT} label={d.name} />;
   if (d.show === 'grid' && d.grid) return <PanelGrid grid={d.grid} {...(d.frame ? { frame: d.frame } : {})} />;
@@ -97,7 +125,7 @@ export function PanelWidget({ data, size }: { readonly data: PanelData | Unread;
   return (
     <section className={`wg pn pn-as-${data.show}`} aria-label={data.name}>
       <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} hint={ranged ? RANGE_WORD[data.range] : undefined} more={more} />
-      {data.empty && !data.stat && data.note === undefined ? <EmptyState spot="panel" size={size} /> : <Body d={data} />}
+      {data.empty && !data.stat && !data.headline?.length && data.note === undefined ? <EmptyState spot="panel" size={size} /> : <Body d={data} />}
     </section>
   );
 }

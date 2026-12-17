@@ -15,6 +15,9 @@ import { refreshFacts, spans } from './count.ts';
 import { gatherFacts } from '../insights/facts.ts';
 import { analyticsOf, lensOf, zoomOf } from './read.ts';
 import { analyticsThing } from './text.ts';
+import { analyticsHref, analyticsModel, analyticsView } from '../web/analytics-page.ts';
+import { pinnedTile } from '../widgets/analytics-tile.ts';
+import { tileRef } from '../widgets/tiles.ts';
 
 const kind = (prefix: string): string => `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n`;
 
@@ -116,6 +119,24 @@ describe('analytics', () => {
     expect((await read(ada.principal, '~')).totals).toMatchObject({ runs: 2, shipped: 3 });
     // Mine keeps her own runs and agents.
     expect((await read(ada.principal, '~', 'mine')).totals).toMatchObject({ runs: 1, shipped: 1 });
+  });
+
+  test('a tile pinned to a dashboard shows the numbers Analytics shows the same reader, at its zoom, everyone or their own', async () => {
+    const { t, ada, bob, adaAgent, bobAgent } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    for (const [i, title] of ['Bill the order', 'Send the receipt'].entries()) await put(t.ctx, bob.principal, { kind: 'BW', title }, `b${i}`);
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $1, 'viewer' from workspaces where slug like 'bob%'", [ada.principal.userId]);
+    await ship(t, adaAgent, 'ADA-1', 'a1');
+    await ship(t, bobAgent, 'BOB-1', 'b1');
+    await ship(t, bobAgent, 'BOB-2', 'b2');
+    for (const [zoom, mine] of [['payments', false], ['~', true]] as const) {
+      const page = analyticsModel(await analyticsView(t.ctx, ada.principal, zoom, mine ? 'mine' : undefined), analyticsHref());
+      expect(page.pin).toEqual({ zoom, mine });
+      const pinned = await Promise.all(page.tiles.map((x) => pinnedTile(t.ctx, ada.principal, tileRef(x.id, zoom, mine))));
+      expect(pinned.map((x) => ('n' in x ? [x.id, x.n, x.change] : x))).toEqual(page.tiles.map((x) => [x.id, x.n, x.change]));
+    }
+    expect(await pinnedTile(t.ctx, ada.principal, 'shipped@payments')).toMatchObject({ n: '3', zoom: 'Payments' });
+    expect(await pinnedTile(t.ctx, ada.principal, 'shipped@~?mine')).toMatchObject({ n: '1', mine: true });
   });
 
   test('analytics/<zoom> answers as text with the calls that read on, and a breakdown read whole', async () => {

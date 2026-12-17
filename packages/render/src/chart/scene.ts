@@ -18,7 +18,7 @@ export interface Tip {
 
 export type Shape =
   | { readonly kind: 'rect'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly fill: Paint; readonly opacity?: number; readonly rx?: number; readonly tip?: Tip }
-  | { readonly kind: 'path'; readonly d: string; readonly fill?: Paint; readonly stroke?: Paint; readonly width?: number; readonly opacity?: number; readonly tip?: Tip }
+  | { readonly kind: 'path'; readonly d: string; readonly fill?: Paint; readonly stroke?: Paint; readonly width?: number; readonly opacity?: number; readonly dash?: boolean; readonly tip?: Tip }
   | { readonly kind: 'line'; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly stroke: Paint; readonly width?: number; readonly dash?: boolean }
   | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: string; readonly size: number; readonly fill: Paint; readonly anchor?: 'start' | 'middle' | 'end'; readonly weight?: number };
 
@@ -55,6 +55,9 @@ export const PANEL: Paint = 'var(--panel)';
 
 /** The paint of the series at `i`: the families in their chart order, around again past the last. */
 export const seriesPaint = (i: number): Paint => `var(--path-${CHART_SERIES[i % CHART_SERIES.length]})`;
+
+/** The paint of a line a number is held to, such as its budget. */
+export const LIMIT: Paint = 'var(--health-off)';
 
 /** A light's paint: on track, worth a look, off track. */
 export const LIGHT_PAINT = { ok: 'var(--health-ok)', look: 'var(--health-risk)', off: 'var(--health-off)' } as const;

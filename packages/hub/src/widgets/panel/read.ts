@@ -36,8 +36,9 @@ interface Read {
   readonly view?: PanelView;
 }
 
-async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number): Promise<Read | Unread> {
-  const limit = shownRows(view);
+async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number, every: boolean): Promise<Read | Unread> {
+  // A view the rows will choose may be a chart, which reads every row Orrery gives.
+  const limit = every ? undefined : shownRows(view);
   if ('note' in s) return { title: '' };
   if ('vantage' in s) return { ...(await vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now)), ranged: true };
   const r = await readerFor(env.ctx, env.p);
@@ -54,21 +55,23 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   return { ...got, ...(distribution !== undefined ? { distribution } : {}) };
 }
 
-export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFilters = NO_FILTERS): Promise<PanelData | Unread> {
+/** `chosen` picks the view from the rows read, where the reader asks for one only the answer can name. */
+export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFilters = NO_FILTERS, chosen?: (f: Frame) => PanelView | undefined): Promise<PanelData | Unread> {
   const f = spec.range ? { ...given, range: spec.range } : given;
   const started = Date.now();
   const now = Date.now();
   const source = filled(spec.source, f.picks);
   try {
-    const got = await readSource(env, source, f, spec.view, now);
+    const got = await readSource(env, source, f, spec.view, now, chosen !== undefined);
     if ('missing' in got) return got;
     if ('note' in source) return { name: 'Note', show: spec.view.show, range: f.range, note: source.note };
     const frame = got.frame ?? { columns: [], rows: [], kept: 0 };
     env.ctx.log.debug('widget.panel.read', { source: Object.keys(source)[0], show: spec.view.show, rows: frame.rows.length, ms: Date.now() - started });
-    const shaped = shapeFrame(frame, got.view ?? spec.view, { range: f.range, zone: timeZone(), now });
+    const view = chosen?.(frame) ?? got.view ?? spec.view;
+    const shaped = shapeFrame(frame, view, { range: f.range, zone: timeZone(), now });
     return {
       name: got.title,
-      show: spec.view.show,
+      show: view.show,
       range: f.range,
       ...(got.ranged || shaped.ranged ? { ranged: true } : {}),
       ...(got.href ? { href: got.href } : {}),

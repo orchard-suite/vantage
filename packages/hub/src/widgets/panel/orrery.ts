@@ -25,10 +25,12 @@ export const PANEL_ROWS = 500;
 /** How many resources a trend charts when its choice is left at All. */
 const ALL_PICKS = 8;
 
+const BoundSchema = z.union([z.number(), z.object({ column: z.string() })]);
+const BudgetSchema = z.object({ max: BoundSchema.optional(), min: BoundSchema.optional() });
 const MoneySchema = z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() });
 const AnswerSchema = z
   .object({
-    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose()),
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined), light: z.object({ of: z.string().optional() }).loose().optional().catch(undefined), budget: BudgetSchema.optional().catch(undefined) }).loose()),
     rows: z.array(z.object({ blueprint: z.string().optional(), key: z.string(), values: z.array(z.unknown()) }).loose()),
     kept: z.number(),
     groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number(), totals: z.record(z.string(), z.unknown()).optional() }).loose()).optional(),
@@ -38,7 +40,7 @@ type Answer = z.infer<typeof AnswerSchema>;
 /** A query's rows as read, before any view: every row its sources match, up to Orrery's own bound. */
 const RowsSchema = z.object({ columns: z.array(z.object({ id: z.string(), title: z.string() }).loose()), rows: z.array(z.object({ values: z.array(z.unknown()) }).loose()) }).loose();
 const EntitySchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()) }).loose();
-const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose();
+const FieldSchema = z.object({ id: z.string().optional(), type: z.string().optional(), title: z.string().optional(), format: MoneySchema.optional().catch(undefined), light: z.string().optional().catch(undefined) }).loose();
 const BlueprintSchema = z.object({ id: z.string(), title: z.string(), fields: z.union([z.record(z.string(), FieldSchema), z.array(FieldSchema)]).optional() }).loose();
 
 /** The catalog as one person reads it: each call carries `for=` with their address. */
@@ -64,7 +66,8 @@ export const entityPage = (r: Reader, blueprint: string, key: string): string | 
 
 /** A shaped answer as a frame; a grouped answer is a row for each group, its count, and its totals, as Orrery's own page shows it. */
 export function answerFrame(r: Reader, a: Answer): Frame {
-  const col = (c: Answer['columns'][number]): FrameColumn => ({ id: c.id, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}) });
+  // A light says so, and which number it judges (ORC-1015), so the page draws it beside that number.
+  const col = (c: Answer['columns'][number]): FrameColumn => ({ id: c.id, title: c.title, ...(c.light ? { kind: 'light', ...(c.light.of ? { lights: c.light.of } : {}) } : c.kind ? { kind: c.kind } : {}), ...(c.format ? { money: c.format as Money } : {}), ...(c.budget ? { budget: c.budget } : {}) });
   if (a.groups?.length) {
     const groups = a.groups;
     const by = a.columns.find((c) => c.id === groups[0]!.column);
@@ -101,10 +104,11 @@ export async function savedQuery(r: Reader, id: string, limit = PANEL_ROWS): Pro
 }
 
 /** A blueprint as the person may see it: its title, and its fields in order, each with its type. */
-export async function blueprintOf(r: Reader, id: string): Promise<{ readonly title: string; readonly fields: readonly { readonly id: string; readonly title: string; readonly type: string; readonly money?: Money | undefined }[] }> {
+export async function blueprintOf(r: Reader, id: string): Promise<{ readonly title: string; readonly fields: readonly { readonly id: string; readonly title: string; readonly type: string; readonly money?: Money | undefined; readonly light?: string | undefined }[] }> {
   const bp = BlueprintSchema.parse(await r.call('GET', `/v1/blueprints/${encodeURIComponent(id)}`));
   const raw = bp.fields ?? {};
-  const one = (k: string, f: z.infer<typeof FieldSchema>) => ({ id: k, title: f.title ?? k, type: f.type ?? 'string', ...(f.format ? { money: f.format } : {}) });
+  // A field that holds the light of another's budget reads as a light (ORC-1015).
+  const one = (k: string, f: z.infer<typeof FieldSchema>) => ({ id: k, title: f.title ?? k, type: f.light ? 'light' : (f.type ?? 'string'), ...(f.format ? { money: f.format } : {}), ...(f.light ? { light: f.light } : {}) });
   const fields = Array.isArray(raw) ? raw.map((f) => one(f.id ?? '', f)) : Object.entries(raw).map(([k, f]) => one(k, f));
   return { title: bp.title, fields: fields.filter((f) => f.id) };
 }
@@ -151,7 +155,7 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
     const field = new Map(first.fields.map((f) => [f.id, f]));
     const column = (c: { readonly id: string; readonly title: string }): FrameColumn => {
       const f = field.get(c.id);
-      return { id: c.id, title: c.title, ...(f ? { kind: f.type } : {}), ...(f?.money ? { money: f.money } : {}) };
+      return { id: c.id, title: c.title, ...(f ? { kind: f.type } : {}), ...(f?.money ? { money: f.money } : {}), ...(f?.light ? { lights: f.light } : {}) };
     };
     const frame: Frame = { columns: raw.columns.map(column), rows: raw.rows.map((row, i) => ({ key: `${i}`, values: row.values })), kept: raw.rows.length };
     return { frame, title, ...(href ? { href } : {}), ...(range.length ? { ranged: true } : {}) };

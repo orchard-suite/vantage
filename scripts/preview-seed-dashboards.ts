@@ -14,7 +14,42 @@ const QUERIES = [
   { id: 'q-alerts', title: 'Open alerts by service' },
   { id: 'q-quiet', title: 'Repositories with no commit in ninety days' },
   { id: 'q-owners', title: 'Services by owning team' },
+  { id: 'q-cost', title: 'Program cost against budget' },
+  { id: 'q-spend', title: 'Cloud spend by day' },
 ];
+
+const USD = { kind: 'currency', currency: 'USD', minor: true };
+/** Each program's cost, each number judged against its budget by Orrery, which names the light of each (ORC-1015). */
+const COST = {
+  columns: [
+    { id: 'title', title: 'Program' },
+    { id: 'month', title: 'This month', kind: 'number', format: USD },
+    { id: 'month_light', title: 'This month, against budget', kind: 'enum', light: { of: 'month' } },
+    { id: 'year', title: 'Year to date', kind: 'number', format: USD },
+    { id: 'year_light', title: 'Year to date, against budget', kind: 'enum', light: { of: 'year' } },
+    { id: 'last_year', title: 'Last year', kind: 'number', format: USD },
+  ],
+  rows: [
+    ['Beacon', 1_842_000, 'look', 19_310_000, 'on_track', 17_960_000],
+    ['Comet', 612_500, 'on_track', 6_480_000, 'on_track', 5_120_000],
+    ['Payments', 2_960_000, 'off_track', 27_400_000, 'off_track', 21_800_000],
+  ],
+};
+
+/** Ninety days of cloud spend, each day held to its own budget, which Orrery names (ORC-1015). */
+const SPEND = (() => {
+  const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+  const days = Array.from({ length: 90 }, (_, i) => 89 - i);
+  return {
+    columns: [
+      { id: 'day', title: 'Day', kind: 'datetime' },
+      { id: 'spend', title: 'Spend', kind: 'number', format: USD, budget: { max: { column: 'budget' } } },
+      { id: 'budget', title: 'Budget', kind: 'number', format: USD },
+    ],
+    // Spend climbs through the quarter and passes its budget in the last two weeks; the budget steps up each month.
+    rows: days.map((ago, i) => [new Date(today - ago * 86_400_000).toISOString(), Math.round((1_500 + i * 9 + 140 * Math.sin(i / 2.3)) * 100), (ago >= 60 ? 1_600 : ago >= 30 ? 1_900 : 2_100) * 100]),
+  };
+})();
 
 const ALERTS = {
   columns: [
@@ -62,7 +97,7 @@ const OWNERS = {
   ],
 };
 
-const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS };
+const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS, 'q-cost': COST, 'q-spend': SPEND };
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -95,14 +130,47 @@ function actionAnswer(url: URL, init: RequestInit | undefined): Response | undef
   return Response.json({ ...a, canRun: true });
 }
 
-/** A stand-in for the catalog's saved queries and self-service actions; anything else goes to the next stand-in. */
+/** The monthly cloud cost report Ada may read, its editions newest first, each with the headline numbers it kept. */
+const COST_REPORT = (() => {
+  const now = new Date();
+  const month = (back: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
+  const said = ['Spend passed its budget in the last two weeks; storage grew fastest.', 'Spend held under budget; two idle clusters were retired.', 'The new region doubled egress for a week, then settled.', 'A quiet month, under budget everywhere.'];
+  const spend = [6_420_000, 5_310_000, 5_870_000, 4_990_000];
+  const budget = [6_000_000, 5_500_000, 5_500_000, 5_000_000];
+  const services = [48, 46, 46, 41];
+  return {
+    report: { key: 'cloud-cost', title: 'Monthly cloud cost' },
+    editions: said.map((summary, i) => ({
+      number: 24 - i,
+      publishedAt: new Date(month(i).getTime() + 2 * 86_400_000 + 15 * 3_600_000).toISOString(),
+      summary,
+      period: month(i + 1).toISOString().slice(0, 7),
+      headline: { spend: spend[i]!, budget: budget[i]!, services: services[i]!, share: Math.round((spend[i]! / budget[i]!) * 1000) / 10 },
+    })),
+    stats: [
+      { name: 'spend', title: 'Spend', format: USD },
+      { name: 'budget', title: 'Budget', format: USD },
+      { name: 'share', title: 'Of budget', unit: '%', decimals: 1 },
+      { name: 'services', title: 'Services billed' },
+    ],
+  };
+})();
+
+function reportAnswer(url: URL): Response | undefined {
+  if (url.pathname === '/v1/reports') return Response.json({ reports: [{ key: COST_REPORT.report.key, title: COST_REPORT.report.title, home: { title: 'Platform' } }], total: 1 });
+  const m = /^\/v1\/reports\/([^/]+)$/.exec(url.pathname);
+  if (!m) return undefined;
+  return decodeURIComponent(m[1]!) === COST_REPORT.report.key ? Response.json(COST_REPORT) : Response.json({ error: 'not found' }, { status: 404 });
+}
+
+/** A stand-in for the catalog's saved queries, reports, and self-service actions; anything else goes to the next stand-in. */
 export function dashboardsEndpoint(next: typeof fetch): typeof fetch {
   return Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
       if (url.origin !== CATALOG) return next(input, init);
       if (url.pathname === '/v1/queries') return Response.json({ queries: QUERIES });
-      const acted = actionAnswer(url, init);
+      const acted = actionAnswer(url, init) ?? reportAnswer(url);
       if (acted) return acted;
       const run = /^\/v1\/queries\/([^/]+)\/run$/.exec(url.pathname);
       if (!run) return next(input, init);
@@ -124,6 +192,14 @@ export async function seedDashboards<H>(call: (headers: H, method: string, path:
   await call(ada.headers, 'POST', '/dashboards', {
     name: 'Launch week',
     widgets: [
+      { kind: 'orrery', size: 's', ref: 'q-cost' },
+      { kind: 'orrery', size: 'm', ref: 'q-cost' },
+      { kind: 'orrery', size: 'l', ref: 'q-spend' },
+      { kind: 'analytics', size: 's', ref: 'shipped@~' },
+      { kind: 'analytics', size: 's', ref: 'runs@~?mine' },
+      { kind: 'report', size: 's', ref: 'cloud-cost' },
+      { kind: 'report', size: 'm', ref: 'cloud-cost' },
+      { kind: 'report', size: 'l', ref: 'cloud-cost' },
       { kind: 'item', size: 'm', ref: launch.key },
       { kind: 'program', size: 'm', ref: 'beacon' },
       { kind: 'orrery', size: 'l', ref: 'q-alerts' },

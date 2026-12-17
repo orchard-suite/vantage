@@ -35,7 +35,7 @@ export function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 function Mark({ s, point }: { readonly s: Shape; readonly point: (tip: Tip | undefined, e: MouseEvent<SVGElement>) => void }) {
   const hover = 'tip' in s && s.tip ? { onMouseMove: (e: MouseEvent<SVGElement>) => point(s.tip, e), onMouseLeave: (e: MouseEvent<SVGElement>) => point(undefined, e) } : {};
   if (s.kind === 'rect') return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.rx} fill={s.fill} fillOpacity={s.opacity} {...hover} />;
-  if (s.kind === 'path') return <path d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke} strokeWidth={s.width} strokeLinejoin="round" strokeLinecap="round" fillOpacity={s.opacity} {...hover} />;
+  if (s.kind === 'path') return <path d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke} strokeWidth={s.width} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash ? '5 4' : undefined} fillOpacity={s.opacity} {...hover} />;
   if (s.kind === 'line') return <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} strokeWidth={s.width ?? 1} strokeDasharray={s.dash ? '4 3' : undefined} />;
   return (
     <text x={s.x} y={s.y} fontSize={s.size} fill={s.fill} textAnchor={s.anchor} fontWeight={s.weight}>
