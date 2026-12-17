@@ -144,7 +144,7 @@ class Reader {
         return this.media(n);
       case 'mediaInline': {
         const f = this.links.file(str(n.attrs?.['id']));
-        return f ? `[${f.name}](attachment:${f.id})` : '';
+        return f ? `[${f.name.replace(/\[/g, '(').replace(/\]/g, ')')}](attachment:${f.id})` : '';
       }
       case 'extension':
       case 'inlineExtension':

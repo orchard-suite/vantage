@@ -31,6 +31,13 @@ test('masking hides tokens, labelled values, random runs, and key blocks, leaves
     ].join('\n');
     expect(maskSecrets(text)).toEqual({ text, count: 0 });
   }
+  // a link whose words end in a label keeps its address, and the words of a mask label nothing after it
+  {
+    const text = '![API token](attachment:att1) and [the password](https://docs.example.com/reset-2024)';
+    expect(maskSecrets(text)).toEqual({ text, count: 0 });
+    expect(maskSecrets('![API key rotation-2024.png](attachment:att3)').text).toBe(`![API key ${MASK}](attachment:att3)`);
+    expect(maskSecrets(`![login token: ${ATL}](attachment:att2)`).text).toBe(`![login token: ${MASK}](attachment:att2)`);
+  }
   // masking twice changes nothing
   {
     const once = maskSecrets(`password: ${RANDOM}`).text;
