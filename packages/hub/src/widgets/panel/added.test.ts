@@ -43,6 +43,12 @@ test('a count and a chart of names show what Orrery added up over every row, nev
   const s = addedFrame({ columns: [{ id: 'cost', title: 'Cost' }], rows: [], kept: 418, totals: { cost: 155.41 } }, addUpOf(spend, dated)!, spend);
   expect(shapeFrame(s.frame, s.view, O).stat?.value).toBe(155.41);
   expect(addUpOf({ show: 'bars', x: 'deployed_at', total: 'count' }, dated)).toBeUndefined();
+
+  // Money Orrery keeps in cents draws in dollars, with its symbol.
+  const byResource: PanelView = { show: 'hbars', x: 'title', y: 'cost', total: 'sum' };
+  const cents = { columns: [{ id: 'title', title: 'Title' }, { id: 'cost', title: 'Cost', format: { kind: 'currency', currency: 'USD', minor: true } }], rows: [], kept: 2, groups: [{ column: 'title', value: 'gateway', count: 1, totals: { cost: 791089 } }] };
+  const m = addedFrame(cents, addUpOf(byResource, dated)!, byResource);
+  expect(shapeFrame(m.frame, m.view, O).chart).toMatchObject({ prefix: '$', series: [{ values: [7910.89] }] });
 });
 
 test('a list asks Orrery in its own words: every condition value as text, and every column it sorts or draws by read', async () => {

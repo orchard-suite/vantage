@@ -78,11 +78,16 @@ export function lightOf(v: unknown): Light | undefined {
 }
 
 /** A number as Orrery's page shows it: money in its currency, anything else grouped with at most two decimals. */
-export function numberText(n: number, money?: Money): string {
-  if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+/** How a currency's values scale to whole units, and the symbol said before them. */
+export function moneyOf(money: Money): { readonly scale: number; readonly symbol: string } {
   const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency });
   const digits = f.resolvedOptions().maximumFractionDigits ?? 2;
-  return f.format(money.minor ? n / 10 ** digits : n);
+  return { scale: money.minor ? 10 ** digits : 1, symbol: f.formatToParts(0).find((p) => p.type === 'currency')?.value ?? '' };
+}
+
+export function numberText(n: number, money?: Money): string {
+  if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency }).format(n / moneyOf(money).scale);
 }
 
 /** A cell as text: a list joined, an empty value blank, a number as Orrery shows it, a trend as its newest point. */

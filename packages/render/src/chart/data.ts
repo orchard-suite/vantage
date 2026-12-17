@@ -19,6 +19,8 @@ export interface ChartData {
   readonly series: readonly ChartSeries[];
   /** Said after each number, such as `%` or ` ms`. */
   readonly unit?: string;
+  /** Said before each number, such as `$`. */
+  readonly prefix?: string;
   readonly decimals?: number;
 }
 

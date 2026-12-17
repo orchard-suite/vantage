@@ -28,6 +28,12 @@ export function compact(v: number, unit = '', decimals?: number): string {
   return `${s}${/[KMB]$/.test(s) && /^[a-z]/i.test(unit) ? ' ' : ''}${unit}`;
 }
 
+/** A chart's number as it reads: shortened, its prefix before and its unit after. */
+export function valueText(d: { readonly unit?: string | undefined; readonly prefix?: string | undefined; readonly decimals?: number | undefined }, v: number, decimals: number | undefined = d.decimals): string {
+  const text = compact(Math.abs(v), d.unit ?? '', decimals);
+  return `${v < 0 ? '-' : ''}${d.prefix ?? ''}${text}`;
+}
+
 function trim(v: number, places = 1): string {
   return v.toFixed(places).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
 }

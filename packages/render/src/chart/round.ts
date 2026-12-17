@@ -4,7 +4,7 @@
  * number's recent shape with no axis.
  */
 import type { ChartData } from './data.ts';
-import { compact } from './scales.ts';
+import { valueText } from './scales.ts';
 import { INK, LINE2, MUTED, PANEL, seriesPaint, type Paint, type Scene, type Shape } from './scene.ts';
 
 const arc = (cx: number, cy: number, r: number, a: number): readonly [number, number] => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -31,15 +31,15 @@ export function pie(d: ChartData, size: number, hole: number): Scene {
       const [x3, y3] = arc(cx, cx, r, a);
       return `L${f(x2)},${f(y2)}A${f(r)},${f(r)} 0 ${large} 0 ${f(x3)},${f(y3)}Z`;
     })() : `L${f(cx)},${f(cx)}Z`;
-    const value = compact(v, d.unit ?? '', d.decimals);
+    const value = valueText(d, v);
     shapes.push({ kind: 'path', d: `M${f(x0)},${f(y0)}A${f(R)},${f(R)} 0 ${large} 1 ${f(x1)},${f(y1)}${inner}`, fill: seriesPaint(k), stroke: PANEL, width: 1.5, tip: { title: d.labels[k] ?? '', rows: [{ name: `${Math.round((100 * v) / whole)}%`, paint: seriesPaint(k), value }] } });
     a = b;
   });
   if (r > 0) {
-    shapes.push({ kind: 'text', x: cx, y: cx + 4, text: compact(whole, d.unit ?? '', d.decimals), size: Math.max(14, size / 7), fill: INK, anchor: 'middle', weight: 600 });
+    shapes.push({ kind: 'text', x: cx, y: cx + 4, text: valueText(d, whole), size: Math.max(14, size / 7), fill: INK, anchor: 'middle', weight: 600 });
     if (d.series[0]?.name) shapes.push({ kind: 'text', x: cx, y: cx + 4 + Math.max(12, size / 10), text: d.series[0].name, size: 10, fill: MUTED, anchor: 'middle' });
   }
-  const legend = d.labels.map((name, k) => ({ name, paint: seriesPaint(k), value: `${compact(values[k]!, d.unit ?? '', d.decimals)} · ${Math.round((100 * values[k]!) / whole)}%` }));
+  const legend = d.labels.map((name, k) => ({ name, paint: seriesPaint(k), value: `${valueText(d, values[k]!)} · ${Math.round((100 * values[k]!) / whole)}%` }));
   return { width: size, height: size, shapes, legend };
 }
 

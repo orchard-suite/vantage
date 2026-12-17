@@ -8,7 +8,7 @@
  */
 import { compact, isChartKind, type ChartData, type ChartSeries } from '@vantage/render/chart';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
-import { cellText, isTrend, lightOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
+import { cellText, isTrend, lightOf, moneyOf, numberOf, numberText, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
 
@@ -125,7 +125,14 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
     stops.push('Other');
   }
   const span = timeX && stops.length ? new Date(stops[stops.length - 1]!).getTime() - new Date(stops[0]!).getTime() : 0;
-  return { labels: timeX ? stops.map((s) => timeLabel(s, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)) : stops, series, ...(v.unit ? { unit: v.unit } : {}) };
+  const labels = timeX ? stops.map((s) => timeLabel(s, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)) : stops;
+  // Money reads in whole units with its symbol before it, as the stat beside it does.
+  const money = total === 'count' ? undefined : f.columns[yIdx[0] ?? -1]?.money;
+  if (money) {
+    const { scale, symbol } = moneyOf(money);
+    return { labels, series: series.map((s) => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) })), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) };
+  }
+  return { labels, series, ...(v.unit ? { unit: v.unit } : {}) };
 }
 
 /** The rows whose time, in column `xi`, falls inside the range. */
