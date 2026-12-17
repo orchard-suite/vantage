@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.20.1](https://github.com/orchard-suite/vantage/compare/v7.20.0...v7.20.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for supersede ([c749667](https://github.com/orchard-suite/vantage/commit/c74966781919afcd7ba7ed59ee8ff3d0a92e3604))
+
 ## [7.20.0](https://github.com/orchard-suite/vantage/compare/v7.19.2...v7.20.0) (2026-12-17)
 
 ### Features
