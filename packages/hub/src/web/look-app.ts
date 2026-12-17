@@ -19,6 +19,14 @@ export const APP_CSS = `
 .map-bar h1{margin:0;font-size:var(--fs-m);font-weight:650;line-height:1;white-space:nowrap}
 .map-bar .seg{flex-wrap:nowrap;padding:1px}.map-bar .seg>a{height:24px;padding:0 8px}
 .map-page>.rm-mount{flex:1 1 0;height:auto;min-height:0;margin:0;border-top:0}
+/* On a phone Orchestrate scrolls as one page, and an order's sheet rises over the screen's foot, above the tab bar. */
+@media (max-width:640px){
+.main:has(>.wrap>.map-page){height:auto}
+.wrap:has(>.map-page),.map-page,.map-page>.rm-mount{flex:none;height:auto;overflow:visible}
+.map-page .rm{height:auto}
+.map-page .rm-stage{flex:none;height:auto}
+.map-page .rm-sheet{position:fixed;bottom:calc(61px + env(safe-area-inset-bottom));z-index:40;max-height:75dvh}
+}
 .agent .way{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .agent .way-name{font-size:12.5px;font-weight:510;color:var(--ink)}
 .agent .way .btn{align-self:flex-start}
