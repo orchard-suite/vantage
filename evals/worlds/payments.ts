@@ -155,6 +155,7 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
     { item: p5, link: { rel: 'waits-on', target: 'ticket:tracker#OPS-12' } },
     { item: risk, link: { rel: 'threatens', target: milestone } },
     { item: p1, hold: bob.email },
+    { item: saved, link: { rel: 'proof', target: outcome } },
     { item: saved, move: 'accepted', note: 'It serves the one-step outcome.' },
     { item: p7, delegate: true },
   );
