@@ -203,5 +203,10 @@ describe('a release that keeps requests open settles the old accepted ones quiet
     expect(await at('ADA-2')).toEqual({ state: 'accepted', class: 'in-progress' });
     await move(s.t.ctx, p, 'ADA-5', { to: 'done', note: 'Shipped.' }, 'm2');
     expect(await at('ADA-2')).toEqual({ state: 'resolved', class: 'done' });
+    // Its card names the release that carries the work it became, which another hub's connector waits on.
+    for (const [i, tag, at] of [[0, 'v1.4.0', '2026-03-01'], [1, 'v1.5.0', '2026-03-09']] as const)
+      await s.t.ctx.db.query('insert into item_links (item_id, rel, target) values ($1, $2, $3)', [(await s.t.ctx.db.query<{ id: string }>('select id from items where key = $1', [i ? 'ADA-5' : 'ADA-4']))[0]!.id, 'proof', `release:github.com/example/shop@${tag}@${at}T09:00:00.000Z@0123456789abcdef`]);
+    const card = (await s.t.json('/api/v1/items/ADA-2?fields=release', { headers: s.ada.headers })).body['card'];
+    expect(card).toEqual({ key: 'ADA-2', release: { repository: 'github.com/example/shop', tag: 'v1.5.0' } });
   });
 });
