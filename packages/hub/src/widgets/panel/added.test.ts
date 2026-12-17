@@ -55,6 +55,7 @@ test('a count and a chart of names show what Orrery added up over every row, nev
 
   // A value the view gives words reads by them, a yes or no and an empty value as much as a word.
   const failed = { columns: [{ id: 'failed', title: 'failed', kind: 'boolean' }], rows: [true, false, null].map((x, i) => ({ key: `${i}`, values: [x] })), kept: 3 };
+  expect(shapeFrame(failed, { show: 'stat', total: 'count', names: { rows: 'deploys' } }, central).stat?.caption).toBe('deploys');
   expect(shapeFrame(failed, { show: 'donut', x: 'failed', total: 'count', values: { Yes: 'Failed change', No: 'Healthy', None: 'Unknown' } }, central).chart?.labels).toEqual(['Failed change', 'Healthy', 'Unknown']);
 
   // Money Orrery keeps in cents draws in dollars, with its symbol.

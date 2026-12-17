@@ -169,7 +169,8 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
   const values = rows.map((r) => numberOf(r.values[yi])).filter((n): n is number => n !== null);
   const value = v.total ? add(v.total === 'count' ? rows.map(() => 1) : values, v.total) : yi < 0 ? (xi >= 0 ? rows.length : f.kept) : (values[0] ?? null);
   const text = value === null ? 'None' : col?.money ? numberText(value, col.money) : `${compact(value)}${unit}`;
-  const caption = !col || v.total === 'count' ? `${rows.length === 1 ? 'row' : 'rows'}` : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
+  // A count reads by what it counts when the view names `rows`, as every other column reads by its name.
+  const caption = !col || v.total === 'count' ? (v.names?.['rows'] ?? `${rows.length === 1 ? 'row' : 'rows'}`) : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
   return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
 }
 
