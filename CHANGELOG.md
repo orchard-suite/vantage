@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.29.1](https://github.com/orchard-suite/vantage/compare/v7.29.0...v7.29.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the backlog leaves a person's titles ([505d15f](https://github.com/orchard-suite/vantage/commit/505d15f732d5d5997b1ce5e2385f7e2042b37fcd))
+
 ## [7.29.0](https://github.com/orchard-suite/vantage/compare/v7.28.1...v7.29.0) (2026-12-17)
 
 ### Features
