@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.5](https://github.com/orchard-suite/vantage/compare/v7.24.4...v7.24.5) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a chart's last label never crowds ([b6df388](https://github.com/orchard-suite/vantage/commit/b6df388aad9d05505b7039819be2a8471e1df337))
+* **vantage:** move sprout pin for order words ([449ce32](https://github.com/orchard-suite/vantage/commit/449ce324e2aead732b37ef6e5f3245b946f91bad))
+
 ## [7.24.4](https://github.com/orchard-suite/vantage/compare/v7.24.3...v7.24.4) (2026-12-17)
 
 ### Bug Fixes
