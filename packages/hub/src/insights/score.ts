@@ -59,12 +59,14 @@ interface Row {
   readonly created_at: Date;
   readonly class: string;
   readonly by_hub: boolean;
+  /** The hub closed it because its finder was turned off: people had left it. */
+  readonly left_off: boolean;
 }
 
 /** How one finding stands now. */
 export function verdictOf(r: Row, now: Date): Verdict['how'] {
   if (r.class === 'done') return 'acted';
-  if (r.class === 'parked') return r.by_hub ? 'ended' : 'dismissed';
+  if (r.class === 'parked') return r.left_off ? 'ignored' : r.by_hub ? 'ended' : 'dismissed';
   return now.getTime() - r.created_at.getTime() >= IGNORED_DAYS * 86_400_000 ? 'ignored' : 'open';
 }
 
@@ -72,7 +74,8 @@ export function verdictOf(r: Row, now: Date): Verdict['how'] {
 async function verdicts(db: Db, orgId: string, since: Date, now: Date): Promise<Verdict[]> {
   const rows = await db.query<Row>(
     `select i.labels ->> 'detector' as detector, i.created_at, i.class,
-            i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state) as by_hub
+            i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state) as by_hub,
+            i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state and e.data ->> 'note' = f.reason) as left_off
        from items i join item_kinds k on k.id = i.kind_id
        left join finder_switches f on f.org_id = i.org_id and f.detector = i.labels ->> 'detector'
       where i.org_id = $1 and k.root = 'insight' and i.labels ? 'detector' and i.created_at >= greatest($2::timestamptz, coalesce(f.on_at, $2::timestamptz))`,
