@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.56.0](https://github.com/orchard-suite/vantage/compare/v7.55.2...v7.56.0) (2026-12-17)
+
+### Features
+
+* **vantage:** list every readable space for readers ([1f1a0dd](https://github.com/orchard-suite/vantage/commit/1f1a0dd503f03df4f9a604168a1e023e15297e9f))
+
 ## [7.55.2](https://github.com/orchard-suite/vantage/compare/v7.55.1...v7.55.2) (2026-12-17)
 
 ### Bug Fixes
