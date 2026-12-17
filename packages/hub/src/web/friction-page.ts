@@ -55,7 +55,7 @@ function tiles(s: Score, finders: Finders | null): FrictionTile[] {
   const week = `the last ${RATE_DAYS} days`;
   return [
     h.cards
-      ? { n: `${h.cards.real}`, what: 'cards truly need you', note: `${h.cards.bookkeeping} bookkeeping${h.cards.unsorted ? `, ${h.cards.unsorted} unsorted` : ''}` }
+      ? { n: `${h.cards.real}`, what: 'cards truly need you', note: `of ${h.cards.real + h.cards.bookkeeping + h.cards.unsorted} on your Inbox; ${h.cards.bookkeeping} bookkeeping${h.cards.unsorted ? `, ${h.cards.unsorted} unsorted` : ''}` }
       : { n: 'none yet', what: 'cards counted today', note: 'counted at your next Inbox build' },
     h.chatRate === null
       ? { n: 'not counted', what: 'questions in chat per 100 messages you typed', note: `${rate(h.itemRate)} on items` }
