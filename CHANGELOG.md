@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.41.0](https://github.com/orchard-suite/vantage/compare/v7.40.0...v7.41.0) (2026-12-17)
+
+### Features
+
+* **vantage:** a panel gives its values words ([3eabeb4](https://github.com/orchard-suite/vantage/commit/3eabeb433bc8d459b098d05db4c4da0c8cbc54f9))
+
 ## [7.40.0](https://github.com/orchard-suite/vantage/compare/v7.39.3...v7.40.0) (2026-12-17)
 
 ### Features
