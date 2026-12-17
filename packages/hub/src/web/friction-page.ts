@@ -121,7 +121,7 @@ export function frictionModel(s: Score, finders: Finders | null): FrictionModel 
     charts: charts(s),
     kinds: s.kinds.map((k) => ({ what: k.what, need: NEED_WORDS[k.need], n: k.n })),
     steps: [...steps].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind: stepWords(kind), n })),
-    finders: finders ? finders.map((f) => ({ about: f.about === 'retired' ? `${f.id} (retired)` : f.about, made: f.made, acted: f.acted, dismissed: f.dismissed, ignored: f.ignored, off: f.off?.reason ?? null })) : null,
+    finders: finders ? finders.map((f) => ({ about: f.about === 'retired' ? f.id : f.about, made: f.made, acted: f.acted, dismissed: f.dismissed, ignored: f.ignored, off: f.off ? (f.off.reason.startsWith('Retired') ? 'retired' : 'turned off') : null })) : null,
     releases: s.releases.map((r) => ({ version: r.version, day: short(r.day) })),
     zone: s.zone,
     days: s.days.length,
