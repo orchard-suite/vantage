@@ -43,7 +43,7 @@ describe('one lane of runs', () => {
     const width = 480;
     const l: LaneIn = { x: (m) => (m / (span / 60_000)) * width, min: (at) => (Date.parse(at) - Date.parse(FROM)) / 60_000, nowAt: undefined, now: undefined, width, mark: () => ({}), clock: (at) => at, photos: new Map() };
     const acts: Activity[] = RUNS.map((r) => ({ id: r.id, kind: 'run', at: r.start, end: r.end, title: r.title, who: [], key: r.key!, href: r.href!, run: r.state }));
-    const today = marks(drawIn(<>{agentsLane({ runs: runsOf(acts, l), of: acts, l })}</>).container);
+    const today = marks(drawIn(<>{agentsLane({ runs: runsOf(acts, l), of: acts, pulse: [], l })}</>).container);
 
     const shop = SCHEDULE_FIXTURE.programs[0]!;
     const data: ScheduleData = { ...SCHEDULE_FIXTURE, now: TO, programs: [{ ...shop, lanes: shop.lanes.map((x, i) => (i ? x : { ...x, today: RUNS })) }] };

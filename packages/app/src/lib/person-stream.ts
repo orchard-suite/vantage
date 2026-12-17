@@ -1,0 +1,42 @@
+/**
+ * The reader's own stream (VAN-3080), opened once for the page however
+ * many parts of it listen: `items` when something of theirs moved, and
+ * `pulse` with the minutes their agents just worked in (VANW-1378). It
+ * closes when the last listener goes.
+ */
+import { PERSON_EVENTS_PATH } from '../../../hub/src/web/app-paths.ts';
+import { openStream } from './door.ts';
+import type { EventStream } from './event-stream.ts';
+
+/** What the stream says. */
+export type PersonEvent = 'items' | 'pulse';
+
+type Heard = (data: string) => void;
+
+let stream: EventStream | null = null;
+const ears = new Map<PersonEvent, Set<Heard>>();
+
+/** Hears one kind of the reader's events until the returned call; nothing where the page can open no stream. */
+export function hearPerson(event: PersonEvent, heard: Heard): () => void {
+  if (!stream) stream = openStream(PERSON_EVENTS_PATH);
+  const s = stream;
+  if (!s) return () => undefined;
+  let set = ears.get(event);
+  if (!set) {
+    const fresh = new Set<Heard>();
+    ears.set(event, fresh);
+    s.addEventListener(event, (e) => {
+      for (const h of fresh) h(e.data);
+    });
+    set = fresh;
+  }
+  set.add(heard);
+  const own = set;
+  return () => {
+    own.delete(heard);
+    if ([...ears.values()].some((x) => x.size > 0)) return;
+    s.close();
+    if (stream === s) stream = null;
+    ears.clear();
+  };
+}

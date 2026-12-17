@@ -26,6 +26,7 @@ import { initials } from '../lib/people.ts';
 import { columnsOf, dodge, rowsByPixels } from './day-axis.ts';
 import { isTalk } from './day-plot.ts';
 import { APP, JOIN_EARLY_MIN, MADE, SHOW, calWord, minutesWord, talkName } from './day-bits.tsx';
+import { pulseStrip, type PulseBar } from './day-pulse.tsx';
 
 /** What a mark carries: what it opens, and the words its tip and a reader say. */
 export type MarkOf = (id: string, items: readonly Activity[], label: string) => Record<string, unknown>;
@@ -316,14 +317,16 @@ function bindMark(el: HTMLElement, props: Record<string, unknown>): void {
   }
 }
 
-export function agentsLane({ runs, of, l }: { readonly runs: RunLaneLayout; readonly of: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+/** The Agents lane: how busy the agents were each minute (VANW-1378), over each run from its start to its end. */
+export function agentsLane({ runs, of, pulse, l }: { readonly runs: RunLaneLayout; readonly of: readonly Activity[]; readonly pulse: readonly PulseBar[]; readonly l: LaneIn }): ReactNode {
   const byId = new Map(of.map((a) => [a.id, a]));
   // Each bar says what it opens now, while the ribbon is drawn, so the card it opens knows it.
   const props = new Map(runs.marks.map((m) => [m.run.id, l.mark(m.run.id, [byId.get(m.run.id)!], m.label)]));
   const bind = (el: HTMLElement, m: LaneMark): void => bindMark(el, props.get(m.run.id) ?? {});
   return (
     <div className="rb-track rb-runs" style={{ width: px(l.width) }}>
-      <RunLane lane={runs} width={l.width} bind={bind} />
+      {pulse.length ? pulseStrip({ bars: pulse, l }) : null}
+      {runs.marks.length || !pulse.length ? <RunLane lane={runs} width={l.width} bind={bind} /> : null}
     </div>
   );
 }

@@ -4,9 +4,12 @@
  * that claimed nothing (one still open, one that ended, one that only
  * wrote notes and a link) have no lane. Notes from a run at work are its
  * marks. The jobs no person started sit apart: a routine through the
- * night and the day, and one run under a delegation.
+ * night and the day, and one run under a delegation. Each conversation's
+ * pulse fills its hours: bursts of tool calls with quiet stretches between.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { keepPulse } from '../packages/hub/src/day/pulse.ts';
+import { minuteOf } from '../packages/hub/src/day/pulse-model.ts';
 
 type Headers = Record<string, string>;
 type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -62,6 +65,18 @@ export async function seedSessions(t: TestApp, call: Call, agents: { readonly be
         where item_id = $1 and position = (select position from item_events where item_id = $1 and run = $2 and type in ('noted', 'linked') order by position offset $4 limit 1)`,
       [id, run, ago(hours), nth],
     );
+  }
+  // How busy each conversation was, minute by minute: bursts while it worked, quiet while its person read.
+  const who = (await t.ctx.db.query<{ org_id: string; user_id: string }>('select org_id, user_id from runs where id = $1', [ASKED[0]![0]]))[0]!;
+  for (const [i, [run, , start, end]] of ASKED.entries()) {
+    const counts = new Map<number, number>();
+    const from = minuteOf(Date.now() - start * 3_600_000);
+    const to = minuteOf(Date.now() - end * 3_600_000);
+    for (let m = from; m <= to; m++) {
+      const wave = Math.sin((m - from) / (7 + i * 3)) + Math.sin((m - from) / 2.3 + i);
+      if (wave > 0.2) counts.set(m, Math.max(1, Math.round(wave * (6 + i * 4) + ((m * 7 + i) % 5))));
+    }
+    await keepPulse(t.ctx.db, { orgId: who.org_id, userId: who.user_id }, { run }, counts);
   }
   for (const [run, , start, end] of ASKED) {
     await t.ctx.db.query('update runs set started_at = now() - make_interval(secs => $2) where id = $1', [run, ago(start)]);

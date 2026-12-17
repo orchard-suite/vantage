@@ -4,7 +4,7 @@
  * a sliver, and the hours before and after work fold into a cap the person
  * opens with a press. Its lanes (`day-marks.tsx`), each drawn only while a
  * connected source fills it: Calendar, Mail, Work, Made for you, and
- * Agents. Over it, on today, what is on now and next and what came since
+ * Agents, with how busy they were each minute (`day-pulse.tsx`). Over it, on today, what is on now and next and what came since
  * the person last looked (`day-now.tsx`). A press on a mark opens its card
  * over the ribbon at the mark (`day-pop.tsx`). The strip opens on now, or
  * on the working day of a past day; when now scrolls out of view, a button
@@ -18,6 +18,7 @@ import { axisOf, type Widths } from './day-axis.ts';
 import { activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
 import { agentsLane, calendarLane, madeLane, mailLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
 import { Pop, type Picked } from './day-pop.tsx';
+import { pulseBars } from './day-pulse.tsx';
 import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
 import { usePhotos } from './day-photos.ts';
@@ -96,6 +97,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   };
   const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock, photos };
   const runs = runsOf(of('run'), l);
+  const pulse = pulseBars(m.pulse, l);
   const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
   const nowPx = nowAt !== undefined ? axis.x(nowAt) : undefined;
 
@@ -211,7 +213,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
     mail: sees('mail-in', 'mail-out') ? mailLane({ ins: of('mail-in'), outs: of('mail-out'), l }) : null,
     work: workLane({ asks: sees('asked') ? of('asked') : [], closes: of('closed'), l }),
     made: sees('made') ? madeLane({ made: of('made'), l }) : null,
-    runs: sees('run') ? agentsLane({ runs, of: of('run'), l }) : null,
+    runs: sees('run') || pulse.length ? agentsLane({ runs, of: of('run'), pulse, l }) : null,
   };
   const items = picked ? opens.get(picked.id) : undefined;
   const all = new Map(acts.map((a) => [a.id, a]));

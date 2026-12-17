@@ -10,6 +10,7 @@
  * the copy (takeover.ts): a copy that stops hands its turn over, and a turn another
  * copy began is taken up here.
  */
+import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -565,7 +566,13 @@ export class ConversationRun {
     const kept = this.writes.then(async () => {
       if (this.lost) return false;
       try {
-        await append(this.deps.ctx.db, this.id, bodies, { runner: this.deps.runner, ...(also ? { also } : {}) });
+        const ctx = this.deps.ctx;
+        // The hub's own sessions run no hooks: the hub counts their pulse with the events, in the same transaction.
+        const pulse = async (tx: Db): Promise<void> => {
+          await also?.(tx);
+          await pulseNow(ctx, { orgId: this.row.org_id, userId: this.row.user_id }, { conversation: this.id }, sproutEvents(bodies), tx);
+        };
+        await append(ctx.db, this.id, bodies, { runner: this.deps.runner, also: pulse });
         return true;
       } catch (err) {
         if (err instanceof LeaseLost) {

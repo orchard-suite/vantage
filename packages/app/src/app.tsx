@@ -10,7 +10,6 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import type { Crumb, PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
-import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
 import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
@@ -38,7 +37,7 @@ import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import type { ItemCall } from './frame/palette-item.ts';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
-import { openStream } from './lib/door.ts';
+import { hearPerson } from './lib/person-stream.ts';
 import { useScroll } from './lib/use-scroll.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
@@ -122,10 +121,8 @@ function usePage(href: string): { readonly fetched: Fetched | undefined; readonl
 function useLive(): void {
   const client = useQueryClient();
   useEffect(() => {
-    const events = openStream(PERSON_EVENTS_PATH);
-    if (!events) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    events.addEventListener('items', () => {
+    const stop = hearPerson('items', () => {
       clearTimeout(t);
       t = setTimeout(() => {
         void client.invalidateQueries({ queryKey: ['page'] });
@@ -134,7 +131,7 @@ function useLive(): void {
     });
     return () => {
       clearTimeout(t);
-      events.close();
+      stop();
     };
   }, [client]);
 }

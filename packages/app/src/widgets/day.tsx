@@ -10,7 +10,7 @@
  * it is read again each minute while the page is open, so a transcript
  * shows soon after Teams posts it.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
@@ -20,6 +20,8 @@ import { get, send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
 import { WORK_FROM, WORK_TO, activityOf, hourWord, isTalk, minutesIn } from '../views/day-plot.ts';
 import { FullDay } from '../views/day-full.tsx';
+import { hearPerson } from '../lib/person-stream.ts';
+import { foldPulse, type DayPulse } from '../../../hub/src/day/pulse-model.ts';
 import { Ribbon } from '../views/day-ribbon.tsx';
 import { KIND, Reader, TalkActs, TalkState, plural, spanOf, talkName } from '../views/day-bits.tsx';
 import { Head } from './frame.tsx';
@@ -136,7 +138,16 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
   const all = useQuery({ queryKey: ['day', day ?? 'today', 'all'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, false), signal), staleTime: 30_000, retry: false, refetchInterval: (q) => (q.state.data?.today ? AGAIN_MS : false), refetchOnWindowFocus: true });
   // Where the person was last away: told once per minute the page is open, so a reload never counts as a look.
   const look = useQuery({ queryKey: ['day-look'], queryFn: () => send<{ since: string | null }>('POST', '/api/v1/day/look'), staleTime: Infinity, refetchInterval: AGAIN_MS, refetchIntervalInBackground: false, retry: false });
-  const m = all.data ?? own.data;
+  // Today's Agents lane grows as the agents work: each pulse on the reader's stream folds into the day read last (VANW-1378).
+  const [live, setLive] = useState<DayPulse | undefined>();
+  const read = all.data ?? own.data;
+  const today = read?.today === true;
+  useEffect(() => {
+    setLive(undefined);
+    if (!today) return;
+    return hearPerson('pulse', (data) => setLive((was) => foldPulse(was, JSON.parse(data) as DayPulse)));
+  }, [today, read?.day]);
+  const m = read && live ? { ...read, pulse: foldPulse(read.pulse, live) } : read;
   const now = m?.today ? new Date().toISOString() : undefined;
   const c = m?.fold.counts;
   const hint = c ? [m && !m.today ? m.label : '', c.talks ? plural(c.talks, 'conversation') : '', c.in ? `${c.in} in` : '', c.out ? `${c.out} sent` : '', c.closed ? `${c.closed} closed` : ''].filter(Boolean).join(', ') : '';
