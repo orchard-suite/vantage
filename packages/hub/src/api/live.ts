@@ -16,7 +16,6 @@ import { checkTool } from '../live/check.ts';
 import { requireRoom } from '../roles.ts';
 import { HttpError } from '../http.ts';
 import { liveBack } from '../live/session.ts';
-import { seatBack } from '../sprout/seats.ts';
 import { sharedBack } from '../sprout/shared-back.ts';
 import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
@@ -44,9 +43,6 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/live/{id}', summary: "One live session as the runtime reads it back before it answers the session's secret: its person, whether it is open, the templates the hub gives them (each personal one, and each space one with the install that covers them), and the hub's own tools with what each sends out (ORC-0068). Only the runtime's own agent or an admin reads one", tag: 'jobs' });
   app.get('/live/:id', async (c) => c.json(await liveBack(ctx, principal(c), c.req.param('id'))));
-
-  reg.add({ method: 'get', path: '/sprout/seats/{id}', summary: "One Sprout seat as the runtime reads it back before it runs its Claude Code (ORC-0071): its person, whether it still runs, and what it may spend on the model. Only the runtime's own agent or an admin reads one", tag: 'jobs' });
-  app.get('/sprout/seats/:id', async (c) => c.json(await seatBack(ctx, principal(c), c.req.param('id'))));
 
   reg.add({ method: 'get', path: '/sprout/shared/{id}', summary: "One conversation on the shared host as the runtime reads it back before it opens a sandbox for it (ORC-0077): its person, whether it still runs there, and what its person may still spend on the model. Only the runtime's own agent or an admin reads one", tag: 'jobs' });
   app.get('/sprout/shared/:id', async (c) => c.json(await sharedBack(ctx, principal(c), c.req.param('id'))));

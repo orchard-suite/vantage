@@ -2328,10 +2328,11 @@ export interface IndexTarget {
   message goes to one, and a machine's line is refused; what was said
   stays readable.
 - Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
-  the hub. Claude Code runs in the hub's engine, apart from the pages
-  people read (below), or, with `SPROUT_RUNS_IN=graft`, in Graft's seats'
-  engine, where the hub's engine holds only the pipe and no credential of
-  the hub's reaches the process (ORC-0071); either way with its shell and
+  the hub. On an estate with a shared host, every conversation runs there,
+  on the template its person names or the admin's default (ORC-0080),
+  equipped as the person's laptop is. A hub with no shared host runs
+  Claude Code in its own engine, apart from the pages people read
+  (below), with its shell and
   file tools off; its only tools are the hub's own, behind the same door
   and gate as the person's other calls, called as the person with Sprout
   named beside them, plus asking the person a question, proposing a
@@ -2838,9 +2839,9 @@ export interface IndexTarget {
   host resolves only to public addresses. The pod that runs Claude Code
   reaches the public internet less every private, local, and link-local
   range, so an address that changes after the check still reaches nothing
-  inside: with `engine.runsIn: hub` the chart gives the engine that egress
-  policy (DNS, its namespace, the namespaces `engine.egress` names); with
-  `graft`, Graft's seats hold it. An act that reaches other people waits on
+  inside: the chart gives the engine that egress policy (DNS, its
+  namespace, the namespaces `engine.egress` names); on the shared host,
+  Graft's sandbox holds it. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,

@@ -389,6 +389,10 @@ describe('the shared host', () => {
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
     expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
     expect(run).toMatchObject({ host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` });
+    // With a default template, a chat that names none runs on the shared host too, on that template (ORC-0080).
+    const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
+    await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
+    expect((await h.call(BEN, SPROUT_API, 'POST', {})).body).toMatchObject({ host: 'sandbox', template: CODER });
     await h.say(BEN, chat.id, ASKS.reply('FIG'));
     await h.say(ANA, run.id, 'Start on it.');
     expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);

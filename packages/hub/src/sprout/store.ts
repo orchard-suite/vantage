@@ -114,12 +114,17 @@ export async function createConversation(db: Db, owner: Owner, model: string, ho
  * (VAN-5042 point 5). Two first messages at once make one: the second finds
  * the first's.
  */
-export async function dayConversation(db: Db, owner: Owner, model: string, day: string, title: string): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
+export async function dayConversation(db: Db, owner: Owner, model: string, day: string, title: string, place: { readonly host?: string; readonly template?: string } = {}): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
   const id = `cnv_${randomId()}`;
-  const [made] = await db.query<ConversationRow>(
-    'insert into sprout_conversations (id, org_id, user_id, model, day, title) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, user_id, day) where day is not null do nothing returning *',
-    [id, owner.orgId, owner.userId, model, day, title],
-  );
+  const made = await db.transaction(async (tx) => {
+    const [row] = await tx.query<ConversationRow>(
+      'insert into sprout_conversations (id, org_id, user_id, model, day, title, host, template) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (org_id, user_id, day) where day is not null do nothing returning *',
+      [id, owner.orgId, owner.userId, model, day, title, place.host ?? null, place.template ?? null],
+    );
+    // On a host, the day's conversation runs there as any other does (ORC-0080).
+    if (row && place.host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
+    return row;
+  });
   if (made) {
     await db.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
     return { row: made, made: true };
