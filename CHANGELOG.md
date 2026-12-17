@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.51.0](https://github.com/orchard-suite/vantage/compare/v7.50.0...v7.51.0) (2026-12-17)
+
+### Features
+
+* **vantage:** credit confluence pages to writers ([ba6a81d](https://github.com/orchard-suite/vantage/commit/ba6a81d2e8ab2f5ed460065c9c9a2d9bca956b31))
+
 ## [7.50.0](https://github.com/orchard-suite/vantage/compare/v7.49.0...v7.50.0) (2026-12-17)
 
 ### Features
