@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.65.0](https://github.com/orchard-suite/vantage/compare/v7.64.1...v7.65.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one goals page, cut to a space ([417b678](https://github.com/orchard-suite/vantage/commit/417b6780919d169e8eccdc6e9e98d8e01b5693c9))
+
 ## [7.64.1](https://github.com/orchard-suite/vantage/compare/v7.64.0...v7.64.1) (2026-12-17)
 
 ### Bug Fixes
