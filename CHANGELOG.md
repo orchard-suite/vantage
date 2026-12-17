@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.55.2](https://github.com/orchard-suite/vantage/compare/v7.55.1...v7.55.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** hosted sessions take the model order ([c16c6f5](https://github.com/orchard-suite/vantage/commit/c16c6f5ea8d380f0f10bbdf7b60a0495274a75e1))
+
 ## [7.55.1](https://github.com/orchard-suite/vantage/compare/v7.55.0...v7.55.1) (2026-12-17)
 
 ### Bug Fixes
