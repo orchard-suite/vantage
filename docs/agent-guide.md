@@ -9183,20 +9183,43 @@ views: []
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
   - Roadmap health (VAN-3067), on every type with a horizon:
-    `owed-work`, an accepted record that says what it means for the
-    code and no item links, decided since its registry's first record an
-    item links; `shipped-open`, work a release carries whole, with lines of
-    its Done when still open, that nobody moved for two days; `no-outcome`, an item under no initiative
-    where other items of its type sit under one; `big-unsplit`, an XL
-    with no parts; `wait-order`, an item in now that waits on one in a
-    later horizon, or placed before one it waits on; `wait-broken`, waits
-    that loop, or a wait on a dropped item; `now-unready`, an item in now
-    with no size or no change for a week; `now-unordered`, a type with
-    two or more items in now and none placed; `seamless-record`, a record
-    filed since the spine that sits on none of its seams (only an idea
-    that adds or changes a seam needs a record; any other is an item
-    under its initiative). Each ends itself once the roadmap no longer shows
+    `wait-order`, an item in now that waits on one in a later horizon,
+    or placed before one it waits on; `wait-broken`, waits that loop, or
+    a wait on a dropped item; `now-unready`, an item in now with no size
+    or no change for a week; `now-unordered`, a type with two or more
+    items in now and none placed; `seamless-record`, a record filed
+    since the spine that sits on none of its seams (only an idea that
+    adds or changes a seam needs a record; any other is an item under
+    its initiative). Each ends itself once the roadmap no longer shows
     it: fix the roadmap, and the hub dismisses the card with that reason.
+- **A fault is told at the write, not found later** (VAN-3195). Filing
+  never blocks (VAN-3186), so a write lands, and its answer ends with
+  `Fix now:` and the fix, when it files an item under no initiative
+  where the type's other items sit under one (it names the initiatives
+  to pick from; leave it flat when none fits), sizes an item XL with no
+  parts (file its parts under it), or puts an item in now with no size
+  where the type is sized (set its size). Make the fix in your next
+  call. No card is filed for any of them.
+- **The hub makes a fix it can make itself** (VAN-3195). A record that
+  cites a superseded record, lists one no longer in force as related, or
+  uses a retired name with one exact replacement is rewritten by the
+  hub as a wording fix, so its Last updated stays and what a person said
+  is untouched. The `stale-reference` card is still filed, as news to
+  its owner, and ends at once as acted on; its first line says what
+  changed and how to put it back. A retired word of prose is rewritten
+  by meaning, so it stays a card.
+- **Each finder keeps a score** (VAN-3195). A finding ends acted on,
+  dismissed, ignored (still open 7 days after it was made), or ended by
+  the hub because it no longer holds, which counts neither way. Over 30
+  days, a finder with at least 10 verdicts and fewer than 1 in 5 acted
+  on is turned off: the hub dismisses its open cards with the reason
+  and tells each person who held one. `GET /api/v1/insights/finders`
+  lists every finder's score, by day, and whether it is off or retired;
+  an admin turns one on again with `POST
+  /api/v1/admin/finders/<id>/on`, and its score starts over. Retired:
+  `owed-work` and `shipped-open` (VAN-3193 keeps an item's books from
+  commits, and a decision built in its conversation files no item),
+  `no-outcome` and `big-unsplit` (told at the write).
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its
   facts. Its body opens with one line for a person, what to do about

@@ -25,6 +25,8 @@ import { clip } from '../tracking/notices.ts';
 import { TITLE_MAX, type EventData } from '../tracking/state.ts';
 import { fingerprint, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
+import { hubReword } from '../decisions/hub-wording.ts';
+import { endByRecord } from './insight.ts';
 
 const ROOT = "k.root";
 
@@ -102,6 +104,12 @@ export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net',
   ].join('\n');
 }
 
+/** A finding the hub already fixed: its lead says what changed and how to undo it, and it offers no fix to make. */
+function withoutFix(f: Finding, lead: string): Finding {
+  const { fix: _fix, mend: _mend, ...rest } = f;
+  return { ...rest, lead };
+}
+
 /** A body without its last line, which says when and how it was found. */
 const unstamped = (body: string): string => body.slice(0, body.lastIndexOf('\nFound by '));
 
@@ -140,6 +148,12 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const subject = clip(f.subject, 200);
     const prior = priors.get(subject) ?? [];
     if (!wanted(prior, fp)) {
+      // An open finding whose fix the hub can make now is made and ended, so none waits on a person (VAN-3195).
+      const waiting = prior.find((x) => x.class === 'not-started');
+      if (waiting && f.mend && (await hubReword(ctx, orgId, f.mend, f.fix?.why ?? f.title))) {
+        await endByRecord(ctx, orgId, waiting.id, subject);
+        continue;
+      }
       if (await reword(ctx, orgId, detector, f, by, today, prior.find((x) => x.class === 'not-started'))) ctx.log.info('insights.reworded', { orgId, detector: detector.id, subject: f.subject });
       continue;
     }
@@ -155,18 +169,22 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const id = randomId();
     const start = startState(def);
     const title = clip(f.title, TITLE_MAX);
+    // A fix the hub can make it makes first; the finding then tells its owner what changed and how to undo it (VAN-3195).
+    const mended = f.mend ? await hubReword(ctx, orgId, f.mend, f.fix?.why ?? title) : undefined;
+    const g: Finding = mended ? withoutFix(f, mended) : f;
     const made = await itemTransaction(ctx.db, async (tx) => {
       // A second run that raced this one finds it filed once it holds the subject.
       await holdSubject(tx, orgId, detector.id, subject);
       if (!wanted((await priorsOf(tx, orgId, detector.id, subject)).get(subject) ?? [], fp)) return undefined;
       const { series, number, key } = await mint(tx, kind);
-      const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today, key));
+      const bodyId = await saveBody(tx, id, findingBody(detector, g, by, today, key));
       const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject, severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });
     if (!made) continue;
     raised.push(made.s.key);
     appended.push({ before: undefined, after: made.s, data: made.data });
+    if (mended) await endByRecord(ctx, orgId, made.s.id, subject);
   }
   if (appended.length) await noticeWrite(ctx, HUB, appended);
   return raised;

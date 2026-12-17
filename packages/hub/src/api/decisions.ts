@@ -2,6 +2,8 @@
  * Decision registries and records over HTTP: the same service the MCP
  * tools call, so every surface checks and writes the same way.
  */
+import { finderScores, SCORE_DAYS } from '../insights/score.ts';
+import { DETECTORS, RETIRED } from '../insights/detectors/index.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -116,6 +118,9 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     return c.json(await settleConflict(ctx, p, Number(c.req.param('n')), await c.req.json(), p.surface));
   });
+
+  reg.add({ method: 'get', path: '/insights/finders', summary: "Each finder's score over the last days (VAN-3195): what it made, acted on, dismissed, ignored (open a week), ended by the hub because it no longer held, and open, in all and by the day each was made; off says when and why a finder was turned off or retired", tag: 'decisions', query: ['days'], auth: 'user' });
+  app.get('/insights/finders', async (c) => c.json({ finders: await finderScores(ctx.db, principal(c).orgId, DETECTORS, RETIRED, { days: Number(c.req.query('days') ?? SCORE_DAYS) || SCORE_DAYS }) }));
 
   reg.add({ method: 'post', path: '/insights/:item/settle', summary: "End a stale-reference card in one act (VAN-3072): update: true sends its one edit to the record as a wording fix (Last updated stays) and ends the card; keep: a reason, or empty, dismisses it, and the same facts never raise it again. An agent does the same with vantage_patch and vantage_item, as the card's body says", tag: 'decisions', params: ['item'], body: { update: 'true to update the link', keep: 'or: why it stays as it is; may be empty' }, auth: 'viewer', responses: { '403': 'the record or the card is not the caller\'s to change', '409': 'the card has ended' } });
   app.post('/insights/:item/settle', async (c) => c.json(await settleStale(ctx, principal(c), c.req.param('item'), parseStaleAct(await c.req.json().catch(() => ({}))), c.req.header('idempotency-key')?.trim().slice(0, 200) || undefined)));

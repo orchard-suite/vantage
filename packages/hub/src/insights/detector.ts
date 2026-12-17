@@ -11,6 +11,7 @@ import { sha256 } from '../crypto.ts';
 import type { Health } from './health.ts';
 import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
+import type { Rewording } from '../decisions/hub-wording.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -34,6 +35,8 @@ export interface Finding {
   readonly facts: Readonly<Record<string, string | number>>;
   /** A change that ends it, ready to accept as it stands: one vantage_patch edit. */
   readonly fix?: Fix;
+  /** A wording fix the hub makes itself before it files the finding, which then ends as acted on (VAN-3195). */
+  readonly mend?: Rewording;
 }
 
 /** One exact edit, as vantage_patch takes it, and what it does. */

@@ -13,10 +13,6 @@ import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
 import { estimateHigh } from './estimate-high.ts';
-import { owedWork } from './owed-work.ts';
-import { shippedOpen } from './shipped-open.ts';
-import { noOutcome } from './no-outcome.ts';
-import { bigUnsplit } from './big-unsplit.ts';
 import { waitOrder } from './wait-order.ts';
 import { waitBroken } from './wait-broken.ts';
 import { nowUnready } from './now-unready.ts';
@@ -25,7 +21,7 @@ import { seamlessRecord } from './seamless-record.ts';
 import { cardMisses } from './card-misses.ts';
 import { unusedSetup } from './unused-setup.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, owedWork, shippedOpen, noOutcome, bigUnsplit, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open
@@ -34,4 +30,8 @@ export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise
  */
 export const RETIRED: Readonly<Record<string, string>> = {
   'owner-load': "A person's load is a fact shown to them on My work, to those who may read numbers about people in analytics (VAN-3094), and to their manager in the catalog, never an insight (VAN-3088).",
+  'shipped-open': "Shipped work with lines still open sits in its owner's agents' queue, and the hub keeps its books from commits (VAN-3193, VAN-3195).",
+  'no-outcome': 'Where an item is filed is the pick of the agent or the hub that files it, and a flat item is allowed when no initiative fits (VAN-3186); the write that files one names the initiatives to pick from (VAN-3195).',
+  'big-unsplit': 'The write that sizes an item XL with no parts tells its writer to split it (VAN-3195).',
+  'owed-work': 'A decision built in its conversation files no item (VAN-3193), so a record with no item is no sign of owed work (VAN-3195).',
 };

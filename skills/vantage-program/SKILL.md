@@ -102,19 +102,10 @@ it would reopen, each reopening a challenge on its record
   extends another goes under it. When no item and no initiative fits,
   leave it flat and note why on it: where an item is filed is never a
   question for the owner (VAN-3186).
-- **Act on a roadmap health insight**, one of the nine below
+- **Act on a roadmap health insight**, one of the five below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
-  - `owed-work`: file the record's work under its initiative, linked
-    `decision` to it (`file`). Work already done is a note to the owner.
-  - `shipped-open`: its Done when has open lines. Read its proof, tick
-    each line the proof meets, and note what would show the rest. It
-    closes on its proof once every line is met.
-  - `no-outcome`: link it `part-of` the parent it serves, found as
-    triage finds one (`split`).
-  - `big-unsplit`: split it into parts that each fit one sitting
-    (`split`).
   - `wait-order`: move the waited-on item up, or the waiting one back
     (`horizon`), or place them in order (`order`).
   - `wait-broken`: take off the wait that is not real, or link what

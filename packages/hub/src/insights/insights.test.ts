@@ -47,6 +47,24 @@ function fixed(found: () => Finding[]): Detector {
 const finding = (facts: Record<string, string | number>, severity: Finding['severity'] = 'medium'): Finding => ({ subject: 'SW-1', scope: 'payments', title: 'SW-1 looks stuck', severity, evidence: [{ line: 'no event for 20 days', address: 'SW-1#history' }], facts });
 
 describe('insights', () => {
+  test('a finder whose findings people leave for a week is turned off: its open cards are dismissed with the reason, their owner is told, it raises nothing more, and an admin turns it on again', async () => {
+    const { t, a, ada } = await seeded();
+    const many = fixed(() => Array.from({ length: 10 }, (_, n) => ({ ...finding({ last: '2026-11-01' }), subject: `SW-${n + 1}` })));
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [many])).raised).toHaveLength(10);
+    const later = new Date(Date.now() + 8 * 86_400_000);
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [many], later)).raised).toEqual([]);
+    const card = await findItem(t.ctx, a, 'ADA-1');
+    expect(card.item.state).toBe('dismissed');
+    const note = (await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [card.item.id]))[0]!.note;
+    expect(note).toContain('Turned off: Vantage stopped looking for when what the test says is wrong. Of its last 10 findings, people acted on 0 and dismissed or left 10');
+    expect((await t.ctx.db.query<{ title: string }>("select title from notifications where user_id = $1 and kind = 'insight' and title like 'Vantage stopped%'", [a.userId])).map((r) => r.title)).toEqual(['Vantage stopped looking for when what the test says is wrong']);
+    const scores = (await t.json('/api/v1/insights/finders', { headers: ada.headers })).body['finders'] as { id: string; off: { reason: string } | null }[];
+    expect(scores.find((s) => s.id === 'owed-work')!.off!.reason).toContain('Retired:');
+    expect((await t.json('/api/v1/admin/finders/test-detector/on', { method: 'POST', headers: ada.headers })).status).toBe(200);
+    // On again, its score starts over, and it raises what it finds.
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [many], later)).raised).toHaveLength(10);
+  }, 30_000);
+
   test("a finding is raised once to the scope's steward with its evidence and a notice; dismissed, it comes back only when its facts change", async () => {
     const { t, a } = await seeded();
     const r = await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])]);

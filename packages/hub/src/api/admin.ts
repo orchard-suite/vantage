@@ -5,6 +5,7 @@
  * read takes whoever reads that room, a change whoever acts in it, and a
  * path no room names is a Platform admin's.
  */
+import { turnOn } from '../insights/score.ts';
 import { emptyChanges, emptyFor, writeEmpty } from '../widgets/empty-settings.ts';
 import { emptyWords } from '../widgets/empty.ts';
 import { MODELS } from '../models/models.ts';
@@ -239,6 +240,15 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const job = await enqueue(ctx.db, { orgId: p.orgId, kind: 'insights', payload: { by: 'net' } });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'insights.run', surface: p.surface, target: `org:${p.orgId}`, details: { job } });
     return c.json({ job }, 202);
+  });
+
+  reg.add({ method: 'post', path: '/admin/finders/:finder/on', summary: 'Turn a finder the hub turned off on again (VAN-3195): its score starts over from now', tag: 'admin', params: ['finder'], auth: 'admin', responses: { '404': 'no finder by that id is off' } });
+  app.post('/admin/finders/:finder/on', async (c) => {
+    const p = principal(c);
+    const finder = c.req.param('finder');
+    if (!(await turnOn(ctx.db, p.orgId, finder))) throw notFound(`no finder ${finder} is off; GET /insights/finders lists each with its score`);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'insights.finder.on', surface: p.surface, target: `org:${p.orgId}`, details: { finder } });
+    return c.json({ line: `${finder} is on again; its score starts over from now` });
   });
 
   reg.add({ method: 'get', path: '/admin/jobs', summary: 'Recent jobs with their run logs', tag: 'admin', query: ['limit'], auth: 'admin' });

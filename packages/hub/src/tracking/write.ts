@@ -58,6 +58,7 @@ import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
+import { shapeLines } from './roadmap-shape.ts';
 import { judgeNow, landsIn, throughNow } from './now-gate.ts';
 import { stillAsked } from './still-asked.ts';
 
@@ -167,13 +168,15 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
     await pending.flush(tx);
+    // What the write left on a roadmap that wants a fix is told to its writer now, so no finding is left for later (VAN-3195).
+    const shape = await shapeLines(tx, c.p, appended, c.quiet || c.brought);
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, c.p.orgId, [...touched], appended))];
     // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
     const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
-    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')}` : ''}${asked}`;
+    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')}` : ''}${asked}${shape}`;
     return { status: 'done' as const, line, key: out.key };
   });
 }

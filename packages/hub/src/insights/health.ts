@@ -2,7 +2,7 @@
  * What the roadmap health detectors read (VAN-3067), gathered once per run
  * for one organization: each kind with a horizon and its open items, with
  * their order, size, outcome, parts, last event, and what they wait on;
- * the accepted records that owe work no item links; and the records filed
+ * and the records filed
  * since a registry's spine that sit on none of its seams. The detectors
  * judge; this file only gathers.
  */
@@ -14,7 +14,6 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { SPINE } from '../conflicts/seams.ts';
-import { factWhere } from '../tracking/facts.ts';
 
 /** An item another waits on, as the waiter's roadmap sees it. */
 export interface WaitTarget {
@@ -60,27 +59,10 @@ export interface Roadmap {
   readonly items: readonly RoadItem[];
 }
 
-/** Work a release shipped that nobody closed, with the day of its last event. */
-export interface ShippedOpen {
-  readonly key: string;
-  readonly scope: string | null;
-  readonly last: string;
-}
-
 /** Everything the roadmap health detectors read. */
 export interface Health {
   readonly roadmaps: readonly Roadmap[];
-  readonly shipped: readonly ShippedOpen[];
-  readonly owed: readonly OwedRecord[];
   readonly seamless: readonly SeamlessRecord[];
-}
-
-/** An accepted record that says what it means for the code, and no item links (VAN-3067). */
-export interface OwedRecord {
-  readonly record: string;
-  readonly title: string;
-  readonly scope: string | null;
-  readonly decided: string;
 }
 
 /** A record filed since its registry's spine was written that sits on none of its seams (VAN-3067). */
@@ -150,24 +132,6 @@ export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
 const RECORD_SCOPE = '(select w.scope from workspaces w where w.id = r.workspace_id)';
 
 /**
- * The accepted records that say what they mean for the code and that no
- * item links, decided since their registry's work was first tracked: on or
- * after the day of the first record of the registry an item links. A
- * record from before that day is history, never owed work.
- */
-export async function owedRecords(db: Db, orgId: string): Promise<OwedRecord[]> {
-  const rows = await db.query<{ prefix: string; number: number; title: string; scope: string | null; decided_on: string }>(
-    `with tracked as (select d.registry_id, min(d.decided_on) as since from decisions d where d.org_id = $1 and d.decided_on is not null and exists (select 1 from item_links l where l.rel = 'decision' and l.target = d.id) group by d.registry_id)
-     select r.prefix, d.number, d.title, ${RECORD_SCOPE} as scope, d.decided_on from decisions d join decision_registries r on r.id = d.registry_id join tracked t on t.registry_id = d.registry_id
-      where d.org_id = $1 and d.status = 'accepted' and d.decided_on >= t.since and d.decision ~* '(^|\\n)#+\\s*what this means for the code'
-        and not exists (select 1 from item_links l join items i on i.id = l.item_id where l.rel = 'decision' and l.target = d.id) and ${inService('r.workspace_id')}
-      order by r.prefix, d.number`,
-    [orgId],
-  );
-  return rows.map((r) => ({ record: qualifiedRef(r.prefix, r.number), title: r.title, scope: r.scope, decided: r.decided_on }));
-}
-
-/**
  * The records, proposed or accepted, decided on or after the day their
  * workspace's spine was written, that its spine cites on no seam. Only an
  * idea that adds or changes a seam needs a record; any other is an item
@@ -186,16 +150,7 @@ export async function seamlessRecords(db: Db, orgId: string): Promise<SeamlessRe
   return rows.map((r) => ({ record: qualifiedRef(r.prefix, r.number), title: r.title, status: r.status, scope: r.scope, decided: r.decided_on, spine: `${r.slug}/${SPINE}` }));
 }
 
-/** Open work a release carries whole that nobody holds (the released fact, VAN-3129), with lines of its Done when still open. Shipped work with none open is the hub's to close or to ask about (VAN-3191), so it is no finding too. */
-export async function shippedOpen(db: Db, orgId: string): Promise<ShippedOpen[]> {
-  const rows = await db.query<{ key: string; scope: string | null; updated_at: Date }>(
-    `select i.key, ${SCOPE} as scope, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${factWhere('released')} and coalesce(i.open_lines, 0) > 0 and jsonb_array_length(i.questions) = 0 and ${inService('i.workspace_id')} order by i.key`,
-    [orgId],
-  );
-  return rows.map((r) => ({ key: r.key, scope: r.scope, last: dayOf(r.updated_at) }));
-}
-
 /** What the roadmap health detectors read, for one organization now. */
 export async function healthFacts(db: Db, orgId: string): Promise<Health> {
-  return { roadmaps: await roadmaps(db, orgId), shipped: await shippedOpen(db, orgId), owed: await owedRecords(db, orgId), seamless: await seamlessRecords(db, orgId) };
+  return { roadmaps: await roadmaps(db, orgId), seamless: await seamlessRecords(db, orgId) };
 }
