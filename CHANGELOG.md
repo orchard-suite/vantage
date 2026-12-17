@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.24.6](https://github.com/orchard-suite/vantage/compare/v7.24.5...v7.24.6) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** the hub never hands a goal to agents ([f63e85a](https://github.com/orchard-suite/vantage/commit/f63e85a4ca820547f65975b9bca7678da8cbeba6))
+
 ## [7.24.5](https://github.com/orchard-suite/vantage/compare/v7.24.4...v7.24.5) (2026-12-17)
 
 ### Bug Fixes
