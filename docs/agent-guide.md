@@ -4401,7 +4401,11 @@ the item that replaced it.
   it with `check`. A line that starts `(picture)` is met only by a
   picture of it (VAN-3135): take the picture, attach it, and tick the
   line with `picture` in the same call; any other evidence is refused,
-  and the check waits until it has one (guide#pictures-as-proof). Every
+  and the check waits until it has one (guide#pictures-as-proof). A line
+  that starts `(parts)` is met by the item's parts: the hub meets it once
+  every part is done, and opens it again when a part opens. Nobody ticks
+  it, and no commit meets it. A parent that says "every part is done" in
+  its Done when marks that line `(parts)`. Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
   (`ask`), a step only a person can do is a step card on the item
@@ -5616,7 +5620,7 @@ bookkeeping.
   finished early (`Meets: SW-12#1`); nobody needs one to finish.
 - A line marked `(live)` or `(picture)` takes evidence no commit can be:
   a check against the running system, or a picture. The agent sends that
-  one tick itself.
+  one tick itself. A line marked `(parts)` the hub meets from the parts.
 - The pipeline and the release move the item the rest of the way.
 
 So in a repository an agent never claims, starts, notes, ticks, moves,
@@ -8880,8 +8884,8 @@ document.
   `Meets:` trailer (VAN-3128): `Meets: SW-12#1, SW-12#3`, each line by
   its place in the list, from 1. The hub ticks each with the commit as
   its evidence when it first links the commit. A place the list lacks,
-  or a `(live)` or `(picture)` line, is a warning on the run, and stays
-  open. A commit that meets no line says `Meets: none`.
+  or a `(live)`, `(picture)`, or `(parts)` line, is a warning on the run,
+  and stays open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases, `false` for none, or

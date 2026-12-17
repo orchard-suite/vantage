@@ -39,6 +39,7 @@ import { GRADES, weakest, type Grade } from './grade.ts';
 import { commitPrefix, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
+import { partsLines } from './parts-lines.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
@@ -255,17 +256,19 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     if (!kind) continue;
     const def = kind.definition;
     const worked = isWorked(def);
-    // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
-    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
-    const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
-    if (tracked && !worked) continue;
-    const proof = await readProof(tx, s, rootOf(def) === 'request');
     // The people a move names are read once, and only when it moves.
     let members: Awaited<ReturnType<typeof membersOf>> | undefined;
     const namer = async (): Promise<(x: ItemState) => ReturnType<typeof namedBy>> => {
       const m = (members ??= await membersOf(tx, orgId, def));
       return (x) => namedBy(def, x, m);
     };
+    // Its parts meet or open its `(parts)` lines before its lines are read (VAN-3015), on every kind.
+    s = await partsLines(tx, orgId, s, namer);
+    // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
+    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
+    const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
+    if (tracked && !worked) continue;
+    const proof = await readProof(tx, s, rootOf(def) === 'request');
     const before: ItemState = s;
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';

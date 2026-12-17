@@ -85,6 +85,7 @@ export async function tick(ctx: AppContext, p: Principal, ref: string, input: Ti
     const s = before!;
     const c = named(criteriaOf(body, s.ticks), s.key, input.criterion);
     const evidence = given && ('pictureRef' in given ? await pictureOf(tx, s, given.pictureRef) : given);
+    if (lineHow(c.text).how === 'parts') throw badRequest(`${s.key} criterion ${c.n} is a parts line: the hub meets it once every part is done, and opens it again when a part opens; finish the parts: ${c.text}`);
     if (evidence && lineHow(c.text).how === 'picture' && !('picture' in evidence)) throw badRequest(`${s.key} criterion ${c.n} is a picture line: tick it with a picture of it attached to the item (picture), never ${evidenceText(evidence)}: ${c.text}`);
     const answer = (events: Pending[], line: string) => ({ events, line, key: s.key, named: (x: ItemState) => namedBy(f.kind.definition, x, members) });
     if (!evidence) {

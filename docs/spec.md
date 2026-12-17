@@ -4220,7 +4220,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `#criteria` lists each with its evidence. A pass with one open (a
   check's pass, or a move into done that proof does not make) needs a
   note, and its event keeps the criteria that were open. The Desk's
-  check shows each criterion with what met it.
+  check shows each criterion with what met it. A line that starts
+  `(parts)` is met by the item's parts, as its state is (VAN-3015): the
+  hub ticks it when the last part is done and opens it when a part
+  opens, wherever it reworks the item, and refuses a tick by hand.
 - **How an item is written** (VAN-3150). An item reads for any person
   at its top and for its worker at its end: an opening that says what
   changes and for whom, then `Why`, `Done when` (a plain line each, its
