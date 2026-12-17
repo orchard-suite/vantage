@@ -17,14 +17,14 @@ import { GOALS_PLACE, mineAt } from '../prefs/display.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { valueText, type GoalView } from '../tracking/goal.ts';
 import { totalOf } from '../tracking/goal-parts.ts';
-import { goalStatus, paceMark, paceText, STATUS_WORDS, type GoalStatus } from '../tracking/goal-pace.ts';
+import { goalStatus, paceIn, paceMark, paceText, STATUS_WORDS, type GoalStatus, type Past } from '../tracking/goal-pace.ts';
 import { cutNamed, cutsFor, MINE_CUT, placeGoals, shapeBadge, shapeOf, shapeWord, standsApart, teamsOf, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
 import { kindNamed, stateOf, type KindDef } from '../tracking/kinds.ts';
 import { goalsHeat, type PlaceHeat } from './goals-heat-model.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { isView, resolveDisplay, VIEW_TEXT, type Display, type DisplayOptions, type Source, type ViewId } from './list/display.ts';
-import { hueOf, type Cell, type Grouping, type ListRow, type ListSource, type Prop, type RowBadge } from './list/model.ts';
+import { hueOf, type Cell, type Grouping, type ListRow, type ListSource, type Prop } from './list/model.ts';
 import { barAt, type FilterBar } from './work-bulk.ts';
 import type { WorkPop } from './work-page.ts';
 import { savedClause, type WorkViewLink, type WorkViews } from './work-saved.ts';
@@ -57,11 +57,11 @@ const VIEW_ICONS = { picture: 'target', tree: 'tree', table: 'table', heat: 'gri
 
 const PROPS: readonly Prop[] = [
   { id: 'shape', text: 'Shape', track: 'max-content' },
-  { id: 'team', text: 'Team', track: 'max-content' },
-  { id: 'progress', text: 'Progress', track: 'minmax(300px,1fr)' },
+  { id: 'team', text: 'Team', track: 'max-content', line: 'minmax(190px,max-content)' },
+  { id: 'progress', text: 'Progress', head: 'Progress against its own pace', track: 'minmax(170px,1fr)', line: '300px' },
   { id: 'pace', text: 'Pace', track: 'max-content' },
   { id: 'confidence', text: 'Confidence', track: 'max-content' },
-  { id: 'owner', text: 'Owner', track: 'max-content' },
+  { id: 'owner', text: 'Owner', track: 'max-content', line: 'minmax(150px,max-content)' },
   { id: 'state', text: 'State', track: 'max-content' },
   { id: 'weight', text: 'Weight', track: 'max-content' },
   { id: 'share', text: 'Share', track: 'max-content' },
@@ -131,14 +131,20 @@ export interface GoalsPlaceModel {
   readonly heat?: PlaceHeat;
   /** A view the address named that the reader does not open on yet: the page remembers it. */
   readonly remember?: ViewId;
-  /** How many of the rows on show stand where, in words: at risk first. */
-  readonly tally?: string;
+  /** The line above the tree: how many of its rows stand at each status, at risk first, and how much of the year has passed. */
+  readonly tally?: Tally;
+}
+
+export interface Tally {
+  readonly counts: readonly { readonly status: GoalStatus; readonly n: number; readonly text: string }[];
+  /** How much of this year has passed, in words; only for the year it is now. */
+  readonly pace?: string;
 }
 
 const TALLY: readonly GoalStatus[] = ['risk', 'track', 'met'];
 
-/** How many rows stand at each status, in words, at risk first; nothing when none has one. */
-function tallyOf(rows: readonly ListRow[]): string | undefined {
+/** How many rows stand at each status, at risk first, and the year's pace today; nothing when no row has a status. */
+function tallyOf(rows: readonly ListRow[], year: number, now: number): Tally | undefined {
   const n = new Map<GoalStatus, number>();
   for (const r of rows) {
     const c = r.cells['progress'];
@@ -146,8 +152,9 @@ function tallyOf(rows: readonly ListRow[]): string | undefined {
     const s = c?.kind === 'progress' && total !== undefined ? goalStatus(total, c.pace) : undefined;
     if (s) n.set(s, (n.get(s) ?? 0) + 1);
   }
-  const words = TALLY.flatMap((s) => (n.get(s) ? [`${n.get(s)} ${STATUS_WORDS[s].toLowerCase()}`] : []));
-  return words.length ? words.join(', ') : undefined;
+  if (!n.size) return undefined;
+  const pace = year === now ? paceIn({ start: `${year}-01-01`, end: `${year}-12-31` }, dayOf()) : undefined;
+  return { counts: TALLY.map((s) => ({ status: s, n: n.get(s) ?? 0, text: STATUS_WORDS[s].toLowerCase() })), ...(pace !== undefined ? { pace: `Pace today: ${Math.round(pace * 100)}% of the year` } : {}) };
 }
 
 /** What the address names: the cut, the year, the view, and the filter. */
@@ -189,16 +196,23 @@ const teamCell = (teams: Teams, key: string): Record<string, Cell> => {
   return t ? { team: text(t.name, { hue: hueOf(t.id), title: 'The team it serves' }) } : {};
 };
 
-const badgeOf = (word: string, parent: boolean): RowBadge => ({ text: shapeBadge(word), title: word, ...(parent ? { strong: true } : {}) });
+/** Its shape's badge, an Objective's violet and a Key Result's amber, and an Objective drawn a shade stronger. */
+const shapeMarks = (word: string, parent: boolean): Pick<ListRow, 'badge' | 'strong'> => ({ badge: { text: shapeBadge(word), title: word, tone: parent ? 'violet' : 'amber' }, ...(parent ? { strong: true } : {}) });
 
-/** The goals it is part of past the first, which the tree nests it under. */
-const alsoIn = (parents: readonly { readonly key: string }[]): Pick<ListRow, 'sub'> => (parents.length > 1 ? { sub: { kind: 'text', text: `Also part of ${parents.slice(1).map((x) => x.key).join(', ')}` } } : {});
+/** The goals it is part of past the first, which the tree nests it under, as a pill after its title. */
+function alsoIn(parents: readonly { readonly key: string }[], def: KindDef | undefined): Pick<ListRow, 'tag'> {
+  const more = parents.slice(1).map((x) => x.key);
+  if (!more.length) return {};
+  const word = wordOf('parent', def).toLowerCase();
+  return { tag: { text: `+${more.length} more ${more.length === 1 ? word : `${word}s`}`, title: `Also part of ${more.join(', ')}` } };
+}
 
-/** A measure gone past its target, in words; nothing while it has not. */
-function pastTarget(m: GoalView['measure']): string | undefined {
+/** A measure gone past its target: how far, and in words; nothing while it has not. */
+function pastTarget(m: GoalView['measure']): Past | undefined {
   const base = m.baseline ?? 0;
-  if (m.target === undefined || m.current === undefined || m.target === base || (m.current - base) / (m.target - base) <= 1) return undefined;
-  return `${valueText(m.current, m.unit)} of ${valueText(m.target, m.unit)}`;
+  if (m.target === undefined || m.current === undefined || m.target === base) return undefined;
+  const share = (m.current - base) / (m.target - base);
+  return share > 1 ? { share, words: `${valueText(m.current, m.unit)} of ${valueText(m.target, m.unit)}` } : undefined;
 }
 
 function rowOf(g: PlaceGoal, def: KindDef | undefined, teams: Teams): ListRow {
@@ -230,9 +244,9 @@ function rowOf(g: PlaceGoal, def: KindDef | undefined, teams: Teams): ListRow {
     title: r.title,
     href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`,
     cls: r.class,
-    badge: badgeOf(shapeWord(goal, def), shapeOf(goal) === 'parent'),
+    ...shapeMarks(shapeWord(goal, def), shapeOf(goal) === 'parent'),
     line: `${state}${total !== undefined ? `, ${Math.round(total * 100)}%` : ''}`,
-    ...alsoIn(goal.parents),
+    ...alsoIn(goal.parents, def),
     cells,
     groups: { [TREE_GROUP]: standsApart(goal) ? APART : '' },
     ...(g.parent ? { parent: g.parent } : {}),
@@ -251,9 +265,9 @@ function aboveRow(a: AboveGoal, def: KindDef | undefined, teams: Teams): ListRow
     title: g.title,
     href: `/w/${encodeURIComponent(g.workspace)}/work/${encodeURIComponent(g.key)}`,
     cls: g.class,
-    badge: badgeOf(wordOf('parent', def), true),
+    ...shapeMarks(wordOf('parent', def), true),
     line: `${state}${g.progress !== undefined ? `, ${Math.round(g.progress * 100)}%` : ''}, above this cut${g.closed ? '; you may not open it' : ''}`,
-    ...alsoIn(a.parents),
+    ...alsoIn(a.parents, def),
     cells: {
       shape: text(wordOf('parent', def), { title: g.closed ? 'Above this cut; you may not open it' : 'Above this cut' }),
       ...teamCell(teams, g.key),
@@ -326,7 +340,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const lineAbove = display.view === 'tree' ? [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)) : [];
   const teams = drawn ? new Map() : await teamsOf(ctx, p, [...lineAbove.map((a) => a.goal.key), ...shown.map((g) => g.row.key)]);
   const rows = drawn ? [] : [...lineAbove.map((a) => aboveRow(a, a.kind ? defs.get(a.kind) : undefined, teams)), ...shown.map((g) => rowOf(g, defs.get(g.row.kind), teams))];
-  const tally = tallyOf(rows);
+  const tally = display.view === 'tree' ? tallyOf(rows, year, now) : undefined;
   const inCut = read.goals.length;
   const apart = rows.filter((r) => r.groups[TREE_GROUP] === APART).length;
   const grouping: Grouping = { id: TREE_GROUP, text: 'Line', groups: [{ id: '', text: 'Lines of goals' }, { id: APART, text: 'Part of nothing', note: 'No goal above them and none under them.', count: apart }] };
@@ -334,7 +348,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const keep = { cut: cut.id === cs.opens ? undefined : cut.id, year: year === now ? undefined : year };
   const at = (q: string | undefined, view: string | undefined = ask.view): string => placeHref({ ...keep, view, query: q });
   const cutWords = cut.kind === 'mine' ? 'yours' : cut.kind === 'scope' ? `in ${cut.name}` : cut.level ? `across ${cut.name}` : 'everyone may see';
-  const words = `${query ? `${countWords(read.total)} match the filter` : countWords(read.total)} for ${year}, ${cutWords}${read.total > inCut ? `; the first ${inCut} shown` : ''}`;
+  const words = `${query ? `${countWords(read.total)} match the filter` : countWords(read.total)} for ${year}, ${cutWords}${read.total > inCut ? `; the first ${inCut} shown` : ''}${lineAbove.length ? `, with the ${lineAbove.length} above them` : ''}`;
   const source: ListSource = {
     label: 'Views of the goals',
     rows,
@@ -345,7 +359,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     author: false,
     pick: false,
     ranked: false,
-    tree: { group: TREE_GROUP, fit: true },
+    tree: { group: TREE_GROUP, line: true, head: 'Goal' },
     empty: { html: emptyText(cut, year, Boolean(query)) },
     ...(read.total > inCut ? { more: `${read.total - inCut} more; narrow it with the filter.` } : {}),
   };

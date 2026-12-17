@@ -7,7 +7,7 @@
 import type { FormEvent } from 'react';
 import type { GoalModel } from '../../../hub/src/web/goal-model.ts';
 import { partsWords, pct, totalOf, type Parts } from '../../../hub/src/tracking/goal-parts.ts';
-import { goalStatus, STATUS_WORDS, type PaceMark } from '../../../hub/src/tracking/goal-pace.ts';
+import { goalStatus, STATUS_WORDS, type PaceMark, type Past } from '../../../hub/src/tracking/goal-pace.ts';
 import { CHART_H, CHART_PAD, CHART_W, goalChart } from '../../../hub/src/web/goal-chart.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -23,22 +23,25 @@ const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gon
  * stands. A goal at risk has the gap up to its tick hatched; a goal past its
  * target ends in an arrow. Nothing while neither part says anything.
  */
-export function ProgressBar({ p, label, pace, past }: { readonly p: Parts; readonly label: string; readonly pace?: PaceMark | undefined; readonly past?: string | undefined }) {
+export function ProgressBar({ p, label, pace, past }: { readonly p: Parts; readonly label: string; readonly pace?: PaceMark | undefined; readonly past?: Past | undefined }) {
   const total = totalOf(p);
   if (total === undefined) return <span className="gl-none">Not measured yet</span>;
   const w = (x: number): string => `${(x * 100).toFixed(1)}%`;
   const status = goalStatus(total, pace);
-  const words = `${status ? `${STATUS_WORDS[status]}; ` : ''}${partsWords(p)}${pace ? `; ${paceWords(pace)}` : ''}${past ? `; past its target, ${past}` : ''}`;
+  const shown = pct(past ? past.share : total);
+  const words = `${status ? `${STATUS_WORDS[status]}; ` : ''}${partsWords(p)}${pace ? `; ${paceWords(pace)}` : ''}${past ? `; past its target, ${past.words}` : ''}`;
   return (
-    <span className={`gl-bar${status ? ` ${status}` : ''}`} role="img" aria-label={`${label}: ${pct(total)}, ${words}`} title={words}>
+    <span className={`gl-bar${status ? ` ${status}` : ''}`} role="img" aria-label={`${label}: ${shown}, ${words}`} title={words}>
       <span className="gl-track">
-        <i className="gl-a" style={{ width: w(p.attributed ?? 0) }} />
-        {p.attested > 0 ? <i className="gl-t" style={{ width: w(p.attested) }} /> : null}
-        {status === 'risk' && pace ? <span className="gl-gap" style={{ left: w(total), width: w(pace.at - total) }} /> : null}
+        <span className="gl-fill">
+          <i className="gl-a" style={{ width: w(p.attributed ?? 0) }} />
+          {p.attested > 0 ? <i className="gl-t" style={{ width: w(p.attested) }} /> : null}
+          {status === 'risk' && pace ? <span className="gl-gap" style={{ left: w(total), width: w(pace.at - total) }} /> : null}
+        </span>
         {pace ? <span className="gl-pace" style={{ left: w(pace.at) }} /> : null}
+        {past ? <span className="gl-past" /> : null}
       </span>
-      {past ? <span className="gl-past" /> : null}
-      <b>{pct(total)}</b>
+      <b>{shown}</b>
       {status ? <span className="gl-st">{STATUS_WORDS[status]}</span> : null}
     </span>
   );

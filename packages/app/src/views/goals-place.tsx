@@ -37,6 +37,20 @@ function Cuts({ m }: { readonly m: Place }) {
   );
 }
 
+/** The line above the tree: each status's count in its own color, at risk first, then how much of the year has passed. */
+function TallyLine({ t }: { readonly t: NonNullable<Place['tally']> }) {
+  return (
+    <p className="gpl-sum">
+      {t.counts.map((c) => (
+        <span key={c.status}>
+          <b className={c.status}>{c.n}</b> {c.text}
+        </span>
+      ))}
+      {t.pace ? <span className="gpl-pace">{t.pace}</span> : null}
+    </p>
+  );
+}
+
 /** One cut's page; another cut or year starts with no peek open. */
 export function GoalsPlaceView({ view: m }: { readonly view: Place }) {
   return <GoalsPlace key={`${m.cuts.find((c) => c.on)?.id ?? ''}:${m.year}`} m={m} />;
@@ -58,7 +72,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
       <PageHeader
         tile={{ form: 'icon', icon: 'target' }}
         title="Goals"
-        sub={m.tally ? [m.words, m.tally] : [m.words]}
+        sub={[m.words]}
         actions={
           <>
             <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
@@ -78,6 +92,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
               <SaveView key={m.views.save.query} s={m.views.save} />
             </div>
           ) : null}
+          {m.tally ? <TallyLine t={m.tally} /> : null}
           <p className="ls-say" role="alert" hidden={!said}>
             {said}
           </p>

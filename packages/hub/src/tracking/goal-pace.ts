@@ -46,6 +46,12 @@ export interface PaceMark {
 export const paceMark = (g: { readonly pace?: number; readonly behind?: true }): PaceMark | undefined => (g.pace === undefined ? undefined : { at: g.pace, behind: g.behind === true });
 
 /** Where a goal stands, as its bar says it in color: it met its target, it is on track, or it is at risk (behind its own pace). */
+/** A measure gone past its target: the share of the way it went, over 1, and its value of its target in words. */
+export interface Past {
+  readonly share: number;
+  readonly words: string;
+}
+
 export type GoalStatus = 'met' | 'track' | 'risk';
 
 export const STATUS_WORDS: Readonly<Record<GoalStatus, string>> = { met: 'Met', track: 'On track', risk: 'At risk' };

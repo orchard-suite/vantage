@@ -3,10 +3,15 @@ export const GOALS_PLACE_CSS = `
 .gpl-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 14px}
 .gpl-bar .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 .gpl-bar .seg>a{white-space:nowrap}
-.gpl .gl-bar{min-width:0;width:100%}
+.gpl .gl-bar{min-width:0;width:100%;gap:10px}
 .gpl .gl-track{flex:1 1 120px;min-width:72px;width:auto}
-.gpl .gl-bar>b{min-width:36px;text-align:right}
-.gpl .gl-st{min-width:68px}
+.gpl .gl-bar>b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.gpl .gl-st{min-width:64px}
+.gpl-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;color:var(--ink2)}
+.gpl-sum b{font-weight:var(--w-strong)}
+.gpl-sum b.risk{color:var(--health-risk)}
+.gpl-sum b.track,.gpl-sum b.met{color:var(--health-ok)}
+.gpl-pace{color:var(--muted)}
 .gpl-pic{min-width:0}
 .gpl-out{display:flex;justify-content:flex-end;gap:6px;margin:0 0 8px}
 .gpl-tree{min-width:0;min-height:120px;overflow-x:auto}
