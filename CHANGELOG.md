@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.34.3](https://github.com/orchard-suite/vantage/compare/v7.34.2...v7.34.3) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a skipped rewrite costs only its round ([942a81c](https://github.com/orchard-suite/vantage/commit/942a81c604b9ec6bfd988b05e0fcf0f5df1d14a0))
+
 ## [7.34.2](https://github.com/orchard-suite/vantage/compare/v7.34.1...v7.34.2) (2026-12-17)
 
 ### Bug Fixes
