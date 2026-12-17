@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.34.1](https://github.com/orchard-suite/vantage/compare/v7.34.0...v7.34.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** goals rail and phone picks look right ([96bb092](https://github.com/orchard-suite/vantage/commit/96bb092eb2d3c55adca1abd0330576dec23d4e37))
+
 ## [7.34.0](https://github.com/orchard-suite/vantage/compare/v7.33.2...v7.34.0) (2026-12-17)
 
 ### Features
