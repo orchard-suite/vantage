@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.26.2](https://github.com/orchard-suite/vantage/compare/v7.26.1...v7.26.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a run list's more line on one row ([e60fd06](https://github.com/orchard-suite/vantage/commit/e60fd0614792f89ae034b53f26ffd4aa03b80fc7))
+
 ## [7.26.1](https://github.com/orchard-suite/vantage/compare/v7.26.0...v7.26.1) (2026-12-17)
 
 ### Bug Fixes
