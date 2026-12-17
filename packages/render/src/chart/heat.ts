@@ -4,7 +4,7 @@
  * day reads as quiet and not as missing.
  */
 import type { ChartData } from './data.ts';
-import { compact, shownLabels } from './scales.ts';
+import { shownLabels, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
 import { INK, INK2, MUTED, type Paint, type Scene, type Shape } from './scene.ts';
 
@@ -21,7 +21,7 @@ export function heat(d: ChartData, w: number, paint: Paint): Scene {
     shapes.push({ kind: 'text', x: labelW - 8, y: y + ROW / 2 + 3.5, text: s.name, size: FONT, fill: INK2, anchor: 'end' });
     d.labels.forEach((l, i) => {
       const v = s.values[i] ?? 0;
-      shapes.push({ kind: 'rect', x: labelW + i * cw, y: y + 1, w: Math.max(1, cw - 2), h: ROW - 2, rx: 2, fill: v ? paint : INK, opacity: v ? 0.25 + (0.75 * v) / most : 0.06, tip: { title: `${s.name}, ${l}`, rows: [{ name: s.name, paint, value: compact(v, d.unit ?? '', d.decimals) }] } });
+      shapes.push({ kind: 'rect', x: labelW + i * cw, y: y + 1, w: Math.max(1, cw - 2), h: ROW - 2, rx: 2, fill: v ? paint : INK, opacity: v ? 0.25 + (0.75 * v) / most : 0.06, tip: { title: `${s.name}, ${l}`, rows: [{ name: s.name, paint, value: valueText(d, v) }] } });
     });
   });
   const shown = shownLabels(d.labels.length, w - labelW, 56);

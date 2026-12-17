@@ -4,14 +4,14 @@
  * each x stop is a hover column naming every series' value there.
  */
 import type { ChartData, ChartKind } from './data.ts';
-import { compact, niceTop, shownLabels, ticks } from './scales.ts';
+import { niceTop, shownLabels, ticks, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
 import { INK2, LINE, MUTED, seriesPaint, type Column, type Scene, type Shape, type Tip } from './scene.ts';
 
 const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH } = RULES.panelChart;
 
 const num = (v: number | null | undefined): number => (v === null || v === undefined || !Number.isFinite(v) ? 0 : v);
-const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : compact(v, d.unit ?? '', d.decimals));
+const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : valueText(d, v));
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
@@ -21,7 +21,7 @@ function tipAt(d: ChartData, i: number): Tip {
 /** The y axis: its gridlines and numbers, and how wide its numbers are. */
 function yAxis(d: ChartData, top: number, w: number, plotTop: number, plotBottom: number): { readonly shapes: Shape[]; readonly left: number } {
   const marks = ticks(top);
-  const words = marks.map((t) => compact(t, d.unit ?? ''));
+  const words = marks.map((t) => valueText(d, t, undefined));
   const left = Math.max(LEFT_MIN, Math.max(...words.map((s) => s.length)) * FONT * 0.6 + 8);
   const shapes: Shape[] = [];
   marks.forEach((t, i) => {
