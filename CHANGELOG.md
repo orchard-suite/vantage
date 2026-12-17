@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.23.2](https://github.com/orchard-suite/vantage/compare/v7.23.1...v7.23.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a finder turned off counts its cards left ([fb7d392](https://github.com/orchard-suite/vantage/commit/fb7d392f54e27dbacb2993fa90ee3894c0c6cc51))
+
 ## [7.23.1](https://github.com/orchard-suite/vantage/compare/v7.23.0...v7.23.1) (2026-12-17)
 
 ### Bug Fixes
