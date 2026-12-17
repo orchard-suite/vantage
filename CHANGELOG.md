@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.71.1](https://github.com/orchard-suite/vantage/compare/v7.71.0...v7.71.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** show a mirror its person was granted by name ([04aaf1c](https://github.com/orchard-suite/vantage/commit/04aaf1c8efbec33cf4f7d3e559979435c5cf70bb))
+
 ## [7.71.0](https://github.com/orchard-suite/vantage/compare/v7.70.0...v7.71.0) (2026-12-17)
 
 ### Features
