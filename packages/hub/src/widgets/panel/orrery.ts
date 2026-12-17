@@ -126,7 +126,8 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
   const shown = list.fields?.length ? ['title', ...list.fields.filter((f) => f !== 'title')] : ['title', ...first.fields.filter((f) => LIST_TYPES.has(f.type) && f.id !== 'title').slice(0, LIST_COLUMNS - 1).map((f) => f.id)];
   // What the view draws by is read too, whether or not the list shows it.
   const drawn = view ? [view.x, view.split, ...ysOf(view)].filter((c): c is string => c !== undefined && c !== 'rows') : [];
-  const columns = [...new Set([...shown, ...drawn])];
+  // A column the list is sorted by is read too: Orrery sorts only by a column of its answer.
+  const columns = [...new Set([...shown, ...drawn, ...(list.sort ?? []).map((x) => x.field)])];
   const dated = (id: string): boolean => first.fields.some((f) => f.id === id && DATED.has(f.type));
   // A view along a date field reads only the rows inside the dashboard's range, and Orrery cuts them.
   const range = over && dated(over.field) ? [{ field: over.field, op: 'within', value: `${Math.max(1, Math.round(RANGE_MS[over.range] / 86_400_000))}d` }] : [];
@@ -134,7 +135,7 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
   const along = view && !add && isChartKind(view.show) && view.x !== undefined && dated(view.x);
   const sort = (list.sort ?? []).map((s) => ({ column: s.field, ...(s.desc ? { desc: true } : {}) }));
   const shape = { ...(sort.length ? { sort } : {}), ...(add?.group.length ? { group: add.group } : {}), ...(add && Object.keys(add.totals).length ? { totals: add.totals } : {}) };
-  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: [...(list.where ?? []), ...range], ...(list.search ? { search: list.search } : {}) })), columns, ...(Object.keys(shape).length ? { view: shape } : {}) };
+  const spec = { sources: list.blueprints.map((b) => ({ blueprint: b, clauses: [...(list.where ?? []).map(asWritten), ...range], ...(list.search ? { search: list.search } : {}) })), columns, ...(Object.keys(shape).length ? { view: shape } : {}) };
   const href = list.blueprints.length === 1 ? r.page(`/entities/${encodeURIComponent(list.blueprints[0]!)}`) : undefined;
   const title = list.blueprints.length === 1 ? first.title : `${first.title} and ${list.blueprints.length - 1} more`;
   if (add && view) {
@@ -150,6 +151,12 @@ export async function listQuery(r: Reader, list: ListAsk, limit = PANEL_ROWS, ov
   }
   const got = await askQuery(r, spec, limit);
   return { ...got, title, ...(href ? { href } : {}) };
+}
+
+/** A condition as Orrery's grid writes it, whose value is always text: a list as JSON, a number or a yes or no as its word. */
+function asWritten(c: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const v = c['value'];
+  return v === undefined || typeof v === 'string' ? { ...c } : { ...c, value: Array.isArray(v) ? JSON.stringify(v) : String(v) };
 }
 
 /** How each column of one blueprint's list shares out, for the chips under Orrery's grid. */
