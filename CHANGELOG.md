@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.55.1](https://github.com/orchard-suite/vantage/compare/v7.55.0...v7.55.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** hand words to today's chat once known ([d8531a7](https://github.com/orchard-suite/vantage/commit/d8531a723f2b8ad836c7ca49897a96712cfa6f15))
+
 ## [7.55.0](https://github.com/orchard-suite/vantage/compare/v7.54.0...v7.55.0) (2026-12-17)
 
 ### Features
