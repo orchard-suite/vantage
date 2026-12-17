@@ -39,15 +39,17 @@ export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\
 /**
  * How a line is met (VAN-3128): a line with no mark by a commit; one that
  * starts `(live)` by a check against a running system; one that starts
- * `(picture)` only by a picture of it attached to the item (VAN-3135).
+ * `(picture)` only by a picture of it attached to the item (VAN-3135); one
+ * that starts `(parts)` by the item's parts, which the hub meets once every
+ * part is done and opens again when one opens (`parts-lines.ts`).
  * Every line is met by proof: a person decides by answering a question,
  * never by a tick (VAN-3138).
  */
-export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' };
+export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' } | { readonly how: 'parts' };
 
 export function lineHow(text: string): LineHow {
-  const m = /^\((live|picture)\)/i.exec(text);
-  return m ? { how: m[1]!.toLowerCase() as 'live' | 'picture' } : { how: 'code' };
+  const m = /^\((live|picture|parts)\)/i.exec(text);
+  return m ? { how: m[1]!.toLowerCase() as 'live' | 'picture' | 'parts' } : { how: 'code' };
 }
 
 /** The retired mark that left a line to a person's tick, with the person it named (VAN-3138). */

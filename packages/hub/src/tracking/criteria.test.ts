@@ -29,12 +29,28 @@ const BODY = `Cache the prices so a page never waits on the price service.
 - not a criterion
 `;
 
+/** A plan whose parts close by hand, and open again. */
+const CHORES = `title: Chores
+kind: { prefix: CH, name: Chores, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How a chore moves
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: closed, text: Closed, class: done }
+    moves:
+      - { from: open, to: closed, label: close, who: [author] }
+      - { from: closed, to: open, label: reopen, who: [author] }
+`;
+const PLAN = 'title: Chore plan\nkind: { prefix: CP, name: Chore plan, base: roadmap-item, parts: [CH] }\nviews: []\n';
+
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
+  for (const yaml of [KIND, CHORES, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'SW', title: 'Cache the prices', owner: 'me', body: BODY }, 'w1');
   return { ada, p, ws };
@@ -87,6 +103,23 @@ describe('the criteria of an item', () => {
     const r = await t.json('/api/v1/items/ADA-1/ticks', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ criterion: 1, check: 'deploy smoke' }) });
     expect(r.status).toBe(200);
     expect(r.body['line']).toContain('2 of 3 met');
+  });
+});
+
+describe('a parts line', () => {
+  test('is met by the hub when the last part closes and opens again when one reopens, and nobody ticks it by hand', async () => {
+    const { t, p } = await seeded();
+    await put(t.ctx, p, { kind: 'CP', title: 'Spring cleaning', owner: 'me', body: 'The house is clean.\n\n## Done when\n\n- (parts) Every part is done.\n' }, 'p1');
+    await put(t.ctx, p, { kind: 'CH', title: 'Sweep', parent: 'ADA-2' }, 'p2');
+    await put(t.ctx, p, { kind: 'CH', title: 'Dust', parent: 'ADA-2' }, 'p3');
+    const list = async () => (await itemPart(t.ctx, p, 'ADA-2', 'criteria'))!.split('\n')[1];
+    expect((await refusal(tick(t.ctx, p, 'ADA-2', { criterion: 1, note: 'all swept' }, 'x1'))).message).toContain('is a parts line: the hub meets it once every part is done');
+    await move(t.ctx, p, 'ADA-3', { to: 'closed' }, 'm1');
+    expect(await list()).toBe('1. [ ] (parts) Every part is done.');
+    await move(t.ctx, p, 'ADA-4', { to: 'closed' }, 'm2');
+    expect(await list()).toMatch(/^1\. \[x\] \(parts\) Every part is done\.; check every part is done: ADA-3, ADA-4, /);
+    await move(t.ctx, p, 'ADA-4', { to: 'open' }, 'm3');
+    expect(await list()).toBe('1. [ ] (parts) Every part is done.');
   });
 });
 
