@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.41.2](https://github.com/orchard-suite/vantage/compare/v7.41.1...v7.41.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** start with a gateway and no token ([0da1caf](https://github.com/orchard-suite/vantage/commit/0da1caf4f3d8779a2b8e77b340ecf740363d03fc))
+
 ## [7.41.1](https://github.com/orchard-suite/vantage/compare/v7.41.0...v7.41.1) (2026-12-17)
 
 ### Bug Fixes
