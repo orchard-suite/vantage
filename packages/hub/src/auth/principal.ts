@@ -46,6 +46,8 @@ export interface Principal {
   readonly system?: SystemRole;
   /** An org reader (VAN-3081): every workspace opens to them as a viewer, beside what their own grants give. It changes nothing, so a token of theirs never reaches past viewer where only this role lets it in. */
   readonly reader?: true;
+  /** An estate token a Platform admin made: it reads people's own spaces as its maker does, where an org reader's never does (VAN-3203). */
+  readonly ownSpaces?: true;
   readonly teamIds: readonly string[];
   readonly surface: Surface;
   /** issuer: an access token the OIDC issuer signed for this hub, acting as the person. connector: an app-only token a connector's own client got from the issuer. */

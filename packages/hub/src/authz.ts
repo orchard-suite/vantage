@@ -222,7 +222,7 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
       continue;
     }
     // An org reader reads every space but other people's own (VAN-3203): a person's space and areas open to them only by a grant.
-    if (Number(rank) === 0 && ownSpace(r) && !overrides(p) && !installsReach(p)) continue;
+    if (Number(rank) === 0 && ownSpace(r) && !overrides(p) && !p.ownSpaces && !installsReach(p)) continue;
     // An agent finds an area that protects only by its name, never in a list or a search, so every read of it marks its run (VAN-2023, VAN-2033).
     if (protects(r) && opts.listing && marks(p)) continue;
     // A Platform admin who views the hub as its person never sees an area that protects (VAN-2023).
