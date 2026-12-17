@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.46.1](https://github.com/orchard-suite/vantage/compare/v7.46.0...v7.46.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** name items by kind and title in cards ([d7fc86d](https://github.com/orchard-suite/vantage/commit/d7fc86d75dae3706b250d9b766d6a1efb56544ed))
+
 ## [7.46.0](https://github.com/orchard-suite/vantage/compare/v7.45.2...v7.46.0) (2026-12-17)
 
 ### Features
