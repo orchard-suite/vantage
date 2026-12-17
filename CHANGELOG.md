@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.53.0](https://github.com/orchard-suite/vantage/compare/v7.52.0...v7.53.0) (2026-12-17)
+
+### Features
+
+* **vantage:** the demo shows a panel's own range ([dd97928](https://github.com/orchard-suite/vantage/commit/dd97928f280ffd320ead86bdf46059d51d3938c9))
+
 ## [7.52.0](https://github.com/orchard-suite/vantage/compare/v7.51.0...v7.52.0) (2026-12-17)
 
 ### Features
