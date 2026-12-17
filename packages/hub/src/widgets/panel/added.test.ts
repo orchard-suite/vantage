@@ -49,6 +49,10 @@ test('a count and a chart of names show what Orrery added up over every row, nev
   const days = { columns: [{ id: 'deployed_at', title: 'Deployed', kind: 'datetime' }], rows: ['2026-01-01T00:00:00Z', '2026-02-15T03:00:00Z'].map((at, i) => ({ key: `d${i}`, values: [at] })), kept: 2 };
   expect(shapeFrame(days, { show: 'bars', x: 'deployed_at', total: 'count' }, central).chart?.labels).toEqual(['Jan 1', 'Feb 14']);
 
+  // A column the view names reads by that name, in place of a title its blueprint never gave it.
+  const split = { columns: [{ id: 'month', title: 'month', kind: 'datetime' }, { id: 'ai_cents', title: 'ai_cents', kind: 'number' }], rows: [{ key: 'm', values: ['2026-01-01T00:00:00Z', 5] }], kept: 1 };
+  expect(shapeFrame(split, { show: 'bars', x: 'month', y: 'ai_cents', total: 'sum', names: { ai_cents: 'AI' } }, central).chart?.series.map((s) => s.name)).toEqual(['AI']);
+
   // Money Orrery keeps in cents draws in dollars, with its symbol.
   const byResource: PanelView = { show: 'hbars', x: 'title', y: 'cost', total: 'sum' };
   const cents = { columns: [{ id: 'title', title: 'Title' }, { id: 'cost', title: 'Cost', format: { kind: 'currency', currency: 'USD', minor: true } }], rows: [], kept: 2, groups: [{ column: 'title', value: 'gateway', count: 1, totals: { cost: 791089 } }] };

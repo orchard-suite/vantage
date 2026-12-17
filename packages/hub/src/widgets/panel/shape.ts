@@ -177,7 +177,9 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
 /** How many rows a view shows of all its source keeps: a table, a list, or the grid shows its rows and needs no more; a number or a chart reads them all. */
 export const shownRows = (v: PanelView): number | undefined => (v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
 
-export function shapeFrame(f: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat'> {
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat'> {
+  // A column the view names reads by that name: its header, its series, and its stat's caption.
+  const f = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   if (v.show === 'stat' || v.show === 'gauge') return { stat: statOf(f, v, o) };
   if (isChartKind(v.show)) {
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
