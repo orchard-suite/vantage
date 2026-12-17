@@ -32,7 +32,7 @@ import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 import { can } from '../roles.ts';
 
 /** The state a request an install answers moves to. */
-export const REQUEST_DONE = 'accepted';
+export const REQUEST_DONE = 'resolved';
 /** The most guidance an install keeps: a few paragraphs. */
 export const GUIDANCE_MAX = 4_000;
 
@@ -191,7 +191,7 @@ async function requestOf(ctx: AppContext, p: Principal, key: string): Promise<st
 
 /**
  * Installs a template into one workspace, off. With a request, the request
- * moves to accepted in the same act, so approving it is installing it; a
+ * is resolved in the same act, so approving it is installing it; a
  * request that cannot move leaves nothing installed.
  */
 export async function installJob(ctx: AppContext, p: Principal, input: InstallInput): Promise<Install> {

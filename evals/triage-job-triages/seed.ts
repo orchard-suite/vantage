@@ -29,7 +29,7 @@ export default {
     const struck = await file('bob', 'Struck list price on sale items', 'On a product that is on sale, show the list price struck through beside the sale price.');
     expectKey(struck, 'SHOPW-5');
     await ada.call('vantage_patch', { edits: [{ address: struck, old: 'title: Struck list price on sale items', new: 'title: Struck list price on sale items\nlabels:\n  size: small' }] });
-    await ada.call('vantage_item', { actions: [{ item: struck, move: 'accepted', note: 'It serves the checkout outcome.' }] });
+    await ada.call('vantage_item', { actions: [{ item: struck, link: { rel: 'proof', target: 'SHOPW-4' } }, { item: struck, move: 'accepted', note: 'It serves the checkout outcome.' }] });
 
     // The triage agent is installed, on, and sent each new request by itself; a person accepts what it suggests.
     const install = await installJob(hub.ctx, lead.principal, { workspace: 'shop', template: TEMPLATE, acts: 'suggest', trigger: { on: 'triage', itself: true } });
