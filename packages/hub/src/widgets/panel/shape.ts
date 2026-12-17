@@ -43,10 +43,15 @@ function add(values: readonly number[], total: Total): number | null {
   return values.reduce((a, b) => a + b, 0);
 }
 
-/** A time as a chart's label: the hour across a day or two, else the day. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MIDNIGHT = /^\d{4}-\d{2}-\d{2}(T00:00(:00(\.0+)?)?(Z|\+00:00))?$/;
+
+/** A time as a chart's label: the hour across a day or two, else the day; a stop that is a day (`2026-03-01`) is that day wherever the reader is. */
 function timeLabel(iso: string, span: number, zone: string): string {
-  const d = new Date(iso);
+  const day = DAY.test(iso);
+  const d = new Date(day ? `${iso}T12:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
+  if (day) return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   return span <= 2 * 86_400_000 ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone });
 }
 
@@ -89,7 +94,9 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): ChartData {
   // Times across a day or two stop at each hour, and longer ones at each day.
   const times = timeX ? xs.map((x) => new Date(String(x)).getTime()).filter(Number.isFinite) : [];
   const hourly = times.length > 0 && Math.max(...times) - Math.min(...times) <= 2 * 86_400_000;
-  const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : iso.slice(0, 10));
+  // A day stop is the reader's day; a time at midnight UTC is a date with no time, and keeps its own day.
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: o.zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
   const bucket = new Map<string, Map<string, number[]>>();
   const seriesTotal = new Map<string, number>();
   for (const r of rows) {

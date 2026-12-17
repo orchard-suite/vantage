@@ -94,6 +94,8 @@ export function numberText(n: number, money?: Money): string {
 export function cellText(v: unknown, money?: Money): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number') return numberText(v, money);
+  // Yes or no, as Orrery names them when it adds a column up, so a chart says the same words either way.
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (Array.isArray(v)) return v.map((x) => cellText(x, money)).filter(Boolean).join(', ');
   if (isTrend(v)) {
     const last = v.points[v.points.length - 1];
