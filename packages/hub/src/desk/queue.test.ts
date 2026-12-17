@@ -5,6 +5,8 @@ import type { Mine, MineList } from '../tracking/mine.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
 import { ageOf, asksSomething, deskQueue, firstWords } from './queue.ts';
+import { heldJson, partsOf } from './held.ts';
+import type { WaitingRecord } from '../decisions/rule.ts';
 import { NO_WEIGHT, weighReached, type Weight } from './weight.ts';
 import type { Load } from '../people/load.ts';
 
@@ -93,6 +95,17 @@ describe('the Inbox queue', () => {
     expect(d.rows.find((r) => r.id === 'item:SW-2')).toMatchObject({ agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1' }, asks: 'The mail tools failed, so I could not save the draft.', weight: heavy });
     expect(d.rows.find((r) => r.id === 'item:SW-1')).toMatchObject({ agent: 'working', asks: 'Which region?' });
     expect(d.rows.find((r) => r.form === 'approval')!.weight).toBe(NO_WEIGHT);
+  });
+
+  test('a ruling that holds work leads the approvals, and still does from the stored row (VAN-0025)', () => {
+    const record: WaitingRecord = { id: 'r1', ref: 'SHOP-2002', title: 'Orders go through a queue', workspace: 'shop', url: '/w/shop/decisions/SHOP-2002', updated: '2026-12-01T10:00:00Z', amends: ['SHOP-2001'], supersedes: null, promotion: null, revision: null, lead: 'Orders go through a queue.', by: null, registry: 'SHOP', batch: null, deciders: [] };
+    const base = mine({ waitRows: [row('SW-4', '2026-11-30T10:00:00Z', { class: 'not-started' })], why: { 'SW-4': ['approve'] }, approvals: ['SW-4'] });
+    const m: Mine = { ...base, waiting: { ...base.waiting, records: { rows: [record], total: 1 } } };
+    const parts = { proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], unproven: [], freed: [], holds: new Map([['SHOP-2002', ['SW-9']]]) };
+    for (const p of [parts, partsOf(heldJson(parts))]) {
+      const d = deskQueue({ ...p, mine: m, names: (s) => s });
+      expect(d.rows.slice(0, 2).map((r) => [r.lane, r.id, r.holds])).toEqual([['approve', 'record:SHOP-2002', ['SW-9']], ['approve', 'item:SW-4', undefined]]);
+    }
   });
 
   test('weighs an item by what it frees at any depth, each by how urgent it is, with the nearest milestone', () => {

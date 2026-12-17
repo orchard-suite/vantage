@@ -36,6 +36,8 @@ export interface HeldJson {
   readonly weights: readonly (readonly [string, Weight])[];
   readonly questions: readonly (readonly [string, Question])[];
   readonly gates: NonNullable<DeskParts['gates']>;
+  /** Absent in a row built before a waiting decision held work (VAN-0025). */
+  readonly holds?: readonly (readonly [string, readonly string[]])[];
 }
 
 export function heldJson(p: DeskParts): HeldJson {
@@ -52,11 +54,12 @@ export function heldJson(p: DeskParts): HeldJson {
     weights: [...(p.weights ?? new Map<string, Weight>())],
     questions: [...(p.questions ?? new Map<string, Question>())],
     gates: p.gates ?? [],
+    holds: [...(p.holds ?? new Map<string, readonly string[]>())],
   };
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), stepped: new Set(j.stepped ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), stepped: new Set(j.stepped ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, unproven: j.unproven, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates, holds: new Map(j.holds ?? []) };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */
