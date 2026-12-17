@@ -4561,7 +4561,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Work starts at the top of its chain (VAN-5063): a part with an open
   part of its initiative before it, dropped on a free slot, opens the
   order sheet to start the initiative from the top, never an order for
-  the part alone. Initiatives is each program's initiatives as rows in
+  the part alone. On a phone Orchestrate scrolls as one page, and the
+  order sheet rises over the foot of the screen, above the tab bar, so
+  Start works there as it does on a desk. Initiatives is each program's initiatives as rows in
   the order they run, grouped by program or by horizon, each its
   standing in a word, its parts done of the total, what it waits on
   outside, and its parts as a chain of chips (its newest shipped, then
