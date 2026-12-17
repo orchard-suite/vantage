@@ -12,6 +12,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest } from '../http.ts';
+import { WAKE_OPENING } from '../tracking/order.ts';
 
 /** Where a turn came from. */
 export const TURN_SOURCES = ['laptop', 'thread', 'sprout'] as const;
@@ -33,6 +34,7 @@ export const TurnInSchema = z
     endedAt: z.iso.datetime(),
     prompt: z.string().min(1).describe('What the person wrote'),
     messages: z.array(z.string()).max(200).describe("The agent's own messages, in order"),
+    asked: z.number().int().min(0).max(200).optional().describe('How many questions the agent asked the person in the turn through its question tool (VAN-3196)'),
   })
   .strict();
 export type TurnIn = z.output<typeof TurnInSchema>;
@@ -54,19 +56,22 @@ export function wordsOf(t: Pick<TurnIn, 'prompt' | 'messages'>): string {
   return whole.length <= TURN_CHARS ? whole : `${whole.slice(0, TURN_CHARS)}\n\n[cut: ${whole.length - TURN_CHARS} more characters]`;
 }
 
+/** Whether a hub wake started the turn: its prompt opens with the wake's own first line, which its person never typed (VAN-3196). */
+export const wokenBy = (prompt: string): boolean => prompt.trimStart().startsWith(WAKE_OPENING);
+
 /** Keeps a finished turn as waiting for its person; the same turn sent twice is one. Answers its id, or none when it was kept before. */
 export async function receiveTurn(db: Db, orgId: string, userId: string, workspaceId: string, t: TurnIn): Promise<string | undefined> {
   if (Date.parse(t.endedAt) < Date.parse(t.startedAt)) throw badRequest('a turn ends after it starts');
   const words = wordsOf(t);
   // A turn is known by where it started: sent again as it goes on (a turn that paused for its own background work stops more than once), it takes the newer words and waits again.
   const rows = await db.query<{ id: string }>(
-    `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, machine, started_at, ended_at, words, chars)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, machine, started_at, ended_at, words, chars, asked, woken)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      on conflict (org_id, user_id, source, conversation, started_at) do update
-       set ended_at = excluded.ended_at, words = excluded.words, chars = excluded.chars, received_at = now(), state = 'waiting', reason = null, run = null, settled_at = null
+       set ended_at = excluded.ended_at, words = excluded.words, chars = excluded.chars, asked = excluded.asked, received_at = now(), state = 'waiting', reason = null, run = null, settled_at = null
        where journal_turns.ended_at < excluded.ended_at
      returning id`,
-    [ulid(), orgId, userId, workspaceId, t.source, t.conversation, t.machine ?? null, t.startedAt, t.endedAt, words, words.length],
+    [ulid(), orgId, userId, workspaceId, t.source, t.conversation, t.machine ?? null, t.startedAt, t.endedAt, words, words.length, t.asked ?? null, wokenBy(t.prompt)],
   );
   return rows[0]?.id;
 }

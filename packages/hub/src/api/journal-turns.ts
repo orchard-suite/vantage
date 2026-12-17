@@ -18,7 +18,7 @@ import { clockIn } from '../day.ts';
 export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'post', path: '/journal/turns', summary: "Send a finished turn a person started to their journal job: their prompt and the agent's own messages, never tool output. The same turn sent twice is one", tag: 'journal', body: { source: 'laptop, thread, or sprout', conversation: 'the session or thread', machine: 'optional', startedAt: 'ISO time', endedAt: 'ISO time', prompt: 'what the person wrote', messages: "the agent's messages, in order" }, auth: 'author', responses: { '200': '{ id, kept, jobs }', '403': 'a background run sends no turns' } });
+  reg.add({ method: 'post', path: '/journal/turns', summary: "Send a finished turn a person started to their journal job: their prompt and the agent's own messages, never tool output. The same turn sent twice is one", tag: 'journal', body: { source: 'laptop, thread, or sprout', conversation: 'the session or thread', machine: 'optional', startedAt: 'ISO time', endedAt: 'ISO time', prompt: 'what the person wrote', messages: "the agent's messages, in order", asked: 'optional: how many questions the agent asked the person in the turn through its question tool' }, auth: 'author', responses: { '200': '{ id, kept, jobs }', '403': 'a background run sends no turns' } });
   app.post('/journal/turns', async (c) => {
     const p = principal(c);
     if (p.background || p.run) throw forbidden('a background run sends no turns: only a turn a person started is journaled');

@@ -17,6 +17,7 @@ import { RoomView } from './room.tsx';
 import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
+import { FrictionView } from './friction.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
 import { TextPageView } from './text-page.tsx';
@@ -86,6 +87,7 @@ const VIEWS: Views = {
   'space-empty': SpaceEmptyView,
   journal: JournalView,
   analytics: AnalyticsView,
+  friction: FrictionView,
   item: ItemView,
   work: WorkView,
   text: TextPageView,

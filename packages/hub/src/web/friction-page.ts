@@ -1,0 +1,129 @@
+/**
+ * The friction page's model (VAN-3196): the six numbers the top of the
+ * page holds and nothing else (VAN-5067), then each measure by day as a
+ * chart, the releases on its days, and what turned the wrong way after
+ * one. It lays out the score the rows hold; it counts nothing.
+ */
+import type { ChartData, ChartKind } from '../../../render/src/chart/data.ts';
+import type { Need } from '../friction/cards.ts';
+import type { Finders } from '../friction/finders.ts';
+import { agentAsked, headlineOf, METRICS, RATE_DAYS, type Day, type Metric, type Score } from '../friction/read.ts';
+
+export interface FrictionTile {
+  readonly n: string;
+  readonly what: string;
+  readonly note?: string;
+}
+
+export interface FrictionChart {
+  readonly title: string;
+  readonly kind: ChartKind;
+  readonly data: ChartData;
+  /** Said under the chart: why a part is missing. */
+  readonly note?: string;
+  /** Each release after which this chart's number turned the wrong way, in words. */
+  readonly turned: readonly string[];
+}
+
+export interface FrictionModel {
+  readonly tiles: readonly FrictionTile[];
+  readonly charts: readonly FrictionChart[];
+  readonly kinds: readonly { readonly what: string; readonly need: string; readonly n: number }[];
+  readonly steps: readonly { readonly kind: string; readonly n: number }[];
+  /** Null when the finders could not be read. */
+  readonly finders: readonly { readonly about: string; readonly made: number; readonly acted: number; readonly dismissed: number; readonly ignored: number; readonly off: string | null }[] | null;
+  readonly releases: readonly { readonly version: string; readonly day: string }[];
+  readonly zone: string;
+  readonly days: number;
+}
+
+const NEED_WORDS: Readonly<Record<Need, string>> = { ruling: 'Ruling', choice: 'Choice', step: 'Step only you can do', person: "A person's ask", unsorted: 'Unsorted', bookkeeping: 'Bookkeeping' };
+const ORDER: readonly Need[] = ['ruling', 'choice', 'step', 'person', 'unsorted', 'bookkeeping'];
+
+/** A step's need in the page's words. */
+const STEP_WORDS: Readonly<Record<string, string>> = { 'sign-in': 'Your sign-in', act: 'An act you keep', hands: 'Your hands', unnamed: 'Not named' };
+const stepWords = (k: string): string => STEP_WORDS[k] ?? k;
+
+const short = (day: string): string => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+const rate = (n: number | null): string => (n === null ? 'none' : n.toFixed(1));
+const share = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}%` : 'none');
+
+function tiles(s: Score, finders: Finders | null): FrictionTile[] {
+  const h = headlineOf(s);
+  const verdicts = finders ? finders.reduce((n, f) => n + f.acted + f.dismissed + f.ignored, 0) : 0;
+  const acted = finders ? finders.reduce((n, f) => n + f.acted, 0) : 0;
+  const week = `the last ${RATE_DAYS} days`;
+  return [
+    h.cards
+      ? { n: `${h.cards.real}`, what: 'cards truly need you', note: `${h.cards.bookkeeping} bookkeeping${h.cards.unsorted ? `, ${h.cards.unsorted} unsorted` : ''}` }
+      : { n: 'none yet', what: 'cards counted today', note: 'counted at your next Inbox build' },
+    h.chatRate === null
+      ? { n: 'not counted', what: 'questions in chat per 100 messages you typed', note: `${rate(h.itemRate)} on items` }
+      : { n: rate(h.chatRate), what: 'questions in chat per 100 messages you typed', note: `${rate(h.itemRate)} on items, ${week}` },
+    { n: `${h.steps}`, what: 'steps asked of you', note: week },
+    { n: `${h.filedToday}`, what: 'items filed today', note: `${share(h.sameDay, h.filed)} of ${h.filed} closed the same day, ${week}` },
+    finders ? { n: share(acted, verdicts), what: 'of findings acted on', note: `${verdicts} findings judged, the last ${s.days.length} days` } : { n: 'not counted', what: 'of findings acted on', note: 'the finders could not be read' },
+    { n: `${h.runs.stopped + h.runs.sentBack + h.runs.restarted}`, what: "times your agents' work stopped, was sent back, or started again", note: `${h.runs.finished} finished, ${week}` },
+  ];
+}
+
+const series = (name: string, days: readonly Day[], f: (d: Day) => number | null) => ({ name, values: days.map(f) });
+
+function turnedOf(s: Score, metrics: readonly Metric[]): string[] {
+  return s.turned.filter((t) => metrics.includes(t.metric)).map((t) => `${METRICS[t.metric].words} turned the wrong way after ${t.versions.join(', ')} (${short(t.day)}): ${t.before.toFixed(1)} a day before, ${t.after.toFixed(1)} after.`);
+}
+
+function charts(s: Score): FrictionChart[] {
+  const labels = s.days.map((d) => short(d.day));
+  const stepKinds = [...new Set(s.days.flatMap((d) => Object.keys(d.steps)))].sort();
+  const counted = s.days.some((d) => d.chat);
+  return [
+    {
+      title: 'Cards waiting on you, by what they ask',
+      kind: 'stacked-bars',
+      data: { labels, series: ORDER.map((n) => series(NEED_WORDS[n], s.days, (d) => (d.cards ? d.cards[n] : null))) },
+      ...(s.days.some((d) => !d.cards) ? { note: 'A day with no bar had no Inbox build kept: the hub keeps cards from the day this page shipped.' } : {}),
+      turned: turnedOf(s, ['bookkeeping']),
+    },
+    {
+      title: 'Questions per 100 messages you typed',
+      kind: 'line',
+      data: { labels, decimals: 1, series: [series('In chat', s.days, (d) => (d.chat?.told ? (100 * d.chat.asked) / d.chat.told : null)), series('On items', s.days, (d) => (d.typed ? (100 * agentAsked(d.items)) / d.typed : null))] },
+      ...(counted ? {} : { note: 'Questions in chat are counted from the turns your laptop sends once its journal plugin says how many each turn asked.' }),
+      turned: turnedOf(s, ['chatRate', 'itemRate']),
+    },
+    {
+      title: 'Steps asked of you, by kind',
+      kind: 'stacked-bars',
+      data: { labels, series: (stepKinds.length ? stepKinds : ['unnamed']).map((k) => series(stepWords(k), s.days, (d) => d.steps[k] ?? 0)) },
+      turned: turnedOf(s, ['steps']),
+    },
+    {
+      title: 'Items filed, and closed the day they were filed',
+      kind: 'stacked-bars',
+      data: { labels, series: [series('Closed the same day', s.days, (d) => d.sameDay), series('Still open or closed later', s.days, (d) => d.filed - d.sameDay)] },
+      turned: turnedOf(s, ['filed', 'sameDayShare']),
+    },
+    {
+      title: "How your agents' work ended",
+      kind: 'stacked-bars',
+      data: { labels, series: [series('Finished', s.days, (d) => d.runs.finished), series('Stopped', s.days, (d) => d.runs.stopped), series('Sent back', s.days, (d) => d.runs.sentBack), series('Restarted', s.days, (d) => d.runs.restarted)] },
+      turned: turnedOf(s, ['stopped', 'restarted', 'sentBack']),
+    },
+  ];
+}
+
+export function frictionModel(s: Score, finders: Finders | null): FrictionModel {
+  const steps = new Map<string, number>();
+  for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) steps.set(k, (steps.get(k) ?? 0) + n);
+  return {
+    tiles: tiles(s, finders),
+    charts: charts(s),
+    kinds: s.kinds.map((k) => ({ what: k.what, need: NEED_WORDS[k.need], n: k.n })),
+    steps: [...steps].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind: stepWords(kind), n })),
+    finders: finders ? finders.map((f) => ({ about: f.about, made: f.made, acted: f.acted, dismissed: f.dismissed, ignored: f.ignored, off: f.off?.reason ?? null })) : null,
+    releases: s.releases.map((r) => ({ version: r.version, day: short(r.day) })),
+    zone: s.zone,
+    days: s.days.length,
+  };
+}

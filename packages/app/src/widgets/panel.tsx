@@ -21,7 +21,7 @@ import { PanelGrid } from './panel-grid.tsx';
 import { Cell, PanelTable, Spark } from './panel-table.tsx';
 
 /** How tall a chart draws in a panel. */
-const CHART_HEIGHT = 220;
+export const CHART_HEIGHT = 220;
 
 const iconOf = (show: PanelData['show']): IconName => (isChartKind(show) ? 'chart' : show === 'stat' || show === 'gauge' ? 'target' : show === 'grid' || show === 'table' ? 'table' : 'list');
 

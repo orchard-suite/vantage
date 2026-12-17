@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'comments'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -98,6 +98,8 @@ export type Address =
   /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
   | { readonly kind: 'hub'; readonly part?: string }
   | { readonly kind: 'wakes'; readonly part?: string }
+  /** A person's own friction score (VAN-3196): cards, questions, steps, filing, finders, and runs by day. */
+  | { readonly kind: 'friction'; readonly part?: string }
   | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
@@ -191,6 +193,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
   if (head === 'hub') return { kind: 'hub', ...withPart };
   if (head === 'wakes') return { kind: 'wakes', ...withPart };
+  if (head === 'friction') return { kind: 'friction', ...withPart };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
     const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
@@ -346,6 +349,8 @@ export function thingAddress(a: Address): string {
       return 'hub';
     case 'wakes':
       return 'wakes';
+    case 'friction':
+      return 'friction';
     case 'hub-settings':
       return HUB_SETTINGS;
     case 'timesheet':

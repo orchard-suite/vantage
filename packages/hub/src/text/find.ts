@@ -174,6 +174,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'load-budgets':
     case 'hub':
     case 'wakes':
+    case 'friction':
     case 'hub-settings':
     case 'permanent':
     case 'utilization':

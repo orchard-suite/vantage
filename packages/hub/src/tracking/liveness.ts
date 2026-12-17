@@ -203,7 +203,7 @@ export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: 
  * ends the turn, and it names them to its person.
  */
 export async function sendsBack(ctx: AppContext, p: Principal, run: string, mark: string): Promise<boolean> {
-  return !!(await maybe(ctx.db, 'update runs set sent_back = $4 where org_id = $1 and id = $2 and user_id = $3 and sent_back is distinct from $4 returning id', [p.orgId, run, p.userId, mark]));
+  return !!(await maybe(ctx.db, 'update runs set sent_back = $4, sent_back_at = now() where org_id = $1 and id = $2 and user_id = $3 and sent_back is distinct from $4 returning id', [p.orgId, run, p.userId, mark]));
 }
 
 /** The longest title a run keeps. */

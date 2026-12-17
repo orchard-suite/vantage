@@ -1,0 +1,169 @@
+/**
+ * A person's friction score from history (VAN-3196): every measure but the
+ * day's cards, worked out for a stretch of days in the person's time zone
+ * and kept in `person_days`, so the page and the text read rows and never
+ * count (VAN-3123). A worker pass keeps today and yesterday, and the first
+ * time it meets a person it works out the days it keeps.
+ */
+import type { Db } from '../db/db.ts';
+import type { Logger } from '../log.ts';
+import { zoneOf } from '../jobs/fire.ts';
+import { clockIn } from '../day.ts';
+import { CARD } from './cards.ts';
+
+/** How many days of score the hub keeps. */
+export const KEPT_DAYS = 90;
+/** How often a worker keeps today's and yesterday's counts. */
+export const SCORE_MS = 5 * 60_000;
+
+/** The measures history gives, each kept by day and part. */
+export const MEASURE = {
+  /** Turns the person started, which they typed: no hub wake, no prompt another agent sent. */
+  typed: 'typed',
+  /** Questions the agent asked in those turns through its question tool, where the turn says. */
+  asked: 'asked',
+  /** How many of the typed turns said how many questions they asked: the rate's own count of messages. */
+  told: 'told',
+  /** Questions asked of the person on items, by what they ask. */
+  itemAsked: 'item-asked',
+  /** Steps asked of the person, by what each needs of them: their sign-in, an act, their hands, or unnamed before steps said. */
+  step: 'step',
+  /** Items the person or their agents filed, by the kind's root. */
+  filed: 'filed',
+  /** Of those, the ones closed the day they were filed. */
+  sameDay: 'same-day',
+  /** How the claims runs made for the person ended. */
+  run: 'run',
+} as const;
+
+/** A kept count: one day, one measure, one part. */
+export interface DayCount {
+  readonly day: string;
+  readonly measure: string;
+  readonly part: string;
+  readonly n: number;
+}
+
+const DAY = (col: string): string => `to_char((${col} at time zone $3)::date, 'YYYY-MM-DD')`;
+
+/** Every count history gives for a person from `from` on: their turns, the questions and steps asked of them, what they filed, and how their runs ended. */
+export async function historyCounts(db: Db, orgId: string, userId: string, zone: string, from: Date): Promise<DayCount[]> {
+  const args = [orgId, userId, zone, from];
+  const turns = await db.query<{ day: string; typed: number; told: number; asked: number }>(
+    `select ${DAY('started_at')} as day, count(*)::int as typed, count(asked)::int as told, coalesce(sum(asked), 0)::int as asked
+       from journal_turns where org_id = $1 and user_id = $2 and started_at >= $4 and not woken group by 1`,
+    args,
+  );
+  const asked = await db.query<{ day: string; part: string; kind: string | null; n: number }>(
+    `select ${DAY('at')} as day,
+            case when data->>'asks' in ('ruling', 'choice', 'yours') then data->>'asks' when data->>'step' = 'true' then 'yours'
+                 when actor_kind = 'agent' then 'unsorted' when actor_kind = 'user' then 'person' else 'hub' end as part,
+            case when data->>'asks' = 'yours' or data->>'step' = 'true' then coalesce(data->>'needs', 'unnamed') end as kind,
+            count(*)::int as n
+       from item_events where org_id = $1 and type = 'asked' and at >= $4 and data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
+      group by 1, 2, 3`,
+    args,
+  );
+  const filed = await db.query<{ day: string; part: string; n: number; same: number }>(
+    `select ${DAY('e.at')} as day, coalesce(k.root, 'item') as part, count(*)::int as n,
+            count(*) filter (where i.class = 'done' and (i.state_since at time zone $3)::date = (e.at at time zone $3)::date)::int as same
+       from item_events e join item_rows i on i.id = e.item_id join item_kinds k on k.id = e.kind_id
+      where e.org_id = $1 and e.type = 'created' and e.actor_id = $2 and e.at >= $4
+      group by 1, 2`,
+    args,
+  );
+  // A run's claim ends by itself, or a person stops it; a person letting go of their own hold is no run.
+  const ended = await db.query<{ day: string; part: string; n: number }>(
+    `select ${DAY('at')} as day, case when data->>'how' = 'finished' then 'finished' else 'stopped' end as part, count(*)::int as n
+       from item_events where org_id = $1 and type = 'released' and data->>'userId' = $2 and at >= $4 and (actor_kind <> 'user' or data->>'how' = 'stopped')
+      group by 1, 2`,
+    args,
+  );
+  // A claim is a restart when the item's claim before it was another run's, and ended unfinished.
+  const restarted = await db.query<{ day: string; n: number }>(
+    `select ${DAY('c.at')} as day, count(*)::int as n
+       from item_events c
+       cross join lateral (select r.data->>'how' as how from item_events r where r.org_id = c.org_id and r.item_id = c.item_id and r.type = 'released' and r.position < c.position order by r.position desc limit 1) r
+       cross join lateral (select p.data->>'run' as run from item_events p where p.org_id = c.org_id and p.item_id = c.item_id and p.type = 'claimed' and p.position < c.position order by p.position desc limit 1) p
+      where c.org_id = $1 and c.type = 'claimed' and c.data->>'userId' = $2 and c.at >= $4 and r.how is distinct from 'finished' and p.run is distinct from c.data->>'run'
+      group by 1`,
+    args,
+  );
+  const sentBack = await db.query<{ day: string; n: number }>(
+    `select ${DAY('coalesce(sent_back_at, last_at)')} as day, count(*)::int as n from runs
+      where org_id = $1 and user_id = $2 and sent_back is not null and coalesce(sent_back_at, last_at) >= $4 group by 1`,
+    args,
+  );
+  const out: DayCount[] = [];
+  for (const t of turns) {
+    out.push({ day: t.day, measure: MEASURE.typed, part: '', n: t.typed });
+    if (t.told) out.push({ day: t.day, measure: MEASURE.told, part: '', n: t.told }, { day: t.day, measure: MEASURE.asked, part: 'chat', n: t.asked });
+  }
+  const steps = new Map<string, number>();
+  for (const a of asked) {
+    out.push({ day: a.day, measure: MEASURE.itemAsked, part: a.part, n: a.n });
+    if (a.kind) steps.set(`${a.day}\n${a.kind}`, (steps.get(`${a.day}\n${a.kind}`) ?? 0) + a.n);
+  }
+  for (const [k, n] of steps) {
+    const [day, kind] = k.split('\n') as [string, string];
+    out.push({ day, measure: MEASURE.step, part: kind, n });
+  }
+  for (const f of filed) out.push({ day: f.day, measure: MEASURE.filed, part: f.part, n: f.n }, { day: f.day, measure: MEASURE.sameDay, part: f.part, n: f.same });
+  for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
+  for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });
+  for (const s of sentBack) out.push({ day: s.day, measure: MEASURE.run, part: 'sent-back', n: s.n });
+  // Asked items by part come from one group that splits steps by kind, so their parts are summed again here.
+  return merge(out);
+}
+
+/** One count for each day, measure, and part. */
+function merge(rows: readonly DayCount[]): DayCount[] {
+  const by = new Map<string, DayCount>();
+  for (const r of rows) {
+    const k = `${r.day}\n${r.measure}\n${r.part}`;
+    const was = by.get(k);
+    by.set(k, was ? { ...r, n: was.n + r.n } : r);
+  }
+  return [...by.values()];
+}
+
+/** Keeps a person's history counts from the day `from` falls in: those days' rows, every measure but the cards, are replaced. */
+export async function keepHistory(db: Db, orgId: string, userId: string, from: Date): Promise<number> {
+  const zone = await zoneOf(db, userId);
+  const day = clockIn(zone, from).day;
+  const start = await db.query<{ at: Date }>(`select ($1::date::timestamp at time zone $2) as at`, [day, zone]);
+  const counts = await historyCounts(db, orgId, userId, zone, start[0]!.at);
+  await db.transaction(async (tx) => {
+    await tx.query('delete from person_days where org_id = $1 and user_id = $2 and day >= $3 and measure <> $4', [orgId, userId, day, CARD]);
+    if (!counts.length) return;
+    await tx.query(
+      `insert into person_days (org_id, user_id, day, measure, part, n)
+       select $1, $2, d::date, m, p, n from unnest($3::text[], $4::text[], $5::text[], $6::int[]) as c(d, m, p, n)`,
+      [orgId, userId, counts.map((c) => c.day), counts.map((c) => c.measure), counts.map((c) => c.part), counts.map((c) => c.n)],
+    );
+  });
+  return counts.length;
+}
+
+/**
+ * One pass over the people the score is for: those who read their Inbox
+ * or started a turn in the days kept. Each is kept from yesterday on; one
+ * the score has never met is kept from the first day it keeps.
+ */
+export async function scorePass(db: Db, log?: Logger, now = Date.now()): Promise<number> {
+  const people = await db.query<{ org_id: string; user_id: string; met: boolean }>(
+    `select u.org_id, u.user_id, exists (select 1 from person_days d where d.user_id = u.user_id and d.measure <> $2) as met
+       from (select org_id, user_id from desk_rows union select org_id, user_id from journal_turns where started_at > now() - make_interval(days => $1)) u`,
+    [KEPT_DAYS, CARD],
+  );
+  for (const p of people) {
+    const from = new Date(now - (p.met ? 1 : KEPT_DAYS) * 86_400_000);
+    try {
+      await keepHistory(db, p.org_id, p.user_id, from);
+    } catch (err) {
+      log?.warn('friction.keep.failed', { userId: p.user_id, error: err as Error });
+    }
+  }
+  await db.query('delete from person_days where day < (now() - make_interval(days => $1))::date', [KEPT_DAYS + 1]);
+  return people.length;
+}

@@ -60,6 +60,8 @@ import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
 import { FOLD_MS, follow } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { COPY_MS, refreshCopies } from '../day/refresh.ts';
+import { SCORE_MS, scorePass } from '../friction/days.ts';
+import { keepRelease } from '../friction/releases.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
 import { makeMonths } from '../tracking/store.ts';
 
@@ -115,6 +117,17 @@ export function createWorker(ctx: AppContext): Worker {
     copied = refreshCopies(ctx)
       .catch((err: unknown) => log.warn('day.copy.pass.failed', { error: err as Error }))
       .finally(() => (copyFree = true));
+  };
+  // Each person's friction score from history is kept apart too (VAN-3196).
+  let scoring: ReturnType<typeof setInterval> | undefined;
+  let scored: Promise<unknown> = Promise.resolve();
+  let scoreFree = true;
+  const score = (): void => {
+    if (!scoreFree) return;
+    scoreFree = false;
+    scored = scorePass(ctx.db, log)
+      .catch((err: unknown) => log.warn('friction.pass.failed', { error: err as Error }))
+      .finally(() => (scoreFree = true));
   };
   // The Desk's rows are built apart again, so a slow build never holds up the teller.
   let building: ReturnType<typeof setInterval> | undefined;
@@ -392,6 +405,7 @@ export function createWorker(ctx: AppContext): Worker {
       // A hub with no census from the last day counts itself now, so the Health room never waits for the night (VAN-3107).
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
+      await keepRelease(ctx.db);
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
       // This release's shipped kinds reach every kind built on them; then spaces lacking a list get it, and items at a check proof now makes are judged, and items under way with nobody on them go back (VAN-3133, VAN-3135, VAN-3136). A worker of the release before would skip some.
       void (async () => {
@@ -405,13 +419,16 @@ export function createWorker(ctx: AppContext): Worker {
       folding = setInterval(fold, FOLD_MS);
       building = setInterval(build, FOLD_MS);
       copying = setInterval(copy, COPY_MS);
+      scoring = setInterval(score, SCORE_MS);
+      score();
     },
     async stop() {
       running = false;
       clearInterval(folding);
       clearInterval(building);
       clearInterval(copying);
-      await Promise.all([folded, built, copied]);
+      clearInterval(scoring);
+      await Promise.all([folded, built, copied, scored]);
       wakeUp();
       await busy;
       const pending = [...inFlight.values()];
