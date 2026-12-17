@@ -119,9 +119,10 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
     ctx.log.info('title.backlog.done', { org: p.orgId, left: given.length });
     return { read: 0, mended: 0, done: true };
   }
-  for (const w of batch) memory.set(w.id, { ...memory.get(w.id), tries: (memory.get(w.id)?.tries ?? 0) + 1 });
   const bar = barOf(s, judge);
   const judged = await judgeTitles(ask, judge, batch);
+  // A try counts once the judge answered: a judge that failed is no read.
+  for (const w of batch) memory.set(w.id, { ...memory.get(w.id), tries: (memory.get(w.id)?.tries ?? 0) + 1 });
   const failed = batch.map((w, i) => ({ w, j: judged[i]!, refused: memory.get(w.id)?.refused })).filter((x) => x.j.clear < bar);
   for (const [i, w] of batch.entries()) if (judged[i]!.clear >= bar) await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: true, why: `clear ${judged[i]!.clear} of 5: ${judged[i]!.means}` }).catch((err: unknown) => ctx.log.warn('title.backlog.keep', { ref: w.ref, error: (err as Error).message }));
   if (!failed.length) return { read: batch.length, mended: 0, done: false };
@@ -140,7 +141,11 @@ export async function backlogTurn(ctx: AppContext, p: Principal, s: TitleJudgeSe
     try {
       const kept = await keepTitleRead(ctx, p, { what: w.what, ref: w.ref, title: w.title, pass: false, why, ...(passes ? { rewrite: fit[i]! } : {}) });
       if (kept.done === 'mended') mended++;
-      else memory.set(w.id, { tries: memory.get(w.id)!.tries, refused: !r ? 'you wrote no title' : !fit[i] ? `"${r}": ${r.length > WRITTEN_TITLE_MAX ? `it is ${r.length} characters` : titleFaults(w8, r).join('; ')}` : `"${r}": a newcomer read it as "${again[c]!.means}"` });
+      else {
+        const refused = !r ? 'you wrote no title' : !fit[i] ? `"${r}": ${r.length > WRITTEN_TITLE_MAX ? `it is ${r.length} characters` : titleFaults(w8, r).join('; ')}` : `"${r}": a newcomer read it as "${again[c]!.means}", clear ${again[c]!.clear} of 5`;
+        memory.set(w.id, { tries: memory.get(w.id)!.tries, refused });
+        ctx.log.info('title.backlog.kept', { ref: w.ref, tries: memory.get(w.id)!.tries, refused });
+      }
     } catch (err) {
       ctx.log.warn('title.backlog.keep', { ref: w.ref, error: (err as Error).message });
     }
