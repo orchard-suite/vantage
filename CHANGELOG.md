@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.62.0](https://github.com/orchard-suite/vantage/compare/v7.61.1...v7.62.0) (2026-12-17)
+
+### Features
+
+* **vantage:** draw runs on one shared lane ([f288041](https://github.com/orchard-suite/vantage/commit/f28804142c46bb1fe78fa8909a26de1721c31d6f))
+
 ## [7.61.1](https://github.com/orchard-suite/vantage/compare/v7.61.0...v7.61.1) (2026-12-17)
 
 ### Bug Fixes
