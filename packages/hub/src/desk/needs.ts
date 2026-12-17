@@ -24,6 +24,8 @@ export type NeedInput = (
   | { readonly need: 'owner'; readonly kind: 'owner'; readonly title: string; readonly options: readonly Option[] }
   | { readonly need: 'scope'; readonly kind: 'scope'; readonly title: string; readonly options: readonly Option[] }
   | { readonly need: string; readonly kind: 'link'; readonly rel: string; readonly title: string }
+  /** The work a request becomes (VAN-3155): `new:<kind>` files it in one of `kinds`, linked came-from the request; a key or `ticket:<connector>#<key>` names work that exists, as its proof. */
+  | { readonly need: 'work'; readonly kind: 'work'; readonly title: string; readonly kinds: readonly Option[] }
   /** Its Done when list, one line each; `base` is the body the lines join, so a body changed since is refused, never overwritten. */
   | { readonly need: 'criteria'; readonly kind: 'criteria'; readonly title: string; readonly base: string }
 ) & { readonly suggested?: Suggested };
@@ -113,6 +115,14 @@ async function scopes(ctx: AppContext, f: Found): Promise<Option[]> {
   return own ? [...options.filter((o) => o.value === own), ...options.filter((o) => o.value !== own)] : options;
 }
 
+/** The kinds of work in a request's space that its work may be filed as (VAN-3155). */
+const WORK_ROOTS = ['agentic-work', 'people-work', 'hybrid-work', 'work-item', 'roadmap-item'];
+
+async function workKinds(ctx: AppContext, f: Found): Promise<Option[]> {
+  const rows = await ctx.dbRead.query<{ address: string; name: string }>('select address, name from item_kinds where workspace_id = $1 and root = any($2::text[]) order by address', [f.item.workspaceId, WORK_ROOTS]);
+  return rows.map((r) => ({ value: r.address, name: r.name }));
+}
+
 /** One need as the card meets it, or the words for one it cannot. */
 async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInput | PageNeed | 'note'> {
   const alts = need.split('|');
@@ -126,6 +136,7 @@ async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInp
     return { need: n, kind: 'label', name: l.name, title: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), type: l.type, ...(l.choices ? { choices: l.choices } : {}) };
   }
   if (n.startsWith('link:')) return { need: n, kind: 'link', rel: n.slice(5), title: LINK_TITLE[n.slice(5)] ?? `Its ${n.slice(5)} link` };
+  if (n === 'work') return { need: 'work', kind: 'work', title: 'The work it becomes', kinds: await workKinds(ctx, f) };
   if (n === 'criteria' && !f.kind.definition.owner) {
     const base = await bodyOf(ctx, f.item);
     const said = doneWhenSaid(base);
@@ -141,6 +152,7 @@ function shortOf(f: Found, n: string): string | undefined {
   if (x === 'owner') return 'an owner';
   if (x === 'scope') return 'a scope';
   if (x === 'criteria') return 'a Done when list';
+  if (x === 'work') return 'the work it became';
   if (x.startsWith('label:')) return (f.kind.definition.labels.find((l) => l.name === x.slice(6))?.title ?? x.slice(6)).toLowerCase();
   if (x.startsWith('link:')) return (LINK_TITLE[x.slice(5)] ?? `its ${x.slice(5)} link`).toLowerCase();
   return pageNeed(x).short;
@@ -149,7 +161,9 @@ function shortOf(f: Found, n: string): string | undefined {
 /** What the move to `to` needs that the item does not meet, as the card asks for it. */
 export async function needsOf(ctx: AppContext, f: Found, to: string, members: Members, ground: Ground): Promise<ActNeeds | undefined> {
   const def = f.kind.definition;
-  const move = def.moves.find((m) => m.from === f.item.state && m.to === to);
+  // A pair proof and a person both draw is the person's move here: proof makes its own.
+  const pair = def.moves.filter((m) => m.from === f.item.state && m.to === to);
+  const move = pair.find((m) => !(m.who ?? []).includes('proof')) ?? pair[0];
   if (!move) return undefined;
   const unmet = unmetNeeds(def, move, f.item, f.caller, members, ground);
   const g = await suggestionOn(ctx.dbRead, f.item);

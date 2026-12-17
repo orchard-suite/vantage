@@ -203,6 +203,20 @@ export function nextStep(s: StageView): NextStep {
 /** The lines a Done when field holds, one criterion each, without list marks. */
 export const criteriaIn = (text: string): string[] => text.split('\n').map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
 
+/** The value of a work input that files new work, before the kind it is filed as. */
+export const NEW_WORK = 'new:';
+
+/**
+ * The work an act files before its move (VAN-3155): the put that makes it,
+ * titled as the request, in the kind the person picked. The card sends it
+ * first, then links what it made came-from the request with the move.
+ */
+export function workToFile(a: Act, title: string, vals: NeedValues, key: string): { readonly verb: 'put'; readonly key: string; readonly kind: string; readonly title: string } | undefined {
+  const v = vals['work']?.trim();
+  if (!a.needs?.inputs.some((i) => i.kind === 'work') || !v?.startsWith(NEW_WORK)) return undefined;
+  return { verb: 'put', key: `${key}:file`, kind: v.slice(NEW_WORK.length), title };
+}
+
 /**
  * An act whose move needs values, as one request to the batch route: the
  * labels, owner, and scope in one change, each link, then the move with
@@ -225,6 +239,10 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
       // The whole body it joins is the edit's anchor, so a body changed since the card was read is refused, never overwritten.
       if (i.base) put['edits'] = [{ old: i.base, new: body }];
       else put['body'] = body;
+    }
+    else if (i.kind === 'work') {
+      // New work is filed first and links came-from the item itself (`workToFile`); work that exists is its proof.
+      if (!v.startsWith(NEW_WORK)) links.push({ verb: 'link', key: `${key}:link:proof`, item, rel: 'proof', target: v });
     }
     else links.push({ verb: 'link', key: `${key}:link:${i.rel}`, item, rel: i.rel, target: v });
   }

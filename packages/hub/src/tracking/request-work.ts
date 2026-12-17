@@ -1,0 +1,77 @@
+/**
+ * A request waits on the work it became (VAN-3155). Its proof resolves it;
+ * this file keeps the two things proof cannot say: what happens when all
+ * of that work was dropped, which the hub asks the request's owner, and the
+ * one pass that settles requests accepted while accepting closed them.
+ */
+import { maybe, type Db } from '../db/db.ts';
+import type { Logger } from '../log.ts';
+import { classOf, rootOf, type KindDef } from './kinds.ts';
+import { membersOf, namedBy, namesWork } from './gate.ts';
+import { droppedWorkQuestion } from './hub-questions.ts';
+import { hubAsksOf } from './questions.ts';
+import { append, HUB, stateById } from './store.ts';
+import { lockItems } from './feed.ts';
+import type { ItemState } from './state.ts';
+import { proofGrade, readProof, type Proof } from './worked.ts';
+
+/** Whether an item stands where a request waits on its work: a state its kind's accept moves into. */
+export const waitsOnWork = (def: KindDef, state: string): boolean => rootOf(def) === 'request' && def.moves.some((m) => m.to === state && namesWork(m));
+
+/** Whether the work a request named was all dropped: it named some, every piece is parked, and nothing else it names is open. */
+export const allDropped = (p: Pick<Proof, 'items' | 'commits' | 'boxes' | 'verified'>): boolean => p.items.length > 0 && p.items.every((i) => i.class === 'parked') && !p.commits.length && !p.boxes.length && !p.verified.length;
+
+/**
+ * Asks a request's owner what becomes of it when all its work was dropped
+ * (VAN-3155), once for each time it was taken on: a question already asked
+ * since its newest move stands, answered or not.
+ */
+export async function askDropped(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  if (!waitsOnWork(def, s.state) || !s.owner || !allDropped(proof)) return s;
+  const q = droppedWorkQuestion(s.key);
+  const asked = await maybe(
+    tx,
+    "select 1 as x from item_events e where e.item_id = $1 and e.type = 'asked' and e.data ->> 'header' = $2 and e.position > coalesce((select max(m.position) from item_events m where m.item_id = $1 and m.type = 'moved'), 0)",
+    [s.id, q.shape.header],
+  );
+  return asked ? s : hubAsksOf(tx, orgId, s, [s.owner], q, named);
+}
+
+/** The note on the quiet move that settles a request accepted before it waited on its work. */
+const SETTLED = 'resolved quietly: it was accepted before a request stayed open until its work was done, and none of its work is open';
+
+/** The ids of a request kind's items that the definition `def` takes out of done: they were accepted when accepting closed a request. */
+export async function closedByAccept(tx: Db, kindId: string, def: KindDef): Promise<string[]> {
+  if (rootOf(def) !== 'request') return [];
+  const open = def.states.filter((x) => x.class !== 'done' && waitsOnWork(def, x.id)).map((x) => x.id);
+  if (!open.length) return [];
+  return (await tx.query<{ id: string }>("select id from items where kind_id = $1 and class = 'done' and state = any($2::text[]) order by number", [kindId, open])).map((r) => r.id);
+}
+
+/**
+ * The one pass over requests accepted before they waited on their work
+ * (VAN-3155): each whose work is all closed, or that named none, moves to
+ * done by the hub's proof move and tells nobody; one whose work is open
+ * stays under way, and its proof resolves it when that work is done. Runs
+ * in the transaction that took them out of done, on the ids
+ * `closedByAccept` read before it, so it runs once.
+ */
+export async function settleAccepted(tx: Db, orgId: string, def: KindDef, ids: readonly string[], log: Logger): Promise<number> {
+  if (!ids.length) return 0;
+  await lockItems(tx, ids);
+  const members = await membersOf(tx, orgId, def);
+  let settled = 0;
+  for (const id of ids) {
+    const s = await stateById(tx, id, true);
+    if (!s || !waitsOnWork(def, s.state)) continue;
+    const proof = await readProof(tx, s, true);
+    if (proof.items.some((i) => i.class !== 'done' && i.class !== 'parked')) continue;
+    const to = def.moves.find((m) => m.from === s.state && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'done')?.to;
+    if (!to) continue;
+    const grade = proof.items.some((i) => i.class === 'done') ? proofGrade(proof) : 'attested';
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note: SETTLED, grade }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${SETTLED}`, named: (x) => namedBy(def, x, members) });
+    settled++;
+  }
+  log.info('requests.settled', { items: ids.length, settled });
+  return settled;
+}

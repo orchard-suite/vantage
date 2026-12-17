@@ -21,7 +21,7 @@ import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { VERB, actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, waits, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
+import { VERB, actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { send } from '../lib/api.ts';
@@ -139,12 +139,18 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     setBusy(true);
     setErr(null);
     // An act whose move needs values sends them and the move as one request; a refusal the card could not know shows its reason.
+    const batch = (actions: readonly Record<string, unknown>[]) =>
+      send<{ readonly results: readonly { readonly status: string; readonly key?: string; readonly line: string }[] }>('POST', '/api/v1/items/batch', { actions }).then((b) => {
+        const refused = b.results.find((x) => x.status === 'refused');
+        if (refused) throw new Error(refused.line);
+        return b.results;
+      });
+    // Work a request becomes is filed first, and links came-from it beside the move (VAN-3155).
+    const file = workToFile(a, r.title, vals, key);
     const sent = a.needs?.inputs.length
-      ? send<{ readonly results: readonly { readonly status: string; readonly line: string }[] }>('POST', '/api/v1/items/batch', needsBatch(a, r.key, words, vals, key)).then((b) => {
-          const refused = b.results.find((x) => x.status === 'refused');
-          if (refused) throw new Error(refused.line);
-          return {};
-        })
+      ? (file ? batch([file]).then((made) => made[0]?.key) : Promise.resolve(undefined)).then((made) =>
+          batch([...(made ? [{ verb: 'link', key: `${key}:link:came-from`, item: made, rel: 'came-from', target: r.key }] : []), ...needsBatch(a, r.key, words, vals, key).actions]).then(() => ({})),
+        )
       : send<{ readonly state?: string; readonly message?: string }>('POST', a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {

@@ -25,12 +25,15 @@ export interface Ground extends Weighed {
   readonly stale: boolean;
   /** The waiting decisions that hold it, by the words people use (VAN-0025). */
   readonly held: readonly string[];
+  /** How many items link came-from it: the work a request became (VAN-3155). */
+  readonly became: number;
 }
 
 const READ = `select i.id, ${STALE} as stale,
   coalesce((select array_agg(${WAIT_NAME} order by l.target) from ${HELD} l where l.item_id = i.id), '{}') as held,
   coalesce((select array_agg(w.key order by w.key) from item_links l join items w on w.id = l.target
-    where l.item_id = i.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')), '{}') as unknowns
+    where l.item_id = i.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')), '{}') as unknowns,
+  (select count(*)::int from item_links l join items c on c.id = l.item_id where l.target = i.id and l.rel = 'came-from') as became
   from item_rows i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[])`;
 
 /** Every table the footing reads, so a write to one in the request reads it again. */
@@ -41,6 +44,7 @@ interface Footing {
   readonly stale: boolean;
   readonly unknowns: string[];
   readonly held: string[];
+  readonly became: number;
 }
 
 /** An item's footing, read with the request's other items' in one statement (VAN-3123). */
@@ -52,5 +56,5 @@ export const heldOf = async (ctx: Pick<AppContext, 'db'>, id: string): Promise<s
 export async function groundOf(ctx: AppContext, item: ItemState): Promise<Ground> {
   const footing = footingOf(ctx, item.id);
   const [list, row, weighed] = await Promise.all([bodyOf(ctx, item).then((b) => criteriaOf(b, item.ticks)), footing, weighedOf(ctx.db, item)]);
-  return { criteria: list.length, open: list.filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`), unknowns: row?.unknowns ?? [], stale: !!row?.stale, held: row?.held ?? [], ...weighed };
+  return { criteria: list.length, open: list.filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`), unknowns: row?.unknowns ?? [], stale: !!row?.stale, held: row?.held ?? [], became: row?.became ?? 0, ...weighed };
 }

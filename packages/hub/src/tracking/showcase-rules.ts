@@ -20,7 +20,7 @@
  * only the SQL rules, so a list's filter and the job's pass compose them
  * with no loop.
  */
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { stepPartSql } from './sql-rules.ts';
 import type { Showcase } from './showcase-shape.ts';
 
@@ -61,6 +61,17 @@ export function releaseUnder(release: string | null | undefined): { readonly rep
   if (!release) return null;
   const at = release.lastIndexOf('@');
   return { repository: release.slice(0, at), tag: release.slice(at + 1) };
+}
+
+/** The newest release that carries an item's work or a piece's, by the rule the showcases list reads. */
+export async function releaseOf(db: Db, itemId: string): Promise<ReturnType<typeof releaseUnder>> {
+  return releaseUnder((await maybe<{ release: string | null }>(db, `select ${NEWEST_RELEASE} as release from items i where i.id = $1`, [itemId]))?.release);
+}
+
+/** The release that carries an item, as its card names it for another hub's connector (VAN-3155); nothing when none does. */
+export async function releaseField(db: Db, itemId: string): Promise<{ release?: { repository: string; tag: string } }> {
+  const r = await releaseOf(db, itemId);
+  return r ? { release: r } : {};
 }
 
 /** The item (aliased `i`, its kind `k`) is owed a showcase: a done outcome with no verdict. A piece that finishes or a release that lands later makes no new edition (VAN-3178). */

@@ -7043,14 +7043,25 @@ kind: { name: Payments risks, base: risk }
   taken away after they filed). A member's request may go straight to
   work. One from anyone else is aligned first (VAN-3148,
   guide#alignment): the hub refuses to accept it until an alignment
-  that fits stands on it. Its lifecycle: `new`, `triaging` (with the
-  triage agent), `triaged`, `accepted`, `declined`, and `duplicate`.
-  Its asker hears when it is accepted, declined, or marked a duplicate,
-  and again when the work it became (the item that links `came-from`
-  it) is done, with a link to the request. They may answer a decline
-  back to `new` with a note. A question on a
-  request goes to the person who filed it, in whatever state it stands
-  (VAN-3137).
+  that fits stands on it. A question or a problem report (its `type`
+  label) asks for no change, so it needs no alignment. Its lifecycle:
+  `new`, `triaging` (with the triage agent), `triaged`, `accepted`
+  (under way), `resolved`, `declined`, `duplicate`, and `withdrawn`.
+- A request stays open until its asker has what they asked for
+  (VAN-3155). Accepting needs its `work` (the `work` need): an item that
+  links `came-from` the request, or a `proof` link from the request to
+  work that exists, such as `ticket:home/vantage-hub#APP-12` for work
+  kept on another hub. On the card the accept offers File it as new work
+  or Name work that exists. The hub resolves an accepted request by its
+  proof, once all of that work is done; a ticket on another hub closes
+  only once the release running here carries it. When all of it was
+  dropped, the hub asks the request's owner what becomes of it. A
+  person may resolve one with a note (a question answered, a problem
+  that needed no change), and the asker may withdraw their own with a
+  note. The asker hears when it is accepted, resolved, declined, or
+  marked a duplicate, with what it became; they may answer a resolve
+  or a decline back to `new` with a note. A question on a request goes
+  to the person who filed it, in whatever state it stands (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (a note is optional), declines it (note), marks it a duplicate
@@ -7068,7 +7079,9 @@ kind: { name: Payments risks, base: risk }
   may ask the asker and stop; their answer sends the request to it
   again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
-  `came-from` it, and then the request is `accepted`.
+  `came-from` it, and then the request may be `accepted`. An outside
+  asker who changes a request's type to a change sends it to triage
+  again.
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
   act. Either type may be a base for an estate's own.
@@ -9052,8 +9065,13 @@ document.
 - Work that waits on another team that keeps another tracker waits on
   its ticket: `{"rel": "waits-on", "target": "ticket:jira#OPS-12"}`, a
   connector in the item's space (or `ticket:ops/jira#OPS-12` for
-  another space's). The `youtrack`, `github`, and `jira` connectors
-  read only the tickets items wait on or are proven by. A ticket is
+  another space's). The `youtrack`, `github`, `jira`, and `vantage-hub`
+  connectors read only the tickets items wait on or are proven by.
+  `vantage-hub` reads another Vantage hub's items as tickets, with a
+  read token for that hub (`{url, token, running, repository}`): an
+  item done there is closed once `running`, an address that answers
+  `{version}` such as this hub's `/healthz`, carries the release of
+  `repository` that shipped it, and a dropped one stays open. A ticket is
   closed once a read made after the link no longer reports it; until
   then, open or not read yet, the item waits and is not in the queue.
   A ticket the tracker will not show (not found, its project archived,

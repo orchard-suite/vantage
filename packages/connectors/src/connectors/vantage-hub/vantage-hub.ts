@@ -1,0 +1,99 @@
+/**
+ * Reads the items of another Vantage hub that items here name as tickets
+ * (VAN-3027, VAN-3155): a request filed on one hub whose work is done on
+ * another names that work as `ticket:<connector>#<KEY>`. An item still
+ * open there is reported open, with its state. One done there is closed
+ * once it is live where it counts: with `running`, only when the release
+ * that address answers carries the release that carries the item; an item
+ * no release carries, or a release of another repository, is closed when
+ * it is done. One dropped there stays
+ * open, named Dropped, so no request here is resolved by work nobody did;
+ * its owner reads it and decides. One the token cannot read is unreadable,
+ * never closed. The connector reads nothing else and writes nothing.
+ */
+import { z } from 'zod';
+import type { Batch, BatchItem } from '../../batch.ts';
+import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { ticketItem, unreadableTicketItem } from '../../tickets.ts';
+
+export const VantageHubConfigSchema = z
+  .object({
+    url: z.string().url().describe('The other hub, for example https://hub.example.com'),
+    token: z.string().min(1).describe('Secret reference for a token that reads the items there'),
+    running: z.string().url().optional().describe('An address that answers { version } for the release that must carry the work, such as this hub\'s /healthz: an item done there is closed only once that release carries it'),
+    repository: z.string().min(1).optional().describe('The repository whose releases running answers for, such as github.com/example/hub; an item a release of another repository carries is closed when it is done'),
+    tickets: z.array(z.string().min(1)).default([]).describe('Filled by the hub: the tickets items name'),
+  })
+  .strict();
+
+export type VantageHubConfig = z.output<typeof VantageHubConfigSchema>;
+
+interface HubCard {
+  readonly key: string;
+  /** Its kind's address, `space/kind`: the space is where its page is. */
+  readonly kind: string;
+  readonly title: string;
+  readonly stateText?: string;
+  readonly class: 'not-started' | 'in-progress' | 'done' | 'parked';
+  readonly release?: { readonly repository: string; readonly tag: string };
+}
+
+/** A release's numbers, from a tag or a version: v7.36.2 and 7.36.2 both read [7, 36, 2]. */
+const numbers = (v: string): number[] | undefined => {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
+};
+
+/** Whether the running release carries the item's: it is that release or a later one. */
+export function carries(running: string, tag: string): boolean {
+  const [a, b] = [numbers(running), numbers(tag)];
+  if (!a || !b) return running.replace(/^v/, '') === tag.replace(/^v/, '');
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
+}
+
+export const vantageHubConnector: Connector<VantageHubConfig> = {
+  id: 'vantage-hub',
+  configSchema: VantageHubConfigSchema,
+  readTickets: (config, keys) => ({ ...config, tickets: [...new Set([...config.tickets, ...keys])] }),
+  async *discover(ctx: ConnectorContext<VantageHubConfig>): AsyncIterable<Batch> {
+    const { config, log } = ctx;
+    const base = config.url.replace(/\/$/, '');
+    const headers = { authorization: `Bearer ${await ctx.secrets(config.token)}`, accept: 'application/json' };
+    const items: BatchItem[] = [];
+    const count = { closed: 0, waiting: 0, unreadable: 0 };
+    let running: string | undefined;
+    if (config.tickets.length && config.running) {
+      const res = await ctx.fetch(config.running, { headers: { accept: 'application/json' }, signal: ctx.signal });
+      if (!res.ok) throw new HttpError(res.status, config.running, await res.text());
+      running = ((await res.json()) as { version?: string }).version;
+      if (!running) throw new Error(`${config.running} answered no version`);
+    }
+    for (const key of config.tickets) {
+      const url = `${base}/api/v1/items/${encodeURIComponent(key)}?fields=key,kind,title,stateText,class,release`;
+      const res = await ctx.fetch(url, { headers, signal: ctx.signal });
+      if (res.status === 404 || res.status === 403) {
+        log.warn('vantage-hub cannot read ticket', { ticket: key, status: res.status });
+        count.unreadable++;
+        items.push(unreadableTicketItem(key, undefined, String(res.status)));
+        continue;
+      }
+      if (!res.ok) throw new HttpError(res.status, url, await res.text());
+      const card = ((await res.json()) as { card: HubCard }).card;
+      const page = `${base}/w/${encodeURIComponent(card.kind.split('/')[0]!)}/work/${encodeURIComponent(card.key)}`;
+      if (card.class === 'done') {
+        const mine = !!card.release && (!config.repository || card.release.repository === config.repository);
+        if (!running || !mine || carries(running, card.release!.tag)) {
+          count.closed++;
+          continue;
+        }
+        count.waiting++;
+        items.push(ticketItem(key, card.title, page, `Shipped in ${card.release!.tag}, not yet running here (${running})`, undefined));
+        continue;
+      }
+      items.push(ticketItem(key, card.title, page, card.class === 'parked' ? `Dropped: ${card.stateText ?? 'parked'}` : card.stateText, undefined));
+    }
+    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.unreadable - count.waiting, ...count });
+    yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items };
+  },
+};

@@ -3,7 +3,7 @@ import { headVersionOf, world } from '../testing.ts';
 import { silentLogger } from '../log.ts';
 import { kindNamed } from './kinds.ts';
 import { relayKinds } from './register.ts';
-import { move, put } from './write.ts';
+import { link, move, put } from './write.ts';
 
 /** A team's work, built on the shipped work item, with a label and a role of its own. */
 const BASE = `title: Shop work
@@ -173,5 +173,35 @@ describe('a change to a base reaches every kind built on it', () => {
     const empty = await s.save(s.ada, s.adaWs, `title: Empty work\nkind: { prefix: EW, name: Empty work, base: work-item }\nviews: []\n`);
     expect((await s.t.app.request(`/api/v1/workspaces/${s.adaWs}/documents/${empty.slug}`, { method: 'DELETE', headers: s.ada.headers })).status).toBeLessThan(300);
     expect(await kindNamed(s.t.ctx.db, s.ada.principal.orgId, 'EW')).toBeUndefined();
+  });
+});
+
+/** The one pass over requests accepted when accepting closed them (VAN-3155): it moves history on a live hub, and tells nobody. */
+describe('a release that keeps requests open settles the old accepted ones quietly', () => {
+  test('one whose work is closed, or that named none, is resolved; one whose work is open stays under way; nobody is told', async () => {
+    const s = await seeded();
+    const p = s.ada.principal;
+    expect((await s.save(s.ada, s.adaWs, 'title: Asks\nkind: { prefix: ASK, name: Asks, base: request }\nviews: []\n')).status).toBe(201);
+    for (const [i, title] of ['Shipped ask', 'Open ask', 'Bare ask'].entries()) await put(s.t.ctx, p, { kind: 'ASK', title }, `a${i}`);
+    for (const [i, [title, from]] of ([['Shipped work', 'ADA-1'], ['Open work', 'ADA-2']] as const).entries()) {
+      const w = (await put(s.t.ctx, p, { kind: 'SW', title }, `w${i}`)).key;
+      await link(s.t.ctx, p, w, { rel: 'came-from', target: from }, `l${i}`);
+    }
+    await move(s.t.ctx, p, 'ADA-4', { to: 'done', note: 'Shipped.' }, 'm1');
+    // As an older release left them: accepted, and done.
+    await s.t.ctx.db.query("update item_rows set state = 'accepted', class = 'done' where key in ('ADA-1', 'ADA-2', 'ADA-3')");
+    const told = async () => (await s.t.ctx.db.query<{ n: number }>("select count(*)::int as n from notifications where kind = 'request'"))[0]!.n;
+    const before = await told();
+    await relayKinds(s.t.ctx.db, silentLogger);
+    const at = async (key: string) => (await s.t.ctx.db.query<{ state: string; class: string }>('select state, class from items where key = $1', [key]))[0]!;
+    expect(await at('ADA-1')).toEqual({ state: 'resolved', class: 'done' });
+    expect(await at('ADA-2')).toEqual({ state: 'accepted', class: 'in-progress' });
+    expect(await at('ADA-3')).toEqual({ state: 'resolved', class: 'done' });
+    expect(await told()).toBe(before);
+    // It runs once: a second start moves nothing more, and the open one waits on its work.
+    await relayKinds(s.t.ctx.db, silentLogger);
+    expect(await at('ADA-2')).toEqual({ state: 'accepted', class: 'in-progress' });
+    await move(s.t.ctx, p, 'ADA-5', { to: 'done', note: 'Shipped.' }, 'm2');
+    expect(await at('ADA-2')).toEqual({ state: 'resolved', class: 'done' });
   });
 });

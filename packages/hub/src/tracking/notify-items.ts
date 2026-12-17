@@ -22,6 +22,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
+import { isWorked, readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
 import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type AskedFrom, type Notice } from './notices.ts';
@@ -113,9 +114,10 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
       const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
-      const decider = a.data.type === 'moved' && a.before?.class === 'parked' && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
+      const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFrom(ctx.db, a.after) : [];
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked } : {}), ...(shipped.length ? { shipped } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {
@@ -189,7 +191,15 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
   }
 }
 
-/** The requests an item came from, each with its asker. */
+/** The work a request became that is done, as `KEY title`: what its asker is told shipped (VAN-3155). */
+async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string[]> {
+  const proof = await readProof(db, item, true);
+  const done = proof.items.filter((i) => i.class === 'done').map((i) => i.key);
+  const titled = new Map((await db.query<{ key: string; title: string }>('select key, title from items where key = any($1::text[])', [done])).map((r) => [r.key, r.title]));
+  return done.map((k) => (titled.has(k) ? `${k} ${clip(titled.get(k)!, 80)}` : k));
+}
+
+/** The requests an item came from, each with its asker: only a request that closed when it was accepted, since one that waits on its work hears from its own resolve (VAN-3155). */
 async function askedFrom(db: Db, item: Pick<ItemState, 'links'>): Promise<AskedFrom[]> {
   const ids = item.links.filter((l) => l.rel === 'came-from').map((l) => l.target);
   if (!ids.length) return [];
@@ -197,7 +207,7 @@ async function askedFrom(db: Db, item: Pick<ItemState, 'links'>): Promise<AskedF
   const out: AskedFrom[] = [];
   for (const r of rows) {
     const kind = await kindById(db, r.kind_id);
-    if (kind && rootOf(kind.definition) === 'request') out.push({ key: r.key, workspaceId: r.workspace_id, title: r.title, askerId: r.asker_id });
+    if (kind && rootOf(kind.definition) === 'request' && !isWorked(kind.definition)) out.push({ key: r.key, workspaceId: r.workspace_id, title: r.title, askerId: r.asker_id });
   }
   return out;
 }

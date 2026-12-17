@@ -150,8 +150,8 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
   }
   // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
   const bound = await feedBound(ctx.db);
-  const events = await ctx.db.query<{ position: string; item_id: string; kind_id: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; from: string | null; to: string | null; state: string }>(
-    `select e.position, e.item_id, i.kind_id, i.workspace_id, e.actor_id, e.agent_id, e.type, e.data->>'from' as from, e.data->>'to' as to, i.state from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+  const events = await ctx.db.query<{ position: string; item_id: string; kind_id: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; from: string | null; to: string | null; state: string; typed: string | null }>(
+    `select e.position, e.item_id, i.kind_id, i.workspace_id, e.actor_id, e.agent_id, e.type, e.data->>'from' as from, e.data->>'to' as to, i.state, e.data->'labels'->>'type' as typed from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`,
     [orgId, mark.position, bound],
   );
@@ -186,17 +186,19 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
  * When it triages by itself, the hub first sends it each item filed or
  * answered in the space, so the sending is a hit too; an item it gave back
  * stays with people. An item filed by someone outside the space's team is
- * sent to it either way, to be aligned before anyone accepts it (VAN-3148);
- * one its asker answers back after a decline stays with people (VAN-3149).
+ * sent to it either way, to be aligned before anyone accepts it (VAN-3148),
+ * and so is one whose type is set to a change, which starts its weighing
+ * (VAN-3155); one its asker answers back after a decline stays with people
+ * (VAN-3149).
  */
-async function triageHits<E extends { item_id: string; kind_id: string; type: string; from: string | null; to: string | null; state: string }>(ctx: AppContext, orgId: string, i: Install, events: readonly E[], defOf: (kindId: string) => Promise<KindDef | undefined>): Promise<E[]> {
+async function triageHits<E extends { item_id: string; kind_id: string; type: string; from: string | null; to: string | null; state: string; typed?: string | null }>(ctx: AppContext, orgId: string, i: Install, events: readonly E[], defOf: (kindId: string) => Promise<KindDef | undefined>): Promise<E[]> {
   const hits: E[] = [];
   for (const e of events) {
     const def = await defOf(e.kind_id);
     if (!def || !namesJob(def)) continue;
     // An answer to a question the agent asked brings the item back to it where it still sits with the agent (VAN-3137).
     if ((e.type === 'moved' && e.to && jobOfState(def, e.to) === 'triage') || (e.type === 'answered' && jobOfState(def, e.state) === 'triage')) hits.push(e);
-    else if (i.trigger.on === 'triage' && isOn(i) && ((i.trigger.itself && (e.type === 'created' || e.type === 'answered')) || (e.type === 'created' && (await fromOutside(ctx.db, e.item_id)))) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
+    else if (i.trigger.on === 'triage' && isOn(i) && ((i.trigger.itself && (e.type === 'created' || e.type === 'answered')) || ((e.type === 'created' || (e.type === 'changed' && e.typed === 'change')) && (await fromOutside(ctx.db, e.item_id)))) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
   }
   return hits;
 }

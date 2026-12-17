@@ -7,10 +7,11 @@ import { waitingOnMe } from '../tracking/mine.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
 const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
 
 const requests = jobsWorld(async (t, { ada }) => {
-  expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
+  for (const yaml of [REQUESTS, WORK]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', facets: [], profile: {}, topics: {} }]);
 });
 
@@ -39,11 +40,16 @@ describe('the triage agent', () => {
     const c = await s.card('REQ-1');
     expect(c.moves.join('; ')).not.toContain('triage');
     expect(c.moves.join('; ')).toContain('accept → accepted');
-    expect((await s.waits())['REQ-1']).toEqual(['accept', 'duplicate', 'decline']);
+    expect((await s.waits())['REQ-1']).toEqual(['accept', 'resolve', 'duplicate', 'decline']);
     const refused = await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     expect(refused.status).toBe(409);
     expect(refused.body['error']).toContain('VAN-3134');
+    // Accepting names the work it became (VAN-3155).
+    expect((await s.bob('POST', '/items/REQ-1/move', { to: 'accepted', note: 'It fits the shop roadmap.' })).body['error']).toContain('the work it became');
+    const work = (await s.bob('PUT', '/items', { kind: 'SW', title: 'Feed prices to the shop' })).body['key'] as string;
+    expect((await s.bob('POST', `/items/${work}/links`, { rel: 'came-from', target: 'REQ-1' })).status).toBe(200);
     expect((await s.bob('POST', '/items/REQ-1/move', { to: 'accepted', note: 'It fits the shop roadmap.' })).status).toBe(200);
+    expect((await s.card('REQ-1')).state).toBe('accepted');
   });
 
   test('a person sends a request with one press; it waits on the agent, which triages it, and no person may', async () => {

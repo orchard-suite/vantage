@@ -8,12 +8,13 @@ import { needsBatch, type StageView } from '../web/desk-stage-model.ts';
 import { itemOutline } from '../text/items.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
 
 const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
+  for (const yaml of [REQUESTS, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   return { ada, browser };
 });
 
@@ -73,10 +74,12 @@ describe('a suggestion for a decision', () => {
     expect(JSON.stringify(longNote.body)).toContain('this note is 4001 characters; a suggested note');
     const longWhy = await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'w'.repeat(301) } });
     expect(JSON.stringify(longWhy.body)).toContain('this why is 301 characters; why.note is one line');
-    expect((await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: PICK }, why: { note: 'Accept it into the roadmap.' } })).status).toBe(200);
+    // The work it becomes is named too (VAN-3155): here, work that exists.
+    await s.call('PUT', '/items', { kind: 'SW', title: 'Strike the list price' });
+    expect((await s.call('POST', '/items/ADA-1/suggest', { move: 'accept', values: { note: PICK, work: 'ADA-2' }, why: { note: 'Accept it into the roadmap.', work: 'ADA-2 already does it.' } })).status).toBe(200);
     const accept = (await s.stage('item:ADA-1')).acts.find((a) => a.label === 'Accept')!;
     expect(accept.needs!.suggestion).toMatchObject({ note: PICK });
-    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(accept, 'ADA-1', PICK, {}, 'k2')) });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(accept, 'ADA-1', PICK, { work: 'ADA-2' }, 'k2')) });
     expect((r.body['results'] as { status: string }[]).map((x) => x.status)).not.toContain('refused');
     expect(((await s.call('GET', '/items/ADA-1')).body['card'] as { state: string }).state).toBe('accepted');
   });

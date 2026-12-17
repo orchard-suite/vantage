@@ -185,6 +185,7 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
     aligned: { why: 'an alignment first (VAN-3148): its asker is outside this space\'s team, so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
+    work: { why: 'the work it became named first (VAN-3155): file work that links came-from it, or link what exists as its proof (an item, ticket:<connector>#<key>, a commit, or a release)', say: 'Name the work it becomes first.' },
     cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
     ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
@@ -207,6 +208,8 @@ function met(n: string, item: ItemState, given: Given): boolean {
   if (n === 'answered') return given.ground.unknowns.length === 0;
   // Weighed and it fits; unweighed, only an ask from inside the team passes (VAN-3148).
   if (n === 'aligned') return given.ground.alignment ? given.ground.alignment.verdict === 'fits' : !given.ground.outside;
+  // The work a request became (VAN-3155): an item that came from it, or what it names as proof.
+  if (n === 'work') return given.ground.became > 0 || item.links.some((l) => l.rel === 'proof');
   if (n === 'cited') return given.ground.alignment?.verdict === 'against' && given.ground.alignment.cited;
   return true;
 }
@@ -296,13 +299,17 @@ export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, ca
 
 /**
  * Whether the hub weighs a move (VAN-3148, VAN-3151), whatever its kind
- * draws: an ask accepted, which is a request made work or an item taken
- * out of its kind's inbox, and a plan approved.
+ * draws: an ask accepted, which is a request made work (the move that
+ * names its work) or an item taken out of its kind's inbox, and a plan
+ * approved.
  */
 export function weighs(def: KindDef, move: LifecycleMove): boolean {
   if (move.step === 'plan' || (move.approval === true && classOf(def, move.to) === 'not-started')) return true;
-  return rootOf(def) === 'request' ? classOf(def, move.to) === 'done' : isTriageMove(def, move);
+  return rootOf(def) === 'request' ? namesWork(move) : isTriageMove(def, move);
 }
+
+/** Whether a move is the one that makes a request work: it needs the work named (VAN-3155). */
+export const namesWork = (move: Pick<LifecycleMove, 'needs'>): boolean => (move.needs ?? []).some((n) => n.split('|').includes('work'));
 
 /** A move's needs with the hub's own: a move it weighs needs the item aligned. An item asked from inside and never weighed meets it, so only a refusal and what a move still lacks name it. */
 export const weighed = (def: KindDef, move: LifecycleMove, needs: readonly string[] = move.needs ?? []): readonly string[] => (weighs(def, move) && !needs.includes('aligned') ? [...needs, 'aligned'] : needs);
@@ -505,7 +512,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).
       if (!own && isInbox(def, d.from) && d.class !== 'in-progress' && d.class !== 'done') return ['triage'];
       // Accepting a request makes it work in a roadmap, which is filing.
-      if (own === 'triage' && d.class === 'done') return ['file'];
+      if (own === 'triage' && move && namesWork(move)) return ['file'];
       if (own) return [own];
       return (d.class === 'done' || d.class === 'parked') && !before?.holders.includes(caller.userId) ? ['close'] : ['work'];
     }

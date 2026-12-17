@@ -1,13 +1,13 @@
 /** The gate's rules about who makes a move: who approves and reviews (VAN-2031), and a move for people never by an agent (VAN-2009). */
 import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
-import { kindOf } from './kinds.ts';
-import { checkMove, openMoves, type Caller } from './gate.ts';
+import { builtinDef, kindOf } from './kinds.ts';
+import { actsOf, checkMove, openMoves, type Caller } from './gate.ts';
 import type { ItemState } from './state.ts';
 import type { Ground } from './ground.ts';
 
 /** Ground that asks nothing: no criteria, no unknowns, not stale. */
-const ground: Ground = { criteria: 0, open: [], unknowns: [], stale: false, held: [], outside: false };
+const ground: Ground = { criteria: 0, open: [], unknowns: [], stale: false, held: [], outside: false, became: 0 };
 
 const def = kindOf(parseDocumentText(`title: Payouts
 kind: { prefix: PAY, name: Payouts, lifecycle: flow }
@@ -313,5 +313,27 @@ views:
     expect(stale.ok).toBe(false);
     if (!stale.ok) expect(stale.why).toContain('SW-1 is stale: what its approval rests on moved since (read SW-1#footing)');
     expect(checkMove(ready, shaped({ state: 'ready' }), 'building', person, new Map(), { ground: with2 }).ok).toBe(true);
+  });
+});
+
+/** A request waits on the work it became (VAN-3155): accepting names that work, and an outside change is still weighed first. */
+describe('a request is accepted only with its work named, and still weighed from outside', () => {
+  const req = builtinDef('request', 'Requests');
+  const asked = (over: Partial<ItemState> = {}): ItemState => item({ key: 'REQ-1', state: 'new', ...over });
+  test('accepting with no work named is refused; work filed from it, or work it names as proof, meets it', () => {
+    const bare = checkMove(req, asked(), 'accepted', person, new Map(), { ground });
+    expect(bare.ok).toBe(false);
+    if (!bare.ok) expect(bare.why).toContain('the work it became');
+    expect(checkMove(req, asked(), 'accepted', person, new Map(), { ground: { ...ground, became: 1 } }).ok).toBe(true);
+    expect(checkMove(req, asked({ links: [{ rel: 'proof', target: 'ticket:home-hub#HOME-7' }] }), 'accepted', person, new Map(), { ground }).ok).toBe(true);
+  });
+  test('an ask from outside the team is weighed before it is accepted, though accepting no longer closes it', () => {
+    const outside = checkMove(req, asked(), 'accepted', person, new Map(), { ground: { ...ground, became: 1, outside: true } });
+    expect(outside.ok).toBe(false);
+    if (!outside.ok) expect(outside.why).toContain('alignment');
+  });
+  test('accepting is filing for the triage install, keyed to the move that names the work', () => {
+    expect(actsOf(req, asked(), { type: 'moved', from: 'new', to: 'accepted', class: 'in-progress' }, { userId: 'ada' })).toEqual(['file']);
+    expect(actsOf(req, asked({ state: 'accepted', class: 'in-progress' }), { type: 'moved', from: 'accepted', to: 'resolved', class: 'done', note: 'answered' }, { userId: 'ada' })).not.toContain('file');
   });
 });
