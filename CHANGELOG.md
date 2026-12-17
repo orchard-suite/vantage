@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.42.0](https://github.com/orchard-suite/vantage/compare/v7.41.2...v7.42.0) (2026-12-17)
+
+### Features
+
+* **vantage:** weigh advice as a fix ([bb5e03c](https://github.com/orchard-suite/vantage/commit/bb5e03c3ceb14cd3ef4bc4ae73eae8f9f878844f))
+
 ## [7.41.2](https://github.com/orchard-suite/vantage/compare/v7.41.1...v7.41.2) (2026-12-17)
 
 ### Bug Fixes
