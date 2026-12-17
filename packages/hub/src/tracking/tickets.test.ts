@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { batchItemKey, unreadableTicketItem, youtrackConnector, type Connector } from '@vantage/connectors';
+import { batchItemKey, droppedTicketItem, unreadableTicketItem, youtrackConnector, type Connector } from '@vantage/connectors';
 import { world } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
 import { findItem } from './access.ts';
 import { link, move, put } from './write.ts';
 import { queue } from './queue.ts';
-import { reworkSource } from './worked.ts';
+import { readProof, reworkSource } from './worked.ts';
+import { allDropped } from './request-work.ts';
 import { linksOf } from './read.ts';
 import { namedTickets, ticketState } from './tickets.ts';
 import { read as readText } from '../text/read.ts';
@@ -34,12 +35,11 @@ async function seeded() {
   const t = await base();
   const { me, w, ws } = t.made;
   let run = 0;
-  // One connector run: the tickets it reports open, and those it reports it cannot read, keyed as a run stores them.
-  const read = async (open: Record<string, string>, unreadable: readonly string[] = []) => {
+  // One connector run: the tickets it reports open, those it reports it cannot read, and those it reports dropped, keyed as a run stores them.
+  const read = async (open: Record<string, string>, unreadable: readonly string[] = [], dropped: readonly string[] = []) => {
     await t.ctx.db.query("delete from observed_items where source_id = 'yt1'");
     for (const [key, status] of Object.entries(open)) await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [`youtrack:${key}@ticket=${key}`, JSON.stringify({ id: key, status }), new Date().toISOString()]);
-    for (const key of unreadable) {
-      const item = unreadableTicketItem(key, undefined, '404');
+    for (const item of [...unreadable.map((key) => unreadableTicketItem(key, undefined, '404')), ...dropped.map((key) => droppedTicketItem(key, 'A second price feed', 'https://tracker.example.com/' + key, 'Declined'))]) {
       await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [batchItemKey('youtrack', item), JSON.stringify(item), new Date().toISOString()]);
     }
     run++;
@@ -104,6 +104,20 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('building');
     expect(await s.read({})).toEqual(['ADA-1']);
     expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('shipped');
+  });
+
+  test('a ticket the tracker dropped proves nothing and holds no wait, so a request whose work it was asks its owner', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true }, 'p1');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l2');
+    const found = await findItem(s.t.ctx, s.p, 'ADA-1');
+    await s.read({}, [], ['CMT-7']);
+    expect((await ticketState(s.t.ctx.db, found.item.id, 'proof', 'ticket:yt1:CMT-7')).state).toBe('dropped');
+    const proof = await readProof(s.t.ctx.db, (await findItem(s.t.ctx, s.p, 'ADA-1')).item);
+    expect(proof.items.map((i) => [i.key, i.class])).toEqual([['CMT-7', 'parked']]);
+    expect(allDropped(proof)).toBe(true);
+    expect(await s.queued()).toEqual(['ADA-1']);
   });
 
   test('the connector is handed only the tickets items wait on or are proven by', async () => {

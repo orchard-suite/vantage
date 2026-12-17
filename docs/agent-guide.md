@@ -9116,9 +9116,10 @@ document.
   for it, and a GitLab token `read_api`.
 - A ticket in another tracker that a connector reads is proof too:
   `{"rel": "proof", "target": "ticket:jira#OPS-12"}`. It counts as under
-  way while the connector reports it open or cannot read it, and done
-  once a read made after the link no longer reports it. A ticket is
-  never a parent or a milestone.
+  way while the connector reports it open or cannot read it, dropped
+  when the connector reports the tracker dropped it, and done once a
+  read made after the link no longer reports it. A ticket is never a
+  parent or a milestone.
 - Done means done, for everyone (VAN-3079). Report an item done (`move`
   to `reported` with a note) and it is done on your word: it stands in
   Done, counts for flow, and takes no forecast. Proof it names certifies
@@ -9192,9 +9193,12 @@ document.
   read token for that hub (`{url, token, running, repository}`): an
   item done there is closed once `running`, an address that answers
   `{version}` such as this hub's `/healthz`, carries the release of
-  `repository` that shipped it, and a dropped one stays open. A ticket is
-  closed once a read made after the link no longer reports it; until
-  then, open or not read yet, the item waits and is not in the queue.
+  `repository` that shipped it, and one declined or dropped there is
+  reported dropped. A ticket is closed once a read made after the link
+  no longer reports it; until then, open or not read yet, the item
+  waits and is not in the queue. A dropped ticket holds no wait and
+  proves nothing, as a dropped item: a request whose work it was asks
+  its owner what becomes of it.
   A ticket the tracker will not show (not found, its project archived,
   or the connector's user without access) is never closed: the
   connector reports it unreadable, the wait stays held, and the item's

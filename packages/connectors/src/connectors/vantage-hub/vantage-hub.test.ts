@@ -30,10 +30,10 @@ test('work done on another hub closes a ticket only once the release running her
   expect(batch.items).toEqual([
     { id: 'HOME-1', kind: 'issue', title: 'HOME-1 Cache the price list', url: 'https://home.example.com/w/home/work/HOME-1', status: 'Building', target: { fact: 'ticket', value: 'HOME-1' } },
     { id: 'HOME-3', kind: 'issue', title: 'HOME-3 Strike the list price', url: 'https://home.example.com/w/home/work/HOME-3', status: 'Shipped in v7.37.0, not yet running here (7.36.2)', target: { fact: 'ticket', value: 'HOME-3' } },
-    { id: 'HOME-5', kind: 'issue', title: 'HOME-5 A second price feed', url: 'https://home.example.com/w/home/work/HOME-5', status: 'Dropped: Dropped', target: { fact: 'ticket', value: 'HOME-5' } },
+    { id: 'HOME-5', kind: 'issue', title: 'HOME-5 A second price feed', url: 'https://home.example.com/w/home/work/HOME-5', status: 'Dropped: Dropped', target: { fact: 'ticket-dropped', value: 'HOME-5' } },
     { id: 'HOME-404', kind: 'issue', title: 'HOME-404 cannot be read', status: 'unreadable: 404', target: { fact: 'ticket-unreadable', value: 'HOME-404' } },
   ]);
-  expect(ctx.log.records.find((r) => r.message === 'vantage-hub tickets read')?.fields).toEqual({ tickets: 6, open: 2, closed: 2, waiting: 1, unreadable: 1 });
+  expect(ctx.log.records.find((r) => r.message === 'vantage-hub tickets read')?.fields).toEqual({ tickets: 6, open: 1, closed: 2, waiting: 1, dropped: 1, unreadable: 1 });
   // Once the release running here carries it, it closes; with no release to wait on, done is closed.
   const later = hub('7.37.1');
   const { batch: next } = await runConnector(vantageHubConnector, fixtureContext(config('https://work.example.com/healthz'), later.fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
