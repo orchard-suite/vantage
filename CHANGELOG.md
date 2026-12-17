@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.36.2](https://github.com/orchard-suite/vantage/compare/v7.36.1...v7.36.2) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** mirrored pages save past their files ([4ecff9d](https://github.com/orchard-suite/vantage/commit/4ecff9d56155bb2dfe301293432d825fe1d9b284))
+
 ## [7.36.1](https://github.com/orchard-suite/vantage/compare/v7.36.0...v7.36.1) (2026-12-17)
 
 ### Bug Fixes
