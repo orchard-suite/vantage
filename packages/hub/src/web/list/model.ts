@@ -28,7 +28,7 @@ export type Mark =
 /** One property's cell on a row, a card, or a table. */
 export type Cell =
   /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it; `hue` leads it with a dot of a group's own color, the same for every row of the group. */
-  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late'; readonly title?: string; readonly icon?: 'clock'; readonly hue?: Hue }
+  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late' | 'ask'; readonly title?: string; readonly icon?: 'clock'; readonly hue?: Hue }
   /** A person's face and name; `href` makes the name a link, to the list narrowed to them; `you` names the reader "You", as the day's sentence does. */
   | { readonly kind: 'person'; readonly who: string; readonly href?: string; readonly you?: true }
   /** An agent's face and name; live while it beats. */
@@ -141,6 +141,8 @@ export interface Group {
 export interface SayPart {
   readonly text: string;
   readonly href?: string;
+  /** Words it hands Sprout's open conversation, for the reader to send, in place of a link. */
+  readonly ask?: string;
 }
 
 /** What a drop asks the hub for: a move to a state, or a label set to a value (empty clears it). */

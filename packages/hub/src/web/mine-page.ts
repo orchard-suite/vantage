@@ -16,7 +16,7 @@ import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { addressesOf } from '../auth/people.ts';
 import { deskOf } from '../desk/held.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
-import { find, type Row } from '../tracking/read.ts';
+import { find, FIND_LIMIT, type Row } from '../tracking/read.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import { listScopes, workspacePrograms, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -26,7 +26,10 @@ import { sendPage } from './app-page.ts';
 import { spaceName } from './library.ts';
 import { goalsOf } from '../widgets/read.ts';
 import { MINE } from './inbox-ahead.ts';
-import { layOut, type MineInput, type MineModel } from './mine-model.ts';
+import type { MineInput, MineModel } from './mine-model.ts';
+import { mineList } from './mine-list.ts';
+import { barAt } from './work-bulk.ts';
+import { runQuery } from '../tracking/query-read.ts';
 import type { MineLens } from '../prefs/mine.ts';
 
 /** How many of the open items My work reads, newest first; Later's pile counts all of its own. */
@@ -50,11 +53,22 @@ async function withoutArea(ctx: AppContext, p: Principal, rows: readonly Row[]):
   return r[0]?.n ?? 0;
 }
 
-/** My work for the reader, laid out by a lens. */
-export async function mineModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], lens: MineLens): Promise<MineModel> {
+/** The keys a query keeps of the reader's own open work, or the words of what is wrong with it. */
+async function narrowed(ctx: AppContext, p: Principal, ours: FindQuery, query: string | undefined): Promise<{ readonly keys?: ReadonlySet<string>; readonly error?: string }> {
+  if (!query) return {};
+  try {
+    const r = await runQuery(ctx, p, query, { within: ours, limit: FIND_LIMIT });
+    return { keys: new Set(r.rows.map((x) => x.key)) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'That filter did not read.' };
+  }
+}
+
+/** My work for the reader, laid out by a lens, narrowed by the query in its bar. */
+export async function mineModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], lens: MineLens, query?: string): Promise<MineModel> {
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const ours: FindQuery = { any: [{ owner: 'me' }, { holder: 'me' }], open: true, not: [{ bases: [...NOT_WORK] }] };
-  const [{ desk, mine }, open, later, goals, programOf, me, orders] = await Promise.all([
+  const [{ desk, mine }, open, laterAll, goals, programOf, me, orders, only] = await Promise.all([
     deskOf(ctx, p, (s) => names.get(s) ?? s),
     find(ctx, p, { ...ours, limit: OPEN_ROWS }),
     // Later: not started, with no horizon that places it sooner.
@@ -63,16 +77,19 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     programsOf(ctx, p, workspaces),
     addressesOf(ctx.dbRead, p.userId),
     ordersView(ctx, p, { person: true }),
+    narrowed(ctx, p, ours, query),
   ]);
+  const keep = <T extends { readonly key: string }>(rows: readonly T[]): T[] => (only.keys ? rows.filter((r) => only.keys!.has(r.key)) : [...rows]);
+  const later = { rows: keep(laterAll.rows), total: only.keys ? keep(laterAll.rows).length : laterAll.total };
   const by = new Map<string, number>();
   for (const r of later.rows) by.set(programOf(r.workspace), (by.get(programOf(r.workspace)) ?? 0) + 1);
   const input: MineInput = {
-    asks: desk.rows.filter((r) => isAsk(r.lane)),
-    freed: desk.rows.filter((r) => r.form === 'freed'),
-    running: mine.running.rows,
-    stopped: mine.stopped.rows,
-    due: mine.due.rows,
-    open: open.rows,
+    asks: keep(desk.rows.filter((r) => isAsk(r.lane))),
+    freed: keep(desk.rows.filter((r) => r.form === 'freed')),
+    running: keep(mine.running.rows),
+    stopped: keep(mine.stopped.rows),
+    due: keep(mine.due.rows),
+    open: keep(open.rows),
     me,
     programOf,
     pile: {
@@ -84,7 +101,8 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     },
   };
   ctx.log.debug('mine.render', { userId: p.userId, lens, open: open.total, later: later.total });
-  return { lens, goals, orders, columns: layOut(input, lens) };
+  const filter = barAt(MINE, {}, query, 'Add a filter: state:, size:, label:', [], { clear: query ? MINE : undefined, error: only.error });
+  return { lens, goals, orders, list: mineList(input, lens), filter };
 }
 
 export function mineRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -93,7 +111,7 @@ export function mineRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
-    const m = await mineModel(ctx, p, workspaces, prefs['mine.lens']);
+    const m = await mineModel(ctx, p, workspaces, prefs['mine.lens'], c.req.query('query')?.trim() || undefined);
     return sendPage(ctx, c, { title: 'My work', place: { kind: 'work' }, crumbs: [{ label: 'My work' }], view: { kind: 'mine', ...m } });
   });
   // The old address of the reader's own work.

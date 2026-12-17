@@ -11,6 +11,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { dock } from '../../frame/dock-store.ts';
 import { rowKeyAct, useList } from './acts.tsx';
 import { CellView, MarkView, RowKey, RowMark, SubLine } from './cells.tsx';
 
@@ -143,7 +144,11 @@ export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; reado
       {g.say ? (
         <p className="ls-say-d">
           {g.say.map((x, i) =>
-            x.href ? (
+            x.ask ? (
+              <button key={i} type="button" className="btn sm" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(x.ask!)}>
+                {x.text}
+              </button>
+            ) : x.href ? (
               <a key={i} href={x.href}>
                 {x.text}
               </a>

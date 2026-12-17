@@ -94,8 +94,11 @@ function MotionAct({ o }: { readonly o: OrderRow }) {
   );
 }
 
+/** Which item an order is on, in a few words. */
+export const orderAt = (o: OrderRow): string => (o.goals.total ? `Item ${Math.min(o.goals.done + 1, o.goals.total)} of ${o.goals.total}` : 'no items yet');
+
 /** Where an order is, in a few words: which item it is on and whose move it is. */
-const whereText = (o: OrderRow): string => (o.goals.total ? `Item ${Math.min(o.goals.done + 1, o.goals.total)} of ${o.goals.total}, ${o.move ? MOVE_WORD[o.move] : 'closed'}` : 'no items yet');
+const whereText = (o: OrderRow): string => (o.goals.total ? `${orderAt(o)}, ${o.move ? MOVE_WORD[o.move] : 'closed'}` : 'no items yet');
 
 function MotionRow({ o }: { readonly o: OrderRow }) {
   return (

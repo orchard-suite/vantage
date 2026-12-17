@@ -1375,19 +1375,25 @@ export interface IndexTarget {
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
-  now to later. The year's goals sit in one line on top, behind pace
-  counted, that opens to every goal against pace. Under it the person's
-  work in columns, laid out by a lens kept for each person
-  (`mine.lens`): by when (Now: their asks, their agents, and work in
-  flight; This week: freed, stopped, due soon, and ready now; Next: the
-  horizon next; Later: the rest not started), by whose move (theirs,
+  now to later. Three small cards sit on top: how much is the person's
+  move, how much is coming up (ready now, due soon, or next, that
+  neither they nor their agents move yet), each with a bar for its share
+  of everything they hold, and their orders that move, each with the
+  item it is on or that it asks them, which opens Orchestrate, where
+  orders live. Under them the year's goals sit in one line, behind pace
+  counted, that opens to every goal against pace. Then the work as one
+  list with the row every list shares, under the query bar every list
+  has (an item query that narrows it), grouped by a lens kept for each
+  person (`mine.lens`): by when (Now: their asks, their agents, and work
+  in flight; This week: freed, stopped, due soon, and ready now; Next:
+  the horizon next; Later: the rest not started), by whose move (theirs,
   their agents', someone else's, nobody's yet), or by program. Each item
-  shows once. Two or more items in review rise as one cluster with one
-  act that hands them to Sprout as a set. Later shows its pile: how many,
-  what the newest lack (a size, an area, a horizon), where they sit, how
-  long it lasts at the person's pace, and an act that hands Sprout the
-  sorting. On a phone the first column opens and the rest fold. `/work`
-  opens it.
+  shows once, and a row opens in the peek: an ask opens what it is about,
+  with its question. Two or more items in review rise as one sentence on
+  their group with one act that hands them to Sprout as a set. Later
+  says what its pile lacks (a size, an area, a horizon), how long it
+  lasts at the person's pace, and has an act that hands Sprout the
+  sorting. `/work` opens it.
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
