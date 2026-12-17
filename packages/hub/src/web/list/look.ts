@@ -171,7 +171,7 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .bd-card:hover .wb-pick,.bd-card:focus-within .wb-pick,.wb-pick:checked,.picking .wb-pick{opacity:1}
 @media (hover:none){.bd-card .wb-pick{opacity:1}}
 /* A phone acts on one row at a time, from its peek: a box too small to tap only crowds the title. */
-@container main (max-width:640px){.ls-pick,.ls-gt>.wb-pick{display:none}}
+@container main (max-width:640px){.ls-pick,.ls-gt>.wb-pick,.bd-card .wb-pick,.tb-key .wb-pick{display:none}.tr-tog{width:24px;height:24px}.ls a.key{min-width:24px}}
 .run-line{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
 .live-line::before{content:"";display:inline-block;width:6px;height:6px;border-radius:var(--r-pill);background:var(--path-emerald);margin-right:6px;vertical-align:middle}
 .bd-l1 .ring{width:14px;height:14px}
