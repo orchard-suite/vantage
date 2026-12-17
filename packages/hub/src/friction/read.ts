@@ -57,9 +57,9 @@ export const METRICS = {
   steps: { words: 'Steps asked of you', better: 'lower' },
   filed: { words: 'Items filed', better: 'lower' },
   sameDayShare: { words: 'Share of items closed the day they were filed', better: 'lower' },
-  stopped: { words: 'Runs stopped before they finished', better: 'lower' },
-  restarted: { words: 'Runs restarted', better: 'lower' },
-  sentBack: { words: 'Runs sent back', better: 'lower' },
+  stopped: { words: "Agents' work stopped before it finished", better: 'lower' },
+  restarted: { words: "Agents' work started again", better: 'lower' },
+  sentBack: { words: "Agents' work sent back", better: 'lower' },
 } as const satisfies Record<string, { words: string; better: 'lower' | 'higher' }>;
 export type Metric = keyof typeof METRICS;
 

@@ -63,7 +63,7 @@ function tiles(s: Score, finders: Finders | null): FrictionTile[] {
     { n: `${h.steps}`, what: 'steps asked of you', note: week },
     { n: `${h.filedToday}`, what: 'items filed today', note: `${share(h.sameDay, h.filed)} of ${h.filed} closed the same day, ${week}` },
     finders ? { n: share(acted, verdicts), what: 'of findings acted on', note: `${verdicts} findings judged, the last ${s.days.length} days` } : { n: 'not counted', what: 'of findings acted on', note: 'the finders could not be read' },
-    { n: `${h.runs.stopped + h.runs.sentBack + h.runs.restarted}`, what: 'runs stopped, sent back, or restarted', note: `${h.runs.finished} finished, ${week}` },
+    { n: `${h.runs.stopped + h.runs.sentBack + h.runs.restarted}`, what: "times your agents' work stopped, was sent back, or started again", note: `${h.runs.finished} finished, ${week}` },
   ];
 }
 
@@ -105,7 +105,7 @@ function charts(s: Score): FrictionChart[] {
       turned: turnedOf(s, ['filed', 'sameDayShare']),
     },
     {
-      title: 'How runs ended',
+      title: "How your agents' work ended",
       kind: 'stacked-bars',
       data: { labels, series: [series('Finished', s.days, (d) => d.runs.finished), series('Stopped', s.days, (d) => d.runs.stopped), series('Sent back', s.days, (d) => d.runs.sentBack), series('Restarted', s.days, (d) => d.runs.restarted)] },
       turned: turnedOf(s, ['stopped', 'restarted', 'sentBack']),
