@@ -26,7 +26,8 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { defaultModel, defaultPlace, startConversation } from './start.ts';
+import { defaultPlace, startConversation } from './start.ts';
+import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -143,9 +144,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
 
   // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
   app.get(SPROUT_MODELS_API, async (c) => {
-    owner(c);
-    const { models: list, reach } = await models(c.req.query('fresh') === '1');
-    return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
+    const o = owner(c);
+    const p = c.get('principal')!;
+    const [{ models: list, reach }, place] = await Promise.all([models(c.req.query('fresh') === '1'), defaultPlace(ctx, p, o)]);
+    const picked = await pickModel(ctx, p, { template: place.template !== undefined });
+    return c.json({ models: list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
   });
 
   // Where a new conversation may run: the machines the person named, and, where the hub runs the shared host, each agent template they hold.
@@ -176,7 +179,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (input.today) {
       // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).
       const place = await defaultPlace(ctx, c.get('principal')!, o);
-      const { row, made } = await today(ctx, o, input.model ?? defaultModel(ctx), input.zone, { ...(place.host ? { host: place.host } : {}), ...(place.template ? { template: place.template.name } : {}) });
+      const { model } = await pickModel(ctx, c.get('principal')!, { pick: input.model, template: place.template !== undefined });
+      const { row, made } = await today(ctx, o, model, input.zone, { ...(place.host ? { host: place.host } : {}), ...(place.template ? { template: place.template.name } : {}) });
       if (made) {
         ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, day: row.day });
         ctx.metrics.sproutOpened.add(1, { from: 'day' });
@@ -186,7 +190,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const p = c.get('principal')!;
     // A template runs only for a person who holds it, as the catalog says now (ORC-0077 point 13).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
-    const { row } = await startConversation(ctx, p, o, { model: input.model ?? defaultModel(ctx), ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
+    const { row } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
     return c.json(summaryOf(row), 201);
   });
 
@@ -394,6 +398,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         await rewindTo(ctx.db, row.id, s.message);
         return c.json({ ok: true });
       case 'model':
+        if ((await pickModel(ctx, c.get('principal')!)).locked) throw new HttpError(409, 'an admin holds your conversations to one model');
         await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
         await engine.control(row.id, { kind: 'model', model: s.model });
         return c.json({ ok: true });

@@ -4,7 +4,9 @@
  * its person, whether it still runs there, and what it may still spend.
  * A fired job's conversation names its job, and spends its install's
  * budget, which the runtime holds its agent to in place of its person's
- * allowance.
+ * allowance. A person's own conversation also names the model it runs on,
+ * where the hub picked one, and the person's stack of instructions, which
+ * the runtime adds to its template's (ORC-0080).
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
@@ -17,6 +19,8 @@ import { isRunner } from '../jobs/view.ts';
 import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
+import { sproutPrincipal } from './principal.ts';
+import { personStack } from './stack.ts';
 
 /** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
 export interface SharedJob {
@@ -49,6 +53,10 @@ export interface SharedBack {
   readonly budget_usd: number;
   /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
   readonly job?: SharedJob;
+  /** The model it runs on; empty is its agent template's own. */
+  readonly model: string;
+  /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
+  readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
 }
 
 /** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
@@ -57,10 +65,20 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null }>(ctx.db, 'select user_id, host, job_run from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; persona: string | null }>(ctx.db, 'select user_id, host, job_run, model, persona from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
   const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
-  return { id, person: await personOf(ctx.db, r.user_id), open: r.host === SHARED_HOST, budget_usd: usd, ...(job ? { job: { ...job, budget_usd: usd } } : {}) };
+  const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
+  const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
+  return {
+    id,
+    person: await personOf(ctx.db, r.user_id),
+    open: r.host === SHARED_HOST,
+    budget_usd: usd,
+    model: r.model,
+    ...(job ? { job: { ...job, budget_usd: usd } } : {}),
+    ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
+  };
 }

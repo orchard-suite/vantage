@@ -49,10 +49,11 @@ export interface SproutReach {
   readonly checkedAt: string;
 }
 
-/** The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered. */
+/** The models a person may pick, the one a conversation that picked none takes (empty: its template's), whether an admin locked it (ORC-0080 point 6), and whether Claude answered. */
 export interface SproutModels {
   readonly models: readonly SproutModel[];
   readonly default: string;
+  readonly locked?: true;
   readonly reach: SproutReach;
 }
 
@@ -361,8 +362,7 @@ const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
 /**
  * The words a message sends: blank lines around them go, and so do the
  * spaces around one line. A message of several lines keeps its first line's
- * indent, so a pasted fragment of code keeps its shape, unless it is a
- * command.
+ * indent, so a pasted fragment of code keeps its shape, unless it is a command.
  */
 export function trimMessageText(text: string): string {
   const trimmed = text.replace(/^\s*\n/u, '').trimEnd();

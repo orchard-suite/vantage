@@ -68,6 +68,7 @@ import { cardRoutes } from './cards.ts';
 import { journalRoutes } from './journal.ts';
 import { journalTurnRoutes } from './journal-turns.ts';
 import { prefRoutes } from './prefs.ts';
+import { stackRoutes } from './stack.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 import { thingRoutes } from './things.ts';
@@ -92,6 +93,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', styleRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));
+  app.route('/', stackRoutes(ctx, reg));
   app.route('/', displayRoutes(ctx, reg));
   app.route('/', paletteRoutes(ctx, reg));
   app.route('/', adminRoutes(ctx, reg));

@@ -167,6 +167,9 @@ export const ConfigSchema = z
     AI_KEY_KIND: z.enum(['key', 'claude-subscription']).default('key'),
     /** The model a revision uses unless the author picks another. */
     AI_MODEL: z.string().min(1).optional(),
+    /** The estate's Toolshed, which says which packs each person holds (ORC-0080), and a viewer's service token there. Unset, a person's settings show no packs. */
+    TOOLSHED_URL: z.string().url().optional(),
+    TOOLSHED_TOKEN: z.string().min(1).optional(),
     /** What each person may spend on the model in a day, in US dollars, until an admin sets the limits on the admin page; then those stand. */
     AI_DAILY_USD: money(5),
     /** The daily limit from when limits were counted in tokens. A hub that still sets it refuses to start, so a limit never changes without its admin knowing. */

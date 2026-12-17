@@ -162,3 +162,22 @@ describe('standard hook', () => {
     expect(out.split('\n')).toHaveLength(1);
   });
 });
+
+describe('stack hook', () => {
+  test('reads the stack in any folder, and for the mapped space inside a mapped repository', () => {
+    const plugin = join(scratch, 'stack-plugin');
+    mkdirSync(join(plugin, 'scripts'), { recursive: true });
+    mkdirSync(join(plugin, 'node_modules'), { recursive: true });
+    for (const f of ['stack-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
+    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
+    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
+    const bin = join(scratch, 'stack-bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'bun'), '#!/bin/sh\nshift\necho "$*"\n');
+    chmodSync(join(bin, 'bun'), 0o755);
+    const run = (dir: string): string => Bun.spawnSync(['sh', join(plugin, 'scripts', 'stack-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: dir, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) }).stdout.toString().trim();
+    expect(run(scratch)).toBe('stack');
+    expect(run(repo('git@github.com:acme/app.git'))).toBe('stack');
+    expect(run(repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n'))).toBe('stack --hub https://vantage.example.com --space tools');
+  });
+});

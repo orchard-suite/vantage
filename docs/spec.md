@@ -1622,7 +1622,11 @@ export interface IndexTarget {
     on the picked start page. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
     (`sprout.instructions`, at most 4,000 characters), and the persona
-    their conversations follow when they pick none (`sprout.persona`).
+    their conversations follow when they pick none (`sprout.persona`),
+    and their default model (`sprout.model`). The page's Your tools
+    section shows the packs the estate's Toolshed says they hold, on
+    laptops and in sessions, by pack and ring (`/api/v1/me/packs`); the
+    hub keeps no copy and writes nothing to Toolshed (ORC-0080 point 3).
     Those are the person's alone: an organization keeps no default for
     either (`/api/v1/admin/prefs` refuses them), and only the person,
     signed in, sets or clears them (a token, which an agent may hold, is
@@ -2570,7 +2574,15 @@ export interface IndexTarget {
   when it replaces a stored one, and Sprout and the conversation hold
   only the name. The box under the conversation picks the model and how
   hard it thinks, from the models Claude Code lists for the hub's
-  credential (`/api/sprout/models`, kept an hour); when that list cannot
+  credential (`/api/sprout/models`, kept an hour). A conversation's model
+  follows one order (ORC-0080 point 6, `sprout/model-pick.ts`): the model
+  an admin locked for the person, else the one picked in the
+  conversation, else the person's own default (`sprout.model`, on their
+  settings page), else the one an admin set for them, else on an agent
+  template the template's own, else the hub's. An admin sets and locks a
+  person's model at `sprout` (`people: [{ person, model, lock }]`); a
+  locked model hides the box's pick and the settings page says who set
+  it. When the list cannot
   be read, a notice over the box says Claude is out of reach, in Claude
   Code's words, with Refresh. A message keeps its first line's indent
   when it has several lines. A
@@ -2820,6 +2832,25 @@ export interface IndexTarget {
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   A new hub has no layer, and Sprout runs on the kernel alone.
+- One stack for every place a person works (ORC-0080 point 7,
+  `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the
+  runtime's own words (Sprout's kernel, or Claude Code's with the agent
+  template's), the estate's layer, each domain's (the layer of the home
+  space of each scope above the space, outermost first), the program's
+  (the space's own layer, or with no space named every team space the
+  person belongs to), and the person's (the persona they follow, then
+  their standing instructions). Each part carries its version, and the
+  whole a version that moves when any part does. `GET /api/v1/me/stack
+  [?space=]` answers it to the person alone; a space they may not read
+  reads as none named. The shared host's back (`/api/v1/live`) hands a
+  hosted conversation its stack and its model, which the runtime puts
+  after its own instructions and records with each session. The plugin's
+  session-start hook (`scripts/stack-check.sh`, `vantage stack`) keeps a
+  copy on the laptop at `~/.cache/vantage/stack/<hub>/_.md` (and
+  `<space>.md` in a mapped repository), which the person's user memory
+  imports (`@~/.cache/vantage/stack/<hub>/_.md`); when the hub does not
+  answer, the copy stays and the hook says how old it is, and when the
+  text changed since the session loaded it, the hook says to read it.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at

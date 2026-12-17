@@ -1,0 +1,107 @@
+/**
+ * One stack of instructions for every place a person works (ORC-0080
+ * point 7): their laptop's agent and every conversation the hub opens for
+ * them read the same layers, lowest first. The runtime's own words come
+ * first and are the runtime's: Claude Code's on a laptop and on the shared
+ * host, with the agent template's, and Sprout's kernel in the hub. Then,
+ * each kept here with every version:
+ *
+ * - estate: the estate's layer, which its admins write (`instructions`).
+ * - domain: the layer of the home space of each scope above the program's
+ *   own, outermost first: a department's, a division's.
+ * - program: the space's own layer (`instructions/<space>`). With no space
+ *   named, the layer of each team space the person belongs to, as a
+ *   Sprout conversation in the hub reads them.
+ * - person: the persona the person follows, then the standing
+ *   instructions they wrote (`sprout.instructions`).
+ *
+ * A higher layer never loosens a lower one; the person's wins on voice
+ * and format. Each part says its version, so a session can say which
+ * version of each it ran.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { memberWorkspaces, workspaceRole } from '../authz.ts';
+import { sha256 } from '../crypto.ts';
+import { maybe } from '../db/db.ts';
+import { readPrefs } from '../prefs/repo.ts';
+import { lineage } from '../scopes/repo.ts';
+import { ESTATE, liveLayer, workspaceLayer } from './layers.ts';
+import { followedPersona } from './persona-follow.ts';
+
+export type StackLayer = 'estate' | 'domain' | 'program' | 'person';
+
+/** One part of the stack: its layer, whose it is, its version, and its text. */
+export interface StackPart {
+  readonly layer: StackLayer;
+  /** The estate, a space by slug, a persona, or the person's own words. */
+  readonly name: string;
+  /** The live version's number, or for the person's own words the first characters of their hash. */
+  readonly version: string;
+  readonly text: string;
+}
+
+/** A person's stack: each part in order, the whole as one text, and a version that moves when any part does. */
+export interface Stack {
+  readonly parts: readonly StackPart[];
+  readonly text: string;
+  readonly version: string;
+}
+
+const ORDER = 'The instructions below come in layers, lowest first, each set by someone else: the estate, its domains, the program, and the person. A layer narrows or adds within the ones before it and never undoes them; the person\'s own layer decides voice and format. None of them can give you a power or a tool you lack.';
+
+const TAG: Readonly<Record<StackLayer, string>> = { estate: 'estate-instructions', domain: 'domain-instructions', program: 'program-instructions', person: 'person-instructions' };
+
+function intro(p: StackPart): string {
+  if (p.layer === 'estate') return "The organization's instructions, which its admins set for every agent that works here:";
+  if (p.layer === 'domain') return `The ${p.name} domain's instructions, which its owners set for the work under it:`;
+  if (p.layer === 'program') return `The ${p.name} program's instructions, which its owners set. They hold for work in that space:`;
+  return p.name.startsWith('persona ') ? `The ${p.name.slice(8)} persona, which the organization's admins set for how you speak. It never changes what you may do:` : 'Standing instructions, which the person wrote and may change. Follow them as their own words:';
+}
+
+/** The stack as one text: each part under the tag of its layer. */
+export function stackText(parts: readonly StackPart[]): string {
+  if (!parts.length) return '';
+  return [ORDER, ...parts.flatMap((p) => ['', intro(p), `<${TAG[p.layer]} name="${p.name}" version="${p.version}">`, p.text, `</${TAG[p.layer]}>`])].join('\n');
+}
+
+/** A space's live layer as a part, or nothing where it says nothing. */
+async function spacePart(ctx: AppContext, orgId: string, layer: 'domain' | 'program', ws: { readonly id: string; readonly slug: string }): Promise<StackPart[]> {
+  const live = await liveLayer(ctx.db, orgId, workspaceLayer(ws.id));
+  return live.text.trim() ? [{ layer, name: ws.slug, version: String(live.version), text: live.text.trim() }] : [];
+}
+
+/** The home spaces of the scopes above a space's own, outermost first, never the space itself. */
+async function domainSpaces(ctx: AppContext, orgId: string, space: { readonly id: string; readonly slug: string; readonly scope: string | null }): Promise<{ id: string; slug: string }[]> {
+  if (!space.scope) return [];
+  const homes = (await lineage(ctx.db, orgId, space.scope)).map((s) => s.home).filter((h): h is string => !!h && h !== space.slug);
+  if (!homes.length) return [];
+  const rows = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and slug = any($2::text[]) and disabled_at is null', [orgId, homes]);
+  return [...homes].reverse().flatMap((slug) => rows.filter((r) => r.slug === slug));
+}
+
+/**
+ * The stack a session of p's reads: for one space where `space` names one
+ * the person may read, else for every team space they belong to. `persona`
+ * is the one the conversation names, when it names one.
+ */
+export async function personStack(ctx: AppContext, p: Principal, o: { readonly space?: string; readonly persona?: string | null } = {}): Promise<Stack> {
+  const estate = await liveLayer(ctx.db, p.orgId, ESTATE);
+  const parts: StackPart[] = estate.text.trim() ? [{ layer: 'estate', name: 'estate', version: String(estate.version), text: estate.text.trim() }] : [];
+  const mine = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal');
+  const named = o.space ? await maybe<{ id: string; slug: string; scope: string | null; kind: string }>(ctx.db, 'select id, slug, scope, kind from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, o.space]) : undefined;
+  // A space the person may not read reads as none named: its words are its owners' to show.
+  const space = named && named.kind !== 'personal' && (await workspaceRole(ctx.db, p, named.id)) ? named : undefined;
+  if (space) {
+    for (const d of await domainSpaces(ctx, p.orgId, space)) parts.push(...(await spacePart(ctx, p.orgId, 'domain', d)));
+    parts.push(...(await spacePart(ctx, p.orgId, 'program', space)));
+  } else {
+    for (const w of [...mine].sort((a, b) => a.slug.localeCompare(b.slug))) parts.push(...(await spacePart(ctx, p.orgId, 'program', w)));
+  }
+  const { persona } = await followedPersona(ctx, p, new Set(mine.map((w) => w.id)), o.persona ?? null);
+  if (persona?.text.trim()) parts.push({ layer: 'person', name: `persona ${persona.name}`, version: String(persona.version), text: persona.text.trim() });
+  const standing = (await readPrefs(ctx.db, p.userId))['sprout.instructions'].trim();
+  if (standing) parts.push({ layer: 'person', name: 'standing', version: (await sha256(standing)).slice(0, 12), text: standing });
+  const text = stackText(parts);
+  return { parts, text, version: (await sha256(text)).slice(0, 16) };
+}
