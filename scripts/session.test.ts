@@ -349,7 +349,7 @@ describe("a session's hooks", () => {
     expect(await called('end', 1, from)).toHaveLength(1);
   });
 
-  test('a stop reports what the session spent, totals only', async () => {
+  test('a stop reports what the run spent and how it was paid, totals only', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     await helper(m);
@@ -358,8 +358,12 @@ describe("a session's hooks", () => {
     const from = calls.length;
     await m.hook('spend', { session_id: 'session-1', transcript_path: transcript });
     const [spend] = await called('spend', 1, from);
-    expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510 });
+    expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510, paid: 'subscription' });
     expect(JSON.stringify(spend!.body)).not.toContain('words');
+    // A gateway counts what a model reached through a key, a cloud, or the gateway itself was paid.
+    const next = calls.length;
+    await m.hook('spend', { session_id: 'session-1', transcript_path: transcript }, undefined, { CLAUDE_CODE_USE_FOUNDRY: '1' });
+    expect((await called('spend', 1, next))[0]!.body).toMatchObject({ paid: 'tokens' });
   });
 
   test('where no bridge runs, a finish with no seconds carries what the meter says since this session claimed the item; in a checkout the bridge does it', async () => {

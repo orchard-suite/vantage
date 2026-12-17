@@ -2,7 +2,7 @@
  * What a run spent (VAN-3065). Every runtime reports it in one shape, the
  * suite's run record (ORC-4007): its tokens so far by kind for each model,
  * and its peak, the most context one of its turns read since its report
- * before. The hub prices it at API prices and keeps each report; two
+ * before, and how it was paid. The hub prices it at API prices and keeps each report; two
  * reports' difference is what the run spent between them. An item's
  * activity counts each difference against the items the run worked in that
  * time, shared evenly, so an agent's folded run says what it cost
@@ -24,15 +24,18 @@ export const ModelUseSchema = z
   .strict();
 export type ModelUse = z.output<typeof ModelUseSchema>;
 
+/** How a run was paid: by the token, which a gateway counts, or by a subscription that meters none. */
+const PaidSchema = z.enum(['tokens', 'subscription']);
+
 /** A run's spend so far, as its runtime reports it. */
-export const SpendSchema = z.object({ usage: z.array(ModelUseSchema).min(1).max(20), peak: z.number().int().min(0).max(1e9).optional() }).strict();
+export const SpendSchema = z.object({ usage: z.array(ModelUseSchema).min(1).max(20), peak: z.number().int().min(0).max(1e9).optional(), paid: PaidSchema.optional() }).strict();
 export type SpendReport = z.output<typeof SpendSchema>;
 
 const total = (u: readonly ModelUse[]): number => u.reduce((s, m) => s + m.input + m.cacheWrite + m.cacheRead + m.output, 0);
 
 /** A run's reports counted again by its runtime: each its tokens so far, at the time it stood. */
 export const RestateSchema = z
-  .object({ reports: z.array(z.object({ at: z.string().datetime({ offset: true }), usage: z.array(ModelUseSchema).min(1).max(20), peak: z.number().int().min(0).max(1e9).optional() }).strict()).min(1).max(2000) })
+  .object({ reports: z.array(z.object({ at: z.string().datetime({ offset: true }), usage: z.array(ModelUseSchema).min(1).max(20), peak: z.number().int().min(0).max(1e9).optional() }).strict()).min(1).max(2000), paid: PaidSchema.optional() })
   .strict();
 export type Restatement = z.output<typeof RestateSchema>;
 
@@ -58,7 +61,7 @@ export async function restateSpend(ctx: AppContext, p: Principal, run: string, r
   const before = await maybe<{ usd: string }>(ctx.db, 'select usd::text as usd from run_spend where org_id = $1 and run = $2 order by at desc limit 1', [p.orgId, run]);
   await ctx.db.transaction(async (tx) => {
     await tx.query('delete from run_spend where org_id = $1 and run = $2', [p.orgId, run]);
-    for (const k of kept) await tx.query('insert into run_spend (org_id, run, at, usage, tokens, usd, peak) values ($1, $2, $3, $4, $5, $6, $7)', [p.orgId, run, k.at, JSON.stringify(k.usage), k.tokens, k.usd, k.peak ?? null]);
+    for (const k of kept) await tx.query('insert into run_spend (org_id, run, at, usage, tokens, usd, peak, paid) values ($1, $2, $3, $4, $5, $6, $7, $8)', [p.orgId, run, k.at, JSON.stringify(k.usage), k.tokens, k.usd, k.peak ?? null, r.paid ?? null]);
   });
   const usd = kept.at(-1)?.usd ?? 0;
   ctx.log.info('run.spend.restated', { run, reports: kept.length, usd: Number(usd.toFixed(6)), before: Number(before?.usd ?? 0) });
@@ -78,8 +81,8 @@ export async function reportSpend(ctx: AppContext, p: Principal, run: string, re
   if (last && Number(last.tokens) >= tokens) return { kept: false };
   const prices = pricesOf(ctx.config);
   const usd = report.usage.reduce((s, m) => s + prices.cost(m.model, { input: m.input, output: m.output, cacheRead: m.cacheRead, cacheWrite: m.cacheWrite, cacheWrite1h: m.cacheWrite1h ?? 0 }), 0);
-  await ctx.db.query('insert into run_spend (org_id, run, usage, tokens, usd, peak) values ($1, $2, $3, $4, $5, $6) on conflict do nothing', [p.orgId, run, JSON.stringify(report.usage), tokens, usd, report.peak ?? null]);
-  ctx.log.info('run.spend', { run, tokens, usd: Number(usd.toFixed(6)), peak: report.peak, models: report.usage.map((m) => m.model) });
+  await ctx.db.query('insert into run_spend (org_id, run, usage, tokens, usd, peak, paid) values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing', [p.orgId, run, JSON.stringify(report.usage), tokens, usd, report.peak ?? null, report.paid ?? null]);
+  ctx.log.info('run.spend', { run, tokens, usd: Number(usd.toFixed(6)), peak: report.peak, paid: report.paid, models: report.usage.map((m) => m.model) });
   return { kept: true, usd };
 }
 
