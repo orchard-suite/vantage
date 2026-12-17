@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.74.1](https://github.com/orchard-suite/vantage/compare/v7.74.0...v7.74.1) (2026-12-17)
+
+### Bug Fixes
+
+* **vantage:** a refused batch says what is invalid ([11d0a21](https://github.com/orchard-suite/vantage/commit/11d0a214ad2e478fefd6a3810c52de06840fd9dd))
+* **vantage:** send confluence folder times as iso ([347993a](https://github.com/orchard-suite/vantage/commit/347993a81fe0959d96080f2982be59b0511b8f26))
+
 ## [7.74.0](https://github.com/orchard-suite/vantage/compare/v7.73.0...v7.74.0) (2026-12-17)
 
 ### Features
