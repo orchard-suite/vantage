@@ -478,40 +478,24 @@ export function Stamp({ k, s }: { readonly k: string; readonly s: Of<'stamp'> })
   );
 }
 
-/** Name what the plan does not know yet: an unknown filed in the space's kind, which the item then waits on. */
-export function Unknown({ k, u }: { readonly k: string; readonly u: Of<'unknown'> }) {
+/** Name what the plan does not know yet: a question filed on the space's task list, which the item then waits on (VAN-0007, VAN-3201). */
+export function Question({ k, q }: { readonly k: string; readonly q: Of<'question'> }) {
   const file = useWrite();
   const link = useWrite();
-  const submit = submitWith((d) => {
-    const by = text(d, 'by');
-    return file.run<{ key: string }>('PUT', '/api/v1/items', { kind: u.address, title: text(d, 'title'), ...(by ? { labels: { by } } : {}) }, (made) => void link.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: 'waits-on', target: made.key }));
-  });
+  const submit = submitWith((d) => file.run<{ key: string }>('PUT', '/api/v1/items', { kind: q.address, title: text(d, 'title') }, (made) => void link.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: 'waits-on', target: made.key })));
   return (
-    <details className="item-quiet" id="unknowns">
+    <details className="item-quiet" id="questions">
       <summary>
         <Icon name="plus" size={14} />
-        Add an unknown it waits on
+        Add a question it waits on
       </summary>
       <form className="work-unknown" onSubmit={submit}>
-        <label className="sr-only" htmlFor="work-unknown">
+        <label className="sr-only" htmlFor="work-question">
           What the plan does not know yet
         </label>
-        <input className="field" id="work-unknown" name="title" maxLength={80} placeholder="What the plan does not know yet" required />
-        {u.by.length ? (
-          <>
-            <label className="sr-only" htmlFor="work-unknown-by">
-              Answered by
-            </label>
-            <select className="field" id="work-unknown-by" name="by">
-              <option value="">Answered by</option>
-              {u.by.map((b) => (
-                <option key={b}>{b}</option>
-              ))}
-            </select>
-          </>
-        ) : null}
+        <input className="field" id="work-question" name="title" maxLength={80} placeholder="What the plan does not know yet" required />
         <button className="btn sm" disabled={file.busy || link.busy}>
-          Add unknown
+          Add question
         </button>
         <WriteError text={file.error ?? link.error} />
       </form>
@@ -519,7 +503,7 @@ export function Unknown({ k, u }: { readonly k: string; readonly u: Of<'unknown'
   );
 }
 
-/** Answer an open unknown in place, with the note that says what was found. */
+/** Answer an open question in place, with the note that says what was found. */
 function Answer({ k, to }: { readonly k: string; readonly to: string }) {
   const w = useWrite();
   const submit = submitWith((d) => w.run('POST', `/api/v1/items/${encodeURIComponent(k)}/move`, { to, note: text(d, 'note') }));

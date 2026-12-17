@@ -102,7 +102,7 @@ Each step is a proposal the person can change, never a silent choice.
    can now do. When an item has none, ask until it does, or cut it: What
    does done look like? Who notices when it lands? What breaks if it
    never does? Write it as a `## Done when` list: on an agentic work
-   type, approval into ready needs one, a `size`, and every unknown the
+   type, approval into ready needs one, a `size`, and everything the
    item waits on answered (VAN-0007). Write the whole item as
    `guide#writing-an-item` says, read once a session, with its title as
    `guide#writing-a-title` says (a newcomer reads it once and knows what
@@ -203,7 +203,7 @@ Then the items that still need an answer from the person, and why: only
 a ruling against a record, a choice between two answers that are each the
 best, or a fact only they hold (VAN-3186). Where an item goes, which
 initiative it serves, and who owns it are your picks, shown in the table.
-Write only after the person says yes, and only what they agreed to:
+Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201).
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, that a newcomer understands at once,
@@ -315,27 +315,26 @@ An initiative nobody can break into parts yet is charted first, never
 built on a guess (VAN-0007). Its owner may hand it to you with Plan this
 on its page; the card then says so for the next run.
 
-1. Read the initiative, its links, and `<ITEM>#frontier`. Find the space's
-   unknown type (`vantage_outline` the space: a type on `base:
-   unknown`). With none, say so and stop: making one is its owner's call.
+1. Read the initiative, its links, and `<ITEM>#frontier`.
 2. **Name the destination.** Make sure the body says what done looks
    like, as a `## Done when` list. When it does not, write the draft
    and say so.
-3. **File what you can state.** Each question the plan cannot answer yet
-   is one unknown: its title is the question, and its `by` says how it
-   gets answered (`talk`, `research`, `prototype`, `errand`). Search the
-   type first, so a second run files nothing twice. Link the initiative
-   `waits-on` each one, and an unknown that cannot be answered before
-   another `waits-on` that one.
+3. **Write what you can state.** Each question the plan cannot answer
+   yet goes into the body under `## Unknowns`, one line each: the
+   question, and who must answer it. A space keeps no Unknowns list
+   (VAN-3201): an unknown lives in the normal work or to-do of whoever
+   answers it.
 4. **Write the rest down.** What nobody can state as a question yet goes
    into the body under `## Not yet known`, in plain words.
 5. **Build nothing, and file no parts** the unknowns would change. A part
-   that is clear now, and stays clear whatever the answers, may be filed.
-6. **Answer what is yours.** A `research` or `errand` unknown you can
-   answer now in a few reads, answer with a note. Leave `talk` and
-   `prototype` to people.
+   that is clear now, and stays clear whatever the answers, may be filed,
+   and so may the task or work each unknown becomes, with the initiative
+   `waits-on` it (guide#unknowns). A run on its own, such as Plan this,
+   proposes them instead.
+6. **Answer what is yours.** A question you can answer now in a few
+   reads, answer in the body, with what you read.
 7. Read `<ITEM>#frontier` again and end with it: what to find out first,
-   and who holds each `talk` unknown. A delegated run ends with a handoff
+   and who must answer each unknown. A delegated run ends with a handoff
    that says the same.
 
 ## 10. The roadmap here

@@ -31,6 +31,11 @@ export function taskKindIn(kinds: readonly KindRow[]): KindRow | undefined {
   const tasks = kinds.filter((k) => rootOf(k.definition) === 'task');
   return tasks.find((k) => k.name === TASK_LIST) ?? tasks[0];
 }
+
+/** The work list a space keeps (VAN-3154): the kind its Work list is, else none. */
+export function workKindIn(kinds: readonly KindRow[]): KindRow | undefined {
+  return kinds.find((k) => SPACE_LISTS[1].held(k.definition));
+}
 /** The work list the hub gives a space (VAN-3154): the work people do and close by hand, as a tracker gives it. */
 export const WORK_LIST = 'Work';
 /** The list of orders a space gets with its first order (VAN-5049): what its people asked to have done, carried by the hub. */
@@ -66,7 +71,7 @@ interface KindSpec {
   readonly title: string;
   /** Its document's slug, which names it in the space. */
   readonly slug: string;
-  readonly base: 'task' | 'roadmap-item' | 'unknown' | 'agentic-work';
+  readonly base: 'task' | 'roadmap-item' | 'agentic-work';
   readonly parts?: readonly string[];
 }
 
@@ -102,14 +107,13 @@ async function writeKinds(ctx: AppContext, w: Writer, workspaceId: string, kinds
   }
 }
 
-/** The kinds a starter needs in a space, named for the project; a plan reuses the unknown kind a space keeps. */
-async function kindsFor(db: Db, workspaceId: string, name: string, starter: ProjectStarter, held: readonly KindRow[]): Promise<KindSpec[]> {
+/** The kinds a starter needs in a space, named for the project: a to-do, and for a plan a roadmap over it (VAN-3201 keeps a space to few kinds). */
+async function kindsFor(db: Db, workspaceId: string, name: string, starter: ProjectStarter): Promise<KindSpec[]> {
   const own = await freeSlug(db, workspaceId, name);
   if (starter === 'tasks') return [{ title: name, slug: own, base: 'task' }];
   const tasks: KindSpec = { title: `${name} tasks`, slug: await freeSlug(db, workspaceId, `${name} tasks`, [own]), base: 'task' };
   const outcomes: KindSpec = { title: name, slug: own, base: 'roadmap-item', parts: [tasks.slug] };
-  const unknowns: KindSpec[] = held.some((k) => rootOf(k.definition) === 'unknown') ? [] : [{ title: 'Unknowns', slug: await freeSlug(db, workspaceId, 'Unknowns', [own, tasks.slug]), base: 'unknown' }];
-  return [tasks, outcomes, ...unknowns];
+  return [tasks, outcomes];
 }
 
 export interface StartedProject {
@@ -127,7 +131,7 @@ export async function startProject(ctx: AppContext, p: Principal, who: string, i
   // A project adds kinds, which only the space's leads do (VAN-3179); a new space's maker owns it.
   if (held) await requireLead(ctx.db, p, held, 'kinds');
   const ws = held ?? (await createTeamWorkspace(ctx, p, who, { name }, { lists: false }));
-  const specs = await kindsFor(ctx.db, ws.id, name, input.starter, await kindsIn(ctx.db, p.orgId, [ws.id]));
+  const specs = await kindsFor(ctx.db, ws.id, name, input.starter);
   await writeKinds(ctx, { orgId: p.orgId, userId: p.userId, principal: p, who, surface: p.surface }, ws.id, specs, `New project: ${name}`);
   ctx.log.info('project.started', { workspaceId: ws.id, starter: input.starter, kinds: specs.map((k) => k.slug) });
   const lead = input.starter === 'plan' ? specs[1]! : specs[0]!;
@@ -216,9 +220,10 @@ export async function bringOver(ctx: AppContext): Promise<number> {
 /**
  * The kind a new item is filed to: the kind the name names, or, for
  * `<space>/orders` or `<space>/proposals` in a personal or team space the
- * caller authors in and that keeps no kind of that job yet, its Orders
- * (VAN-5049) or Proposals (VAN-3164) list, made now. The hub files those
- * itself, so a space keeps no empty list of them.
+ * caller authors in, the space's list of that job: the one it keeps under
+ * whatever name, or its Orders (VAN-5049) or Proposals (VAN-3164) list,
+ * made now. The hub files those itself, so a space keeps no empty list of
+ * them, and an agent's proposal always has a list to go to (VAN-3201).
  */
 export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
   const named = await kindNamed(ctx.db, p.orgId, name);
@@ -229,7 +234,9 @@ export async function kindToFile(ctx: AppContext, p: Principal, name: string): P
   if (!space) return undefined;
   return ctx.db.transaction(async (tx) => {
     const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null for update', [space.id, LISTED]);
-    if (!ws || (await kindsIn(tx, ws.org_id, [ws.id])).some((k) => rootOf(k.definition) === base)) return undefined;
+    if (!ws) return undefined;
+    const kept = (await kindsIn(tx, ws.org_id, [ws.id])).find((k) => rootOf(k.definition) === base);
+    if (kept) return kept;
     const kind = await registerBuiltin(tx, ws, base, m[2]!, title);
     if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base, address: kind.address });
     return kind;

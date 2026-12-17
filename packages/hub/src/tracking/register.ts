@@ -16,7 +16,7 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
-import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
+import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
@@ -300,6 +300,8 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   await checkTiers(tx, input.orgId, def);
   const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
   if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
+  // An unknown is kept in the normal work or to-do of whoever must answer it, never a list of its own (VAN-0007, VAN-3201).
+  if (rootOf(def) === 'unknown' && (!existing || rootOf(existing.definition) !== 'unknown')) throw badRequest(`kind ${def.name} builds on unknown, which a space no longer keeps (VAN-3201): a question a person answers by talking or an errand is a task on their to-do, and one answered by research or a prototype is work on the work list, which the item waits on`);
   // A space keeps one kind for each front door and inbox (VAN-3103): a second is refused, naming the one it has.
   const job = jobOf(def);
   if (job && (!existing || jobOf(existing.definition) !== job || existing.workspace_id !== input.workspaceId)) {

@@ -27,7 +27,7 @@ import { RunSheet } from './item-run.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { ActButton, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
-import { Alignment, Body, Criteria, Failed, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
+import { Alignment, Body, Criteria, Failed, Frontier, Parts, Proposal, Question, Stale, Stamp, Standing, Steps, Waits } from './item-sections.tsx';
 import { Files } from './item-files.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu } from './snooze-menu.tsx';
@@ -287,7 +287,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           ) : null}
           <StartMenu api={m.api} start={m.start} />
           {m.chart ? (
-            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">
+            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what">
               <Icon name="layers" size={14} />
             </ActButton>
           ) : null}
@@ -374,7 +374,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {bodyLast ? body : null}
           {m.steps ? <Steps s={m.steps} /> : null}
           {m.frontier ? <Frontier f={m.frontier} /> : null}
-          {m.unknown ? <Unknown k={m.key} u={m.unknown} /> : null}
+          {m.question ? <Question k={m.key} q={m.question} /> : null}
           <Files files={m.files} />
           {m.feedback ? (
             <div className="item-quiet">

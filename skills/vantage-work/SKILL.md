@@ -58,7 +58,7 @@ changed. File an item only when your person asks for one ("track this",
 "file it for later"): write it as `guide#writing-an-item` says, with a title as
 `guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
-scopes/<program>` names it), and stop.
+scopes/<program>` names it), and stop. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201).
 
 A small fix made along the way, a thing you noticed, or a leftover line
 never gets an item of its own. Fix it in the same pass.

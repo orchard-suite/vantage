@@ -98,6 +98,7 @@ export interface Commit {
   /** An import brings history that already happened across, so nobody is told about it again. */
   readonly quiet?: true;
   /** It brings an item from elsewhere as it stands there (an import, a door): its horizon passes the gate into now as it is. */ readonly brought?: true;
+  /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -163,7 +164,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       await judgeNow(tx, c.p, prior, e, out.events, c.quiet || c.brought);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal }, pending);
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal, ...(c.copy ? { copy: true as const } : {}) }, pending);
       states.set(e.id, after);
       appended.push({ before: prior, after, data: e.data });
       touched.add(e.id);

@@ -15,7 +15,7 @@ import { takesPart, type KindRow } from './kinds.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
 /** The state an item of one kind stands in when it becomes another: the same state, else the first of its class, else the kind's first. */
-function stateIn(kind: KindRow, state: string, cls: string): { id: string; class: KindRow['definition']['states'][number]['class'] } {
+export function stateIn(kind: Pick<KindRow, 'address' | 'definition'>, state: string, cls: string): { id: string; class: KindRow['definition']['states'][number]['class'] } {
   const states = kind.definition.states;
   const s = states.find((x) => x.id === state) ?? states.find((x) => x.class === cls) ?? states[0];
   if (!s) throw badRequest(`${kind.address} has no lifecycle to stand in`);

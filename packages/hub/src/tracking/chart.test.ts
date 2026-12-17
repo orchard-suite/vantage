@@ -1,4 +1,4 @@
-/** Charting a foggy outcome (VAN-0007): from its page, its owner hands it to their agents to plan, adds an unknown it waits on, and answers one; the agent reads the hand-off in its queue. */
+/** Charting a foggy outcome (VAN-0007): from its page, its owner hands it to their agents to plan, adds a question it waits on to the space's to-do, and answers one; the agent reads the hand-off in its queue. */
 import { describe, expect, test } from 'bun:test';
 import { itemPage, world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -13,7 +13,7 @@ import { claim, finish } from './work.ts';
 const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, parts: [SW] }\nviews: []\n',
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n',
-  'title: Shop unknowns\nkind: { prefix: UNK, name: Shop unknowns, base: unknown }\nviews: []\n',
+  'title: Shop questions\nkind: { prefix: UNK, name: Shop questions, base: task }\nviews: []\n',
 ];
 
 const base = world(async (t) => {
@@ -47,18 +47,18 @@ describe('a foggy initiative', () => {
     expect(text).toContain(`for the next run: ${CHART_NOTE}`);
   });
 
-  test('its page answers an open unknown it waits on, on its frontier, through the one move', async () => {
+  test('its page answers an open question it waits on, on its frontier, through the one move', async () => {
     const { t, p, ws, page, send } = await seeded();
-    await put(t.ctx, p, { kind: 'UNK', title: 'How does the warehouse take orders', owner: 'me', labels: { by: 'talk' } }, 'u1');
+    await put(t.ctx, p, { kind: 'UNK', title: 'How does the warehouse take orders', owner: 'me' }, 'u1');
     await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'ADA-2' }, 'l1');
     // Its agent reads the same frontier before it has a part.
     expect(await itemOutline(t.ctx, p, 'ADA-1')).toContain('#frontier');
     expect(await itemPart(t.ctx, p, 'ADA-1', 'frontier')).toContain('ADA-2');
     const m = await page();
     const answers = (x: typeof m) => (x.frontier?.groups ?? []).flatMap((g) => g.rows).filter((r) => r.answer).map((r) => [r.key, r.answer]);
-    expect(answers(m)).toEqual([['ADA-2', 'answered']]);
-    expect(m.unknown?.address).toBe(`${ws.slug}/shop-unknowns`);
-    expect((await send('/api/v1/items/ADA-2/move', { to: 'answered', note: 'By a nightly file, the warehouse lead said.' }, 'a1')).status).toBe(200);
+    expect(answers(m)).toEqual([['ADA-2', 'done']]);
+    expect(m.question?.address).toBe(`${ws.slug}/shop-questions`);
+    expect((await send('/api/v1/items/ADA-2/move', { to: 'done', note: 'By a nightly file, the warehouse lead said.' }, 'a1')).status).toBe(200);
     expect(answers(await page())).toEqual([]);
   });
 

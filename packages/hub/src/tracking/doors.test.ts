@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { itemPage, world } from '../testing.ts';
+import { put } from './write.ts';
+import type { Principal } from '../auth/principal.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -58,6 +60,31 @@ describe('items through the doors', () => {
     expect(outline).toContain('open (not-started) 1');
     expect(outline).toContain('[AUTH-1 (Cache the price list)](http://hub.test/w/author/work/AUTH-1)  open');
     expect(await hub.call('vantage_find', { query: '50 ms', in: 'SW' })).toContain('AUTH-1:');
+  });
+
+  test('an agent working by itself files no work item: a run that holds an order or runs in the background is refused, with the way to propose (VAN-3201)', async () => {
+    const { t, me } = await seeded();
+    const p = { ...me.principal, surface: 'mcp' as const };
+    const refused = async (as: Principal, key: string) => {
+      const err = await put(t.ctx, as, { kind: 'SW', title: 'Cache the price list' }, key).then(() => undefined, (e: Error) => e.message);
+      expect(err).toContain('an agent working by itself files no work item');
+    };
+    await refused({ ...p, run: 'job-1', background: { kind: 'delegation', ref: '1' } }, 'b1');
+    await t.ctx.db.query(`insert into runs (org_id, id, user_id, started_at, last_at, events, handout) values ($1, 'order-1', $2, now(), now(), 0, '{"words":"Build the price cache"}')`, [p.orgId, p.userId]);
+    await refused({ ...p, run: 'order-1' }, 'o1');
+    // The same agent in a conversation its person opened files on their word.
+    expect((await put(t.ctx, { ...p, run: 'talk-1' }, { kind: 'SW', title: 'Cache the price list' }, 's1')).line).toContain('created');
+  });
+
+  test("an agent adds a task to its person's own list at ~/work/<list>, with who and from; a key under a list reads; an item written at the list's document names the list address (VAN-3201)", async () => {
+    const { hub } = await seeded();
+    if (!(await hub.attempt('vantage_outline', { address: '~/work/tasks' })).text.includes('Tasks')) await hub.call('vantage_write', { writes: [{ address: '~/tasks', text: 'title: Tasks\nkind: { name: Tasks, base: task }\nviews: []\n' }] });
+    const task = '---\ntitle: Send the supplier the new price list\nlabels:\n  who: Cy\n  from: the Monday call\n---\n';
+    const made = await hub.call('vantage_write', { writes: [{ address: '~/work/tasks', text: task }] });
+    const key = /created \[([A-Z]+-\d+) /.exec(made)![1]!;
+    const space = /w\/([^/]+)\/work\//.exec(made)![1]!;
+    expect(await hub.call('vantage_read', { addresses: [`${space}/work/${key}`] })).toContain('who: Cy');
+    expect((await hub.attempt('vantage_write', { writes: [{ address: '~/tasks', text: task }] })).text).toContain(`to add an item, write ${space}/work/tasks`);
   });
 
   test('vantage_item moves, holds, and notes in one call, each landing alone', async () => {

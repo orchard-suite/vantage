@@ -9,7 +9,7 @@ import { SHAPED } from './footing-kit.ts';
 
 const KINDS = [
   'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work, parts: [TW] }\nviews: []\n',
-  'title: Team unknowns\nkind: { prefix: UNK, name: Team unknowns, base: unknown }\nviews: []\n',
+  'title: Team questions\nkind: { prefix: UNK, name: Team questions, base: task }\nviews: []\n',
 ];
 
 /** ADA-1 with parts in every place a plan has: ready, waiting, held, shaping, and in triage, and ADA-9 that three of them wait on. */
@@ -20,7 +20,7 @@ const plan = world(async (t) => {
   const p = ada.principal;
   const titles = ['Orders are safe', 'Queue the orders', 'Write the order worker', 'Retry a lost order', 'Drain the old writer', 'Pick the retry limit', 'Alert on a lost order', 'Load test the queue'];
   for (const [i, title] of titles.entries()) await put(t.ctx, p, { kind: 'TW', title, owner: 'me', ...(i ? { parent: 'ADA-1', labels: { size: 'small' }, body: SHAPED } : {}) }, `w${i}`);
-  await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me', labels: { by: 'research' } }, 'u1');
+  await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me' }, 'u1');
   for (const key of ['ADA-2', 'ADA-3', 'ADA-4', 'ADA-5', 'ADA-6', 'ADA-8']) await move(t.ctx, p, key, { to: 'shaping' }, `s-${key}`);
   for (const key of ['ADA-2', 'ADA-3', 'ADA-4', 'ADA-5', 'ADA-8']) await move(t.ctx, p, key, { to: 'ready' }, `r-${key}`);
   const waits: [string, string][] = [['ADA-2', 'ADA-9'], ['ADA-4', 'ADA-3'], ['ADA-4', 'ADA-9'], ['ADA-5', 'ADA-9']];
@@ -51,7 +51,7 @@ describe('the frontier', () => {
 describe('a finish that frees work', () => {
   test('answers with the items it freed, and puts each on its owner’s Inbox until it starts', async () => {
     const { t, p } = await seeded();
-    const answered = await move(t.ctx, p, 'ADA-9', { to: 'answered', note: 'The platform queue.' }, 'a1');
+    const answered = await move(t.ctx, p, 'ADA-9', { to: 'done', note: 'The platform queue.' }, 'a1');
     expect(answered.line).toContain('frees ADA-2, ADA-5');
     expect((await find(t.ctx, p, { fact: 'freed' })).rows.map((r) => r.key).sort()).toEqual(['ADA-2', 'ADA-5']);
     const desk = async () => (await readDesk(t.ctx, p, (s) => s)).desk.rows.filter((r) => r.form === 'freed').map((r) => r.key).sort();

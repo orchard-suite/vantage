@@ -10,7 +10,7 @@ import { link, move, put } from './write.ts';
 
 const KINDS = [
   'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work, parts: [TW] }\nviews: []\n',
-  'title: Team unknowns\nkind: { prefix: UNK, name: Team unknowns, base: unknown }\nviews: []\n',
+  'title: Team questions\nkind: { prefix: UNK, name: Team questions, base: task }\nviews: []\n',
 ];
 
 const base = world(async (t) => {
@@ -43,10 +43,10 @@ describe("an item's plan", () => {
     expect(bare.by).toBe('ada@example.com');
     expect(itemText(await card(), '')).toContain('plan: "not ready: it needs a Done when list and a size (written by');
     await put(t.ctx, p, { item: 'ADA-1', labels: { size: 'small' }, body: SHAPED }, 'b1');
-    await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me', labels: { by: 'research' } }, 'u1');
+    await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me' }, 'u1');
     await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'ADA-2' }, 'l1');
     expect((await card()).plan).toMatchObject({ ready: false, missing: ['an answer to ADA-2'] });
-    await move(t.ctx, p, 'ADA-2', { to: 'answered', note: 'The platform queue.' }, 'a1');
+    await move(t.ctx, p, 'ADA-2', { to: 'done', note: 'The platform queue.' }, 'a1');
     const ready = (await card()).plan!;
     expect(planLine(ready)).toBe('ready');
     // The gate agrees with the read: the approval it said was open now passes.

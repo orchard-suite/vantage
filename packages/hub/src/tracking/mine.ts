@@ -157,7 +157,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   // Insight cards scan apart, so a detector's first run never pushes the other waits out of the scan.
   const scan = (insight: boolean, n: number): Promise<{ id: string }[]> =>
     ctx.dbRead.query<{ id: string }>(
-      `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.root, '') = 'insight') = $4 and (
+      `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.root, '') = 'insight') = $4 and coalesce(k.root, '') <> 'follow-up' and (
           (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
           or exists (select 1 from item_named n where n.item_id = i.id and (n.why like 'role:%' or n.why = 'asked') and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
         order by i.updated_at desc limit ${n}`,
@@ -242,8 +242,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
-  // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An order is the hub's to carry, and its items are listed.
-  const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order'] }], ...page }));
+  // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An order is the hub's to carry, and its items are listed. The agent watchlist is the agents' own, never the person's work (VAN-3201).
+  const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order', 'follow-up'] }], ...page }));
   const running = await list(await find(ctx, p, { working: 'me', ...page }));
   const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
   const machine = await list(await find(ctx, p, { owner: 'me', open: true, bases: ['order'], labels: { move: 'machine' }, ...page }));

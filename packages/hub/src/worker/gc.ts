@@ -10,6 +10,7 @@
  * judged when a version that held them goes, so a save in flight never
  * loses its upload.
  */
+import { dropStaleWatches } from '../tracking/in-flight.ts';
 import { clearSettledWords } from '../journal/turns.ts';
 import { pruneLeases } from '../leases/lease.ts';
 import { pruneOAuth } from '../auth/oauth.ts';
@@ -79,6 +80,9 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
   blobsRemoved += await dropOrphanRecordings(ctx, orgId);
   blobsRemoved += await dropLapsedUploads(ctx, orgId);
   const history = await pruneHistory(ctx, orgId);
+  // A watch nobody moved past its check day leaves the agent watchlist between releases too (VAN-3201).
+  const watches = await dropStaleWatches(ctx, orgId);
+  if (watches) log.info('gc.watches.dropped', { dropped: watches });
   jlog.add('info', 'gc complete', { documents: docs.length, versionsRemoved, artifactsRemoved: orphan.length, blobsRemoved, ...history });
   log.info('gc.end', { documents: docs.length, versionsRemoved, artifactsRemoved: orphan.length, blobsRemoved, ...history });
   return { versionsRemoved, artifactsRemoved: orphan.length, blobsRemoved, ...history };

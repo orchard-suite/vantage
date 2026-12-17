@@ -3665,8 +3665,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the work item: triage, shaping, ready, building, verifying, shipping,
   releasing (optional), done, declined, duplicate (VAN-3071). It has no
   gate a person must press (VAN-3135). The move into ready is the plan
-  step and a contract (VAN-0007): it needs a Done when, a size, and every
-  unknown the item waits on answered or dropped. Stale work cannot start
+  step and a contract (VAN-0007): it needs a Done when, a size, and
+  everything the item waits on done or dropped. Stale work cannot start
   until its owner says it still holds or sends it back to shaping. The
   move into verifying needs every line ticked with its evidence, and a
   refusal names the lines. Every line is met by proof; a person decides
@@ -3996,21 +3996,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   release, and edition, with its file to download or open alone. A
   list row, the item's file, and the item's button all open it there;
   the text list and the card keep the page's own link for an agent.
-- **Unknowns.** A plan names what it does not know (VAN-0007): the hub
-  ships a base kind `unknown`, which a space keeps one kind of. It has
-  no building state: open, answered (done), and dropped (parked), with a
-  `by` label (talk, research, prototype, errand). Answering needs the
-  answer as a note or a decision link to the record it became, a need
-  written `note|link:decision`: needs joined by `|` ask for any one. A
-  talk or a prototype is answered only by a person, a move written
-  `people: { by: [talk, prototype] }`: `people` may name a label's
-  values that make the move a person's. Any item waits on one and reads
-  blocked until it is answered or dropped, and a person names one from
-  an item's page and answers one on its frontier. A forecast does not
-  count it as work.
+- **Unknowns.** A plan names what it does not know (VAN-0007). An unknown
+  is kept in the normal work or to-do of whoever must answer it, never a
+  list of its own (VAN-3201): a question answered by talking or an errand
+  is a task, one answered by research or a prototype is work. The hub
+  refuses a new kind on the base `unknown`, and each hub moved the
+  unknowns it kept once, by their keys, and removed the emptied kinds.
+  Any item waits on one as on any item and reads blocked until it is done
+  or dropped; a person adds one from an item's page, as a task on the
+  space's task list it waits on, and answers one on its frontier.
 - **Charting.** An outcome too big for one session is charted before it
   is built (VAN-0007): its destination named, the unknowns that can be
-  stated filed and waited on, the rest written into its body as not yet
+  stated written into its body with who must answer each, the parts
+  that are clear filed on its person's word or proposed by a run on its own, the rest written as not yet
   known. An open outcome whose kind takes parts shows its owner Plan
   this: one batch that delegates it to the owner's agents
   and leaves a note to the next round. The queue card carries that note
@@ -4018,16 +4016,33 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   While the item is delegated and that note is still the newest word
   for the next run, its page says it waits for an agent in place of
   Plan this; a run's end or taking it back offers Plan this again.
-- **Follow-ups.** A person's promises are items (VAN-3116): the hub
-  ships a base kind `follow-up`, which a space keeps one kind of: open,
-  done (done), and dropped (parked), with `way` (owe, waiting), `who`,
-  `due`, and `from`. Its `due` is read like any due date, so a late one
-  is overdue. A person's own decisions are records in their own
-  workspace's registry; neither is a companion page. A forecast does not
-  count a follow-up as work. A person reads the kind as their Agent
-  watchlist: the Spaces panel shows it on a line of its own below the
-  space's boards, and its page is titled so, since what is on it is
-  kept by their agents and is not theirs to do.
+- **Follow-ups.** The agent watchlist (VAN-3116): the hub ships a base
+  kind `follow-up`, which a space keeps one kind of: open, done (done),
+  and dropped (parked), with `way` (waiting), `who`, `due`, and `from`.
+  An entry is a wait the person's agents keep: something someone else
+  owes the person. What the person owes is a task, so the kind offers no
+  `owe` and each hub moved the owed entries it kept to their Tasks once
+  (VAN-3201). An entry never counts in the person's My work, due list,
+  due notices, or Inbox, and a forecast does not count it as work. A
+  watch whose check day passed with nothing moving since is dropped by
+  the hub with a note, at each worker start and each maintenance pass.
+  A person reads the kind as their Agent watchlist: the Spaces panel
+  shows it on a line of its own below the space's boards, and its page
+  is titled so. A person's own decisions are records in their own
+  workspace's registry; neither is a companion page.
+- **Who makes an item.** People, connectors, imports, and the hub make
+  items. An agent in a conversation its person opened acts as that
+  person (VAN-2020) and files, promotes, and splits when they tell it to
+  (VAN-3201). An agent working by itself makes none: the store refuses
+  an agent's `created` event, the one place an item is made, when its
+  run holds an order or names a background kind (a delegation or a
+  job), so its split, promote, and plan parts are refused too and
+  it writes a note on the item it serves or one proposal. The hub cannot
+  read a conversation, so "when the person tells it to" is the agent's
+  rule. Any agent still writes what is not work: a request, a proposal,
+  an order, an insight, a goal, an entry on the agent watchlist, and a
+  task on its own person's to-do; and it stamps a copy of a plan a
+  person made.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders
@@ -4150,8 +4165,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space's panel shows its Roadmap line, since every space has a Map. New project (an empty
   space's start and create's Project form; the page header's one create
   act is New, VAN-5067) takes a name and a starter, blank (one task list) or a
-  plan (outcomes on `roadmap-item` whose parts are a task list, and an
-  unknowns kind when the space keeps none), in a new team space or one
+  plan (outcomes on `roadmap-item` whose parts are a task list), in a new team space or one
   the person writes: `POST /api/v1/projects`. A new space is offered,
   and made, only for a person the hub lets make team workspaces
   (`TEAM_WORKSPACES`); anyone else starts one in a space they write,
@@ -5078,7 +5092,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
-  request, risk, insight, proposal, goal, unknown, follow-up, and order (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, follow-up, and order (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's

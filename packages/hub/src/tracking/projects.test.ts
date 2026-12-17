@@ -91,14 +91,14 @@ describe("a team space's task list", () => {
 });
 
 describe('New project', () => {
-  test('a plan in a new space: initiatives with tasks under them, and unknowns, with no file written by hand', async () => {
+  test('a plan in a new space: initiatives with tasks under them, and no Unknowns list (VAN-3201), with no file written by hand', async () => {
     const { t, ada, send, work } = await seeded();
     await work();
     expect(PROJECT_STARTERS.map((s) => s.id)).toEqual(['tasks', 'plan']);
 
     const r = await send('POST', '/api/v1/projects', { name: 'Store opening', starter: 'plan' });
     expect(r.status).toBe(201);
-    expect(r.body['kinds']).toEqual([{ kind: 'store-opening/store-opening', name: 'Store opening' }, { kind: 'store-opening/store-opening-tasks', name: 'Store opening tasks' }, { kind: 'store-opening/unknowns', name: 'Unknowns' }]);
+    expect(r.body['kinds']).toEqual([{ kind: 'store-opening/store-opening', name: 'Store opening' }, { kind: 'store-opening/store-opening-tasks', name: 'Store opening tasks' }]);
     const space = String(r.body['space']);
     expect(space).toBe('store-opening');
     const outcomes = (await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening'))!;

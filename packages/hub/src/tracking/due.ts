@@ -93,7 +93,8 @@ export const NOTICE_MAX = 1000;
  * when left out): overdue when the due day is on or after `since` and
  * before today, so it was not overdue on `since`; due soon when the due day
  * is in today's window and past the window `since` had. Done and parked
- * items are neither. Called once a day, with the day it last ran, it names
+ * items are neither, and so is an entry on the agent watchlist, which its
+ * agents keep and the stale-watch pass drops (VAN-3201). Called once a day, with the day it last ran, it names
  * each item once per change.
  */
 export async function newlyDue(db: Db, orgId: string, since: string, opts: { today?: string; soonDays: number }): Promise<DueNotice[]> {
@@ -102,8 +103,8 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
   if (since >= today) return [];
   const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
     `select i.id, i.key, i.title, i.workspace_id, ${DUE} as due, i.owner_kind, i.owner_id, i.holders, i.watchers
-       from items i
-      where i.org_id = $1 and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL} and ${inService('i.workspace_id')}
+       from items i join item_kinds k on k.id = i.kind_id
+      where i.org_id = $1 and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL} and ${inService('i.workspace_id')} and coalesce(k.root, '') <> 'follow-up'
         and ((${DUE} >= $2 and ${DUE} < $3) or (${DUE} > $4 and ${DUE} between $3 and $5))
       order by ${DUE}, i.key limit ${NOTICE_MAX}`,
     [orgId, since, today, addDays(since, opts.soonDays), addDays(today, opts.soonDays)],

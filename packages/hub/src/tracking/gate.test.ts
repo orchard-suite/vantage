@@ -304,7 +304,7 @@ views:
     if (!unsized.ok) expect(unsized.why).toContain('approve needs label size set first');
     const waiting = checkMove(ready, shaped(), 'ready', person, new Map(), { ground: { ...with2, unknowns: ['SWU-3', 'SWU-4'] } });
     expect(waiting.ok).toBe(false);
-    if (!waiting.ok) expect(waiting.why).toContain('every unknown it waits on answered or dropped first (SWU-3, SWU-4)');
+    if (!waiting.ok) expect(waiting.why).toContain('everything it waits on answered, done, or dropped first (SWU-3, SWU-4)');
     expect(checkMove(ready, shaped(), 'ready', person, new Map(), { ground: with2 }).ok).toBe(true);
   });
 
