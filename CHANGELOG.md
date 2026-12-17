@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.35.0](https://github.com/orchard-suite/vantage/compare/v7.34.4...v7.35.0) (2026-12-17)
+
+### Features
+
+* **vantage:** unclear titles are a fact a list finds ([60e61d4](https://github.com/orchard-suite/vantage/commit/60e61d4512a872309113097b77d13b40f311e5cb))
+
 ## [7.34.4](https://github.com/orchard-suite/vantage/compare/v7.34.3...v7.34.4) (2026-12-17)
 
 ### Bug Fixes
