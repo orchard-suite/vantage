@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.63.0](https://github.com/orchard-suite/vantage/compare/v7.62.0...v7.63.0) (2026-12-17)
+
+### Features
+
+* **vantage:** ask before sending a hand-in ([504c0db](https://github.com/orchard-suite/vantage/commit/504c0db308fc44482ef70b7002563d77ace218c5))
+
 ## [7.62.0](https://github.com/orchard-suite/vantage/compare/v7.61.1...v7.62.0) (2026-12-17)
 
 ### Features
