@@ -167,7 +167,6 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .bd-card:hover{border-color:var(--line2)}
 .bd-card.quiet .ls-t{color:var(--muted)}
 .bd-l1{display:flex;align-items:center;gap:8px}
-.bd-l1 .sp{flex:1}
 /* A row's box always shows, as a list of things to act on; a card's waits for the pointer, so the card stays a picture. */
 .bd-card .wb-pick{opacity:0}
 .bd-card:hover .wb-pick,.bd-card:focus-within .wb-pick,.wb-pick:checked,.picking .wb-pick{opacity:1}
@@ -177,7 +176,8 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .run-line{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
 .live-line::before{content:"";display:inline-block;width:6px;height:6px;border-radius:var(--r-pill);background:var(--path-emerald);margin-right:6px;vertical-align:middle}
 .bd-l1 .ring{width:14px;height:14px}
-.bd-l3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bd-l3{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:var(--fs-xs)}
+.bd-l3 .sp{flex:1}
 .bd-empty{margin:0;padding:8px 4px;color:var(--muted);font-size:var(--fs-s)}
 .bd-more{align-self:stretch}
 .bd-fold{flex:0 0 auto;max-width:288px}

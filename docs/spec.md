@@ -5672,7 +5672,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
   clause of its query, never a place: no panel line, list, or board is
   named for one. Its looks are drawn by one engine from the same rows:
-  List and Board, and a department's Lineup. Planning is the space's
+  List and Board, and a department's Lineup. A board's card is the row
+  folded to a column's width: its mark and key, its title and its line,
+  then its properties with the faces last. Planning is the space's
   Orchestrate, one link below the list (VAN-3180). A list sorted by rank
   stands for Ranked. Picking several items for a bulk act works in every look.
   Views run across the top (Incoming, Moving, Next up, Mine,
