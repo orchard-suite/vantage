@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.23.0](https://github.com/orchard-suite/vantage/compare/v7.22.1...v7.23.0) (2026-12-17)
+
+### Features
+
+* **vantage:** one rule for what waits on a person ([b50d35c](https://github.com/orchard-suite/vantage/commit/b50d35c2061599ed70c912d593ef6547cc3ed14d))
+
 ## [7.22.1](https://github.com/orchard-suite/vantage/compare/v7.22.0...v7.22.1) (2026-12-17)
 
 ### Bug Fixes
