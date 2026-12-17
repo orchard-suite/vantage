@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { MoneyModel, Notice } from '../../../hub/src/web/money.ts';
+import type { MoneyHead, MoneyModel, Notice } from '../../../hub/src/web/money.ts';
 import type { Chart, Grid } from '../../../hub/src/web/money-days.ts';
 import { navigate } from '../lib/router.ts';
 import { MoneyLimits } from './money-limits.tsx';
@@ -26,7 +26,7 @@ function Warn({ w }: { readonly w: NonNullable<MoneyModel['warn']> }) {
   );
 }
 
-function Bad({ n }: { readonly n: Notice }) {
+export function Bad({ n }: { readonly n: Notice }) {
   return (
     <p className="mn-notice bad">
       <b>{n.bold}</b> {n.line}{' '}
@@ -120,28 +120,46 @@ function DayGrid({ g }: { readonly g: Grid }) {
   );
 }
 
+/** The room's header on either tab: its name, the tabs on the same line, the month, and the tab's CSV. */
+export function MoneyHeader({ m, tab }: { readonly m: MoneyHead; readonly tab: 'month' | 'jobs' }) {
+  const at = (t: 'month' | 'jobs', month: string): string => `/admin/money?${t === 'jobs' ? 'tab=jobs&' : ''}month=${month}`;
+  return (
+    <header className="mn-head">
+      <div className="mn-hl">
+        <h1>Money</h1>
+        <nav className="mn-tabs" aria-label="Money">
+          <a href={at('month', m.month)} aria-current={tab === 'month' ? 'page' : undefined}>
+            Month
+          </a>
+          <a href={at('jobs', m.month)} aria-current={tab === 'jobs' ? 'page' : undefined}>
+            Jobs
+          </a>
+        </nav>
+      </div>
+      <div className="mn-tools">
+        <span className="mn-pick">
+          <select aria-label="Month" value={m.month} onChange={(e) => navigate(at(tab, e.target.value))}>
+            {m.months.map((x) => (
+              <option key={x.key} value={x.key}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+          <span aria-hidden="true">&#9662;</span>
+        </span>
+        <a className="mn-btn" href={m.csv} download data-full>
+          CSV
+        </a>
+      </div>
+    </header>
+  );
+}
+
 export function AdminMoney({ view: v }: { readonly view: ViewOf<'admin-money'> }) {
   const m = v.money;
   return (
     <div className="adm mn">
-      <header className="mn-head">
-        <h1>Money</h1>
-        <div className="mn-tools">
-          <span className="mn-pick">
-            <select aria-label="Month" value={m.month} onChange={(e) => navigate(`/admin/money?month=${e.target.value}`)}>
-              {m.months.map((x) => (
-                <option key={x.key} value={x.key}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
-            <span aria-hidden="true">&#9662;</span>
-          </span>
-          <a className="mn-btn" href={m.csv} download data-full>
-            CSV
-          </a>
-        </div>
-      </header>
+      <MoneyHeader m={m} tab="month" />
       {m.warn ? <Warn w={m.warn} /> : null}
       <section className="mn-hero">
         <p className="mn-big">{m.hero.big}</p>

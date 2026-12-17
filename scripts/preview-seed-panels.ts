@@ -129,6 +129,7 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       if (p === '/v1/blueprints') return Response.json({ blueprints: [{ id: 'service', title: 'Service' }], counts: { service: SERVICES.length }, held: {}, layout: {}, adminOnly: [] });
       if (p === '/v1/blueprints/service') return Response.json({ id: 'service', title: 'Service', fields: FIELDS });
       if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }] });
+      if (p === '/v1/query' && init?.method === 'POST' && String(init.body ?? '').includes('"agent_run"')) return next(input, init);
       if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
       if (p === '/v1/entities' && url.searchParams.get('blueprint') === 'service') {
         const share = (field: 'team' | 'tier') => ({ buckets: Object.entries(SERVICES.reduce<Record<string, number>>((m, s) => ({ ...m, [s[field]]: (m[s[field]] ?? 0) + 1 }), {})).map(([value, count]) => ({ value, label: value, count })), other: 0 });

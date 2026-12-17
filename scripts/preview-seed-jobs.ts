@@ -13,6 +13,7 @@ import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../packages/hub/src/secrets.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
 import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
+import { RUN_INSTALLS, agentRunAnswer } from './preview-seed-job-runs.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 type Person = { readonly headers: Record<string, string>; readonly email: string; readonly id: string };
@@ -26,6 +27,8 @@ export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON
 const TEMPLATES = [
   { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' } },
   { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } },
+  { blueprint: 'agent_template', key: 'weekly-status', title: 'Weekly status', fields: { version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' } },
+  { blueprint: 'agent_template', key: 'nightly-review', title: 'Nightly review', fields: { version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' } },
   MAIL_TEMPLATE,
 ];
 
@@ -41,7 +44,10 @@ export function jobsEndpoint(next: typeof fetch): typeof fetch {
       const pass = /^https:\/\/runtime\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
       if (pass) return Response.json({ held: !UNGRANTED.has(decodeURIComponent(pass[1]!)) });
       if (url.startsWith(`${CATALOG.url}/v1/entities`)) return Response.json({ entities: TEMPLATES });
-      if (url.startsWith(`${CATALOG.url}/v1/query`)) return Response.json({ columns: [], rows: [] });
+      if (url.startsWith(`${CATALOG.url}/v1/query`)) {
+        const asked = JSON.parse(String(init?.body ?? '{}')) as { sources?: { blueprint?: string }[]; columns?: string[] };
+        return Response.json(asked.sources?.[0]?.blueprint === 'agent_run' ? agentRunAnswer(asked.columns ?? []) : { columns: [], rows: [] });
+      }
       if (url.startsWith(`${CATALOG.url}/v1/ingest/`)) return Response.json(url.endsWith('/runs') ? { id: 'run-ingested' } : {});
       return next(input, init);
     },
@@ -82,6 +88,18 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   const bobHome = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [bob.id]))[0]!.slug;
   const bobs = installs.find((i) => i.template === 'day-brief' && i.workspace === bobHome)!.id;
   await call(ada.headers, 'POST', `/installs/${bobs}/switch`, { on: true, person: bob.email });
+
+  // Two space jobs on a schedule in Platform; the catalog answers a month of runs for them and the personal jobs.
+  const platform = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where name = 'Platform'"))[0]!.slug;
+  const space = async (template: string, cron: string) => {
+    const id = String((await call(ada.headers, 'POST', '/installs', { workspace: platform, template, trigger: { on: 'schedule', cron } }))['id']);
+    await call(ada.headers, 'POST', `/installs/${id}/switch`, { on: true });
+    return id;
+  };
+  RUN_INSTALLS.status = await space('weekly-status', '0 7 * * 1-5');
+  RUN_INSTALLS.review = await space('nightly-review', '0 2 * * *');
+  RUN_INSTALLS.classifier = classifier;
+  RUN_INSTALLS.briefs = [{ install: mine('day-brief'), person: ada.email }, { install: bobs, person: bob.email }];
 
   // The classifier runs by hand, and its run moves the pay passage and two pages into the area.
   const run = String((await call(ada.headers, 'POST', `/installs/${classifier}/run`, {}))['run']);

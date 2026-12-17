@@ -36,7 +36,9 @@ import { lifecycleModel } from './lifecycle-room.ts';
 import { KEYS_TABS } from './keys-paths.ts';
 import { HUB } from './hub-routes.ts';
 import { moneyFacts } from './money-data.ts';
-import { moneyCsv, moneyModel } from './money.ts';
+import { moneyCsv, moneyHead, moneyModel } from './money.ts';
+import { moneyJobsCsv, moneyJobsFacts, moneyJobsModel } from './money-jobs.ts';
+import { jobPageModel } from './money-job.ts';
 import { adminJobsPage, jobsHref, JOBS_TABS } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
 import { adminLoadModel } from './admin-load.ts';
@@ -191,7 +193,25 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/money', async (c) => {
     const p = reads(c, 'money');
-    return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money', money: moneyModel(await moneyFacts(ctx, p, moneyMonth(c))) });
+    const month = moneyMonth(c);
+    if (c.req.query('tab') === 'jobs') {
+      const f = await moneyJobsFacts(ctx, p, month);
+      return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money-jobs', money: moneyHead(f.month, f.now, `/admin/money/jobs.csv?month=${f.month}`), jobs: moneyJobsModel(f) });
+    }
+    return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money', money: moneyModel(await moneyFacts(ctx, p, month)) });
+  });
+
+  app.get('/money/jobs.csv', async (c) => {
+    const p = reads(c, 'money');
+    const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
+    return c.body(moneyJobsCsv(f), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-jobs-${f.month}.csv"` });
+  });
+
+  app.get('/money/jobs/:job', async (c) => {
+    const p = reads(c, 'money');
+    const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
+    const job = await jobPageModel(ctx, p, f, c.req.param('job'));
+    return sendAdmin(ctx, c, p, 'money', job.name, { kind: 'admin-money-job', job });
   });
 
   app.get('/money.csv', async (c) => {

@@ -51,10 +51,14 @@ export interface LimitsModel {
   readonly everyone: readonly { readonly id: string; readonly name: string }[];
 }
 
-export interface MoneyModel {
+/** The room's head: the month shown, the months to pick from, and its CSV. */
+export interface MoneyHead {
   readonly month: string;
   readonly months: readonly { readonly key: string; readonly label: string }[];
   readonly csv: string;
+}
+
+export interface MoneyModel extends MoneyHead {
   /** The gateway could not be read lately. */
   readonly warn?: Notice & { readonly why: string };
   readonly hero: { readonly big: string; readonly lede: string; readonly lede2: string };
@@ -154,6 +158,11 @@ function ownLine(day: number | null | undefined, month: number | null | undefine
   return `${say(day, 'day')}, ${say(month, 'month')}`;
 }
 
+/** The head of either tab: the month, the twelve months to pick from, and the tab's CSV. */
+export function moneyHead(month: string, now: Date, csv: string): MoneyHead {
+  return { month, months: Array.from({ length: 12 }, (_, i) => monthKey(addMonths(monthStart(now), -i))).map((key) => ({ key, label: fullMonth(key, true) })), csv };
+}
+
 export function moneyModel(f: MoneyFacts): MoneyModel {
   const name = fullMonth(f.month);
   const { all, shown } = monthDays(f.month, f.today);
@@ -161,8 +170,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
   const g = f.gateway;
   const keys = g.state === 'read' ? g.keys : [];
   const lines = linesOf(f, keys);
-  const months = Array.from({ length: 12 }, (_, i) => monthKey(addMonths(monthStart(f.now), -i))).map((key) => ({ key, label: fullMonth(key, true) }));
-  const head = { month: f.month, months, csv: `/admin/money.csv?month=${f.month}` };
+  const head = moneyHead(f.month, f.now, `/admin/money.csv?month=${f.month}`);
   const limits = limitsOf(f);
   const age = g.state === 'read' ? f.now.getTime() - g.read.getTime() : 0;
   const warn: MoneyModel['warn'] =
@@ -212,7 +220,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
 }
 
 /** A cell as CSV: quoted when it must be, and never read as a formula. */
-const cell = (s: string): string => {
+export const cell = (s: string): string => {
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
