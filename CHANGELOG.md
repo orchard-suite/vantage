@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.67.0](https://github.com/orchard-suite/vantage/compare/v7.66.1...v7.67.0) (2026-12-17)
+
+### Features
+
+* **vantage:** open a run beside builders ([300d055](https://github.com/orchard-suite/vantage/commit/300d055a5ba4b544e0cf5dd1e69dc50c320f340e))
+
 ## [7.66.1](https://github.com/orchard-suite/vantage/compare/v7.66.0...v7.66.1) (2026-12-17)
 
 ### Bug Fixes
