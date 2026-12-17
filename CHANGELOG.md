@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.61.0](https://github.com/orchard-suite/vantage/compare/v7.60.1...v7.61.0) (2026-12-17)
+
+### Features
+
+* **vantage:** goals switch lists only cuts with goals ([5fc78b3](https://github.com/orchard-suite/vantage/commit/5fc78b303be68a5ca2df4494f7e31f43739c5638))
+
 ## [7.60.1](https://github.com/orchard-suite/vantage/compare/v7.60.0...v7.60.1) (2026-12-17)
 
 ### Bug Fixes
