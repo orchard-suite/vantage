@@ -6,6 +6,9 @@
  * questions fold onto the item, and the Desk, the queue, the turn, and
  * the waiting fact read them there.
  */
+import { requireWholeGround } from './ruling-ground.ts';
+import type { GrantAct, StepNeeds } from '@vantage/mcp';
+import { GRANT_WORDS } from '../grants/acts.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -100,6 +103,8 @@ export interface QuestionCard {
   readonly multi: boolean;
   /** A step the person does: its one choice says they did it (VAN-3188). */
   readonly step?: true | undefined;
+  /** On a step: every open step on the item that asks the reader, oldest first, each with its own button; the card is one for all of them. */
+  readonly steps?: readonly StepCard[] | undefined;
   /** What happened on the item that led here, in the hub's words (VAN-0014 point 2). */
   readonly before?: string | undefined;
   /** What an answer in the reader's own words starts. */
@@ -110,6 +115,22 @@ export interface QuestionCard {
   readonly explained?: Explained | undefined;
   /** The card's other two ways out beside an answer: where Explain is pressed, where leaving for a conversation is counted, and the item Something else takes there. */
   readonly ways?: { readonly explain: string; readonly back: string; readonly item: string } | undefined;
+}
+
+/** One step on a step card: its question, its words, why only the person can do it, and the act a grant would hand their agents. */
+export interface StepCard {
+  readonly id: string;
+  readonly text: string;
+  readonly needs?: StepNeeds | undefined;
+  /** The act, with its words, when a person may grant it to their agents. */
+  readonly act?: { readonly act: GrantAct; readonly words: string } | undefined;
+  /** Why it came after the person did this run's earlier steps. */
+  readonly late?: string | undefined;
+}
+
+/** The open steps on an item that ask this person, oldest first, as a step card lists them. */
+export function stepsFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): StepCard[] {
+  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}) }));
 }
 
 /** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
@@ -280,6 +301,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
     // A person asks what they like; an agent asks one of three things, and the shape it keeps says which.
     const shaped = shapeOf(q, shape);
     const asks = isAgent(p) ? onlyThree(q, shape) : undefined;
+    if (asks === 'ruling') await requireWholeGround(ctx, p, [q, shape?.why ?? '', ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])]);
     checked = await titled(ctx, p, q, { ...shaped, ...(asks ? { asks } : {}) });
   } catch (err) {
     // An ask the hub refuses as written is a miss against its writer (VAN-0014 point 9), and the refusal goes back as it was.

@@ -26,7 +26,8 @@
  * they want in their own words; the question stays open there too.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AskCard, Explained } from '../../../hub/src/tracking/questions.ts';
+import type { AskCard, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
+import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { mentionSource } from '../chat/composer/menu-items.ts';
 import { dock as shared, type DockStore } from '../frame/dock-store.ts';
@@ -44,6 +45,76 @@ const LOOKS = 90;
 
 /** How the card marks the asker's pick, as the chat's asking tool does. */
 const PICK = ' (Recommended)';
+
+/** Why only the person can do a step, as its row says it. */
+const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-in': 'Needs your sign-in', act: 'The hub keeps this act for people', hands: 'Only your hands can do it' };
+
+/**
+ * Every step a job needs from its person, as one card (VAN-3188): a row
+ * for each, with its words, why only the person can do it, and its own
+ * buttons. I did it ends that step, with the box below as its note; I
+ * cannot sends the box as why. A step that is an act a person may grant
+ * their agents offers that too: the grant, and the step answered so its
+ * agent takes the act itself from then on.
+ */
+function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps: readonly StepCard[] }; readonly onDone?: ((said: string) => void) | undefined }) {
+  const w = useWrite();
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const [note, setNote] = useState('');
+  const words = note.trim();
+  const did = card.choices[0]?.label ?? 'I did it';
+  const open = card.steps.filter((s) => !gone.includes(s.id));
+  // A step that is not the last goes from the card; the last ends the card as any answer does.
+  const answer = (s: StepCard, body: Record<string, unknown>, said: string): Promise<boolean> => {
+    const last = open.every((x) => x.id === s.id);
+    const after = last ? (onDone ? () => onDone(`${said}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined) : () => {
+      setNote('');
+      setGone((g) => [...g, s.id]);
+    };
+    return w.run('POST', card.api, { question: s.id, ...body }, after);
+  };
+  const grant = async (s: StepCard): Promise<void> => {
+    if (!s.act) return;
+    const words = s.act.words;
+    if (await w.run('POST', '/api/v1/grants', { act: s.act.act }, () => undefined)) await answer(s, { text: `I granted my agents this act once: ${words}. Take it yourself now, and from now on.` }, 'Granted to your agents.');
+  };
+  return (
+    <div className="iq-steps">
+      <ol className="iq-list">
+        {open.map((s) => (
+          <li key={s.id} className="iq-step">
+            <ChatMarkdown text={s.text} lineBreaks />
+            {s.needs || s.late ? (
+              <p className="iq-need">
+                {s.needs ? NEEDS[s.needs] : null}
+                {s.late ? `${s.needs ? '. ' : ''}New since your last steps: ${s.late}` : null}
+              </p>
+            ) : null}
+            <span className="iq-acts">
+              {s.act ? (
+                <button type="button" className="btn sm" disabled={w.busy} title={`Your agents may ${s.act.words} from now on, and each time is written down. Revoke it in Settings.`} onClick={() => void grant(s)}>
+                  Let my agents do this
+                </button>
+              ) : null}
+              <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
+                I cannot
+              </button>
+              <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
+                {did}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="iq-box">
+        <textarea className="field" rows={1} maxLength={4000} aria-label={cardBox(card)} placeholder={cardBox(card)} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+        <span className="iq-said">This box is a note that goes with the next step you press. If you cannot do one, say why here and press I cannot.</span>
+        {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
+        <WriteError text={w.error} />
+      </div>
+    </div>
+  );
+}
 
 export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore }) {
   const w = useWrite();
@@ -130,60 +201,65 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
           ) : null}
         </div>
       ) : null}
-      <QuestionPanel
-        questions={[question]}
-        answers={draft ? { [question.id]: draft } : {}}
-        questionIndex={0}
-        responding={w.busy}
-        onToggleOption={(_, value) => {
-          setDraft((d) => togglePendingUserInputOptionSelection(question, d, value));
-          return true;
-        }}
-        onAdvance={() => send(picks, words)}
-      />
-      {pick ? (
-        <p className="iq-because">
-          <b>Why {pick.label}:</b> {pick.because}
-        </p>
-      ) : null}
-      <form className="iq-box" onSubmit={submit}>
-        <textarea
-          className="field"
-          rows={1}
-          maxLength={4000}
-          aria-label={box}
-          placeholder={box}
-          value={approval ? note : (draft?.customAnswer ?? '')}
-          onChange={(e) => {
-            // The updater may run after the event, when React has cleared currentTarget.
-            const value = e.currentTarget.value;
-            if (approval) return setNote(value);
-            setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
-          }}
-        />
-        <div className="iq-foot">
-          <span className="iq-said">
-            {approval ? 'This box is a note that goes with your choice.' : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
-            {goes ? ` ${goes}` : ''}
-          </span>
-          {step ? (
-            <span className="iq-acts">
-              <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
-                I cannot
-              </button>
-              <button className="btn primary sm" disabled={w.busy}>
-                {did}
-              </button>
-            </span>
-          ) : (
-            <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
-              Send
-            </button>
-          )}
-        </div>
-        {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
-        <WriteError text={w.error} />
-      </form>
+      {card.steps?.length ? <StepList card={{ ...card, steps: card.steps }} onDone={onDone} /> : null}
+      {card.steps?.length ? null : (
+        <>
+          <QuestionPanel
+            questions={[question]}
+            answers={draft ? { [question.id]: draft } : {}}
+            questionIndex={0}
+            responding={w.busy}
+            onToggleOption={(_, value) => {
+              setDraft((d) => togglePendingUserInputOptionSelection(question, d, value));
+              return true;
+            }}
+            onAdvance={() => send(picks, words)}
+          />
+          {pick ? (
+            <p className="iq-because">
+              <b>Why {pick.label}:</b> {pick.because}
+            </p>
+          ) : null}
+          <form className="iq-box" onSubmit={submit}>
+            <textarea
+              className="field"
+              rows={1}
+              maxLength={4000}
+              aria-label={box}
+              placeholder={box}
+              value={approval ? note : (draft?.customAnswer ?? '')}
+              onChange={(e) => {
+                // The updater may run after the event, when React has cleared currentTarget.
+                const value = e.currentTarget.value;
+                if (approval) return setNote(value);
+                setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
+              }}
+            />
+            <div className="iq-foot">
+              <span className="iq-said">
+                {approval ? 'This box is a note that goes with your choice.' : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
+                {goes ? ` ${goes}` : ''}
+              </span>
+              {step ? (
+                <span className="iq-acts">
+                  <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
+                    I cannot
+                  </button>
+                  <button className="btn primary sm" disabled={w.busy}>
+                    {did}
+                  </button>
+                </span>
+              ) : (
+                <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
+                  Send
+                </button>
+              )}
+            </div>
+            {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
+            <WriteError text={w.error} />
+          </form>
+        </>
+      )}
       {ways ? (
         <div className="iq-ways">
           {explained?.text ? (

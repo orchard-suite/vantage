@@ -21,3 +21,4 @@ export { WORKSPACE_ICONS, iconFormatOf, type IconFormat } from './icon-tool.ts';
 export * from './import-answer.ts';
 export { leftReason, type LeftAnswer } from './left.ts';
 export { APPS, machineName, seatOf, type App, type Seat } from './seat.ts';
+export { GRANT_ACTS, STEP_NEEDS, STEPS_MAX, type GrantAct, type StepNeeds } from './steps.ts';

@@ -95,6 +95,15 @@ take the answer there. Work you took from the queue: nobody is waiting on
 your reply, so ask on the item (`guide#agents-on-items` has the call),
 and then stop.
 
+Steps come all at once. Before you build, list every act only your
+person can do for this job (a sign-in, an act in the world, an act the
+hub keeps from agents) and send them in one `vantage_item` `task` call:
+one card, a button for each. An act the hub refuses you names itself; its
+row lets your person grant it once, and from then you take it. Never end
+a reply with "Keep this conversation open": the hub sends it back while
+an ask has no card. A ruling names every accepted record on its ground,
+or the hub refuses it.
+
 ## Read each record for what its person wanted
 
 A record the item follows is what its person decided on the day they

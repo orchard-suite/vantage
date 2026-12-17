@@ -60,7 +60,7 @@ describe('a step a person must do', () => {
     const count = async () => Number((await t.ctx.db.query<{ n: string }>('select count(*) as n from item_rows'))[0]!.n);
     const before = await count();
     const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.' }, 's1');
-    expect(filed.line).toContain('it is a card on ADA-1, with no item of its own');
+    expect(filed.line).toContain('they are one card on ADA-1, a button for each, with no item of their own');
     expect(await count()).toBe(before);
     const work = await item('ADA-1');
     expect(work.questions.map((q) => [q.step, q.asks, q.to, q.choices?.map((c) => c.label)])).toEqual([[true, 'yours', [{ kind: 'user', id: ada.principal.userId }], ['I did it']]]);
@@ -89,6 +89,29 @@ describe('a step a person must do', () => {
     expect(said.status).toBe(200);
     expect((await item('ADA-1')).questions).toEqual([]);
     expect((await desk('/inbox?tab=do')).desk.counts.do).toBe(0);
+  });
+
+  test('a job hands every step at once as one card, a button for each; a step after its person did the first ones says why it is late', async () => {
+    const { t, ada, session, runHeaders, item, stage } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry' }] }, 's0'))).message).toContain('says why only the person can do it');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry', needs: 'sign-in' }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] }, 's1');
+    await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
+    const s = (await stage('item:ADA-1'))!;
+    if (s.form !== 'question') throw new Error(`the steps drew as ${s.form}`);
+    expect(s.card.steps?.map((x) => [x.text, x.needs, x.act?.act])).toEqual([
+      ['**Sign in to the registry**', 'sign-in', undefined],
+      ['**Publish the status edition**', 'act', 'status'],
+    ]);
+    // Each step ends by its own button; the card stays for the rest.
+    const first = s.card.steps![0]!;
+    expect((await t.json(s.card.api, { method: 'POST', headers: { ...t.made.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: first.id, option: 'I did it' }) })).status).toBe(200);
+    expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Publish the status edition**']);
+    // The same run comes back for one more: it says why it could not be known at the start, and the card shows it.
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }] }, 's2'))).message).toContain('say why this one could not be known then');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }], late: 'The registry asked for it after the sign-in.' }, 's3');
+    expect((await item('ADA-1')).questions.find((q) => q.text.includes('firewall'))?.late).toBe('The registry asked for it after the sign-in.');
   });
 
   test('a Done when line for a person is refused, and the refusal names the step beside the question, the run wait, and the check level', async () => {

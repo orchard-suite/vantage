@@ -11,6 +11,7 @@
  * them reads it, is told of it, and may undo it. A run that made nothing
  * delivers nothing.
  */
+import { agentAct, usedGrant } from '../grants/write.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -187,12 +188,13 @@ export async function undoPreview(ctx: AppContext, p: Principal, run: string): P
  * undo is in their name.
  */
 export async function undoDelivery(ctx: AppContext, p: Principal, run: string, who: string, key: string | undefined): Promise<string[]> {
-  if (p.module || p.agent) throw forbidden("undoing a run is a person's act; an agent or an app never makes it");
+  const grant = await agentAct(ctx, p, 'undo-run', "undoing a run is a person's act; an agent or an app never makes it");
   const r = await deskRun(ctx, p, run);
   const lines = r.open ? [(await undoRun(ctx, p, run, { vouched: true }, key)).line] : [];
   for (const a of r.moves.filter((x) => x.open)) {
     if (a.kind === 'ticked') await ctx.db.query('update job_acts set undone_at = now() where id = $1 and undone_at is null', [a.id]);
     else if (a.undo) lines.push(`put back: ${(await undoAct(ctx, p, a.id, who)).href}`);
   }
+  await usedGrant(ctx, p, grant, `undid run ${run}`);
   return lines;
 }

@@ -92,6 +92,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   ruling_policies: part('registry'),
   deputies: part('registry'),
   standing_delegation_events: part('delegation'),
+  act_grants: none('setting'),
+  act_grant_events: none('setting'),
   routine_cursors: part('routine'),
   routine_events: part('routine'),
   routine_fires: part('routine'),

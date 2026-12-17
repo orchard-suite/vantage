@@ -5,6 +5,7 @@ import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
+import { fileStep } from '../tracking/step-ask.ts';
 import type { Principal } from '../auth/principal.ts';
 
 const WORK = `title: Shop work
@@ -84,6 +85,19 @@ describe('a session reports its own run', () => {
     // Once it acts on a piece, the pieces stand somewhere new, and a stop sends it back again.
     await note(t.ctx, run('session-1'), 'ADA-1', 'Started on the shelves.', 'n1');
     expect((await hook('stop', 'session-1', KEY)).body['decision']).toBe('block');
+  });
+
+  test('a finish that keeps the conversation open with no card for its ask is sent back once, and passes once a step has its card', async () => {
+    const { t, run, connect, hook } = await seeded();
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    const stop = await hook('stop', 'session-1', KEY, { keepOpen: true });
+    expect(stop.body['decision']).toBe('block');
+    expect(String(stop.body['reason'])).toContain('task and steps');
+    // Sent back once: the turn a hook already sent back ends.
+    expect((await hook('stop', 'session-1', KEY, { keepOpen: true, again: true })).body).toEqual({});
+    await fileStep(t.ctx, run('session-1'), 'ADA-1', { steps: [{ title: 'Sign in to the payment sandbox', needs: 'sign-in' }] }, 's1');
+    expect((await hook('stop', 'session-1', KEY, { keepOpen: true })).body).toEqual({});
   });
 
   test('a wrong key, a key for another run, and no key are refused, and a key opens no other route', async () => {

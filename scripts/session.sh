@@ -19,7 +19,9 @@
 #           the commits git printed for a shell call, which the hub
 #           claims items for (VANW-1426).
 #   stop    Stop: while a piece of its hand-out is the run's own, the turn
-#           goes on (VAN-3131); otherwise the turn is its person's.
+#           goes on (VAN-3131); a finish that keeps the conversation open
+#           while no card holds its person's step goes back once to give
+#           the step a card; otherwise the turn is its person's.
 #   spend   Stop: what the session spent so far, totals only (VAN-3065).
 #   meter   PreToolUse on the item call: where no bridge runs, a finish
 #           that names no cost or seconds carries what the estate's meter
@@ -291,7 +293,12 @@ case "$cmd" in
     # A session paused on its own background work or wake-up is not ending.
     printf '%s' "$input" | sh "$here/paused.sh" && exit 0
     [ -s "$dir/run" ] || exit 0
-    out="$(post stop '{}' 10)" || exit 0
+    # A finish that keeps the conversation open says so, and whether a hook sent this turn back already.
+    keep=false
+    again=false
+    printf '%s' "$input" | grep -qi 'keep this conversation open' && keep=true
+    printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true' && again=true
+    out="$(post stop "{\"keepOpen\":$keep,\"again\":$again}" 10)" || exit 0
     case "$out" in
       *'"decision"'*) printf '%s\n' "$out" ;;
       *) printf person > "$dir/turn" && printf person > "$dir/sent-turn" ;;

@@ -1,6 +1,7 @@
 /**
  * Tokens and connections: what may act as the reader on this hub. Their
- * agents (disconnect one), the standing delegations they granted or their
+ * agents (disconnect one), the acts they take for the reader under a
+ * grant (grant or revoke one), the standing delegations they granted or their
  * agents hold (VAN-2010), their tokens (make one and see it once, revoke
  * one), the apps they let in, their machines (name one as a host of their
  * conversations, ORC-0077, with no command to run), how to connect an
@@ -63,6 +64,38 @@ function Agents({ m }: { readonly m: Tokens }) {
         <Note>No agent acts for you yet. Connect one below.</Note>
       )}
     </section>
+  );
+}
+
+/** Grants the reader's agents one act, from a button. */
+function Grant({ act }: { readonly act: string }) {
+  const w = useWrite();
+  return (
+    <button type="button" className="btn sm" disabled={w.busy} title={w.error ?? undefined} onClick={() => void w.run('POST', '/api/v1/grants', { act })}>
+      Let them
+    </button>
+  );
+}
+
+function Grants({ m }: { readonly m: Tokens }) {
+  return (
+    <Sec id="grants" title="Acts your agents take for you" lead="Some acts need only your hands, and the hub keeps them for people. Grant one once, and your agents take it from then on. Each time one does, it is written down here. Revoke it to end it.">
+      <div className="st-pad">
+        <ul className="tk-list">
+          {m.grants.acts.map((g) => (
+            <li key={g.act}>
+              <span className="tk-name">
+                <Icon name={g.grant ? 'check' : 'link'} size={15} />
+                <b>{g.words[0]!.toUpperCase() + g.words.slice(1)}</b>
+              </span>
+              <span className="tk-when">{g.grant ? g.grant.line : 'Your agents ask you for this.'}</span>
+              <span className="dg-row-acts">{g.grant ? <Revoke label="Revoke" url={`/api/v1/grants/${g.grant.number}`} /> : <Grant act={g.act} />}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="f-hint">No grant reaches these. {m.grants.kept.join(' ')}</p>
+      </div>
+    </Sec>
   );
 }
 
@@ -249,6 +282,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
     <>
       <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" sub={['What can act as you in Vantage, and the apps you let in.']} />
       <Agents m={m} />
+      <Grants m={m} />
       <Delegations m={m} />
       <TokenList m={m} />
       {m.machines ? <Machines machines={m.machines} /> : null}

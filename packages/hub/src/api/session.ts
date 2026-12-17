@@ -19,6 +19,7 @@ import type { Principal } from '../auth/principal.ts';
 import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
 import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack, setTurn } from '../tracking/liveness.ts';
 import { leftOf } from '../tracking/left.ts';
+import { askOnlyHere } from '../tracking/ask-home.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { BeatBody } from './runs.ts';
 
@@ -26,6 +27,8 @@ const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
 const CommitsBody = z.object({ shas: z.array(z.string().regex(/^[0-9a-fA-F]{7,40}$/)).min(1).max(COMMITS_MAX) }).strict();
 const OpenedBody = z.object({ at: z.string().datetime() }).strict();
+/** What the stop hook read in the reply the turn ends on: that it keeps the conversation open, and whether a hook sent this turn back already. */
+const StopBody = z.object({ keepOpen: z.boolean().optional(), again: z.boolean().optional() }).strict();
 
 type Session = Principal & { readonly run: string };
 
@@ -78,12 +81,16 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));
   });
-  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {
     const p = await session(c);
+    const b = await body(c, StopBody);
     const left = await leftOf(ctx, p, p.run);
     const reason = leftReason(left);
     if (reason && (await sendsBack(ctx, p, p.run, left.mark))) return c.json({ decision: 'block', reason });
+    // No ask lives only in a conversation: a finish that keeps it open while no card holds a step goes back once.
+    const homeless = b.keepOpen && !b.again ? await askOnlyHere(ctx, p, p.run) : undefined;
+    if (homeless) return c.json({ decision: 'block', reason: homeless });
     await setTurn(ctx, p, p.run, 'person');
     return c.json({});
   });
