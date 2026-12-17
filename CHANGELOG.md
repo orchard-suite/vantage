@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.20.0](https://github.com/orchard-suite/vantage/compare/v7.19.2...v7.20.0) (2026-12-17)
+
+### Features
+
+* **vantage:** records wait on their decider, batches ([1c93589](https://github.com/orchard-suite/vantage/commit/1c93589f12608ee24067fd110dc6117af3ce2932))
+
 ## [7.19.2](https://github.com/orchard-suite/vantage/compare/v7.19.1...v7.19.2) (2026-12-17)
 
 ### Bug Fixes
