@@ -2573,7 +2573,9 @@ values make the series, `total` how values that share a stop add up
 number, `max` a gauge's most, and `rows` how many rows show or how many
 bars, slices, or series a chart keeps, and `names` the words a column
 reads by, its header, series, or caption, in place of its title
-(`names: { ai_cents: AI }`). With none named, a panel picks
+(`names: { ai_cents: AI }`), and `values` the words a value reads by,
+keyed by how it reads without them (`values: { Yes: Failed change,
+None: Unknown }`), in a slice, a series, or a cell. With none named, a panel picks
 from its columns. An `x` that is a date reads over the dashboard's range:
 a `list` asks Orrery only for the rows inside it, a chart along time
 draws only those, and a `stat` with a date `x` adds up only those, so

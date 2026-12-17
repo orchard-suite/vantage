@@ -177,9 +177,16 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
 /** How many rows a view shows of all its source keeps: a table, a list, or the grid shows its rows and needs no more; a number or a chart reads them all. */
 export const shownRows = (v: PanelView): number | undefined => (v.show === 'table' || v.show === 'list' || v.show === 'grid' ? (v.rows ?? TABLE_ROWS) : undefined);
 
+/** A value the view gives words reads by them wherever it shows, a slice, a series, or a cell; it is found as it would read (`Yes`, `None`). Numbers keep their own. */
+function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
+  const word = (x: unknown, c: FrameColumn | undefined): unknown => (numeric(c) ? x : (words[cellText(x, c?.money) || 'None'] ?? x));
+  return { ...f, rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })) };
+}
+
 export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
-  const f = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
+  const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
+  const f = v.values ? withWords(named, v.values) : named;
   if (v.show === 'stat' || v.show === 'gauge') return { stat: statOf(f, v, o) };
   if (isChartKind(v.show)) {
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
