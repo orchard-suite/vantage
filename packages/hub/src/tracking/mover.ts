@@ -84,8 +84,9 @@ export function workerOf(item: Pick<ItemState, 'claim' | 'live'>, claimedAt: str
 export function moverOf(m: MoverInput): Mover {
   const { item, turn } = m;
   const since = turn.person?.as === 'answerer' ? (item.questions[0]?.at ?? item.stateSince) : item.stateSince;
-  // An order's move is kept by the check that carries it; a question on it is still its person's first.
-  if (m.order && turn.person?.as !== 'answerer') {
+  // An order's move is kept by the check that carries it; a question on it is still its person's first,
+  // and a person's move a standing rule refused waits as the rule says (ask-rules.ts).
+  if (m.order && turn.person?.as !== 'answerer' && !(m.order.move === 'person' && turn.ruled)) {
     const at = m.order.at;
     if (m.order.move === 'person') return ownerMover(item.owner, at);
     if (m.order.move === 'proof') return { kind: 'queue', who: HUB_QUEUE, since: at };

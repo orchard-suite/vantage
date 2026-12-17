@@ -12,6 +12,8 @@ import { answerQuestion, ask } from './questions.ts';
 import { claim } from './work.ts';
 import { link, move, put } from './write.ts';
 import { faultsBySpace, moversOf } from './movers.ts';
+import { HUB_QUEUE, moverOf } from './mover.ts';
+import type { ItemState } from './state.ts';
 import { mendMovers, retireOwnerQuestions } from './mover-mend.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -170,5 +172,13 @@ describe('who moves next', () => {
     expect(after.questions).toHaveLength(0);
     expect(after.owner).toEqual({ kind: 'user', id: p.userId });
     expect(await retireOwnerQuestions(t.ctx.db)).toBe(0);
+  });
+
+  test("an order whose check names its person waits on its steps once the rule that an order asks nothing refuses its card, and stays theirs when no rule does", () => {
+    const item = { owner: { kind: 'user', id: 'u1' }, stateSince: '2026-12-01T00:00:00.000Z', questions: [], labels: {}, holders: [] } as unknown as ItemState;
+    const order = { move: 'person' as const, at: '2026-12-02T00:00:00.000Z' };
+    const asked = { whose: 'owner' as const, text: 'its owner, to hold or stop it', person: { as: 'owner' as const, who: item.owner } };
+    expect(moverOf({ item, order, turn: { whose: 'waits', text: 'the steps its goals wait on', ruled: 'order-asks-nothing' } })).toMatchObject({ kind: 'queue', who: HUB_QUEUE });
+    expect(moverOf({ item, order, turn: asked })).toMatchObject({ kind: 'person', who: 'u1' });
   });
 });
