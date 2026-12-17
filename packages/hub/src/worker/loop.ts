@@ -44,6 +44,7 @@ import { endException } from '../standards/exception-write.ts';
 import { duePass, lastDuePass } from '../tracking/notify-items.ts';
 import { fileAsks } from '../tracking/checkpoint-ask.ts';
 import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
+import { settleAsks, settledText } from '../tracking/ask-settle.ts';
 import { wakePass } from '../tracking/wake.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
@@ -64,6 +65,8 @@ import { makeMonths } from '../tracking/store.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
+/** How often a worker brings every Inbox in line with what may wait on a person (ask-settle.ts). */
+const ASKS_EVERY_MS = 600_000;
 const MONTHS_AHEAD_DAYS = 62;
 
 export interface Worker {
@@ -135,12 +138,19 @@ export function createWorker(ctx: AppContext): Worker {
   // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
   let lastPass = 0;
   let lastMonths = 0;
+  let lastAsks = 0;
   const passRuns = async (): Promise<void> => {
     if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
     lastPass = Date.now();
     await runsPass(ctx);
     // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
     await wakePass(ctx);
+    // Work an agent let go and a proposal it filed settle by the rules of what may wait on a person, within minutes.
+    if (Date.now() - lastAsks >= ASKS_EVERY_MS) {
+      lastAsks = Date.now();
+      const asks = await settleAsks(ctx);
+      if (Object.values(asks).some((v) => v.acted || v.told)) log.info('asks.settled', { asks: settledText(asks) });
+    }
     // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
     if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;
     lastMonths = Date.now();

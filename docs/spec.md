@@ -4794,7 +4794,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the best, or a step only the person can do, or a fact only they hold.
   Any other is refused with what to do in its place: leave to go on is
   never asked, and where an item is filed is the agent's pick, noted on
-  the item. A woken conversation tells its person what shipped and what
+  the item. What may wait on a person is one table of standing rules
+  (`tracking/ask-rules.ts`), read by every item's turn, so a card a rule
+  refuses is on no Inbox from the release that carries the rule: an
+  order never asks its person to hold or stop it; started work nobody
+  holds goes to its owner's agents, and a goal goes on by the work toward
+  it (VAN-3188); a plan whose space names no person to approve it is the
+  agent's that starts the work (VAN-3186); a follow-up someone else owes
+  waits on them until its due date; and a proposal an agent files only to
+  set labels, horizons, order, or links, and moves nothing into `now`, is
+  applied by the hub, keeping a label set since. One pass, run at
+  every start of the hub and by the worker every ten minutes, makes what
+  a refusal needs written and tells each person once, as a `unasked`
+  event that shows under Updates on their Inbox and on the item's page,
+  with what the hub did, why, and the way back. A change to what may wait
+  on a person is a change to that table, with a new `since`, and nothing
+  else: the next start clears its pile on every hub. A woken conversation tells its person what shipped and what
   waits on them, never what runs next. The side that asked rewords an open question
   in place, and it keeps whom it asks, who asked, and the run that waits
   on it. A question still open when its item closes closes with it. The

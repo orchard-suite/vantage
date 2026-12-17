@@ -47,7 +47,7 @@ async function membersByKind(db: Db, orgId: string, defs: readonly KindDef[]): P
 }
 
 /** The events one accepted change makes, from the item as it stands in the transaction. */
-async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string, LabelValue>, members: Members, proposal: string): Promise<Pending[]> {
+export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string, LabelValue>, members: Members, proposal: string): Promise<Pending[]> {
   const c = r.change;
   const f = r.target!;
   const def = f.kind.definition;

@@ -62,6 +62,8 @@ function runFields(d: EventData): Record<string, unknown> {
     case 'explain-asked':
     case 'explained':
       return { question: d.asked };
+    case 'unasked':
+      return { rule: d.rule, ask: d.ask };
     case 'told':
       return { news: d.news, ...(d.quiet ? { quiet: true } : {}) };
     case 'woke':

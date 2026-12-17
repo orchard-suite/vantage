@@ -125,6 +125,8 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
       return { glyph: 'noticed', tone: 'slate', word: 'Noticed' };
     case 'stale':
       return { glyph: 'noticed', tone: 'slate', word: r.what === 'old link' ? 'Old link' : r.what };
+    case 'unasked':
+      return { glyph: 'review', tone: 'green', word: 'Off your Inbox' };
   }
 }
 

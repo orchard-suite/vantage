@@ -270,6 +270,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'run-stepped':
         break;
+      case 'unasked':
+        push(`took it off its person's Inbox: ${d.ask}`, [], { text: d.note });
+        break;
       case 'told':
         push(d.quiet ? 'carried the order' : 'told the conversation that wrote it what moved', [], { text: d.news });
         break;

@@ -479,6 +479,11 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
       return { form: 'check', row, item: await x.facts(f, row.href), run: null, proof: [], ...(await x.ends(f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true, result: 'points at the new one' }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep', result: 'stops asking' }] };
     }
+    case 'unasked': {
+      // News, never an ask: the item as it stands, and its page is the way back (ask-rules.ts).
+      const f = await findItem(ctx, p, row.key);
+      return { form: 'check', row, item: await x.facts(f, row.href), run: null, proof: [], ...(await x.ends(f, row.who)), acts: [] };
+    }
     case 'insight':
       return insightStage(ctx, p, row, x);
     default:
@@ -494,6 +499,7 @@ const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
   stopped: 'The agent stopped before it finished.',
   due: 'This is due soon.',
   stale: 'A record points at something that changed.',
+  unasked: 'The hub took this off your Inbox.',
 };
 
 /** A card's headline: the question it asks, where someone asked one or the kind names a move that waits on the reader; else what the card is. The hub makes up no question (VAN-3188). */
