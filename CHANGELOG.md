@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.32.0](https://github.com/orchard-suite/vantage/compare/v7.31.6...v7.32.0) (2026-12-17)
+
+### Features
+
+* **vantage:** only a person's word files work ([1141159](https://github.com/orchard-suite/vantage/commit/1141159fae172f08133be7c7f27f1f7d1b8e116e))
+
 ## [7.31.6](https://github.com/orchard-suite/vantage/compare/v7.31.5...v7.31.6) (2026-12-17)
 
 ### Bug Fixes
