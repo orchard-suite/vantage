@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.82.1](https://github.com/orchard-suite/vantage/compare/v7.82.0...v7.82.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** carry priority past a stale ~ ([7c7b900](https://github.com/orchard-suite/vantage/commit/7c7b900e0cdd547acce4fe7cb8bf4d83aa3ddc59))
+
 ## [7.82.0](https://github.com/orchard-suite/vantage/compare/v7.81.1...v7.82.0) (2026-12-18)
 
 ### Features
