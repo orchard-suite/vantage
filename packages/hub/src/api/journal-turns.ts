@@ -12,7 +12,7 @@ import { body, principal } from './common.ts';
 import { journalWorkspace } from '../journal/text.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { protects, requireWorkspace, requireWorkspaceById } from '../authz.ts';
-import { marked } from '../areas/mark.ts';
+import { marked, markedRun, marks } from '../areas/mark.ts';
 import { z } from 'zod';
 import { areaOf } from '../areas/area.ts';
 import { receiveTurn, settleTurns, SettleSchema, turnCounts, TurnInSchema, waitingTurns } from '../journal/turns.ts';
@@ -80,8 +80,11 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     await journalWorkspace(ctx, p, '~', 'viewer');
     const { run } = await body(c, CarrySchema);
     const areas: string[] = [];
+    const held = await marked(ctx.db, p.orgId, run);
+    // The mark is taken on by the caller's own conversation; one that names none could hold no mark, so it never reads the words as open (VAN-2042).
+    if (held.length && marks(p) && !markedRun(p)) throw forbidden(`the run ${run} read or wrote a restricted area, and its mark goes onto the conversation that reads its words, so a call must name its conversation: send its session id as the run (the x-vantage-run header) and call again`);
     // Each area is read through the one check, which marks the caller's run; one the caller may not open is passed over, and never named.
-    for (const a of await marked(ctx.db, p.orgId, run)) {
+    for (const a of held) {
       const ws = await requireWorkspaceById(ctx.db, p, a.id, 'viewer').catch(() => undefined);
       if (ws) areas.push(ws.slug);
     }
