@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.83.0](https://github.com/orchard-suite/vantage/compare/v7.82.3...v7.83.0) (2026-12-18)
+
+### Features
+
+* **vantage:** date mirrored items by tracker time ([59fea89](https://github.com/orchard-suite/vantage/commit/59fea893cff3e1549f49fceecb7b60ace233bcef))
+* **vantage:** read items and reports in panels ([5369dc8](https://github.com/orchard-suite/vantage/commit/5369dc883e372c58c938177f063f280bc564606e))
+
 ## [7.82.3](https://github.com/orchard-suite/vantage/compare/v7.82.2...v7.82.3) (2026-12-18)
 
 ### Bug Fixes
