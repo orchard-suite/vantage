@@ -4853,9 +4853,12 @@ name; a patch changes it, and an empty query removes it. `queries` lists
 them, yours first. `vantage_read queries/<slug>` is its text and
 `vantage_outline queries/<slug>` its items. Anyone in the organization
 opens it, at `/queries/<slug>` or as `saved: <slug>`, and reads it as
-themselves; only its owner changes it. Its page shows the items as the
-timeline, the flow (`?look=flow`, where one that names `around:` opens),
-or a list (`?look=list`). A saved query is its owner's
+themselves; only its owner changes it. Its page is the Work list of its
+items: its text as the bar's chips, which its owner changes and saves,
+the facets, and the looks List, Board, Timeline, and Flow (`?view=flow`,
+where one that names `around:` opens). Each row names the work behind
+it, the pieces its proof names and the work that came from it, and the
+list groups by where that work stands. A saved query is its owner's
 own view, or shared in a space they write with `space: <slug>` in its
 header: that space's Work tab then lists it as a view for everyone who
 opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.

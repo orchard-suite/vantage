@@ -103,6 +103,8 @@ export const LIST_CSS = `
 .cell.ask{color:var(--accent-ink);font-weight:var(--w-medium)}
 .cell.bad.tag{background:var(--bad-bg);border-color:var(--bad-line)}
 .cell.warn.tag{background:var(--warn-bg);border-color:var(--warn-line)}
+.work-cell{min-width:0;max-width:320px;gap:6px}
+.work-cell .work-t{overflow:hidden;text-overflow:ellipsis}
 [data-drag]{cursor:grab}
 .dragging{opacity:.5}
 .drop-before{box-shadow:inset 0 2px 0 var(--accent)!important}

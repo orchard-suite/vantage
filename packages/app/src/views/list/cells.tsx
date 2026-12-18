@@ -74,6 +74,14 @@ export function CellView({ c }: { readonly c: Cell }) {
       return <KeyChip k={c.key} />;
     case 'progress':
       return <ProgressBar p={c.parts} label={c.label} pace={c.pace} past={c.past} />;
+    case 'work':
+      return (
+        <span className="cell work-cell" title={c.title}>
+          <Ring cls={c.cls} />
+          {c.key ? <KeyChip k={c.key} {...(c.href ? { href: c.href } : {})} /> : null}
+          <span className="work-t">{c.text}</span>
+        </span>
+      );
     case 'waits':
       return (
         <span className="cell bad tag">

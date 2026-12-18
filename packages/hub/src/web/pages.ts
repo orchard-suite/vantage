@@ -227,7 +227,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     // A space's plan is Orchestrate's, cut to the space (VAN-3180 point 1): an old link to a plan look in Work opens it there.
     if (PLAN_LOOK.has(c.req.query('view') ?? '') || PLAN_LOOK.has(c.req.query('look') ?? '')) return c.redirect(orchestrateOf(workspace).href);
-    const tab0 = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
+    const tab0 = await workTabModel(ctx, p, kinds, c.req.query(), { ws: workspace });
     // A request kind's owner sees which lines its declines quote (VAN-3149).
     const declines = tab0.current && isRequest(tab0.current.definition) && workspace.role === 'author' ? await declinesByLine(ctx.dbRead, [workspace.id], tab0.current.id) : [];
     const work = declines.length ? { ...tab0, declines } : tab0;

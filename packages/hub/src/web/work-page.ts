@@ -131,7 +131,7 @@ const CLASS_TEXT: Readonly<Record<ItemState['class'], string>> = { 'not-started'
 const CLASS_ORDER: readonly ItemState['class'][] = ['not-started', 'in-progress', 'done', 'parked'];
 
 /** The sentence a narrowed list opens with: how many match, then how many stand in each state, in the lifecycle's order. */
-function tallyOf(m: WorkTabModel): WorkTally | undefined {
+export function tallyOf(m: WorkTabModel): WorkTally | undefined {
   if (!m.tally) return undefined;
   const states = m.current?.definition.states;
   const parts = (states ? states.map((s) => ({ text: s.text.toLowerCase(), n: m.tally![s.id] ?? 0, cls: s.class })) : CLASS_ORDER.map((c) => ({ text: CLASS_TEXT[c], n: m.tally![c] ?? 0, cls: c }))).filter((x) => x.n);
@@ -141,7 +141,7 @@ function tallyOf(m: WorkTabModel): WorkTally | undefined {
 }
 
 /** The words a field reads as on its chip, and the value as a person reads it: a kind by its word, a person by their name. */
-function tokenWords(m: WorkTabModel, field: string | undefined, value: string): { label?: string; shown?: string } {
+export function tokenWords(m: WorkTabModel, field: string | undefined, value: string): { label?: string; shown?: string } {
   if (field === 'kind') {
     const k = m.kinds.find((x) => x.address === value) ?? m.current;
     return { label: 'Kind', ...(k ? { shown: kindWords(k.name, jobOf(k.definition)).many } : {}) };

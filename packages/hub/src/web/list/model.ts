@@ -43,6 +43,8 @@ export type Cell =
   | { readonly kind: 'key'; readonly key: string }
   /** What it waits on, flagged. */
   | { readonly kind: 'waits'; readonly keys: readonly string[] }
+  /** The work behind it (tracking/work-behind.ts): the ring of where that work stands, the piece it names first, and its state in words. */
+  | { readonly kind: 'work'; readonly cls: RowClass; readonly key?: string; readonly href?: string; readonly text: string; readonly title: string }
   /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` is its measure, when it has gone past its target: the share it reached, over 1, and in words. */
   | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past };
 

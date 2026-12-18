@@ -296,11 +296,18 @@ describe('queries on the pages', () => {
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web', space: 'author' }) });
     expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => [q.text, q.shared])).toEqual([['Web work', true]]);
     expect((await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web'], ['kind', 'author/shop-work']]);
-    const roadmap = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
-    expect([roadmap.look, roadmap.mount.query]).toEqual(['roadmap', { query: 'saved: web-work', title: 'Web work' }]);
-    const saved = (await pageModel(t, '/queries/web-work?look=list', me.headers, 'query')).view;
-    expect(saved.rows.map((r) => r.title)).toContain('Draw the basket');
-    expect(saved.rows.map((r) => r.title)).not.toContain('Price the basket');
-    expect(saved.board).toContain('tab=work&kind=shop-work');
+    // Its page is the Work list of what it holds: its text in the bar, as its reader may see it.
+    const saved = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
+    expect([saved.list?.display.view, saved.filter.query, saved.save]).toEqual(['list', 'kind: SW label: area=web', undefined]);
+    expect(saved.list?.source.rows.map((r) => r.title)).toContain('Draw the basket');
+    expect(saved.list?.source.rows.map((r) => r.title)).not.toContain('Price the basket');
+    expect(saved.board).toContain(encodeURIComponent('saved: web-work'));
+    // A link made before to its roadmap opens its timeline.
+    const roadmap = (await pageModel(t, '/queries/web-work?look=roadmap', me.headers, 'query')).view;
+    expect([roadmap.list?.display.view, roadmap.list?.source.mount?.timeline?.query]).toEqual(['timeline', { query: 'kind: SW label: area=web' }]);
+    // Its owner changes the bar and saves the change as the query.
+    const changed = (await pageModel(t, `/queries/web-work?query=${encodeURIComponent('kind: SW')}`, me.headers, 'query')).view;
+    expect(changed.list?.source.rows.map((r) => r.title)).toContain('Price the basket');
+    expect(changed.save).toEqual({ name: 'Web work', query: 'kind: SW', space: 'author' });
   });
 });

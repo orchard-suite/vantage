@@ -85,8 +85,8 @@ export function waitsOnPerson(def: KindDef, state: string): boolean {
 }
 
 export interface Proof {
-  /** Parts and items named as proof, with their state's class, since when, and for one that is done how sure it is (VAN-3079); a closed ticket is attested. */
-  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string; readonly grade?: Grade | null }[];
+  /** Parts and items named as proof, with their state's class, since when, and for one that is done how sure it is (VAN-3079); a closed ticket is attested, and a ticket keeps its tracker's status and link while it is read. */
+  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string; readonly grade?: Grade | null; readonly ticket?: { readonly status?: string; readonly url?: string } }[];
   /** Boxes named as proof: seen when a connector read their real thing, unread when nothing binds them to one. */
   readonly boxes: readonly { readonly target: string; readonly seen: boolean | 'unread'; readonly at: string | null }[];
   /** Commits that name the item in a Work trailer, oldest first. */
@@ -120,11 +120,11 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
     `select i.key, i.class, i.state_since, i.grade from items i where i.id in (select c.id from items c where c.parent_id = $1 and not ${stepPartSql('$1')} union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1 union select item_id from item_links where $3::boolean and rel = 'came-from' and target = $1) order by i.key`,
     [item.id, itemIds, request],
   );
-  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
+  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null; ticket?: { status?: string; url?: string } }[] = rows.map((r) => ({ key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, dropped when the tracker dropped it, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
-    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'dropped' ? 'parked' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? 'attested' : null });
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'dropped' ? 'parked' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? 'attested' : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
   }
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
   for (const l of named.filter((x) => x.target.includes('#'))) {
