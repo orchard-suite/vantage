@@ -90,6 +90,11 @@ function Fold({ lead, label, ct, on, children }: { readonly lead?: ReactNode; re
   );
 }
 
+/** A space's Journal line: it opens on today, and says so when today has a page. */
+function JournalLine({ href, on, today }: { readonly href: string; readonly on: boolean; readonly today: boolean }) {
+  return <Line lead={<Icon name="clock" size={14} />} label="Journal" href={href} on={on} ct={today ? 'today •' : undefined} {...(today ? { hint: "Today's page is written" } : {})} />;
+}
+
 /** The open space's lines. */
 function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: FrameWorkspace; readonly s: ShellSpace | undefined; readonly inner?: ReactNode }) {
   const base = `/w/${encodeURIComponent(w.slug)}`;
@@ -108,45 +113,43 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
   const parts: [string, string][] = [...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics'], ['showcases', 'Showcases']] as [string, string][]) : []), ['settings', 'Settings']];
   const partHref = (t: string): string => (t === 'runs' ? buildersHref(w.slug) : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : t === 'showcases' ? `/w/${encodeURIComponent(w.slug)}/showcases` : tab(t));
+  // A person's own space hides a registry that holds nothing yet, unless the page is on it.
+  const shownRegs = s?.personal ? regs.filter((r) => r.count > 0 || n === `records:${r.prefix}`) : regs;
+  const recordsLine =
+    shownRegs.length === 1 ? (
+      <Line lead={<Seal />} label="Records" hint={shownRegs[0]!.prefix} href={records(regs.length === 1 ? undefined : shownRegs[0]!.prefix)} on={n === 'records' || n === `records:${shownRegs[0]!.prefix}`} ct={shownRegs[0]!.count} />
+    ) : shownRegs.length > 1 ? (
+      <Line lead={<Seal />} label="Records" href={records()} on={n === 'records'}>
+        <div className="tree">
+          {shownRegs.map((r) => (
+            <Line key={r.prefix} label={r.name} hint={r.prefix} href={records(r.prefix)} on={n === `records:${r.prefix}`} ct={r.count} />
+          ))}
+        </div>
+      </Line>
+    ) : null;
+  const orchestrate = (
+    // Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133).
+    <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0) || undefined} />
+  );
+  const docs = <Line lead={<Icon name="book" size={14} />} label="Docs" href={`/library?space=${encodeURIComponent(w.slug)}`} on={n === 'docs'} ct={w.count || undefined} />;
   return (
     <div className="tree">
+      {/* The journal is the one line every person's space holds, so it leads (VAN-5080). */}
+      {s?.journal ? <JournalLine href={tab('journal')} on={n === 'part:journal'} today={s.today === true} /> : null}
       <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
       {kinds.length ? <Line lead={<Icon name="list" size={14} />} label="Work" href={tab('work')} on={n === 'work' || kinds.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : kinds.reduce((t, k) => t + k.count, 0) || undefined} /> : null}
-      {/* Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
-      <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0) || undefined} />
+      {s?.personal ? null : orchestrate}
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
       {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
-      {regs.length === 1 ? (
-        <Line
-          lead={<Seal />}
-          label="Records"
-          hint={regs[0]!.prefix}
-          href={records()}
-          on={n === 'records' || n === `records:${regs[0]!.prefix}`}
-          ct={regs[0]!.count}
-        />
-      ) : regs.length > 1 ? (
-        <Line lead={<Seal />} label="Records" href={records()} on={n === 'records'}>
-          <div className="tree">
-            {regs.map((r) => (
-              <Line
-                key={r.prefix}
-                label={r.name}
-                hint={r.prefix}
-                href={records(r.prefix)}
-                on={n === `records:${r.prefix}`}
-                ct={r.count}
-              />
-            ))}
-          </div>
-        </Line>
-      ) : null}
+      {/* A person's own space reads what they keep first: their docs, then their records, then the work in motion. */}
+      {s?.personal ? docs : null}
+      {recordsLine}
+      {s?.personal ? orchestrate : null}
       {s?.standard !== undefined ? <Line lead={<Icon name="standard" size={14} />} label="Standard" href={`${base}/standard`} on={n === 'standard'} ct={`ed. ${s.standard}`} /> : null}
-      <Line lead={<Icon name="book" size={14} />} label="Docs" href={`/library?space=${encodeURIComponent(w.slug)}`} on={n === 'docs'} ct={w.count || undefined} />
+      {s?.personal ? null : docs}
       {inner}
       {/* The places people open less sit one fold down (VAN-5059): nothing leaves the space. */}
-      <Fold label="More" on={n === 'part:journal' || n === 'jobs' || (watch !== undefined && n === `work:${watch.address}`) || parts.some(([t]) => n === `part:${t}`)}>
-        {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
+      <Fold label="More" on={n === 'jobs' || (watch !== undefined && n === `work:${watch.address}`) || parts.some(([t]) => n === `part:${t}`)}>
         <Line lead={<Icon name="play" size={14} />} label="Jobs" href={`${base}/jobs`} on={n === 'jobs'} ct={s?.jobs ? `${s.jobs.on} on` : undefined} />
         {watch ? <Line lead={<Icon name="eye" size={14} />} label={kindLabel(watch)} hint="What your agents keep an eye on for you; nothing here is yours to do" href={board(watch)} on={n === `work:${watch.address}`} ct={watch.count} /> : null}
         {parts.map(([t, label]) => (
@@ -368,6 +371,12 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
         {p.yours ? (
           <nav className="spx-list" aria-label="Your space">
             <SpaceRow c={c} w={p.yours} cls="sp-you" lead={<PersonFace who={frame.user.who} size="sm" />} label="Your space" areas={p.area ? [{ ...p.area, name: AREA_NAME }] : []} />
+            {/* Away from your own space, its Journal stays one press away (VAN-5080). */}
+            {open !== p.yours.slug && open !== p.area?.slug && frame.shell.spaces[p.yours.slug]?.journal ? (
+              <div className="tree">
+                <JournalLine href={`/w/${encodeURIComponent(p.yours.slug)}?tab=journal`} on={false} today={frame.shell.spaces[p.yours.slug]?.today === true} />
+              </div>
+            ) : null}
           </nav>
         ) : null}
         {frame.shell.prefs['panel.starred'] === 'hide' ? null : <StarredSpaces c={c} bySlug={bySlug} />}

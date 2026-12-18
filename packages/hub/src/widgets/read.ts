@@ -11,6 +11,8 @@ import type { Mine } from '../tracking/mine.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { stageOf } from '../desk/stage.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
+import { personalDay } from '../journal/store.ts';
+import { subjects } from '../journal/contract.ts';
 import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately, type Shipped } from '../desk/panel.ts';
 import { deliveredBetween, deliveryMark } from '../desk/delivery.ts';
@@ -27,7 +29,7 @@ import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
 import { cutNamed, cutsFor, MINE_CUT, placeGoals } from '../tracking/goals-place.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
-import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayDelivery, type TodayGoal, type TodayJournal, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { ORRERY_ROWS, pinnedItem, pinnedProgram } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
@@ -197,6 +199,14 @@ export const agentsToday = (env: WidgetEnv): Promise<TodayAgents> =>
     return { ...a, runs: [...held, ...a.runs.filter((r) => r.state !== 'stopped')].slice(0, RUNS), total: a.total - a.stopped + held.length, stopped: held.length };
   });
 
+/** The reader's own journal today: the open day of their personal space, so nothing their restricted area holds (VAN-2025). */
+async function journalToday(env: WidgetEnv): Promise<TodayJournal> {
+  const own = await personalDay(env.ctx, env.p.orgId, env.p.userId, env.day);
+  if (!own) return { href: '/', subjects: [] };
+  const head = own.state.head;
+  return { href: `/w/${encodeURIComponent(own.slug)}?tab=journal`, subjects: subjects(own.state.text).map((s) => s.heading), ...(head ? { at: head.createdAt.toISOString() } : {}) };
+}
+
 /** Each kind's read: what its size draws, of the thing it points at for a kind that points at one. */
 export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize, ref: string, pick: WidgetPick) => Promise<WidgetData[K]> } = {
   day: async () => null,
@@ -209,6 +219,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
     const [programs, agents, goals, { desk }] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env), env.inbox()]);
     return { questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
   },
+  journal: (env) => journalToday(env),
   agents: (env) => agentsToday(env),
   runs: async (env) => {
     const from = dayStart();

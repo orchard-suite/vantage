@@ -108,6 +108,7 @@ export const TODAY_CSS = `
 .wg-runs li.rs-failed .wg-rs,.wg-runs li.rs-stopped .wg-rs{color:var(--bad-ink)}
 .wg-runs li.rs-waiting .wg-rs{color:var(--warn-ink)}
 .wg-runs li.dv-new .wg-rs{color:var(--accent-ink)}
+.wg-runs.wg-subj li{grid-template-columns:minmax(0,1fr)}
 .wg-rt{color:var(--ink2);overflow-wrap:anywhere}
 .wg-rt a{font-weight:var(--w-medium);color:var(--ink);text-decoration:none}
 .wg-rt a:hover{text-decoration:underline;text-underline-offset:3px}

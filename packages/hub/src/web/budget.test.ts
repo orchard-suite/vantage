@@ -25,13 +25,15 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * An item's page reads which waiting decisions hold it, one statement (VAN-0025).
  * Every page reads the reader's Recent, one statement, and the page of a
  * work item, a record, or a document keeps the visit, one more (VAN-5075).
+ * Every page reads which of the reader's journals have today's page, one
+ * statement, and Today's journal reads the reader's day, one more (VAN-5080).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 34,
-  '/w/beacon': 44,
-  '/w/beacon/work/BCN-1': 68,
-  '/w/beacon/work/BCN-2': 73,
-  '/w/beacon/beacon-map': 32,
+  '/': 36,
+  '/w/beacon': 45,
+  '/w/beacon/work/BCN-1': 69,
+  '/w/beacon/work/BCN-2': 74,
+  '/w/beacon/beacon-map': 33,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {
