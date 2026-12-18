@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.82.2](https://github.com/orchard-suite/vantage/compare/v7.82.1...v7.82.2) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** fill owed fields on a named read ([bea7e06](https://github.com/orchard-suite/vantage/commit/bea7e06be54cd6b209e4799d707618cf8a0106ce))
+
 ## [7.82.1](https://github.com/orchard-suite/vantage/compare/v7.82.0...v7.82.1) (2026-12-18)
 
 ### Bug Fixes
