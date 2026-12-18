@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.82.0](https://github.com/orchard-suite/vantage/compare/v7.81.1...v7.82.0) (2026-12-18)
+
+### Features
+
+* **vantage:** mirror priority and fill new labels ([25e8d30](https://github.com/orchard-suite/vantage/commit/25e8d30eb6bd116d09daa44e2fbc5c2f48af1823))
+
 ## [7.81.1](https://github.com/orchard-suite/vantage/compare/v7.81.0...v7.81.1) (2026-12-18)
 
 ### Bug Fixes
