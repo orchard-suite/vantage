@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.93.0](https://github.com/orchard-suite/vantage/compare/v7.92.1...v7.93.0) (2026-12-18)
+
+### Features
+
+* **vantage:** one ruling ends every challenge ([2b885e6](https://github.com/orchard-suite/vantage/commit/2b885e64626cca19c78aa0a57fe982229d2aef1d))
+
 ## [7.92.1](https://github.com/orchard-suite/vantage/compare/v7.92.0...v7.92.1) (2026-12-18)
 
 ### Bug Fixes
