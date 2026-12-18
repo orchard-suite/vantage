@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.81.1](https://github.com/orchard-suite/vantage/compare/v7.81.0...v7.81.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** drop the browser's look from buttons ([f2bbfb3](https://github.com/orchard-suite/vantage/commit/f2bbfb33cfac0c8add2a6b6c08671b8c84fe4b2f))
+* **vantage:** name each sprout model with its version ([d280222](https://github.com/orchard-suite/vantage/commit/d28022257d5ef37c020c324488efb7135422514f))
+* **vantage:** draw sprout's model picker as t3 does ([e596ee3](https://github.com/orchard-suite/vantage/commit/e596ee335a6cd3c682bbfc8ee019b360b71b59c0))
+
 ## [7.81.0](https://github.com/orchard-suite/vantage/compare/v7.80.1...v7.81.0) (2026-12-18)
 
 ### Features
