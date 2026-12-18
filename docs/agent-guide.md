@@ -11246,7 +11246,10 @@ team's own scope (VAN-3075).
   journal. The journal tools follow the same mark. A marked run still
   moves a document or a journal passage into the area (`vantage_move`),
   since a move in lets nothing out. A run's words carry its mark: its
-  journal turn is written only into its person's restricted journal. So
+  journal turn is written only into its person's restricted journal. The
+  mark binds your conversation alone, never your machine or your agent,
+  so a call that names no run (your session's id in `X-Vantage-Run`) is
+  refused at an area: name it and call again. So
   touch the area only when the work needs it, and do your open writes
   first. A refused write names the call that set the mark.
   Only your person clears the mark, in their own session, with a reason

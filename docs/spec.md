@@ -895,8 +895,14 @@ export interface IndexTarget {
   (`journal_turns.areas`), the open read of waiting turns leaves it out,
   and only a read that names the area hands it to the journal job, which
   marks the job's run; a sweep takes on a swept thread's mark the same
-  way (`POST /journal/turns/carry`). The journal plugin sends its
-  session's run, so its writes meet the same mark. The area keeps its own journal, stored apart. A passage a
+  way (`POST /journal/turns/carry`). A turn is always kept, never
+  refused for a mark: it takes the mark of its own conversation's run
+  (`run`, else the conversation), never the calling agent's. A mark
+  binds one conversation, never a host, a device, or an agent (VAN-2042):
+  only the run a call names, or its connection's session, holds one, and
+  an agent's call that names neither is refused at the area with a
+  reason that asks it to name its conversation. The journal plugin names
+  its session's run on every call, so its writes meet the same mark. The area keeps its own journal, stored apart. A passage a
   move puts there is cut from every version of the open day, and the hub
   keeps where it sat (`area_passages`), so its person's journal day shows
   it in place as a marked block, to them alone; the rest of what the area

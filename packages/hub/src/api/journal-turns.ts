@@ -29,7 +29,8 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   app.post('/journal/turns', async (c) => {
     const p = principal(c);
     if (p.background || p.run) throw forbidden('a background run sends no turns: only a turn a person started is journaled');
-    const ws = await journalWorkspace(ctx, p, '~', 'author');
+    // A turn keeps the mark of its own conversation's run (`run`, else the conversation), never the calling agent's: it is stored with that run's areas and waits apart, so the mark does not fence it (VAN-2025, VAN-2042).
+    const ws = await journalWorkspace(ctx, p, '~', 'author', { carried: true });
     const t = await body(c, TurnInSchema);
     const id = await receiveTurn(ctx.db, p.orgId, p.userId, ws.id, t);
     if (id) ctx.metrics.journalTurns.add(1, { source: t.source, outcome: 'received' });
