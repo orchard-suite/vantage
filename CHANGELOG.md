@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.81.0](https://github.com/orchard-suite/vantage/compare/v7.80.1...v7.81.0) (2026-12-18)
+
+### Features
+
+* **vantage:** pick how wide a page of text grows ([46309e6](https://github.com/orchard-suite/vantage/commit/46309e6efce45a6eed8e89362d465b077d7e44a5))
+
+### Bug Fixes
+
+* **vantage:** scope a session test to its own key ([05afd61](https://github.com/orchard-suite/vantage/commit/05afd61aec3218da1a6f0aad8aaafaa8d4ab306d))
+
 ## [7.80.1](https://github.com/orchard-suite/vantage/compare/v7.80.0...v7.80.1) (2026-12-17)
 
 ### Bug Fixes
