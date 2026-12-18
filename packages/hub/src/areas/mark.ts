@@ -6,7 +6,10 @@
  * readers the area never cleared. The mark fences where words land, never
  * where a thing leaves from: a marked run still moves a thing into the
  * area. A run's words carry its mark: a journal turn it sent is read only
- * by naming the area, which marks the reader (`journal/turns.ts`). Its person clears the mark in their own session, and says why;
+ * by naming the area, which marks the reader (`journal/turns.ts`). A mark
+ * binds one conversation, never a host, a device, or an agent: only a run
+ * the call names, or its connection's session, holds one, so an agent's
+ * call that names neither is refused at an area (VAN-2042). Its person clears the mark in their own session, and says why;
  * the audit log keeps the why. A mark keeps the call that set it, so the
  * refusal names the read, and it cites the guide topic that explains the
  * mark (VANW-914).
@@ -14,14 +17,23 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
-import { isAgent, runOf, type Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
+import { RUN_HEADER } from '@vantage/mcp';
 import { RESTRICTED, type WorkspaceRow } from '../authz.ts';
 import { inSession, personalArea, type AreaShape } from './area.ts';
 
 /** Whether a caller's reads mark its run: an agent, or an automation token. A person in their own browser leaves no mark. */
 export const marks = (p: Principal): boolean => isAgent(p) || p.token?.kind === 'automation';
+
+/**
+ * The conversation a caller's mark is held on: the run it names, else its
+ * connection's session. None for a call that names neither, whose run would
+ * be its agent's or its person's, shared by every conversation on the
+ * machine: such a run never holds a mark, and is never fenced by one.
+ */
+export const markedRun = (p: Pick<Principal, 'run' | 'session'>): string | undefined => p.run ?? p.session;
 
 /** The guide topic that explains the mark. */
 export const MARK_TOPIC = 'who-reads-a-workspace-its-level-and-its-work-kind';
@@ -37,9 +49,12 @@ export function asCall<T>(name: string, fn: () => T): T {
 }
 
 /** Marks the run when what it opens, to read or to write, is an area that protects, keeping the first call that touched it. */
-export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of' | 'level'>): Promise<void> {
+export async function markRead(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'area_of' | 'level' | 'slug'>): Promise<void> {
   if (!ws.area_of || ws.level !== RESTRICTED || !marks(p)) return;
-  await db.query('insert into run_marks (org_id, run, area_id, read) values ($1, $2, $3, $4) on conflict do nothing', [p.orgId, runOf(p), ws.id, calls.getStore() ?? null]);
+  const run = markedRun(p);
+  // A mark binds one conversation: a call that names none would mark every conversation on its machine, so it does not open the area (VAN-2042).
+  if (!run) throw forbidden(`${ws.slug} is a restricted area, and it marks the conversation that opens it, so a call must name its conversation: send its session id as the run (the ${RUN_HEADER} header) and call again (guide#${MARK_TOPIC})`);
+  await db.query('insert into run_marks (org_id, run, area_id, read) values ($1, $2, $3, $4) on conflict do nothing', [p.orgId, run, ws.id, calls.getStore() ?? null]);
 }
 
 /** The areas a run touched, by id and slug, each with the call that first touched it. */
@@ -49,8 +64,9 @@ export async function marked(db: Db, orgId: string, run: string): Promise<{ id: 
 
 /** Refuses a marked run's write anywhere but the areas it touched and its person's own area (VAN-2025). */
 export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'id' | 'slug'> & AreaShape): Promise<void> {
-  if (!marks(p)) return;
-  const areas = await marked(db, p.orgId, runOf(p));
+  const run = markedRun(p);
+  if (!marks(p) || !run) return;
+  const areas = await marked(db, p.orgId, run);
   const first = areas[0];
   if (!first) return;
   if (areas.some((a) => a.id === ws.id) || (personalArea(ws) && ws.owner_user_id === p.userId)) return;
@@ -63,7 +79,8 @@ export async function unmark(db: Db, log: Logger, p: Principal, area: Pick<Works
   if (!area.area_of || (area.owner_user_id ?? area.steward_user_id) !== p.userId) throw forbidden(`${area.slug} is not your restricted area, nor an area you steward`);
   if (!inSession(p)) throw forbidden('a mark is cleared only in your own session, never by a background run');
   if (!why?.trim()) throw badRequest('say why the mark comes off (why): it is kept in the audit log');
-  const gone = await db.query('delete from run_marks where org_id = $1 and run = $2 and area_id = $3 returning run', [p.orgId, runOf(p), area.id]);
-  await audit(db, log, { orgId: p.orgId, who: p.userId, what: 'area.unmark', surface: p.surface, target: `workspace:${area.id}`, details: { run: runOf(p), why: why.trim(), cleared: gone.length > 0 } });
+  const run = markedRun(p);
+  const gone = run ? await db.query('delete from run_marks where org_id = $1 and run = $2 and area_id = $3 returning run', [p.orgId, run, area.id]) : [];
+  await audit(db, log, { orgId: p.orgId, who: p.userId, what: 'area.unmark', surface: p.surface, target: `workspace:${area.id}`, details: { run: run ?? null, why: why.trim(), cleared: gone.length > 0 } });
   return gone.length ? `this run may write outside ${area.slug} again` : `this run carried no mark from ${area.slug}`;
 }

@@ -6,12 +6,20 @@
  */
 import type { HubLink } from './hub.ts';
 import type { Listed, Result, TextApi } from './workcopy.ts';
+import { RUN_HEADER } from './bridge.ts';
+import { sessionRun } from './run-cost.ts';
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 export type Rest = (method: string, path: string, body?: unknown) => Promise<Response>;
 
+/** What a call names when its caller passes no headers: the session it runs in, as its run, so a restricted area's mark binds that conversation alone (VAN-2042). */
+export function sessionHeaders(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const run = sessionRun(env);
+  return run ? { [RUN_HEADER]: run } : {};
+}
+
 /** A call to `/api/v1<path>`; a refusal throws with the hub's own message. */
-export function restOf(link: HubLink, fetchHub: Fetch = fetch, headers: Readonly<Record<string, string>> = {}): Rest {
+export function restOf(link: HubLink, fetchHub: Fetch = fetch, headers: Readonly<Record<string, string>> = sessionHeaders()): Rest {
   return async (method, path, body) => {
     const res = await fetchHub(`${link.url}/api/v1${path}`, { method, headers: { authorization: `Bearer ${link.token}`, ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (!res.ok) {

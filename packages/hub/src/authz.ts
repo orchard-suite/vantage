@@ -263,6 +263,8 @@ export interface RoleCheck {
   readonly over?: 'content' | 'membership';
   /** The caller takes a thing out of this workspace into another. A marked run may: its mark fences the place the thing goes to, which the caller checks as a write (VAN-2025). */
   readonly leaving?: boolean;
+  /** What the caller keeps carries its run's mark with it, as a journal turn keeps its run's areas (VAN-2025): the mark rides on the words and is read where they are read, so it does not fence where they are kept. */
+  readonly carried?: boolean;
 }
 
 async function checked(db: Db, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
@@ -297,7 +299,7 @@ export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: st
 /** An agent run that reads or writes an area that protects is marked, and a marked run writes only in the areas it touched and its person's own (VAN-2023, VAN-2025). A fenced job's run writes only in its person's own spaces (VAN-2024). */
 async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
   if (role !== 'viewer') {
-    if (!o.leaving) await fenceWrite(db, p, ws);
+    if (!o.leaving && !o.carried) await fenceWrite(db, p, ws);
     await jobFence(db, p, ws);
   }
   await markRead(db, p, ws);

@@ -14,6 +14,8 @@ import { movePassage } from '../journal/passage.ts';
 import { writeDay } from '../journal/store.ts';
 import { receiveTurn, waitingTurns } from '../journal/turns.ts';
 import { changesModel } from '../web/changes.ts';
+import { createAgent } from '../auth/agents.ts';
+import { createToken } from '../auth/tokens.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -147,6 +149,31 @@ describe('restricted areas', () => {
     await requireWorkspace(t.ctx.db, job, slug, 'viewer');
     expect((await refusal(requireWorkspace(t.ctx.db, job, home, 'author'))).status).toBe(403);
     await requireWorkspace(t.ctx.db, job, slug, 'author');
+  });
+
+  test("a mark binds one conversation, never the device: a call naming no run is refused at the area, and a marked conversation's turn is kept apart while another's goes to the open journal", async () => {
+    const { t, bob, slug, home } = await areaWorld();
+    const agent = await createAgent(t.ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId, name: 'journal', client: 'claude-code', host: 'laptop-1' });
+    const { plaintext } = await createToken(t.ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId, kind: 'personal', name: 'journal on laptop-1', agentId: agent.id });
+    const device = { authorization: `Bearer ${plaintext}` };
+    // A call that names no conversation would mark every conversation on the laptop: refused, and nothing marked.
+    const bare = await t.json(`/api/v1/journal/turns?area=${slug}`, { headers: device });
+    expect(bare.status).toBe(403);
+    expect(String(bare.body['error'] ?? bare.body['message'] ?? JSON.stringify(bare.body))).toContain('name its conversation');
+    expect(await t.ctx.db.query('select run from run_marks')).toEqual([]);
+    // Conversation A reads the area; conversation B, on the same device agent, still writes its own space.
+    expect((await t.json(`/api/v1/journal/turns?area=${slug}`, { headers: { ...device, 'x-vantage-run': 'session-a' } })).status).toBe(200);
+    expect((await refusal(requireWorkspace(t.ctx.db, agentOf(bob.principal, { agent: { id: agent.id, label: 'journal' }, run: 'session-a' }), home, 'author'))).status).toBe(403);
+    await requireWorkspace(t.ctx.db, agentOf(bob.principal, { agent: { id: agent.id, label: 'journal' }, run: 'session-b' }), home, 'author');
+    // Both turns are kept: A's with its mark, waiting apart; B's in the open read.
+    const turn = (conversation: string, at: string) => ({ source: 'laptop', conversation, startedAt: `2026-12-17T${at}:00.000Z`, endedAt: `2026-12-17T${at}:30.000Z`, prompt: 'Where is the admin login?', messages: ['In your restricted area.'] });
+    const sent = await Promise.all([turn('session-a', '10:00'), turn('session-b', '10:01')].map((b) => t.json('/api/v1/journal/turns', { method: 'POST', headers: device, body: JSON.stringify(b) })));
+    expect(sent.map((r) => [r.status, r.body['kept']])).toEqual([[200, true], [200, true]]);
+    const open = (await t.json('/api/v1/journal/turns', { headers: device })).body as { turns: { conversation: string }[]; marked: { area: string; waiting: number }[] };
+    expect(open.turns.map((x) => x.conversation)).toEqual(['session-b']);
+    expect(open.marked).toEqual([expect.objectContaining({ area: slug, waiting: 1 })]);
+    const job = { ...device, 'x-vantage-run': 'journal-job-2' };
+    expect(((await t.json(`/api/v1/journal/turns?area=${slug}`, { headers: job })).body as { turns: { conversation: string }[] }).turns.map((x) => x.conversation)).toEqual(['session-a']);
   });
 
   test('its person makes an open copy of a restricted document: a document in their own space without the restricted blocks; nobody else, no agent, and no run does', async () => {
