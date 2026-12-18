@@ -2631,9 +2631,57 @@ A `source` names exactly one of:
 - `vantage`: the hub's own numbers, `agent-runs`, `agent-runs-by-job`,
   `agent-runs-by-state`, or `shipped`, over the range.
 - `note`: Markdown.
+- `items`: this hub's own items, by an item `query` in the language the
+  items API and the Work tab read (guide#queries). It may span
+  spaces, mirrors included, and reads only what the person who opens
+  the dashboard may open. `fields` names the columns a table or a list
+  shows (`key`, `title`, `state`, `owner`, `updated` when it names none),
+  and `sort` (`field`, `desc`) orders them by any of those columns in
+  place of the query's own sort.
+- `report`: one section of an Orrery report's newest edition, as
+  Markdown, by the report's `key` and a `section`: a heading of its layout
+  with everything under it to the next heading as high, or one block by
+  its title, in any case, with spaces or hyphens alike. Its head says the
+  edition and its day, and it opens that edition in Orrery. A section the
+  edition does not hold says so in place, with the sections it does.
 
-Every Orrery source is read as the person who opens the dashboard
-(ORC-1012), so two people may see different rows. The `view` says how it
+An items panel's columns are `key` (the item, opening its page), `title`,
+`workspace`, `kind`, `state` (the state's words), `since` (the day it
+entered its state), `updated` (its last activity: for a mirrored item, its
+tracker's own last change), `quiet` (yes once its kind's `stale_days`
+passed with no activity), `owner` and `holder` (each person by name, a
+team by its name, `Nobody` where none is), `asker`, `labels.<name>`, and
+`linked.<kind>` (the items of that kind linked to it, either way, each
+opening its page; rows only). A count, a total, and a chart are worked out
+by the hub over every item the query matches, never over the rows a panel
+holds; a total adds up a number label (`y: labels.points`). A table or a
+list with an `x` and a `total` or a `team` is one row for each value of
+`x`, with its count. `team: <team slug>` on a view along `owner`,
+`holder`, or `asker` lists every member of that team first, one with
+nothing at zero, then everyone else, then `Nobody`:
+
+```yaml
+  - kind: panel
+    title: Open bugs by tester
+    source: { items: { query: "kind: SHOP -class: done" } }
+    view: { show: stacked-bars, x: holder, split: quiet, team: qa, values: { Yes: Quiet, No: Moving } }
+  - kind: panel
+    title: Open bugs
+    width: 1/4
+    source: { items: { query: "kind: SHOP -class: done" } }
+    view: { show: stat, total: count }
+  - kind: panel
+    title: Waiting on a tester
+    source: { items: { query: "kind: SHOP state: testing", fields: [key, title, holder, since, linked.story], sort: [{ field: since }] } }
+    view: { show: table, rows: 20 }
+  - kind: panel
+    title: This week in QA
+    source: { report: { key: qa-weekly, section: Open defects } }
+    view: { show: table }
+```
+
+Every source is read as the person who opens the dashboard (ORC-1012), so
+two people may see different rows. The `view` says how it
 draws: `show` is `grid`, `table`, `list`, `stat`, `headline` (the first
 row's numbers, each large with its light), `gauge`, `line`,
 `area`, `stacked-area`, `bars`, `stacked-bars`, `hbars`, `pie`, `donut`,
@@ -4278,8 +4326,10 @@ the item that replaced it.
   or is gone, a line of its standard that moved in a later edition, or
   a record accepted since on a spine seam of a record it rests on, that
   neither its approval nor its links name; an item sent back to a state
-  before its approval is not stale), `SW#quiet` (open with no event for
-  the type's `stale_days`, for a type that sets them), and
+  before its approval is not stale), `SW#quiet` (open with no activity for
+  the type's `stale_days`, for a type that sets them: for an item a
+  tracker brought, its activity is the tracker's own last change, never
+  when its mirror or import read it), and
   `SW#blocked` (open, with a waits-on link to an item not done or
   parked, a ticket not closed, or a catalog run not ended, or not
   started before the day it starts, VAN-3140), `SW#waiting`
@@ -10554,6 +10604,18 @@ to that link.
   label added today reaches every item, not only new tickets. The first
   run that reads them all pays it. The same works on a cut-over copy
   armed again.
+- **When a ticket last moved.** A mirrored item's activity is the
+  ticket's own last change in Jira, never the time the mirror read it: an
+  item's `updated`, a sort by it, `updated:` in a query, and the `quiet`
+  fact all read it, so a full read moves nothing that did not move in
+  Jira. A mirrored type's `stale_days` comes from the mapping, as its
+  locked type cannot be edited: `stale_days: { shop: 5 }`, by the type's
+  name as `states` names it, from 1 to 365. Put the mirror with it and the
+  type takes it at once (the answer's `declared` says so); a type the
+  mapping names no days for keeps its own. An item mirrored before the
+  hub kept the ticket's time reads its last write until its mirror reads
+  its ticket again; every live Jira mirror owed one full read when the
+  hub began keeping it, and pays it on its next run.
 - **A label new to the mirror.** A label a type declares that its items
   were never read for (a standard label such as `priority`, new in a
   release, whatever run or release declared it) is filled without a full

@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { fakeFetch, testApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { READS, memo, type WidgetEnv } from './read.ts';
+import { readPanel } from './panel/read.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com/' };
 const USD = { kind: 'currency', currency: 'USD', minor: true };
@@ -42,6 +43,28 @@ describe('a pinned Orrery report', () => {
 
     expect(await READS.report(env(bo), 's', 'cloud-cost', slot('s'))).toEqual({ missing: 'cloud-cost is not a report you may read in Orrery' });
     expect(net.calls.every((c) => c.headers['authorization'] === 'Bearer ask-123')).toBe(true);
+    await t.ctx.db.close();
+  });
+});
+
+describe('a report section on a panel', () => {
+  test('draws one section of the newest edition as Orrery writes it, with its edition, and says so in place when it has no such section', async () => {
+    const SECTION = { report: { key: 'qa-weekly', title: 'QA weekly' }, edition: { number: 7, publishedAt: '2026-12-14T15:00:00Z' }, section: 'Open defects', markdown: '| Owner | Open |\n| --- | --- |\n| a | 3 |', sections: ['Open defects', 'Releases'] };
+    const net = fakeFetch([
+      { match: '/v1/reports/qa-weekly/section?name=open-defects&for=ada%40example.com', json: SECTION },
+      { match: '/v1/reports/qa-weekly/section?name=Shipping&for=ada%40example.com', json: { ...SECTION, section: 'Shipping', markdown: null } },
+      { match: '/v1/reports/qa-weekly/section?name=open-defects&for=bo%40example.com', status: 404, json: { error: 'no such report' } },
+    ]);
+    const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+    const ada = await t.bearer('ada');
+    const bo = await t.bearer('bo');
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+    const env = (who: { readonly principal: WidgetEnv['p'] }): WidgetEnv => ({ ctx: t.ctx, p: who.principal, inbox: () => Promise.reject(new Error('no inbox here')), day: '2026-12-17', once: memo() });
+    const spec = (section: string) => ({ source: { report: { key: 'qa-weekly', section } }, view: { show: 'table' as const } });
+
+    expect(await readPanel(env(ada), spec('open-defects'))).toMatchObject({ name: 'QA weekly: Open defects', note: SECTION.markdown, hint: 'Edition 7, Dec 14, 2026', href: 'https://orrery.example.com/reports/qa-weekly?edition=7' });
+    expect(await readPanel(env(ada), spec('Shipping'))).toMatchObject({ note: 'Edition 7 of QA weekly has no section "Shipping". Its sections are "Open defects", "Releases".' });
+    expect(await readPanel(env(bo), spec('open-defects'))).toEqual({ missing: 'qa-weekly is not a report you may read in Orrery, or it has no edition yet' });
     await t.ctx.db.close();
   });
 });

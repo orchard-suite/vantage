@@ -15,6 +15,8 @@ import { askQuery, datasetRows, DatasetMissing, distributionOf, listQuery, reade
 import { shapeFrame, shownRows } from './shape.ts';
 import type { PanelSource, PanelSpec, PanelView } from './spec.ts';
 import { vantageFrame } from './vantage.ts';
+import { itemRows } from './items.ts';
+import { reportSection } from './report.ts';
 
 /** A source with each `$<choice>` filled from what the reader picked: in a trend's picks, every resource picked; in a list's conditions, the first. */
 export function filled(s: PanelSource, picks: PanelFilters['picks']): PanelSource {
@@ -23,6 +25,9 @@ export function filled(s: PanelSource, picks: PanelFilters['picks']): PanelSourc
   if ('list' in s && s.list.where) return { list: { ...s.list, where: s.list.where.flatMap((c) => (typeof c.value === 'string' && c.value.startsWith('$') ? (at(c.value)?.length ? [{ ...c, value: at(c.value)![0] }] : []) : [c])) } };
   return s;
 }
+
+/** How many rows a source reads where the view is still to be chosen from them. */
+const PICK_ROWS = 200;
 
 interface Read {
   readonly frame?: Frame;
@@ -34,6 +39,9 @@ interface Read {
   readonly ranged?: boolean;
   /** The view that shapes the frame, when the source already added its rows up. */
   readonly view?: PanelView;
+  /** Markdown it shows as it is, and what its head says of it. */
+  readonly note?: string;
+  readonly hint?: string;
 }
 
 async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view: PanelView, now: number, every: boolean): Promise<Read | Unread> {
@@ -41,8 +49,10 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   const limit = every ? undefined : shownRows(view);
   if ('note' in s) return { title: '' };
   if ('vantage' in s) return { ...(await vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now)), ranged: true };
+  if ('items' in s) return { ...(await itemRows(env.ctx, env.p, s.items, view, limit ?? PICK_ROWS)), title: 'Items' };
   const r = await readerFor(env.ctx, env.p);
   if (!r) return { missing: 'this hub reads no Orrery catalog' };
+  if ('report' in s) return reportSection(r, s.report.key, s.report.section);
   if ('trend' in s) return trendRows(r, s.trend);
   if ('query' in s) return savedQuery(r, s.query, limit);
   if ('ask' in s) return { ...(await askQuery(r, s.ask, limit)), title: 'Query' };
@@ -65,6 +75,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFil
     const got = await readSource(env, source, f, spec.view, now, chosen !== undefined);
     if ('missing' in got) return got;
     if ('note' in source) return { name: 'Note', show: spec.view.show, range: f.range, note: source.note };
+    if (got.note !== undefined) return { name: got.title, show: spec.view.show, range: f.range, note: got.note, ...(got.hint ? { hint: got.hint } : {}), ...(got.href ? { href: got.href } : {}) };
     const frame = got.frame ?? { columns: [], rows: [], kept: 0 };
     env.ctx.log.debug('widget.panel.read', { source: Object.keys(source)[0], show: spec.view.show, rows: frame.rows.length, ms: Date.now() - started });
     const view = chosen?.(frame) ?? got.view ?? spec.view;

@@ -3997,7 +3997,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, with no horizon and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
-  (open with no event for the kind's `stale_days`), and blocked (open with a
+  (open with no activity for the kind's `stale_days`; a mirrored item's activity is its tracker's own last change), and blocked (open with a
   waits-on link to an item not done or parked, or a ticket not closed)
   are read from the item and its kind, never stored. The lists and the
   roadmap answer `fact=`, a kind's outline counts each and lists it as a

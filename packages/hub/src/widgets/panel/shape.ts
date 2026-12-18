@@ -136,17 +136,20 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const kept = names.slice(0, names.length > MOST_SERIES ? MOST_SERIES - 1 : MOST_SERIES);
   const other = names.length > kept.length;
   const sumAt = (x: string): number => [...(bucket.get(x)?.values() ?? [])].flat().reduce((a, b) => a + b, 0);
-  let stops = [...bucket.keys()];
+  // A source that orders its stops itself draws every one, in its order, those with nothing at zero.
+  const ordered = !timeX && f.order !== undefined;
+  let stops = ordered ? [...f.order!] : [...bucket.keys()];
   if (timeX) stops.sort();
-  else stops.sort((a, b) => sumAt(b) - sumAt(a));
-  const keep = v.rows ?? KEEP[v.show] ?? KEEP_ANY;
+  else if (!ordered) stops.sort((a, b) => sumAt(b) - sumAt(a));
+  const keep = v.rows ?? (ordered ? stops.length : (KEEP[v.show] ?? KEEP_ANY));
   const round = v.show === 'pie' || v.show === 'donut';
   const rest = !timeX && stops.length > keep ? stops.slice(keep - (round ? 1 : 0)) : [];
   if (rest.length) stops = stops.slice(0, keep - (round ? 1 : 0));
   const valueAt = (x: string | readonly string[], name: string | readonly string[]): number | null => {
     const xsAt = typeof x === 'string' ? [x] : x;
     const ns = typeof name === 'string' ? [name] : name;
-    return add(xsAt.flatMap((xx) => ns.flatMap((nn) => bucket.get(xx)?.get(nn) ?? [])), total);
+    const n = add(xsAt.flatMap((xx) => ns.flatMap((nn) => bucket.get(xx)?.get(nn) ?? [])), total);
+    return n === null && ordered ? 0 : n;
   };
   // A bound the same for every row is that one amount; one each row holds adds up as its number does.
   const limits: ChartSeries[] = held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) }));
@@ -226,7 +229,7 @@ export const shownRows = (v: PanelView): number | undefined => (v.show === 'head
 /** A value the view gives words reads by them wherever it shows, a slice, a series, or a cell; it is found as it would read (`Yes`, `None`). Numbers keep their own. */
 function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
   const word = (x: unknown, c: FrameColumn | undefined): unknown => (numeric(c) ? x : (words[cellText(x, c?.money) || 'None'] ?? x));
-  return { ...f, rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })) };
+  return { ...f, rows: f.rows.map((r) => ({ ...r, values: r.values.map((x, i) => word(x, f.columns[i])) })), ...(f.order ? { order: f.order.map((x) => words[x] ?? x) } : {}) };
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */

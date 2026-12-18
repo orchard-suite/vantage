@@ -16,8 +16,10 @@
  * date field `over` names, or by a date `x`), `trend` (one trend field of the
  * resources picked), `query` (a saved Orrery query's id), `ask` (a query
  * made in place, sent to Orrery as it stands), `dataset` (an Orrery
- * dataset's id), `vantage` (one of the hub's own numbers), or `note`
- * (Markdown). Every Orrery source is read as the person (ORC-1012). Pure.
+ * dataset's id), `vantage` (one of the hub's own numbers), `note`
+ * (Markdown), `items` (the hub's own items, by an item query), or `report`
+ * (one section of an Orrery report's newest edition, as Markdown). Every
+ * source is read as the person who opens the dashboard (ORC-1012). Pure.
  */
 import { z } from 'zod';
 import type { Range } from '../../dashboards/range.ts';
@@ -36,8 +38,11 @@ export const SourceSchema = z.union([
   z.object({ dataset: Id }).strict(),
   z.object({ vantage: z.enum(VANTAGE_METRICS) }).strict(),
   z.object({ note: z.string().max(4000) }).strict(),
+  z.object({ items: z.object({ query: z.string().trim().min(1).max(2000), fields: z.array(Id).max(30).optional(), sort: z.array(Sort).max(3).optional() }).strict() }).strict(),
+  z.object({ report: z.object({ key: Id, section: z.string().trim().min(1).max(200) }).strict() }).strict(),
 ]);
 export type PanelSource = z.infer<typeof SourceSchema>;
+export type ItemsSource = Extract<PanelSource, { items: unknown }>['items'];
 
 export const ViewSchema = z
   .object({
@@ -59,6 +64,8 @@ export const ViewSchema = z
     names: z.record(Id, z.string().trim().min(1).max(60)).optional(),
     /** The words a value reads by, keyed by how it reads without them (`Yes`, `None`, `saas`), as a Grafana panel's value mappings. */
     values: z.record(z.string().min(1).max(120), z.string().trim().min(1).max(60)).optional(),
+    /** Along a person column of an items panel: every member of this team, by its slug, first, those with nothing at zero. */
+    team: z.string().trim().min(1).max(80).optional(),
   })
   .strict();
 export type PanelView = z.infer<typeof ViewSchema>;
