@@ -22,7 +22,7 @@ import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { VERB, actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
+import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { send } from '../lib/api.ts';
@@ -215,7 +215,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       <h2 className="sg-ask">{next.ask}</h2>
       <p className="sg-by">
         <AskerLine a={s.form === 'question' ? s.by : r.who} />
-        <span>{VERB[r.form]}</span>
+        <span>{verbOf(s)}</span>
         <Ago at={s.form === 'question' ? s.at : r.at} />
       </p>
       {endShows(s) && 'end' in s ? <EndLine e={s} /> : null}

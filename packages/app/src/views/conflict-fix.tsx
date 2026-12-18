@@ -4,7 +4,7 @@
  * each record's key as its chip, and each record as a card with its role, the
  * change in place or the passages that clash, and its whole text folded.
  */
-import type { FixBody, FixCard, FixPart } from '../../../hub/src/web/conflict-fix.ts';
+import type { FixAlso, FixBody, FixCard, FixPart } from '../../../hub/src/web/conflict-fix.ts';
 import { KeyChip, Seal } from '../kit/marks.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 
@@ -68,6 +68,23 @@ export function FixCards({ cards }: { readonly cards: readonly FixCard[] }) {
       {cards.map((c) => (
         <Card key={c.key} c={c} />
       ))}
+    </div>
+  );
+}
+
+/** The other challenges one ruling takes with this one, each a link to rule it alone. */
+export function FixAlsoList({ also }: { readonly also: readonly FixAlso[] }) {
+  return (
+    <div className="cf-also">
+      <p>One ruling takes {also.length === 1 ? 'this better way too' : `these ${also.length} better ways too`}. Open one to rule on it alone.</p>
+      <ul>
+        {also.map((a) => (
+          <li key={a.href}>
+            <a href={a.href}>{a.name}</a>
+            {a.why ? <span>{a.why}</span> : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

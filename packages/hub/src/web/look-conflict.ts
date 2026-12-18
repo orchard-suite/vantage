@@ -30,6 +30,13 @@ export const CONFLICT_CSS = `
 .cf-moved{margin:0;font-size:13px;color:var(--warn-ink)}
 .cf-redline{font-size:14px;line-height:22px}
 .cf-redline p,.cf-redline ul,.cf-redline ol{margin:0}
+.cf-redline p+p,.cf-redline p+ul,.cf-redline ul+p{margin-top:8px}
+.cf-also{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;color:var(--muted)}
+.cf-also p,.cf-also ul{margin:0}
+.cf-also ul{padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.cf-also li{display:flex;gap:8px;align-items:baseline;min-width:0}
+.cf-also li a{white-space:nowrap}
+.cf-also li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cf-redline ul,.cf-redline ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
 .cf-redline li:not(:has(ins)){color:var(--faint)}
 .cf-redline li:not(:has(ins)) strong{color:var(--muted)}

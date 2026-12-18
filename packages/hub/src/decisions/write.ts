@@ -45,9 +45,11 @@ import { amendedGrounds, changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
+import { closeReplaced } from '../conflicts/replaced.ts';
 import { recordFields } from './citations.ts';
 import { codeTaken } from '../tracking/codes.ts';
 import { recordRuled } from '../tracking/record-waits.ts';
+import { wakePass } from '../tracking/wake.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -354,6 +356,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   // The work a waiting record holds hears its ruling: read before the ruling, while the hold still stands (VAN-0025).
   const ruling = status !== 'proposed' && (row.status === 'proposed' || (!!opts.accepting && !!row.revision));
   const held = ruling ? await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`) : [];
+  let closed: number[] = [];
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields, !!v.minor);
     if (links) await setLinks(tx, p.orgId, row.id, links);
@@ -375,7 +378,11 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
     await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}`, 'decision.update');
+    // A clash over a record that no longer stands closes by itself: its person ruled by replacing it (VAN-0015).
+    closed = await closeReplaced(tx, p.orgId, [row.id, ...(replaces ? [replaces.id] : []), ...(link ? [link.old.id] : [])]);
   });
+  // The work a closed clash held waits on it no longer.
+  if (closed.length) await wakePass(ctx, p.orgId);
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
   await settleHeld(ctx, p, held, status === 'accepted', `${refOf(row)} (${fields.title}) was ${status === 'accepted' ? 'accepted' : status}`);
   // Work that waited on a proposed record hears the ruling that took it out of proposed (VAN-3156).
@@ -480,13 +487,16 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   const shaken = grounds.length || touches ? await requireMarks(ctx, p, `superseding ${refOf(old)}`, grounds, touches) : [];
   // With no links of its own, the new record governs what the old one did.
   const links = input.governs === undefined ? (await linksOf(ctx.db, [old.id])).map(({ decision_id: _, ...l }) => l) : prepared.links;
+  let closed: number[] = [];
   const id = await ctx.db.transaction(async (tx) => {
     const id = await insertNext(tx, registry, { ...prepared, links });
     await remember(ctx, tx, p, id, `supersedes ${refOf(old)}${prepared.note}`, 'decision.create');
     // A proposed successor replaces nothing until it is accepted (VAN-3069): the old record stands as it was.
     if (prepared.row.status === 'accepted') await supersedeOld(ctx, tx, p, old, id, prepared.row.updated_on);
+    closed = await closeReplaced(tx, p.orgId, [old.id]);
     return id;
   });
+  if (closed.length) await wakePass(ctx, p.orgId);
   if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
   if (old.status === 'proposed') await recordRuled(ctx, p.orgId, old.id);
   await queueDetectors(ctx, p.orgId);

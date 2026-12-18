@@ -228,10 +228,18 @@ export interface ConflictPick {
   readonly amend?: string;
   readonly old?: string;
   readonly new?: string;
+  /** amend: every further passage the same better way changes, after the first (VAN-0015); one ruling takes them all. */
+  readonly more?: readonly ConflictSwap[];
   /** blend: the proposed record that supersedes every side. */
   readonly by?: string;
   readonly confidence: 'sure' | 'leaning' | 'split';
   readonly reason: string;
+}
+
+/** One passage an amendment swaps: its exact words before, and what it says after. */
+export interface ConflictSwap {
+  readonly old: string;
+  readonly new: string;
 }
 
 /** One clashing passage: the record by id and the words it says. */

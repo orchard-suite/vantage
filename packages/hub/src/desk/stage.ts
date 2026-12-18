@@ -456,10 +456,24 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const fresh = view.c.ruling !== 'declined' && view.c.pick;
       // A challenge to one record (VAN-0015): its ruler changes the record, or rules that it stands and says why.
       const one = isChallenge(view.c);
-      const none: Act = { label: one ? 'It stands' : 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: one ? 'the record stands, and this is not raised again' : 'closes it' };
+      // Read with the other challenges to its record, each act rules them all: one ask, one ruling (VAN-0015 point 4).
+      const n = view.together?.length ? view.together.length + 1 : 0;
+      const all = n ? { all: true } : {};
+      // A challenge's ruler may keep the record with no words: the case its filer made for it is the reason.
+      const none: Act = one
+        ? { label: 'It stands', key: 'n', icon: 'close', method: 'POST', api, body: { none: '', ...all }, note: 'none', result: n ? `the record stands against all ${n}, and none is raised again` : 'the record stands, and this is not raised again' }
+        : { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: 'closes it' };
       // A fix an agent made alone is news: its ruler takes it back in one act (VAN-3190).
       if (view.c.state !== 'open') return { form: 'conflict', row, view, acts: view.rules && view.c.ruled_by === BY_AGENT ? [{ label: view.c.state === 'dismissed' ? 'Open it again' : 'Undo this fix', icon: 'left', method: 'POST', api, body: { undo: true }, result: 'the old words go back, and the conflict opens again' }] : [] };
-      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: one ? 'the record changes' : 'the records change' }, { label: one ? 'Decline this change' : 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: one ? 'a new change is drafted' : 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
+      const acts: Act[] = !view.rules
+        ? []
+        : !fresh
+          ? [none]
+          : [
+              { label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true, ...all }, note: 'note', primary: true, result: n ? `all ${n} changes are made` : one ? 'the record changes' : 'the records change' },
+              ...(n ? [] : [{ label: one ? 'Decline this change' : 'Decline the fix', key: 'd' as const, icon: 'chat' as const, method: 'POST' as const, api, body: {}, note: 'decline', needsNote: true, result: one ? 'a new change is drafted' : 'a new fix is drafted' }]),
+              ...(view.c.pick?.way === 'none' ? [] : [none]),
+            ];
       return { form: 'conflict', row, view, acts };
     }
     case 'approval': {

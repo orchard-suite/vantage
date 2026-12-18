@@ -23,6 +23,10 @@ import { rulersOf } from '../decisions/authority.ts';
 import { lockStandards, type ConflictPassage, type ConflictPick, type ConflictRow } from '../standards/repo.ts';
 import { personOf } from '../standards/steward.ts';
 import { checkChallenge, refuseRepeat, squash } from './challenge.ts';
+import { GONE, REPLACED } from './replaced.ts';
+import { applySwaps, fieldHolding, swapsOf, SWAPS_MAX } from './swaps.ts';
+
+export { fieldHolding };
 
 export const WAYS = ['amend', 'blend', 'none'] as const;
 export const CONFIDENCE = ['sure', 'leaning', 'split'] as const;
@@ -168,10 +172,21 @@ function passagesOf(value: unknown, rows: readonly PlacedRow[]): ConflictPassage
   return out;
 }
 
-/** The field of an accepted record that holds a passage, for an amendment that swaps it. */
-export function fieldHolding(row: PlacedRow, old: string): 'context' | 'decision' | 'consequences' | undefined {
-  const fields = (['decision', 'context', 'consequences'] as const).filter((f) => row[f].includes(old));
-  return fields.length === 1 && row[fields[0]!].split(old).length === 2 ? fields[0] : undefined;
+/** The swaps a pick's text names: `changes`, a list of old and new, or the one `old` and `new`. */
+function swapsIn(x: Record<string, unknown>, ref: string): { old: string; new: string }[] {
+  const list = x['changes'];
+  if (list !== undefined && (x['old'] !== undefined || x['new'] !== undefined)) throw badRequest('pick names its passages one way: old and new for one passage, or changes: a list of old and new for several');
+  if (list !== undefined && (!Array.isArray(list) || !list.length)) throw badRequest('pick.changes lists each passage the better way changes: - { old: "its exact words", new: "what it says instead" }');
+  const given: unknown[] = Array.isArray(list) ? list : [{ old: x['old'], new: x['new'] }];
+  if (given.length > SWAPS_MAX) throw badRequest(`pick.changes holds at most ${SWAPS_MAX} passages; a better way that changes more is a new record: pick blend, with by: the proposed record that replaces ${ref}`);
+  return given.map((v, i) => {
+    const s = (v ?? {}) as Record<string, unknown>;
+    const old = typeof s['old'] === 'string' ? s['old'] : '';
+    const next = typeof s['new'] === 'string' ? s['new'].trim() : '';
+    const at = Array.isArray(list) ? `pick.changes.${i}.` : 'pick.';
+    if (!old.trim() || !next) throw badRequest(`${at}old is the exact words of ${ref} the amendment replaces, and ${at}new what it says instead`);
+    return { old, new: next };
+  });
 }
 
 /** Checks a pick against the conflict's records: its way, the sides it names, and that it can be applied as it stands. */
@@ -196,11 +211,11 @@ export async function pickOf(db: Db, orgId: string, value: unknown, reason: stri
     const keep = rows.length === 1 ? undefined : side('keep');
     const amend = !keep ? rows[0]! : x['amend'] === undefined && rows.length === 2 ? rows.find((r) => r.id !== keep.id)! : side('amend');
     if (amend.id === keep?.id) throw badRequest('pick.amend is another record than pick.keep');
-    const old = typeof x['old'] === 'string' ? x['old'] : '';
-    const next = typeof x['new'] === 'string' ? x['new'].trim() : '';
-    if (!old.trim() || !next) throw badRequest(`pick.old is the exact words of ${refOf(amend)} the amendment replaces, and pick.new what it says instead`);
-    if (!fieldHolding(amend, old)) throw badRequest(`pick.old is not once, word for word, in the Context, Decision, or Consequences of ${refOf(amend)}; copy it as vantage_read ${refOf(amend)} shows it`);
-    return { ...base, ...(keep ? { keep: keep.id } : {}), amend: amend.id, old, new: next };
+    const [first, ...more] = swapsIn(x, refOf(amend));
+    // Every passage is found once as the record stands by then, so the whole way applies in one act.
+    const applied = applySwaps(amend, [first!, ...more]);
+    if ('missing' in applied) throw badRequest(`${more.length ? `pick.changes.${applied.at}.old` : 'pick.old'} is not once, word for word, in the Context, Decision, or Consequences of ${refOf(amend)}${applied.at ? ' once the changes before it are made' : ''}: "${applied.missing.old.slice(0, 80)}". Copy it as vantage_read ${refOf(amend)} shows it`);
+    return { ...base, ...(keep ? { keep: keep.id } : {}), amend: amend.id, old: first!.old, new: first!.new, ...(more.length ? { more } : {}) };
   }
   const by = typeof x['by'] === 'string' ? await placedByRef(db, orgId, x['by']) : undefined;
   if (!by) throw badRequest('pick.by names the proposed record that blends the sides and supersedes each: write it first (vantage_tool vantage_decision_supersede on one side), then name it');
@@ -209,6 +224,12 @@ export async function pickOf(db: Db, orgId: string, value: unknown, reason: stri
   const away = rows.filter((r) => r.registry_id !== by.registry_id);
   if (away.length) throw badRequest(`pick.by: ${refOf(by)} can supersede records of its own registry only, and ${away.map(refOf).join(', ')} sit in another; pick amend instead`);
   return { ...base, by: by.id };
+}
+
+/** Why a record that no longer stands is not challenged, and where the challenge belongs. */
+async function goneText(db: Db, orgId: string, row: PlacedRow): Promise<string> {
+  const next = row.superseded_by_id ? (await placedByIds(db, orgId, [row.superseded_by_id]))[0] : undefined;
+  return `${refOf(row)} is ${row.status}${next ? `: ${refOf(next)} replaced it` : ''}, so it binds nobody and nobody rules on its words. ${next ? `Read ${refOf(next)}, and challenge it if it says the same thing` : 'Challenge a record that stands'}`;
 }
 
 /** The conflict's records' ids, sorted and joined: the same records are the same pair, whatever their order. */
@@ -221,6 +242,9 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
   for (const k of KEPT) if (k !== 'records' && k !== 'passages' && header[k] !== undefined) throw badRequest(`${k} is kept by the hub; a new conflict names records, passages, and pick`);
   if (header['ruling'] !== undefined) throw badRequest("a new conflict carries no ruling; the records' rulers rule on it");
   const rows = await recordsOf(ctx.db, p.orgId, header['records']);
+  // A record that no longer stands binds nobody, so it clashes with nothing and nobody rules on its words.
+  const gone = rows.find((r) => GONE.includes(r.status));
+  if (gone) throw badRequest(await goneText(ctx.db, p.orgId, gone));
   const passages = passagesOf(header['passages'], rows);
   for (const s of ['Why', 'Evidence', 'Against'] as const) if (!sections[s]) throw badRequest(`## ${s} is empty: ${s === 'Why' ? 'say why the passages cannot all hold' : s === 'Evidence' ? 'say what the code does today and what cites each record' : 'give the best case against the pick'}`);
   const pick = await pickOf(ctx.db, p.orgId, header['pick'], sections.Pick, rows);
@@ -245,7 +269,9 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict', surface, target: `conflicts/${number}`, details: { records: rows.map(refOf), way: pick.way, confidence: pick.confidence } });
   ctx.log.info('conflict.filed', { orgId: p.orgId, number, records: rows.map(refOf), way: pick.way, confidence: pick.confidence });
-  if (challenged) return { number, message: `filed conflicts/${number}: a challenge to ${refOf(challenged)}, picked ${pick.way} (${pick.confidence}). It waits on the record's rulers; work to the record as it stands until they rule, and tell your person it waits` };
+  // The whole better way is one challenge: its rulers rule once, and the record never stands half changed.
+  const whole = pick.way === 'amend' && !pick.more?.length ? `. It changes one passage. When your better way changes more of ${refOf(challenged ?? rows[0]!)}, patch this pick now: changes: lists each old and new, so its rulers rule once (guide#challenging-a-record)` : '';
+  if (challenged) return { number, message: `filed conflicts/${number}: a challenge to ${refOf(challenged)}, picked ${pick.way} (${pick.confidence}). It waits on the record's rulers; work to the record as it stands until they rule, and tell your person it waits${whole}` };
   return { number, message: `filed conflicts/${number}: ${rows.map(refOf).join(' and ')}, picked ${pick.way} (${pick.confidence}); it waits on the records' rulers` };
 }
 
@@ -277,8 +303,7 @@ export async function recordConflictText(db: Db, orgId: string, c: ConflictRow):
             way: pick.way,
             ...(pick.keep ? { keep: ref(pick.keep) } : {}),
             ...(pick.amend ? { amend: ref(pick.amend) } : {}),
-            ...(pick.old !== undefined ? { old: pick.old } : {}),
-            ...(pick.new !== undefined ? { new: pick.new } : {}),
+            ...(pick.more?.length ? { changes: swapsOf(pick) } : { ...(pick.old !== undefined ? { old: pick.old } : {}), ...(pick.new !== undefined ? { new: pick.new } : {}) }),
             ...(pick.by ? { by: ref(pick.by) } : {}),
             confidence: pick.confidence,
           },
@@ -300,6 +325,6 @@ export async function recordConflictText(db: Db, orgId: string, c: ConflictRow):
 export function recordConflictLine(c: ConflictRow, refs: ReadonlyMap<string, string>): string {
   const one = c.lines.length === 1;
   const names = `${one ? 'a challenge to ' : ''}${c.lines.map((id) => refs.get(id) ?? id).join(' and ')}`;
-  const where = c.state === 'open' ? `picked ${c.pick?.way ?? '?'} (${c.pick?.confidence ?? '?'})${c.ruling === 'declined' ? ', pick declined' : ''}, filed ${dayOf(c.filed_at)}` : c.state === 'dismissed' ? `${one ? 'ruled to stand' : 'not a conflict'} ${day(c.ruled_at)}` : `settled by ${c.ruling} ${day(c.ruled_at)}`;
+  const where = c.state === 'open' ? `picked ${c.pick?.way ?? '?'} (${c.pick?.confidence ?? '?'})${c.ruling === 'declined' ? ', pick declined' : ''}, filed ${dayOf(c.filed_at)}` : c.state === 'dismissed' ? `${one ? 'ruled to stand' : 'not a conflict'} ${day(c.ruled_at)}` : c.ruling === REPLACED ? `closed by itself ${day(c.ruled_at)}, its record no longer stands` : `settled by ${c.ruling} ${day(c.ruled_at)}`;
   return `conflicts/${c.number}  ${c.state}  ${names}; ${where}`;
 }

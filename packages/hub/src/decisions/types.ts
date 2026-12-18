@@ -280,6 +280,8 @@ export interface RecordChallenge {
   readonly number: number;
   /** The passage of the Decision it challenges. */
   readonly passage: string;
+  /** How many passages of the record its better way changes, when more than that one. */
+  readonly changes?: number;
   /** The words that would replace the passage; null when a record would replace this one. */
   readonly better: string | null;
   /** The proposed record that would replace this one. */

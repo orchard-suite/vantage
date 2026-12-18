@@ -3429,15 +3429,20 @@ The best case for another way.
   find.
 - `pick.way` is one of three. `amend` keeps one record and swaps a
   passage of another: `old` is its exact words, once, in its Context,
-  Decision, or Consequences, and `new` what it says instead. `blend` names
-  in `by` a proposed record that supersedes one side (write it with
-  `vantage_decision_supersede`); accepting it supersedes every side.
-  `none` says they do not clash.
+  Decision, or Consequences, and `new` what it says instead. When the
+  fix changes more than one passage of that record, send `changes:` in
+  place of `old` and `new`: a list of `old` and `new` pairs, up to 12,
+  all made in one act. `blend` names in `by` a proposed record that
+  supersedes one side (write it with `vantage_decision_supersede`);
+  accepting it supersedes every side. `none` says they do not clash.
 - `confidence` is `sure`, `leaning`, or `split`. `## Against` is never
   empty: give the best case for another way. Your confidence decides
   who settles it (below), so never say `sure` to save a person a look:
   say `split` when the code and the records point different ways.
-- A pair already open, or ruled not a conflict, is refused.
+- A pair already open, or ruled not a conflict, is refused. So is a
+  conflict that names a record that no longer stands (superseded,
+  deprecated, or declined): it binds nobody, so nothing of it is left to
+  rule on. The refusal names the record that replaced it.
 
 **Read and settle.** `vantage_outline conflicts` lists them, open first;
 `vantage_read conflicts/<n>` reads one, with the people who rule it. An
@@ -3455,7 +3460,16 @@ act on its page (`POST /api/v1/conflicts/<n>/rule` with `{"undo":
 true}`): the old words go back, and the conflict opens again as
 declined, for a better pick. Only a person undoes. Tell your person what
 changed, in a line, with its link. A `split` pick, a `blend`, a
-challenge to one record, and a pick its rulers declined wait on a person.
+pick of several passages, a challenge to one record, and a pick its
+rulers declined wait on a person.
+
+**A replaced record's clashes close by themselves.** When a record is
+superseded, deprecated, or declined, the hub closes every open conflict
+and challenge that names it, in the same write, with the record that
+replaced it as the reason. They leave their rulers' Inbox, and nobody
+rules on them. A blend still takes its ruling: accepting it supersedes
+the sides, and the conflict keeps who ruled. Never ask a person to
+close one, and never tell them one waits: read `conflicts/<n>` first.
 
 A person who rules every one of its records settles the rest. Where the
 ruling policy says `agents: true`, so does their agent in a session they
@@ -3470,7 +3484,8 @@ page, with `POST
   the blended record and marks every side superseded by it; none closes it.
 - `none`, with a note, rules it not a conflict. That pair is never raised
   again. A quote from a record's Design is refused: a Design binds
-  nobody, so it clashes with nothing.
+  nobody, so it clashes with nothing. On a challenge the note may be
+  left out (guide#challenging-a-record).
 - `decline`, with a note, keeps it open; an agent patches a better pick.
 
 Each change a settlement makes to a record goes through that record's own
@@ -3531,11 +3546,34 @@ The best case for the record as it stands.
 
 - The `quote` is the passage, word for word, and it is in the record's
   Decision. A quote from its Design is refused: change the Design.
-- The pick is the better way. `amend` swaps the passage: `old` is its
-  exact words, once, in the Decision, and `new` what it should say.
+- The pick is the better way, all of it. `amend` swaps the passage:
+  `old` is its exact words, once, in the Decision, and `new` what it
+  should say. A better way that changes several passages is still one
+  challenge: send `changes:` in place of `old` and `new`, a list of
+  `old` and `new` pairs (up to 12), and quote each passage. Its rulers
+  see every change in the record at once and make them in one press.
+
+  ```yaml
+  pick:
+    way: amend
+    changes:
+      - old: Every refund goes through the ledger.
+        new: Every refund over the till limit goes through the ledger.
+      - old: The ledger is read each night.
+        new: The ledger is read each hour.
+    confidence: leaning
+  ```
+
   `blend` names in `by` a proposed record that supersedes this one, for
-  a better way too large for one passage. A challenge with no better
-  way (`none`) is refused.
+  a better way that replaces the record. A challenge with no better way
+  (`none`) is refused.
+- Never file one challenge for each sentence of one better way. A
+  ruler who takes the first has changed one sentence of a design, and is
+  asked again for each of the rest. The filing answer says so when your
+  pick changes one passage.
+- A record that no longer stands (superseded, deprecated, or declined)
+  is not challenged: the hub refuses, and names the record that
+  replaced it. Challenge that one if it says the same thing.
 - `## Evidence` is what you saw, never what you suppose. `## Against` is
   the best case for the record as it stands.
 
@@ -3544,8 +3582,10 @@ when the work would be thrown away if the challenge wins; then ask on
 the item, with the challenge's link. Tell your person in your finish
 message: the record, the challenge, and that it waits on its rulers.
 
-**One ask.** Every open challenge on a record reaches its rulers as one
-ask in their Inbox, the oldest first, each with its pick. The record's
+**One ask, one ruling.** Every open challenge on a record reaches its
+rulers as one ask in their Inbox, and one press rules them all: Change
+the record makes every change, and It stands keeps the record against
+every one. Each can still be opened and ruled alone. The record's
 page lists them under Challenges, its text carries them as a read-only
 `challenges:` list, and `vantage_outline <ref>` names them. Read them
 before you file: the same words are challenged once. A second challenge
@@ -3553,11 +3593,18 @@ to words an open one holds is refused; patch its pick when your way is
 better.
 
 **The ruling.** Its rulers change the record (`accept`), ask for a
-better change (`decline`, with a note), or rule that it stands (`none`,
-with a note that says why). Words ruled to stand are not challenged
-again: the hub refuses the same challenge with the ruling. Work to the
-record. New evidence is a new passage or a new record, never the same
-challenge filed again.
+better change (`decline`, with a note), or rule that it stands (`none`).
+A person who rules that it stands may leave the note out: the reason
+kept is then your own `## Against`, the case for the record as it
+stands, so write it as the answer the next agent will read. With
+`all: true` beside `accept` or `none` (in the rule call, or the header
+of a ruling patch), the ruling takes every open challenge to that
+record, oldest first, and answers what each one did. Words ruled to
+stand are not challenged again: the hub refuses the same challenge with
+the ruling. Work to the record. New evidence is a new passage or a new
+record, never the same challenge filed again. When the record is
+replaced while a challenge waits, the challenge closes by itself
+(guide#conflicts-between-records).
 
 ### Ruling policies
 
@@ -5665,7 +5712,13 @@ note you may change has Edit or retract under it.
   a note. The body says where to do the act and how, in steps a person
   can follow, and never says an agent closes it. A yes or a no, such as
   leave to delete or to send, is words: ask it with choices, never a
-  step. Send one card for one wish, never a question and a step for the
+  step. A step is never a second ask for what the hub already asks: an
+  open conflict or challenge, and a record that waits for its ruling,
+  are in their rulers' Inbox, each on a page with its own presses. A
+  step that names an open one by `conflicts/<n>` is refused. So is a
+  `needs: act` step with no `act` that names a record with an open one,
+  or a record that waits for its ruling. The refusal hands you the
+  links: name each in your reply, as its link, with the press it takes. Send one card for one wish, never a question and a step for the
   same thing. When you tell the person, say where they act and what
   they press: do the steps and press I did it on the item. Never tell
   them to answer in the conversation what the item asks.
