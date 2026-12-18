@@ -7035,8 +7035,12 @@ Templates by type of space (VAN-3112):
   `{"strongest": "<model>"}`, or on Admin, Jobs. Until one is named,
   such a template does not install; once installs run on it, it is
   changed to another model, never cleared.
-- A job that is on runs once by hand: `POST /api/v1/installs/<id>/run`,
-  or Run now on the space's Jobs page or Your jobs. A personal job's person runs their own, and
+- A job that is on runs once by hand: `vantage_job_run` with `{"job":
+  "<template or install id>"}` (a template name runs your own personal
+  job), `POST /api/v1/installs/<id>/run`, or Run now on the space's
+  Jobs page or Your jobs. A command or a conversation that would do a
+  job's work starts the job instead, so the work runs once, in the
+  job's sandbox, with the job's tools. A personal job's person runs their own, and
   an admin runs it for a person it serves with `{"person":
   "<address>"}`. `{"ask": "<words>"}` tells that one run what to do;
   the job reads it as data in its trigger. A job that finished work
