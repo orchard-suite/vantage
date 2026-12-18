@@ -10520,7 +10520,9 @@ to that link.
   place. Nothing else of the type changes. Every Jira mirror carries the
   ticket's priority as a `priority` text label (its name: Blocker, Major,
   Minor) unless the mapping names `Priority` itself, or `Priority: ~` to
-  leave it out. To
+  leave it out. A `Priority: ~` a mapping held before the hub carried the
+  priority said nothing against it: the mirror's next run takes it out of
+  the mapping and carries the priority. To
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.

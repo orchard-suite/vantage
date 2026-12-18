@@ -20,7 +20,7 @@ import { parseMapping, type Mapping } from './tracking/import-map.ts';
 import { inKindTerms } from './tracking/import-kinds.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
-import { declareMirrorLabels, withStandardLabels } from './sources/mirror-kind.ts';
+import { declareMirrorLabels, STANDARD_LABELS, withStandardLabels } from './sources/mirror-kind.ts';
 import { parseWikiMapping } from './sources/wiki-map.ts';
 import { trackerName } from './tracking/mirrored.ts';
 import { wikiFacts, wikiLines } from './sources/wiki-mirror.ts';
@@ -115,7 +115,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
   const at = config.data as { url: string; project?: string; space?: string };
   // A Confluence mapping is rules, each an import mapping of its own; a Jira mapping is one.
-  const mappings: Mapping[] = wiki ? parseWikiMapping(input.mapping).items.map((r) => r.mapping) : [withStandardLabels(parseMapping(input.mapping))];
+  const mappings: Mapping[] = wiki ? parseWikiMapping(input.mapping).items.map((r) => r.mapping) : [withStandardLabels(parseMapping(input.mapping), Object.keys(STANDARD_LABELS))];
   if (!wiki && !input.kind) throw badRequest('a Jira mirror names the kind its tickets become');
   if (wiki && mappings.length && !input.kind) throw badRequest('a mapping whose rules make template pages items names the kind they become');
   let kind: KindRow | undefined;
@@ -132,11 +132,11 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const declared: string[] = [];
   if (kind) for (const m of placed) declared.push(...(await declareMirrorLabels(ctx, p, ws.id, kind, m)));
   await ctx.db.query(
-    `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once) values ($1, $2, $3, $11, $4, $5, $6, $7, true, $8, $9)
-     on conflict (workspace_id) do update set source_id = excluded.source_id, tracker = excluded.tracker, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, live = true, cut_by = null, cut_at = null,
+    `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once, standard) values ($1, $2, $3, $11, $4, $5, $6, $7, true, $8, $9, $12)
+     on conflict (workspace_id) do update set source_id = excluded.source_id, tracker = excluded.tracker, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, standard = excluded.standard, live = true, cut_by = null, cut_at = null,
        read_all = workspace_mirrors.read_all or $10::boolean or workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id,
        unmapped = case when workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id then '{}'::jsonb else workspace_mirrors.unmapped end`,
-    [ws.id, p.orgId, found.id, site, project, kind?.id ?? null, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm, wiki ? 'confluence' : 'jira'],
+    [ws.id, p.orgId, found.id, site, project, kind?.id ?? null, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm, wiki ? 'confluence' : 'jira', wiki ? [] : Object.keys(STANDARD_LABELS)],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
   await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, ...(kind ? { kind: kind.address } : {}), project, site, ...(input.once ? { once: input.once } : {}), ...(declared.length ? { declared } : {}) });

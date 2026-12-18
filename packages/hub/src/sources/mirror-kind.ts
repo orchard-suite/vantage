@@ -10,7 +10,9 @@
  * declared by the first value a run brings: the hub declares it as it
  * writes that batch. A Jira mirror also fills the labels of the tracker's
  * own fields in `STANDARD_LABELS` unless its mapping names the field or
- * fills the label itself. Every batch a run writes declares what a kind
+ * fills the label itself. A ~ on one, written before the mapping knew the
+ * hub carries it (`standard` on the mirror), is no word against it: the
+ * mirror's next run takes it out of the mapping. Every batch a run writes declares what a kind
  * still lacks, so a label new to the mirror reaches the kinds of a mirror
  * made before it on its next run. A label declared on a kind that already
  * holds items is one they do not carry yet: its fields are owed a fill
@@ -46,8 +48,19 @@ const SHAPES: FieldShapes = JIRA_FIELDS;
  */
 export const STANDARD_LABELS: Readonly<Record<string, string>> = { Priority: 'priority' };
 
-/** A Jira mirror's mapping with the standard labels its own words leave out. */
-export function withStandardLabels(m: Mapping): Mapping {
+/**
+ * The standard fields a mapping leaves out with ~ before it knew the hub
+ * carries them: a ~ written then said nothing against the label. `known`
+ * names the standard fields the mapping was written knowing of.
+ */
+export function staleLeftOut(m: Mapping, known: readonly string[]): string[] {
+  return Object.keys(STANDARD_LABELS).filter((field) => m.labels[field] === null && !known.includes(field));
+}
+
+/** A Jira mirror's mapping with the standard labels its own words leave out; a ~ written before it knew of one (`staleLeftOut`) is no word. */
+export function withStandardLabels(given: Mapping, known: readonly string[]): Mapping {
+  const stale = staleLeftOut(given, known);
+  const m = stale.length ? { ...given, labels: Object.fromEntries(Object.entries(given.labels).filter(([field]) => !stale.includes(field))) } : given;
   const filled = new Set(Object.values(m.labels).flatMap((map) => (map && 'label' in map ? [map.label] : [])));
   const added = Object.entries(STANDARD_LABELS).filter(([field, label]) => !(field in m.labels) && !filled.has(label));
   return added.length ? { ...m, labels: { ...m.labels, ...Object.fromEntries(added.map(([field, label]) => [field, { label }])) } } : m;

@@ -12,6 +12,7 @@
  * that arrives in a later batch is made when it arrives. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
+import { parseDocument } from 'yaml';
 import { mint } from '../tracking/codes.ts';
 import { once } from '../load/loader.ts';
 import { mappedFields, masksIn, mediaType, type Ticket } from '@vantage/connectors';
@@ -35,7 +36,7 @@ import { addUnmapped, keepLabels, parseMapping, personKey, placeTicket, type Map
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
-import { declareMissingLabels, withStandardLabels } from './mirror-kind.ts';
+import { declareMissingLabels, STANDARD_LABELS, staleLeftOut, withStandardLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
 import { maskMirror } from './mirror-mask.ts';
@@ -68,6 +69,8 @@ export interface MirrorRow {
   readonly masked_rules: number;
   /** The tracker fields whose labels its items do not carry yet, read alone for every ticket until a run reaches the last (mirror-fill.ts). */
   readonly fill: string[];
+  /** The tracker's own fields its mapping was written knowing the hub carries as standard labels (mirror-kind.ts). */
+  readonly standard: string[];
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
@@ -348,7 +351,29 @@ export function keptUnmapped(before: Unmapped, run: Unmapped): Unmapped {
 export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
 
 /** The mapping a mirror writes its tickets by: its own, and for a Jira mirror the standard labels it leaves out. */
-export const mirrorMapping = (m: Pick<MirrorRow, 'tracker' | 'mapping'>): Mapping => (m.tracker === 'jira' ? withStandardLabels(parseMapping(m.mapping)) : parseMapping(m.mapping));
+export const mirrorMapping = (m: Pick<MirrorRow, 'tracker' | 'mapping' | 'standard'>): Mapping => (m.tracker === 'jira' ? withStandardLabels(parseMapping(m.mapping), m.standard) : parseMapping(m.mapping));
+
+/**
+ * Brings a Jira mirror's mapping up to the standard labels the hub carries,
+ * once each: a ~ on one, written before the mapping knew of it, is taken out
+ * of the mapping's text, so the mapping says what the mirror does, and the
+ * mirror then knows every standard field. Answers the fields it took out.
+ */
+export async function settleStandard(ctx: AppContext, source: Pick<SourceRow, 'id'>): Promise<string[]> {
+  const m = await liveMirrorBySource(ctx.db, source.id);
+  const all = Object.keys(STANDARD_LABELS);
+  if (m?.tracker !== 'jira' || all.every((f) => m.standard.includes(f))) return [];
+  const stale = staleLeftOut(parseMapping(m.mapping), m.standard);
+  let text = m.mapping;
+  if (stale.length) {
+    const doc = parseDocument(m.mapping);
+    for (const field of stale) doc.deleteIn(['labels', field]);
+    text = String(doc);
+  }
+  await ctx.db.query('update workspace_mirrors set mapping = $2, standard = $3 where workspace_id = $1 and mapping = $4', [m.workspace_id, text, all, m.mapping]);
+  ctx.log.info('mirror.standard.settled', { workspaceId: m.workspace_id, sourceId: source.id, cleared: stale, standard: all });
+  return stale;
+}
 
 /** Every tracker field the source's live mirror's mapping names, custom fields among them, for its connector to read; none when it writes no live mirror. */
 export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> {

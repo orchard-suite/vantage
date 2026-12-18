@@ -3625,7 +3625,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   site lacks is a warning on the run, and a custom field's label is declared by
   the first value a run brings, since only Jira knows its type. Every Jira
   mirror fills a `priority` text label with the ticket's priority name unless
-  its mapping names the field or fills the label itself; a label only a type's
+  its mapping names the field or fills the label itself, and a `~` on the field
+  written before the hub carried it is no word against it: the mirror's next
+  run takes it out of the mapping. A label only a type's
   base has, as another type, is declared on the type in the base's place. A
   label the hub declares on a type that already holds items owes those items a
   fill: the mirror's runs read the label's fields alone across every ticket, a

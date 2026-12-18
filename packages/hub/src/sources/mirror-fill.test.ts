@@ -4,7 +4,8 @@ import { world } from '../testing.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { ingestBatch } from './ingest.ts';
-import { keepMirrorLabels, mirrorTickets } from './mirror.ts';
+import { keepMirrorLabels, mirrorFields, mirrorTickets } from './mirror.ts';
+import { parseMapping } from '../tracking/import-map.ts';
 import { sourceById } from './repo.ts';
 import { f, ticket } from './mirror-kit.ts';
 
@@ -115,5 +116,81 @@ describe("a Jira mirror carries each ticket's priority", () => {
     expect(await s.labelsOf('SHOP-3')).toEqual({ components: 'Web', priority: 'Trivial' });
     expect(await s.fill()).toEqual([]);
     expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).not.toHaveProperty('fill');
+  });
+});
+
+/** A mirror kind its tracker's workflow drew on the base for people's work, with the labels an earlier mirror declared and no priority of its own. */
+const DRAWN = `title: Desk
+kind:
+  name: Desk
+  base: people-work
+  parts: [desk]
+  labels:
+    - { name: opened, type: date }
+    - { name: closed, type: date }
+    - { name: components, type: text }
+    - { name: issue_type, type: text }
+views: []
+`;
+
+/** A mapping as mirrors made before the hub carried the priority keep it: the priority left out with ~, as their makers silenced an unplaced field. */
+const EARLIER = `
+type: Issue Type
+state: Status
+states:
+  desk: { To Do: todo, In Progress: in-progress, Done: done }
+owner: Assignee
+people: { acct-ada: ada@example.com }
+labels:
+  Priority: ~
+  Components: { label: components }
+  Issue Type: { label: issue_type }
+dates: { created: opened, closed: closed }
+`;
+
+/** A live Jira mirror made before the hub carried the priority: its kind on the base for people's work, its items DESK-1 and DESK-2 with no priority. */
+const desk = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const r = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Desk Jira' }) });
+  const mirror = String(r.body['slug']);
+  expect((await t.json(`/api/v1/workspaces/${mirror}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: DRAWN }) })).status).toBe(201);
+  const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [mirror]))[0]!;
+  await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm2', $1, 'Jira DESK', 'jira-mirror', $2, 'jira-desk', 'jm2-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'DESK', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
+  expect((await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira-desk', kind: 'desk', mapping: EARLIER }) })).status).toBe(200);
+  const fields = { 'Issue Type': f('Task'), Status: f('To Do'), Components: f('Web') };
+  expect(await mirrorTickets(t.ctx, (await sourceById(t.ctx.db, 'jm2'))!, [ticket('DESK-1', { fields }), ticket('DESK-2', { fields })])).toMatchObject({ created: 2, warnings: [] });
+  // Made before the hub carried any standard label, and read in full since.
+  await t.ctx.db.query("update workspace_mirrors set standard = '{}', read_all = false where workspace_id = $1", [w.id]);
+  return { mirror, workspaceId: w.id, orgId: w.org_id };
+});
+
+const SETUP = { statuses: [{ id: '1', name: 'To Do', class: 'not-started' as const, types: ['Task'] }, { id: '2', name: 'In Progress', class: 'in-progress' as const, types: ['Task'] }, { id: '3', name: 'Done', class: 'done' as const, types: ['Task'] }], boards: [] };
+
+describe('a mirror made before the hub carried the priority', () => {
+  test("on the base for people's work, a run with its setup and no ticket declares the priority, owes its items the fill, and takes the stale ~ out of its mapping", async () => {
+    const t = await desk({ connectors: [jiraMirrorConnector as Connector] });
+    const source = (await sourceById(t.ctx.db, 'jm2'))!;
+    const kind = async () => (await kindNamed(t.ctx.db, t.made.orgId, `${t.made.mirror}/desk`))!.definition;
+    const row = async () => (await t.ctx.db.query<{ fill: string[]; mapping: string; standard: string[] }>('select fill, mapping, standard from workspace_mirrors where workspace_id = $1', [t.made.workspaceId]))[0]!;
+    // the base's priority is a choice of its own words, which the tracker's priority names do not fill
+    expect((await kind()).base).toBe('people-work');
+    expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('choice');
+    expect(await t.ctx.db.query("select key from items where key in ('DESK-1', 'DESK-2') and labels ? 'priority'")).toEqual([]);
+
+    const r = await ingestBatch(t.ctx, { source, batch: { source: 'jira-desk', observed: new Date().toISOString(), partial: true, entities: [], relations: [], tickets: [], setup: SETUP }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'connector-client:jm2-client' });
+    expect(r.warnings.filter((w) => w.includes('label'))).toEqual([]);
+    expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('text');
+    const after = await row();
+    expect(after.fill).toEqual(['Priority']);
+    expect(after.standard).toEqual(['Priority']);
+    expect(parseMapping(after.mapping).labels).not.toHaveProperty('Priority');
+    expect((await servedConfig(t.ctx, source)) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
+    expect(await mirrorFields(t.ctx.db, 'jm2')).toContain('Priority');
+
+    // a ~ written once the mapping knew the hub carries the priority is the mapping's own word, and stays
+    await t.ctx.db.query('update workspace_mirrors set mapping = $2 where workspace_id = $1', [t.made.workspaceId, EARLIER]);
+    await ingestBatch(t.ctx, { source, batch: { source: 'jira-desk', observed: new Date().toISOString(), partial: true, entities: [], relations: [], tickets: [], setup: SETUP }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'connector-client:jm2-client' });
+    expect(parseMapping((await row()).mapping).labels['Priority']).toBeNull();
+    expect(await mirrorFields(t.ctx.db, 'jm2')).not.toContain('Priority');
   });
 });

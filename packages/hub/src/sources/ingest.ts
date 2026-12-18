@@ -23,7 +23,7 @@ import { keepHistory, readHistory } from './history.ts';
 import { missedPushes } from './forge-heard.ts';
 import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
-import { keepMirrorLabels, mirrorTickets } from './mirror.ts';
+import { keepMirrorLabels, mirrorTickets, settleStandard } from './mirror.ts';
 import { fillMirror } from './mirror-fill.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
 import { mirrorWiki } from './wiki-mirror.ts';
@@ -55,6 +55,10 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   const log = ctx.log.child({ sourceId: source.id, source: source.slug, trigger: input.trigger });
   log.info('ingest.start', { entities: input.batch.entities.length, relations: input.batch.relations.length, partial: input.batch.partial ?? false });
   const warnings = [...(input.warnings ?? []), ...(input.batch.warnings ?? [])];
+  if (input.batch.setup || input.batch.tickets?.length || input.batch.filled) {
+    // A Jira mirror's mapping is brought up to the standard labels before anything reads it: a ~ written before it knew of one goes.
+    await settleStandard(ctx, source).catch((err: unknown) => warnings.push(`the mapping was not brought up to the standard labels: ${(err as Error).message}`));
+  }
   if (input.batch.setup) {
     // A mirror's tracker setup comes first (VAN-3052): its workflow and boards, and the mapping its tickets are written by.
     const kept = await applyTrackerSetup(ctx, source, input.batch.setup).catch((err: unknown) => (warnings.push(`the tracker's setup was not kept: ${(err as Error).message}`), undefined));
