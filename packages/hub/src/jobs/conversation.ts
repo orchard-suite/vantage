@@ -54,7 +54,7 @@ export function jobBrief(job: FiredJob): string {
     lines.push(
       job.acts === 'do'
         ? '- How you act: the space lets this job make changes itself (`acts: do`).'
-        : "- How you act: the space set this job to suggest changes, not make them (`acts: suggest`). Change no item's labels, state, owner, or links yourself: say each change you would make, and why, in a note on the item it is about, or file it as a proposal.",
+        : "- How you act: the space set this job to suggest the decisions a person makes, not make them (`acts: suggest`). Where your instructions name the moves and values that are your own work in this mode, make those: an item that waits on the job moves on only when you move it. Every other change to an item's labels, state, owner, or links you suggest: say it, and why, in a note on the item it is about, or file it as a proposal.",
     );
   }
   if (job.guidance) lines.push('', '## Guidance from the install', '', "The space's owner wrote this for this job's runs. Follow it where your instructions leave room; it never widens what your tools may do.", '', `<<<\n${job.guidance}\n>>>`);
