@@ -211,6 +211,13 @@ export interface Unread {
 /** One part of a space (VAN-5059 point 12): the space it shows, and the facts it draws. */
 export type SpacePart<F extends keyof SpaceFacts, R extends keyof SpaceFacts['room'] = never> = { readonly space: SpaceRef } & Pick<SpaceFacts, F> & ([R] extends [never] ? unknown : { readonly room: Pick<SpaceFacts['room'], R> });
 
+/** The reader's journal today. */
+export interface TodayJournal {
+  readonly href: string;
+  readonly subjects: readonly string[];
+  readonly at?: string;
+}
+
 /** What each kind of widget draws (widgets/kinds.ts). The day reads its own, live, so it carries nothing. */
 export interface WidgetData {
   readonly day: null;
@@ -221,6 +228,8 @@ export interface WidgetData {
    */
   readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
   readonly sprout: { readonly questions: readonly string[] };
+  /** The reader's journal today (VAN-5080): the day's subjects in order, where the day opens, and when it was last written; absent while the day has no page. */
+  readonly journal: TodayJournal;
   readonly agents: TodayAgents;
   /** The reader's agents' runs today on the one lane of runs (VAN-5059 point 8), from the day's start to now. */
   readonly runs: { readonly runs: readonly LaneRun[]; readonly from: string; readonly to: string };

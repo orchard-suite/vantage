@@ -38,6 +38,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   day: { what: 'Your meetings, mail, and calls today, on one line.', start: 'Fills in once Vantage can read your Microsoft 365.', failed: again('Your day') },
   asks: { what: 'Anything that waits on your answer or your yes.', start: 'When someone needs you, it shows here first.', failed: again('What waits on you') },
   sprout: { what: 'Sprout, the assistant that knows your work.', start: 'Ask it anything about your day.', act: ask('Ask Sprout', 'What should I look at today?'), failed: again('Sprout') },
+  journal: { what: 'Your journal: what happened today, what was learned, and what was decided.', start: 'Your agents write it as you work with them, or write it yourself.', failed: again('Your journal') },
   agents: { what: 'The agents that work for you, and what each did since yesterday.', start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Your agents') },
   runs: { what: "Each run of your agents today, one bar from its start to its end, colored by how it stands.", start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Runs today') },
   delivered: { what: 'What your jobs made for you today, such as a briefing, each one tap away.', start: 'Shows once a job you turned on makes something.', failed: again('What your jobs made') },

@@ -134,6 +134,23 @@ export async function dayText(ctx: AppContext, ws: { readonly id: string; readon
   return { day, text: await textOf(ctx, ws.org_id, head.hash), revision: head.revision, head };
 }
 
+/** A person's own journal on one day, read with its personal space in one statement: the space's slug and the day as it stands; absent for a person with no personal space. */
+export async function personalDay(ctx: AppContext, orgId: string, userId: string, day: string): Promise<{ readonly slug: string; readonly state: DayState } | undefined> {
+  const rows = await ctx.dbRead.query<{ slug: string; org_id: string; id: string | null } & Omit<VersionRow, 'id'>>(
+    `select w.slug, w.org_id, ${VERSION_COLUMNS} from workspaces w
+       left join journal_days d on d.workspace_id = w.id and d.day = $3
+       left join journal_versions v on v.id = d.head_version_id
+       left join users u on u.id = v.author_user_id
+      where w.org_id = $1 and w.owner_user_id = $2 and w.kind = 'personal' limit 1`,
+    [orgId, userId, day],
+  );
+  const r = rows[0];
+  if (!r) return undefined;
+  if (r.id === null) return { slug: r.slug, state: { day, text: '', revision: EMPTY_REVISION, head: undefined } };
+  const head = versionOf({ ...r, id: r.id });
+  return { slug: r.slug, state: { day, text: await textOf(ctx, r.org_id, head.hash), revision: head.revision, head } };
+}
+
 /** A day's versions, newest first. */
 export async function dayVersions(ctx: AppContext, workspaceId: string, day: string, limit = 200): Promise<DayVersion[]> {
   const rows = await ctx.db.query<VersionRow>(`select ${VERSION_COLUMNS} from journal_versions v left join users u on u.id = v.author_user_id where v.workspace_id = $1 and v.day = $2 order by v.created_at desc, v.id desc limit $3`, [workspaceId, day, limit]);

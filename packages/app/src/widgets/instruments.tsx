@@ -1,5 +1,5 @@
 /**
- * The instruments (VAN-5057 point 4): agents, what they delivered
+ * The instruments (VAN-5057 point 4): the journal (VAN-5080), agents, what they delivered
  * (VAN-5071), goals, upkeep, shipped, and programs. Each is a number, one sentence, and a small picture; at its
  * medium size, or opened in place, the list behind the number. Each links
  * the page that holds all of it. One that does not apply to the reader yet,
@@ -124,6 +124,36 @@ export function DeliveredWidget({ data, size }: { readonly data: WidgetData['del
                     {d.times > 1 ? `, ${d.times} runs` : null}
                   </span>
                   <Ago at={d.at} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Few>
+      ) : null}
+    </Instrument>
+  );
+}
+
+/** The reader's journal today: how many subjects, when it was last written, and each subject opening the day. */
+export function JournalWidget({ data, size }: { readonly data: WidgetData['journal']; readonly size: WidgetSize }) {
+  const n = data.subjects.length;
+  const line = data.at ? (
+    <>
+      {n === 1 ? 'subject today, last written ' : 'subjects today, last written '}
+      <Ago at={data.at} />
+    </>
+  ) : (
+    'Nothing written yet today.'
+  );
+  return (
+    <Instrument kind="journal" size={size} icon="clock" n={n} line={line} more={{ href: data.href, text: 'Journal' }}>
+      {n ? (
+        <Few items={data.subjects} keep={KEEP} word="subjects">
+          {(shown) => (
+            <ul className="wg-runs wg-subj">
+              {shown.map((s, i) => (
+                <li key={i}>
+                  <a href={data.href}>{s}</a>
                 </li>
               ))}
             </ul>

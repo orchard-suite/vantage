@@ -26,6 +26,7 @@ import type { BaseKind } from '@vantage/model';
 import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
+import { dayOf } from '../day.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { pagePrefs, type PagePrefs } from '../prefs/model.ts';
 import { factsOf } from '../widgets/applies.ts';
@@ -95,6 +96,8 @@ export interface ShellSpace {
   readonly author: boolean;
   /** It keeps a journal (a personal space, or a team space that turned one on). */
   readonly journal: boolean;
+  /** Its journal has a page for the hub's today. */
+  readonly today?: true;
   /** The reader owns it: their personal space, or a team space they hold. */
   readonly own: boolean;
   /** A person's own space, not a team's. */
@@ -157,9 +160,10 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters'], defs: readonly AreaDefinition[]): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters'], defs: readonly AreaDefinition[], today: boolean): ShellSpace {
   return {
     slug: w.slug,
+    ...(today ? { today: true as const } : {}),
     ...(starters ? { starters } : {}),
     ...(jobs ? { jobs } : {}),
     ...(standard !== undefined ? { standard } : {}),
@@ -201,7 +205,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   const authored = new Set(workspaces.filter((w) => w.role === 'author').map((w) => w.id));
   const starts = await startersOf(ctx.dbRead, p.orgId, kinds.filter((k) => authored.has(k.workspace_id)));
   const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
-  const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
+  const [counts, jobs, written] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id)), writtenToday(ctx, workspaces.filter(keepsJournal))]);
   const ids = new Set(scopes.map((s) => s.id));
   const slugOf = new Map(listed.map((w) => [w.id, w.slug]));
   const spaces = Object.fromEntries(
@@ -222,10 +226,18 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
         jobs.get(w.id),
         starters.get(w.id),
         defs,
+        written.has(w.id),
       ),
     ]),
   );
   return { prefs: pagePrefs(prefs), starred, scopes, spaces, badges, facts, empty, recent };
+}
+
+/** The journals among `spaces` that have a page for the hub's today. */
+async function writtenToday(ctx: AppContext, spaces: readonly AccessibleWorkspace[]): Promise<Set<string>> {
+  if (!spaces.length) return new Set();
+  const rows = await ctx.dbRead.query<{ id: string }>('select workspace_id as id from journal_days where workspace_id = any($1::text[]) and day = $2 and size > 0', [spaces.map((w) => w.id), dayOf()]);
+  return new Set(rows.map((r) => r.id));
 }
 
 /** The workspaces among `ids` the reader was granted by name, or where they own, hold, ask, or are delegated an item. */

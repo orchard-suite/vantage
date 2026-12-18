@@ -906,8 +906,10 @@ export interface IndexTarget {
   document in their area (`POST /api/v1/documents/:id/open-copy`, or the
   document's menu): a new document in their personal space without those
   blocks, by their own hand, never an agent or a background run, audited
-  as `document.open-copy`. Journal is a line of a space's panel beside
-  Overview, never under More.
+  as `document.open-copy`. Journal is the first line of a space's panel
+  that keeps one, never under More, marked `today` once today has a page;
+  away from their own space, a person still sees its Journal line under
+  Your space (VAN-5080).
   Turning the area off archives it whole; turning it on again brings it
   back.
 - A space's areas (VAN-2033): a team or program space keeps
@@ -1005,14 +1007,16 @@ export interface IndexTarget {
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in and were not granted by name starts hidden; hidden spaces wait under Show hidden at the foot,
-  and search, the palette, and links still find them. The open space shows its Overview; one Work line, its
+  and search, the palette, and links still find them. The open space shows its Journal first when it keeps one, then its Overview; one Work line, its
   whole work list, with no count, since the list's own head says what it holds (VAN-5073); a starred document names
   its space only when the names differ; its Goals (one line
   for every kind built on goal, which leaves the Work line, to the
   Goals place cut to the space, so there is one Goals page); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
-  pages share. The panel folds from its toggle at the top bar's start or
+  pages share. A person's own space orders them Journal, Overview,
+  Work, Goals, Docs, Records, Orchestrate, and hides a registry that
+  holds nothing yet unless the page is on it. The panel folds from its toggle at the top bar's start or
   with `[`, and the hub keeps that per person (the preferences below); at
   1100px and below it lays over the page. One place is current: a rail
   place, or a row in the panel, never both. The top bar holds the panel's
@@ -1299,6 +1303,8 @@ export interface IndexTarget {
   four of the list behind the number with the rest a press away; at the
   small size the list opens in place, and opens at first while it counts
   something that needs the person:
+  the person's journal today, how many subjects and when it was last
+  written, each subject opening the day (VAN-5080);
   the agents' runs since yesterday, a failed or stopped one first and in
   red, and one whose session waits for its person as waiting, as the
   day draws it; what their jobs delivered today, newest first, each

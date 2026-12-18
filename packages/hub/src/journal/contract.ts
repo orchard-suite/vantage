@@ -101,12 +101,13 @@ export function listText(dir: string, pages: readonly { readonly path: string; r
 }
 
 /** One "## " subject of a page. */
-interface Subject {
+export interface Subject {
   readonly heading: string;
   readonly text: string;
 }
 
-function subjects(page: string): Subject[] {
+/** A page's "## " subjects, in order. */
+export function subjects(page: string): Subject[] {
   const out: { heading: string; lines: string[] }[] = [];
   for (const line of page.split('\n')) {
     if (line.startsWith('## ')) out.push({ heading: line.slice(3).trim(), lines: [] });
