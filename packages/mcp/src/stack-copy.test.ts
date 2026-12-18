@@ -22,3 +22,23 @@ test("writing the stack into user memory never loses the person's own lines, and
   writeInto(file, 'https://hub.example.com', '');
   expect(readFileSync(file, 'utf8')).toBe('# Mine\n\nKeep this.\n\nAdded after.\n\n<!-- vantage stack from https://other.example.org: written by the Vantage plugin at each session start; edit it in the hub -->\nElsewhere.\n<!-- end of the vantage stack from https://other.example.org -->\n');
 });
+
+test('the estate and person layers go into user memory; the session gets its own domains and program, or where to read them when they are too long', async () => {
+  const { refreshStack, SESSION_ROOM } = await import('./stack-copy.ts');
+  process.env['XDG_CACHE_HOME'] = join(dir, 'cache');
+  const into = join(dir, 'memory.md');
+  const answer = (session: string) => async () => Response.json({ version: 'v1', text: 'all', shared: 'Estate and person.', session, parts: [{ layer: 'estate', name: 'estate', version: '1' }] });
+  const games = await refreshStack('https://hub.example.com', answer('Domain games.'), 'arcade', new Date(), into);
+  expect(readFileSync(into, 'utf8')).toContain('Estate and person.');
+  expect(readFileSync(into, 'utf8')).not.toContain('Domain games.');
+  expect(games.session).toBe('Domain games.');
+  // Another session in another space writes the same memory and its own copy.
+  const shop = await refreshStack('https://hub.example.com', answer('Domain engineering.'), 'shop', new Date(), into);
+  expect(shop.session).toBe('Domain engineering.');
+  expect(readFileSync(games.path, 'utf8')).toBe('Domain games.\n');
+  const long = await refreshStack('https://hub.example.com', answer('x'.repeat(SESSION_ROOM + 1)), 'big', new Date(), into);
+  expect(long.session).toContain(`Read ${long.path} now, whole`);
+  // A hub that does not answer leaves the copy, and the session still gets it.
+  const down = await refreshStack('https://hub.example.com', async () => { throw new Error('down'); }, 'arcade', new Date(), into);
+  expect(down.session).toBe('Domain games.');
+});

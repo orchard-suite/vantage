@@ -6012,8 +6012,17 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   and open to them, else the organization's. It keeps that persona; when
   it is turned off or closed to the person, the next turn falls back and
   the conversation says so.
+- `instructions/domain/<pack>`: a domain's layer (ORC-0080 point 7),
+  named as the Toolshed pack that holds the domain's tools. It reaches
+  everyone who holds that pack, as Toolshed's rings say; the hub keeps no
+  member list of its own. Anyone reads it; only an admin writes it, and
+  writing a new name makes one. The estate's header lists every domain.
 - `instructions/<workspace>`: a team space's layer, for the people
   in it. Its owner or an admin writes it, and it is live as it is saved.
+  Its header's `domains:` names the domains work in the space reads, by
+  pack name (`domains: [engineering]`; `[]` for none), and changes no
+  text. A space that names none, and a session in no space, read every
+  domain the person holds; `domains: null` clears the list.
 - The person's own: their `sprout.instructions` preference, which only
   they set, signed in, on their settings page.
 - `instructions/@me`: read only. What a session of yours is told, each
@@ -6039,23 +6048,28 @@ The same layers reach every place a person works (ORC-0080): Sprout,
 every conversation the shared host opens for them, and the agent on
 their laptop. Lowest first: the runtime's own words (Sprout's kernel, or
 Claude Code's with its template's), the estate (`instructions`), each
-domain (the layer of the home space of each scope above the space,
-outermost first), the program (`instructions/<workspace>`), and the
-person (their persona, then their standing instructions). Each part
-carries its version, so a session can say which it ran.
+domain whose pack the person holds (those the space names, else every
+one), the program (`instructions/<workspace>`), and the person (their
+persona, then their standing instructions). Each part carries its
+version, so a session can say which it ran.
 
 On a laptop, the plugin's session-start hook reads your stack from the
-hub you are signed in to, keeps a copy at
-`~/.cache/vantage/stack/<hub>/_.md`, and writes it between two marker
-lines into your user memory (`~/.claude/CLAUDE.md`, or the file
-`VANTAGE_STACK_INTO` names), so every session after this one loads it.
-The rest of that file is yours and stays as it is; edit the stack in the
-hub, never between the markers. In a repository its estate maps to a
-space, it also keeps `<space>.md`, which adds that space's domains and
-its own layer. The hook says one line: its version and path, or how old
-the copy is when the hub does not answer. When it says the text changed
-since the session loaded it, read the file: it replaces what was loaded.
-`vantage stack [--space <slug>] [--into <file>]` does the same by hand.
+hub you are signed in to, in two parts. The estate's layer and yours are
+alike for every session: it writes them between two marker lines into
+your user memory (`~/.claude/CLAUDE.md`, or the file `VANTAGE_STACK_INTO`
+names). The rest of that file is yours and stays as it is; edit the
+stack in the hub, never between the markers. The domains and the program
+follow where a session works: in a repository its estate maps to a
+space, that space's; elsewhere, every domain you hold and each team
+space's. The hook hands them to that session alone, as its own words, so
+two sessions in two programs never read each other's, and keeps a copy
+at `~/.cache/vantage/stack/<hub>/<space>.md` (`_.md` for no space). A
+part too long for a hook to hand over (9,000 characters) is named by its
+path, to read whole. Then one line: the version, or how old the copy is
+when the hub does not answer. When it says your memory's part changed
+since the session loaded it, read that file: it replaces what was
+loaded. `vantage stack [--space <slug>] [--into <file>]` does the same by
+hand.
 
 #### Its model
 

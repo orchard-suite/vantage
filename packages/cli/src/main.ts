@@ -268,11 +268,9 @@ async function main(argv: string[]): Promise<number> {
       const link = readHubLink();
       if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
       const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
-      const space = str('space');
-      // The general copy goes into user memory; a space's adds its domains and its program's own, and stays a file.
-      const lines = [(await refreshStack(link.url, rest, undefined, new Date(), str('into') ?? stackInto())).line];
-      if (space) lines.push((await refreshStack(link.url, rest, space)).line);
-      console.log(lines.join('\n'));
+      // The estate's and the person's layers go into user memory, alike for every session; this session's domains and program are its own, said here.
+      const got = await refreshStack(link.url, rest, str('space'), new Date(), str('into') ?? stackInto());
+      console.log([got.session, got.line].filter(Boolean).join('\n\n'));
       return 0;
     }
     case 'listen':
