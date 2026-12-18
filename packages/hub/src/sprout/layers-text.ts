@@ -36,6 +36,7 @@ import { sproutLayers, type Layers } from './instructions.ts';
 import { DOMAIN_NAME, domainWords, spaceDomains } from './domains.ts';
 import { domainLayer, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveDomains, liveLayers, livePersonaVersions, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
 import { followedPersona } from './persona-follow.ts';
+import { factsText } from './stack.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
 import { sproutSettings } from './settings.ts';
 import { overrides } from '../roles.ts';
@@ -84,8 +85,8 @@ async function teamsOf(ctx: AppContext, p: Principal): Promise<AccessibleWorkspa
  */
 export async function sessionLayers(ctx: AppContext, p: Principal, pick?: string | null): Promise<Layers> {
   const teams = await teamsOf(ctx, p);
-  const [{ estate, workspaces }, { persona, fell }, domains] = await Promise.all([liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p)]);
-  return { estate, domains: domains.map(({ name, text }) => ({ name, text })), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
+  const [{ estate, workspaces }, { persona, fell }, domains, prefs] = await Promise.all([liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p), readPrefs(ctx.db, p.userId)]);
+  return { estate, domains: domains.map(({ name, text }) => ({ name, text })), facts: factsText(prefs['person.facts']), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
 }
 
 const when = (d: Date | null): string => (d ? d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '');
@@ -186,7 +187,9 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
         ? `Estate: set by its admins, at ${INSTRUCTIONS}`
         : l.layer === 'persona'
           ? `Persona ${l.persona}: set by its admins, at ${personaAddress(l.persona)}`
-          : l.layer === 'domain'
+          : l.layer === 'facts'
+            ? 'Your facts: the person.facts preference on your settings page'
+            : l.layer === 'domain'
             ? `Domain ${l.domain}: for those who hold its pack, at ${domainAddress(l.domain)}`
             : l.layer === 'workspace'
             ? `Space ${l.workspace}: set by its owners, at ${instructionsAddress(l.workspace)}`

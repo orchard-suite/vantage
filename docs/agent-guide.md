@@ -6024,7 +6024,11 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   text. A space that names none, and a session in no space, read every
   domain the person holds; `domains: null` clears the list.
 - The person's own: their `sprout.instructions` preference, which only
-  they set, signed in, on their settings page.
+  they set, signed in, on their settings page. Beside it, their facts
+  (`person.facts`: their addresses, machines, and accounts, as `Label:
+  value` lines on the same page) reach every session as data, never as
+  instructions, so the standing instructions hold only how they want
+  their agents to work.
 - `instructions/@me`: read only. What a session of yours is told, each
   part under the layer it came from.
 

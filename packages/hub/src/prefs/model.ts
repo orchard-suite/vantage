@@ -30,6 +30,11 @@ export function knownZone(name: string): boolean {
 /** The longest standing instructions a person keeps, in characters: the person's layer of their stack, the whole of what their laptop's agent was told in their own words (ORC-0080 point 7). */
 export const STANDING_MAX = 40000;
 
+/** How many facts a person keeps about themselves, each a label and its value (ORC-0080 point 7). */
+export const FACTS_MAX = 40;
+export const FactSchema = z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(300) }).strict();
+export type Fact = z.output<typeof FactSchema>;
+
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
@@ -84,6 +89,8 @@ export const PREFS = {
   'keys.hints': { schema: z.boolean(), fallback: true },
   /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. */
   'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
+  /** Facts about the person, as data, never instructions: their addresses, machines, and accounts (ORC-0080 point 7). Every session of theirs is handed them beside their standing instructions. Theirs alone. */
+  'person.facts': { schema: z.array(FactSchema).max(FACTS_MAX), fallback: [], personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
   'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
   /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
