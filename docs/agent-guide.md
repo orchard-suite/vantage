@@ -10554,16 +10554,17 @@ to that link.
   label added today reaches every item, not only new tickets. The first
   run that reads them all pays it. The same works on a cut-over copy
   armed again.
-- **A label new to the mirror.** A label the hub adds to a type whose
-  items were mirrored before it (a standard label such as `priority`, new
-  in a release) is filled without a full read: the mirror answers the
+- **A label new to the mirror.** A label a type declares that its items
+  were never read for (a standard label such as `priority`, new in a
+  release, whatever run or release declared it) is filled without a full
+  read: the mirror answers the
   fields it owes as `"filling": ["Priority"]`, and each run reads those
   fields alone across every ticket, 5,000 tickets a run, resuming by key
   where the last run stopped. Only that label moves on each item, by one
   change in its history; no title, state, owner, or note moves, and a
   ticket no item holds yet waits for the mirror's own read. Once a run
-  reaches the last ticket, `filling` goes. Nothing needs starting: it
-  rides the mirror's own runs.
+  reaches the last ticket, `filling` goes, and the label is carried
+  from then. Nothing needs starting: it rides the mirror's own runs.
 - **Its connector behind the lock.** The lock stops authors changing the
   mirror's connector too. Its owner or a Platform admin still switches it on
   or off, sets its schedule, and runs it now:

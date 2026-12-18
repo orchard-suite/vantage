@@ -15,10 +15,12 @@ import { cutMirror, mirrorsOf, setReadOnly, setSister, startMirror } from '../wo
 import { MEMBERS_MAX, MemberSchema, setMembers } from '../workspace-members.ts';
 import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 import { wikiFacts } from '../sources/wiki-mirror.ts';
+import { owedFill } from '../sources/mirror-fill.ts';
 
 /** A mirror as the API answers it; `withMapping` adds its mapping file, which only the mirror's own answer carries (VAN-3090). */
-export function mirrorJson(m: MirrorRow, withMapping = false): Record<string, unknown> {
-  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), ...(m.fill?.length ? { filling: m.fill } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped, ...(m.setup?.read ? { setup: { read: m.setup.read, notCarried: m.setup.lines ?? [] } } : {}) };
+export async function mirrorJson(ctx: AppContext, m: MirrorRow, withMapping = false): Promise<Record<string, unknown>> {
+  const filling = await owedFill(ctx, m);
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), ...(filling.length ? { filling } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped, ...(m.setup?.read ? { setup: { read: m.setup.read, notCarried: m.setup.lines ?? [] } } : {}) };
 }
 
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
@@ -27,7 +29,7 @@ export async function mirrorFacts(ctx: AppContext, ws: AccessibleWorkspace): Pro
   const sister = ws.sister_id ? await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [ws.sister_id]) : undefined;
   const mirrors = await mirrorsOf(ctx, ws.id);
   const lock = workspaceLock(ws);
-  return { readOnly: ws.read_only, ...(lock ? { lock } : {}), ...(m ? { mirror: { ...mirrorJson(m), ...(m.tracker === 'confluence' ? { wiki: await wikiFacts(ctx.db, ws.id) } : {}) } } : {}), ...(sister ? { sister: sister.slug } : {}), ...(mirrors.length ? { mirrors } : {}) };
+  return { readOnly: ws.read_only, ...(lock ? { lock } : {}), ...(m ? { mirror: { ...(await mirrorJson(ctx, m)), ...(m.tracker === 'confluence' ? { wiki: await wikiFacts(ctx.db, ws.id) } : {}) } } : {}), ...(sister ? { sister: sister.slug } : {}), ...(mirrors.length ? { mirrors } : {}) };
 }
 
 export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -38,20 +40,20 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   app.get(path, async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const m = await mirrorOfWorkspace(ctx.db, ws.id);
-    return m ? c.json({ ...mirrorJson(m, true), ...(m.tracker === 'confluence' ? { wiki: await wikiFacts(ctx.db, ws.id) } : {}) }) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
+    return m ? c.json({ ...(await mirrorJson(ctx, m, true)), ...(m.tracker === 'confluence' ? { wiki: await wikiFacts(ctx.db, ws.id) } : {}) }) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
   });
 
   reg.add({ method: 'put', path, summary: "Make the space a live mirror of the Jira project its jira-mirror connector reads (VAN-3076), or of the Confluence space its confluence-mirror connector reads (VAN-3202): from then on only that connector writes it. A Confluence mapping is rules (items, each a match by title or by the page it sits under, and an import mapping) that make template pages items; with no rules it needs no kind. A cut-over space is armed again when nothing but its mirror's connector ever wrote an item there (VAN-3078): it owes a full read, so its next run reads every ticket, meets the items it wrote by ticket key, and sends every file still owed. Put again with another mapping or kind, a live mirror owes the same full read, which gives the items already mirrored what the mapping now says. Each label the mapping fills that a kind it places tickets into lacks is declared on that kind first (declared, in the answer): a number for a time field, a choice for values mapped to choices, a date for a date, else text, a field with several values joined by a comma. Owner or Platform admin", tag: 'workspaces', params: ['workspace'], body: { connector: 'the slug of a jira-mirror or confluence-mirror connector in the space', kind: "the space's kind its tickets become, by its address; optional for a Confluence mirror whose mapping makes no item", mapping: "the import's mapping file, as YAML", sister: 'optional: the native space it sits under', once: 'optional: cut or archive, a copy run once (VAN-3078): once every ticket is pushed and written and no file is owed the hub cuts it over, and with archive archives it' }, auth: 'user', responses: { '200': 'live', '409': 'it was cut over and someone else wrote an item there; the answer names the first such write' } });
   app.put(path, async (c) => {
     const input = await body(c, z.object({ connector: z.string().min(1), kind: z.string().min(1).optional(), mapping: z.string().min(1).max(200_000), sister: z.string().min(1).optional(), once: z.enum(['cut', 'archive']).optional() }).strict());
     const { mirror, declared } = await startMirror(ctx, principal(c), c.req.param('workspace'), input);
-    return c.json({ ...mirrorJson(mirror), ...(declared.length ? { declared } : {}) });
+    return c.json({ ...(await mirrorJson(ctx, mirror)), ...(declared.length ? { declared } : {}) });
   });
 
   reg.add({ method: 'delete', path, summary: 'Cut the mirror over (VAN-3076): its connector stops, every item keeps its ticket and link back, and the space takes writes at once. Owner or Platform admin', tag: 'workspaces', params: ['workspace'], auth: 'user', responses: { '200': 'cut over' } });
   app.delete(path, async (c) => {
     const { mirror, items } = await cutMirror(ctx, principal(c), c.req.param('workspace'));
-    return c.json({ ...mirrorJson(mirror), items });
+    return c.json({ ...(await mirrorJson(ctx, mirror)), items });
   });
 
   reg.add({ method: 'put', path: '/workspaces/:workspace/read-only', summary: 'Make the space read-only, or take it back (VAN-3076): no one changes its content while it is. Refused on a live mirror. Owner or Platform admin', tag: 'workspaces', params: ['workspace'], body: { on: 'true or false' }, auth: 'user', responses: { '204': 'set', '409': 'a live mirror' } });

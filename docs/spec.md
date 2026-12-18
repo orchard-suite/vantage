@@ -3629,10 +3629,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   written before the hub carried it is no word against it: the mirror's next
   run takes it out of the mapping. A label only a type's
   base has, as another type, is declared on the type in the base's place. A
-  label the hub declares on a type that already holds items owes those items a
-  fill: the mirror's runs read the label's fields alone across every ticket, a
-  share each run, resuming by key, and the hub writes that label alone onto the
-  items it holds, until a run reaches the last ticket. A field mapped
+  mirror keeps the labels its items carry: each one a run read across every
+  ticket, by a full read or a fill that reached the last ticket. Every other
+  label its types declare from a tracker field is owed a fill, however it came
+  onto the type: the mirror's runs read the label's fields alone across every
+  ticket, a share each run, resuming by key, and the hub writes that label alone
+  onto the items it holds, until a run reaches the last ticket. A field mapped
   as `{ section: <heading> }` fills a section of the item's body under its own
   heading, after the description, in mapping order; one that holds nothing adds
   none. A label value that does not fit never fails a ticket or a push: a text

@@ -7,6 +7,7 @@ import { ingestBatch } from './ingest.ts';
 import { keepMirrorLabels, mirrorFields, mirrorTickets } from './mirror.ts';
 import { parseMapping } from '../tracking/import-map.ts';
 import { sourceById } from './repo.ts';
+import { owedFillOf } from './mirror-fill.ts';
 import { f, ticket } from './mirror-kit.ts';
 
 /** A mirror kind with no priority label of its own. */
@@ -42,7 +43,8 @@ const before = world(async (t) => {
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [mirror]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm1', $1, 'Jira SHOP', 'jira-mirror', $2, 'jira', 'jm-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'SHOP', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
   expect((await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: BEFORE }) })).status).toBe(200);
-  await t.ctx.db.query('update workspace_mirrors set read_all = false where workspace_id = $1', [w.id]);
+  // Read in full since: its items carry every label it declares.
+  await t.ctx.db.query("update workspace_mirrors set read_all = false, carried = '{components}' where workspace_id = $1", [w.id]);
   const source = (await sourceById(t.ctx.db, 'jm1'))!;
   const fields = (priority: string) => ({ 'Issue Type': f('Task'), Status: f('To Do'), Priority: f(priority), Components: f('Web') });
   expect(await mirrorTickets(t.ctx, source, [ticket('SHOP-1', { fields: fields('Major') }), ticket('SHOP-2', { fields: fields('Minor') }), ticket('SHOP-3', { fields: fields('Trivial') })])).toMatchObject({ created: 3, warnings: [] });
@@ -56,7 +58,7 @@ async function seeded() {
   const itemOf = async (key: string) => (await t.ctx.db.query<{ title: string; state: string; labels: Record<string, unknown> }>('select title, state, labels from items where key = $1', [key]))[0]!;
   const events = async (key: string) => (await t.ctx.db.query<{ type: string; data: Record<string, unknown> }>('select e.type, e.data from item_events e join items i on i.id = e.item_id where i.key = $1 order by e.position', [key])).map((e) => ({ type: e.type, data: e.data }));
   const labelTypes = async () => Object.fromEntries((await kindNamed(t.ctx.db, t.made.orgId, `${t.made.mirror}/shop`))!.definition.labels.map((l) => [l.name, l.type]));
-  const fill = async () => (await t.ctx.db.query<{ fill: string[] }>('select fill from workspace_mirrors where workspace_id = $1', [t.made.workspaceId]))[0]!.fill;
+  const fill = async () => owedFillOf(t.ctx, 'jm1');
   // The hub now carries the priority: the mapping's own words no longer leave it out.
   const carry = () => t.ctx.db.query('update workspace_mirrors set mapping = $2 where workspace_id = $1', [t.made.workspaceId, NOW]);
   const ingest = async (batch: Partial<Batch>) => ingestBatch(t.ctx, { source: await source(), batch: { source: 'jira', observed: new Date().toISOString(), partial: true, entities: [], relations: [], ...batch }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'connector-client:jm-client' });
@@ -117,6 +119,36 @@ describe("a Jira mirror carries each ticket's priority", () => {
     expect(await s.fill()).toEqual([]);
     expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).not.toHaveProperty('fill');
   });
+
+  test('a kind that already declares the label while its items lack it owes the fill, whatever declared it and whether any run said so', async () => {
+    const s = await seeded();
+    await s.carry();
+    // an earlier release declared the priority and owed nothing: the label is on the kind, and no item carries it
+    expect(await keepMirrorLabels(s.t.ctx, await s.source())).toEqual([`${s.t.made.mirror}/shop: priority (text)`]);
+    await s.t.ctx.db.query("update workspace_mirrors set fill = '{}' where workspace_id = $1", [s.t.made.workspaceId]);
+    expect(await keepMirrorLabels(s.t.ctx, await s.source())).toEqual([]);
+    expect(await s.t.ctx.db.query("select key from items where key like 'SHOP-%' and labels ? 'priority'")).toEqual([]);
+    // the next run is asked for the priority alone
+    expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
+    // the run that reaches the last ticket fills every item, and the label is carried from then
+    const r = await s.ingest({ filled: { fields: ['Priority'], tickets: [{ key: 'SHOP-1', fields: { Priority: f('Major') } }, { key: 'SHOP-2', fields: { Priority: f('Minor') } }, { key: 'SHOP-3', fields: { Priority: f('Trivial') } }], done: true } });
+    expect(r.warnings).toEqual([]);
+    expect(await s.labelsOf('SHOP-2')).toEqual({ components: 'Web', priority: 'Minor' });
+    expect(await s.fill()).toEqual([]);
+    expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).not.toHaveProperty('fill');
+  });
+
+  test('a mirror that knows of no carried label fills each label its kinds declare from a field, and a run that read every ticket carries them', async () => {
+    const s = await seeded();
+    await s.t.ctx.db.query("update workspace_mirrors set carried = '{}' where workspace_id = $1", [s.t.made.workspaceId]);
+    expect(await s.fill()).toEqual(['Components']);
+    const was = await s.itemOf('SHOP-1');
+    // a full read sends no ticket of the fill and says it is done: the tickets it wrote carry the labels already
+    const r = await s.ingest({ filled: { fields: ['Components'], tickets: [], done: true } });
+    expect(r.warnings).toEqual([]);
+    expect(await s.itemOf('SHOP-1')).toEqual(was);
+    expect(await s.fill()).toEqual([]);
+  });
 });
 
 /** A mirror kind its tracker's workflow drew on the base for people's work, with the labels an earlier mirror declared and no priority of its own. */
@@ -160,7 +192,7 @@ const desk = world(async (t) => {
   const fields = { 'Issue Type': f('Task'), Status: f('To Do'), Components: f('Web') };
   expect(await mirrorTickets(t.ctx, (await sourceById(t.ctx.db, 'jm2'))!, [ticket('DESK-1', { fields }), ticket('DESK-2', { fields })])).toMatchObject({ created: 2, warnings: [] });
   // Made before the hub carried any standard label, and read in full since.
-  await t.ctx.db.query("update workspace_mirrors set standard = '{}', read_all = false where workspace_id = $1", [w.id]);
+  await t.ctx.db.query("update workspace_mirrors set standard = '{}', read_all = false, carried = '{components,issue_type}' where workspace_id = $1", [w.id]);
   return { mirror, workspaceId: w.id, orgId: w.org_id };
 });
 
@@ -171,7 +203,7 @@ describe('a mirror made before the hub carried the priority', () => {
     const t = await desk({ connectors: [jiraMirrorConnector as Connector] });
     const source = (await sourceById(t.ctx.db, 'jm2'))!;
     const kind = async () => (await kindNamed(t.ctx.db, t.made.orgId, `${t.made.mirror}/desk`))!.definition;
-    const row = async () => (await t.ctx.db.query<{ fill: string[]; mapping: string; standard: string[] }>('select fill, mapping, standard from workspace_mirrors where workspace_id = $1', [t.made.workspaceId]))[0]!;
+    const row = async () => ({ ...(await t.ctx.db.query<{ mapping: string; standard: string[] }>('select mapping, standard from workspace_mirrors where workspace_id = $1', [t.made.workspaceId]))[0]!, fill: await owedFillOf(t.ctx, 'jm2') });
     // the base's priority is a choice of its own words, which the tracker's priority names do not fill
     expect((await kind()).base).toBe('people-work');
     expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('choice');

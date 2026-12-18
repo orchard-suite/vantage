@@ -23,7 +23,7 @@ import { owesFullRead } from '../sources/mirror-once.ts';
 import { unsavedPages } from '../sources/wiki-mirror.ts';
 import { heardRead } from '../sources/mirror-heard.ts';
 import { mirrorFields } from '../sources/mirror.ts';
-import { owedFill } from '../sources/mirror-fill.ts';
+import { owedFillOf } from '../sources/mirror-fill.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
 import { managersInModel, replaceManagers, replaceTimeIds, timeIdsInModel } from '../people/managers.ts';
@@ -144,7 +144,7 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const all = connector?.readAll ? await owesFullRead(ctx.db, source.id) : false;
   const again = connector?.readAgain ? await unsavedPages(ctx.db, source.id) : [];
   const named = connector?.readFields ? await mirrorFields(ctx.db, source.id) : [];
-  const fill = connector?.fillFields ? await owedFill(ctx.db, source.id) : [];
+  const fill = connector?.fillFields ? await owedFillOf(ctx, source.id) : [];
   const heard = connector?.readKeys ? await heardRead(ctx.db, source.id) : undefined;
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;

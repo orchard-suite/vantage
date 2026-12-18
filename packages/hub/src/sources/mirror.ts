@@ -67,8 +67,8 @@ export interface MirrorRow {
   readonly net_at: Date | null;
   /** The version of the secret guard's rules its stored text last passed (VANW-909). */
   readonly masked_rules: number;
-  /** The tracker fields whose labels its items do not carry yet, read alone for every ticket until a run reaches the last (mirror-fill.ts). */
-  readonly fill: string[];
+  /** The labels its items are known to carry: each read across every ticket, by a full read or a fill that reached the last (mirror-fill.ts). */
+  readonly carried: string[];
   /** The tracker's own fields its mapping was written knowing the hub carries as standard labels (mirror-kind.ts). */
   readonly standard: string[];
 }
