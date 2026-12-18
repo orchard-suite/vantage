@@ -22,7 +22,7 @@ export function stackRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return p;
   };
 
-  reg.add({ method: 'get', path: '/me/stack', summary: "The caller's stack of instructions (ORC-0080 point 7), lowest first: the estate's, each domain's above the space, the space's, and their own (persona and standing instructions), each with its version; with ?space=<slug>, for work in that space, else for every team space they belong to. A laptop's session-start hook reads it", tag: 'auth', responses: { '200': '{ version, text, parts: [{ layer: estate | domain | program | person, name, version, text }] }' } });
+  reg.add({ method: 'get', path: '/me/stack', summary: "The caller's stack of instructions (ORC-0080 point 7), lowest first: the estate's, each domain whose Toolshed pack they hold (those the space names, else every one), the space's, and their own (persona and standing instructions), each with its version; with ?space=<slug>, for work in that space, else for every team space they belong to. A laptop's session-start hook reads it", tag: 'auth', responses: { '200': '{ version, text, shared, session, parts: [{ layer: estate | domain | program | person, name, version, text }] }: shared is the estate and person layers every session reads alike; session is the domains and program this one works in' } });
   app.get('/me/stack', async (c) => {
     const p = person(c);
     const space = c.req.query('space');

@@ -2916,8 +2916,10 @@ export interface IndexTarget {
 - One stack for every place a person works (ORC-0080 point 7,
   `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the
   runtime's own words (Sprout's kernel, or Claude Code's with the agent
-  template's), the estate's layer, each domain's (the layer of the home
-  space of each scope above the space, outermost first), the program's
+  template's), the estate's layer, each domain's (`instructions/domain/<pack>`,
+  for those who hold the Toolshed pack of that name: the domains the
+  space's header names under `domains:`, else every one they hold;
+  `sprout/domains.ts`), the program's
   (the space's own layer, or with no space named every team space the
   person belongs to), and the person's (the persona they follow, then
   their standing instructions). Each part carries its version, and the
@@ -2926,13 +2928,18 @@ export interface IndexTarget {
   reads as none named. The shared host's back (`/api/v1/live`) hands a
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
-  session-start hook (`scripts/stack-check.sh`, `vantage stack`) keeps a
-  copy on the laptop at `~/.cache/vantage/stack/<hub>/_.md` (and
-  `<space>.md` in a mapped repository) and writes the general one between
-  two marker lines into the user memory file the runtime loads
+  session-start hook (`scripts/stack-check.sh`, `vantage stack`) splits
+  it: the answer's `shared` part (estate and person) goes between two
+  marker lines into the user memory file the runtime loads
   (`~/.claude/CLAUDE.md`, or `VANTAGE_STACK_INTO`), leaving the rest of
-  the file as it is; when the hub does not answer, the copy stays and the hook says how old it is, and when the
-  text changed since the session loaded it, the hook says to read it.
+  the file as it is; its `session` part (domains and program, for the
+  mapped space or none) is the hook's own output, so it reaches that
+  session alone, with a copy at `~/.cache/vantage/stack/<hub>/<space>.md`
+  (`_.md` for none). A session part past 9,000 characters is named by its
+  path instead, since the runtime moves a longer hook output to a file.
+  When the hub does not answer, the copy stays and the hook says how old
+  it is; when the shared part changed since the session loaded it, the
+  hook says to read it.
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at

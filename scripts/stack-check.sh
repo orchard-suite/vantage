@@ -1,12 +1,14 @@
 #!/bin/sh
-# Runs when a session starts, in any folder. It refreshes this machine's
-# copy of the person's stack of instructions from the hub it is signed in
-# to (ORC-0080 point 7), the layers every conversation the hub opens for
-# them reads, and says one line: the version and where the file is, or how
-# old the copy is when the hub does not answer. In a repository its estate
-# maps to a workspace of that hub, it also refreshes the stack for work in
-# that space, which adds the space's domains. Silent without bun, when the
-# install fails, when the plugin has no CLI beside it, and when this
+# Runs when a session starts, in any folder. It refreshes the person's
+# stack of instructions from the hub this machine is signed in to (ORC-0080
+# point 7), the layers every conversation the hub opens for them reads. The
+# estate's and the person's go into the user memory file, alike for every
+# session; this session's own, its domains and its program, it says here,
+# so they reach this session alone. In a repository its estate maps to a
+# workspace of that hub, those are the space's; elsewhere, every domain the
+# person holds and each team space's. Then one line: the version, or how
+# old the copy is when the hub does not answer. Silent without bun, when
+# the install fails, when the plugin has no CLI beside it, and when this
 # machine is signed in to no hub.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
