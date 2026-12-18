@@ -16,6 +16,46 @@ const link = z.object({
   share: z.number().min(0).max(100).optional().describe('part-of from a goal to a goal only: its share of that parent, 0 to 100; the parent rolls up its children by share. Linking the same parent again changes it'),
 });
 
+/** The one shape a task takes, as every refusal of one names it. */
+export const TASK_SHAPE = `{"task": {"steps": [{"title": "what the person does", "needs": "${STEP_NEEDS.join('" | "')}", "body"?: "how", "act"?: "an act to grant"}], "to"?: "who", "late"?: "why"}}`;
+
+const TASK_FIELDS = z
+  .object({
+      steps: z
+        .array(
+          z
+            .object({
+                title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
+                body: z.string().optional().describe('How to do it, when the title is not enough'),
+                needs: z.enum(STEP_NEEDS).describe('Why only the person can do it: sign-in (their own sign-in, passkey, or account in another system), act (an act the hub keeps for people, such as a fold or publishing a status edition), or hands (anything else only they can do)'),
+                act: z.enum(GRANT_ACTS).optional().describe('With needs act, when the hub refused you an act a person may grant their agents (the refusal names it): its card then offers "Let my agents do this", and once granted you take it yourself'),
+              })
+            .strict(),
+        )
+        .min(1)
+        .max(STEPS_MAX)
+        .describe('Every step this job needs from the person, all at once, at the start of the job: work out each one before you send any, so they meet one card with a button for each, never one step each time you stop'),
+      to: z.string().optional().describe('Who does them: an email, or team:<slug>; else whoever a question on the item would ask'),
+      late: z.string().max(300).optional().describe('Needed when your run already asked this person for steps on this item and they did them: why this step could not be known at the start. It shows on the card'),
+  })
+  .strict();
+
+/**
+ * A task the shape refuses gets one refusal that names every fault and the
+ * shape that passes, never one line for each fault with no shape.
+ */
+const TASK = z
+  .preprocess((input, ctx) => {
+    const parsed = TASK_FIELDS.safeParse(input);
+    if (!parsed.success) {
+      const faults = parsed.error.issues.map((i) => `${['task', ...i.path].join('.')}: ${i.message}`).join('; ');
+      ctx.addIssue({ code: 'custom', message: `the task is refused (${faults}). A task is ${TASK_SHAPE}` });
+    }
+    return input;
+  }, TASK_FIELDS)
+  .optional()
+  .describe("Steps only a person can do with their own hands or sign-in (VAN-3188): puts them on the item as one card, a button for each, I did it, and room for a note. It files no item: the steps are on the work they block, and the item waits on them until they press each. A question asks for words; a step asks for an act. Never both for one wish");
+
 const action = {
   item: z.string().optional().describe('The item: its key (VAN-12), or its kind and your own key (VAN:forms/1842). Every action names one, except a command, an undo, or a stand'),
   command: z
@@ -98,28 +138,7 @@ const action = {
   reword: z.union([z.literal(true), z.string().min(1).max(64)]).optional().describe("With ask: true rewords the newest open question your side asked (or the hub asked on an item your person owns) in place, with the new words and shape; it keeps whom it asks and the run that waits on it. Never withdraw and ask again"),
   explain: z.boolean().optional().describe("With ask: true when your person pressed Explain on a card you wrote (the hub tells you). The ask is the explanation, 1200 characters at most: what this is, what happened since they last acted on the item, and what each answer does, for a person back from a month away. It shows on the card; the question stays open and you keep waiting (VAN-0014)"),
   withdraw: z.object({ note: z.string().describe('Why: the fact that settled the question, or that it was asked in error'), question: z.string().max(64).optional().describe("Which open question, by id; else the newest your side asked") }).optional().describe("Take back an open question your side asked and no longer needs: the fact that settles it landed, or it was asked in error. It answers nothing; only the person asked answers. You may withdraw a question you or your person's agents asked, or one the hub asked on an item your person owns"),
-  task: z
-    .object({
-      steps: z
-        .array(
-          z
-            .object({
-              title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
-              body: z.string().optional().describe('How to do it, when the title is not enough'),
-              needs: z.enum(STEP_NEEDS).describe('Why only the person can do it: sign-in (their own sign-in, passkey, or account in another system), act (an act the hub keeps for people, such as a fold or publishing a status edition), or hands (anything else only they can do)'),
-              act: z.enum(GRANT_ACTS).optional().describe('With needs act, when the hub refused you an act a person may grant their agents (the refusal names it): its card then offers "Let my agents do this", and once granted you take it yourself'),
-            })
-            .strict(),
-        )
-        .min(1)
-        .max(STEPS_MAX)
-        .describe('Every step this job needs from the person, all at once, at the start of the job: work out each one before you send any, so they meet one card with a button for each, never one step each time you stop'),
-      to: z.string().optional().describe('Who does them: an email, or team:<slug>; else whoever a question on the item would ask'),
-      late: z.string().max(300).optional().describe('Needed when your run already asked this person for steps on this item and they did them: why this step could not be known at the start. It shows on the card'),
-    })
-    .strict()
-    .optional()
-    .describe("Steps only a person can do with their own hands or sign-in (VAN-3188): puts them on the item as one card, a button for each, I did it, and room for a note. It files no item: the steps are on the work they block, and the item waits on them until they press each. A question asks for words; a step asks for an act. Never both for one wish"),
+  task: TASK,
   delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, the name of an agent template the item offers (<KEY>#templates) for that template's agent, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true; elsewhere it suggests the ruling"),
   undo: z
@@ -296,13 +315,29 @@ export const ITEM = {
       .min(1)
       .max(20),
   },
-  /** On a laptop a file is given by its path, and the bridge sends its bytes. */
+  /**
+   * On a laptop a file is given by its path, and the bridge sends its
+   * bytes. The bridge checks only what it reads or rewrites; the hub
+   * checks the rest by its own schema, which the bridge lists in place of
+   * this one (`hub-contract.ts`).
+   */
   laptopShape: {
     actions: z
-      .array(z.object({ ...action, attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())
+      .array(
+        z.looseObject({
+          item: z.string().optional(),
+          claim: z.unknown().optional(),
+          handout: z.unknown().optional(),
+          finish: z.looseObject({ seconds: z.number().optional(), cost: z.unknown().optional() }).optional(),
+          key: z.string().optional(),
+          attach: z.object({ file: z.string().describe('Absolute path of the file on this machine'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional(),
+        }),
+      )
       .min(1)
       .max(20),
   },
+  /** Where the laptop's schema takes the place of the hub's in what the bridge lists: a file by its path. */
+  laptopParts: [['properties', 'actions', 'items', 'properties', 'attach']],
 };
 
 const READERS = ['markdown', 'youtrack', 'github', 'jira'] as const;
