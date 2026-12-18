@@ -28,7 +28,7 @@
     "vantage_patch": "e24edf78f0c733b1",
     "vantage_read": "fe8e638b3be6cd7d",
     "vantage_render": "5023ce6c8552f922",
-    "vantage_tool": "b2a7770d6afaa6c5",
+    "vantage_tool": "55844e9fdd47737e",
     "vantage_validate": "3cabee278e8bfd36",
     "vantage_write": "040e7ee68b6e8115"
   },
@@ -61,6 +61,7 @@
     "vantage_icons": "0afe97ae87023fdf",
     "vantage_index": "f9b475a9412ed929",
     "vantage_item": "61ce5f950749e4ad",
+    "vantage_job_run": "34a91a2fd29b1ec9",
     "vantage_lease": "e4eae5e621f8b93a",
     "vantage_mentions": "0c9e83032f0a0aae",
     "vantage_move": "6f805f34b50c64f6",
