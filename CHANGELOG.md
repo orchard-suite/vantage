@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.82.3](https://github.com/orchard-suite/vantage/compare/v7.82.2...v7.82.3) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** owe a fill for every uncarried label ([254b6b6](https://github.com/orchard-suite/vantage/commit/254b6b67d91d84368d9f0f669e691b63cf86cae7))
+
 ## [7.82.2](https://github.com/orchard-suite/vantage/compare/v7.82.1...v7.82.2) (2026-12-18)
 
 ### Bug Fixes
