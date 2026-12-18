@@ -7,6 +7,8 @@ describe('the Work tab', () => {
   test('a query splits into one chip per clause, word, group, and order; one that does not parse, or carries a change, stays one chip as typed', () => {
     expect(queryPieces('state: doing -owner: me basket (label: size=S or label: size=M) sort: -age').map((p) => p.text)).toEqual(['state: doing', '-owner: me', 'basket', '(label: size=S or label: size=M)', 'sort: -age']);
     expect(queryPieces('state: doing -owner: me')[1]).toMatchObject({ field: 'owner', value: 'me', not: true });
+    // A query that asks for columns still splits into chips, the columns one of them.
+    expect(queryPieces('ref: PEW-* state: open columns: ref,duplicates').map((p) => p.text)).toEqual(['ref: PEW-*', 'state: open', 'columns: ref,duplicates']);
     for (const typed of ['colour: red', 'state: (doing', 'kind: SW | move: done']) expect(queryPieces(typed).map((p) => p.text)).toEqual([typed]);
     expect(queryPieces('  ')).toEqual([]);
   });

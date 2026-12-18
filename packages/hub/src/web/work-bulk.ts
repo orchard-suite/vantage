@@ -56,14 +56,15 @@ export interface FilterToken {
 
 /**
  * The query split into the pieces a person changes one at a time: each
- * clause, each word, each group of alternatives, and the order. A query
+ * clause, each word, each group of alternatives, the order, and the
+ * columns it asks for. A query
  * that does not parse is one piece, as typed, so the bar never loses it.
  */
 export function queryPieces(query: string | undefined): { readonly field?: string; readonly value: string; readonly not?: true; readonly text: string }[] {
   if (!query?.trim()) return [];
   try {
     const q = parseQuery(query);
-    if (q.change.length || q.columns.length || q.limit !== undefined || q.page !== undefined || q.after) return [{ value: query, text: query }];
+    if (q.change.length || q.limit !== undefined || q.page !== undefined || q.after) return [{ value: query, text: query }];
     const one = (b: Parameters<typeof queryText>[0]): string => queryText(b);
     return [
       ...q.clauses.map((c) => ({ field: c.field, value: c.value, ...(c.not ? { not: true as const } : {}), text: one({ clauses: [c], words: [], columns: [] }) })),
@@ -73,6 +74,7 @@ export function queryPieces(query: string | undefined): { readonly field?: strin
         return { value: text, text };
       }),
       ...(q.sort ? [{ field: 'sort', value: `${q.sort.desc ? '-' : ''}${q.sort.by}`, text: `sort: ${q.sort.desc ? '-' : ''}${q.sort.by}` }] : []),
+      ...(q.columns.length ? [{ field: 'columns', value: q.columns.join(','), text: one({ clauses: [], words: [], columns: q.columns }) }] : []),
     ];
   } catch {
     return [{ value: query, text: query }];

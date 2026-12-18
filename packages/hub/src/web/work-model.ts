@@ -277,7 +277,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ranked,
     mount,
     empty: { html: sq && !narrowed ? 'No item you may see matches it.' : allItems ? (narrowed ? 'Nothing matches. Take a filter out of the bar.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
-    ...(byState ? {} : earlier ? { more: 'Show earlier days', moreHref: at(withClause(filters.query, ['created'], `created: <${earlier}`)) } : { more: `${Math.max(0, matched - items.length)} more. Narrow the list with the bar.` }),
+    ...(byState ? {} : earlier ? { more: 'Show earlier days', moreHref: at(withClause(filters.query, ['created'], `created: <${earlier}`)) } : matched > items.length ? { more: `${matched - items.length} more. Narrow the list with the bar.` } : {}),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
   // Hand to agents shows only where a delegation covers the kind, and names the agent that starts (VAN-5043): for each kind the rows hold.
