@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.89.2](https://github.com/orchard-suite/vantage/compare/v7.89.1...v7.89.2) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** refuse a sweep's carry with no run ([84ce5e2](https://github.com/orchard-suite/vantage/commit/84ce5e221f25f3953860de2c76651927d9aec480))
+
 ## [7.89.1](https://github.com/orchard-suite/vantage/compare/v7.89.0...v7.89.1) (2026-12-18)
 
 ### Bug Fixes
