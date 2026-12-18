@@ -14,11 +14,11 @@ withWire();
 const wire = (status: number, body: unknown) => wired(() => new Reply(status, body));
 
 const head: SpaceHead = { slug: 'me', name: 'Your space', kind: 'personal', author: true, visiting: false, pills: [], copies: [], scopes: [] };
-const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', rollback: false };
-const two = { id: 'v2', when: '2026-11-30 10:00 UTC', who: 'A User via vantage', rollback: false };
+const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', writer: 'by hand', on: '2026-11-30', minute: 540, size: 12, rollback: false };
+const two = { id: 'v2', when: '2026-11-30 10:00 UTC', who: 'A User via vantage', writer: 'vantage', on: '2026-11-30', minute: 600, size: 20, rollback: false };
 
 function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
-  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', written: ['2026-11-30'], text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
+  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', days: [{ day: '2026-11-30', size: 20 }], subjects: [], words: 2, text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
 describe('the Journal', () => {
@@ -47,7 +47,8 @@ describe('the Journal', () => {
   test('rolls back to a version, and opens the day it wrote', async () => {
     const sent = wire(200, { day: '2026-11-30' });
     const { container } = drawIn(<JournalView view={journal()} />);
-    fireEvent.click(container.querySelector('.jr-versions li:nth-child(2) button')!);
+    fireEvent.click([...container.querySelectorAll('.jr-tabs button')].find((b) => b.textContent?.startsWith('History'))!);
+    fireEvent.click(container.querySelector('.jr-sit:not(.cur) .jr-link')!);
     await act(() => new Promise((r) => setTimeout(r, 0)));
     expect(sent).toEqual([{ url: '/api/v1/workspaces/me/journal/2026-11-30/rollback', method: 'POST', body: { version: 'v1', revision: 'r2' } }]);
     expect(`${location.pathname}${location.search}`).toBe('/w/me?tab=journal&day=2026-11-30');

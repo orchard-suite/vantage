@@ -2207,8 +2207,10 @@ export interface IndexTarget {
   them to the page. A day holds up to 256 KB. A rollback
   writes the old text as a new version. The five verbs reach it with no
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
-  and the workspace's Journal tab reads it by day and calendar and edits it
-  by hand. No document takes the slug `journal`. Follow-ups and a
+  and the workspace's Journal tab reads it by day, with the day's subjects
+  beside its text, the month as a ribbon of how much each day holds, the
+  day's writes on a clock by writer, and its versions in sittings, and
+  edits it by hand. No document takes the slug `journal`. Follow-ups and a
   person's own decisions are items and records, not pages (VAN-3116).
   The journal's companion pages are each a document of its own (VAN-3110): a page's contract
   path names a top folder of the workspace by its first folder, and the
