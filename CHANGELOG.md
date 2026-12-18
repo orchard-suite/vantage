@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.86.0](https://github.com/orchard-suite/vantage/compare/v7.85.1...v7.86.0) (2026-12-18)
+
+### Features
+
+* **vantage:** press the sign-in on today ([34cc6ff](https://github.com/orchard-suite/vantage/commit/34cc6ff1f8b64dc4b29974db38718193226f914e))
+
 ## [7.85.1](https://github.com/orchard-suite/vantage/compare/v7.85.0...v7.85.1) (2026-12-18)
 
 ### Bug Fixes
