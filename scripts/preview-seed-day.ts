@@ -15,7 +15,8 @@
  * meeting of 65 people over two others, and short meetings back to back.
  * The organization switches the mail template on; the items Ada closed
  * come from the hub itself. Started with PREVIEW_DAY=none, it stays off,
- * as on a hub with no Microsoft 365 tools.
+ * as on a hub with no Microsoft 365 tools. Started with PREVIEW_DAY=sign-in,
+ * the tools are on but Ada never signed in for them, as on a first visit.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
@@ -203,7 +204,7 @@ export function dayEndpoint(next: typeof fetch): typeof fetch {
       const method = init?.method ?? 'GET';
       if (url === LIVE && method === 'POST') {
         const { session } = JSON.parse(String(init?.body ?? '{}')) as { session: string };
-        return Response.json({ session, secret: `preview-${session}`, until: new Date(T0 + 86_400_000).toISOString(), grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
+        return Response.json({ session, secret: `preview-${session}`, until: new Date(T0 + 86_400_000).toISOString(), grant: process.env['PREVIEW_DAY'] !== 'sign-in', tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
       }
       if (url.startsWith(`${LIVE}/`) && method === 'DELETE') return Response.json({ ended: true });
       const tool = new RegExp(`^${GATE}/tools/([^/]+)/call$`).exec(url);
