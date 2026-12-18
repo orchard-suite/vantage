@@ -10515,7 +10515,12 @@ to that link.
   SHOP: tags (text), estimate (number)`). A time field becomes a number,
   values mapped to choices or sizes a choice, a date a date, and anything
   else text, a field with several values joined in one. A label the type
-  already has stays as it is, and nothing else of the type changes. To
+  already has stays as it is, unless only its base has it as another type:
+  then the type names it again, as the mapping fills it, in the base's
+  place. Nothing else of the type changes. Every Jira mirror carries the
+  ticket's priority as a `priority` text label (its name: Blocker, Major,
+  Minor) unless the mapping names `Priority` itself, or `Priority: ~` to
+  leave it out. To
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
@@ -10547,6 +10552,16 @@ to that link.
   label added today reaches every item, not only new tickets. The first
   run that reads them all pays it. The same works on a cut-over copy
   armed again.
+- **A label new to the mirror.** A label the hub adds to a type whose
+  items were mirrored before it (a standard label such as `priority`, new
+  in a release) is filled without a full read: the mirror answers the
+  fields it owes as `"filling": ["Priority"]`, and each run reads those
+  fields alone across every ticket, 5,000 tickets a run, resuming by key
+  where the last run stopped. Only that label moves on each item, by one
+  change in its history; no title, state, owner, or note moves, and a
+  ticket no item holds yet waits for the mirror's own read. Once a run
+  reaches the last ticket, `filling` goes. Nothing needs starting: it
+  rides the mirror's own runs.
 - **Its connector behind the lock.** The lock stops authors changing the
   mirror's connector too. Its owner or a Platform admin still switches it on
   or off, sets its schedule, and runs it now:

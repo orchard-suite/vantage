@@ -8,9 +8,18 @@
  * for a date, and text for the rest, a field with several values or people
  * joined in one. A field whose shape only Jira knows (a custom field) is
  * declared by the first value a run brings: the hub declares it as it
- * writes that batch. A label the kind already declares stays as it is,
+ * writes that batch. A Jira mirror also fills the labels of the tracker's
+ * own fields in `STANDARD_LABELS` unless its mapping names the field or
+ * fills the label itself. Every batch a run writes declares what a kind
+ * still lacks, so a label new to the mirror reaches the kinds of a mirror
+ * made before it on its next run. A label declared on a kind that already
+ * holds items is one they do not carry yet: its fields are owed a fill
+ * (`mirror-fill.ts`). A label the kind already declares stays as it is,
  * and nothing else of the kind changes: its lifecycle, roles, and parts
- * stay its owner's.
+ * stay its owner's. A label only the kind's base names, as another type than
+ * the mapping fills, is declared on the kind in its place, as a kind may
+ * name a base's label again: so a shipped base's priority choice gives way
+ * to the tracker's priority as text.
  */
 import { isMap, isSeq, parseDocument } from 'yaml';
 import { JIRA_FIELDS, type Ticket, type TicketValue } from '@vantage/connectors';
@@ -22,12 +31,27 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { kindNamed, type KindRow } from '../tracking/kinds.ts';
 import type { Mapping } from '../tracking/import-map.ts';
+import { oweFill } from './mirror-fill.ts';
 
 /** What each field holds, by the name the mapping knows it by. */
 export type FieldShapes = Readonly<Record<string, TicketValue['type']>>;
 
 /** The shape of each field a mirror's tracker always reads. */
 const SHAPES: FieldShapes = JIRA_FIELDS;
+
+/**
+ * The tracker's own fields every Jira mirror carries as labels, each to the
+ * text label it fills, unless the mapping names the field or fills the
+ * label from another.
+ */
+export const STANDARD_LABELS: Readonly<Record<string, string>> = { Priority: 'priority' };
+
+/** A Jira mirror's mapping with the standard labels its own words leave out. */
+export function withStandardLabels(m: Mapping): Mapping {
+  const filled = new Set(Object.values(m.labels).flatMap((map) => (map && 'label' in map ? [map.label] : [])));
+  const added = Object.entries(STANDARD_LABELS).filter(([field, label]) => !(field in m.labels) && !filled.has(label));
+  return added.length ? { ...m, labels: { ...m.labels, ...Object.fromEntries(added.map(([field, label]) => [field, { label }])) } } : m;
+}
 
 /** The label one mapped field fills, typed by what the field holds; undefined while no ticket has shown what it holds. */
 function labelOf(map: { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined; readonly sizes?: Readonly<Record<string, string>> | undefined }, shape: TicketValue['type'] | undefined): KindLabel | undefined {
@@ -69,8 +93,12 @@ export async function placedKinds(ctx: AppContext, workspaceId: string, home: Ki
   return [...out.values()];
 }
 
-/** Adds the labels to the kind's own document, keeping the rest of its text as it was. */
-async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> {
+/**
+ * Adds the labels to the kind's own document, keeping the rest of its text as
+ * it was; answers the ones it added. A label the document names itself stays
+ * as it is; one only its base names, as another type, takes the base's place.
+ */
+async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[]): Promise<KindLabel[]> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
@@ -78,6 +106,9 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: rea
   const block = text.get('kind');
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   const have = block.get('labels');
+  const own = new Set(isSeq(have) ? have.items.flatMap((x) => (isMap(x) && typeof x.get('name') === 'string' ? [x.get('name') as string] : [])) : []);
+  const labels = wanted.filter((l) => !own.has(l.name));
+  if (!labels.length) return [];
   if (!isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   const r = await saveDocument(ctx, {
@@ -93,6 +124,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: rea
     surface: p.surface,
   });
   if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
+  return labels;
 }
 
 /**
@@ -103,22 +135,30 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: rea
 export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, seen: FieldShapes = {}): Promise<string[]> {
   const wanted = mappedLabels(m, seen);
   const lines: string[] = [];
+  const owed = new Set<string>();
   for (const kind of await placedKinds(ctx, workspaceId, home, m)) {
-    const missing = wanted.filter((l) => !kind.definition.labels.some((x) => x.name === l.name));
+    // A label the kind has as the mapping fills it stays; one it lacks, or has from its base as another type, is declared.
+    const short = wanted.filter((l) => kind.definition.labels.find((x) => x.name === l.name)?.type !== l.type);
+    if (!short.length) continue;
+    const missing = await declare(ctx, p, kind, short);
     if (!missing.length) continue;
-    await declare(ctx, p, kind, missing);
     lines.push(`${kind.address}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
+    for (const l of missing) for (const field of fieldsFilling(m, l.name)) owed.add(field);
   }
+  // The items the kinds already hold carry none of these labels: their fields are read for them alone.
+  if (owed.size) await oweFill(ctx, workspaceId, [...owed]);
   return lines;
 }
 
-/**
- * Declares the labels of fields whose shape only these tickets show (a
- * custom field), as a mirror writes them; nothing, and no read, when the
- * mapping names no such field these tickets carry.
- */
-export async function declareSeenLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, tickets: readonly Ticket[]): Promise<string[]> {
-  const seen = shapesOf(tickets);
-  const late = Object.entries(m.labels).some(([field, map]) => map && !('scope' in map) && !('section' in map) && !(field in SHAPES) && field in seen);
-  return late ? declareMirrorLabels(ctx, p, workspaceId, home, m, seen) : [];
+/** The tracker fields that fill a label, by the mapping; a date it keeps from the ticket itself is no field. */
+function fieldsFilling(m: Mapping, label: string): string[] {
+  return Object.entries(m.labels).flatMap(([field, map]) => (map && 'label' in map && map.label === label ? [field] : []));
 }
+
+/**
+ * Declares, as a mirror writes a batch, every label the mapping fills that a
+ * kind still lacks: one the mirror carries now and did not when its kinds
+ * were set up, and one whose field's shape only these tickets show (a
+ * custom field).
+ */
+export const declareMissingLabels = (ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, tickets: readonly Ticket[]): Promise<string[]> => declareMirrorLabels(ctx, p, workspaceId, home, m, shapesOf(tickets));

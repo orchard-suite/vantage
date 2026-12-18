@@ -181,6 +181,24 @@ function labelValue(m: Mapping, map: z.output<typeof LabelMap>, v: TicketValue, 
   return choice ?? { unmapped: text };
 }
 
+/** Puts the label one field fills into `labels`; a value the mapping cannot place is counted in `u` instead. */
+function putLabel(labels: Record<string, LabelValue>, m: Mapping, field: string, map: z.output<typeof LabelMap>, v: TicketValue, u: Unmapped): void {
+  const got = labelValue(m, map, v, u);
+  if (got === undefined) return;
+  if (typeof got === 'object') addUnmapped(u, field, got.unmapped);
+  else labels[map.label] = got;
+}
+
+/** The labels these fields of a ticket fill by the mapping, and nothing else of it: a field it maps to a scope, a section, or nothing fills none. */
+export function fieldLabels(m: Mapping, fields: Readonly<Record<string, TicketValue>>, u: Unmapped): Record<string, LabelValue> {
+  const labels: Record<string, LabelValue> = {};
+  for (const [field, v] of Object.entries(fields)) {
+    const map = m.labels[field];
+    if (map && !('scope' in map) && !('section' in map)) putLabel(labels, m, field, map, v, u);
+  }
+  return labels;
+}
+
 /**
  * Places one ticket by the mapping, counting each value it cannot place in
  * `u`, and in `resolved` each unplaced state a closed ticket holds, so a
@@ -224,10 +242,7 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
       else scope = { id, from: `${field} ${value}` };
       continue;
     }
-    const got = labelValue(m, map, v, u);
-    if (got === undefined) continue;
-    if (typeof got === 'object') addUnmapped(u, field, got.unmapped);
-    else labels[map.label] = got;
+    putLabel(labels, m, field, map, v, u);
   }
   if (m.dates.created) labels[m.dates.created] = t.created.slice(0, 10);
   if (m.dates.closed && t.resolved) labels[m.dates.closed] = t.resolved.slice(0, 10);

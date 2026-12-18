@@ -3623,7 +3623,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or `customfield_NNNNN`: each run resolves the names to ids once from the site's
   field list and asks its searches and bulk reads for exactly those, a name the
   site lacks is a warning on the run, and a custom field's label is declared by
-  the first value a run brings, since only Jira knows its type. A field mapped
+  the first value a run brings, since only Jira knows its type. Every Jira
+  mirror fills a `priority` text label with the ticket's priority name unless
+  its mapping names the field or fills the label itself; a label only a type's
+  base has, as another type, is declared on the type in the base's place. A
+  label the hub declares on a type that already holds items owes those items a
+  fill: the mirror's runs read the label's fields alone across every ticket, a
+  share each run, resuming by key, and the hub writes that label alone onto the
+  items it holds, until a run reaches the last ticket. A field mapped
   as `{ section: <heading> }` fills a section of the item's body under its own
   heading, after the description, in mapping order; one that holds nothing adds
   none. A label value that does not fit never fails a ticket or a push: a text
