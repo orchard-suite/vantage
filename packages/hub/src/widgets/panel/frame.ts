@@ -26,6 +26,8 @@ export interface FrameColumn {
   readonly lights?: string | undefined;
   /** On a number held to a budget: each bound, one amount for every row or the column that holds each row's own, as Orrery names it (ORC-1015). */
   readonly budget?: Budget | undefined;
+  /** On the column a panel's view names as its `light`: the light each value wears, keyed by how the value reads; a value not named wears none. */
+  readonly tones?: Readonly<Record<string, Light>> | undefined;
 }
 
 /** A bound of a number's budget: one amount, or the column that holds each row's own. */
@@ -67,6 +69,12 @@ export interface PanelStat {
   readonly spark?: readonly (number | null)[];
   /** What the number is, under it. */
   readonly caption?: string;
+  /** What the panel's own data says of it, a line under it (`caption` on the view). */
+  readonly line?: string;
+  /** Its change, beside it (`delta` on the view). */
+  readonly delta?: string;
+  /** The words its light says, where the panel's own data picked the light (`light` on the view); else the light's own word. */
+  readonly lightWord?: string;
   /** A gauge's most. */
   readonly max?: number;
 }
@@ -100,12 +108,14 @@ export interface PanelData {
   readonly hint?: string;
   /** Orrery's own answer, for Orrery's grid (ORC-5013): a shaped query answer, and each column's share of values for its chips. */
   readonly grid?: { readonly answer: unknown; readonly distribution?: unknown };
+  /** A line under a table, a list, or the grid: what the panel's own data says of it (`caption` on the view). */
+  readonly caption?: string;
   /** Why it shows nothing, in plain words, where its source answered no rows. */
   readonly empty?: string;
 }
 
 /** A light in words, as a table cell says it. */
-export const LIGHT_WORD: Readonly<Record<Light, string>> = { ok: 'On track', look: 'Worth a look', off: 'Off track' };
+export const LIGHT_WORD: Readonly<Record<Light, string>> = { ok: 'On track', look: 'Worth a look', off: 'Off track', info: 'Of note' };
 
 /** Orrery's light as a panel paints it. */
 export function lightOf(v: unknown): Light | undefined {

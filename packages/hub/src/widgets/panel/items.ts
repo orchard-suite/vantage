@@ -25,6 +25,7 @@ import { isChartKind } from '@vantage/render/chart';
 import type { Frame, FrameColumn, FrameRow, LinkCell } from './frame.ts';
 import { ysOf } from './names.ts';
 import type { ItemsSource, PanelView } from './spec.ts';
+import { refuseAddedUp, toldColumns } from './tells.ts';
 
 /** The columns every items panel may name, beside `labels.<name>` and `linked.<kind>`. */
 export const ITEM_FIELDS = ['key', 'title', 'workspace', 'kind', 'state', 'since', 'updated', 'quiet', 'owner', 'holder', 'asker'] as const;
@@ -142,20 +143,24 @@ async function grouped(ctx: AppContext, p: Principal, s: ItemsSource, v: PanelVi
   const f = await filterOf(ctx, p, s.query);
   const params = f.params;
   const by = [v.x, v.split].filter((x): x is string => x !== undefined && x !== '').map(columnOf);
+  refuseAddedUp(v, by.map((c) => c.id));
+  // A target is each group's most, drawn as a line beside the numbers.
+  const target = v.target !== undefined ? columnOf(v.target) : undefined;
   const holders = by.some((c) => 'field' in c && c.field === 'holder');
   const ys = ysOf(v).map(columnOf);
   const counted = !ys.length || v.total === 'count' || v.total === undefined && !ys.length;
   const total = v.total ?? 'sum';
-  const numbers = counted ? ['count(*)::int'] : (v.split ? ys.slice(0, 1) : ys).map((y) => totalOf(y, total, params));
+  const numbers = [...(counted ? ['count(*)::int'] : (v.split ? ys.slice(0, 1) : ys).map((y) => totalOf(y, total, params))), ...(target ? [totalOf(target, 'max', params)] : [])];
   const cols = by.map((c) => sqlOf(c, params, true));
   const sql = `select ${[...cols.map((c, i) => `${c} as g${i}`), ...numbers.map((n, i) => `${n} as n${i}`)].join(', ')} from ${f.from}${holders ? " left join lateral jsonb_array_elements_text(case when i.holders = '[]'::jsonb then '[null]'::jsonb else i.holders end) h(id) on true" : ''} where ${f.where}${cols.length ? ` group by ${cols.map((_, i) => i + 1).join(', ')} order by ${cols.length + 1} desc limit ${GROUPS_MOST}` : ''}`;
   const rows = await ctx.dbRead.query<Record<string, unknown>>(sql, params);
   const named = await namesOf(ctx, p.orgId, rows.flatMap((r) => by.map((c, i) => (PEOPLE.has(c.id) ? (r[`g${i}`] as string | null) : null))));
   const say = (c: Column, x: unknown): unknown => (PEOPLE.has(c.id) ? (x === null ? NOBODY : (named.get(String(x)) ?? String(x))) : x);
-  const numberCols: FrameColumn[] = counted ? [{ id: 'rows', title: 'Items', kind: 'number' }] : (v.split ? ys.slice(0, 1) : ys).map((y) => ({ id: y.id, title: columnTitle(y), kind: 'number' }));
+  const totalCols: FrameColumn[] = counted ? [{ id: 'rows', title: 'Items', kind: 'number' }] : (v.split ? ys.slice(0, 1) : ys).map((y) => ({ id: y.id, title: columnTitle(y), kind: 'number' }));
+  const numberCols: FrameColumn[] = [...totalCols, ...(target ? [{ id: target.id, title: columnTitle(target), kind: 'number' }] : [])];
   const columns: FrameColumn[] = [...by.map((c) => ({ id: c.id, title: columnTitle(c), ...('field' in c && KIND[c.field] ? { kind: KIND[c.field]! } : {}) })), ...numberCols];
   let out: FrameRow[] = rows.map((r) => ({ key: JSON.stringify(by.map((_, i) => r[`g${i}`] ?? null)), values: [...by.map((c, i) => say(c, r[`g${i}`] ?? null)), ...numbers.map((_, i) => (r[`n${i}`] === null || r[`n${i}`] === undefined ? null : Number(r[`n${i}`])))] }));
-  const y = counted ? 'rows' : numberCols.length === 1 ? numberCols[0]!.id : numberCols.map((c) => c.id);
+  const y = counted ? 'rows' : totalCols.length === 1 ? totalCols[0]!.id : totalCols.map((c) => c.id);
   if (!by.length) {
     const { total: _t, x: _x, ...rest } = v;
     return { frame: { columns, rows: out, kept: Number(out[0]?.values[0] ?? 0) }, view: { ...rest, y, ...(counted ? {} : { total: total }) } };
@@ -180,10 +185,11 @@ async function grouped(ctx: AppContext, p: Principal, s: ItemsSource, v: PanelVi
 }
 
 /** The rows a panel shows, as many as it shows, with how many match: each opens its item. */
-async function listed(ctx: AppContext, p: Principal, s: ItemsSource, limit: number): Promise<Read> {
+async function listed(ctx: AppContext, p: Principal, s: ItemsSource, v: PanelView, limit: number): Promise<Read> {
   const f = await filterOf(ctx, p, s.query);
   const params = f.params;
-  const cols = (s.fields?.length ? s.fields : SHOWN).map(columnOf);
+  // What the view's own words read is read too, whether or not the rows show it.
+  const cols = [...new Set([...(s.fields?.length ? s.fields : SHOWN), ...toldColumns(v)])].map(columnOf);
   const plain = cols.filter((c) => !('linked' in c));
   const order = s.sort?.length ? `${s.sort.map((o) => `${sqlOf(columnOf(o.field), params, false)} ${o.desc ? 'desc' : 'asc'} nulls last`).join(', ')}, i.key` : f.order;
   const kept = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${f.from} where ${f.where}`, f.params.slice(0, params.length)))[0]?.n ?? 0);
@@ -231,5 +237,5 @@ async function linkedOf(ctx: AppContext, reach: Awaited<ReturnType<typeof reachO
 
 /** An items panel's frame, and the view that shapes it where the hub already added its rows up. */
 export async function itemRows(ctx: AppContext, p: Principal, s: ItemsSource, v: PanelView, limit: number): Promise<Read> {
-  return addsUp(v) ? grouped(ctx, p, s, v) : listed(ctx, p, s, limit);
+  return addsUp(v) ? grouped(ctx, p, s, v) : listed(ctx, p, s, v, limit);
 }

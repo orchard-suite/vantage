@@ -11,6 +11,8 @@ export interface ChartSeries {
   readonly name: string;
   /** One value for each label; null where it has none. */
   readonly values: readonly (number | null)[];
+  /** Its own color, a CSS color, in place of the next in the chart's order, so a legend means the same thing every day. */
+  readonly paint?: string;
 }
 
 export interface ChartData {

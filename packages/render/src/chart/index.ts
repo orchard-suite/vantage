@@ -19,5 +19,5 @@ export function drawChart(kind: ChartKind, d: ChartData, width: number, height: 
 export { CHART_KINDS, CHART_WORD, isChartKind, type ChartData, type ChartKind, type ChartSeries } from './data.ts';
 export { compact, niceTop, valueText } from './scales.ts';
 export { gauge, spark } from './round.ts';
-export { LIGHT_PAINT, seriesPaint, type Column, type Light, type LegendEntry, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
+export { LIGHT_PAINT, seriesPaint, TARGET, type Column, type Light, type LegendEntry, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
 export { sceneSvg } from './svg.ts';

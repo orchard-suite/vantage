@@ -26,6 +26,20 @@ export type Show = (typeof SHOWS)[number];
 export const TOTALS = ['sum', 'avg', 'min', 'max', 'count', 'last'] as const;
 export type Total = (typeof TOTALS)[number];
 
+/** What a value of a panel's `light` column means, and what a `colors` entry may name in place of a hex color. */
+export const TONES = ['good', 'warn', 'bad', 'info'] as const;
+export type Tone = (typeof TONES)[number];
+
+/** The views each of a panel's own words draws on (`caption`, `delta`, `light`, `target`, `colors`). */
+export const TELLS_ON = {
+  caption: ['stat', 'gauge', 'headline', 'table', 'list', 'grid'],
+  delta: ['stat', 'gauge', 'headline'],
+  light: ['stat', 'gauge', 'headline', 'table', 'list', 'grid'],
+  target: ['bars', 'stacked-bars', 'line', 'area'],
+  colors: ['stacked-bars', 'stacked-area'],
+} as const satisfies Readonly<Record<string, readonly Show[]>>;
+export type Tell = keyof typeof TELLS_ON;
+
 /** Which source a panel reads, by its one key. */
 export type SourceKind = 'list' | 'trend' | 'query' | 'ask' | 'dataset' | 'vantage' | 'note' | 'items' | 'report';
 export const sourceKind = (s: PanelSource): SourceKind => Object.keys(s)[0] as SourceKind;

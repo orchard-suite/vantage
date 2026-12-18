@@ -50,22 +50,36 @@ function PanelList({ frame }: { readonly frame: Frame }) {
   );
 }
 
-/** A number's light as its color and its word, as Orrery judged it; nothing where it has no budget. */
+/** A number's light as its color and its word: as Orrery judged it against a budget, else as the panel's own data says; nothing where neither does. */
 function LightWord({ stat }: { readonly stat: PanelStat }) {
-  return stat.light ? <span className={`pn-light ${stat.light}`}>{LIGHT_WORD[stat.light]}</span> : null;
+  return stat.light ? <span className={`pn-light ${stat.light}`}>{stat.lightWord ?? LIGHT_WORD[stat.light]}</span> : null;
 }
+
+/** A number, large, with its change beside it where the panel's data gives one. */
+function Figure({ stat }: { readonly stat: PanelStat }) {
+  return (
+    <span className="pn-nrow">
+      <span className="pn-n">{stat.text}</span>
+      {stat.delta ? <span className="pn-delta">{stat.delta}</span> : null}
+    </span>
+  );
+}
+
+/** What the panel's own data says under a number. */
+const Line = ({ stat }: { readonly stat: PanelStat }) => (stat.line ? <span className="pn-line">{stat.line}</span> : null);
 
 function Stat({ stat }: { readonly stat: PanelStat }) {
   const paint = stat.light ? LIGHT_PAINT[stat.light] : seriesPaint(0);
   return (
     <div className={`pn-stat${stat.light ? ` ${stat.light}` : ''}`}>
-      <span className="pn-n">{stat.text}</span>
+      <Figure stat={stat} />
       {stat.caption || stat.light ? (
         <span className="pn-cap">
           {stat.caption}
           <LightWord stat={stat} />
         </span>
       ) : null}
+      <Line stat={stat} />
       {stat.spark && stat.spark.length > 1 ? (
         <span className="pn-spark">
           <Spark values={stat.spark} paint={paint} />
@@ -80,7 +94,14 @@ function Gauge({ stat }: { readonly stat: PanelStat }) {
   return (
     <div className="pn-gauge">
       <SceneView scene={scene} label={stat.text} />
-      {stat.caption ? <span className="pn-cap">{stat.caption}</span> : null}
+      {stat.caption || stat.light ? (
+        <span className="pn-cap">
+          {stat.caption}
+          {stat.delta ? <span className="pn-delta">{stat.delta}</span> : null}
+          <LightWord stat={stat} />
+        </span>
+      ) : null}
+      <Line stat={stat} />
     </div>
   );
 }
@@ -91,11 +112,12 @@ export function Headline({ stats }: { readonly stats: readonly PanelStat[] }) {
     <div className="pn-head-n">
       {stats.map((s, i) => (
         <div key={`${s.caption ?? ''}${i}`} className={`pn-stat${s.light ? ` ${s.light}` : ''}`}>
-          <span className="pn-n">{s.text}</span>
+          <Figure stat={s} />
           <span className="pn-cap">
             {s.caption}
             <LightWord stat={s} />
           </span>
+          <Line stat={s} />
         </div>
       ))}
     </div>
@@ -126,6 +148,7 @@ export function PanelWidget({ data, size }: { readonly data: PanelData | Unread;
     <section className={`wg pn pn-as-${data.show}`} aria-label={data.name}>
       <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} hint={data.hint ?? (ranged ? RANGE_WORD[data.range] : undefined)} more={more} />
       {data.empty && !data.stat && !data.headline?.length && data.note === undefined ? <EmptyState spot="panel" size={size} /> : <Body d={data} />}
+      {data.caption ? <p className="pn-foot">{data.caption}</p> : null}
     </section>
   );
 }

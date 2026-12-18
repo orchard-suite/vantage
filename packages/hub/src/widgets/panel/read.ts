@@ -17,6 +17,7 @@ import type { PanelSource, PanelSpec, PanelView } from './spec.ts';
 import { vantageFrame } from './vantage.ts';
 import { itemRows } from './items.ts';
 import { reportSection } from './report.ts';
+import { answerWithout } from './tells.ts';
 
 /** A source with each `$<choice>` filled from what the reader picked: in a trend's picks, every resource picked; in a list's conditions, the first. */
 export function filled(s: PanelSource, picks: PanelFilters['picks']): PanelSource {
@@ -87,7 +88,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFil
       ...(got.ranged || shaped.ranged ? { ranged: true } : {}),
       ...(got.href ? { href: got.href } : {}),
       ...shaped,
-      ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),
+      ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: view.caption !== undefined ? answerWithout(got.answer, view.caption) : got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),
       ...(frame.rows.length ? {} : { empty: 'Nothing matches yet.' }),
     };
   } catch (err) {

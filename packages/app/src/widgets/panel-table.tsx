@@ -13,6 +13,9 @@ export function Spark({ values, paint = seriesPaint(0) }: { readonly values: rea
 export function Cell({ v, c }: { readonly v: unknown; readonly c: FrameColumn }) {
   const light = c.kind === 'light' ? lightOf(v) : undefined;
   if (light) return <span className={`pn-light ${light}`}>{LIGHT_WORD[light]}</span>;
+  // The column a panel's view names as its light: a value its tones name wears that tone's dot beside its words.
+  const tone = c.tones?.[cellText(v, c.money) || 'None'];
+  if (tone) return <span className={`pn-light ${tone}`}>{cellText(v, c.money)}</span>;
   if (isTrend(v))
     return (
       <span className="pn-trend">

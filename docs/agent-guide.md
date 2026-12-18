@@ -2707,7 +2707,59 @@ by a day column (`day`) to have Orrery add each day up too.
 Where Orrery judges a number against its budget (ORC-1015), its light
 draws beside it as a color and a word, in a table, the grid, a `stat`,
 and a `headline`; the panel keeps no threshold of its own, and a number
-with no budget shows none. A `kind: orrery` widget at size `s` is the
+with no budget shows none.
+
+A panel may say in words what its own data says, from columns of its
+result, whatever its source:
+
+- `caption: <column>`: the first row's text, under a `stat`, a `gauge`,
+  or a `headline`'s first number, or as a line under a `table`, a `list`,
+  or the grid. The column is not shown as data.
+
+  ```yaml
+  view: { show: stat, y: spend, caption: note }
+  ```
+
+- `delta: <column>`: the first row's text beside a `stat`, a `gauge`, or
+  a `headline`'s first number, as its change, small and muted. A number
+  or a signed text (`-12%`) reads with an arrow, `▼ 12%`; a text that
+  starts with ▲ or ▼ reads as it is.
+
+  ```yaml
+  view: { show: stat, y: spend, delta: change }
+  ```
+
+- `light: <column>` with `tones`, each value of that column (as it reads)
+  `good`, `warn`, `bad`, or `info`. On a `stat`, a `gauge`, or a
+  `headline`'s first number, the first row's value picks the light and
+  its words; a light Orrery gives from a budget wins. In a `table`, a
+  `list`, or the grid, each cell of that column wears its tone's dot. A
+  value no tone names wears none.
+
+  ```yaml
+  view: { show: table, light: pace, tones: { Behind: bad, At risk: warn, On plan: good } }
+  ```
+
+- `target: <column>`: on `bars`, `stacked-bars`, `line`, and `area`, a
+  dashed line at each x, at the most that column says there, named in the
+  legend by the column's heading. The column is not drawn as a series.
+
+  ```yaml
+  view: { show: bars, x: week, y: shipped, target: goal }
+  ```
+
+- `colors`: on `stacked-bars` and `stacked-area`, each series' own color
+  by its name (a `split` value), a hex color or a tone, so a legend
+  means the same thing every day.
+
+  ```yaml
+  view: { show: stacked-bars, x: day, y: requests, split: outcome, colors: { failed: bad, ok: '#2f7d4f' } }
+  ```
+
+A column the result does not have is refused in place, naming the
+columns it has. Where Orrery or the hub adds every row up (a `total` on a
+`list` or `items` source), `caption`, `delta`, and `light` must name a
+column the rows group by (`x`, `split`); a target is each group's most. A `kind: orrery` widget at size `s` is the
 query's headline. At size `l`, an answer with a dated column draws a line
 over time, and a number Orrery holds to a budget draws that budget as a
 dashed line beside it; an answer with no date keeps its first 25 rows. Only `list`, `query`, and `ask` draw the grid, Orrery's own grid from the

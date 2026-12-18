@@ -23,7 +23,7 @@
  */
 import { z } from 'zod';
 import type { Range } from '../../dashboards/range.ts';
-import { SHOWS, TOTALS, VANTAGE_METRICS } from './names.ts';
+import { SHOWS, TELLS_ON, TONES, TOTALS, VANTAGE_METRICS, type Tell } from './names.ts';
 
 const Id = z.string().trim().min(1).max(120);
 /** A condition as Orrery's grid keeps it; Orrery checks it, and its answer says what is wrong. */
@@ -66,8 +66,28 @@ export const ViewSchema = z
     values: z.record(z.string().min(1).max(120), z.string().trim().min(1).max(60)).optional(),
     /** Along a person column of an items panel: every member of this team, by its slug, first, those with nothing at zero. */
     team: z.string().trim().min(1).max(80).optional(),
+    /** The column whose first row's text reads under a number, or as a line under a table or a grid; it is not shown as data. */
+    caption: Id.optional(),
+    /** The column whose first row's text reads beside a number as its change. */
+    delta: Id.optional(),
+    /** The column whose value picks a number's light by `tones`, or whose cells wear a dot of their tone in a table or a grid. */
+    light: Id.optional(),
+    /** What each value of the `light` column means, keyed by how the value reads. */
+    tones: z.record(z.string().min(1).max(120), z.enum(TONES)).optional(),
+    /** The column a chart draws as a dashed line at each x, the value it should reach; it is not drawn as a series. */
+    target: Id.optional(),
+    /** A stacked chart's series' colors, by the series' name: a hex color or a tone. */
+    colors: z.record(z.string().min(1).max(120), z.union([z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'a color is a hex color (#rgb or #rrggbb) or a tone: good, warn, bad, or info'), z.enum(TONES)])).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    for (const tell of Object.keys(TELLS_ON) as Tell[]) {
+      const on: readonly string[] = TELLS_ON[tell];
+      if (v[tell] !== undefined && !on.includes(v.show)) ctx.addIssue({ code: 'custom', path: [tell], message: `${tell} draws on ${on.join(', ')}, not on ${v.show}` });
+    }
+    if (v.tones && v.light === undefined) ctx.addIssue({ code: 'custom', path: ['tones'], message: 'tones say what the light column means: name that column with light' });
+    if (v.light !== undefined && !v.tones) ctx.addIssue({ code: 'custom', path: ['light'], message: 'light reads its column by tones: name each value\'s tone, such as tones: { Behind: bad }' });
+  });
 export type PanelView = z.infer<typeof ViewSchema>;
 
 export interface PanelSpec {

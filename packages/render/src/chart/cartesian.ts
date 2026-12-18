@@ -3,19 +3,22 @@
  * stacked bars, and bars laid sideways. Each series is a family's color;
  * each x stop is a hover column naming every series' value there.
  */
-import type { ChartData, ChartKind } from './data.ts';
+import type { ChartData, ChartKind, ChartSeries } from './data.ts';
 import { niceTop, shownLabels, ticks, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
-import { INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Scene, type Shape, type Tip } from './scene.ts';
+import { INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
 
 const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH } = RULES.panelChart;
 
 const num = (v: number | null | undefined): number => (v === null || v === undefined || !Number.isFinite(v) ? 0 : v);
+/** A series' paint: its own, else the next in the chart's order; a limit's own, else the budget's. */
+const paintOf = (s: ChartSeries, k: number): Paint => s.paint ?? seriesPaint(k);
+const limitPaint = (s: ChartSeries): Paint => s.paint ?? LIMIT;
 const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : valueText(d, v));
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
-  return { title: d.labels[i] ?? '', rows: [...d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k), value: say(d, s.values[i]) })), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: LIMIT, value: say(d, s.values[i]) }))] };
+  return { title: d.labels[i] ?? '', rows: [...d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k), value: say(d, s.values[i]) })), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
 }
 
 /** The highest a limit reaches at stop `i`, so the axis holds it. */
@@ -26,7 +29,7 @@ function limitShapes(d: ChartData, x: (i: number) => number, y: (v: number) => n
   return (d.limits ?? []).flatMap((s): Shape[] => {
     const pts = s.values.flatMap((v, i) => (v === null || !Number.isFinite(v) ? [] : [[x(i) - half, y(v)] as const, [x(i) + half, y(v)] as const]));
     if (!pts.length) return [];
-    return [{ kind: 'path', d: pts.map(([px, py], j) => `${j ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(''), stroke: LIMIT, width: 1.4, dash: true }];
+    return [{ kind: 'path', d: pts.map(([px, py], j) => `${j ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(''), stroke: limitPaint(s), width: 1.4, dash: true }];
   });
 }
 
@@ -59,7 +62,7 @@ function along(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
   let base = new Array<number>(n).fill(0);
   const marks: Shape[] = [];
   d.series.forEach((s, k) => {
-    const paint = seriesPaint(k);
+    const paint = paintOf(s, k);
     const vals = s.values.map((v, i) => (stacked ? base[i]! + Math.max(0, num(v)) : v));
     const pts = vals.flatMap((v, i) => (v === null || v === undefined || !Number.isFinite(v) ? [] : [[x(i), y(v)] as const]));
     if (!pts.length) return;
@@ -99,7 +102,7 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
       const v = Math.max(0, num(s.values[i]));
       const bh = y(v);
       const bx = stacked ? x0 + slot * 0.16 : x0 + slot * 0.14 + each * k;
-      shapes.push({ kind: 'rect', x: bx, y: plotBottom - y(acc) - bh, w: Math.max(1, each - (stacked ? 0 : 1)), h: Math.max(0, bh), fill: seriesPaint(k), rx: 1.5, tip });
+      shapes.push({ kind: 'rect', x: bx, y: plotBottom - y(acc) - bh, w: Math.max(1, each - (stacked ? 0 : 1)), h: Math.max(0, bh), fill: paintOf(s, k), rx: 1.5, tip });
       if (stacked) acc += v;
     });
   });
@@ -137,7 +140,7 @@ function sideways(d: ChartData, w: number): Scene {
   return { width: w, height: d.labels.length * row, shapes, legend: [] };
 }
 
-const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: seriesPaint(k) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: LIMIT }))];
+const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s) }))];
 
 /** A chart along an x axis, at `w` by `h`; sideways bars take a row each and set their own height. */
 export function cartesian(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
