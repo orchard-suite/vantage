@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.85.0](https://github.com/orchard-suite/vantage/compare/v7.84.2...v7.85.0) (2026-12-18)
+
+### Features
+
+* **vantage:** a saved search is a work list ([c4c0cb0](https://github.com/orchard-suite/vantage/commit/c4c0cb03dd5973d79931e9954f0362caee48d703))
+
 ## [7.84.2](https://github.com/orchard-suite/vantage/compare/v7.84.1...v7.84.2) (2026-12-18)
 
 ### Bug Fixes
