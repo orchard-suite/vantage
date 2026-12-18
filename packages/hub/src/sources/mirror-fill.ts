@@ -1,21 +1,23 @@
 /**
- * A mirror fills a label its items do not carry yet (VAN-3076). A label the
- * hub declares on a kind that already holds items, such as one of the
- * standard labels a mirror made before it never filled, is one no ticket
- * read before carried, and the mirror's incremental read reaches only the
- * tickets that change. So the label's fields are owed a fill (`fill` on the
- * mirror): the hub hands them to the mirror's connector, whose runs read
- * those fields alone across every ticket, a share each run, and the hub
- * writes only those labels, onto the items it holds. An item whose labels
- * already say what the ticket says gets no event; one that differs gets one
- * `mirrored` event that sets its labels and nothing else, so no title,
- * state, owner, body, note, or file moves, and the run counts no ticket as
- * new or changed. A ticket no item holds yet is left for the mirror's own
- * read. A run that says it reached the last ticket lets those fields go.
+ * A mirror fills a label its items do not carry yet (VAN-3076). The mirror
+ * keeps the labels its items are known to carry (`carried`): each one a run
+ * read across every ticket, by a full read or by a fill that reached the
+ * last ticket. Every other label its kinds declare from a tracker field is
+ * owed a fill, worked out afresh each time it is asked (`owedFill`), so a
+ * label owes its fill however it came onto the kind, whichever run or
+ * release declared it, and a mirror made before the hub kept `carried` owes
+ * every such label once. The hub hands the fields that fill them to the
+ * mirror's connector, whose runs read those fields alone across every
+ * ticket, a share each run, and the hub writes only those labels, onto the
+ * items it holds. An item whose labels already say what the ticket says
+ * gets no event; one that differs gets one `mirrored` event that sets its
+ * labels and nothing else, so no title, state, owner, body, note, or file
+ * moves, and the run counts no ticket as new or changed. A ticket no item
+ * holds yet is left for the mirror's own read. A run that says it reached
+ * the last ticket adds the labels it filled to `carried`.
  */
-import type { Batch } from '@vantage/connectors';
+import { FIELDS_MAX, type Batch } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
 import { commit } from '../tracking/write.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { kindById, type KindRow } from '../tracking/kinds.ts';
@@ -23,35 +25,52 @@ import { inKindTerms } from '../tracking/import-kinds.ts';
 import { fieldLabels, keepLabels, type Unmapped } from '../tracking/import-map.ts';
 import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
-import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf } from './mirror.ts';
+import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
+import { mappedLabels, placedKinds } from './mirror-kind.ts';
 
 /** What one fill push did: items whose labels it set, items that already carried them, and tickets no item holds yet. */
 export interface FillResult {
   readonly filled: number;
   readonly unchanged: number;
   readonly unheld: number;
-  /** The fields it let go, once the run reached the last ticket. */
+  /** The fields it read across every ticket, once the run reached the last; their labels are carried from then. */
   readonly done: readonly string[];
   readonly warnings: readonly string[];
 }
 
-/** Owes these fields a fill on the workspace's live mirror, when it already holds items and no full read is owed, which would carry them anyway. */
-export async function oweFill(ctx: AppContext, workspaceId: string, fields: readonly string[]): Promise<void> {
-  const rows = await ctx.db.query<{ fill: string[] }>(
-    `update workspace_mirrors set fill = (select array_agg(distinct f order by f) from unnest(fill || $2::text[]) f)
-      where workspace_id = $1 and live and not read_all and exists (select 1 from item_rows where workspace_id = $1 and ref is not null)
-      returning fill`,
-    [workspaceId, [...fields]],
-  );
-  if (rows[0]) ctx.log.info('mirror.fill.owed', { workspaceId, fields, fill: rows[0].fill });
+/**
+ * Each label a live Jira mirror's kinds declare that its mapping fills from
+ * a tracker field, with the fields that fill it. A label counts as declared
+ * where a kind the mapping places tickets into has it as the mapping fills
+ * it: one only a base has as another type is declared on the next run, and
+ * is owed from then.
+ */
+async function fillable(ctx: AppContext, m: MirrorRow | undefined): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const home = m?.live && m.tracker === 'jira' && m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
+  if (!m || !home) return out;
+  const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
+  const typed = new Map(mappedLabels(mapping).map((l) => [l.name, l.type]));
+  const kinds = await placedKinds(ctx, m.workspace_id, home, mapping);
+  for (const [field, map] of Object.entries(mapping.labels)) {
+    if (!map || !('label' in map)) continue;
+    const name = map.label;
+    if (kinds.some((k) => k.definition.labels.some((l) => l.name === name && (typed.get(name) ?? l.type) === l.type))) out.set(name, [...(out.get(name) ?? []), field]);
+  }
+  return out;
 }
 
-/** The fields the source's live mirror owes a fill, for its connector to read; none when it writes no live mirror. */
-export async function owedFill(db: Db, sourceId: string): Promise<string[]> {
-  return (await liveMirrorBySource(db, sourceId))?.fill ?? [];
+/** The fields the mirror owes a fill, for its connector to read: those that fill a declared label its items are not known to carry. */
+export async function owedFill(ctx: AppContext, m: MirrorRow | undefined): Promise<string[]> {
+  if (!m) return [];
+  const owed = [...(await fillable(ctx, m))].filter(([label]) => !m.carried.includes(label)).flatMap(([, fields]) => fields);
+  return [...new Set(owed)].sort().slice(0, FIELDS_MAX);
 }
 
-/** Writes a fill push's labels onto the items the mirror holds, and lets its fields go once the run reached the last ticket. */
+/** The fields the source's live mirror owes a fill; none when it writes no live mirror. */
+export const owedFillOf = async (ctx: AppContext, sourceId: string): Promise<string[]> => owedFill(ctx, await liveMirrorBySource(ctx.db, sourceId));
+
+/** Writes a fill push's labels onto the items the mirror holds, and keeps their labels as carried once the run reached the last ticket. */
 export async function fillMirror(ctx: AppContext, source: SourceRow, filled: NonNullable<Batch['filled']>): Promise<FillResult> {
   const m = await liveMirrorBySource(ctx.db, source.id);
   const home = m?.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
@@ -97,8 +116,10 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
     }
   }
   const done = filled.done ? filled.fields : [];
-  if (done.length) await ctx.db.query("update workspace_mirrors set fill = coalesce((select array_agg(f order by f) from unnest(fill) f where f <> all($2::text[])), '{}') where workspace_id = $1", [m.workspace_id, [...done]]);
+  // A label is carried once every field that fills it was read across every ticket.
+  const carried = done.length ? [...(await fillable(ctx, m))].filter(([, fields]) => fields.every((x) => done.includes(x))).map(([label]) => label) : [];
+  if (carried.length) await ctx.db.query('update workspace_mirrors set carried = (select array_agg(distinct l order by l) from unnest(carried || $2::text[]) l) where workspace_id = $1', [m.workspace_id, carried]);
   if (Object.keys(u).length) await ctx.db.query('update workspace_mirrors set unmapped = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, u))]);
-  ctx.log.info('mirror.filled', { workspaceId: m.workspace_id, sourceId: source.id, fields: filled.fields, tickets: filled.tickets.length, ...out, done: done.length > 0, failed: warnings.length });
+  ctx.log.info('mirror.filled', { workspaceId: m.workspace_id, sourceId: source.id, fields: filled.fields, tickets: filled.tickets.length, ...out, done: done.length > 0, carried, failed: warnings.length });
   return { ...out, done, warnings };
 }

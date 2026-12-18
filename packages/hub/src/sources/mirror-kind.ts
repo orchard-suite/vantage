@@ -14,9 +14,9 @@
  * hub carries it (`standard` on the mirror), is no word against it: the
  * mirror's next run takes it out of the mapping. Every batch a run writes declares what a kind
  * still lacks, so a label new to the mirror reaches the kinds of a mirror
- * made before it on its next run. A label declared on a kind that already
- * holds items is one they do not carry yet: its fields are owed a fill
- * (`mirror-fill.ts`). A label the kind already declares stays as it is,
+ * made before it on its next run. A declared label the mirror's items are
+ * not known to carry is owed a fill (`mirror-fill.ts`), which reads it from
+ * what is declared, never from this. A label the kind already declares stays as it is,
  * and nothing else of the kind changes: its lifecycle, roles, and parts
  * stay its owner's. A label only the kind's base names, as another type than
  * the mapping fills, is declared on the kind in its place, as a kind may
@@ -33,7 +33,6 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { kindNamed, type KindRow } from '../tracking/kinds.ts';
 import type { Mapping } from '../tracking/import-map.ts';
-import { oweFill } from './mirror-fill.ts';
 
 /** What each field holds, by the name the mapping knows it by. */
 export type FieldShapes = Readonly<Record<string, TicketValue['type']>>;
@@ -148,7 +147,6 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
 export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, seen: FieldShapes = {}): Promise<string[]> {
   const wanted = mappedLabels(m, seen);
   const lines: string[] = [];
-  const owed = new Set<string>();
   for (const kind of await placedKinds(ctx, workspaceId, home, m)) {
     // A label the kind has as the mapping fills it stays; one it lacks, or has from its base as another type, is declared.
     const short = wanted.filter((l) => kind.definition.labels.find((x) => x.name === l.name)?.type !== l.type);
@@ -156,16 +154,8 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     const missing = await declare(ctx, p, kind, short);
     if (!missing.length) continue;
     lines.push(`${kind.address}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
-    for (const l of missing) for (const field of fieldsFilling(m, l.name)) owed.add(field);
   }
-  // The items the kinds already hold carry none of these labels: their fields are read for them alone.
-  if (owed.size) await oweFill(ctx, workspaceId, [...owed]);
   return lines;
-}
-
-/** The tracker fields that fill a label, by the mapping; a date it keeps from the ticket itself is no field. */
-function fieldsFilling(m: Mapping, label: string): string[] {
-  return Object.entries(m.labels).flatMap(([field, map]) => (map && 'label' in map && map.label === label ? [field] : []));
 }
 
 /**
