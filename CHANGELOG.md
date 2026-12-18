@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.84.2](https://github.com/orchard-suite/vantage/compare/v7.84.1...v7.84.2) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** sort items panels and read tree teams ([ecde95c](https://github.com/orchard-suite/vantage/commit/ecde95ce2bbbd5c4bb3b5716ab5842a7197623b1))
+
 ## [7.84.1](https://github.com/orchard-suite/vantage/compare/v7.84.0...v7.84.1) (2026-12-18)
 
 ### Bug Fixes
