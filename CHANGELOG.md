@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.91.2](https://github.com/orchard-suite/vantage/compare/v7.91.1...v7.91.2) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** pick the twin move the caller may make ([f91090d](https://github.com/orchard-suite/vantage/commit/f91090d4b65bac11bec4d212ae56e1bbecde233d))
+
 ## [7.91.1](https://github.com/orchard-suite/vantage/compare/v7.91.0...v7.91.1) (2026-12-18)
 
 ### Bug Fixes
