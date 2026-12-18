@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.89.4](https://github.com/orchard-suite/vantage/compare/v7.89.3...v7.89.4) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** check item calls by the hub's schema ([b225519](https://github.com/orchard-suite/vantage/commit/b225519ca228259ba0589834010a1c29304be8be))
+
 ## [7.89.3](https://github.com/orchard-suite/vantage/compare/v7.89.2...v7.89.3) (2026-12-18)
 
 ### Bug Fixes
