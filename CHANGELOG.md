@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.87.0](https://github.com/orchard-suite/vantage/compare/v7.86.0...v7.87.0) (2026-12-18)
+
+### Features
+
+* **vantage:** put the journal first in your space ([183936c](https://github.com/orchard-suite/vantage/commit/183936c71f58b17504f2f191ac8b12b05547295f))
+
 ## [7.86.0](https://github.com/orchard-suite/vantage/compare/v7.85.1...v7.86.0) (2026-12-18)
 
 ### Features
