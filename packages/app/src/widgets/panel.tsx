@@ -124,7 +124,7 @@ export function PanelWidget({ data, size }: { readonly data: PanelData | Unread;
   const ranged = data.ranged === true;
   return (
     <section className={`wg pn pn-as-${data.show}`} aria-label={data.name}>
-      <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} hint={ranged ? RANGE_WORD[data.range] : undefined} more={more} />
+      <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} hint={data.hint ?? (ranged ? RANGE_WORD[data.range] : undefined)} more={more} />
       {data.empty && !data.stat && !data.headline?.length && data.note === undefined ? <EmptyState spot="panel" size={size} /> : <Body d={data} />}
     </section>
   );

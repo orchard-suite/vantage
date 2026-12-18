@@ -127,7 +127,7 @@ function vocabulary(word: string): string {
   return `'${word}'`;
 }
 
-const DATE_COLUMN = { created: 'i.created_at', updated: 'i.updated_at', moved: 'i.state_since' } as const;
+const DATE_COLUMN = { created: 'i.created_at', updated: 'i.active_at', moved: 'i.state_since' } as const;
 
 /** The conditions one query adds, with its parameters pushed onto `params`. */
 async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach, params: unknown[]): Promise<string[]> {

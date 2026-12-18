@@ -24,7 +24,8 @@ import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent,
 import type { AnswerFor, Waiter } from './wake-shape.ts';
 import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
-import { criteriaOf, type Tick } from './criteria.ts';
+import type { Tick } from './criteria.ts';
+import { openLines, type OpenLines } from './open-lines.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
@@ -126,6 +127,8 @@ interface ItemRow {
   readonly questions: readonly Question[] | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly tracked_at: Date | null;
+  readonly active_at: Date;
 }
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
@@ -223,6 +226,8 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     questions: row.questions ?? [],
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
+    trackedAt: row.tracked_at ? iso(row.tracked_at) : null,
+    activeAt: iso(row.active_at),
   };
 }
 
@@ -417,42 +422,12 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
   await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
-/** How many lines of its Done when are open, and how many of those its work meets: every one, since proof meets each line (VAN-3129, VAN-3138); none for an item with no body. */
-async function openLines(db: Db, s: Pick<ItemState, 'bodyId' | 'ticks'>): Promise<OpenLines> {
-  if (!s.bodyId) return { all: 0, work: 0 };
-  return openIn((await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '', s.ticks);
-}
-
-/** How many lines of a body's Done when are open once these ticks are in. */
-export function openIn(text: string, ticks: ItemState['ticks']): OpenLines {
-  const open = criteriaOf(text, ticks).filter((c) => !c.tick).length;
-  return { all: open, work: open };
-}
-
-export interface OpenLines {
-  readonly all: number;
-  readonly work: number;
-}
-
-/**
- * Counts the open lines of each item that has no count yet (VAN-3129): the
- * items written before the hub kept them. Answers how many it counted.
- */
-export async function backfillLines(db: Db): Promise<number> {
-  const rows = await db.query<{ id: string; body_id: string | null; ticks: ItemState['ticks'] }>('select id, body_id, ticks from item_rows where open_lines is null order by id');
-  for (const r of rows) {
-    const open = await openLines(db, { bodyId: r.body_id, ticks: r.ticks });
-    await db.query('update item_rows set open_lines = $2, open_work = $3 where id = $1 and open_lines is null', [r.id, open.all, open.work]);
-  }
-  return rows.length;
-}
-
 /** An item row's columns, in the order `rowOf` answers their values; its search words are worked out beside them (`searchSql`). */
-export const ITEM_COLUMNS = ['id', 'org_id', 'kind_id', 'workspace_id', 'number', 'key', 'ref', 'title', 'state', 'class', 'asker_id', 'holders', 'labels', 'revision', 'body_id', 'parent_id', 'position', 'events', 'notes', 'files', 'state_since', 'created_at', 'updated_at', 'claim_user', 'claim_until', 'runs', 'rank', 'claim_agent', 'claim_run', 'owner_kind', 'owner_id', 'delegated_agent', 'delegated_user', 'delegated_by', 'scope', 'worked_by', 'watchers', 'began', 'attested', 'asker_agent', 'submitted', 'entered_from', 'worked_in', 'grade', 'resume_agent', 'resume_run', 'resume_until', 'live', 'discarded', 'footing', 'ticks', 'open_lines', 'open_work', 'held_back', 'questions', 'waiter', 'resume_woke', 'showcase', 'series_id', 'answer', 'failed'] as const;
+export const ITEM_COLUMNS = ['id', 'org_id', 'kind_id', 'workspace_id', 'number', 'key', 'ref', 'title', 'state', 'class', 'asker_id', 'holders', 'labels', 'revision', 'body_id', 'parent_id', 'position', 'events', 'notes', 'files', 'state_since', 'created_at', 'updated_at', 'claim_user', 'claim_until', 'runs', 'rank', 'claim_agent', 'claim_run', 'owner_kind', 'owner_id', 'delegated_agent', 'delegated_user', 'delegated_by', 'scope', 'worked_by', 'watchers', 'began', 'attested', 'asker_agent', 'submitted', 'entered_from', 'worked_in', 'grade', 'resume_agent', 'resume_run', 'resume_until', 'live', 'discarded', 'footing', 'ticks', 'open_lines', 'open_work', 'held_back', 'questions', 'waiter', 'resume_woke', 'showcase', 'series_id', 'answer', 'failed', 'tracked_at', 'active_at'] as const;
 
 /** An item's state as its row's values, in the order of ITEM_COLUMNS, each json value as text, the way the driver takes it. */
 export function rowOf(s: ItemState, open: OpenLines): unknown[] {
-  return [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null, s.series, s.answer ? JSON.stringify(s.answer) : null, s.failed ? JSON.stringify(s.failed) : null];
+  return [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks), open.all, open.work, s.heldBack, JSON.stringify(s.questions), s.waiter ? JSON.stringify(s.waiter) : null, s.resume?.woke === true, s.showcase ? JSON.stringify(s.showcase) : null, s.series, s.answer ? JSON.stringify(s.answer) : null, s.failed ? JSON.stringify(s.failed) : null, s.trackedAt, s.activeAt];
 }
 
 /**
@@ -469,7 +444,7 @@ async function writeState(tx: Db, s: ItemState, read: number | undefined): Promi
     await tx.query(`insert into item_rows (${ITEM_COLUMNS.join(', ')}, search) values (${ITEM_COLUMNS.map((_, i) => `$${i + 1}`).join(', ')}, ${search})`, values);
   } else {
     const written = await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, answer = $60, failed = $61, search = ${search} where id = $1 and org_id = $2 and events = $62 returning id`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = case when claim_user is not distinct from $24 and coalesce(claim_run, 'user:' || claim_user) is not distinct from $29 then greatest(claim_until, $25::timestamptz) else $25 end, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, open_lines = $52, open_work = $53, held_back = $54, questions = $55, waiter = $56, resume_woke = $57, showcase = $58, series_id = $59, answer = $60, failed = $61, tracked_at = $62, active_at = $63, search = ${search} where id = $1 and org_id = $2 and events = $64 returning id`,
       [...values, read],
     );
     if (!written.length) throw new VersionConflict(s.id);

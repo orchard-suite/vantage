@@ -11,6 +11,8 @@ export function sourceWords(s: PanelSource): string {
   if ('ask' in s) return 'a query made here, asked of Orrery';
   if ('dataset' in s) return `the Orrery dataset ${s.dataset}`;
   if ('vantage' in s) return METRIC_WORD[s.vantage].toLowerCase();
+  if ('items' in s) return `the items that match ${s.items.query}`;
+  if ('report' in s) return `the ${s.report.section} section of the Orrery report ${s.report.key}`;
   return 'a note';
 }
 
@@ -20,7 +22,7 @@ export function viewWords(v: PanelView): string {
   return [what, ys.length ? `of ${ys.join(', ')}` : '', v.x ? `along ${v.x}` : '', v.split ? `split by ${v.split}` : ''].filter(Boolean).join(' ');
 }
 
-export const panelWords = (p: PanelSpec): string => (sourceKind(p.source) === 'note' ? 'a note' : `${sourceWords(p.source)}, drawn as ${viewWords(p.view)}${p.range ? `, over the ${RANGE_WORD[p.range].toLowerCase()}` : ''}`);
+export const panelWords = (p: PanelSpec): string => (sourceKind(p.source) === 'note' ? 'a note' : sourceKind(p.source) === 'report' ? sourceWords(p.source) : `${sourceWords(p.source)}, drawn as ${viewWords(p.view)}${p.range ? `, over the ${RANGE_WORD[p.range].toLowerCase()}` : ''}`);
 
 /** Each view's name in the builder. */
 export const SHOW_WORD: Readonly<Record<Show, string>> = { grid: "Orrery's grid", table: 'Table', list: 'List', stat: 'One number', headline: 'Headline numbers', gauge: 'Gauge', ...CHART_WORD };
@@ -34,6 +36,8 @@ export const SOURCE_WORD: Readonly<Record<SourceKind, { readonly name: string; r
   vantage: { name: 'Vantage', says: "The hub's own numbers: agent runs and shipped work" },
   ask: { name: 'A query here', says: 'An Orrery query written here, as Orrery takes it' },
   note: { name: 'A note', says: 'A few lines of text, such as what the board is for' },
+  items: { name: 'Items here', says: "This hub's items, by an item query, as the reader may see them" },
+  report: { name: 'A report section', says: "One section of an Orrery report's newest edition" },
 };
 
 export const TOTAL_WORD: Readonly<Record<Total, string>> = { sum: 'Add them up', avg: 'Average', min: 'Lowest', max: 'Highest', count: 'Count', last: 'Newest' };

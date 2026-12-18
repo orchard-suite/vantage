@@ -131,7 +131,7 @@ describe('insights', () => {
     await settleModels(t.ctx);
     expect(await queued()).toBe(1);
     await move(t.ctx, a, 'ADA-1', { to: 'doing' }, 'g1');
-    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'ADA-1'");
+    await t.ctx.db.query("update items set updated_at = now() - interval '20 days', active_at = now() - interval '20 days' where key = 'ADA-1'");
     const r = await runDetectors(t.ctx, a.orgId, 'net', [quietItem]);
     expect(r.raised).toEqual(['ADA-3']);
     expect((await findItem(t.ctx, a, 'ADA-3')).item.title).toBe('Work item "Pay page" has not changed in 20 days');

@@ -226,7 +226,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         if (d.state !== undefined) state = d.state;
         if (d.title !== undefined) title = d.title;
         if (d.owner !== undefined) owner = ownerName(d.owner);
-        if (!history) push('read a change from its tracker', cs);
+        // A read that only learned when the tracker last changed the ticket changed nothing here.
+        if (!history && (cs.length || !d.tracked || d.bodyId)) push('read a change from its tracker', cs);
         break;
       }
       case 'tracked':

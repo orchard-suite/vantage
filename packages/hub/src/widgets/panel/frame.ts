@@ -35,6 +35,14 @@ export interface Budget {
   readonly min?: Bound | undefined;
 }
 
+/** A cell that opens a page: an item, or one of the items linked to it. */
+export interface LinkCell {
+  readonly title: string;
+  readonly href: string;
+}
+
+export const isLinkCell = (v: unknown): v is LinkCell => typeof v === 'object' && v !== null && 'href' in v && typeof v.href === 'string' && 'title' in v && typeof v.title === 'string';
+
 export interface FrameRow {
   readonly key: string;
   /** Where the row opens: its entity in Orrery. */
@@ -47,6 +55,8 @@ export interface Frame {
   readonly rows: readonly FrameRow[];
   /** How many rows the source keeps, of which the frame holds the first. */
   readonly kept: number;
+  /** The x stops a chart draws, in this order and every one, where the source orders them itself (a team's members first). */
+  readonly order?: readonly string[];
 }
 
 /** One number as a panel shows it: as text, its light where its source gives one, and its recent shape. */
@@ -84,8 +94,10 @@ export interface PanelData {
   readonly stat?: PanelStat;
   /** The first row's numbers, each large with its light (VAN-5064 point 2). */
   readonly headline?: readonly PanelStat[];
-  /** A note's Markdown. */
+  /** A note's Markdown, or a report section's. */
   readonly note?: string;
+  /** What its head says in place of the range: the edition a report section is read from. */
+  readonly hint?: string;
   /** Orrery's own answer, for Orrery's grid (ORC-5013): a shaped query answer, and each column's share of values for its chips. */
   readonly grid?: { readonly answer: unknown; readonly distribution?: unknown };
   /** Why it shows nothing, in plain words, where its source answered no rows. */

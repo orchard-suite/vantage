@@ -177,8 +177,8 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
     )
   ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, unreadable: r.unreadable, since: dayOf(r.since ?? now) }));
   const underWay = (
-    await db.query<{ key: string; scope: string | null; state: string; updated_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} order by i.key`, [orgId])
-  ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.updated_at) }));
+    await db.query<{ key: string; scope: string | null; state: string; active_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.active_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} order by i.key`, [orgId])
+  ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.active_at) }));
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);

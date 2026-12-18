@@ -2,13 +2,14 @@
  * What a panel's builder offers (VAN-5072), as the person building it may
  * read it: the blueprints with how many each holds, one blueprint's fields
  * (its trend fields first for a trend), the resources a search finds, the
- * datasets, the saved queries, and the hub's own counts. Every Orrery read
+ * datasets, the saved queries, the reports, and the hub's own counts. Every Orrery read
  * goes through the person's `for=` (ORY-5021).
  */
 import { z } from 'zod';
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { orreryQueries } from '../pinned.ts';
+import { orreryReports } from '../orrery-report.ts';
 import { blueprintOf, readerFor, type Reader } from './orrery.ts';
 import { METRIC_WORD, VANTAGE_METRICS } from './names.ts';
 
@@ -19,7 +20,7 @@ export interface Choice {
   readonly hint?: string;
 }
 
-export const CHOICE_LISTS = ['blueprints', 'fields', 'entities', 'datasets', 'queries', 'metrics'] as const;
+export const CHOICE_LISTS = ['blueprints', 'fields', 'entities', 'datasets', 'queries', 'metrics', 'reports'] as const;
 export type ChoiceList = (typeof CHOICE_LISTS)[number];
 
 /** The most resources a search offers. */
@@ -29,7 +30,7 @@ const Blueprints = z.object({ blueprints: z.array(z.object({ id: z.string(), tit
 const Entities = z.object({ entities: z.array(z.object({ key: z.string(), title: z.string().optional() }).loose()) }).loose();
 const Datasets = z.object({ datasets: z.array(z.object({ id: z.string(), title: z.string(), range: z.unknown().optional() }).loose()) }).loose();
 
-async function orrery(r: Reader, list: Exclude<ChoiceList, 'queries' | 'metrics'>, q: Readonly<Record<string, string | undefined>>): Promise<Choice[]> {
+async function orrery(r: Reader, list: Exclude<ChoiceList, 'queries' | 'metrics' | 'reports'>, q: Readonly<Record<string, string | undefined>>): Promise<Choice[]> {
   if (list === 'blueprints') {
     const got = Blueprints.parse(await r.call('GET', '/v1/blueprints'));
     return got.blueprints.map((b) => ({ id: b.id, title: b.title, ...(got.counts?.[b.id] !== undefined ? { hint: `${got.counts[b.id]}` } : {}) })).sort((a, b) => a.title.localeCompare(b.title));
@@ -51,6 +52,7 @@ async function orrery(r: Reader, list: Exclude<ChoiceList, 'queries' | 'metrics'
 export async function panelChoices(ctx: AppContext, p: Principal, list: ChoiceList, q: Readonly<Record<string, string | undefined>>): Promise<Choice[]> {
   if (list === 'metrics') return VANTAGE_METRICS.map((m) => ({ id: m, title: METRIC_WORD[m] }));
   if (list === 'queries') return (await orreryQueries(ctx, p)).map((c) => ({ id: c.id, title: c.title }));
+  if (list === 'reports') return orreryReports(ctx, p);
   const r = await readerFor(ctx, p);
   return r ? orrery(r, list, q) : [];
 }

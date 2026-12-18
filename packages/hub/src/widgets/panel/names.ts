@@ -27,7 +27,7 @@ export const TOTALS = ['sum', 'avg', 'min', 'max', 'count', 'last'] as const;
 export type Total = (typeof TOTALS)[number];
 
 /** Which source a panel reads, by its one key. */
-export type SourceKind = 'list' | 'trend' | 'query' | 'ask' | 'dataset' | 'vantage' | 'note';
+export type SourceKind = 'list' | 'trend' | 'query' | 'ask' | 'dataset' | 'vantage' | 'note' | 'items' | 'report';
 export const sourceKind = (s: PanelSource): SourceKind => Object.keys(s)[0] as SourceKind;
 
 /** What a source still lacks before it can be read, in words; nothing when it names what it reads. */
@@ -36,6 +36,8 @@ export function unpicked(s: PanelSource): string | undefined {
   if ('trend' in s) return !s.trend.blueprint ? 'Pick a blueprint to see it.' : !s.trend.field ? 'Pick a trend field to see it.' : undefined;
   if ('query' in s) return s.query ? undefined : 'Pick a saved query to see it.';
   if ('dataset' in s) return s.dataset ? undefined : 'Pick a dataset to see it.';
+  if ('items' in s) return s.items.query.trim() ? undefined : 'Write an item query to see it.';
+  if ('report' in s) return !s.report.key ? 'Pick a report to see it.' : !s.report.section.trim() ? 'Name a section of it to see it.' : undefined;
   return undefined;
 }
 
@@ -48,5 +50,6 @@ export function viewFor(s: PanelSource): PanelView {
   if (k === 'trend') return { show: 'line' };
   if ('vantage' in s) return { show: s.vantage === 'agent-runs-by-job' ? 'hbars' : s.vantage === 'agent-runs-by-state' ? 'donut' : 'bars' };
   if (k === 'list') return { show: 'grid' };
+  if (k === 'report') return { show: 'table' };
   return { show: 'table' };
 }

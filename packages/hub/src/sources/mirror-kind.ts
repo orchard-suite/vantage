@@ -106,11 +106,12 @@ export async function placedKinds(ctx: AppContext, workspaceId: string, home: Ki
 }
 
 /**
- * Adds the labels to the kind's own document, keeping the rest of its text as
- * it was; answers the ones it added. A label the document names itself stays
- * as it is; one only its base names, as another type, takes the base's place.
+ * Adds the labels to the kind's own document, and sets its `stale_days` where
+ * the mapping names one for it, keeping the rest of its text as it was;
+ * answers what it changed. A label the document names itself stays as it is;
+ * one only its base names, as another type, takes the base's place.
  */
-async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[]): Promise<KindLabel[]> {
+async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[], staleDays: number | undefined): Promise<{ labels: KindLabel[]; staleDays?: number }> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
@@ -120,29 +121,34 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
   const have = block.get('labels');
   const own = new Set(isSeq(have) ? have.items.flatMap((x) => (isMap(x) && typeof x.get('name') === 'string' ? [x.get('name') as string] : [])) : []);
   const labels = wanted.filter((l) => !own.has(l.name));
-  if (!labels.length) return [];
-  if (!isSeq(have)) block.set('labels', text.createNode([]));
+  const days = staleDays !== undefined && block.get('stale_days') !== staleDays ? staleDays : undefined;
+  if (!labels.length && days === undefined) return { labels: [] };
+  if (labels.length && !isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
+  if (days !== undefined) block.set('stale_days', days);
+  const said = [...(labels.length ? [`labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : [])];
   const r = await saveDocument(ctx, {
     orgId: kind.org_id,
     workspaceId: kind.workspace_id,
     documentId: doc.id,
     yaml: text.toString(),
     expectedVersionId: head.id,
-    message: `labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`,
+    message: said.join('; '),
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
     writer: p,
     who: p.userId,
     surface: p.surface,
   });
   if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
-  return labels;
+  return { labels, ...(days !== undefined ? { staleDays: days } : {}) };
 }
 
 /**
  * Declares on each kind the mapping places tickets into the labels it fills
- * and the kind lacks; answers what it declared, as `SHOP: tags (text)`.
- * `seen` types the fields only a run's tickets show the shape of.
+ * and the kind lacks, and the `stale_days` the mapping names for it, since the
+ * lock keeps the space's owner from writing either; answers what it declared,
+ * as `SHOP: tags (text), stale_days 5`. `seen` types the fields only a run's
+ * tickets show the shape of. A kind the mapping names no days for keeps its own.
  */
 export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, seen: FieldShapes = {}): Promise<string[]> {
   const wanted = mappedLabels(m, seen);
@@ -150,10 +156,11 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
   for (const kind of await placedKinds(ctx, workspaceId, home, m)) {
     // A label the kind has as the mapping fills it stays; one it lacks, or has from its base as another type, is declared.
     const short = wanted.filter((l) => kind.definition.labels.find((x) => x.name === l.name)?.type !== l.type);
-    if (!short.length) continue;
-    const missing = await declare(ctx, p, kind, short);
-    if (!missing.length) continue;
-    lines.push(`${kind.address}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
+    const days = m.stale_days[kind.address];
+    if (!short.length && (days === undefined || days === kind.definition.staleDays)) continue;
+    const got = await declare(ctx, p, kind, short, days);
+    const parts = [...got.labels.map((l) => `${l.name} (${l.type})`), ...(got.staleDays !== undefined ? [`stale_days ${got.staleDays}`] : [])];
+    if (parts.length) lines.push(`${kind.address}: ${parts.join(', ')}`);
   }
   return lines;
 }

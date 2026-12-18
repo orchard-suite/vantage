@@ -14,7 +14,7 @@ import { sourceKind, type SourceKind } from '../../../hub/src/widgets/panel/name
 import { SOURCE_WORD } from '../../../hub/src/widgets/panel/words.ts';
 import { get } from '../lib/api.ts';
 
-const KINDS: readonly SourceKind[] = ['list', 'trend', 'query', 'dataset', 'vantage', 'ask', 'note'];
+const KINDS: readonly SourceKind[] = ['items', 'list', 'trend', 'query', 'dataset', 'report', 'vantage', 'ask', 'note'];
 
 /** One list the builder offers, read again when what it asks changes; a string when it did not load. */
 export function useChoices(list: ChoiceList, ask: Readonly<Record<string, string>> = {}, skip = false): readonly Choice[] | string | undefined {
@@ -219,13 +219,43 @@ const START: Readonly<Record<SourceKind, PanelSource>> = {
   vantage: { vantage: 'agent-runs' },
   ask: { ask: { sources: [{ blueprint: '', clauses: [] }], columns: ['title'] } },
   note: { note: '' },
+  items: { items: { query: '' } },
+  report: { report: { key: '', section: '' } },
 };
+
+/** The item query, and the columns its rows show. */
+function ItemsSource({ s, set }: { readonly s: Extract<PanelSource, { items: unknown }>['items']; readonly set: (s: PanelSource) => void }) {
+  const fields = (s.fields ?? []).join(', ');
+  return (
+    <>
+      <label className="pb-f">
+        Item query, as the Work tab reads it
+        <input className="field pb-code" value={s.query} placeholder="kind: bug open: yes" onChange={(e) => set({ items: { ...s, query: e.target.value } })} spellCheck={false} />
+      </label>
+      <label className="pb-f">
+        Columns, by name, comma between
+        <input
+          className="field pb-code"
+          value={fields}
+          placeholder="key, title, state, owner, updated"
+          onChange={(e) => {
+            const picked = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);
+            const { fields: _f, ...rest } = s;
+            set({ items: picked.length ? { ...rest, fields: picked } : rest });
+          }}
+          spellCheck={false}
+        />
+      </label>
+    </>
+  );
+}
 
 export function SourceStep({ source, set, vars }: { readonly source: PanelSource | undefined; readonly set: (s: PanelSource) => void; readonly vars: readonly DashboardVar[] }) {
   const kind = source ? sourceKind(source) : undefined;
   const queries = useChoices('queries', {}, kind !== 'query');
   const datasets = useChoices('datasets', {}, kind !== 'dataset');
   const metrics = useChoices('metrics', {}, kind !== 'vantage');
+  const reports = useChoices('reports', {}, kind !== 'report');
   return (
     <div className="pb-step">
       <div className="pb-kinds" role="radiogroup" aria-label="Where its rows come from">
@@ -242,6 +272,16 @@ export function SourceStep({ source, set, vars }: { readonly source: PanelSource
       {source && 'dataset' in source ? <Pick label="Dataset" list={datasets} value={source.dataset} set={(d) => set({ dataset: d })} none="Orrery publishes no datasets you may read." /> : null}
       {source && 'vantage' in source ? <Pick label="Number" list={metrics} value={source.vantage} set={(m) => set({ vantage: m as typeof source.vantage })} none="" /> : null}
       {source && 'ask' in source ? <AskSource s={source.ask} set={set} /> : null}
+      {source && 'items' in source ? <ItemsSource s={source.items} set={set} /> : null}
+      {source && 'report' in source ? (
+        <>
+          <Pick label="Report" list={reports} value={source.report.key} set={(k) => set({ report: { ...source.report, key: k } })} none="Orrery has no report you may read." />
+          <label className="pb-f">
+            Section, a heading of the report or a block's title
+            <input className="field" value={source.report.section} onChange={(e) => set({ report: { ...source.report, section: e.target.value } })} />
+          </label>
+        </>
+      ) : null}
       {source && 'note' in source ? (
         <label className="pb-f">
           Text, in Markdown

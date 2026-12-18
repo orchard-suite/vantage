@@ -19,6 +19,7 @@ import type { Aligned } from './align-shape.ts';
 import type { OrderNews } from './order.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
+import { broughtAt, lastActive } from './activity.ts';
 export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
@@ -104,7 +105,12 @@ export interface ItemState {
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
   readonly createdAt: string;
+  /** When the hub last wrote it: the newest event's time, whoever wrote it. */
   readonly updatedAt: string;
+  /** For an item a tracker brought: when the tracker itself last changed the ticket, as its mirror or import last read it; null for one Vantage made. */
+  readonly trackedAt: string | null;
+  /** Its last activity: the newest event's time, but for an item a tracker brought, the tracker's own last change, never the time its mirror or import wrote (`lastActive`). */
+  readonly activeAt: string;
 }
 
 /**
@@ -162,7 +168,7 @@ export interface Submitted extends Submitter {
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
-  | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
+  | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy }
@@ -286,6 +292,8 @@ export interface Imported {
   readonly tracker?: string;
   readonly opened: string;
   readonly closed?: string;
+  /** When the tracker last changed the ticket, where it says. */
+  readonly updated?: string;
 }
 
 /** Who wrote a note that came from another tracker, and when: a hub person by id, or only their name there. */
@@ -347,6 +355,7 @@ export const LIST_SEPARATOR = ', ';
 export const TITLE_MAX = 200;
 export { RUN_TEXT_MAX, RUN_TEXT_RULE, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 
+
 /** Folds one event into the state before it; `undefined` before the first event. */
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {
   const d = e.data;
@@ -405,10 +414,11 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       questions: [],
       createdAt: e.at,
       updatedAt: e.at,
+      ...broughtAt(d.imported, e.at),
     };
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
-  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at };
+  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e) };
   const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
   const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
   const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });

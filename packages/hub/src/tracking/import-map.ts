@@ -43,6 +43,7 @@ export const MappingSchema = z
     people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
     labels: z.record(z.string(), z.union([LabelMap, ScopeMap, SectionMap, z.null()])).default({}).describe('Any field, even one that picks the kind or the state: to a label, to a scope, to a section of the body under its own heading, or ~ to leave it out'),
     dates: z.object({ created: z.string().optional(), closed: z.string().optional() }).strict().default({}).describe('Date labels that keep when the ticket was opened and closed'),
+    stale_days: z.record(z.string(), z.number().int().min(1).max(365)).default({}).describe('For a mirror, per kind prefix: the days an open item goes with no activity in its tracker before it is quiet, set on that kind as its stale_days'),
     defaults: z
       .object({
         owner: z.string().min(1).optional().describe('A person\'s email in the hub or team:<slug>, for a ticket whose owner field places no one'),

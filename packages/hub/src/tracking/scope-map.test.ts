@@ -134,7 +134,7 @@ test('the gaps in a plan: no parts, a quiet program, a decision that owes work, 
   await t.ctx.db.query("update decisions set status = 'accepted'");
   expect((await send('/workspaces/docks/documents', { yaml: 'title: Docking goals\nkind: { prefix: DKG, name: Docking goals, base: goal }\nviews: []\n' })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'DKG', title: 'Turn ships in a day', owner: 'me' }, 'g1');
-  await t.ctx.db.query("update item_rows set updated_at = now() - interval '30 days' where key like 'DK%'");
+  await t.ctx.db.query("update item_rows set updated_at = now() - interval '30 days', active_at = now() - interval '30 days' where key like 'DK%'");
   await put(t.ctx, bob.principal, { kind: 'SHW', title: 'Order the steel', owner: 'me' }, 'b9');
   await link(t.ctx, bob.principal, 'SHR-4', { rel: 'waits-on', target: 'SHR-3' }, 'l8');
   await t.ctx.db.query("update item_rows set holders = '[]'::jsonb, owner_kind = null, owner_id = null where key = 'SHR-3'");

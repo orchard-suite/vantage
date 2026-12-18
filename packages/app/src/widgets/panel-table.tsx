@@ -1,6 +1,6 @@
 /** A panel's rows as a table (VAN-5072): its first column opens each row's thing in Orrery, a trend shows its newest points, and a light its color. */
 import { useMemo } from 'react';
-import { cellText, isTrend, LIGHT_WORD, lightOf, type Frame, type FrameColumn } from '../../../hub/src/widgets/panel/frame.ts';
+import { cellText, isLinkCell, isTrend, LIGHT_WORD, lightOf, type Frame, type FrameColumn } from '../../../hub/src/widgets/panel/frame.ts';
 import { seriesPaint, spark } from '../../../render/src/chart/index.ts';
 import { SceneView } from './chart.tsx';
 
@@ -19,6 +19,19 @@ export function Cell({ v, c }: { readonly v: unknown; readonly c: FrameColumn })
         <Spark values={v.points.slice(-24).map((p) => p.value)} />
         {cellText(v, c.money)}
       </span>
+    );
+  // An item, or the items linked to it, each opens its page.
+  if (isLinkCell(v)) return <a href={v.href}>{v.title}</a>;
+  if (Array.isArray(v) && v.length && v.every(isLinkCell))
+    return (
+      <>
+        {v.map((l, i) => (
+          <span key={l.href}>
+            {i ? ', ' : ''}
+            <a href={l.href}>{l.title}</a>
+          </span>
+        ))}
+      </>
     );
   return <>{cellText(v, c.money)}</>;
 }
@@ -73,7 +86,7 @@ export function PanelTable({ frame, wide }: { readonly frame: Frame; readonly wi
                 const light = li === undefined ? undefined : { v: r.values[li], c: frame.columns[li]! };
                 return (
                   <td key={c.id} className={numeric(c) ? 'n' : undefined}>
-                    {i === 0 && r.href ? (
+                    {i === 0 && r.href && !isLinkCell(r.values[i]) ? (
                       <a href={r.href} target="_blank" rel="noreferrer">
                         <LitCell v={r.values[i]} c={c} light={light} />
                       </a>
