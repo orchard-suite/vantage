@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.89.1](https://github.com/orchard-suite/vantage/compare/v7.89.0...v7.89.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** lock a restricted mark to one conversation ([741a61c](https://github.com/orchard-suite/vantage/commit/741a61cccccf32dc003d7c1eb4013e6137c8bb56))
+
 ## [7.89.0](https://github.com/orchard-suite/vantage/compare/v7.88.0...v7.89.0) (2026-12-18)
 
 ### Features
