@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.85.1](https://github.com/orchard-suite/vantage/compare/v7.85.0...v7.85.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** split columns into a chip ([3bce114](https://github.com/orchard-suite/vantage/commit/3bce1147bb1b7471684f4ee230a0573de8c1305b))
+
 ## [7.85.0](https://github.com/orchard-suite/vantage/compare/v7.84.2...v7.85.0) (2026-12-18)
 
 ### Features
