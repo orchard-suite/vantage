@@ -84,6 +84,7 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['badge.counts', "What the Inbox's badge counts", [{ value: 'asks', label: 'Asks alone' }, { value: 'all', label: 'Asks and upkeep' }]],
   ['mine.lens', 'How My work lays out', Object.entries(LENS_WORD).map(([value, label]) => ({ value, label: `By ${label.toLowerCase()}` }))],
   ['look.density', 'How tall rows are', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]],
+  ['look.read', 'How wide a page of text grows', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Full' }]],
   ['rail.inbox', 'Inbox in the rail', badged],
   ['rail.mine', 'My work in the rail', applies],
   ['rail.goals', 'Goals in the rail', applies],

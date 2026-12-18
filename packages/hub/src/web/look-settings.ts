@@ -3,10 +3,11 @@
  * the one nav and the body beside it, sections of rows with a label and a
  * control, the theme picks with a preview in each look, sample rows, tables
  * that fold to cards on a phone, the admin overview's panels and bars, and
- * the first run's moves, and the rail's badges. Compact density for the hub's lists is here too:
- * the shell carries it (prefs-script.ts) and lists read it.
+ * the first run's moves, and the rail's badges. Compact density for the hub's lists, and the
+ * reading width a page of text grows to, are here too: the shell carries them, and lists and
+ * text pages read them.
  */
-import { themeSkins } from '@vantage/render';
+import { themeSkins, READ_WIDTH } from '@vantage/render';
 
 export const SETTINGS_CSS = `
 ${themeSkins('.st-skin-light', '.st-skin-dark')}
@@ -258,6 +259,9 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-form b{font-weight:var(--w-medium);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .st-form p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-m);line-height:1.5}
 .st-form .go{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.shell[data-read=wide]{--read-w:${READ_WIDTH.wide}px}
+.shell[data-read=full]{--read-w:none}
+.shell[data-read] :is(.dec-page,.dec-body){max-width:var(--read-w)}
 .shell[data-keys=off] :is(.btn,.kbtn,.newbtn,.st-hint) kbd{display:none}
 .rb .ri{position:relative}
 .tabbar>a{position:relative}

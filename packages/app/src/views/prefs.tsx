@@ -131,6 +131,9 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
         <Pick s={s} name="look.density" label="Density" options={[['comfortable', 'Comfortable'], ['compact', 'Compact']]} current={p['look.density']} />
       </Row>
       <Sample m={m} />
+      <Row label="Reading width" small="How wide a page of text grows on a large screen: docs, records, and text pages. It stays centered." mark={<Mark m={m} s={s} name="look.read" />}>
+        <Pick s={s} name="look.read" label="Reading width" options={[['comfortable', 'Comfortable'], ['wide', 'Wide'], ['full', 'Full']]} current={p['look.read']} />
+      </Row>
       <Row
         label="Spaces panel"
         small={

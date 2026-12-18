@@ -1643,7 +1643,8 @@ export interface IndexTarget {
     sizes its kind offers; and the
     lens My work opens in. Each pick saves at once to the account. Then
     the look (on the account), and
-    in the preference store density, My work, Goals, Orchestrate, and
+    in the preference store density, the reading width (how wide a page
+    of text grows: comfortable, wide, or full), My work, Goals, Orchestrate, and
     Library in the rail (the first three also "once it applies", the
     default) and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
@@ -1652,7 +1653,8 @@ export interface IndexTarget {
     value wins, then the default an admin set for everyone (`?tier=
     organization`, `/api/v1/admin/prefs`), then the built-in one; each
     row says which applies, with a way back (`DELETE /api/v1/me/prefs/:name`).
-    The hub honors each: the shell carries density, key hints, the date
+    The hub honors each: the shell carries density, the reading width
+    (a doc's page and a record's or text page's column follow it), key hints, the date
     form, and the zone, every `<time datetime>` reads in the picked form
     and zone (a date alone stays the day it names), a journal month starts
     on the picked day, a rail place or Starred the person hid leaves the

@@ -5,6 +5,7 @@
  */
 import { RESTRICTED_CSS } from '@vantage/render/restricted';
 import { COMPACT } from './compact.ts';
+import { READ_WIDTH } from '../../render/src/tokens.ts';
 export const READ_STYLES = `
 .v-read{position:absolute;inset:0;z-index:3;display:none;background:var(--bg);min-width:0}
 .v-reading .v-read{display:flex}
@@ -14,7 +15,7 @@ export const READ_STYLES = `
 .v-reading-beside .v-read{right:auto;width:min(580px,46%);border-right:1px solid var(--line);box-shadow:var(--shadow)}
 .v-reading-beside .v-toolbar{left:calc(min(580px,46%) + 16px)}
 .v-read-scroll{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain}
-.v-read-page{max-width:820px;margin:0 auto;padding:36px 40px 120px}
+.v-read-page{max-width:var(--read-w,${READ_WIDTH.comfortable}px);margin:0 auto;padding:36px 40px 120px}
 .v-reading-beside .v-read-page{padding:26px 28px 60vh}
 .v-read-group{font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted);margin:0 0 6px}
 .v-read-title{font-size:var(--fs-3xl);line-height:1.2;font-weight:650;letter-spacing:var(--tight);margin:0}

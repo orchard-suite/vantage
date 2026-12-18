@@ -54,6 +54,7 @@ export function prefAttrs(frame: FrameModel): Record<string, string> {
   const p = frame.shell.prefs;
   const out: Record<string, string> = {};
   if (p['look.density'] === 'compact') out['data-density'] = 'compact';
+  if (p['look.read'] !== 'comfortable') out['data-read'] = p['look.read'];
   if (!p['keys.hints']) out['data-keys'] = 'off';
   return out;
 }

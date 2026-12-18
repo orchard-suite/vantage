@@ -13,7 +13,7 @@ export { buildBundle, bundleDraw, bundleOf, kitForView, layoutKit, viewBundle, t
 export { Engine, type LayoutKit, type PictureRequest } from './engine.ts';
 export { standaloneHtml, liveHtml, viewerScript, engineScript, editorScript, roadmapScript, telemetryScript, siteScript, FAVICON, VIEWPORT, type RefreshOptions } from './html.ts';
 export { contactSheet, type SheetItem } from './sheet.ts';
-export { tokenCss, themeSkins, plusTile, LIGHT, DARK, PATH_COLORS, BRAND, FONT, MONO, DISPLAY, type Surfaces, type Tone } from './tokens.ts';
+export { tokenCss, themeSkins, plusTile, READ_WIDTH, LIGHT, DARK, PATH_COLORS, BRAND, FONT, MONO, DISPLAY, type Surfaces, type Tone } from './tokens.ts';
 export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';
 export { renderDoc, cutSections, sectionText, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';

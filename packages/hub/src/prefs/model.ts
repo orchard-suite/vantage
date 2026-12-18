@@ -49,6 +49,8 @@ export const PREFS = {
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
   /** How tall rows are: comfortable, or compact for more on a screen. */
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
+  /** How wide a page of text grows on a large screen: a comfortable column, a wider one, or the whole page. */
+  'look.read': { schema: z.enum(['comfortable', 'wide', 'full']), fallback: 'comfortable' },
   /** What opening the hub shows (VAN-5044): Today, the Inbox, My work, or one program's space by slug (`space:<slug>`). */
   'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */

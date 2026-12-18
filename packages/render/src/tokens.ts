@@ -211,6 +211,8 @@ export const MARK_INK = { accent: 'var(--accent)', red: '#ef4444', orange: '#f59
 export const MARK_HALO = { light: 'rgba(255,255,255,0.85)', dark: 'rgba(0,0,0,0.6)' } as const;
 /** How a mark is drawn, in screen pixels at the picture's fitted size. */
 export const MARK_SIZE = { stroke: 4, label: 20 } as const;
+/** How wide a page of text grows (the `look.read` preference), in pixels: the comfortable column every reader starts with, and the wide one. Full takes the whole page. */
+export const READ_WIDTH = { comfortable: 820, wide: 1120 } as const;
 /** A page Sprout drew, in the conversation: its frame's least and most height, the most it grows to fit its page, the column it is written for, and how far it zooms full screen. */
 export const PAGE_FRAME = { min: 80, max: 2000, maxFit: 20_000, column: 728, zoomMin: 0.5, zoomMax: 2, zoomStep: 0.25 } as const;
 /** The theme a page Sprout drew reads, as its own variables: each takes the value of the chat's variable named beside it. */
