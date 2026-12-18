@@ -200,6 +200,8 @@ export const TODAY_CSS = `
 .td-arrow{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
 .td-arrow:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 .td-arrow:disabled{color:var(--faint);cursor:default}
+.wg-day>.alert{margin:8px 0 0}
+.wg-day.wg-l>.alert{margin:0}
 .td-note{margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .td-note a{color:var(--ink2)}
 .td-reader{width:min(720px,calc(100vw - 32px));max-height:min(80vh,860px);padding:0;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel);color:var(--ink);box-shadow:var(--shadow3)}

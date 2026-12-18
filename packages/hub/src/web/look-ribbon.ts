@@ -20,6 +20,8 @@ export const RIBBON_CSS = `
 .rb-slot b{font-weight:var(--w-medium)}
 .rb-sw{flex:none;width:10px;height:10px;border-radius:var(--r-2xs);background:var(--k,var(--path-slate))}
 .rb-slot.s-oof .rb-sw{background:repeating-linear-gradient(135deg,var(--path-violet) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--path-violet)}
+.rb-slot.s-unseen{background:none;box-shadow:inset 0 0 0 1px var(--warn-line);color:var(--warn-ink)}
+.rb-slot.s-unseen .rb-sw{background:none;box-shadow:inset 0 0 0 1px var(--warn-line)}
 .rb-slot.s-free .rb-sw{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
 .rb-slot.s-tentative .rb-sw{background:none;box-shadow:inset 0 0 0 1.5px var(--path-slate)}
 .rb-sb{min-width:0;max-width:300px;padding:0;border:0;background:none;color:var(--ink);font:var(--w-medium) var(--fs-m)/1.3 var(--font);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}

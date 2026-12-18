@@ -26,7 +26,7 @@ function Join({ a, now }: { readonly a: Activity; readonly now: string }) {
   );
 }
 
-export function NowNext({ cal, just, now, clock, open, read }: { readonly cal: readonly Activity[]; readonly just: Activity | undefined; readonly now: string; readonly clock: (at: string) => string; readonly open: (id: string) => void; readonly read: (a: Activity) => void }) {
+export function NowNext({ cal, seen, just, now, clock, open, read }: { readonly cal: readonly Activity[]; readonly seen: boolean; readonly just: Activity | undefined; readonly now: string; readonly clock: (at: string) => string; readonly open: (id: string) => void; readonly read: (a: Activity) => void }) {
   const t = Date.parse(now);
   const on = cal.filter((a) => Date.parse(a.at) <= t && Date.parse(a.end ?? a.at) > t);
   const talk = on.find(isTalk);
@@ -44,6 +44,12 @@ export function NowNext({ cal, just, now, clock, open, read }: { readonly cal: r
           </button>
           <span className="rb-mono">{until(talk, clock)}</span>
           <Join a={talk} now={now} />
+        </span>
+      ) : !seen ? (
+        <span className="rb-slot s-unseen">
+          <small>Now</small>
+          <i className="rb-sw" />
+          <b>Calendar not connected</b>
         </span>
       ) : (
         <span className={`rb-slot s-${entry?.show ?? 'free'}`}>

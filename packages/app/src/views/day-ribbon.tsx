@@ -225,7 +225,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
     <div className={`rb-box${narrow ? ' narrow' : ''}`} ref={box}>
       {m.today && now ? (
         <div className="rb-head">
-          <NowNext cal={cal} just={just} now={now} clock={clock} open={openThing} read={read} />
+          <NowNext cal={cal} seen={m.own || sees('meeting', 'call', 'entry')} just={just} now={now} clock={clock} open={openThing} read={read} />
           {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
         </div>
       ) : null}

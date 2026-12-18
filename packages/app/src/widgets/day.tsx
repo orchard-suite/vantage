@@ -25,6 +25,7 @@ import { foldPulse, type DayPulse } from '../../../hub/src/day/pulse-model.ts';
 import { Ribbon } from '../views/day-ribbon.tsx';
 import { KIND, Reader, TalkActs, TalkState, plural, spanOf, talkName } from '../views/day-bits.tsx';
 import { Head } from './frame.tsx';
+import { Alert, type AlertTone } from '../kit/alert.tsx';
 
 /** How often today is read again while the page is open: a transcript posts within minutes of a meeting's end. */
 const AGAIN_MS = 60_000;
@@ -42,21 +43,41 @@ const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
 /** The kinds a live source fills: while the tools are read, the page says so only when the day draws one of them. */
 const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call', 'entry'];
 
-function Gaps({ gaps, own, sees }: { readonly gaps: readonly DayGap[]; readonly own: boolean; readonly sees: DayModel['sees'] }) {
+/** How each gap is told: a sign-in is the person's own act, so it stands out and stays until done. */
+const GAP_TONE: Readonly<Record<DayGap['gap'], AlertTone>> = { 'sign-in': 'warn', off: 'info', unreached: 'info', waiting: 'info', failed: 'warn' };
+
+/** Each source the day cannot see, as one alert at the top of the day (VAN-5067 point 3). */
+function Gaps({ gaps, own, sees, empty }: { readonly gaps: readonly DayGap[]; readonly own: boolean; readonly sees: DayModel['sees']; readonly empty: boolean }) {
   if (own) return sees.some((k) => LIVE.includes(k)) ? <p className="td-note">Reading your mail, meetings, and calls…</p> : null;
   return (
     <>
-      {gaps.map((g) => (
-        <p key={g.source} className="td-note">
-          {GAP_SAYS[g.gap]}
-          {g.signIn ? (
-            <>
-              {' '}
-              <a href={g.signIn}>Sign in</a>
-            </>
-          ) : null}
-        </p>
-      ))}
+      {gaps.map((g) =>
+        g.gap === 'sign-in' && g.signIn ? (
+          <Alert
+            key={g.source}
+            tone="warn"
+            icon="lock"
+            closable={false}
+            act={
+              <a className="btn primary sm" href={g.signIn}>
+                Sign in
+              </a>
+            }
+          >
+            {empty ? (
+              <>
+                <b>Your day is empty until you sign in.</b> It fills with your mail, meetings, and calls.
+              </>
+            ) : (
+              <b>Your mail, meetings, and calls are missing until you sign in.</b>
+            )}
+          </Alert>
+        ) : (
+          <Alert key={g.source} tone={GAP_TONE[g.gap]}>
+            {GAP_SAYS[g.gap]}
+          </Alert>
+        ),
+      )}
     </>
   );
 }
@@ -171,6 +192,7 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
       </Head>
       {m ? (
         <>
+          <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} empty={!m.fold.chapters.length && !m.fold.beside.length} />
           {wide ? (
             <div className="dw-wide">
               <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} />
@@ -179,8 +201,7 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
           <div className={wide ? 'dw-narrow' : 'dw-small'}>
             <Summary m={m} now={now} just={just} read={setReading} />
           </div>
-          {m.fold.chapters.length || m.fold.beside.length ? null : <p className="td-note">{m.today ? 'Nothing yet today.' : 'Nothing that day.'}</p>}
-          <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} />
+          {m.fold.chapters.length || m.fold.beside.length || m.gaps.some((g) => g.gap === 'sign-in') ? null : <p className="td-note">{m.today ? 'Nothing yet today.' : 'Nothing that day.'}</p>}
           <FullDay m={m} now={now} open={full} close={() => setFull(false)} read={setReading} step={setDay} />
         </>
       ) : own.isError ? (
