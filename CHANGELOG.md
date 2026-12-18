@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.91.0](https://github.com/orchard-suite/vantage/compare/v7.90.0...v7.91.0) (2026-12-18)
+
+### Features
+
+* **vantage:** keep a person's facts as data ([e08f472](https://github.com/orchard-suite/vantage/commit/e08f4722985e42eb49ba115a8e3d1dd07f392507))
+
 ## [7.90.0](https://github.com/orchard-suite/vantage/compare/v7.89.4...v7.90.0) (2026-12-18)
 
 ### Features
