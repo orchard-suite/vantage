@@ -59,6 +59,9 @@ export const seriesPaint = (i: number): Paint => `var(--path-${CHART_SERIES[i % 
 /** The paint of a line a number is held to, such as its budget. */
 export const LIMIT: Paint = 'var(--health-off)';
 
-/** A light's paint: on track, worth a look, off track. */
-export const LIGHT_PAINT = { ok: 'var(--health-ok)', look: 'var(--health-risk)', off: 'var(--health-off)' } as const;
+/** The paint of a line a number should reach, its target. */
+export const TARGET: Paint = INK2;
+
+/** A light's paint: on track, worth a look, off track, and a light that only informs. */
+export const LIGHT_PAINT = { ok: 'var(--health-ok)', look: 'var(--health-risk)', off: 'var(--health-off)', info: 'var(--sev-low)' } as const;
 export type Light = keyof typeof LIGHT_PAINT;

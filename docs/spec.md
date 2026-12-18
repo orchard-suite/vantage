@@ -1350,7 +1350,12 @@ export interface IndexTarget {
   as in Orrery, the trend field of resources picked (each a series), a
   saved Orrery query, a query made in place, an Orrery dataset over a
   time range (ORY-3012), the hub's own numbers, or a note; each Orrery
-  source is read as the person (ORY-5021). Every widget takes its own
+  source is read as the person (ORY-5021). A panel says in words what
+  its own result says, from columns its view names: a caption under a
+  number or a table, a number's change beside it, a light or a table
+  cell's dot picked by tones the panel names for a column's values (a
+  budget's light wins), a target drawn as a dashed line on a chart, and
+  a stacked chart's series' fixed colors. Every widget takes its own
   title and subtitle. A section heads the widgets under it and folds
   away, the fold kept on the reader's device. A dashboard sets the time
   range its panels read over and offers choices at its top, each the

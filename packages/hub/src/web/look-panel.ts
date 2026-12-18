@@ -32,7 +32,7 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pn-trend{display:inline-flex;align-items:center;gap:8px}
 .pn-light{display:inline-flex;align-items:center;gap:6px}
 .pn-light::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.pn-light.ok::before{background:var(--health-ok)}.pn-light.look::before{background:var(--health-risk)}.pn-light.off::before{background:var(--health-off)}
+.pn-light.ok::before{background:var(--health-ok)}.pn-light.look::before{background:var(--health-risk)}.pn-light.off::before{background:var(--health-off)}.pn-light.info::before{background:var(--sev-low)}
 .pn-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;font-size:var(--fs-m)}
 .pn-list li{display:flex;align-items:center;gap:10px;min-height:32px;border-bottom:1px solid var(--line)}
 .pn-list li:last-child{border-bottom:0}
@@ -41,7 +41,11 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pn-list em{flex:none;font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
 .pn-stat{display:flex;flex-direction:column;gap:6px}
 .pn-n{font:400 44px/1 var(--display);letter-spacing:-.01em;color:var(--ink);font-variant-numeric:lining-nums}
-.pn-stat.ok .pn-n{color:var(--health-ok)}.pn-stat.look .pn-n{color:var(--health-risk)}.pn-stat.off .pn-n{color:var(--health-off)}
+.pn-stat.ok .pn-n{color:var(--health-ok)}.pn-stat.look .pn-n{color:var(--health-risk)}.pn-stat.off .pn-n{color:var(--health-off)}.pn-stat.info .pn-n{color:var(--sev-low)}
+.pn-nrow{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.pn-delta{font-size:var(--fs-s);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pn-line{font-size:var(--fs-s);color:var(--ink2)}
+.pn-foot{margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .pn-cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-s);color:var(--muted)}
 .pn-cap .pn-light{color:var(--ink2)}
 .pn-head-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px 20px}

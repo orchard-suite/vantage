@@ -48,7 +48,7 @@ export function PanelGrid({ grid, frame }: { readonly grid: NonNullable<PanelDat
             const li = lit.get(at);
             // A number Orrery judges against a budget wears its light beside it.
             if (c && li !== undefined && frame) return <LitCell v={value} c={c} light={{ v: row.values[li], c: frame.columns[li]! }} />;
-            return c && (c.kind === 'trend' || c.kind === 'light') ? <Cell v={value} c={c} /> : fallback();
+            return c && (c.kind === 'trend' || c.kind === 'light' || c.tones) ? <Cell v={value} c={c} /> : fallback();
           }}
         />
       </div>

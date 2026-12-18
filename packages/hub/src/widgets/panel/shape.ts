@@ -11,6 +11,8 @@ import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Bound, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
+import { deltaText, painted, targetLine, toldOf, toneOf, tonesOf, without, type Told } from './tells.ts';
+import { badRequest } from '../../http.ts';
 
 /** The most series a chart draws; the rest add up as Other. */
 export const MOST_SERIES = 8;
@@ -92,12 +94,13 @@ export function overTime(f: Frame): PanelView | undefined {
   return ys.length ? { show: 'line', x: f.columns[xi]!.id, y: ys.length === 1 ? ys[0]! : ys } : undefined;
 }
 
-function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: ChartData; readonly along: boolean } {
-  const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
-  const firstNumber = f.columns.findIndex(numeric);
+function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { readonly chart: ChartData; readonly along: boolean } {
+  const ti = told.target ?? -1;
+  const ys = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0 && i !== ti);
+  const firstNumber = f.columns.findIndex((c, i) => numeric(c) && i !== ti);
   const yIdx = ys.length ? ys : firstNumber >= 0 ? [firstNumber] : [];
   const total: Total = v.total ?? (yIdx.length ? 'sum' : 'count');
-  const xi = v.x !== undefined ? index(f, v.x) : Math.max(0, f.columns.findIndex((c, i) => !numeric(c) && !yIdx.includes(i)));
+  const xi = v.x !== undefined ? index(f, v.x) : Math.max(0, f.columns.findIndex((c, i) => !numeric(c) && !yIdx.includes(i) && i !== ti));
   const si = index(f, v.split);
   const timeX = alongTime(f, xi);
   // Along time, only the rows inside the range draw.
@@ -115,6 +118,8 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
   const bounds = new Map<string, Map<string, number[]>>();
   const boundAt = (b: Bound, r: Frame['rows'][number]): number | null => (typeof b === 'number' ? b : numberOf(r.values[index(f, b.column)]));
   const seriesTotal = new Map<string, number>();
+  // The target each stop's rows name, drawn as the most of them.
+  const targets = new Map<string, number[]>();
   for (const r of rows) {
     const x = timeX ? stopOf(String(r.values[xi])) : cellText(r.values[xi], f.columns[xi]?.money) || 'None';
     const lanes = si >= 0 ? [[cellText(r.values[si]) || 'None', yIdx[0]] as const] : yIdx.length ? yIdx.map((i) => [f.columns[i]!.title, i] as const) : [[f.columns[xi]?.title ?? 'Rows', -1] as const];
@@ -125,6 +130,8 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
       (at.get(name) ?? at.set(name, []).get(name)!).push(n);
       seriesTotal.set(name, (seriesTotal.get(name) ?? 0) + n);
     }
+    const t = ti >= 0 ? numberOf(r.values[ti]) : null;
+    if (t !== null) (targets.get(x) ?? targets.set(x, []).get(x)!).push(t);
     for (const h of held) {
       const b = boundAt(h.bound, r);
       if (b === null) continue;
@@ -152,8 +159,11 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions): { readonly chart: C
     return n === null && ordered ? 0 : n;
   };
   // A bound the same for every row is that one amount; one each row holds adds up as its number does.
-  const limits: ChartSeries[] = held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) }));
-  const series: ChartSeries[] = [...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])];
+  const limits: ChartSeries[] = [
+    ...held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) })),
+    ...(ti >= 0 ? [targetLine(f.columns[ti]!.title, stops, targets)] : []),
+  ];
+  const series: ChartSeries[] = painted([...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
     stops.push('Other');
@@ -177,8 +187,8 @@ const inRange = (rows: Frame['rows'], xi: number, o: ShapeOptions): Frame['rows'
 };
 
 /** One number: the first row's y, or the rows' y added up as the view's total, with the light Orrery gives beside it and a trend's shape. */
-function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
-  const yi = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => numeric(c) || c.kind === 'trend');
+function statOf(f: Frame, v: PanelView, o: ShapeOptions, skip: ReadonlySet<number>): PanelStat {
+  const yi = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c, i) => (numeric(c) || c.kind === 'trend') && !skip.has(i));
   const col = f.columns[yi];
   const first = f.rows[0];
   const cell = first?.values[yi];
@@ -207,11 +217,11 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions): PanelStat {
 const HEADLINE_MOST = 4;
 
 /** The first row's numbers, each large with its own light (VAN-5064 point 2): the columns the view names, else every number. */
-function headlineOf(f: Frame, v: PanelView): PanelStat[] {
+function headlineOf(f: Frame, v: PanelView, skip: ReadonlySet<number>): PanelStat[] {
   const first = f.rows[0];
   if (!first) return [];
   const named = ysOf(v).map((y) => index(f, y)).filter((i) => i >= 0);
-  const picked = named.length ? named : f.columns.flatMap((c, i) => (numeric(c) ? [i] : []));
+  const picked = named.length ? named : f.columns.flatMap((c, i) => (numeric(c) && !skip.has(i) ? [i] : []));
   return picked.slice(0, HEADLINE_MOST).map((i) => {
     const c = f.columns[i]!;
     const n = numberOf(first.values[i]);
@@ -233,21 +243,44 @@ function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
-export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'ranged'> {
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'ranged' | 'caption'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
   const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   const f = v.values ? withWords(named, v.values) : named;
-  if (v.show === 'headline') return { headline: headlineOf(f, v) };
+  // A frame with no columns answered nothing, so it holds no column to refuse.
+  const told = f.columns.length ? toldOf(f, v) : {};
+  const skip = new Set(Object.values(told));
+  if (v.show === 'headline') {
+    const [lead, ...rest] = headlineOf(f, v, skip);
+    return { headline: lead ? [toldStat(f, v, told, lead), ...rest] : [] };
+  }
   if (v.show === 'stat' || v.show === 'gauge') {
-    const stat = statOf(f, v, o);
+    const stat = toldStat(f, v, told, statOf(f, v, o, skip));
     return { stat, ...(stat.spark !== undefined || (v.x !== undefined && alongTime(f, index(f, v.x))) ? { ranged: true } : {}) };
   }
   if (isChartKind(v.show)) {
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
     const trends = ti >= 0 && f.rows.some((r) => isTrend(r.values[ti]));
+    if (trends && told.target !== undefined) throw badRequest(`target: ${v.target} draws along rows, and this panel draws each row's trend: read rows with a column along x`);
     if (trends) return { chart: trendChart(f, ti, o, v.unit), ranged: true };
-    const { chart, along } = rowsChart(f, v, o);
+    const { chart, along } = rowsChart(f, v, o, told);
     return { chart, ...(along ? { ranged: true } : {}) };
   }
-  return { frame: { ...f, rows: f.rows.slice(0, shownRows(v) ?? TABLE_ROWS) } };
+  // Rows: the caption is a line under them, never a column, and the light column's cells wear their tones.
+  const caption = told.caption !== undefined ? cellText(f.rows[0]?.values[told.caption], f.columns[told.caption]?.money) : '';
+  const lit = told.light !== undefined ? { ...f, columns: f.columns.map((c, i) => (i === told.light ? { ...c, tones: tonesOf(v) } : c)) } : f;
+  const shown = told.caption !== undefined ? without(lit, told.caption) : lit;
+  return { frame: { ...shown, rows: shown.rows.slice(0, shownRows(v) ?? TABLE_ROWS) }, ...(caption ? { caption } : {}) };
+}
+
+/** A number with what the panel's own first row says of it: a line under it, its change, and the light its tones pick where no budget gives one. */
+function toldStat(f: Frame, v: PanelView, told: Told, stat: PanelStat): PanelStat {
+  const first = f.rows[0];
+  if (!first) return stat;
+  const line = told.caption !== undefined ? cellText(first.values[told.caption], f.columns[told.caption]?.money) : '';
+  const delta = told.delta !== undefined ? deltaText(first.values[told.delta], f.columns[told.delta]) : undefined;
+  const at = told.light;
+  // A budget Orrery judges the number by wins over the panel's own light.
+  const light = at !== undefined && !stat.light ? toneOf(v, first.values[at], f.columns[at]) : undefined;
+  return { ...stat, ...(line ? { line } : {}), ...(delta ? { delta } : {}), ...(light ? { light, lightWord: cellText(first.values[at!], f.columns[at!]?.money) } : {}) };
 }

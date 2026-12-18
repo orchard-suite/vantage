@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { addedFrame, addUpOf } from './added.ts';
 import { listQuery, type Reader } from './orrery.ts';
 import { shapeFrame } from './shape.ts';
-import type { PanelView } from './spec.ts';
+import { ViewSchema, type PanelView } from './spec.ts';
 
 const O = { range: '90d' as const, zone: 'UTC', now: Date.parse('2026-03-01T00:00:00Z') };
 const dated = (c: string): boolean => c === 'deployed_at';
@@ -99,4 +99,55 @@ test('a list asks Orrery in its own words: every condition value as text, and ev
   // The range cut it, so its head says which range; a list counted whole says none.
   expect(spend.ranged).toBe(true);
   expect(got.ranged).toBeUndefined();
+});
+
+test("a panel's own columns say its caption, its change, its light, and its target, and a column it lacks is refused by name", async () => {
+  // A saved query's one row: the number, what it means, its change, and where it stands.
+  const kpi = { columns: [{ id: 'spend', title: 'Spend', kind: 'number' }, { id: 'note', title: 'Note' }, { id: 'change', title: 'Change' }, { id: 'pace', title: 'Pace' }], rows: [{ key: 'r', values: [4200, 'Behind plan by 8%', '-12%', 'Behind'] }], kept: 1 };
+  const words: PanelView = { show: 'stat', caption: 'note', delta: 'change', light: 'pace', tones: { Behind: 'bad', 'On plan': 'good' } };
+  expect(shapeFrame(kpi, words, O).stat).toMatchObject({ value: 4200, line: 'Behind plan by 8%', delta: '▼ 12%', light: 'off', lightWord: 'Behind' });
+  // A headline shows none of the words' columns as numbers of its own, and says them of its first.
+  const head = shapeFrame({ ...kpi, columns: kpi.columns.map((c) => (c.id === 'change' ? { ...c, kind: 'number' } : c)), rows: [{ key: 'r', values: [4200, 'Behind plan by 8%', 3, 'On plan'] }] }, { ...words, show: 'headline' }, O).headline!;
+  expect(head.map((s) => s.caption)).toEqual(['Spend']);
+  expect(head[0]).toMatchObject({ delta: '▲ 3', light: 'ok', lightWord: 'On plan' });
+  // An arrow it already has stays; a value no tone names lights nothing.
+  expect(shapeFrame({ ...kpi, rows: [{ key: 'r', values: [1, '', '▲ 2 pts', 'Unknown'] }] }, words, O).stat).toMatchObject({ delta: '▲ 2 pts' });
+  expect(shapeFrame({ ...kpi, rows: [{ key: 'r', values: [1, '', '', 'Unknown'] }] }, words, O).stat?.light).toBeUndefined();
+
+  // A budget Orrery judges the number by wins over the panel's own light.
+  const judged = { columns: [...kpi.columns, { id: 'spend_light', title: 'Spend light', kind: 'light', lights: 'spend' }], rows: [{ key: 'r', values: [4200, '', '', 'Behind', 'on_track'] }], kept: 1 };
+  expect(shapeFrame(judged, words, O).stat).toMatchObject({ light: 'ok' });
+  expect(shapeFrame(judged, words, O).stat?.lightWord).toBeUndefined();
+
+  // On rows the caption is a line under them, never a column, and the light column's cells wear their tones.
+  const rows = shapeFrame({ ...kpi, rows: [kpi.rows[0]!, { key: 's', values: [10, 'ignored', '', 'On plan'] }] }, { show: 'table', caption: 'note', light: 'pace', tones: { Behind: 'bad', 'On plan': 'good' } }, O);
+  expect(rows.caption).toBe('Behind plan by 8%');
+  expect(rows.frame?.columns.map((c) => c.id)).toEqual(['spend', 'change', 'pace']);
+  expect(rows.frame?.columns[2]?.tones).toEqual({ Behind: 'off', 'On plan': 'ok' });
+
+  // A target is a dashed line at each x, named by its heading, never a series; a stacked chart's colors hold by series.
+  const days = { columns: [{ id: 'day', title: 'Day' }, { id: 'team', title: 'Team' }, { id: 'done', title: 'Done', kind: 'number' }, { id: 'goal', title: 'Goal', kind: 'number' }], rows: [['Mon', 'web', 3, 10], ['Mon', 'api', 4, 10], ['Tue', 'web', 6, 12]].map((values, i) => ({ key: `${i}`, values })), kept: 3 };
+  const bars = shapeFrame(days, { show: 'stacked-bars', x: 'day', split: 'team', target: 'goal', colors: { web: '#2f7d4f', api: 'bad' } }, O).chart!;
+  expect(bars.series.map((s) => [s.name, s.paint])).toEqual([['web', '#2f7d4f'], ['api', 'var(--health-off)']]);
+  expect(bars.limits).toMatchObject([{ name: 'Goal', values: [10, 12] }]);
+  expect(shapeFrame(days, { show: 'line', x: 'day', target: 'goal' }, O).chart?.series.map((s) => s.name)).toEqual(['Done']);
+
+  // A column the result lacks is refused, naming the columns it has.
+  expect(() => shapeFrame(kpi, { show: 'stat', caption: 'notes' }, O)).toThrow('caption: the panel\'s result has no column "notes"; it has spend, note, change, pace');
+  expect(() => shapeFrame(days, { show: 'bars', x: 'day', target: 'plan' }, O)).toThrow('no column "plan"');
+  // A word read from a row is refused where Orrery adds every row up, unless the rows group by it.
+  await expect(listQuery({ setting: { url: 'https://catalog.example.com', token: 't' }, page: () => undefined, call: async () => ({ id: 'x', title: 'X', fields: {} }) }, { blueprints: ['x'] }, 6, undefined, { show: 'stat', y: 'cost', total: 'sum', caption: 'note' })).rejects.toThrow('caption: note is read from a row, and this panel adds its rows up');
+  // Orrery adds the target up as its most in each group, and it is no series.
+  const target = addUpOf({ show: 'bars', x: 'team', y: 'done', target: 'goal' }, dated)!;
+  expect(target).toEqual({ group: ['team'], totals: { done: 'sum' }, target: 'goal' });
+  const g = addedFrame({ columns: [], rows: [], kept: 2, groups: [{ value: 'web', count: 2, totals: { done: 9, goal: 12 } }] }, target, { show: 'bars', x: 'team', y: 'done', target: 'goal' });
+  expect(shapeFrame(g.frame, g.view, O).chart).toMatchObject({ series: [{ name: 'done', values: [9] }], limits: [{ name: 'goal', values: [12] }] });
+
+  // A word a view cannot draw, and a light with no tones, are refused as the panel is written.
+  const refused = (v: unknown): string => ViewSchema.safeParse(v).error?.issues.map((i) => i.message).join('; ') ?? '';
+  expect(refused({ show: 'pie', target: 'goal' })).toBe('target draws on bars, stacked-bars, line, area, not on pie');
+  expect(refused({ show: 'bars', colors: { web: 'green' } })).toContain('colors draws on stacked-bars, stacked-area');
+  expect(refused({ show: 'stacked-bars', colors: { web: 'green' } })).toContain('a color is a hex color');
+  expect(refused({ show: 'stat', light: 'pace' })).toContain('light reads its column by tones');
+  expect(refused({ show: 'table', delta: 'change' })).toBe('delta draws on stat, gauge, headline, not on table');
 });

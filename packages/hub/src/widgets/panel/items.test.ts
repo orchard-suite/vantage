@@ -65,11 +65,22 @@ describe('an items panel', () => {
       [{ title: keys[1], href: `/w/${t.made.ws}/work/${keys[1]}` }, 'Fix the till 2', 'Moving', ['ada']],
       [{ title: keys[2], href: `/w/${t.made.ws}/work/${keys[2]}` }, 'Fix the till 3', 'Quiet', 'Nobody'],
     ]);
+
+    // A light column the rows do not show is read for its dots, and a caption read from the first row is no column.
+    const lit = await read(env(t, ada), { source: { items: { query: 'kind: SW', fields: ['key'], sort: [{ field: 'key' }] } }, view: { show: 'table', light: 'quiet', caption: 'title', tones: { Yes: 'warn' } } });
+    expect(lit.caption).toBe('Fix the till 1');
+    expect(lit.frame?.columns.map((c) => [c.id, c.tones])).toEqual([['key', undefined], ['quiet', { Yes: 'look' }]]);
+    // A target on a chart the hub counts is each group's most of a number label.
+    const goal = await read(env(t, ada), { source: open, view: { show: 'bars', x: 'holder', target: 'labels.goal' } });
+    expect(goal.chart?.series.map((s) => s.name)).toEqual(['Items']);
+    expect(goal.chart?.limits?.map((l) => l.name)).toEqual(['goal']);
   });
 
   test('says in place what it cannot read: a query that changes things, or a column it does not have', async () => {
     const t = await shop();
     expect(await readPanel(env(t, t.made.ada), { source: { items: { query: 'kind: SW | label: area=till' } }, view: { show: 'table' } })).toEqual({ missing: expect.stringContaining('a panel only reads') });
     expect(await readPanel(env(t, t.made.ada), { source: { items: { query: 'kind: SW', fields: ['colour'] } }, view: { show: 'table' } })).toEqual({ missing: expect.stringContaining('no column "colour"') });
+    // A word read from a row is refused where the hub adds every item up.
+    expect(await readPanel(env(t, t.made.ada), { source: { items: { query: 'kind: SW' } }, view: { show: 'stat', total: 'count', caption: 'title' } })).toEqual({ missing: expect.stringContaining('caption: title is read from a row, and this panel adds its rows up') });
   });
 });

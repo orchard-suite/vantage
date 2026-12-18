@@ -22,6 +22,8 @@ type OrreryTotal = 'count' | 'sum' | 'avg' | 'min' | 'max';
 export interface AddUp {
   readonly group: readonly string[];
   readonly totals: Readonly<Record<string, OrreryTotal>>;
+  /** The view's target column, added up as its most in each group beside the totals, and drawn as a line, never a series. */
+  readonly target?: string;
 }
 
 /** What Orrery is asked to add up for a view, or undefined when the view reads rows; `dated` says whether a column is a date or a time. */
@@ -33,12 +35,17 @@ export function addUpOf(v: PanelView, dated: (column: string) => boolean): AddUp
     return v.total && ys.length ? { group: [], totals: { [ys[0]!]: v.total } } : undefined;
   }
   if (!isChartKind(v.show) || v.x === undefined || dated(v.x)) return undefined;
-  if (v.total === 'count' || (!ys.length && v.total === undefined)) return { group: [v.x, ...(v.split ? [v.split] : [])], totals: {} };
+  const group = [v.x, ...(v.split ? [v.split] : [])];
+  const target = v.target !== undefined ? { target: v.target } : {};
+  if (v.total === 'count' || (!ys.length && v.total === undefined)) return { group, totals: {}, ...target };
   if (!ys.length) return undefined;
   const total = v.total ?? 'sum';
   // Each series is one y, unless a split names them; then only the first y is drawn.
-  return { group: [v.x, ...(v.split ? [v.split] : [])], totals: Object.fromEntries((v.split ? ys.slice(0, 1) : ys).map((y) => [y, total])) };
+  return { group, totals: Object.fromEntries((v.split ? ys.slice(0, 1) : ys).filter((y) => y !== v.target).map((y) => [y, total])), ...target };
 }
+
+/** What Orrery is asked to total: each number's total, and the target's most. */
+export const totalsOf = (add: AddUp): Readonly<Record<string, OrreryTotal>> => ({ ...add.totals, ...(add.target !== undefined ? { [add.target]: 'max' as const } : {}) });
 
 interface Group {
   readonly value: string | null;
@@ -69,7 +76,8 @@ export function addedFrame(answer: unknown, add: AddUp, v: PanelView): { readonl
   const sums = Object.keys(add.totals);
   const counted = !sums.length;
   const numbers = counted ? [ROWS] : sums.map(col);
-  const pick = (count: number, totals: Group['totals']): unknown[] => (counted ? [count] : sums.map((s) => totals?.[s] ?? null));
+  const target = add.target !== undefined ? [col(add.target)] : [];
+  const pick = (count: number, totals: Group['totals']): unknown[] => [...(counted ? [count] : sums.map((s) => totals?.[s] ?? null)), ...target.map((t) => totals?.[t.id] ?? null)];
   if (!add.group.length) {
     // One number: what Orrery added up over every row; its one value adds up to itself under the view's own total, which names it.
     const { total: _added, x: _x, ...rest } = v;
@@ -85,5 +93,5 @@ export function addedFrame(answer: unknown, add: AddUp, v: PanelView): { readonl
   };
   walk(a.groups ?? [], []);
   // Each group is one row, so adding its one value up as a sum leaves it as Orrery gave it.
-  return { frame: { columns: [...add.group.map(col), ...numbers], rows, kept: rows.length }, view: { ...v, y: counted ? ROWS.id : sums.length === 1 ? sums[0]! : sums, total: 'sum' } };
+  return { frame: { columns: [...add.group.map(col), ...numbers, ...target], rows, kept: rows.length }, view: { ...v, y: counted ? ROWS.id : sums.length === 1 ? sums[0]! : sums, total: 'sum' } };
 }
