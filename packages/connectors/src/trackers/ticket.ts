@@ -82,7 +82,16 @@ export const TicketSchema = z
   })
   .strict();
 
+/** One ticket's values of a few fields alone, read to fill a label its items do not carry yet: no title, state, or history. */
+export const FilledTicketSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    fields: z.record(z.string(), TicketValueSchema),
+  })
+  .strict();
+
 export type TicketPerson = z.output<typeof TicketPersonSchema>;
+export type FilledTicket = z.output<typeof FilledTicketSchema>;
 export type TicketValue = z.output<typeof TicketValueSchema>;
 export type TicketLink = Ticket['links'][number];
 export type TicketAttachment = Ticket['attachments'][number];

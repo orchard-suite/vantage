@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
-import { TicketSchema, type Ticket } from './trackers/ticket.ts';
+import { FilledTicketSchema, TicketSchema, type FilledTicket, type Ticket } from './trackers/ticket.ts';
 import { TrackerSetupSchema } from './trackers/setup.ts';
 import { PAGES_MAX, WikiSchema, type Wiki, type WikiPage } from './wiki/page.ts';
 import { TimeSchema } from './time-schema.ts';
@@ -272,6 +272,15 @@ export const BatchSchema = z
     checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
     switches: z.array(SwitchSchema).max(2000).optional().describe("The feature switches a switch store keeps that name items (VAN-3171); the hub keeps each change as an event on the items it names"),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
+    filled: z
+      .object({
+        fields: z.array(z.string().min(1)).min(1).max(500).describe('The tracker fields this read carries, by the names the mapping knows them by'),
+        tickets: z.array(FilledTicketSchema).max(TICKETS_MAX).describe('Each ticket read, with its values of those fields alone'),
+        done: z.boolean().optional().describe('The read has reached the last ticket: every item now carries these fields'),
+      })
+      .strict()
+      .optional()
+      .describe("A tracker mirror's read of a few fields alone across every ticket, to fill labels its items do not carry yet; the hub writes only those labels, onto items it already holds"),
     wiki: WikiSchema.optional().describe("A wiki mirror's space (VAN-3202): its whole tree on every run, and the text of the pages that changed; the hub writes them into the mirror's space"),
     setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
@@ -342,7 +351,9 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const switches = new Map<string, Switch>();
   const pages = new Map<string, WikiPage>();
   let wiki: Wiki | undefined;
+  const filled = new Map<string, FilledTicket>();
   for (const b of batches) {
+    for (const t of b.filled?.tickets ?? []) filled.set(t.key, t);
     if (b.wiki) {
       for (const p of b.wiki.pages ?? []) pages.set(p.id, p);
       wiki = { ...b.wiki, ...(b.wiki.tree ? { tree: b.wiki.tree } : wiki?.tree ? { tree: wiki.tree } : {}) };
@@ -361,7 +372,8 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const warned = batchWarnings(batches.flatMap((b) => b.warnings ?? []));
   // The newest setup a slice carried is the run's.
   const setup = batches.findLast((b) => b.setup)?.setup;
-  const said = { ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
+  const fill = batches.find((b) => b.filled)?.filled;
+  const said = { ...(fill ? { filled: { fields: fill.fields, tickets: [...filled.values()], ...(batches.some((b) => b.filled?.done) ? { done: true } : {}) } } : {}), ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}), ...(switches.size ? { switches: [...switches.values()] } : {}) };
 }
 

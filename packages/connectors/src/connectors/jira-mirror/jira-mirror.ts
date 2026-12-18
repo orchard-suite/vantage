@@ -24,15 +24,20 @@
  * hands their keys over (`keys`): the run reads each of them again by key.
  * Between the hub's nets (`keysOnly`) it reads only those, keeps its mark
  * of when it last read what changed, and skips the setup; the next net
- * reads everything changed since that mark. The connector reports no
- * entities.
+ * reads everything changed since that mark. When a label new to the
+ * mirror's kind is one its items do not carry yet, the hub hands its fields
+ * over (`fill`): each run reads those fields alone, by key, for at most
+ * `FILL_MOST` tickets past where the last run stopped, and says it is
+ * `done` once it reaches the last ticket. A run that reads every ticket
+ * carries them already and says so. The connector reports no entities.
  */
 import { z } from 'zod';
 import { batchWarnings, type Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { mediaType } from '../../media-type.ts';
-import { jiraExtraFields, jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
-import type { Ticket } from '../../trackers/ticket.ts';
+import { FIELDS_MAX, jiraExtraFields, jiraReader, JiraSourceSchema, readJiraFields, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
+import type { ExtraFields } from '../../trackers/jira-fields.ts';
+import type { FilledTicket, Ticket } from '../../trackers/ticket.ts';
 import { readJiraSetup } from '../../trackers/jira-setup.ts';
 import type { TrackerSetup } from '../../trackers/setup.ts';
 
@@ -40,6 +45,7 @@ export const JiraMirrorConfigSchema = JiraSourceSchema.extend({
   readAll: z.boolean().optional().describe('Set by the hub: read every ticket this run, not only those changed since the last (VAN-3078)'),
   keys: z.array(z.string().min(1)).max(1000).optional().describe("Set by the hub: tickets the tracker's change events named, read again by key"),
   keysOnly: z.boolean().optional().describe('Set by the hub: read only the named tickets this run; the net is not due'),
+  fill: z.array(z.string().min(1)).max(FIELDS_MAX).optional().describe("Set by the hub: fields whose labels the mirror's items do not carry yet, read alone across every ticket over as many runs as it takes"),
 });
 export type JiraMirrorConfig = z.output<typeof JiraMirrorConfigSchema>;
 
@@ -49,6 +55,13 @@ export const OVERLAP_MINUTES = 5;
 const SINCE = 'jira-mirror:since';
 const FILES = 'jira-mirror:files';
 const OWED = 'jira-mirror:owed';
+const FILL = 'jira-mirror:fill';
+
+/** The most tickets one run's fill reads: one push's worth, a few dozen cheap searches. */
+export const FILL_MOST = 5_000;
+
+/** Where a fill stopped: the fields it reads, and the last ticket it read. */
+const FillMark = z.object({ fields: z.array(z.string()), after: z.string().min(1) }).strict();
 
 const Files = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/));
 /** The attachment ids not yet sent, by their ticket's key. */
@@ -119,8 +132,41 @@ async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch
   // The mark stays as the last net left it, so the next net reads every change since.
   const mark = ctx.kept?.get(SINCE);
   if (mark !== undefined) ctx.kept?.set(SINCE, mark);
+  const filling = ctx.kept?.get(FILL);
+  if (filling !== undefined) ctx.kept?.set(FILL, filling);
   ctx.log.info('jira mirror read named', { project: ctx.config.project, named: ctx.config.keys?.length ?? 0, tickets: tickets.length, gone: named.gone.length });
   return { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
+}
+
+/**
+ * This run's share of the fill: the next tickets past the mark, each with
+ * the fields alone. A run that read every ticket already carries them, so
+ * it reads nothing and says the fill is done. The mark moves only with the
+ * batch, so a run whose push fails reads the same share again.
+ */
+async function fillRead(ctx: ConnectorContext<JiraMirrorConfig>, extra: ExtraFields, full: boolean): Promise<NonNullable<Batch['filled']> | undefined> {
+  const fields = [...new Set(ctx.config.fill ?? [])].sort();
+  if (!fields.length) return undefined;
+  if (full) {
+    ctx.kept?.set(FILL, null);
+    return { fields, tickets: [], done: true };
+  }
+  const mark = FillMark.safeParse(ctx.kept?.get(FILL));
+  // A mark for other fields is another fill's: this one starts from the first ticket.
+  const after = mark.success && mark.data.fields.join('\n') === fields.join('\n') ? mark.data.after : undefined;
+  const tickets: FilledTicket[] = [];
+  let done = true;
+  for await (const page of readJiraFields(ctx, fields, extra, after)) {
+    tickets.push(...page);
+    if (tickets.length >= FILL_MOST) {
+      done = false;
+      break;
+    }
+  }
+  const last = tickets.at(-1)?.key ?? after;
+  ctx.kept?.set(FILL, done || !last ? null : { fields, after: last });
+  ctx.log.info('jira mirror filled', { project: ctx.config.project, fields, tickets: tickets.length, from: after ?? null, done });
+  return { fields, tickets, ...(done ? { done: true } : {}) };
 }
 
 export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
@@ -128,6 +174,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
   configSchema: JiraMirrorConfigSchema,
   readAll: (config) => ({ ...config, readAll: true }),
   readKeys: (config, keys, net) => (keys.length || !net ? { ...config, keys: [...keys], ...(net ? {} : { keysOnly: true }) } : config),
+  fillFields: (config, fields) => ({ ...config, fill: [...fields] }),
   readFields: (config, fields) => ({ ...config, fields: config.fields === 'custom' ? 'custom' : [...new Set([...(config.fields ?? []), ...fields])] }),
   async *discover(ctx) {
     if (ctx.config.keysOnly && !ctx.config.readAll) {
@@ -159,8 +206,9 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
       warned.push(`the project's statuses and boards were not read: ${(err as Error).message}`.slice(0, 400));
       return undefined;
     });
-    // Every ticket is read by now, in this run or the ones before; once no file is owed either, a copy finishes when the hub has written them all (VAN-3078).
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(setup ? { setup } : {}), ...(extra.missing.length || warned.length ? { warnings: batchWarnings([...extra.missing.map((m) => `the mapping names Jira field ${m}`), ...warned]) } : {}) };
+    const filled = await fillRead(ctx, extra, since === undefined);
+    // Every ticket is read by now, in this run or the ones before; once no file is owed and no field is still filling either, a copy finishes when the hub has written them all (VAN-3078).
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(filled ? { filled } : {}), ...(owes === 0 && (!filled || filled.done) ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(setup ? { setup } : {}), ...(extra.missing.length || warned.length ? { warnings: batchWarnings([...extra.missing.map((m) => `the mapping names Jira field ${m}`), ...warned]) } : {}) };
     yield batch;
   },
 };

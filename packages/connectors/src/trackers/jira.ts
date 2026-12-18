@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
-import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type FilledTicket, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 import { extraValue, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
 /** The most fields a source names beyond the usual ones: room for a mapping that places every custom field a busy site has. */
@@ -103,6 +103,22 @@ export const JIRA_FIELDS = {
   'Remaining Estimate': 'period',
   'Time Spent': 'period',
 } as const satisfies Readonly<Record<string, TicketValue['type']>>;
+
+/** Jira's own id of each field it always carries, as a read that asks for only some of them names it. */
+const FIELD_IDS: Readonly<Record<keyof typeof JIRA_FIELDS, string>> = {
+  Status: 'status',
+  'Issue Type': 'issuetype',
+  Priority: 'priority',
+  Assignee: 'assignee',
+  Labels: 'labels',
+  Components: 'components',
+  'Fix Versions': 'fixVersions',
+  'Affects Versions': 'versions',
+  'Due Date': 'duedate',
+  'Original Estimate': 'timeoriginalestimate',
+  'Remaining Estimate': 'timeestimate',
+  'Time Spent': 'timespent',
+};
 
 /** The Jira field each time field reads, in seconds. */
 const SECONDS = { 'Original Estimate': 'timeoriginalestimate', 'Remaining Estimate': 'timeestimate', 'Time Spent': 'timespent' } as const;
@@ -318,6 +334,30 @@ export async function readJiraTickets(given: Ctx, opts: { readonly sinceMinutes?
   // A full read that finds nothing may be an archived project, which answers no search: read it key by key.
   if (!read.length && opts.sinceMinutes === undefined) return [...(await walkJiraKeys(ctx, h, { extra })).tickets];
   return read;
+}
+
+/** Tickets one page of a fill reads: the most Jira's search answers a page. */
+export const FILL_PAGE = 100;
+
+/**
+ * The project's tickets with only the named fields, a page at a time, by
+ * key from the one after `after`: a search that asks Jira for those fields
+ * alone, with no comments, attachments, or change log, so a label new to a
+ * mirror reaches every item it holds without reading every ticket whole.
+ * Custom fields among the names are read by the ids `extra` resolved; a
+ * name it could not resolve reads nothing. Each page holds only the
+ * fields named.
+ */
+export async function* readJiraFields(given: Ctx, names: readonly string[], extra: ExtraFields, after?: string): AsyncIterable<FilledTicket[]> {
+  const ctx = jiraSite(given);
+  const wanted = new Set(names);
+  const ids = [...names.flatMap((n) => (n in FIELD_IDS ? [FIELD_IDS[n as keyof typeof FIELD_IDS]] : [])), ...extra.read.filter((x) => wanted.has(x.as)).map((x) => x.id)];
+  if (!ids.length) return;
+  const h = await jiraHeaders(ctx, ctx.config);
+  const from = after ? ` AND key > "${after}"` : '';
+  for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}"${from} ORDER BY key ASC`, fields: ids, pageSize: FILL_PAGE })) {
+    yield page.map((i) => ({ key: i.key, fields: Object.fromEntries(Object.entries(fieldsOf(i.fields, extra)).filter(([n]) => wanted.has(n))) }));
+  }
 }
 
 /*

@@ -35,7 +35,7 @@ import { addUnmapped, keepLabels, parseMapping, personKey, placeTicket, type Map
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
-import { declareSeenLabels } from './mirror-kind.ts';
+import { declareMissingLabels, withStandardLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
 import { maskMirror } from './mirror-mask.ts';
@@ -66,6 +66,8 @@ export interface MirrorRow {
   readonly net_at: Date | null;
   /** The version of the secret guard's rules its stored text last passed (VANW-909). */
   readonly masked_rules: number;
+  /** The tracker fields whose labels its items do not carry yet, read alone for every ticket until a run reaches the last (mirror-fill.ts). */
+  readonly fill: string[];
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));
@@ -345,10 +347,26 @@ export function keptUnmapped(before: Unmapped, run: Unmapped): Unmapped {
 /** The live mirror a source writes, if it is one. */
 export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
 
+/** The mapping a mirror writes its tickets by: its own, and for a Jira mirror the standard labels it leaves out. */
+export const mirrorMapping = (m: Pick<MirrorRow, 'tracker' | 'mapping'>): Mapping => (m.tracker === 'jira' ? withStandardLabels(parseMapping(m.mapping)) : parseMapping(m.mapping));
+
 /** Every tracker field the source's live mirror's mapping names, custom fields among them, for its connector to read; none when it writes no live mirror. */
 export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> {
   const m = await liveMirrorBySource(db, sourceId);
-  return m?.tracker === 'jira' ? mappedFields(parseMapping(m.mapping)) : [];
+  return m?.tracker === 'jira' ? mappedFields(mirrorMapping(m)) : [];
+}
+
+/**
+ * Declares on the Jira mirror's kinds each label its mapping fills that they
+ * lack, for a run that brought no ticket: a label new to the mirror reaches
+ * its kinds, and its items are owed a fill, however quiet the project.
+ */
+export async function keepMirrorLabels(ctx: AppContext, source: SourceRow): Promise<string[]> {
+  const m = await liveMirrorBySource(ctx.db, source.id);
+  const home = m?.tracker === 'jira' && m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
+  if (!m || !home) return [];
+  const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
+  return declareMissingLabels(ctx, writerOf(source, m), m.workspace_id, home, mapping, []);
 }
 
 /**
@@ -363,10 +381,10 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const found = m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
   if (!found || !m.kind_id) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
   const p = writerOf(source, m);
-  const { mapping } = await inKindTerms(ctx.db, m.org_id, rule ?? parseMapping(m.mapping), found.address.split('/')[0]);
+  const { mapping } = await inKindTerms(ctx.db, m.org_id, rule ?? mirrorMapping(m), found.address.split('/')[0]);
   const warnings: string[] = [];
-  // A custom field's label is declared by the first value Jira sends for it, before any ticket is written with it.
-  const declared = await declareSeenLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
+  // A label the kinds lack is declared before any ticket is written with it: a custom field's by the first value Jira sends for it.
+  const declared = await declareMissingLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
   if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const home = declared.length ? ((await kindById(ctx.db, m.kind_id)) ?? found) : found;
   const u: Unmapped = {};

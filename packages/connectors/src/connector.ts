@@ -102,6 +102,14 @@ export interface Connector<C = unknown> {
    */
   readFields?(config: C, fields: readonly string[]): C;
   /**
+   * The config asked to fill these tracker fields, for a kind that mirrors a
+   * tracker: the hub hands it each field whose label the mirror's items do
+   * not carry yet, and the runs read those fields alone across every ticket,
+   * a share each run, resuming where the last stopped, until one says it is
+   * `done`.
+   */
+  fillFields?(config: C, fields: readonly string[]): C;
+  /**
    * The config asked to read these tickets again, for a kind that mirrors a
    * tracker: the hub hands it the tickets the tracker's change events named.
    * With `net` false the run reads only those, and leaves its mark of what

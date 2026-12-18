@@ -23,6 +23,7 @@ import { owesFullRead } from '../sources/mirror-once.ts';
 import { unsavedPages } from '../sources/wiki-mirror.ts';
 import { heardRead } from '../sources/mirror-heard.ts';
 import { mirrorFields } from '../sources/mirror.ts';
+import { owedFill } from '../sources/mirror-fill.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
 import { managersInModel, replaceManagers, replaceTimeIds, timeIdsInModel } from '../people/managers.ts';
@@ -129,7 +130,8 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * organization's kinds name them as evidence (VAN-3059), and to read
  * every ticket again when it writes a copy that owes a full read (VAN-3078),
  * to read again each page of a wiki its mirror could not save,
- * to read every tracker field its mirror's mapping names, and to read the
+ * to read every tracker field its mirror's mapping names, to fill the fields
+ * whose labels its mirror's items do not carry yet (mirror-fill.ts), and to read the
  * tickets its tracker's events named, alone or with the net (mirror-heard.ts),
  * and to call the named checks due on the items that wait on them (VAN-3063).
  */
@@ -142,18 +144,20 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const all = connector?.readAll ? await owesFullRead(ctx.db, source.id) : false;
   const again = connector?.readAgain ? await unsavedPages(ctx.db, source.id) : [];
   const named = connector?.readFields ? await mirrorFields(ctx.db, source.id) : [];
+  const fill = connector?.fillFields ? await owedFill(ctx.db, source.id) : [];
   const heard = connector?.readKeys ? await heardRead(ctx.db, source.id) : undefined;
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
   const calls = connector?.withChecks ? await dueChecks(ctx.db, source) : [];
-  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !again.length && !named.length && !heard && !calls.length)) return source.config;
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !again.length && !named.length && !fill.length && !heard && !calls.length)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
   const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits, checks.verify) : read;
   const delivered = delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
   const fielded = named.length && connector.readFields ? connector.readFields(delivered, named) : delivered;
-  const keyed = heard && connector.readKeys ? connector.readKeys(fielded, heard.keys, heard.net) : fielded;
+  const filling = fill.length && connector.fillFields ? connector.fillFields(fielded, fill) : fielded;
+  const keyed = heard && connector.readKeys ? connector.readKeys(filling, heard.keys, heard.net) : filling;
   const called = calls.length && connector.withChecks ? connector.withChecks(keyed, calls) : keyed;
   const owed = again.length && connector.readAgain ? connector.readAgain(called, again) : called;
   return all && connector.readAll ? connector.readAll(owed) : owed;
