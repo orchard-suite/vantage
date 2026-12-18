@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.91.1](https://github.com/orchard-suite/vantage/compare/v7.91.0...v7.91.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** a suggest-mode job still triages ([86a0154](https://github.com/orchard-suite/vantage/commit/86a01544d648aa0ee56c60f6e7918a9e3e39ad16))
+
 ## [7.91.0](https://github.com/orchard-suite/vantage/compare/v7.90.0...v7.91.0) (2026-12-18)
 
 ### Features
