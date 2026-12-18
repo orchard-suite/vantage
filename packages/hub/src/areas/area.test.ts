@@ -174,6 +174,10 @@ describe('restricted areas', () => {
     expect(open.marked).toEqual([expect.objectContaining({ area: slug, waiting: 1 })]);
     const job = { ...device, 'x-vantage-run': 'journal-job-2' };
     expect(((await t.json(`/api/v1/journal/turns?area=${slug}`, { headers: job })).body as { turns: { conversation: string }[] }).turns.map((x) => x.conversation)).toEqual(['session-a']);
+    // A sweep that names no conversation cannot take on A's mark, so it is refused, never handed A's words as open.
+    const carry = (headers: Record<string, string>) => t.json('/api/v1/journal/turns/carry', { method: 'POST', headers, body: JSON.stringify({ run: 'session-a' }) });
+    expect((await carry(device)).status).toBe(403);
+    expect((await carry({ ...device, 'x-vantage-run': 'sweep-1' })).body).toMatchObject({ areas: [slug] });
   });
 
   test('its person makes an open copy of a restricted document: a document in their own space without the restricted blocks; nobody else, no agent, and no run does', async () => {
