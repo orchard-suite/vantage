@@ -3839,7 +3839,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   releasing (optional), done, declined, duplicate (VAN-3071). It has no
   gate a person must press (VAN-3135). The move into ready is the plan
   step and a contract (VAN-0007): it needs a Done when, a size, and
-  everything the item waits on done or dropped. Stale work cannot start
+  every open item it waits on past its own approval (VAN-3204); build
+  order holds the start, never the approval. Stale work cannot start
   until its owner says it still holds or sends it back to shaping. The
   move into verifying needs every line ticked with its evidence, and a
   refusal names the lines. Every line is met by proof; a person decides

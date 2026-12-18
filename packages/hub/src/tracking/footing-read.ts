@@ -33,13 +33,18 @@ export async function pinOf(db: Db, orgId: string, item: Pick<ItemState, 'id' | 
         [parent, orgId, CHAIN_MAX],
       )
     : [];
+  // The open items it waits on, each by the plan it had (VAN-3204): an approval may rest on their plans before they are built.
+  const waited = item.links.filter((l) => l.rel === 'waits-on').map((l) => l.target);
+  const before = waited.length
+    ? await db.query<{ id: string; v: string | null }>("select id, body_id as v from items where org_id = $1 and id = any($2::text[]) and class not in ('done', 'parked') and not (id = any($3::text[])) order by id", [orgId, [...new Set(waited)], items.map((i) => i.id)])
+    : [];
   const linkers = [item.id, ...items.map((i) => i.id)];
   const records = await db.query<{ id: string; v: string | null }>("select distinct d.id, d.substance as v from item_links l join decisions d on d.id = l.target where l.rel = 'decision' and l.item_id = any($1::text[]) order by d.id", [linkers]);
   const targets = item.links.filter((l) => BOX_RELS.includes(l.rel)).map((l) => l.target);
   const boxes = targets.length
     ? await db.query<{ id: string; v: string | null }>("select t.id, t.hash as v from things t where t.org_id = $1 and t.kind = 'box' and t.deleted_at is null and (t.home_id || '#' || t.name) = any($2::text[]) order by t.id", [orgId, [...new Set(targets)]])
     : [];
-  return { items: items.map(pinned), records: records.map(pinned), boxes: boxes.map(pinned), standard: await standardPin(db, orgId, item) };
+  return { items: [...items, ...before].map(pinned), records: records.map(pinned), boxes: boxes.map(pinned), standard: await standardPin(db, orgId, item) };
 }
 
 const pinned = (r: { id: string; v: string | null }): Pinned => ({ id: r.id, v: r.v });

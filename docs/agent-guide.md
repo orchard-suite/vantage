@@ -3969,7 +3969,7 @@ views:
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
   body), `ticked` (every line of that list ticked with its evidence; a
   refusal names the lines still open),
-  `answered` (nothing it waits on is still open), `aligned` (an alignment
+  `answered` (no open item it waits on lacks an approved plan, VAN-3204), `aligned` (an alignment
   that fits stands on it, or it was asked from inside the team and none
   stands against it), or `cited` (the alignment that stands goes
   against a quoted line). The hub adds `aligned` itself to every move
@@ -4042,7 +4042,7 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`); an ask from outside the team is aligned first |
-| `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, nothing open it waits on, and no line against it |
+| `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, no open unknown it waits on, and no line against it |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
@@ -4093,7 +4093,7 @@ its proof:
   fix against the program's lines when it was asked from outside the
   team or trips one of the four wires, and write that with `align`.
 - The hub knows when a plan is ready (VAN-5043): its body has a Done
-  when list, it has a `size`, nothing it waits on is open, and its
+  when list, it has a `size`, no unknown it waits on is open, and its
   fix goes against no line (weighed and it fits, where the ask came
   from outside the team). An
   item read in `shaping` says `plan: ready`, or `plan: not ready: it
@@ -7351,8 +7351,14 @@ a new type on the shipped `unknown`.
   to-do; one answered by research or a prototype is work on the work
   list. An item waits on it with a `waits-on` link, as it waits on any
   item, and reads blocked (`?is: blocked`) until it is done or dropped.
-  An approval that needs `answered` waits for everything the item waits
-  on.
+  An approval that needs `answered` waits for each open item it waits on
+  whose own plan is not approved: a task, a part still being shaped, an
+  item of a type with no approval. A wait on an item past its own
+  approval is build order (VAN-3204): it holds the start, never the
+  approval, so a whole plan is approved in one sitting. The approval
+  pins each open item it waits on, and a new body on one makes the
+  approved item stale. A question that must hold an approval is a task,
+  or stays in shaping.
 - A person adds one from an item's page (Add a question it waits on): it
   files a task on the space's task list and links the item to it in one
   go, and answers it there, on the item's frontier, by finishing it with

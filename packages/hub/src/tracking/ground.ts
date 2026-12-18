@@ -1,7 +1,8 @@
 /**
  * What an item stands on when someone moves it (VAN-0007): the criteria of
- * its Done when and which are open, the items it waits on that nobody
- * finished yet (an unknown waits like any item, VAN-3201), whether what its approval rests on moved (VAN-3111), and
+ * its Done when and which are open, the open items it waits on whose own
+ * plan is not approved (its unknowns, VAN-3204; an unknown waits like any
+ * item, VAN-3201), whether what its approval rests on moved (VAN-3111), and
  * how it weighed against its program's lines (VAN-3151).
  * Read once for a move and handed to the gate, which checks it and reads
  * nothing itself.
@@ -9,7 +10,7 @@
 import type { AppContext } from '../context.ts';
 import { criteriaOf } from './criteria.ts';
 import { bodyOf } from './read.ts';
-import { HELD, STALE, WAIT_NAME } from './sql-rules.ts';
+import { HELD, STALE, UNANSWERED_WAIT, WAIT_NAME } from './sql-rules.ts';
 import { byId } from '../load/loader.ts';
 import type { ItemState } from './state.ts';
 import { weighedOf, type Weighed } from './align-read.ts';
@@ -19,7 +20,7 @@ export interface Ground extends Weighed {
   readonly criteria: number;
   /** The criteria not met yet, each as `n. words`. */
   readonly open: readonly string[];
-  /** The open items it waits on, by key: its unknowns. */
+  /** The open items it waits on whose own plan is not approved, by key: its unknowns (VAN-3204). */
   readonly unknowns: readonly string[];
   /** What its approval rests on moved since (VAN-3111). */
   readonly stale: boolean;
@@ -32,7 +33,7 @@ export interface Ground extends Weighed {
 const READ = `select i.id, ${STALE} as stale,
   coalesce((select array_agg(${WAIT_NAME} order by l.target) from ${HELD} l where l.item_id = i.id), '{}') as held,
   coalesce((select array_agg(w.key order by w.key) from item_links l join items w on w.id = l.target
-    where l.item_id = i.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')), '{}') as unknowns,
+    where l.item_id = i.id and l.rel = 'waits-on' and ${UNANSWERED_WAIT}), '{}') as unknowns,
   (select count(*)::int from item_links l join items c on c.id = l.item_id where l.target = i.id and l.rel = 'came-from') as became
   from item_rows i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[])`;
 

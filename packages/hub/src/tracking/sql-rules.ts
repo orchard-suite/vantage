@@ -100,9 +100,18 @@ const SEAM_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'records') f(i
 const CODE_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join box_shipments s on s.thing_id = f.id
   where s.at > (i.footing ->> 'at')::timestamptz and not exists (select 1 from item_keys x where x.item_id = i.id and x.key = any(s.items)) and not coalesce(i.footing -> 'shipped', '[]'::jsonb) ? (s.repository || '@' || s.tag)`;
 
-/** The item (aliased `i`, its kind `k`) is open and past the approval that pinned its footing: no approval leaves the state it stands in. */
-export const PINNED = `(i.footing is not null and i.class not in ('done', 'parked')
-  and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = i.state and coalesce((sm ->> 'approval')::boolean, false)))`;
+/** SQL for an item (aliased `i`, its kind `k`) that is open and past the approval that pinned its footing: no approval leaves the state it stands in. */
+export const pinnedSql = (i: string, k: string): string => `(${i}.footing is not null and ${i}.class not in ('done', 'parked')
+  and not exists (select 1 from jsonb_array_elements(${k}.definition -> 'moves') sm where sm ->> 'from' = ${i}.state and coalesce((sm ->> 'approval')::boolean, false)))`;
+
+/** The item (aliased `i`, its kind `k`) is open and past the approval that pinned its footing. */
+export const PINNED = pinnedSql('i', 'k');
+
+/**
+ * SQL for an item an `item_links` row (aliased `l`) waits on whose answer the plan still lacks (VAN-3204): open, and
+ * its own plan not approved. A wait on an item whose plan is approved is build order, which holds the start and never the approval.
+ */
+export const UNANSWERED_WAIT = `exists (select 1 from items w join item_kinds wk on wk.id = w.kind_id where w.id = l.target and w.class not in ('done', 'parked') and not ${pinnedSql('w', 'wk')})`;
 
 /**
  * The item (aliased `i`, its kind `k`) is stale (VAN-3111): open, past the
