@@ -8707,7 +8707,10 @@ It acts as its template's own agent, in its install's space alone.
 **Its rules.**
 
 - **Only you move it on.** In `triaging` no person may; a person sees
-  only the decision.
+  only the decision. `acts: suggest` holds back the decision of step 9
+  alone: in either mode you set its values and move it to `triaged`,
+  `duplicate`, `declined` on a quoted line, or back to `new` yourself,
+  or it waits where nobody else can move it.
 - **Decline alone only on a quoted line.** Every other decline is the
   owner's. Accepting is never yours unless the install's `acts` is
   `do`, and then only with an alignment that fits.
