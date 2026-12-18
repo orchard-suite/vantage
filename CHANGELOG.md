@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.90.0](https://github.com/orchard-suite/vantage/compare/v7.89.4...v7.90.0) (2026-12-18)
+
+### Features
+
+* **vantage:** domain layers from toolshed packs ([4ac8880](https://github.com/orchard-suite/vantage/commit/4ac888058efca380c9d0570167ec66f6690a1f5d))
+
 ## [7.89.4](https://github.com/orchard-suite/vantage/compare/v7.89.3...v7.89.4) (2026-12-18)
 
 ### Bug Fixes
