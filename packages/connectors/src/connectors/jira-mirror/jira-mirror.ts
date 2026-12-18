@@ -26,7 +26,7 @@
  * of when it last read what changed, and skips the setup; the next net
  * reads everything changed since that mark. When a label new to the
  * mirror's kind is one its items do not carry yet, the hub hands its fields
- * over (`fill`): each run reads those fields alone, by key, for at most
+ * over (`fill`): each run, a net or not, reads those fields alone, by key, for at most
  * `FILL_MOST` tickets past where the last run stopped, and says it is
  * `done` once it reaches the last ticket. A run that reads every ticket
  * carries them already and says so. The connector reports no entities.
@@ -117,7 +117,8 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
 
 /**
  * A run between nets: the tickets the tracker's events named, and those that
- * owe a file, read again by key. The mark of what changed stays where it was.
+ * owe a file, read again by key, and its share of the fill. The mark of what
+ * changed stays where it was.
  */
 async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch> {
   const began = ctx.now();
@@ -132,10 +133,9 @@ async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch
   // The mark stays as the last net left it, so the next net reads every change since.
   const mark = ctx.kept?.get(SINCE);
   if (mark !== undefined) ctx.kept?.set(SINCE, mark);
-  const filling = ctx.kept?.get(FILL);
-  if (filling !== undefined) ctx.kept?.set(FILL, filling);
   ctx.log.info('jira mirror read named', { project: ctx.config.project, named: ctx.config.keys?.length ?? 0, tickets: tickets.length, gone: named.gone.length });
-  return { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
+  const filled = await fillRead(ctx, extra, false);
+  return { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(filled ? { filled } : {}), ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
 }
 
 /**

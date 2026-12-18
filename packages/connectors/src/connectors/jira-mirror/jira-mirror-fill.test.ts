@@ -71,17 +71,31 @@ test("a fill reads the fields alone across every ticket, a share a run, resuming
   expect(first.batch.complete).toBeUndefined();
   expect(first.kept.get('jira-mirror:fill')).toEqual({ fields: ['Priority'], after: `BCN-${FILL_MOST}` });
 
-  // a run between nets reads only the named tickets, and keeps the fill's mark where it was
-  const named = await run(keptStore(first.kept.entries()), { ...jiraMirrorConnector.readKeys!(filling, [], false) });
-  expect(named.batch.filled).toBeUndefined();
-  expect(named.kept.get('jira-mirror:fill')).toEqual({ fields: ['Priority'], after: `BCN-${FILL_MOST}` });
-
   // the next run reads on from the mark, reaches the last ticket, says it is done, and lets the mark go
-  const next = await run(keptStore(named.kept.entries()));
+  const next = await run(keptStore(first.kept.entries()));
   expect(next.searches.filter((s) => s.fields.join() === 'priority').map((s) => s.jql)).toEqual([`project = "BCN" AND key > "BCN-${FILL_MOST}" ORDER BY key ASC`]);
   expect(next.batch.filled!.tickets.map((t) => t.key)).toEqual(Array.from({ length: 150 }, (_, i) => `BCN-${FILL_MOST + i + 1}`));
   expect(next.batch.filled!.done).toBe(true);
   expect(next.batch.complete).toBe(true);
+  expect(next.kept.get('jira-mirror:fill')).toBeNull();
+});
+
+test('a run between nets fills too: it reads its share of the fields alone past the mark, as a net would, and nothing else of any ticket', async () => {
+  const between = (kept: KeptStore) => run(kept, jiraMirrorConnector.readKeys!(filling, [], false));
+  const first = await between(since());
+  // nothing named, so no ticket is read whole; the fill reads priority alone from the first ticket
+  expect(first.searches.map((s) => s.fields.join())).toEqual(['priority']);
+  expect(first.batch.tickets).toEqual([]);
+  expect(first.batch.filled!.tickets).toHaveLength(FILL_MOST);
+  expect(first.batch.filled!.done).toBeUndefined();
+  expect(first.kept.get('jira-mirror:fill')).toEqual({ fields: ['Priority'], after: `BCN-${FILL_MOST}` });
+  // the mark of what changed stays where the last net left it
+  expect(first.kept.get('jira-mirror:since')).toBe(READ_BEFORE['jira-mirror:since']);
+
+  const next = await between(keptStore(first.kept.entries()));
+  expect(next.searches.map((s) => s.jql)).toEqual([`project = "BCN" AND key > "BCN-${FILL_MOST}" ORDER BY key ASC`]);
+  expect(next.batch.filled!.tickets).toHaveLength(150);
+  expect(next.batch.filled!.done).toBe(true);
   expect(next.kept.get('jira-mirror:fill')).toBeNull();
 });
 
