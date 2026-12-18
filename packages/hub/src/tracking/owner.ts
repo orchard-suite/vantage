@@ -31,11 +31,30 @@ export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner>
 /** A person by any address of theirs (or `person:<address>`) or a team by `team:<slug>`; undefined when the organization has neither. */
 async function namedOwner(db: Db, orgId: string, name: string): Promise<Owner | undefined> {
   if (name.startsWith('team:')) {
-    const t = await maybe<{ id: string }>(db, 'select id from teams where org_id = $1 and slug = $2', [orgId, name.slice(5)]);
-    return t ? { kind: 'team', id: t.id } : undefined;
+    const teams = await teamsNamed(db, orgId, name);
+    return teams.length === 1 ? { kind: 'team', id: teams[0]! } : undefined;
   }
   const id = await personByAddress(db, orgId, name);
   return id ? { kind: 'user', id } : undefined;
+}
+
+/**
+ * The hub teams a team name stands for, by id: the hub's team with that
+ * slug, else the teams a scope of the tree by that name (`team:<slug>`, or
+ * a team scope whose key is the slug) makes of the identity groups it
+ * names, since a tree read from a catalog keeps its people in those.
+ * `team:` before the slug is optional. Empty when the hub has neither.
+ */
+export async function teamsNamed(db: Db, orgId: string, name: string): Promise<string[]> {
+  const slug = name.trim().replace(/^team:/, '');
+  if (!slug) return [];
+  const own = await maybe<{ id: string }>(db, 'select id from teams where org_id = $1 and slug = $2', [orgId, slug]);
+  if (own) return [own.id];
+  const rows = await db.query<{ id: string }>(
+    "select distinct t.id from scopes s join teams t on t.org_id = s.org_id and t.external_group = any(s.groups) where s.org_id = $1 and (s.id = $2 or (s.kind = 'team' and split_part(s.id, ':', 2) = $3)) order by t.id",
+    [orgId, `team:${slug}`, slug],
+  );
+  return rows.map((r) => r.id);
 }
 
 /** A scope the tree has, or a refusal that names where the tree is read. */

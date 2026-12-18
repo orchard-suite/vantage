@@ -2650,15 +2650,23 @@ An items panel's columns are `key` (the item, opening its page), `title`,
 entered its state), `updated` (its last activity: for a mirrored item, its
 tracker's own last change), `quiet` (yes once its kind's `stale_days`
 passed with no activity), `owner` and `holder` (each person by name, a
-team by its name, `Nobody` where none is), `asker`, `labels.<name>`, and
+team by its name, `Nobody` where none is; the holder is whoever holds the
+item now, never its owner, so a mirror fills it only from the field its
+mapping names as `holder`, and a mirror that maps none reads `Nobody`
+there: chart its `owner`), `asker`, `labels.<name>`, and
 `linked.<kind>` (the items of that kind linked to it, either way, each
 opening its page; rows only). A count, a total, and a chart are worked out
 by the hub over every item the query matches, never over the rows a panel
-holds; a total adds up a number label (`y: labels.points`). A table or a
+holds; a total adds up a number label (`y: labels.points`). `sort`
+orders by any column but `linked.<kind>`, either way: a person column by
+the name it shows. A table or a
 list with an `x` and a `total` or a `team` is one row for each value of
-`x`, with its count. `team: <team slug>` on a view along `owner`,
+`x`, with its count. `team: <team>` on a view along `owner`,
 `holder`, or `asker` lists every member of that team first, one with
-nothing at zero, then everyone else, then `Nobody`:
+nothing at zero, then everyone else, then `Nobody`. The team is a hub
+team by its slug, or a team of the scope tree by its key (`qa` or
+`team:qa`), whose members are the people of the identity groups it
+names; `owner: team:<slug>` in a query reads it the same way:
 
 ```yaml
   - kind: panel

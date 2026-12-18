@@ -20,6 +20,7 @@ import { orderOf } from '../../tracking/read.ts';
 import { factWhere } from '../../tracking/facts.ts';
 import { kindIsNamed, kindNames } from '../../tracking/kinds.ts';
 import { people } from '../../tracking/item-turn.ts';
+import { teamsNamed } from '../../tracking/owner.ts';
 import { itemHref } from '../../web/item-href.ts';
 import { isChartKind } from '@vantage/render/chart';
 import type { Frame, FrameColumn, FrameRow, LinkCell } from './frame.ts';
@@ -87,6 +88,28 @@ function sqlOf(c: Column, params: unknown[], grouped: boolean): string {
   }
 }
 
+/** A user's name in SQL, as `namesOf` reads it, by the id `id` holds. */
+const userName = (id: string): string => `(select coalesce(u.display_name, u.email, u.subject) from users u where u.id = ${id})`;
+
+/** What a rows panel orders a column by: a person column by the name it shows (the first holder's), any other by its value. */
+function sortOf(c: Column, params: unknown[]): string {
+  if (!('field' in c)) return sqlOf(c, params, false);
+  switch (c.field) {
+    case 'owner':
+      return `case when i.owner_kind = 'team' then (select t.name from teams t where t.id = i.owner_id) else ${userName('i.owner_id')} end`;
+    case 'holder':
+      return userName("i.holders ->> 0");
+    case 'asker':
+      return userName('i.asker_id');
+    case 'since':
+      return 'i.state_since';
+    case 'updated':
+      return 'i.active_at';
+    default:
+      return sqlOf(c, params, false);
+  }
+}
+
 /** A number column's total in SQL: a label's value read as a number where it holds one. */
 function totalOf(c: Column, total: string, params: unknown[]): string {
   if (!('label' in c)) throw badRequest(`an items panel adds up numbers from labels.<name>; ${c.id} holds none`);
@@ -107,11 +130,11 @@ async function namesOf(ctx: AppContext, orgId: string, ids: readonly (string | n
   return out;
 }
 
-/** A team's members, by user id and name, in name order; refused when the team is not one of this org's. */
-async function membersOf(ctx: AppContext, orgId: string, slug: string): Promise<{ readonly id: string; readonly name: string }[]> {
-  const team = (await ctx.dbRead.query<{ id: string }>('select id from teams where org_id = $1 and slug = $2', [orgId, slug]))[0];
-  if (!team) throw badRequest(`team: no team "${slug}" in this hub`);
-  const rows = await ctx.dbRead.query<{ id: string; name: string | null }>('select u.id, coalesce(u.display_name, u.email, u.subject) as name from team_members m join users u on u.id = m.user_id where m.team_id = $1', [team.id]);
+/** A team's members, by user id and name, in name order: the team as the hub names it, or a team of the tree; refused when the hub has neither. */
+async function membersOf(ctx: AppContext, orgId: string, name: string): Promise<{ readonly id: string; readonly name: string }[]> {
+  const teams = await teamsNamed(ctx.dbRead, orgId, name);
+  if (!teams.length) throw badRequest(`team: no team "${name}" in this hub: name a hub team by its slug, or a team of the scope tree by its key (vantage_outline scopes lists them)`);
+  const rows = await ctx.dbRead.query<{ id: string; name: string | null }>('select distinct u.id, coalesce(u.display_name, u.email, u.subject) as name from team_members m join users u on u.id = m.user_id where m.team_id = any($1::text[])', [teams]);
   return rows.map((r) => ({ id: r.id, name: r.name ?? r.id })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -191,8 +214,10 @@ async function listed(ctx: AppContext, p: Principal, s: ItemsSource, v: PanelVie
   // What the view's own words read is read too, whether or not the rows show it.
   const cols = [...new Set([...(s.fields?.length ? s.fields : SHOWN), ...toldColumns(v)])].map(columnOf);
   const plain = cols.filter((c) => !('linked' in c));
-  const order = s.sort?.length ? `${s.sort.map((o) => `${sqlOf(columnOf(o.field), params, false)} ${o.desc ? 'desc' : 'asc'} nulls last`).join(', ')}, i.key` : f.order;
-  const kept = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${f.from} where ${f.where}`, f.params.slice(0, params.length)))[0]?.n ?? 0);
+  // The count reads the filter's parameters alone: the order and the columns add their own after them.
+  const filtered = params.length;
+  const order = s.sort?.length ? `${s.sort.map((o) => `${sortOf(columnOf(o.field), params)} ${o.desc ? 'desc' : 'asc'} nulls last`).join(', ')}, i.key` : f.order;
+  const kept = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${f.from} where ${f.where}`, params.slice(0, filtered)))[0]?.n ?? 0);
   const rows = await ctx.dbRead.query<Record<string, unknown> & { id: string; key: string; slug: string }>(`select i.id, i.key, w.slug, ${plain.map((c, n) => `${sqlOf(c, params, false)} as c${n}`).join(', ')} from ${f.from} where ${f.where} order by ${order} limit ${Math.max(1, Math.min(limit, 200))}`, params);
   const people = cols.some((c) => PEOPLE.has(c.id)) ? await namesOf(ctx, p.orgId, rows.flatMap((r) => plain.flatMap((c, n) => (PEOPLE.has(c.id) ? (Array.isArray(r[`c${n}`]) ? (r[`c${n}`] as string[]) : [r[`c${n}`] as string | null]) : [])))) : new Map<string, string>();
   const links = await linkedOf(ctx, f.reach, rows.map((r) => r.id), cols.flatMap((c) => ('linked' in c ? [c.linked] : [])));
