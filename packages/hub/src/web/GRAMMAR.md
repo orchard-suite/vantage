@@ -195,7 +195,9 @@ records she owns; conflicts between records of every kind (one that may not clas
 from Beacon and Platform in several areas, a proposal that would add a
 line, and an exception in force;
 Ada's restricted area, with a classifier job that ran by hand and moved a
-journal passage and two pages into it, waiting on her Desk with Undo; a day
+journal passage and two pages into it, waiting on her Desk with Undo; her
+journal for each day of the month so far, written in sittings by three
+writers, one after midnight (`scripts/preview-seed-journal.ts`); a day
 brief with times she picked; Bob's brief, on but waiting for his next visit
 (`scripts/preview-seed-jobs.ts`); three finished outcomes in Comet, each with
 its showcase (`scripts/preview-seed-showcases.ts`); one Sprout conversation of Ada's with two finished turns,

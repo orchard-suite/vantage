@@ -1,139 +1,29 @@
 /**
- * A space's Journal tab (VAN-3083): one day at a time, moved by day, with
- * the month's calendar marking the days written. A person edits a day by
- * hand against the revision they read, reads or compares an old version,
- * and rolls back to one; a rollback is a new version. Every write goes
- * through the journal routes under /api/v1.
+ * A space's Journal tab (VAN-3083): one day at a time, read as a document.
+ * The day's date leads, then the month as a ribbon of how much each day
+ * holds and the day's writes on a clock; beside the text, the day's
+ * subjects and its history. A person edits a day by hand against the
+ * revision they read, reads or compares an old version, and rolls back to
+ * one; a rollback is a new version. Every write goes through the journal
+ * routes under /api/v1.
  */
-import { PageHeader } from '../kit/marks.tsx';
 import { useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { JournalLine, JournalModel } from '../../../hub/src/web/journal-page.ts';
-import { journalHref, longDay, longMonth, monthCells, shiftDay, shiftMonth } from '../../../hub/src/web/journal-days.ts';
+import type { JournalModel } from '../../../hub/src/web/journal-page.ts';
+import { clockText, journalHref, longDay, shiftDay, shortWeekday, writersOf } from '../../../hub/src/web/journal-days.ts';
 import { Icon } from '../kit/icon.tsx';
 import { SmallAsks } from '../kit/small-ask.tsx';
-import { Refused, send } from '../lib/api.ts';
+import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
-import { navigate } from '../lib/router.ts';
 import { SpaceAbove } from './space-head.tsx';
+import { DayPulse, MonthRibbon } from './journal-pulse.tsx';
+import { JournalSide, Rollback, journalApi, useWrite } from './journal-side.tsx';
 
 type Journal = ViewOf<'journal'>;
 
-const MOVED = 'This day changed since you opened it, and nothing was saved. Copy your text, then reload to see the day as it stands.';
-
-const api = (v: JournalModel): string => `/api/v1/workspaces/${encodeURIComponent(v.slug)}/journal/${v.day}`;
-
-/** Says what a write came to: a day that moved since is its own case. */
-function useWrite(): (run: () => Promise<void>) => Promise<void> {
-  const { say } = useActs();
-  return async (run) => {
-    try {
-      await run();
-    } catch (e) {
-      say(e instanceof Refused ? (e.status === 409 ? MOVED : e.message) : 'Could not save. Try again.');
-    }
-  };
-}
-
-function Rollback({ v, id, label }: { readonly v: JournalModel; readonly id: string; readonly label: string }) {
-  const write = useWrite();
-  const [busy, setBusy] = useState(false);
-  const roll = () => {
-    setBusy(true);
-    void write(async () => {
-      const j = await send<{ day: string }>('POST', `${api(v)}/rollback`, { version: id, revision: v.revision });
-      navigate(journalHref(v.slug, { day: j.day }));
-    }).finally(() => setBusy(false));
-  };
-  return (
-    <button type="button" className="btn sm" disabled={busy} onClick={roll}>
-      {label}
-    </button>
-  );
-}
-
-const Who = ({ x }: { readonly x: JournalLine }) => (
-  <>
-    {x.who}
-    {x.rollback ? ' · rollback' : ''}
-  </>
-);
-
-function Calendar({ v }: { readonly v: JournalModel }) {
-  const sunday = useFrame().shell.prefs['week.start'] === 'sunday';
-  const { heads, cells } = monthCells(v.month, sunday);
-  const written = new Set(v.written);
-  const title = longMonth(v.month);
-  return (
-    <nav className="jr-cal" aria-label={`Days of ${title}`}>
-      <div className="jr-cal-head">
-        <a className="btn sm icon ghost" href={journalHref(v.slug, { day: v.day, month: shiftMonth(v.month, -1) })} aria-label="Month before">
-          <Icon name="left" size={14} />
-        </a>
-        <b>{title}</b>
-        <a className="btn sm icon ghost" href={journalHref(v.slug, { day: v.day, month: shiftMonth(v.month, 1) })} aria-label="Month after">
-          <Icon name="right" size={14} />
-        </a>
-      </div>
-      <div className="jr-cal-grid">
-        {heads.map((h) => (
-          <span key={h} aria-hidden="true">
-            {h}
-          </span>
-        ))}
-        {cells.map((day, i) =>
-          day ? (
-            <a key={day} href={journalHref(v.slug, { day })} className={[written.has(day) ? 'on' : '', day === v.today ? 'today' : ''].filter(Boolean).join(' ') || undefined} aria-label={`${longDay(day)}${written.has(day) ? ', written' : ''}`} {...(day === v.day ? { 'aria-current': 'date' as const } : {})}>
-              {Number(day.slice(8))}
-            </a>
-          ) : (
-            <span key={`lead-${i}`} />
-          ),
-        )}
-      </div>
-      <p className="jr-cal-key">
-        {v.written.length} day{v.written.length === 1 ? '' : 's'} written this month
-      </p>
-    </nav>
-  );
-}
-
-function Versions({ v }: { readonly v: JournalModel }) {
-  if (!v.versions.length) return <p className="none-here">No versions yet.</p>;
-  return (
-    <ol className="jr-versions">
-      {v.versions.map((x, i) => (
-        <li key={x.id}>
-          <span className="jr-v-when">{x.when}</span>
-          <span className="jr-v-who">
-            <Who x={x} />
-          </span>
-          <span className="jr-v-acts">
-            {i === 0 ? (
-              <span className="pill">Current</span>
-            ) : (
-              <>
-                <a className="link" href={journalHref(v.slug, { day: v.day, v: x.id })}>
-                  Read
-                </a>{' '}
-                <a className="link" href={journalHref(v.slug, { day: v.day, cmp: x.id })}>
-                  Compare
-                </a>
-                {v.writable ? (
-                  <>
-                    {' '}
-                    <Rollback v={v} id={x.id} label="Roll back" />
-                  </>
-                ) : null}
-              </>
-            )}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+/** Words a person reads in a minute, for the day's reading time. */
+const READ_PACE = 240;
 
 const Text = ({ html }: { readonly html: string }) => <div className="rec-body jr-text" dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -166,12 +56,12 @@ function Editor({ v }: { readonly v: JournalModel }) {
     const text = (e.currentTarget.elements.namedItem('text') as HTMLTextAreaElement).value;
     setBusy(true);
     void write(async () => {
-      await send('PUT', api(v), { text, revision: v.revision });
+      await send('PUT', journalApi(v), { text, revision: v.revision });
       await refresh();
     }).finally(() => setBusy(false));
   };
   return (
-    <details className="jr-edit" open={!v.last}>
+    <details className="jr-edit" id="jr-edit" open={!v.last}>
       <summary className="btn sm">
         <Icon name="code" size={14} />
         Edit by hand
@@ -193,7 +83,7 @@ function Editor({ v }: { readonly v: JournalModel }) {
   );
 }
 
-function DayBody({ v }: { readonly v: JournalModel }) {
+function DayBody({ v, h24 }: { readonly v: JournalModel; readonly h24: boolean }) {
   const b = v.body;
   const back = journalHref(v.slug, { day: v.day });
   if (b.kind === 'compare')
@@ -228,53 +118,112 @@ function DayBody({ v }: { readonly v: JournalModel }) {
     );
   return (
     <>
-      {b.parts.length ? b.parts.map((x, i) => (x.restricted && b.area ? <Restricted key={i} html={x.html} area={b.area} day={v.day} /> : <Text key={i} html={x.html} />)) : <p className="none-here">Nothing written on this day{v.writable ? ' yet' : ''}.</p>}
-      {v.last ? (
-        <p className="jr-meta">
-          Last written {v.last.when}, {v.last.who}. Revision <code>{v.revision}</code>.
-        </p>
-      ) : null}
+      {b.parts.length ? b.parts.map((x, i) => (x.restricted && b.area ? <Restricted key={i} html={x.html} area={b.area} day={v.day} /> : <Text key={i} html={x.html} />)) : <p className="none-here">Nothing written on this day{v.writable && v.day >= v.today ? ' yet' : ''}.</p>}
       {b.rest && b.area ? <Restricted html={b.rest} area={b.area} day={v.day} /> : null}
-      {v.writable ? <Editor v={v} /> : null}
+      <div className="jr-end">
+        {v.last ? (
+          <p className="jr-meta">
+            Last written {clockText(v.last.minute, h24)}
+            {v.last.on === v.day ? '' : ` ${shortWeekday(v.last.on)}`}, {v.last.who}. Revision <code>{v.revision}</code>.
+          </p>
+        ) : null}
+        {v.writable ? <Editor v={v} /> : null}
+      </div>
     </>
   );
 }
 
+/** The day in one line: its subjects, its words, and when it was written. */
+function Facts({ v, h24 }: { readonly v: JournalModel; readonly h24: boolean }) {
+  if (v.body.kind !== 'day' || !v.words) return null;
+  const first = v.versions[v.versions.length - 1];
+  const last = v.versions[0];
+  return (
+    <p className="jr-facts">
+      <span>
+        <b>{v.subjects.length}</b> subject{v.subjects.length === 1 ? '' : 's'}
+      </span>
+      <span>
+        <b>{v.words.toLocaleString('en-US')}</b> words, about {Math.max(1, Math.round(v.words / READ_PACE))} min to read
+      </span>
+      {first && last ? (
+        last.on === v.day ? (
+          <span>
+            Written <b>{clockText(first.minute, h24)}</b>
+            {first.minute !== last.minute ? (
+              <>
+                {' '}to <b>{clockText(last.minute, h24)}</b>
+              </>
+            ) : null}
+            , in {v.versions.length} version{v.versions.length === 1 ? '' : 's'}
+          </span>
+        ) : (
+          <span>
+            Written from <b>{clockText(first.minute, h24)}</b> in {v.versions.length} versions, last touched {shortWeekday(last.on)} {clockText(last.minute, h24)}
+          </span>
+        )
+      ) : null}
+    </p>
+  );
+}
+
+function openEditor() {
+  const box = document.getElementById('jr-edit');
+  if (!(box instanceof HTMLDetailsElement)) return;
+  box.open = true;
+  box.scrollIntoView({ block: 'start' });
+  document.getElementById('jr-text')?.focus();
+}
+
 export function JournalView({ view: v }: { readonly view: Journal }) {
+  const h24 = useFrame().shell.prefs['dates.clock'] === '24';
+  const writers = writersOf(v.versions);
+  const [weekdayAndDate, year] = [longDay(v.day).replace(/, \d{4}$/, ''), v.day.slice(0, 4)];
   return (
     <>
       <SpaceAbove h={v.head} />
-      <PageHeader tile={{ form: 'icon', icon: 'pen' }} title="Journal" />
       <section className="jr" aria-labelledby="t-head">
-        <div className="jr-nav">
-          <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, -1) })} aria-label="The day before">
-            <Icon name="left" size={14} />
-          </a>
-          <h2 id="t-head">{longDay(v.day)}</h2>
-          <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, 1) })} aria-label="The day after">
-            <Icon name="right" size={14} />
-          </a>
-          {v.day === v.today ? (
-            <span className="pill">Today</span>
-          ) : (
-            <a className="btn sm" href={journalHref(v.slug)}>
-              Today
+        <header className="jr-head">
+          <div className="jr-head-row">
+            <span className="jr-eyebrow">
+              <Icon name="pen" size={13} />
+              Journal
+            </span>
+            <span className="sp" />
+            <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, -1) })} aria-label="The day before">
+              <Icon name="left" size={14} />
             </a>
-          )}
+            <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, 1) })} aria-label="The day after">
+              <Icon name="right" size={14} />
+            </a>
+            {v.day === v.today ? (
+              <span className="pill">Today</span>
+            ) : (
+              <a className="btn sm" href={journalHref(v.slug)}>
+                Today
+              </a>
+            )}
+            {v.writable && v.body.kind === 'day' ? (
+              <button type="button" className="btn sm" onClick={openEditor}>
+                <Icon name="pen" size={13} />
+                Edit
+              </button>
+            ) : null}
+          </div>
+          <h1 id="t-head" className="jr-date">
+            {weekdayAndDate} <span>{year}</span>
+          </h1>
+          <Facts v={v} h24={h24} />
+        </header>
+        <div className="jr-pulse">
+          <MonthRibbon v={v} />
+          <DayPulse v={v} writers={writers} h24={h24} />
         </div>
         <div className="jr-body">
+          <JournalSide v={v} writers={writers} h24={h24} />
           <article className="jr-day">
-            <DayBody v={v} />
+            <DayBody v={v} h24={h24} />
           </article>
-          <aside className="jr-side">
-            <Calendar v={v} />
-            <section aria-labelledby="jr-vh">
-              <h3 className="sub-head" id="jr-vh">
-                Versions of this day
-              </h3>
-              <Versions v={v} />
-            </section>
-          </aside>
         </div>
       </section>
     </>

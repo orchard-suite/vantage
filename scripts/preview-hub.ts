@@ -26,6 +26,7 @@ import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
+import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { seedOrders } from './preview-seed-orders.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -292,6 +293,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
   await seedDay(t, (h, m, path, b) => call(t, h, m, path, b), ada);
+  await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
