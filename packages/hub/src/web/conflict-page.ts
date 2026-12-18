@@ -12,9 +12,10 @@ import { refOf } from '../decisions/repo.ts';
 import { dayOf } from '../day.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { bodyHtml } from './decisions-page.ts';
-import { fixCards, fixHeadline, type FixCard, type FixPart, type FixView } from './conflict-fix.ts';
+import { fixAlso, fixCards, fixHeadline, type FixAlso, type FixCard, type FixPart, type FixView } from './conflict-fix.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { BY_AGENT } from '../conflicts/settle.ts';
+import { REPLACED } from '../conflicts/replaced.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 export interface ConflictView extends FixView {
@@ -26,6 +27,7 @@ export interface ConflictView extends FixView {
 }
 
 const STATE_WORDS: Record<ConflictRow['state'], string> = { open: 'Open', ruled: 'Settled', settled: 'Settled', dismissed: 'Not a conflict' };
+const CLOSED_WORDS = 'closed by itself';
 const SETTLED_WORDS: Record<string, string> = { amend: 'one record was changed to agree', blend: 'the records were merged into one', none: 'ruled not a conflict' };
 
 /** What happened to a conflict that is closed, or to its last fix: words, who ruled, their note, and what follows. */
@@ -46,12 +48,16 @@ export type ConflictDock =
       readonly api: string;
       /** Use the fix, with its words; absent when there is no fresh fix to use. */
       readonly accept?: string;
+      /** For a challenge read with the others to its record: this one alone, in the words of its button. The acts above then rule them all. */
+      readonly alone?: string;
+      /** How many challenges the acts rule, when more than this one. */
+      readonly all?: number;
       /** Decline the fix, with its button's words and what its note asks. */
       readonly decline?: { readonly label: string; readonly ask: string };
       /** Rule it not a conflict, with a note. */
       readonly notConflict: boolean;
-      /** That ruling's own words, where they differ: for a challenge, that the record stands. */
-      readonly none?: { readonly label: string; readonly ask: string };
+      /** That ruling's own words, where they differ: for a challenge, that the record stands. `optional` says it needs no words. */
+      readonly none?: { readonly label: string; readonly ask: string; readonly optional?: true };
       /** Say an agent can suggest a different fix. */
       readonly other: boolean;
     };
@@ -66,6 +72,8 @@ export interface ConflictPage {
   readonly outcome?: ConflictOutcome;
   readonly fixTitle: string;
   readonly cards: readonly FixCard[];
+  /** The other challenges to the record that one ruling takes with this one. */
+  readonly also?: readonly FixAlso[];
   readonly sections: readonly { readonly title: string; readonly prose: Prose; readonly against?: true }[];
   readonly dock?: ConflictDock;
 }
@@ -75,6 +83,8 @@ function outcome(c: ConflictRow): ConflictOutcome | undefined {
   const who = { ...(c.ruled_by ? { by: c.ruled_by } : {}), ...(c.note ? { note: c.note } : {}) };
   const one = isChallenge(c);
   if (c.state === 'dismissed') return { declined: false, text: `${one ? 'Ruled that the record stands' : 'Ruled not a conflict'} on ${when}${c.ruled_by ? ' by' : ''}`, ...who, tail: one ? 'The same challenge will not come up again.' : 'It will not come up again.' };
+  // The hub closed it: a record of it was replaced, so nothing of it was left to rule on.
+  if (c.ruling === REPLACED) return { declined: false, text: `Closed by itself on ${when}.`, ...(c.note ? { note: c.note } : {}), tail: 'Nobody had to rule on it.' };
   if (c.state !== 'open') return { declined: false, text: `Settled on ${when}: ${one ? (c.ruling === 'blend' ? 'the record was replaced' : 'the record was changed to the better way') : (SETTLED_WORDS[c.ruling ?? ''] ?? 'the suggested fix was used')}${c.ruled_by ? ' by' : ''}`, ...who };
   if (c.ruling === 'declined') return { declined: true, text: `The ${one ? 'change' : 'fix'} below was declined:`, ...(c.note ? { note: c.note } : {}), tail: 'An agent suggests a better one next.' };
   return undefined;
@@ -91,11 +101,14 @@ function dock(v: ConflictView): ConflictDock | undefined {
   const fresh = c.ruling !== 'declined' && !!c.pick;
   const none = c.pick?.way === 'none';
   const one = isChallenge(c);
+  // Read with the other challenges to its record, one ruling takes every better way; this one alone stays a press away.
+  const all = v.together?.length ? v.together.length + 1 : 0;
   return {
     api: `/api/v1/conflicts/${c.number}/rule`,
-    ...(fresh ? { accept: none ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', decline: none ? { label: 'They do clash', ask: 'Why they clash, for the next fix' } : { label: 'Decline', ask: one ? 'What is wrong with this change?' : 'What is wrong with this fix?' } } : {}),
+    ...(all ? { all, alone: 'Only this change' } : {}),
+    ...(fresh ? { accept: none ? 'Close: not a conflict' : one ? (all ? `Change the record: all ${all}` : 'Change the record') : 'Use this fix', decline: none ? { label: 'They do clash', ask: 'Why they clash, for the next fix' } : { label: 'Decline', ask: one ? 'What is wrong with this change?' : 'What is wrong with this fix?' } } : {}),
     notConflict: !(fresh && none),
-    ...(one ? { none: { label: 'It stands', ask: 'Why does the record stand? Agents read this, and do not raise it again.' } } : {}),
+    ...(one ? { none: { label: all ? `It stands: all ${all}` : 'It stands', ask: 'Why does the record stand? With no words, the case below for keeping it is the reason agents read.', optional: true as const } } : {}),
     other: !none,
   };
 }
@@ -110,14 +123,15 @@ export function conflictPage(v: ConflictView): ConflictPage {
   // Who found it: the agent that filed it, else the person it was filed for.
   const by = c.filed_agent ?? c.filed_by;
   return {
-    eyebrow: `${one ? 'Challenge' : 'Conflict'} ${c.number}, ${(one && c.state === 'dismissed' ? 'the record stands' : STATE_WORDS[c.state]).toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
-    ...(one && v.others && v.records[0] ? { more: { text: `${v.others} more ${v.others === 1 ? 'challenge waits' : 'challenges wait'} on this record`, href: `${recordUrl(v.records[0].workspace, refOf(v.records[0].row))}#rc-challenges` } } : {}),
+    eyebrow: `${one ? 'Challenge' : 'Conflict'} ${c.number}, ${(c.ruling === REPLACED ? CLOSED_WORDS : one && c.state === 'dismissed' ? 'the record stands' : STATE_WORDS[c.state]).toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
+    ...(one && v.others && !v.together?.length && v.records[0] ? { more: { text: `${v.others} more ${v.others === 1 ? 'challenge waits' : 'challenges wait'} on this record`, href: `${recordUrl(v.records[0].workspace, refOf(v.records[0].row))}#rc-challenges` } } : {}),
     headline: fixHeadline(v),
     sure: pick?.confidence ?? null,
     filed: { day: dayOf(c.filed_at), ...(by ? { by } : {}) },
     ...(out ? { outcome: out } : {}),
     fixTitle: pick?.way === 'none' || !pick ? 'What each says' : one ? (c.ruling === 'declined' ? 'The change you declined' : 'The better way') : c.ruling === 'declined' ? 'The fix you declined' : 'The fix',
     cards: fixCards(v),
+    ...(v.together?.length ? { also: fixAlso(v) } : {}),
     sections: [
       sec(one ? 'What is wrong with the record' : pick?.way === 'none' ? 'Why they seem to clash' : 'Why they clash', 'why', c.why),
       ...(pick?.reason ? [sec(one ? 'Why this way is better' : pick.way === 'none' ? 'Why it may not be a conflict' : 'What the fix keeps', 'pick', pick.reason)] : []),

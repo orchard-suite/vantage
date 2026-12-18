@@ -244,7 +244,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
     ...(lead && rest.trim() ? { decision: prose(bodyHtml(`${d.id}-d`, rest, links)) } : {}),
     ...(d.said.length ? { said: d.said } : {}),
-    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
+    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.changes ? `It changes ${c.changes} passages of this record, this one first. ` : ''}${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
     ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `Unproven: ${d.unproven}. No record builds on it until then.` } : {}) } } : {}),
     consequences: prose(bodyHtml(`${d.id}-q`, d.consequences, links)),
     alternatives: d.alternatives.map((a) => ({ option: a.option, body: prose(bodyHtml(`${d.id}-alt`, a.rejected, links)) })),

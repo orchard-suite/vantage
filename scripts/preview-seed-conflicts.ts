@@ -2,8 +2,8 @@
  * The preview hub's conflicts between records (preview-hub.ts calls it), one
  * of every kind the conflict page draws: a pair the agent thinks may not
  * clash, an amendment into a record's list, a merge into a new record, a fix
- * Ada declined, and one she settled. Every write goes through the hub's API
- * as Ada's.
+ * Ada declined, one she settled, and two better ways than one record that
+ * she rules in one press. Every write goes through the hub's API as Ada's.
  */
 type Headers = Record<string, string>;
 type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -50,4 +50,24 @@ export async function seedConflicts(call: Call, ada: { headers: Headers; email: 
   const sized = await record({ title: 'Size is a label', decision: 'An item is sized by its size label.' });
   const field = await record({ title: 'Size is a field', decision: 'An item is sized by its size field.' });
   await file({ records: [sized, field], passages: [{ record: sized, quote: 'An item is sized by its size label.' }, { record: field, quote: 'An item is sized by its size field.' }], pick: { way: 'amend', keep: field, amend: sized, old: 'An item is sized by its size label.', new: `An item is sized by its size field (${field}).`, confidence: 'sure' } }, 'A label and a field cannot both size an item.', 'The forecast reads the field.', 'The field is what the forecast reads.', 'A label is quicker to set by hand.');
+
+  // 6 and 7: two better ways than one record, the first of two passages; its ruler takes them in one press.
+  const nightly = 'Orders are copied to the reports store each night.';
+  const kept = 'The copy is kept for ninety days.';
+  const paged = 'A failed copy pages the person on call.';
+  const copy = await record({ title: 'Reports get a copy of orders', decidedOn: '2026-11-12', decision: `${nightly} Reports never slow the shop. ${kept} ${paged}` });
+  await file(
+    { records: [copy], passages: [{ record: copy, quote: nightly }, { record: copy, quote: kept }], pick: { way: 'amend', changes: [{ old: nightly, new: 'Reports read orders from the Shop API.' }, { old: kept, new: 'Reports hold no copy of orders.' }], confidence: 'leaning' } },
+    'Its person wanted reports that never slow the shop. The nightly copy was the way to get that, and it is now what breaks.',
+    'The last two outages began in the nightly copy. The Shop API has answered a full day of report reads in under a second since it gained its read replica.',
+    'Reading the Shop API keeps what its person wanted and drops the copy, so nothing is left to fall behind.',
+    'The copy is built and paid for, and reports keep running when the Shop API is down.',
+  );
+  await file(
+    { records: [copy], passages: [{ record: copy, quote: paged }], pick: { way: 'amend', old: paged, new: 'A report that cannot read orders says so on its own page.', confidence: 'leaning' } },
+    'With no copy, nothing is left to fail at night. A report that cannot read should say so where its reader is.',
+    'Four of the last five pages for the copy were acknowledged and closed with no action.',
+    'The reader learns at once, and nobody is woken for a report.',
+    'A page reaches someone who can fix it. A line on a report reaches only whoever opens it.',
+  );
 }

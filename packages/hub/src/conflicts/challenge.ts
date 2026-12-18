@@ -11,6 +11,7 @@ import { badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
 import type { ConflictPassage, ConflictPick, ConflictRow } from '../standards/repo.ts';
+import { swapsOf } from './swaps.ts';
 
 /** A conflict that names one record is a challenge to it. */
 export const isChallenge = (c: Pick<ConflictRow, 'kind' | 'lines'>): boolean => c.kind === 'records' && c.lines.length === 1;
@@ -26,7 +27,8 @@ export function checkChallenge(row: PlacedRow, passages: readonly ConflictPassag
     throw badRequest(`a challenge quotes the Decision of ${ref}, the part that binds: "${p.quote.slice(0, 80)}" is not in it (guide#challenging-a-record)`);
   }
   if (pick.way === 'none') throw badRequest(`a challenge to ${ref} names the better way: pick.way amend, with old (the passage) and new (what it should say), or blend, with by: the proposed record that replaces it (guide#challenging-a-record)`);
-  if (pick.way === 'amend' && !row.decision.includes(pick.old ?? '')) throw badRequest(`pick.old is the passage of the Decision of ${ref} the better way replaces, word for word`);
+  const out = pick.way === 'amend' ? swapsOf(pick).find((x) => !row.decision.includes(x.old)) : undefined;
+  if (out) throw badRequest(`each passage the better way replaces is in the Decision of ${ref}, word for word: "${out.old.slice(0, 80)}" is not`);
 }
 
 /** Whether two sets of passages challenge the same words: one quote holds the other. */
@@ -52,6 +54,8 @@ export interface OpenChallenge {
   readonly quote: string;
   /** The better way: the words that would replace the passage, or the record that would replace this one, by id. */
   readonly better: { readonly words: string } | { readonly by: string };
+  /** How many passages of the record the better way changes, when more than this one. */
+  readonly changes?: number;
   /** Why this way is better, as its filer said. */
   readonly reason: string;
   readonly declined: boolean;
@@ -70,6 +74,7 @@ export async function openChallenges(db: Db, orgId: string, ids: readonly string
       number: c.number,
       quote: c.passages?.[0]?.quote ?? pick.old ?? '',
       better: pick.by ? { by: pick.by } : { words: pick.new ?? '' },
+      ...(pick.more?.length ? { changes: pick.more.length + 1 } : {}),
       reason: pick.reason,
       declined: c.ruling === 'declined',
       filed: dayOf(c.filed_at),

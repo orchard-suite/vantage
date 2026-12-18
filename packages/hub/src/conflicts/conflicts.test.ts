@@ -165,6 +165,7 @@ describe('conflicts between records', () => {
   test('a pair ruled not a conflict is never raised again', async () => {
     const pick = { way: 'none', confidence: 'split' };
     await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3003', 'ARC-3004'], ['No rule depends on what a label means.', 'The size label weighs each item'], pick, 'Size is a field, not a label.') }] });
+    expect((await settle(1, { none: '' })).status).toBe(400);
     expect((await settle(1, { none: 'Size is a field the forecast reads, not a label.' })).status).toBe(200);
     const again = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3004', 'ARC-3003'], ['The size label weighs each item', 'No rule depends on what a label means.'], pick) }] });
     expect(again.text).toContain('was ruled not a conflict');
@@ -205,6 +206,8 @@ describe('conflicts between records', () => {
     expect(String(done.body['message'])).toContain(`${by} accepted; ${a.ref} and ${b.ref} superseded by it`);
     for (const ref of [a.ref, b.ref]) expect(await bot.call('vantage_read', { addresses: [`${ref}`] })).toContain(`superseded_by: ${by}`);
     expect(await bot.call('vantage_read', { addresses: [by] })).toContain('status: accepted');
+    // The sides no longer stand, so the hub closed the clash in that write; the ruling that did it is the one kept.
+    expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('ruling: blend\nruled_by: ada@example.com');
   });
 
   test("an agent in its person's session settles where the ruling policy says agents: true (VAN-2020)", async () => {
@@ -245,6 +248,7 @@ describe('a challenge to a record', () => {
   const file = (text: string) => bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text }] });
   const settle = (n: number, body: Record<string, unknown>) => t.json(`/api/v1/conflicts/${n}/rule`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
   const KEEP = { way: 'amend', old: 'Orders are copied to the reports store each night.', new: 'Reports read orders from the Shop API.', confidence: 'leaning' };
+  const SLOW = { way: 'amend', old: 'Reports never slow the shop.', new: 'Reports never slow the shop, and hold no copy of orders.', confidence: 'leaning' };
 
   beforeEach(async () => {
     t = await copied();
@@ -272,12 +276,62 @@ describe('a challenge to a record', () => {
 
   test('ruled against, it is not raised again: the same one filed twice is refused with the ruling', async () => {
     expect((await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP))).isError).toBe(false);
-    expect((await settle(1, { none: '' })).status).toBe(400);
     expect((await settle(1, { none: 'The copy is what lets reports run when the shop is down.' })).status).toBe(200);
     const again = await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP));
     expect(again.isError).toBe(true);
     expect(again.text).toContain('The copy is what lets reports run when the shop is down.');
     // Fewer of the same words are the same challenge.
     expect((await file(challengeText('ARC-3001', 'copied to the reports store', { ...KEEP, old: 'Orders are copied to the reports store each night.' }))).text).toContain('The same challenge is not raised again');
+    // Its ruler may rule that it stands with no words: the challenge's own case for the record is the reason the next agent reads.
+    expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).isError).toBe(false);
+    expect((await settle(2, { none: '' })).status).toBe(200);
+    expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).text).toContain('The record as it stands is already built.');
+  });
+
+  test('a better way of several passages is one challenge, and its ruler makes every change in one act', async () => {
+    const changes = [{ old: KEEP.old, new: KEEP.new }, { old: SLOW.old, new: SLOW.new }];
+    expect((await file(challengeText('ARC-3001', KEEP.old, { ...KEEP, changes }))).text).toContain('names its passages one way');
+    expect((await file(challengeText('ARC-3001', KEEP.old, { way: 'amend', changes: [changes[0], { old: 'Reports are slow.', new: 'Reports are fast.' }], confidence: 'leaning' }))).isError).toBe(true);
+    // One passage alone is told how to carry the rest, so its rulers rule once.
+    expect((await file(challengeText('ARC-3001', KEEP.old, { way: 'amend', changes, confidence: 'leaning' }))).text).not.toContain('It changes one passage');
+    expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('changes:');
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toContain('changes: 2');
+    expect((await settle(1, { accept: true })).status).toBe(200);
+    const text = await bot.call('vantage_read', { addresses: ['ARC-3001'] });
+    expect(text).toContain(`${KEEP.new} ${SLOW.new}`);
+  });
+
+  test('one press rules every open challenge to a record: each change is made, or the record stands against them all', async () => {
+    expect((await file(challengeText('ARC-3001', KEEP.old, KEEP))).text).toContain('It changes one passage');
+    expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).isError).toBe(false);
+    const done = await settle(1, { accept: true, all: true });
+    expect(done.status).toBe(200);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toContain(`${KEEP.new} ${SLOW.new}`);
+    expect(await bot.call('vantage_read', { addresses: ['@me'] })).not.toMatch(/conflicts\/\d/);
+    // The other press: the record stands against every one, with no words.
+    const back = { way: 'amend', old: KEEP.new, new: KEEP.old, confidence: 'leaning' };
+    const hold = { way: 'amend', old: SLOW.new, new: SLOW.old, confidence: 'leaning' };
+    expect((await file(challengeText('ARC-3001', back.old, back))).isError).toBe(false);
+    expect((await file(challengeText('ARC-3001', hold.old, hold))).isError).toBe(false);
+    expect((await settle(3, { none: '', all: true })).status).toBe(200);
+    for (const n of [3, 4]) expect(await bot.call('vantage_read', { addresses: [`conflicts/${n}`] })).toContain('state: dismissed');
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toContain(`${KEEP.new} ${SLOW.new}`);
+  });
+
+  test('a record replaced while it is challenged closes its challenges by itself, and is not challenged again', async () => {
+    expect((await file(challengeText('ARC-3001', KEEP.old, KEEP))).isError).toBe(false);
+    expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).isError).toBe(false);
+    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, title: 'Reports read the Shop API', decision: 'Reports read orders from the Shop API.', changes: 'none' }) });
+    expect(next.status).toBe(201);
+    const by = (next.body['new'] as Decision).ref;
+    for (const n of [1, 2]) {
+      const closed = await bot.call('vantage_read', { addresses: [`conflicts/${n}`] });
+      expect(closed).toContain('state: settled');
+      expect(closed).toContain(`ARC-3001 was replaced by ${by}`);
+      expect((await settle(n, { accept: true })).status).toBe(409);
+    }
+    expect(await bot.call('vantage_read', { addresses: ['@me'] })).not.toMatch(/conflicts\/\d/);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).not.toContain('challenges:');
+    expect((await file(challengeText('ARC-3001', SLOW.old, { ...SLOW, new: 'Reports never slow the shop at all.' }))).text).toContain(`${by} replaced it`);
   });
 });

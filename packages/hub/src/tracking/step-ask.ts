@@ -15,6 +15,7 @@ import { requirePerson } from './apps.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { ownerOf } from './owner.ts';
 import { STEP_DONE, stepShape } from './question-shape.ts';
+import { refuseAsked } from './step-asked.ts';
 import { GRANT_ACTS, STEP_NEEDS, STEPS_MAX, type GrantAct, type StepNeeds } from '@vantage/mcp';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
@@ -84,6 +85,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const lines = stepsOf(input);
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
+  await refuseAsked(ctx, p.orgId, lines);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   requireWorker(f, members);

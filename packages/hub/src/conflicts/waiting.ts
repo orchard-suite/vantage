@@ -74,6 +74,6 @@ export async function conflictsSettledAlone(ctx: AppContext, p: Principal): Prom
 
 /** What a waiting conflict asks, in a few words. */
 export const conflictAsk = (c: WaitingConflict): string => {
-  if (c.challenges) return `${c.challenges === 1 ? 'a challenge' : `${c.challenges} challenges, this one first`}: an agent found a better way (${c.confidence}); you change the record or rule that it stands`;
+  if (c.challenges) return `${c.challenges === 1 ? 'a challenge' : `${c.challenges} challenges, ruled together`}: an agent found a better way (${c.confidence}); you change the record or rule that it stands`;
   return c.declined ? 'its pick was declined; it waits for a better one' : `picked ${c.way} (${c.confidence}); you settle it`;
 };

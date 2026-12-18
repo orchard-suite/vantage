@@ -14,6 +14,7 @@ import { link, put } from './write.ts';
 import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
 import { fileStep } from './step-ask.ts';
+import { fileRecordConflict } from '../conflicts/records.ts';
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -70,6 +71,25 @@ describe('a step a person must do', () => {
     // The same step again changes nothing; a step needs words.
     expect((await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.' }, 's2')).status).toBe('unchanged');
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: '  ' }, 's3'))).status).toBe(400);
+  });
+
+  test('a step that names what its rulers are already asked in their Inbox is refused with the link, so a ruling is never a chore beside its own page', async () => {
+    const { t, ada, session } = await seeded();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+    const record = { category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', title: 'Reports get a copy of orders', context: 'Why.', decision: 'Orders are copied to the reports store each night.', consequences: 'What follows.', alternatives: [] };
+    expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify(record) })).status).toBe(201);
+    const head = { records: ['ARC-3001'], passages: [{ record: 'ARC-3001', quote: record.decision }], pick: { way: 'amend', old: record.decision, new: 'Reports read orders from the Shop API.', confidence: 'leaning' } };
+    await fileRecordConflict(t.ctx, ada.principal, `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nThe copy fails.\n\n## Evidence\n\nTwo outages.\n\n## Pick\n\nNo copy.\n\n## Against\n\nIt is built.\n`, 'api');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    // By its address, whatever the step says it needs; by its record, when the step says the act is the hub's own.
+    const byAddress = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Close the challenge at conflicts/1', needs: 'hands' }] }, 's1'));
+    expect(byAddress.status).toBe(409);
+    expect(byAddress.message).toContain('http://hub.test/conflicts/1');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act' }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
+    // A step of their own hands that only mentions the record is theirs to do.
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in' }] }, 's3')).status).not.toBe('unchanged');
   });
 
   test('the Inbox shows it under Do as a card of the work, and "I did it" with a note clears it', async () => {

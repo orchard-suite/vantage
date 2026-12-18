@@ -120,7 +120,7 @@ export function recordText(d: Decision, url?: string): string {
     // Worked out by the hub from the work that follows the record; a write ignores it.
     ...(d.unproven ? { unproven: d.unproven } : {}),
     // The better ways agents found, waiting on its rulers (VAN-0015); kept by the hub, and a write ignores it.
-    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ at: `conflicts/${c.number}`, passage: c.passage, ...(c.by ? { replaced_by: c.by.ref } : { better: c.better ?? '' }) })) } : {}),
+    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ at: `conflicts/${c.number}`, passage: c.passage, ...(c.by ? { replaced_by: c.by.ref } : { better: c.better ?? '' }), ...(c.changes ? { changes: c.changes } : {}) })) } : {}),
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
     ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),

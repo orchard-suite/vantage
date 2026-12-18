@@ -7,11 +7,12 @@
  * shows the passages that clash.
  */
 import type { KeyLinks } from '@vantage/model';
-import type { ConflictPick, ConflictRow } from '../standards/repo.ts';
+import type { ConflictRow, ConflictSwap } from '../standards/repo.ts';
 import type { PlacedRow } from '../decisions/repo.ts';
 import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
-import { fieldHolding } from '../conflicts/records.ts';
+import { REPLACED } from '../conflicts/replaced.ts';
+import { fieldHolding, SWAP_FIELDS, swapsOf, type SwapField } from '../conflicts/swaps.ts';
 import { STATUS_LABEL, type DecisionStatus } from '../decisions/types.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
@@ -27,7 +28,23 @@ export interface FixView {
   readonly records: readonly Placed[];
   readonly by?: Placed;
   readonly links: KeyLinks;
+  /** For a challenge its ruler reads with the rest: the other open challenges to the same record, oldest first, which one ruling takes with it (VAN-0015 point 4). */
+  readonly together?: readonly ConflictRow[];
 }
+
+/** One other challenge a ruling takes with it: its name, its page, and why its way is better, in a line. */
+export interface FixAlso {
+  readonly name: string;
+  readonly href: string;
+  readonly why: string;
+}
+
+/** The other challenges the view's ruling takes with it, each a link to rule it alone. */
+export const fixAlso = (v: FixView): readonly FixAlso[] =>
+  (v.together ?? []).map((c) => ({ name: `Challenge ${c.number}`, href: `/conflicts/${c.number}`, why: (c.pick?.reason ?? '').split('\n').find((l) => l.trim())?.replace(/[*_`]/g, '').trim() ?? '' }));
+
+/** Every passage the view's ruling would swap: its own pick's, then those of the challenges it takes with it. */
+export const viewSwaps = (v: FixView): readonly ConflictSwap[] => [v.c, ...(v.together ?? [])].flatMap((c) => (c.pick?.way === 'amend' ? swapsOf(c.pick) : []));
 
 
 /** A part of the headline: words, or a record's key the app draws as its chip. */
@@ -65,7 +82,7 @@ export function fixHeadline(v: FixView): readonly FixPart[] {
   const pick = v.c.pick;
   const both = andList(v.records.map(chip));
   // A challenge to one record: the better way an agent found.
-  if (v.records.length === 1 && pick?.way === 'amend') return ['Change ', chip(v.records[0]!), ' to a better way'];
+  if (v.records.length === 1 && pick?.way === 'amend') return ['Change ', chip(v.records[0]!), v.together?.length ? ` to ${v.together.length + 1} better ways` : ' to a better way'];
   if (v.records.length === 1 && pick?.way === 'blend') return ['Replace ', chip(v.records[0]!), ' with ', v.by ? chip(v.by) : 'a new record'];
   if (pick?.way === 'amend') {
     const amend = byId(v, pick.amend);
@@ -85,22 +102,32 @@ const FIELD_WORDS = { decision: 'decision', context: 'context', consequences: 'c
 const SWAP = 'VTCONFLICTSWAP';
 
 /**
- * The block of the changed record's text that holds the old words, with them
- * struck and the new words inserted (once settled, the block that holds the
- * new ones); or, when its text moved since the pick, the two passages alone
- * with a line that says so.
+ * The blocks of the changed record's text that hold the old words, with each
+ * passage struck and its new words inserted (once settled, the blocks that
+ * hold the new ones); a passage its text no longer holds, because the record
+ * moved since the pick, stands alone under a line that says so.
  */
-function redline(v: FixView, r: Placed, pick: ConflictPick): FixBody {
-  const old = pick.old ?? '';
-  const next = pick.new ?? '';
-  const swap = `<del>${keyedHtml(old, v.links)}</del> <ins>${keyedHtml(next, v.links)}</ins>`;
-  // Open, the record still says the old words; settled, it says the new ones.
-  const was = old ? fieldHolding(r.row, old) : undefined;
-  const said = was ? old : next;
-  const field = was ?? (next ? fieldHolding(r.row, next) : undefined);
-  if (!field) return { kind: 'redline', moved: `${refOf(r.row)} changed since the fix was suggested, so its words before and after stand alone here.`, prose: { html: swap } };
-  const block = r.row[field].split(/\n{2,}/).find((b) => b.includes(said)) ?? said;
-  return { kind: 'redline', field: FIELD_WORDS[field], prose: { html: bodyHtml(`cf-${v.c.number}-fix`, block.replace(said, SWAP), v.links).replace(SWAP, swap) } };
+function redline(v: FixView, r: Placed, swaps: readonly ConflictSwap[]): FixBody {
+  const text: Record<SwapField, string> = { decision: r.row.decision, context: r.row.context, consequences: r.row.consequences };
+  const marks = swaps.map((s, i) => ({ token: `${SWAP}${i}X`, html: `<del>${keyedHtml(s.old, v.links)}</del> <ins>${keyedHtml(s.new, v.links)}</ins>`, old: s.old, new: s.new }));
+  const fields = new Set<SwapField>();
+  const loose: string[] = [];
+  for (const m of marks) {
+    // Open, the record still says the old words; settled, it says the new ones.
+    const said = fieldHolding(text, m.old) ? m.old : m.new;
+    const field = fieldHolding(text, said);
+    if (!field) loose.push(m.html);
+    else {
+      text[field] = text[field].replace(said, () => m.token);
+      fields.add(field);
+    }
+  }
+  const moved = loose.length ? { moved: `${refOf(r.row)} changed since the fix was suggested, so ${fields.size ? 'some of its words' : 'its words'} before and after stand alone here.` } : {};
+  if (!fields.size) return { kind: 'redline', ...moved, prose: { html: loose.join('<br>') } };
+  const blocks = SWAP_FIELDS.filter((f) => fields.has(f)).flatMap((f) => text[f].split(/\n{2,}/).filter((b) => marks.some((m) => b.includes(m.token))));
+  const html = marks.reduce((h, m) => h.replace(m.token, () => m.html), bodyHtml(`cf-${v.c.number}-fix`, blocks.join('\n\n'), v.links));
+  const [only] = [...fields];
+  return { kind: 'redline', ...(fields.size === 1 && only ? { field: FIELD_WORDS[only] } : {}), ...moved, prose: { html: loose.length ? `${html}${loose.map((l) => `<p>${l}</p>`).join('')}` : html } };
 }
 
 function card(v: FixView, r: Placed, role: FixRole | undefined, body: FixBody): FixCard {
@@ -111,7 +138,8 @@ function card(v: FixView, r: Placed, role: FixRole | undefined, body: FixBody): 
     status: r.row.status,
     title: r.row.title,
     day: r.row.decided_on ? `${STATUS_LABEL[r.row.status]} ${r.row.decided_on}` : STATUS_LABEL[r.row.status],
-    ...(role ? { role: { kind: role, words: (v.c.state === 'open' ? ROLE_WORDS : ROLE_DONE)[role] } } : {}),
+    // A clash the hub closed because a record no longer stands changed nothing: its cards name no part played.
+    ...(role && v.c.ruling !== REPLACED ? { role: { kind: role, words: (v.c.state === 'open' ? ROLE_WORDS : ROLE_DONE)[role] } } : {}),
     body,
     ...(role === 'new' ? {} : { whole: { html: bodyHtml(`${r.row.id}-cf`, r.row.decision, v.links) } }),
   };
@@ -128,7 +156,7 @@ export function fixCards(v: FixView): readonly FixCard[] {
   if (pick?.way === 'amend') {
     const amend = byId(v, pick.amend);
     const rest = v.records.filter((r) => r !== amend);
-    return [...(amend ? [card(v, amend, 'changes', redline(v, amend, pick))] : []), ...rest.map((r) => card(v, r, r.row.id === pick.keep ? 'stands' : undefined, quotes(v, r)))];
+    return [...(amend ? [card(v, amend, 'changes', redline(v, amend, viewSwaps(v)))] : []), ...rest.map((r) => card(v, r, r.row.id === pick.keep ? 'stands' : undefined, quotes(v, r)))];
   }
   if (pick?.way === 'blend') {
     const merged = v.by ? [card(v, v.by, 'new', { kind: 'new', prose: { html: bodyHtml(`${v.by.row.id}-cf-new`, v.by.row.decision, v.links) } })] : [];

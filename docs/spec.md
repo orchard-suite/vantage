@@ -3443,15 +3443,16 @@ by hand, and published in editions (VAN-3018). The code is
   records`, VAN-3072). Two or more records that say things that cannot
   both hold, filed at `conflicts` by anyone who may author, usually an
   agent: the passages (each checked to be in its record), the evidence,
-  a pick (`amend` with the exact passage before and after, `blend` with a
+  a pick (`amend` with the exact passage before and after, or a list of
+  them when it changes several passages of the record, `blend` with a
   proposed record that supersedes a side, or `none`) with its reason and
   confidence (`sure`, `leaning`, `split`), and the case against. It waits
   on everyone who rules every one of its records, under Waits on you, and
   its page at `/conflicts/<n>` leads with the pick: an amendment struck
   and inserted in the changed record's own words, above the passage of
   the record that stands, and the Desk shows the same cards. A conflict
-  between records whose pick is `amend` or `none`, with confidence `sure`
-  or `leaning`, waits on nobody (VAN-3190): the hub applies the pick when
+  between records whose pick is `amend` of one passage or `none`, with
+  confidence `sure` or `leaning`, waits on nobody (VAN-3190): the hub applies the pick when
   it is filed or its pick changes, as a person who rules every record,
   and that person reads it as news on the Inbox's Updates and undoes it
   in one act (`{"undo": true}`), which puts the old words back and opens
@@ -3460,17 +3461,22 @@ by hand, and published in editions (VAN-3018). The code is
   started where the ruling policy says `agents: true` (VAN-2020), at that page, `POST /api/v1/conflicts/<n>/rule`, or a
   header patch: `accept` applies the pick through the records' own write
   and ruling, `none` closes it and its pair is never filed again,
-  `decline` keeps it open for a better pick. The hub runs no model for
-  any of it. A conflict that names one record is a challenge to it
+  `decline` keeps it open for a better pick. A conflict that names a
+  record that no longer stands (superseded, deprecated, or declined) asks
+  nobody: the hub closes it in the write that replaced the record, with
+  the record that replaced it as the reason, and refuses a new one. The
+  hub runs no model for any of it. A conflict that names one record is a challenge to it
   (VAN-0015): a passage of its Decision, a better way as the pick
   (`amend` or `blend`, never `none`), and the evidence. A passage of a
   Design is refused for any conflict, since an agent changes a Design
   itself. A record's open challenges show on its page, in its text
-  (`challenges:`), and in its outline, and reach its rulers as one ask,
-  the oldest with how many wait behind it. Its rulers change the record
-  (`accept`) or rule that it stands (`none`, with a note that says why);
-  the same words, or words inside them, are then refused with that
-  ruling. An agent that settles a conflict whose amendment changes a
+  (`challenges:`), and in its outline, and reach its rulers as one ask
+  with one ruling: every change shown in the record at once, and one
+  press (`all: true`) that makes them all or keeps the record against
+  them all, each still open to a ruling of its own. Its rulers change
+  the record (`accept`) or rule that it stands (`none`; with no note the
+  reason kept is the challenge's own case for the record); the same
+  words, or words inside them, are then refused with that ruling. An agent that settles a conflict whose amendment changes a
   Decision sends its person's words as the note.
 - **Seams and the write-time check** (VAN-3072). A registry's spine is the
   document `spine` in its workspace; each bullet that starts with a bold
@@ -3863,6 +3869,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that adds a `(person)` line is refused (VAN-3138); the steps only a person
   can do come at once, as one card on the item with a button for each,
   which waits on them until they press I did it on each (VAN-3188). A
+  step that names what the hub already asks its rulers in their Inbox (an
+  open conflict or challenge, a record that waits for its ruling) is
+  refused with the links, so a ruling is never a chore beside its own
+  page. A
   person grants their agents a named act the hub keeps from agents (a
   fold, a status publish, an undo, a run's retry, a delegation job) once, by
   their own hand; the hub then lets those agents take it and writes each

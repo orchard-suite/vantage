@@ -361,11 +361,14 @@ delegation job says to:
 lists them as `challenges:`. Then `vantage_write` to `conflicts` with
 the one record:
 
-- `passages`: the words of its Decision you challenge, exactly.
-- `pick`: the better way. `amend` with `old` (the passage) and `new`
-  (what it should say); or `blend` with `by`, a proposed record you
-  wrote with `vantage_decision_supersede`, when the better way is too
-  large for one passage.
+- `passages`: the words of its Decision you challenge, exactly, every
+  passage the better way changes.
+- `pick`: the whole better way, in one challenge. `amend` with `old`
+  (the passage) and `new` (what it should say); for several passages,
+  `changes:`, a list of `old` and `new` pairs. Or `blend` with `by`, a
+  proposed record you wrote with `vantage_decision_supersede`, when the
+  better way replaces the record. Never one challenge for each
+  sentence: its rulers would rule once for each.
 - `## Why`: what its person wanted, and why the record no longer gets
   it. `## Evidence`: what you saw, never what you suppose. `## Against`:
   the best case for the record as it stands.
@@ -374,7 +377,8 @@ Keep working to the record while the challenge waits; stop only when the
 work would be thrown away, and then ask on the item. Tell your person
 what you challenged, as links. Words its rulers ruled to stand are not
 challenged again: the hub refuses with their ruling, and you work to the
-record.
+record. A record that was replaced is not challenged, and the challenges
+it had close by themselves: never ask your person to close one.
 
 **A clash you were sure of is settled already.** The write's answer says
 so. Tell your person what changed, in a line, with the conflict's link;
@@ -387,8 +391,11 @@ conflict, or declines it, on the conflict's page. Where the ruling
 policy says `agents: true`, you settle it for them in their session, with
 a patch of its header adding `ruling:` (and `note:`); never on your own,
 and never in a background run. When the settlement changes what a record
-decides, `note:` is what your person said, in their words. When they decline, read their note and patch a better
-pick. Tell your person what the hub settled and what waits, each conflict as its link.
+decides, `note:` is what your person said, in their words. When they
+rule on every open challenge to one record, add `all: true` beside
+`ruling:` and rule once. When they decline, read their note and patch a
+better pick. A ruling is never a step: the hub refuses a step that
+names a conflict, and hands you its link to give your person. Tell your person what the hub settled and what waits, each conflict as its link.
 
 ## 7. Refactor
 

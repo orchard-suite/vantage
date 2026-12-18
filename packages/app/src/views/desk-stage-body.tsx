@@ -16,7 +16,7 @@ import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
-import { FixCards, FixHeadline } from './conflict-fix.tsx';
+import { FixAlsoList, FixCards, FixHeadline } from './conflict-fix.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { RecordCase } from './desk-record.tsx';
@@ -231,6 +231,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
           <div className="sg-fix">
             <FixCards cards={s.cards} />
           </div>
+          {s.also ? <FixAlsoList also={s.also} /> : null}
           {s.reason ? (
             <section className="sg-why">
               <h3>What the fix keeps</h3>

@@ -9,7 +9,7 @@
  */
 import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
-import type { FixCard, FixPart } from './conflict-fix.ts';
+import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import { withCriterion, type Criterion } from '../tracking/criteria.ts';
 import type { PageNeed } from '../desk/needs.ts';
@@ -78,7 +78,7 @@ export type StageView = StageCore & {
 export type StageCore =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly card?: AskCard }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
-  | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
+  | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; /** The other challenges to the record that one ruling takes with this one. */ readonly also?: readonly FixAlso[]; /** It names one record: a better way than it, not a clash of two. */ readonly challenge?: true; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
@@ -98,7 +98,9 @@ export interface DeskCard {
 }
 
 /** What the asker did, after their name. */
-export const VERB: Record<RowForm, string> = {
+export const verbOf = (s: StageView): string => (s.form === 'conflict' && s.challenge ? 'found a better way than this record' : VERB[s.row.form]);
+
+const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',
   batch: 'drafted these records together for you to rule on',
   conflict: 'found two records that clash',

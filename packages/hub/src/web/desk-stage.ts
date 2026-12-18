@@ -8,7 +8,7 @@ import { excerptOf } from '../desk/stage.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
-import { fixCards, fixHeadline } from './conflict-fix.ts';
+import { fixAlso, fixCards, fixHeadline } from './conflict-fix.ts';
 import { whyOf } from './approval-why.ts';
 import type { HistoryView, ItemView, Prose, RecordCaseView, StageCore, StageView } from './desk-stage-model.ts';
 import type { RecordCase } from '../desk/record-case.ts';
@@ -57,6 +57,8 @@ function bareView(s: Stage): StageCore {
         headline: p ? fixHeadline(v) : [],
         sure: p?.confidence ?? null,
         cards: fixCards(v),
+        ...(v.together?.length ? { also: fixAlso(v) } : {}),
+        ...(v.c.lines.length === 1 ? { challenge: true as const } : {}),
         reason: p?.reason ? prose(bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)) : null,
         against: v.c.against ? prose(bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)) : null,
         waits: v.rules || v.c.state !== 'open' ? null : v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.',
