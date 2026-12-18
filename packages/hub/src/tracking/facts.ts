@@ -9,7 +9,8 @@
  * - stale: approved, open, and something its approval pinned has moved
  *   since (VAN-3111): an item above it, a record, a box, or its standard.
  *   Only a kind that draws an approval has it.
- * - quiet: open, with no event for the kind's `stale_days`.
+ * - quiet: open, with no activity for the kind's `stale_days`: for an item a
+ *   tracker brought, its tracker's own last change (`active_at`).
  * - blocked: open, with a waits-on link to an item that is not done or
  *   parked, to a ticket in another tracker that is not closed, or to a run
  *   in the catalog that has not ended (ORC-1019); or not started before
@@ -144,7 +145,7 @@ export function factWhere(fact: Fact): string {
     case 'stale':
       return STALE;
     case 'quiet':
-      return `(${OPEN} and k.definition ? 'staleDays' and i.updated_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
+      return `(${OPEN} and k.definition ? 'staleDays' and i.active_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
     case 'blocked':
       return `(${OPEN} and ${WAITS})`;
     case 'waiting':
@@ -173,7 +174,7 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
     case 'stale':
       return 'approved, and something it rests on moved since';
     case 'quiet':
-      return `open with no event for ${def.staleDays} days`;
+      return `open with no activity for ${def.staleDays} days`;
     case 'blocked':
       return 'open and waiting on an item or a ticket that is not closed, a catalog run that has not ended, or the day it starts';
     case 'waiting':

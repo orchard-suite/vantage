@@ -177,14 +177,14 @@ describe('an item on the base, end to end', () => {
     }
     await put(t.ctx, owner.principal, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h2');
     await link(t.ctx, owner.principal, 'AUTH-3', { rel: 'waits-on', target: 'AUTH-1' }, 'l3');
-    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'AUTH-4'");
+    await t.ctx.db.query("update items set updated_at = now() - interval '20 days', active_at = now() - interval '20 days' where key = 'AUTH-4'");
     const keys = async (fact: 'backlog' | 'quiet' | 'blocked') => (await find(t.ctx, owner.principal, { kinds: ['TW'], fact })).rows.map((r) => r.key);
     expect(await keys('backlog')).toEqual(['AUTH-1']);
     expect(await keys('blocked')).toEqual(['AUTH-3']);
     expect(await keys('quiet')).toEqual(['AUTH-4']);
     const outline = await kindOutline(t.ctx, owner.principal, 'TW', undefined);
     expect(outline).toContain('1 backlog (author/work/team-work#backlog: in ready with no horizon and no milestone)');
-    expect(outline).toContain('1 quiet (author/work/team-work#quiet: open with no event for 14 days)');
+    expect(outline).toContain('1 quiet (author/work/team-work#quiet: open with no activity for 14 days)');
     expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('AUTH-3');
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['AUTH-3']);
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW -is: quiet -is: blocked')).rows.map((r) => r.key).sort()).toEqual(['AUTH-1', 'AUTH-2']);

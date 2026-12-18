@@ -259,7 +259,7 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       const { series, number, key } = await mint(tx, w.kind, t.key);
       const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null, w.asker);
       const bodyId = def.owner ? null : await saveBody(tx, r.m.org_id, id, body);
-      const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.owner, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
+      const created: EventData = { type: 'created', key, number, series, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: w.asker, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.owner, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}), ...(t.updated ? { updated: t.updated } : {}) } };
       out.created++;
       return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
     }
@@ -273,8 +273,11 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
       ...(w.asker && w.asker !== before.askerId ? { askerId: w.asker } : {}),
       ...(!def.owner && had !== body ? { bodyId: await saveBody(tx, r.m.org_id, id, body) } : {}),
     };
-    const events = [...(Object.keys(change).length ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...change } }] : []), ...after];
-    if (events.length) out.changed++;
+    // The tracker's own last change is kept whenever it moved, so the item's activity is the tracker's and never this read's (VAN-3076).
+    const trackerTime = t.updated && (!before.trackedAt || Date.parse(t.updated) !== Date.parse(before.trackedAt)) ? { tracked: t.updated } : {};
+    const events = [...(Object.keys(change).length || 'tracked' in trackerTime ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...trackerTime, ...change } }] : []), ...after];
+    // Learning only when the tracker last changed it is no change to the item.
+    if (Object.keys(change).length || after.length) out.changed++;
     else out.unchanged++;
     return { events, line: `mirrored ${before.key} from ${t.key}`, key: before.key, named };
   });

@@ -42,7 +42,7 @@ export interface KindDef {
   readonly binding?: true;
   /** Any card goes anywhere (VAN-3154): `moves` holds a free move, marked `free`, for every pair the lifecycle draws none for. */
   readonly free?: true;
-  /** An open item with no event for this many days is stale (VAN-3071). */
+  /** An open item with no activity for this many days is quiet (VAN-3071): for a mirrored item, none in its tracker. */
   readonly staleDays?: number;
   /** Items one initiative starts at a time (VAN-3165); absent or 0, no limit. */
   readonly startLimit?: number;

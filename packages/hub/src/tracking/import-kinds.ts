@@ -27,5 +27,7 @@ export async function inKindTerms(db: Db, orgId: string, m: Mapping, home: strin
   for (const [name, map] of Object.entries(m.states)) states[await address(name)] = map;
   const kinds: Record<string, string> = {};
   for (const [type, name] of Object.entries(m.kinds)) kinds[type] = await address(name);
-  return { mapping: { ...m, states, kinds }, written };
+  const staleDays: Record<string, number> = {};
+  for (const [name, days] of Object.entries(m.stale_days)) staleDays[await address(name)] = days;
+  return { mapping: { ...m, states, kinds, stale_days: staleDays }, written };
 }
