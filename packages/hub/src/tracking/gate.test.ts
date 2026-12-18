@@ -332,6 +332,10 @@ describe('a request is accepted only with its work named, and still weighed from
     expect(outside.ok).toBe(false);
     if (!outside.ok) expect(outside.why).toContain('alignment');
   });
+  test('a person resolves an under-way request by hand, though proof draws the same move first', () => {
+    const owner: Caller = { ...person, forOwner: true };
+    expect(checkMove(req, asked({ state: 'accepted', class: 'in-progress' }), 'resolved', owner, new Map(), { ground, note: 'answered in words' }).ok).toBe(true);
+  });
   test('accepting is filing for the triage install, keyed to the move that names the work', () => {
     expect(actsOf(req, asked(), { type: 'moved', from: 'new', to: 'accepted', class: 'in-progress' }, { userId: 'ada' })).toEqual(['file']);
     expect(actsOf(req, asked({ state: 'accepted', class: 'in-progress' }), { type: 'moved', from: 'accepted', to: 'resolved', class: 'done', note: 'answered' }, { userId: 'ada' })).not.toContain('file');
