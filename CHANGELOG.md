@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.89.0](https://github.com/orchard-suite/vantage/compare/v7.88.0...v7.89.0) (2026-12-18)
+
+### Features
+
+* **vantage:** approve a plan before its builds end ([0827c74](https://github.com/orchard-suite/vantage/commit/0827c7453e9d0f92322202aff90f1f2490c1b236))
+
 ## [7.88.0](https://github.com/orchard-suite/vantage/compare/v7.87.0...v7.88.0) (2026-12-18)
 
 ### Features
