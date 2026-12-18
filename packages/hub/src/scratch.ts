@@ -14,6 +14,7 @@ import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
 import { connectPglite, outOfRoom } from './db/pglite.ts';
 import { migrate } from './db/migrate.ts';
+import { backfillActivity } from './tracking/active-backfill.ts';
 import { memoryBlobStore } from './blob/blob.ts';
 import { loadConfig, type Config } from './config.ts';
 import { silentLogger } from './log.ts';
@@ -75,7 +76,9 @@ export function migratedTemplate(): Promise<Template> {
   template ??= (async () => {
     const options = await compiledPostgres();
     const pg = await PGlite.create(options);
-    await migrate(connectPglite(pg), silentLogger);
+    const db = connectPglite(pg);
+    await migrate(db, silentLogger);
+    await backfillActivity(db, silentLogger);
     // Tests set the clock back and back-date events, so the log's months reach a year behind (VAN-3122).
     await pg.query("select item_event_months(now() - interval '1 year', now() + interval '3 months')");
     // Written out, a copy starts without replaying the migrations' log.
