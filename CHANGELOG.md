@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.92.0](https://github.com/orchard-suite/vantage/compare/v7.91.2...v7.92.0) (2026-12-18)
+
+### Features
+
+* **vantage:** journal reads as a document ([c5b5301](https://github.com/orchard-suite/vantage/commit/c5b5301a8a2fc9fab76a6e47e59fa1520c3ea5c3))
+
 ## [7.91.2](https://github.com/orchard-suite/vantage/compare/v7.91.1...v7.91.2) (2026-12-18)
 
 ### Bug Fixes
