@@ -21,6 +21,7 @@ import { z } from 'zod';
 import type { HubLink } from './hub.ts';
 import { CORE, LAPTOP_CORE } from './catalog.ts';
 import { createFront, firstOf, inProcess, type Backend, type CallMeasure } from './front.ts';
+import { onHubContract, type SchemaPath } from './hub-contract.ts';
 import { agentInstructions } from './instructions.ts';
 import { registerGuideDoor, registerLocalTools, type SavedDocuments, type SavedDrawing } from './tools.ts';
 import { drawnFrom } from './draw.ts';
@@ -74,6 +75,8 @@ export function handoutFrom(env: string | undefined): HandOut | undefined {
 }
 
 const BRIDGE_VERSION = '1.0.0';
+/** The tools the bridge takes in place of the hub's that the hub checks: each listed by the hub's schema, with the parts the bridge rewrites. */
+const ON_HUB_CONTRACT: Readonly<Record<string, readonly SchemaPath[]>> = { [ITEM.name]: ITEM.laptopParts };
 /** How often a bridge beats by default: the hub counts a run lost after three beats go unheard (VAN-3080). */
 const BEAT_EVERY_MS = 15_000;
 
@@ -184,10 +187,14 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       return answer(`${message}. If the token was revoked, run: vantage login ${link.url}`, true);
     }
   };
+  // What the hub listed last: a tool the bridge takes in its place is listed by the hub's schema.
+  let hubListed: readonly Tool[] = [];
   const hubBackend: Backend = {
     async listTools(): Promise<Tool[]> {
       try {
-        return (await (await hubClient()).listTools()).tools;
+        const { tools } = await (await hubClient()).listTools();
+        hubListed = tools;
+        return tools;
       } catch (err) {
         hub = undefined;
         log(`vantage: hub ${link.url} unreachable, serving local tools only: ${(err as Error).message}`);
@@ -384,7 +391,11 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   const doors = firstOf([inProcess(laptop), hubBackend, inProcess(guide)]);
   // A read the hub did not answer names how old each copy on disk of what it asked for is, so a stale copy never passes as current (VAN-5007).
   const backend: Backend = {
-    listTools: () => doors.listTools(),
+    listTools: async () =>
+      (await doors.listTools()).map((t) => {
+        const parts = ON_HUB_CONTRACT[t.name];
+        return parts ? onHubContract(t, hubListed.find((h) => h.name === t.name), parts) : t;
+      }),
     async callTool(name, args) {
       const r = await doors.callTool(name, args);
       const read = name === READ.name && !hub ? z.object(READ.shape).safeParse(args) : undefined;
