@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.84.1](https://github.com/orchard-suite/vantage/compare/v7.84.0...v7.84.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** migrate a live hub without deadlocks ([8dcbf9e](https://github.com/orchard-suite/vantage/commit/8dcbf9e044c9245c765f28ad55a95e9f3189debf))
+
 ## [7.84.0](https://github.com/orchard-suite/vantage/compare/v7.83.0...v7.84.0) (2026-12-18)
 
 ### Features
