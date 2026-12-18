@@ -345,7 +345,9 @@ describe("a session's hooks", () => {
     await helper(m);
     const from = calls.length;
     await m.hook('stop', { session_id: 'session-1', background_tasks: [{ id: 'b1' }] });
-    expect(calls.slice(from)).toEqual([]);
+    // Another test's shipper may still send for its own process; nothing goes for this one's key.
+    const key = m.file('key')!;
+    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toEqual([]);
   });
 
   test('the token vantage login saved speaks for the session on its own hub, with the key beside it so the hub ties the connection', async () => {
