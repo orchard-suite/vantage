@@ -202,12 +202,8 @@ export function journalModel(v: JournalView): JournalModel {
 export const JOURNAL_CSS = `
 .jr{display:flex;flex-direction:column;gap:22px;min-width:0;width:100%;max-width:1240px;margin:0 auto}
 .jr .sp{flex:1}
-.jr-head-row{display:flex;align-items:center;gap:8px}
-.jr-eyebrow{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:500 var(--fs-s)/1 var(--font)}
-.jr-date{margin:6px 0 0;font:400 44px/1.05 var(--display);letter-spacing:-.015em;color:var(--ink)}
-.jr-date span{color:var(--faint)}
-.jr-facts{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink2);font-size:var(--fs-m)}
-.jr-facts b{color:var(--ink);font-weight:var(--w-strong)}
+.jr-year{color:var(--faint)}
+.jr .psub b{color:var(--ink);font-weight:var(--w-strong)}
 .jr-pulse{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;padding-top:16px;border-top:1px solid var(--line)}
 .jr-pl-head{display:flex;align-items:center;gap:6px;margin-bottom:10px;color:var(--muted);font-size:var(--fs-s)}
 .jr-pl-head b{color:var(--ink);font-size:var(--fs-m);font-weight:var(--w-strong)}
@@ -291,8 +287,7 @@ ${RESTRICTED_CSS}
 @media (max-width:1100px){.jr-body{grid-template-columns:220px minmax(0,1fr);gap:32px}}
 @media (max-width:700px){
 .jr{gap:16px}
-.jr-date{font-size:34px}
-.jr-head-row .btn,.jr-pl-head .btn{height:44px;min-width:44px;font-size:var(--fs-m)}
+.jr .pacts .btn,.jr-pl-head .btn{height:44px;min-width:44px;font-size:var(--fs-m)}
 .jr-pulse{grid-template-columns:minmax(0,1fr);gap:0}
 .jr-daypulse{display:none}
 .jr-pl-head{flex-wrap:wrap}
