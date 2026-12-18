@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.88.0](https://github.com/orchard-suite/vantage/compare/v7.87.0...v7.88.0) (2026-12-18)
+
+### Features
+
+* **vantage:** run a job now from an agent tool ([b09ff08](https://github.com/orchard-suite/vantage/commit/b09ff0874f39c70ba037ce98df1484144826563e))
+
 ## [7.87.0](https://github.com/orchard-suite/vantage/compare/v7.86.0...v7.87.0) (2026-12-18)
 
 ### Features
