@@ -23,7 +23,18 @@ const KEEP_MS = 60 * 60_000;
 /** Claude Code's row, as the picker shows it. */
 export function sproutModelOf(m: ModelInfo): SproutModel {
   const efforts = m.supportsEffort ? (m.supportedEffortLevels ?? []).filter((e): e is Effort => (EFFORTS as readonly string[]).includes(e)) : [];
-  return { value: m.value, name: m.displayName || m.value, description: m.description, efforts };
+  return { value: m.value, name: modelName(m), description: m.description, efforts };
+}
+
+/** The model id a row runs as: a family, a version, and maybe a date and a context window, as in claude-haiku-4-5-20251001[1m]. */
+const MODEL_ID = /^claude-([a-z]+)-(\d+(?:-\d+)*?)(?:-\d{8})?(?:\[[^\]]*\])?$/;
+
+/** A model's name with its version, read from the id it runs as: Claude Code's own name, such as Opus, has none. Its pointer at the default model keeps Claude Code's name. */
+export function modelName(m: Pick<ModelInfo, 'value' | 'displayName' | 'resolvedModel'>): string {
+  const named = m.displayName || m.value;
+  const id = m.value === 'default' ? null : MODEL_ID.exec(m.resolvedModel ?? '');
+  if (!id?.[1] || !id[2]) return named;
+  return `${id[1].charAt(0).toUpperCase()}${id[1].slice(1)} ${id[2].replaceAll('-', '.')}`;
 }
 
 /** Asks Claude Code with no message: it lists what the credential may use and calls no model. */

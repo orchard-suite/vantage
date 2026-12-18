@@ -1,7 +1,7 @@
 // upstream: t3code model.picker@685b2416d7a9347d9f7cce69a6bd09390fc3a863
 /**
  * The model picker under the message box: the model's name, and its level
- * as bars, on a button that opens a list to search and pick from, with the
+ * as a word, on a button that opens a list to search and pick from, with the
  * levels in a column beside it. Sprout has one provider, so T3 Code's
  * provider tabs, favorites, and sections are not here; its search, its
  * keys, and its docked level column are.
@@ -15,8 +15,7 @@ import { Combobox, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxSearchInpu
 import { CheckIcon } from '../ui/icons.tsx';
 import { Popover, PopoverPopup, PopoverTrigger } from '../ui/popover.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
-import { EffortGlyph } from './effort-glyph.tsx';
-import { EFFORT_DESCRIPTIONS, EFFORT_LABELS, effortGlyph, effortOn } from './effort.ts';
+import { EFFORT_DESCRIPTIONS, EFFORT_LABELS, effortOn } from './effort.ts';
 import { rankModelPickerSearch } from './model-search.ts';
 import { modelOf } from './use-models.ts';
 
@@ -56,11 +55,11 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>, toSearch: () => void
   next.scrollIntoView({ block: 'nearest' });
 }
 
-function EffortRow({ label, description, selected, tabStop, isDefault, onPick }: { readonly label: string; readonly description?: string; readonly selected: boolean; readonly tabStop: boolean; readonly isDefault?: boolean; readonly onPick: () => void }) {
+function EffortRow({ label, description, selected, tabStop, onPick }: { readonly label: string; readonly description?: string; readonly selected: boolean; readonly tabStop: boolean; readonly onPick: () => void }) {
   const row = (
     <button type="button" role="radio" aria-checked={selected} data-effort-row data-effort-level={label} tabIndex={tabStop ? 0 : -1} onClick={onPick} className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-s px-2 text-left text-s text-ink outline-none hover:bg-hover focus-visible:bg-hover">
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected ? <CheckIcon aria-hidden="true" className="size-3.5" /> : isDefault ? <span className="text-faint text-xs">Default</span> : null}
+      {selected ? <CheckIcon aria-hidden="true" className="size-3.5" /> : null}
     </button>
   );
   return description ? <SharedTooltipTrigger render={row} label={description} side="right" /> : row;
@@ -82,7 +81,6 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
   const current = modelOf(models, model);
   const efforts = current?.efforts ?? [];
   const level = effortOn(efforts, effort);
-  const glyph = effortGlyph(efforts, level);
   const name = current?.name ?? (model || 'Default model');
   const list = models?.models ?? [];
   const keys = list.map((m) => m.value);
@@ -106,7 +104,7 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
     setOpen(false);
   };
 
-  const label = glyph ? `${name}, ${glyph.label} thinking` : name;
+  const label = level ? `${name}, ${EFFORT_LABELS[level]} thinking` : name;
   return (
     <Popover
       open={open}
@@ -121,7 +119,7 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
     >
       <PopoverTrigger render={<Button ref={trigger} size="xs" variant="ghost-muted" disabled={disabled} aria-label={`Model: ${label}`} data-chat-provider-model-picker data-composer-shortcut="modelPicker.toggle composer.effort" />}>
         <span className="min-w-0 max-w-56 truncate" data-chat-provider-model-picker-label="true">{name}</span>
-        {glyph ? glyph.special ? <span className="text-xs">{glyph.special}</span> : <EffortGlyph count={glyph.count} filled={glyph.filled} /> : null}
+        {level ? <span className="shrink-0 text-muted">{EFFORT_LABELS[level]}</span> : null}
       </PopoverTrigger>
       <PopoverPopup padding="none" side="top" align="start" initialFocus={search} touchBackdrop>
         <div className="flex h-72 min-h-0 max-sm:h-auto max-sm:flex-col" data-model-picker-content>
@@ -172,12 +170,15 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
             </div>
           </Combobox>
           <div ref={column} data-model-picker-effort className="flex min-h-0 w-48 flex-col border-line2 border-s bg-sunken p-1 max-sm:h-56 max-sm:w-full max-sm:border-s-0 max-sm:border-t" onKeyDown={(event) => moveBetweenRows(event, () => search.current?.focus())}>
-            <div className="px-2 pt-1.5 pb-1 font-medium text-muted text-xs">Thinking</div>
+            <div className="flex items-baseline gap-2 px-2 pt-1.5 pb-1 text-xs">
+              <span className="font-medium text-muted">Thinking</span>
+              {current ? <span className="ms-auto min-w-0 truncate text-faint">{current.name}</span> : null}
+            </div>
             {efforts.length === 0 ? (
               <div className="px-2 pb-1.5 text-faint text-xs">{current ? `${current.name} takes no level.` : 'Pick a model to see its levels.'}</div>
             ) : (
               <div role="radiogroup" aria-label="Thinking" className={cn('flex flex-col gap-0.5 overflow-y-auto')}>
-                <EffortRow label="Default" description="The level the model picks for itself." selected={level === undefined} tabStop={level === undefined} isDefault onPick={() => pickLevel(null)} />
+                <EffortRow label="Default" description="The level the model picks for itself." selected={level === undefined} tabStop={level === undefined} onPick={() => pickLevel(null)} />
                 {efforts.map((e) => (
                   <EffortRow key={e} label={EFFORT_LABELS[e]} description={EFFORT_DESCRIPTIONS[e]} selected={level === e} tabStop={level === e} onPick={() => pickLevel(e)} />
                 ))}
