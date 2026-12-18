@@ -185,7 +185,7 @@ async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Prom
   if (!fo) return `${item.key} has no footing: no approval pinned what it rests on`;
   const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   const m = await movedUnder(ctx, item, open);
-  const head = `${item.key} footing, pinned ${fo.at}: ${fo.items.length} item${fo.items.length === 1 ? '' : 's'} above it, ${fo.records.length} record${fo.records.length === 1 ? '' : 's'}, ${fo.boxes.length} box${fo.boxes.length === 1 ? '' : 'es'}${fo.standard ? `, standard/${scopeName(fo.standard.scope)}@${fo.standard.v}` : ''}`;
+  const head = `${item.key} footing, pinned ${fo.at}: ${fo.items.length} item${fo.items.length === 1 ? '' : 's'} above or before it, ${fo.records.length} record${fo.records.length === 1 ? '' : 's'}, ${fo.boxes.length} box${fo.boxes.length === 1 ? '' : 'es'}${fo.standard ? `, standard/${scopeName(fo.standard.scope)}@${fo.standard.v}` : ''}`;
   if (!m.moved.length && !m.hidden) return `${head}\nnothing moved since; it is not stale`;
   const diffs = await footingDiffs(ctx, p, fo, open);
   return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');

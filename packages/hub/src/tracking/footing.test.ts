@@ -10,7 +10,7 @@ import { queue } from './queue.ts';
 import { replay, type ItemEvent } from './state.ts';
 import { claim } from './work.ts';
 import { link, move, put } from './write.ts';
-import { approved, edition, elsewhere, refusal, SPINE } from './footing-kit.ts';
+import { approved, edition, elsewhere, refusal, SHAPED, SPINE } from './footing-kit.ts';
 
 describe('the pin an approval keeps', () => {
   test('holds the item above, every record the chain links, and the boxes it changes, each with its version; an item never approved pins nothing', async () => {
@@ -23,6 +23,36 @@ describe('the pin an approval keeps', () => {
     expect(f.boxes.map((b) => b.v)).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
     expect(await s.stale()).toEqual([]);
     expect(parent.footing).toBeNull();
+  });
+});
+
+describe('build order holds the start, never the approval (VAN-3204)', () => {
+  const later = async () => {
+    const s = await approved();
+    await put(s.t.ctx, s.p, { kind: 'TW', title: 'Warm the cache on deploy', owner: 'me', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'b1');
+    await put(s.t.ctx, s.p, { kind: 'TW', title: 'Show how old a price is', owner: 'me', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'b2');
+    await move(s.t.ctx, s.p, 'AUTH-3', { to: 'shaping' }, 'b3');
+    await move(s.t.ctx, s.p, 'AUTH-4', { to: 'shaping' }, 'b4');
+    await link(s.t.ctx, s.p, 'AUTH-4', { rel: 'waits-on', target: 'AUTH-3' }, 'b5');
+    return s;
+  };
+
+  test('a wait on an item still being shaped holds the approval, and names it', async () => {
+    const s = await later();
+    expect((await refusal(move(s.t.ctx, s.p, 'AUTH-4', { to: 'ready' }, 'r1'))).message).toContain('approved, answered, done, or dropped first (AUTH-3)');
+  });
+
+  test('a wait on an approved item does not, the approval pins it, and a new body on it shakes the later item', async () => {
+    const s = await later();
+    await move(s.t.ctx, s.p, 'AUTH-3', { to: 'ready' }, 'r2');
+    expect((await move(s.t.ctx, s.p, 'AUTH-4', { to: 'ready' }, 'r3')).line).toContain('shaping → ready');
+    const first = await s.item('AUTH-3');
+    expect((await s.item('AUTH-4')).footing!.items).toEqual([{ id: first.id, v: first.bodyId }]);
+    expect(await s.stale()).toEqual([]);
+    const body = '## Done when\n\n- A price shows in half a second.\n';
+    expect((await refusal(put(s.t.ctx, s.p, { item: 'AUTH-3', body }, 'r4'))).message).toContain('AUTH-4');
+    await put(s.t.ctx, s.p, { item: 'AUTH-3', body, touches: { 'AUTH-4': 'reshape' } }, 'r5');
+    expect((await s.item('AUTH-4')).state).toBe('shaping');
   });
 });
 

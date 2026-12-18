@@ -1,7 +1,7 @@
 /**
  * What an approved item rests on (VAN-3111). The move that approves an
- * item keeps its footing on the event: each item above it, by the body
- * it had; each record it and that chain link, by what the record decided;
+ * item keeps its footing on the event: each item above it and each open
+ * item it waits on (VAN-3204), by the body it had; each record it and that chain link, by what the record decided;
  * each box it adds, changes, or retires, by what the box said; and the
  * edition of the standard that binds it. Code shipped under a pinned box
  * is read beside it (shipped.ts), and a verdict names the releases it judged. The fold keeps the newest, and a

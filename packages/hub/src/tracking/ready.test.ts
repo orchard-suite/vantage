@@ -30,7 +30,7 @@ test('an approval to build needs a Done when, a size, and every question it wait
   await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me' }, 'u1');
   await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'ADA-2' }, 'l1');
   const waits = await refusal(move(t.ctx, p, 'ADA-1', { to: 'ready' }, 'r2'));
-  expect(waits.message).toContain('everything it waits on answered, done, or dropped first (ADA-2)');
+  expect(waits.message).toContain('everything it waits on approved, answered, done, or dropped first (ADA-2)');
   expect(waits.message).not.toContain('Done when');
   await move(t.ctx, p, 'ADA-2', { to: 'done', note: 'The platform queue.' }, 'a1');
   expect((await move(t.ctx, p, 'ADA-1', { to: 'ready' }, 'r3')).line).toContain('shaping → ready');
