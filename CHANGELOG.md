@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.92.1](https://github.com/orchard-suite/vantage/compare/v7.92.0...v7.92.1) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** journal date uses the shared header ([805fd4f](https://github.com/orchard-suite/vantage/commit/805fd4ff885498e5794e48d92fdbf5fa612ac052))
+
 ## [7.92.0](https://github.com/orchard-suite/vantage/compare/v7.91.2...v7.92.0) (2026-12-18)
 
 ### Features
