@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.89.3](https://github.com/orchard-suite/vantage/compare/v7.89.2...v7.89.3) (2026-12-18)
+
+### Bug Fixes
+
+* **vantage:** open an html artifact as a sandboxed page ([37626d1](https://github.com/orchard-suite/vantage/commit/37626d1babc604552d8d8873621a149cc334038c))
+
 ## [7.89.2](https://github.com/orchard-suite/vantage/compare/v7.89.1...v7.89.2) (2026-12-18)
 
 ### Bug Fixes
