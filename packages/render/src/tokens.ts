@@ -216,7 +216,14 @@ export const READ_WIDTH = { comfortable: 820, wide: 1120 } as const;
 /** A page Sprout drew, in the conversation: its frame's least and most height, the most it grows to fit its page, the column it is written for, and how far it zooms full screen. */
 export const PAGE_FRAME = { min: 80, max: 2000, maxFit: 20_000, column: 728, zoomMin: 0.5, zoomMax: 2, zoomStep: 0.25 } as const;
 /** The theme a page Sprout drew reads, as its own variables: each takes the value of the chat's variable named beside it. */
-export const PAGE_THEME = { '--background': '--panel', '--foreground': '--ink', '--muted-foreground': '--muted', '--border': '--line', '--primary': '--accent', '--success': '--ok-ink', '--warning': '--warn-ink', '--destructive': '--bad-ink', '--font-sans': '--font', '--font-mono': '--mono' } as const;
+/** The names an agent's HTML page reads its theme by, each to the hub's own name it takes its value from. */
+export const PAGE_THEME: Readonly<Record<string, string>> = {
+  '--background': '--panel', '--foreground': '--ink', '--muted': '--sunken', '--muted-foreground': '--muted', '--border': '--line',
+  '--card': '--panel', '--card-foreground': '--ink', '--popover': '--raise', '--popover-foreground': '--ink',
+  '--primary': '--accent', '--primary-foreground': '--on-accent', '--success': '--ok-ink', '--warning': '--warn-ink', '--destructive': '--bad-ink',
+  '--font-sans': '--font', '--font-mono': '--mono', '--radius': '--r-m',
+  ...Object.fromEntries(CHART_SERIES.slice(0, 5).map((family, i) => [`--chart-${i + 1}`, `--path-${family}`])),
+};
 export const QUOTE_PULSE = { pulseMs: 650, holdMs: 1575, fadeMs: 450, peak: 0.45 } as const;
 
 const MARK = BRAND.mark;
@@ -299,4 +306,15 @@ export function systemDark(decl: string): string {
 /** Both looks' surfaces scoped to a selector each, so a preview of a look (a theme pick) draws in that look on any page. */
 export function themeSkins(light: string, dark: string): string {
   return `${light}{color-scheme:light;${declarations(LIGHT, PATH_COLORS.light, 'light')}}${dark}{color-scheme:dark;${declarations(DARK, PATH_COLORS.dark, 'dark')}}`;
+}
+
+/** One look's page names with their values, never the hub's own names, so a page's own variables cannot loop back through them. */
+function pageDeclarations(s: Surfaces, paths: Record<string, string>, brand: 'light' | 'dark'): string {
+  const own = new Map(`${STATIC};${declarations(s, paths, brand)}`.split(';').map((d): [string, string] => [d.slice(0, d.indexOf(':')), d.slice(d.indexOf(':') + 1)]));
+  return Object.entries(PAGE_THEME).map(([page, hub]) => `${page}:${own.get(hub)}`).join(';');
+}
+
+/** The theme an agent's HTML page reads when it is opened on its own: the page names, in the reader's system look. */
+export function pageThemeCss(): string {
+  return `:root{color-scheme:light;${pageDeclarations(LIGHT, PATH_COLORS.light, 'light')}}@media (prefers-color-scheme:dark){:root{color-scheme:dark;${pageDeclarations(DARK, PATH_COLORS.dark, 'dark')}}}`;
 }

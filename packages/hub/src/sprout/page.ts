@@ -12,7 +12,7 @@
  * reaching nothing outside itself.
  */
 import { VIEWPORT } from '../../../render/src/viewport.ts';
-import { PAGE_FRAME } from '../../../render/src/tokens.ts';
+import { PAGE_FRAME, pageThemeCss } from '../../../render/src/tokens.ts';
 
 /** What a page posts when its height changes, as an MCP app does. */
 const SIZE_CHANGED = 'ui/notifications/size-changed';
@@ -107,12 +107,11 @@ function hasViewportMeta(markup: string): boolean {
   return false;
 }
 
-function bootstrapMarkup(markup: string): string {
+function headMarkup(markup: string, own: string): string {
   return [
     /<meta\s[^<>]*charset/i.test(markup.slice(0, 4096)) ? '' : '<meta charset="utf-8">',
     hasViewportMeta(markup) ? '' : VIEWPORT,
-    `<style id="sprout-theme">${BASE_CSS}</style>`,
-    `<script>${BOOTSTRAP_SCRIPT}</script>`,
+    own,
   ].join('');
 }
 
@@ -141,9 +140,14 @@ const blankNonMarkup = (html: string): string => {
 };
 
 /** The page with its theme and script at the head, ahead of its own. */
-export function injectHtmlPageBootstrap(html: string): string {
+export const injectHtmlPageBootstrap = (html: string): string => injectHead(html, `<style id="sprout-theme">${BASE_CSS}</style><script>${BOOTSTRAP_SCRIPT}</script>`);
+
+/** A page opened on its own, outside any frame: the hub's theme under the page names, ahead of its own styles, and nothing else. */
+export const injectHtmlPageTheme = (html: string): string => injectHead(html, `<style>${pageThemeCss()}</style>`);
+
+function injectHead(html: string, own: string): string {
   const scan = blankNonMarkup(html);
-  const markup = bootstrapMarkup(scan);
+  const markup = headMarkup(scan, own);
   const headOpen = /<head(?:\s(?:[^"'<>]|"[^"]*"|'[^']*')*)?>/i.exec(scan);
   if (headOpen) {
     const at = headOpen.index + headOpen[0].length;

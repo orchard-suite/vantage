@@ -1737,8 +1737,15 @@ picture (`assets`, or a file in the working copy). No picture or page
 render reads it. Read it back from the head version: a Markdown one is
 text at `workspace/document/artifacts/SPEC.md` (outline it, read one
 part), any one as bytes from `GET /api/v1/text/file?address=...`. An
-artifact listed and not attached, or a path outside `artifacts/`, is an
-error.
+HTML artifact at that address opens in a browser as a page, so a mockup
+can be linked from a doc page: it runs sandboxed, with no network, so
+keep its styles, scripts, pictures, and faces inside the one file. It
+reads the hub's theme, in the reader's light or dark look, by the names
+`--background`, `--foreground`, `--muted`, `--muted-foreground`,
+`--border`, `--card`, `--popover`, `--primary`, `--success`,
+`--warning`, `--destructive`, `--chart-1` to `--chart-5`, `--radius`,
+`--font-sans`, and `--font-mono`. An artifact listed and not attached,
+or a path outside `artifacts/`, is an error.
 
 ### Evidence and what may be stale
 
