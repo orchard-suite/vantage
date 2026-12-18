@@ -23,7 +23,7 @@ import { ListEngine } from './list/engine.tsx';
 const CLS_HUE: Readonly<Record<string, string>> = { 'not-started': 'var(--muted)', 'in-progress': 'var(--path-blue)', done: 'var(--path-emerald)', parked: 'var(--faint)' };
 
 /** One sentence of what a narrowed list holds, and a bar of its states. */
-function Tally({ t }: { readonly t: NonNullable<WorkModel['tally']> }) {
+export function Tally({ t }: { readonly t: NonNullable<WorkModel['tally']> }) {
   const all = t.parts.reduce((s, p) => s + p.n, 0);
   return (
     <p className="wk-tally">

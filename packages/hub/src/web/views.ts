@@ -20,7 +20,7 @@ import type { WorkHeadModel } from './work-head.ts';
 import type { ItemModel } from './item-model.ts';
 import type { WorkView } from './work-page.ts';
 import type { TextPageModel } from './text-page.ts';
-import type { QueryModel } from './query-model.ts';
+import type { QueryPage } from './query-page.ts';
 import type { RequestModel } from './request-model.ts';
 import type { ApprovalModel } from './approval-model.ts';
 import type { PlanModel } from './item-tree.ts';
@@ -89,7 +89,7 @@ export type View =
   | { readonly kind: 'item'; readonly item: ItemModel }
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
   | ({ readonly kind: 'text' } & TextPageModel)
-  | ({ readonly kind: 'query' } & QueryModel)
+  | ({ readonly kind: 'query' } & QueryPage)
   | ({ readonly kind: 'request' } & RequestModel)
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
   | ({ readonly kind: 'plan' } & PlanModel)

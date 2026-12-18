@@ -109,6 +109,10 @@ export const WORK_SAVED_CSS = `
 .work-page>.phead .vtab{width:44px;height:44px;padding:0;justify-content:center}
 .work-page>.phead .vtab>svg{display:block}
 .work-page>.phead .vtab-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.work-page.qp>.phead{grid-template-columns:28px minmax(0,1fr)}
+.work-page.qp>.phead>.pacts{grid-column:1/-1;grid-row:auto}
+.work-page.qp>.phead .vtabs{display:none}
+.work-page.qp>.phead .vtabs-ph{display:flex}
 }
 @container main (max-width:640px){
 .wk-tools{flex-wrap:nowrap}

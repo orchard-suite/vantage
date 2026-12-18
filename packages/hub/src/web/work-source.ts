@@ -21,6 +21,7 @@ import { hueOf, type Cell, type Group, type Grouping, type ListRow, type Mark, t
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
 import { kindWords } from './work-day.ts';
+import type { WorkBehind } from '../tracking/work-behind.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
@@ -28,6 +29,8 @@ export interface ItemRow extends Row {
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
   readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string };
+  /** The work behind it, where the page read it. */
+  readonly work?: WorkBehind;
 }
 
 /** Past this many days in one state an open item reads as late. */
@@ -157,6 +160,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     kind: text(kindWords(r.kindName, own ? jobOf(own) : undefined).one, { hue: hueOf(r.kind) }),
     asker: r.asker ? face(r.asker) : text('The hub', { title: 'The hub made it' }),
     created: text(shortDay(r.created), { title: `Filed ${r.created}` }),
+    ...(r.work ? { work: { kind: 'work', ...r.work } } : {}),
   };
   const age = ageCell(cols['moved'], r.class, today);
   if (age) cells['age'] = age;
@@ -170,6 +174,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind, asker: r.asker ?? '', created: r.created };
   for (const l of labelsOf(k)) if (l.name !== 'due') groups[`l-${l.name}`] = labelText(r.labels[l.name]);
   groups['parent'] = parent ?? '';
+  groups['work'] = r.work?.cls ?? '';
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;
   const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.resume ? { kind: 'text', text: r.resume } : undefined;

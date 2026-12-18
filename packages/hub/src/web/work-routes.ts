@@ -77,7 +77,8 @@ import { keysOf } from './decisions-page.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
-import { queryModel, type QueryLook } from './query-model.ts';
+import { queryPage } from './query-page.ts';
+import { workTabModel } from './work-model.ts';
 import type { QuestionKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
@@ -134,24 +135,25 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox', href: '/inbox' }, { label: found?.source ?? 'Approval' }], view: { kind: 'approval', approval: approvalModel(found) } });
   });
 
-  // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.
+  // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them, drawn as the Work list.
   app.get('/queries/:slug', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const slug = c.req.param('slug');
     const q = await savedQuery(ctx, p, slug);
-    const pageNo = Math.max(1, Number(c.req.query('page')) || 1);
-    // A query of the work around some items opens on the flow of its waits; any other on the timeline.
-    const clauses = parseQuery(q.text).clauses;
-    const asked = c.req.query('look');
-    const look: QueryLook = asked === 'list' || asked === 'flow' || asked === 'roadmap' ? asked : clauses.some((x) => x.field === 'around') ? 'flow' : 'roadmap';
-    const a = await runQuery(ctx, p, `saved: ${slug}`, { page: pageNo });
-    // A query of one kind opens on that kind's Work tab too, where it shows as a list or a roadmap.
-    const named = clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
+    // A link made before named a look: the roadmap was the timeline.
+    const { look, ...asked } = c.req.query();
+    const legacy = look === 'roadmap' ? 'timeline' : look === 'flow' || look === 'list' ? look : undefined;
+    const m = await workTabModel(ctx, p, [], { ...asked, ...(legacy && !asked['view'] ? { view: legacy } : {}) }, { saved: q });
+    const spaces = await accessibleWorkspaces(ctx.db, p);
+    const shared = q.space ? spaces.find((w) => w.slug === q.space) : undefined;
+    // A query of one kind opens on that kind's Work tab too.
+    const named = parseQuery(q.text).clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
     const kind = named.length === 1 ? await kindNamed(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
-    const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
-    const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(kind))}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
-    return sendPage(ctx, c, { title: q.name, place: { kind: 'work' }, crumbs: [{ label: q.name }], view: { kind: 'query', ...queryModel(q, a, slug, board, look) } });
+    const home = kind ? spaces.find((w) => w.id === kind.workspace_id) : undefined;
+    const board = kind && home ? `/w/${encodeURIComponent(home.slug)}?tab=work&query=${encodeURIComponent(`kind: ${kind.address} saved: ${slug}`)}` : undefined;
+    const page = queryPage(q, m, { ...(shared ? { space: { name: spaceName(shared, p.userId), href: `/w/${encodeURIComponent(shared.slug)}` } } : {}), ...(board ? { board } : {}) });
+    return sendPage(ctx, c, { title: q.name, place: { kind: 'work' }, crumbs: [{ label: q.name }], view: { kind: 'query', ...page } });
   });
 
   // A space's front door (VAN-3029, VAN-3103): its members and filers file a request at /request/<space>, the space's one

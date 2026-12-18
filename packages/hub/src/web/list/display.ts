@@ -12,7 +12,7 @@ import { isView, type Density, type ViewId } from '../../prefs/views.ts';
 
 export { VIEWS, MOUNTED, isMounted, isView, type MountedView, type ViewId, type Density } from '../../prefs/views.ts';
 
-export const VIEW_TEXT: Record<ViewId, string> = { focus: 'Focus', schedule: 'Builders', initiatives: 'Initiatives', ranked: 'Ranked', timeline: 'Timeline', list: 'List', board: 'Board', table: 'Table', tree: 'Tree', picture: 'Picture', heat: 'Heat map' };
+export const VIEW_TEXT: Record<ViewId, string> = { focus: 'Focus', schedule: 'Builders', initiatives: 'Initiatives', ranked: 'Ranked', timeline: 'Timeline', flow: 'Flow', list: 'List', board: 'Board', table: 'Table', tree: 'Tree', picture: 'Picture', heat: 'Heat map' };
 
 export interface Choice {
   readonly id: string;
