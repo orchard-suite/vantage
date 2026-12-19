@@ -22,7 +22,7 @@ import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from '.
 import { WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 
-/** One step: what the person does, how, and why only they can. */
+/** One step as a caller sends it: what the person does, how, and why only they can. */
 export interface StepLine {
   readonly title: string;
   readonly body?: string | undefined;
@@ -30,12 +30,14 @@ export interface StepLine {
   readonly act?: GrantAct | undefined;
 }
 
+/** One step the hub took: it always says why only the person can do it. */
+export interface CheckedStep extends StepLine {
+  readonly needs: StepNeeds;
+}
+
 export interface StepInput {
   /** Every step the job needs from the person, at once (STEPS_MAX at most). */
   readonly steps?: readonly StepLine[] | undefined;
-  /** One step, as an older agent door sends it: its title and how to do it, with no reason it is the person's. */
-  readonly title?: string | undefined;
-  readonly body?: string | undefined;
   /** Who does them: me, a person by email, or team:<slug>; else whoever a question on the item would ask. */
   readonly to?: string | undefined;
   /** Why a step comes after its person already did this run's earlier steps on the item. */
@@ -46,19 +48,18 @@ export interface StepInput {
 export const stepText = (title: string, body?: string): string => (body ? `**${title}**\n\n${body}` : `**${title}**`);
 
 /** The steps an input names, checked: each with words, why only the person can do it, and an act only beside needs act. */
-export function stepsOf(input: StepInput): StepLine[] {
-  if (input.steps && input.title !== undefined) throw badRequest('a task sends its steps as steps, every one at once; title goes inside each step');
-  const lines: readonly StepLine[] = input.steps ?? (input.title !== undefined ? [{ title: input.title, body: input.body }] : []);
+export function stepsOf(input: StepInput): CheckedStep[] {
+  const lines: readonly StepLine[] = input.steps ?? [];
   if (!lines.length) throw badRequest('a task sends steps: every step the job needs from the person, at once, each with its title and needs');
   if (lines.length > STEPS_MAX) throw badRequest(`a task hands a person at most ${STEPS_MAX} steps at once; a job that needs more needs shaping first`);
   return lines.map((l) => {
     const title = l.title.trim();
     if (!title || title.length > WRITTEN_TITLE_MAX) throw badRequest(title ? tooLong('step', title.length, WRITTEN_TITLE_RULE) : 'a step has words: what the person does, as its title');
-    if (input.steps && !l.needs) throw badRequest(`the step "${title}" says why only the person can do it: needs ${STEP_NEEDS.join(', ')}`);
-    if (l.needs && !STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}`);
+    if (!l.needs) throw badRequest(`the step "${title}" says why only the person can do it: needs ${STEP_NEEDS.join(', ')}`);
+    if (!STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}`);
     if (l.act && l.needs !== 'act') throw badRequest(`the step "${title}" names act ${l.act}, so its needs is act`);
     if (l.act && !GRANT_ACTS.includes(l.act)) throw badRequest(`act is one a person may grant their agents: ${GRANT_ACTS.join(', ')}`);
-    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), ...(l.needs ? { needs: l.needs } : {}), ...(l.act ? { act: l.act } : {}) };
+    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), needs: l.needs, ...(l.act ? { act: l.act } : {}) };
   });
 }
 
@@ -99,7 +100,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
       const words = stepText(l.title, l.body);
       plainQuestion(words);
       refuseRunQuestion(words);
-      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { ...(l.needs ? { needs: l.needs } : {}), ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}) }))) };
+      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}) }))) };
     }),
   );
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {

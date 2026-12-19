@@ -172,7 +172,8 @@ it would reopen, each reopening a challenge on its record
 - **Ask only one of three things** (VAN-3186), on the item it is about
   (`ask`, with `asks`), one question per decision: a ruling against a
   record or an item (`ruling`), a choice between two answers that are
-  each the best (`choice`), or a step only the owner can do (`yours`).
+  each the best (`choice`), or a fact only the owner holds (`yours`). A
+  step only the owner can do is a step card (`task`), never a question.
   The hub refuses any other. Where an item is filed, which parent it
   serves (the item it builds on before any initiative), who owns it,
   and whether agents take it are yours: pick,

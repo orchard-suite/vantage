@@ -5560,10 +5560,12 @@ note you may change has Edit or retract under it.
   record on the same ground: the records it amends, relates to, or
   supersedes, and theirs. The hub refuses a ruling that leaves one out,
   and names it, so read them all before you pick; `"choice"`, between two
-  answers that are each the best, sent as choices; `"yours"`, a step
-  only the person can do with their own hands or sign-in, or a fact
-  only they hold. The hub refuses any other question from an agent, and
-  the refusal says what to do in its place. Leave to start, to go on,
+  answers that are each the best, sent as choices; `"yours"`, a fact
+  only the person holds, answered in words. A step only the person can
+  do with their own hands or sign-in is never a question: send it with
+  `task`, as steps, each with its `needs`, so its card says why it is
+  theirs and ends with one press. The hub refuses any other question
+  from an agent, and the refusal says what to do in its place. Leave to start, to go on,
   or to take the next part is never asked: go on. Where an item is
   filed, which initiative it serves, who owns it, and whether agents
   take it are never asked: pick, note your pick on the item, and go on;
