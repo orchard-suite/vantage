@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.108.0](https://github.com/orchard-suite/vantage/compare/v7.107.0...v7.108.0) (2026-12-19)
+
+### Features
+
+* **vantage:** items show their open conversation ([7d7b833](https://github.com/orchard-suite/vantage/commit/7d7b833116ec145dd6af5dccdb8abe602560b951))
+
 ## [7.107.0](https://github.com/orchard-suite/vantage/compare/v7.106.0...v7.107.0) (2026-12-19)
 
 ### Features
