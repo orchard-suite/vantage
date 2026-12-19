@@ -53,10 +53,10 @@ describe('the Control room (VAN-5048)', () => {
     const hub = async (headers: Record<string, string>, address = 'friction#hub') => (await agent(t, headers)).call('vantage_read', { addresses: [address] });
     expect([(await hub(admin)).includes('| plain |'), /cards that are not a person/.test(await hub(reader)), (await hub(reader)).includes('| plain |'), (await hub(plain, 'friction')).includes('## Hub')]).toEqual([true, true, false, false]);
 
-    const off = '/api/v1/admin/finders/quiet-item/off';
+    const off = '/api/v1/admin/finders/ticket-hold/off';
     expect((await t.app.request(off, { method: 'POST', headers: reader })).status).toBe(403);
     expect((await t.app.request(off, { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: '{}' })).status).toBe(200);
-    expect((await pageModel(t, '/admin/friction', admin, 'admin-friction')).view.finders?.find((f) => f.id === 'quiet-item')).toMatchObject({ off: 'off, by an admin', turn: 'on' });
+    expect((await pageModel(t, '/admin/friction', admin, 'admin-friction')).view.finders?.find((f) => f.id === 'ticket-hold')).toMatchObject({ off: 'off, by an admin', turn: 'on' });
   });
 
   test('a System reader reads the map with every room and no undo; anyone else is refused, by page or by agent', async () => {

@@ -115,7 +115,6 @@ const VERB: Record<RowForm, string> = {
   orphan: 'shipped this, and nothing says whose turn it is',
   freed: 'is free to start: what it waited on is done',
   stopped: 'stopped before it finished',
-  stale: 'found an out of date link',
   due: 'has work coming due',
   unasked: 'took this off your Inbox',
 };

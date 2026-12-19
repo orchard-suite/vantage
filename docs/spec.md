@@ -1209,13 +1209,13 @@ export interface IndexTarget {
   never parts of their own. Its tabs are Needs you, You wait on, Upkeep,
   Updates, and Snoozed, each with its count; an admin also has Admin.
   Upkeep (what the hub found to
-  tidy: shipped and unclosed, runs that stopped, old
-  links, what Vantage noticed, and due soon) shows as
+  tidy: shipped and unclosed, runs that stopped,
+  what Vantage noticed, and due soon) shows as
   one batch per kind, each a sentence that counts it, its keys, each of
   which opens its own card with its own acts (a run that stopped offers
   Start it again there, VANW-1516), and one act that
   clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
-  start, close, give back, update the links, dismiss, or snooze), and
+  start, close, give back, dismiss, or snooze), and
   never counts toward the asks or the page title, nor toward the badge
   unless the person chose a badge that counts it (`badge.counts`). Updates
   holds the week's notices, the mentions that ask nothing, and the parts
@@ -1446,8 +1446,8 @@ export interface IndexTarget {
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
-  reason), work released and not reported, marked done with nothing that shows it works,
-  runs that stopped, old links, and what is due). On Today every approval
+  reason), work released and not reported,
+  runs that stopped, and what is due). On Today every approval
   comes before every other ask; Today lists the first asks of the queue
   and the first of each group past them, so a group's filter lists its
   own asks. Inside a group, and on
@@ -3509,12 +3509,14 @@ by hand, and published in editions (VAN-3018). The code is
   the Decision of a record that quotes its person in `said:`, and has a
   second read fail any rewrite that no longer reads as plain English or
   says something else; the
-  card is news that ends at once with no notice. A hub with no writing
-  model files it for a person, and it ends by itself once the record no
-  longer says it. A person ends one with Update the link (that
+  card ends at once with no notice. A stale-reference finding is the
+  hub's own turn (`old-words-are-the-hubs` in `ask-rules.ts`, VAN-3205):
+  it is on no Inbox and nobody is told of one. One the hub cannot settle
+  (a hub with no writing model) stays open in the program read and ends
+  by itself once the record no longer says it. A person or an agent ends
+  one on its own page with Update the link (that
   patch as a wording fix, through `POST /api/v1/insights/<key>/settle`)
-  or Keep as is (dismissed, with an optional reason), on the Desk's stage
-  or on the card; the Desk groups a workspace's cards into one row.
+  or Keep as is (dismissed, with an optional reason).
 - **Finders keep a score** (VAN-3195). Each finding ends acted on,
   dismissed, ignored (open 7 days), or ended by the hub because it no
   longer holds. Over 30 days a finder with at least 10 verdicts and
@@ -3523,8 +3525,9 @@ by hand, and published in editions (VAN-3018). The code is
   `GET /api/v1/insights/finders` answers every finder's score by day;
   `POST /api/v1/admin/finders/<id>/on` turns one on again, and `POST
   /api/v1/admin/finders/<id>/off` turns one off by an admin's own call,
-  closing its open cards with their reason. `quiet-item` never reads a
-  ticket in a space that mirrors a tracker. A roadmap
+  closing its open cards with their reason. `quiet-item` is retired
+  (VAN-3205): an item with no event for its type's `stale_days` is the
+  `quiet` fact, a mark on the item and its plan, never a finding. A roadmap
   fault a write leaves is told in that write's answer (`Fix now:`),
   never filed: an item under no initiative where its type's items sit
   under one, an XL with no parts, an unsized item in now.

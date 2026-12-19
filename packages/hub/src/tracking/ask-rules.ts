@@ -15,6 +15,7 @@
  */
 import { parse } from 'yaml';
 import { rootOf, type KindDef } from './kinds.ts';
+import { HUB_SETTLES } from '../insights/detector.ts';
 import type { ItemState } from './state.ts';
 
 /** Why the hub named the item's owner when nothing else moves it: the guesses a rule may refuse (VAN-3188 point 2). */
@@ -82,6 +83,7 @@ export const bodyNeeded = (item: ItemState, def: Pick<KindDef, 'base' | 'root'>)
 
 /** When the rules below took their present form. */
 const DEC_16 = '2026-12-17T01:00:00.000Z';
+const DEC_18 = '2026-12-19T05:00:00.000Z';
 
 export const ASK_RULES: readonly AskRule[] = [
   {
@@ -136,6 +138,15 @@ export const ASK_RULES: readonly AskRule[] = [
     back: 'Mark it done on its page when it comes.',
     refuses: (t, i) => t.guess === 'rest' && rootOf(i.def) === 'follow-up' && i.item.labels['way'] === 'waiting',
     instead: (_t, i) => ({ whose: 'waits', text: `${typeof i.item.labels['who'] === 'string' && i.item.labels['who'] ? i.item.labels['who'] : 'the person it names'}, who owes it; it comes back on its due date` }),
+  },
+  {
+    id: 'old-words-are-the-hubs',
+    record: 'VAN-3205',
+    since: DEC_18,
+    why: 'An old word or an old link in a record is no longer yours to fix. Vantage rewrites the record itself, or keeps the words where they are right.',
+    back: 'Open the record: its history shows each change, with the edit that puts the old words back.',
+    refuses: (_t, i) => rootOf(i.def) === 'insight' && HUB_SETTLES.has(String(i.item.labels['detector'] ?? '')),
+    instead: () => ({ whose: 'proof', text: 'the hub, which fixes an old word or an old link in a record itself, or keeps it (VAN-3205)' }),
   },
 ];
 
