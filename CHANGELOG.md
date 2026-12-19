@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.105.2](https://github.com/orchard-suite/vantage/compare/v7.105.1...v7.105.2) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** one card says the next move ([f029fde](https://github.com/orchard-suite/vantage/commit/f029fde07d49a50387ad529c34494f7fbe803508))
+
 ## [7.105.1](https://github.com/orchard-suite/vantage/compare/v7.105.0...v7.105.1) (2026-12-19)
 
 ### Bug Fixes
