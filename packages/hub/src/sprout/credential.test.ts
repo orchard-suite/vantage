@@ -42,6 +42,12 @@ describe("Sprout's credential", () => {
     expect(processEnv('/h', {}, { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '0' }, '1h')['CLAUDE_CODE_DISABLE_AUTO_MEMORY']).toBe('1');
   });
 
+  test("Claude Code never reminds a session to speak: when Sprout speaks is its layers' to say", () => {
+    expect(processEnv('/h', {}, {}, '1h')['CLAUDE_CODE_SILENT_TURN_REMINDER']).toBe('0');
+    // A credential or the hub's own environment never turns it back on.
+    expect(processEnv('/h', { CLAUDE_CODE_SILENT_TURN_REMINDER: '1' }, { CLAUDE_CODE_SILENT_TURN_REMINDER: '1' }, '1h')['CLAUDE_CODE_SILENT_TURN_REMINDER']).toBe('0');
+  });
+
   test("the model's cache lives as the hub sets it, an hour or five minutes, whatever the credential", () => {
     expect(cacheEnv('1h')).toEqual({ ENABLE_PROMPT_CACHING_1H: '1' });
     expect(cacheEnv('5m')).toEqual({ FORCE_PROMPT_CACHING_5M: '1' });
