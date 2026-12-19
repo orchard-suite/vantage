@@ -21,6 +21,8 @@ import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
 import { dateRange, parseQuery, type Clause, type ParsedQuery, type QueryBranch } from './query.ts';
 import { savedText } from './saved-query.ts';
+import { PERSONAL } from '../text/workspace-at.ts';
+import { memberWorkspaces } from '../authz.ts';
 import type { FindQuery } from './where.ts';
 
 /** How deep one saved query may name another. */
@@ -151,9 +153,15 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { ids: Object.entries(fc.items).filter(([, f]) => (!r.from || f.p85 >= r.from) && (!r.to || f.p85 < r.to)).map(([id]) => id) };
     }
     case 'workspace': {
-      const slugs = list(v);
-      const rows = await ctx.db.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = any($2::text[])', [p.orgId, slugs]);
-      return { workspaces: rows.length ? rows.map((r) => r.id) : ['-'] };
+      // `~` is the caller's own space, as in every address; a name no space has is refused, never answered as no items (VAN-3207).
+      const named = list(v);
+      const own = named.includes(PERSONAL) ? (await memberWorkspaces(ctx.db, p)).find((w) => w.kind === 'personal' && w.owner_user_id === p.userId)?.slug : undefined;
+      if (named.includes(PERSONAL) && !own) throw badRequest('space: ~ is your own space, and you have none; name the space');
+      const slugs = named.map((s) => (s === PERSONAL ? own! : s));
+      const rows = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and slug = any($2::text[])', [p.orgId, slugs]);
+      const missing = slugs.filter((s) => !rows.some((r) => r.slug === s));
+      if (missing.length === slugs.length) throw badRequest(`no space is named ${missing.join(', ')}; ~ is your own space, and vantage_outline lists the others`);
+      return { workspaces: rows.map((r) => r.id) };
     }
     case 'saved':
       return (await compileParsed(ctx, p, reach, parseQuery(await savedText(ctx, p, v)), depth + 1)).find;
