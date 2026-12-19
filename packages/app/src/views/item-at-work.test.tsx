@@ -70,14 +70,14 @@ describe('an item agents work', () => {
     expect(c.querySelector('.ic-move .btn.primary')!.textContent).toBe('Submit');
   });
 
-  test('what stops it leads the page in order, a record is decided in place, and Order it waits until the last one clears', async () => {
+  test('what stops it sits in the one card in order, a record is decided in place, and Order it waits until the last one clears', async () => {
     const sent = wire();
     const card = { id: null, header: 'Your decision', text: 'Prices change twice a day. Should the shop cache the price list for an hour?', choices: [{ label: 'Yes, cache it', line: 'Pages load faster; a price can be an hour old.', pick: true as const, because: 'Speed matters more here.' }, { label: 'No', line: 'Every page reads live prices.' }], multi: false, api: '/api/v1/decisions/SHOP-2001/rule', kind: 'approval' as const };
-    const blockers = { head: 'Not ready to start: 2 things first', ready: false, go: true, time: 'Done in an hour.', steps: [{ id: 'r:SHOP-2001', html: 'Decide <a href="/w/shop/decisions/SHOP-2001">Prices are cached</a>. This work waits on it.', card }, { id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
+    const blockers = { head: 'Not ready to start: 2 things first', ready: false, go: true, untouched: true, span: 'an hour', steps: [{ id: 'r:SHOP-2001', html: 'Decide <a href="/w/shop/decisions/SHOP-2001">Prices are cached</a>. This work waits on it.', card }, { id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
     const run = { word: 'Not started' as const, tone: 'quiet' as const, done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5', 'SW-6', 'SW-7'] } };
     const c = draw(worked({ blockers, run }));
-    const box = c.querySelector('.ic-front > section.blk')!;
-    expect(box.querySelector('.blk-head')!.textContent).toBe('Not ready to start: 2 things first');
+    const box = c.querySelector('.ic-front > section.ic-move')!;
+    expect(box.querySelector('.ic-ask')!.textContent).toBe('Not ready to start: 2 things first.');
     expect([...box.querySelectorAll('.blk-n')].map((n) => n.textContent)).toEqual(['1', '2']);
     expect(box.querySelector<HTMLButtonElement>('.blk-go button')!.disabled).toBe(true);
     fireEvent.click([...box.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Yes, cache it'))!);
@@ -94,14 +94,14 @@ describe('an item agents work', () => {
     const sent = wire();
     const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
     const start = { picks: [pick, { host: 'laptop-1', title: 'Your machine, laptop-1' }], default: pick };
-    const blockers = { head: 'Not ready to start: 1 thing first', ready: false, go: false, time: 'Done in an hour.', steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
+    const blockers = { head: 'Not ready to start: 1 thing first', ready: false, go: false, untouched: true, span: 'an hour', steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
     const waiting = draw(item({ blockers, start }));
-    const go = waiting.querySelector('.ic-front > section.blk .blk-go')!;
-    expect(go.querySelector('.blk-said')!.textContent).toBe('When the step above is done, come back and start it here.');
-    expect(go.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+    const startOn = (c: Element): HTMLButtonElement[] => [...c.querySelectorAll<HTMLButtonElement>('.ic-move > .it-moves button')].filter((b) => b.textContent === 'Start on builder');
+    expect(waiting.querySelector('.ic-move > .ic-time')!.textContent).toBe('Start unlocks here when it is done. Then an hour of agent time.');
+    expect(startOn(waiting)[0]!.disabled).toBe(true);
     const ready = draw(item({ blockers: { ...blockers, head: 'Nothing stops it', ready: true, steps: [] }, start }));
-    const button = ready.querySelector<HTMLButtonElement>('.ic-front > section.blk .blk-go button')!;
-    expect(button.textContent).toBe('Start on builder');
+    const button = startOn(ready)[0]!;
+    expect(button.disabled).toBe(false);
     fireEvent.click(button);
     await settle();
     expect(sent.filter((x) => x.method === 'POST')[0]).toMatchObject({ url: `${api}/start`, body: {} });
@@ -110,10 +110,10 @@ describe('an item agents work', () => {
 
   test('when the catalog did not answer, Start says so beside it and offers no default', () => {
     const says = 'The catalog did not answer for the agent templates: the catalog did not answer in time';
-    const c = draw(item({ blockers: { head: 'Nothing stops it', ready: true, go: false, time: 'Done in an hour.', steps: [] }, start: { picks: [{ host: 'laptop-1', title: 'Your machine, laptop-1' }], says } }));
-    const go = c.querySelector('.ic-front > section.blk .blk-go')!;
-    expect(go.querySelector(':scope > .item-quiet')!.textContent).toBe(says);
-    expect([...go.querySelectorAll(':scope > button')]).toHaveLength(0);
+    const c = draw(item({ blockers: { head: 'Nothing stops it', ready: true, go: false, untouched: true, span: 'an hour', steps: [] }, start: { picks: [{ host: 'laptop-1', title: 'Your machine, laptop-1' }], says } }));
+    const go = c.querySelector('.ic-move > .it-moves')!;
+    expect(go.querySelector('.item-quiet')!.textContent).toBe(says);
+    expect([...go.querySelectorAll('button')].filter((b) => b.textContent?.startsWith('Start on ') && !b.closest('details'))).toHaveLength(0);
   });
 
   test('an order nothing can start says so on its own page, with the fix', () => {

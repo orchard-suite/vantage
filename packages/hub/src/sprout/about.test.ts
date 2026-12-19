@@ -68,9 +68,15 @@ describe('a conversation opened from a card', () => {
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);
   });
 
-  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it", async () => {
+  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it, and Triage names no move Sprout may make", async () => {
     const { t, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
+    // In Triage the step only talks: taking the work on, or dropping it, is the person's own press.
+    const talk = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
+    const talked = (await untoldAbout(t.ctx.db, (talk.body as unknown as ConversationSummary).id))!.text;
+    expect(talked).toContain("The move that ends it is the person's own press");
+    expect(talked).not.toContain('an agent may make it');
+    expect(ordersIn(talked)).toEqual([]);
     expect((await call('/api/v1/items/ANA-1/move', 'POST', { to: 'shaping' })).status).toBeLessThan(300);
     const before = (await call('/api/v1/items/ANA-1')).body['card'];
     const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });

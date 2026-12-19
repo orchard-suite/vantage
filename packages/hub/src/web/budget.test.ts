@@ -11,9 +11,10 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * The item page reads how the item weighs against its program's lines, one
  * statement (VAN-3151), and what Start offers its owner, one statement
  * (ORC-1025), and which open order holds it, one statement (VANW-2145).
- * An item with something before it reads its path (VAN-3182):
- * the lines with a start limit, then its items and their waits, a statement
- * for each step outward; an item with nothing before it reads none.
+ * An item not yet started reads its path (VAN-3182), since its card says
+ * whether it can start (VAN-5017): the lines with a start limit, then its
+ * items and their waits, a statement for each step outward. Work under way
+ * with nothing before it reads none.
  * Today reads the dashboards its tabs name, its own and its spaces', one
  * statement (VAN-5058), and those a bundle shares with the reader from a
  * space they are not in, one more (VAN-5079); a space's page reads its own, for its tabs and
@@ -31,7 +32,7 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
 const BUDGETS: Record<string, number> = {
   '/': 36,
   '/w/beacon': 45,
-  '/w/beacon/work/BCN-1': 69,
+  '/w/beacon/work/BCN-1': 71,
   '/w/beacon/work/BCN-2': 74,
   '/w/beacon/beacon-map': 33,
 };

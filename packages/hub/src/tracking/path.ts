@@ -41,6 +41,8 @@ interface Row {
   readonly size: string | null;
   readonly day: string | null;
   readonly holders: string[];
+  readonly owner_kind: 'user' | 'team' | null;
+  readonly owner_id: string | null;
   readonly asked: boolean;
   readonly gate: boolean;
   readonly visible: boolean;
@@ -52,7 +54,7 @@ async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vi
   return ctx.dbRead.query<Row>(
     `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, w.slug as workspace, i.labels ->> 'size' as size,
-            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
+            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
                from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
        from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.id in (select id from t)`,
@@ -123,6 +125,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       ...(r.size ? { size: r.size } : {}),
       time: timeOf(sized.get(r.kind_id) ?? [], r.size ?? undefined),
       ...(holder ? { holder } : {}),
+      ...(r.owner_kind && r.owner_id ? { owner: { kind: r.owner_kind, id: r.owner_id } } : {}),
       asked: r.asked,
       gate: r.gate,
       ...(r.day ? { day: r.day } : {}),

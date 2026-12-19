@@ -39,7 +39,10 @@ const STARTED = 'The person pressed Start on this item: this conversation is its
 /** What opening a conversation from a card did: nothing beyond the conversation itself. */
 const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
 
-/** The facts of the step a conversation was opened on (VAN-5043): its job, its plan, the move that ends it, and whether an agent may make that move here. */
+/** Where a question of the step's is kept, as a fact (VAN-3147): the opening text carries facts, and how the step is done is the guide's (VAN-5042 point 14). */
+const ASKS_ON_THE_ITEM = "A question asked on the item (vantage_item with ask) leads its page until the person answers it. One asked only in this conversation is not on the page, and is lost to it when the conversation is closed.";
+
+/** The facts of the step a conversation was opened on (VAN-5043): its job, its plan, the move that ends it, and whether an agent may make that move here. A step that decides whether the work is taken on says the move is the person's own press. */
 function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agentMay: boolean): string[] {
   const ends = job.ends;
   return [
@@ -47,8 +50,13 @@ function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agent
     `## The step: ${job.step}`,
     ...(job.asks ? [job.asks] : []),
     ...(plan ? [plan.ready ? 'Its plan is ready: it has all the move into Ready needs.' : `Its plan is not ready: it needs ${listed(plan.missing)}.`] : []),
-    ...(ends ? [`The move that ends it: ${ends.label}, to ${ends.text} (${ends.to}). ${agentMay ? 'At this step\'s level an agent may make it, as the person.' : 'At this step\'s level only a person makes it: the hub refuses it to an agent.'}`] : []),
+    ...(job.talks
+      ? [`The move that ends it is the person's own press, on the item's page: whether the work is taken on or dropped is theirs alone. This step's work is a view and a pick, in a few lines, and no move out of ${job.step} unless the person then tells you to make it.`]
+      : ends
+        ? [`The move that ends it: ${ends.label}, to ${ends.text} (${ends.to}). ${agentMay ? 'At this step\'s level an agent may make it, as the person.' : 'At this step\'s level only a person makes it: the hub refuses it to an agent.'}`]
+        : []),
     ...(job.instructions ? ['', '## How this program does the step', job.instructions] : job.guide ? [`The guide's topic on how the step is done: ${job.guide}.`] : []),
+    ASKS_ON_THE_ITEM,
     '',
     `The person pressed ${job.button} on ${key}. Opening it moved nothing and woke nothing else.`,
   ];

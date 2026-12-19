@@ -269,9 +269,10 @@ export function Runs({ p }: { readonly p: RunsShown }) {
  * Start (ORC-0077 points 10 and 11): run the item as a conversation, on an
  * agent template on the shared host or a machine of the reader's own. One
  * press takes the default; the menu beside it picks another. The run opens
- * in Sprout, already at work.
+ * in Sprout, already at work. A run at work is joined here; one that ended
+ * is read from the card's menu.
  */
-export function StartMenu({ api, start, wait = false, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly wait?: boolean; readonly from?: DockStore }) {
+export function StartMenu({ api, start, wait = false, lead = false, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly wait?: boolean; readonly lead?: boolean; readonly from?: DockStore }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!start) return null;
@@ -291,15 +292,15 @@ export function StartMenu({ api, start, wait = false, from = dock }: { readonly 
   const others = start.picks.filter((x) => x !== start.default && !(x.host === start.default?.host && x.template === start.default?.template));
   return (
     <>
-      {start.runs?.map((r) => (
-        <button key={r.id} type="button" className="btn sm" title={`Open it in Sprout: ${r.state === 'working' ? 'it works now, and you can talk to it as it does' : 'its words so far'}`} onClick={() => from.open(r.id)}>
+      {start.runs?.filter((r) => r.state === 'working').map((r) => (
+        <button key={r.id} type="button" className="btn sm" title="Open it in Sprout: it works now, and you can talk to it as it does" onClick={() => from.open(r.id)}>
           <Icon name="chat" size={14} />
-          {`${r.state === 'working' ? 'Join' : 'Open'} ${r.title || 'the conversation'}`}
+          {`Join ${r.title || 'the conversation'}`}
         </button>
       ))}
       {start.says ? <p className="item-quiet">{start.says}</p> : null}
       {start.default ? (
-        <button type="button" className="btn sm" disabled={busy || wait} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
+        <button type="button" className={lead ? 'btn primary' : 'btn sm'} disabled={busy || wait} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
           <Icon name="play" size={14} />
           {`Start on ${start.default.title}`}
         </button>

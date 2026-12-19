@@ -107,7 +107,12 @@ export interface StepJob {
   readonly instructions?: string;
   /** The move on out of the step: the plan's approval, or the first move on. */
   readonly ends?: { readonly to: string; readonly label: string; readonly text: string };
+  /** The step decides whether the work is taken on at all: its moves are the person's own press, and Sprout only talks (VAN-5084). */
+  readonly talks?: true;
 }
+
+/** Whether a state is where its kind's work is taken on or dropped: its first state, not yet started. */
+export const takesOn = (def: KindDef, state: string): boolean => def.states[0]?.id === state && def.states[0].class === 'not-started';
 
 /** The Sprout work of the step an item stands in, where that step's work is a person's. */
 export function stepJob(def: KindDef, state: string): StepJob | undefined {
@@ -125,5 +130,6 @@ export function stepJob(def: KindDef, state: string): StepJob | undefined {
     ...(s.guide ? { guide: s.guide } : {}),
     ...(def.stepRules?.[state] ? { instructions: def.stepRules[state] } : {}),
     ...(on ? { ends: { to: on.to, label: on.label ?? on.to, text: to?.text ?? on.to } } : {}),
+    ...(takesOn(def, state) ? { talks: true as const } : {}),
   };
 }

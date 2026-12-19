@@ -7,7 +7,7 @@
  * beside it, what the move needs from elsewhere: a parent whose move is
  * the reader's, and the open work it waits on. One layout for every kind:
  * all of it sits in a column (the head, what waits on the reader, its
- * start, its run, the moves, what the work is, Done when, parts, files,
+ * run, its one card, what the work is, Done when, parts, files,
  * and its activity, open) beside a rail of its facts, when it should be
  * done, and its links, from the top. A part that is ready has Start, the
  * same order its run sheet opens. Every button calls the same verbs the API and the agents
@@ -42,7 +42,8 @@ import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
 import { FindProof } from './item-proof.tsx';
 import { AtWork, atWork } from './item-at-work.tsx';
-import { StartBox } from './item-start.tsx';
+import { Go, StartSteps, startTime } from './item-start.tsx';
+import { dock } from '../frame/dock-store.ts';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
@@ -85,7 +86,7 @@ function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
 }
 
 /** Hold it, watch it to hear about it without holding it, move it out of its track (drop it, park it), or, last, start it by hand. */
-function MoreMenu({ m, aside, hand, press }: { readonly m: ItemModel; readonly aside: readonly MoveModel[]; readonly hand: readonly MoveModel[]; readonly press: (o: MoveModel) => void }) {
+function MoreMenu({ m, aside, hand, press, more }: { readonly m: ItemModel; readonly aside: readonly MoveModel[]; readonly hand: readonly MoveModel[]; readonly press: (o: MoveModel) => void; /** What the card offers beside its lead: each a label and its act. */ readonly more: readonly { readonly label: string; readonly title: string; readonly act: () => void }[] }) {
   const w = useWrite();
   const act = (path: 'hold' | 'release', body: unknown) => () => void w.run('POST', `${m.api}/${path}`, body);
   return (
@@ -107,6 +108,11 @@ function MoreMenu({ m, aside, hand, press }: { readonly m: ItemModel; readonly a
         <button role="menuitem" type="button" title={m.watching ? 'Stop hearing about it' : 'Get updates without working on it'} onClick={act(m.watching ? 'release' : 'hold', { watch: true })}>
           {m.watching ? 'Stop watching' : 'Watch'}
         </button>
+        {more.map((x) => (
+          <button key={x.label} role="menuitem" type="button" title={x.title} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); x.act(); }}>
+            {x.label}
+          </button>
+        ))}
         {hand.map((o) => (
           <button key={o.to} role="menuitem" type="button" title={`${o.label}: you take it and work it yourself`} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); press(o); }}>
             {`${o.button} by hand`}
@@ -176,18 +182,46 @@ function MyPart({ x }: { readonly x: PartRow }) {
   );
 }
 
+type Gone = NonNullable<ItemModel['dropped']>;
+
+/** Work the item waits on that was set aside: it cannot be built as written, and the line says what is left to do. */
+function Dropped({ d, shaping, aside }: { readonly d: Gone; readonly shaping: boolean; readonly aside?: string | undefined }) {
+  const was = (x: Gone[number]): string => `${/ed$/.test(x.state) ? `was ${x.state}` : `was set aside as ${x.state}`}${x.since ? (/^(today|yesterday)$/.test(x.since) ? ` ${x.since}` : ` on ${x.since}`) : ''}`;
+  return (
+    <p className="ic-stop">
+      It waits on{' '}
+      {d.map((x, i) => (
+        <span key={x.key}>
+          {i ? ' and ' : ''}
+          {x.url ? (
+            <a href={x.url} title={x.title}>
+              {x.key}
+            </a>
+          ) : (
+            x.key
+          )}
+          , which {was(x)}
+        </span>
+      ))}
+      . It cannot be built as written{aside ? `: ${shaping ? 'shape it again' : 'change its plan'}, or ${aside.toLowerCase()} it.` : '.'}
+    </p>
+  );
+}
+
 /**
- * The move card (VAN-5017): whose move it is, with the track of its kind's
- * states and the card's tools on one line; then what it asks, as one
- * question, and where it stands under it; then, for a proposal, each change
- * as a card; and every move open to the reader on one bar at its foot. The
- * first move on is the primary one, unless the move needs the reader
- * elsewhere first; a move back or aside is quiet. One that needs no note
- * goes at once.
+ * The item's one card (VAN-5017, VAN-5084): whose move it is, with the track of its
+ * kind's states and the card's tools on one line; then one sentence, what
+ * it asks or whether it can start, and where it stands under it; then what
+ * stops its start, in order (VAN-0024), and work it waits on that was set
+ * aside; then, for a proposal, each change as a card; and the acts on one
+ * bar at its foot, one of them the lead: the step's own button, the first
+ * move on, or Start. What is beside the point of the step is in the menu.
+ * A move back or aside is quiet. One that needs no note goes at once.
  */
 function Band({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [opened, setOpen] = useState<string | null>(null);
+  const [proving, setProving] = useState(false);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const moves = m.state.moves;
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
@@ -204,6 +238,8 @@ function Band({ m }: { readonly m: ItemModel }) {
   const steps = !asking && !up ? m.state.steps : undefined;
   // A move that takes it by hand, where agents can work it, is the last choice, in the menu (VANW-2145).
   const hand = shown.filter((o) => o.byHand);
+  // Whether to take the work on has two answers, and so does work whose ground was set aside: the first move aside sits beside the lead.
+  const drop = !proposal && (m.track?.[0]?.at === 'now' || !!m.dropped) ? shown.find((o) => !o.byHand && o.way === 'aside') : undefined;
   const onCard = shown.filter((o) => !o.byHand);
   const first = asking || leadSprout || up || steps || proposal ? undefined : ((m.state.lead ? onCard.find((o) => o.to === m.state.lead) : undefined) ?? onCard.find((o) => o.way === 'on'));
   const note = moves.find((o) => o.to === opened);
@@ -225,22 +261,34 @@ function Band({ m }: { readonly m: ItemModel }) {
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
   const hero = !away && !asking ? m.hero : undefined;
   const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'word' || hero?.look === 'dropped';
-  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
-  const quiet = !hero && !yours && !lead && !leadSprout && !proposal;
   // The card's headline is what it asks, when it asks; where it stands follows it, or a proposal's reason does.
   const ask = !away && !asking && !carded.length ? m.state.ask : undefined;
+  // What stops its start, and the start itself, once the step's own ask is behind it (VAN-0024).
+  const sb = !asking && !up && !steps ? m.blockers : undefined;
+  const order = sb?.go && m.run ? m.run : undefined;
+  const starts = !!sb && !ask && !proposal && (sb.steps.length > 0 || !!order || !!sb.handout || !!m.start);
+  const ready = starts && sb.ready;
+  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
+  const quiet = !hero && !yours && !lead && !leadSprout && !proposal && !starts && !m.dropped;
+  // Beside the point of the step, in the menu: what Sprout said before, charting it, and proof for work done elsewhere.
+  const more = [
+    ...(m.start?.runs ?? []).filter((r) => r.state !== 'working').map((r) => ({ label: `Open ${r.title || 'the Sprout conversation'}`, title: 'Read what Sprout said about it', act: () => dock.open(r.id) })),
+    ...(m.chart ? [{ label: 'Plan this', title: 'Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what', act: () => void w.run('POST', '/api/v1/items/batch', m.chart) }] : []),
+    ...(m.findProof && !away && hero?.look !== 'word' ? [{ label: 'Find proof in mail and Teams', title: 'For work done outside the hub', act: () => setProving(true) }] : []),
+  ];
   const tools = (
     <div className="ic-tools">
       {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
       <PinMenu what={{ kind: 'item', ref: m.key }} />
-      <MoreMenu m={m} aside={proposal ? [] : onCard.filter((o) => o.way === 'aside')} hand={hand} press={press} />
+      <MoreMenu m={m} aside={proposal ? [] : onCard.filter((o) => (o.way === 'aside' && o !== drop) || (starts && o.way === 'back'))} hand={hand} press={press} more={more} />
     </div>
   );
   const acts = [
     leadSprout ? step : null,
     proposal ? <AcceptChanges key="accept" api={m.api} p={proposal} off={off} /> : null,
     // A proposal's answers are all on its card: accept, and declining it beside.
-    ...onCard.filter((o) => o.way !== 'aside' || proposal).map((o) => (
+    // A card about the start holds the start alone: a move back is in the menu, beside the moves aside.
+    ...onCard.filter((o) => (o.way !== 'aside' || proposal || o === drop) && !(starts && o.way === 'back')).map((o) => (
       <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : o.way === 'aside' ? 'btn ghost' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
         {o.button}
       </button>
@@ -256,16 +304,12 @@ function Band({ m }: { readonly m: ItemModel }) {
         <Icon name="close" size={14} />
       </ActButton>
     ) : null,
-    m.chart ? (
-      <ActButton key="chart" url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what">
-        <Icon name="layers" size={14} />
-      </ActButton>
-    ) : null,
     m.stamp ? <Stamp key="stamp" k={m.key} s={m.stamp} /> : null,
-    // Done on a word leads with Find proof; an open item offers it beside its moves.
-    m.findProof && !away ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} /> : null,
+    // Done on a word leads with Find proof; an open item finds it from the menu.
+    m.findProof && !away && (hero?.look === 'word' || proving) ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} go={proving} /> : null,
   ].filter(Boolean);
-  const start = m.blockers ? null : <StartMenu api={m.api} start={m.start} />;
+  // Start shows once the step's own ask is behind it; it leads when nothing stops it, and waits when something does.
+  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu api={m.api} start={m.start} wait={starts && !ready} lead={ready && !lead} /> : null;
   const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;
   return (
     <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">
@@ -291,11 +335,27 @@ function Band({ m }: { readonly m: ItemModel }) {
         ) : ask ? (
           <>
             <h2 className="ic-ask">{ask}</h2>
+            {m.dropped ? <Dropped d={m.dropped} shaping={m.state.text === 'Shaping'} aside={drop?.button} /> : null}
             {proposal?.reason ? <p className="ic-said" dangerouslySetInnerHTML={{ __html: proposal.reason.html }} /> : <p className="ic-said">{m.state.says}</p>}
           </>
+        ) : starts ? (
+          <>
+            <h2 className="ic-ask">{ready && (order || m.start) ? 'Ready to start. Nothing stops it.' : `${sb.head}.`}</h2>
+            {m.dropped ? <Dropped d={m.dropped} shaping={false} aside={drop?.button} /> : null}
+            <p className="ic-said">{`${sb.untouched ? 'No waiting decision touches it. ' : ''}${ready ? startTime(sb) : m.state.says}`}</p>
+          </>
         ) : (
-          <p className="ic-says">{m.state.says}</p>
+          <>
+            <p className="ic-says">{m.state.says}</p>
+            {m.dropped ? <Dropped d={m.dropped} shaping={false} aside={drop?.button} /> : null}
+          </>
         )}
+        {sb && (sb.steps.length || sb.handout) ? <StartSteps s={sb} /> : null}
+        {order && starts ? (
+          <div className="blk-go">
+            <Go run={order} ready={sb.ready} left={sb.steps.length} />
+          </div>
+        ) : null}
         {up ? <ParentAsk up={up} /> : null}
         {steps ? <YourSteps rows={steps} /> : null}
         {mine ? <MyPart x={mine} /> : null}
@@ -316,14 +376,11 @@ function Band({ m }: { readonly m: ItemModel }) {
       {acts.length || start || hint ? (
         <div className="it-moves">
           {acts}
-          {hint || start ? (
-            <span className="ic-end">
-              {hint}
-              {start}
-            </span>
-          ) : null}
+          {start}
+          {hint ? <span className="ic-end">{hint}</span> : null}
         </div>
       ) : null}
+      {m.dropped ? <p className="ic-time">No finish date while what it waits on is dropped.</p> : starts && !ready ? <p className="ic-time">{startTime(sb)}</p> : null}
     </section>
   );
 }
@@ -342,7 +399,7 @@ function Sec({ id, title, n, children }: { readonly id: string; readonly title: 
 }
 
 /** A forecast cannot hold while the item waits on an answer or on work not started (VAN-3147). */
-const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.agents.runs.question.step ? 'It waits on you to do a step' : 'It waits on your answer') : m.waits ? 'It waits on other work' : null);
+const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.agents.runs.question.step ? 'It waits on you to do a step' : 'It waits on your answer') : m.dropped ? 'What it waits on was dropped' : m.waits ? 'It waits on other work' : null);
 
 type Ask = NonNullable<Sheet['order']>;
 
@@ -401,8 +458,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             />
             {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
             <YourMove item={m} />
-            {/* Then whether it can start and what stops it, in order, with the start last (VAN-0024); then the run at work on it (VANW-2145). */}
-            {m.blockers ? <StartBox s={m.blockers} run={m.run} api={m.api} {...(m.start ? { start: m.start } : {})} /> : null}
+            {/* Then the run at work on it (VANW-2145), and the one card: whose move, what stops its start, and the start (VAN-0024). */}
             <AtWork m={m} />
             {m.run ? <RunSheet r={m.run} /> : null}
             <Band m={m} />

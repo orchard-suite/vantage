@@ -156,6 +156,11 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .blk-said a{color:inherit}
 .blk-go>.alert{flex-basis:100%;margin:0}
 .blk-time{margin:0;color:var(--muted);font-size:var(--fs-s)}
+.ic-time{margin:0;padding:0 20px 14px;background:var(--sunken);color:var(--muted);font-size:var(--fs-s)}
+.ic-stop{margin:0;padding:10px 12px 10px 30px;position:relative;border-radius:var(--r-m);background:var(--warn-bg);color:var(--ink);font-size:var(--fs-m);line-height:1.5}
+.ic-stop::before{content:"";position:absolute;left:12px;top:17px;width:8px;height:8px;border-radius:var(--r-pill);background:var(--warn-ink)}
+.ic-stop a{color:inherit;font-family:var(--mono);font-size:.92em;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
+.ic-now>.blk-steps>li:first-child{border-top:1px solid var(--line);padding-top:12px}
 @media (max-width:640px){.blk{padding:14px}.blk-steps>li{grid-template-columns:24px minmax(0,1fr)}.blk-steps>li>.btn{grid-column:2;justify-self:start}}
 @container main (max-width:860px){
 .ic-body{grid-template-columns:minmax(0,1fr)}

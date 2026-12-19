@@ -3,7 +3,7 @@
  * the messages that best show the item done, and the one they pick is
  * linked as its proof, which closes it or certifies it.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { get } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -12,7 +12,7 @@ import type { Found } from '../../../hub/src/tracking/message-find.ts';
 
 type Asked = { readonly at: 'idle' } | { readonly at: 'reading' } | { readonly at: 'read'; readonly found: Found } | { readonly at: 'failed'; readonly why: string };
 
-export function FindProof({ url, api, lead = false }: { readonly url: string; readonly api: string; readonly lead?: boolean }) {
+export function FindProof({ url, api, lead = false, go = false }: { readonly url: string; readonly api: string; readonly lead?: boolean; /** Opened from the card's menu: it reads at once. */ readonly go?: boolean }) {
   const [asked, setAsked] = useState<Asked>({ at: 'idle' });
   const w = useWrite();
   const look = (): void => {
@@ -22,6 +22,9 @@ export function FindProof({ url, api, lead = false }: { readonly url: string; re
       (e: unknown) => setAsked({ at: 'failed', why: e instanceof Error ? e.message : 'Your mail and Teams could not be read just now.' }),
     );
   };
+  useEffect(() => {
+    if (go) look();
+  }, [go]);
   const open = asked.at !== 'idle';
   return (
     <div className="ip">

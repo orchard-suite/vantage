@@ -31,6 +31,8 @@ export interface PathItem {
   readonly time: ScheduleTime;
   /** The people who hold it by hand, by name. */
   readonly holder?: string;
+  /** Who owns it: the one who starts it where nothing else does. */
+  readonly owner?: { readonly kind: 'user' | 'team'; readonly id: string };
   readonly asked: boolean;
   /** It stands in a state whose way out is an approval, a check, or a review by someone else (VAN-3152). */
   readonly gate: boolean;

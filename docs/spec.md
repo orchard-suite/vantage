@@ -3176,7 +3176,8 @@ the systems they decide about (VAN-3001).
   choice as the reason, and the question and answer are kept in `said`
   (VAN-0017). An item's page opens with whether it can start: each
   person step it cannot finish without, in order, answered in place, and
-  its start last.
+  its start last. Work it waits on that nobody has started is a step
+  too, its owner's to start, since nothing starts by itself.
 - **Ruling (VAN-3069, VAN-3073, VAN-2016).** Who rules a record is its
   ruling policy: `rulers` (`person:`, `team:`, `steward`, `owner`,
   `record-owner`, `deciders`), `needs`, `separate`, `agents`,
@@ -3938,7 +3939,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `guide`): Triage, Shaping, and Verifying on the agentic base. The
   item's page and its Desk card offer that button in place of Ask; it
   opens Sprout in the dock on the step's work, and Sprout makes the move
-  that ends it only on the person's yes. Shaping shows a ready plan's
+  that ends it only on the person's yes. The first step, which decides
+  whether the work is taken on, only talks (VAN-5084): Sprout gives its
+  view and its pick, and Accept and Decline stay the person's own press.
+  A question a step cannot go on without is asked on the item, so its
+  page opens on it (VAN-3147). Shaping shows a ready plan's
   writer with Approve and Send back (a note to the writer), or what is
   missing with no Approve. Hand to agents shows only where a standing
   delegation in force covers the kind, and names the agent that starts.
@@ -4528,10 +4533,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage and the item page
   offer Snooze; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
-- **The item page.** An item's page reads as sentences before fields:
+- **The item page.** An item's page opens on one card (VAN-5017, VAN-5084): whose
+  move it is, one sentence, and one main button. The sentence is what
+  the step asks, or, once the step's own ask is behind it, whether the
+  work can start; what stops the start sits in the card, in order
+  (VAN-0024), with Start last, off until the steps above clear. The
+  move is the reader's when it is theirs, when it is their own agents'
+  and none has started, or when a step before the start is theirs. Work
+  it waits on that was set aside is said in the card, with no finish
+  date while it stands (VAN-3156). What is beside the point of the step
+  is in the card's menu: charting it, finding proof for work done
+  elsewhere, what Sprout said before, a move back, and taking it by
+  hand. The page reads as sentences before fields:
   its head says in one sentence its state, since when, and who works it
   (the run at work now, a run paused for its agent, the people on it, or
-  nobody), above the track of its states; who owns it; a warning when
+  nobody; who filed it and when, while it stands where it was filed),
+  above the track of its states; who owns it; a warning when
   the forecast waits on an item that has not started or is parked; the
   moves open to the reader; where its commits went; when it should be
   done (VAN-5044) as a heading in words, its range on a line from today,
