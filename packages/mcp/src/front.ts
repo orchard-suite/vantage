@@ -13,6 +13,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, typ
 import { GROUPS, READS, groupOf } from './catalog.ts';
 import { BUDGET } from './budget.ts';
 import { meantArguments, shaped } from './meant.ts';
+import { argumentOf, argumentText, howToCall } from './schema-text.ts';
 
 /** Whatever holds the tools: an MCP server in this process, a hub over HTTP, or both. */
 export interface Backend {
@@ -186,9 +187,15 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
     const every = (await backend.listTools()).filter((t) => !opts.core.includes(t.name));
     const inGroup = (g: string): Tool[] => every.filter((t) => (groupOf(t.name) ?? 'other') === g);
     if (typeof args.tool === 'string') {
-      const tool = every.find((t) => t.name === args.tool);
-      if (!tool) return { result: text(`no tool ${args.tool}; groups: ${Object.keys(GROUPS).join(', ')}`, true) };
-      if (args.arguments === undefined) return { result: text(`${tool.name}: ${tool.description ?? ''}\narguments: ${JSON.stringify(tool.inputSchema)}`) };
+      // tool#argument reads one argument whole, as an address reads one part.
+      const [name, part] = args.tool.split('#', 2) as [string, string | undefined];
+      const tool = every.find((t) => t.name === name);
+      if (!tool) return { result: text(`no tool ${name}; groups: ${Object.keys(GROUPS).join(', ')}`, true) };
+      if (part !== undefined) {
+        if (args.arguments !== undefined) return { result: text(`${name}#${part} names one argument to read; call the tool as ${name}`, true) };
+        return { result: text(argumentText(name, tool.inputSchema, part) ?? `${name} takes no argument ${part}; vantage_tool {"tool":"${name}"} lists them`, argumentOf(tool.inputSchema, part) === undefined) };
+      }
+      if (args.arguments === undefined) return { result: text(howToCall(tool, BUDGET.answerChars)) };
       const given = (args.arguments ?? {}) as Record<string, unknown>;
       return { result: await asMeant(tool, given, (a) => backend.callTool(tool.name, a)), called: tool.name };
     }
