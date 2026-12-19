@@ -103,7 +103,7 @@ export const DECISIONS_CSS = `
 .rc-why{margin:0}
 .rc-decide>p{margin:0;color:var(--ink2);font-size:var(--fs-m)}
 .rc-says,.rc-side{display:flex;flex-direction:column;gap:8px;min-width:0}
-.rc-says{margin-top:22px;padding-top:18px;border-top:1px solid var(--ink)}
+.rc-says{margin-top:22px}
 .rc-says>.caps,.rc-side>.caps,.rc-rule>.caps,.rc-owes>.caps{color:var(--muted)}
 .rc-lead{margin:0 0 6px;font:400 22px/1.4 var(--display);color:var(--ink);text-wrap:pretty}
 .rc-lead p{margin:0}
