@@ -61,5 +61,8 @@ export const WAKE_HOLD_MINUTES = 10;
 /** How long a beating run may go unheard before it is lost: three beats of the bridge. It lives here, with no imports, so the wake's SQL can read it while the liveness module loads. */
 export const LOST_SECONDS = 45;
 
+/** The SQL that says a run's claim no longer holds though its end has not come: the run ended, or it beats and went unheard. `r` is the run's row. */
+export const RUN_GONE_SQL = `(r.ended is not null or (r.beats and greatest(r.seen_at, r.last_at) < now() - make_interval(secs => ${LOST_SECONDS})))`;
+
 /** The longest a wake holds an item for a session that still beats, or whose machine sleeps with a listener. */
 export const WAKE_HOLD_DAYS = 2;

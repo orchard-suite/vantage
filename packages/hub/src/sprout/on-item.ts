@@ -14,8 +14,8 @@ import { channelName } from '../db/db.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { hubSession } from '../auth/principal.ts';
-import { RUN_GONE_SQL } from '../tracking/liveness.ts';
-import { SPROUT_AGENT } from './principal.ts';
+import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
+import { SPROUT_AGENT } from './agent.ts';
 
 /** How a conversation works its item: on a step's button, or to done, from Start or by its claim. */
 export type Works = 'step' | 'start';
