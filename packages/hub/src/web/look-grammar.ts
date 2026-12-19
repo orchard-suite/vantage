@@ -1,6 +1,6 @@
 /**
  * The grammar's look (grammar.ts): the key chip, the mark tile and page
- * header, the faces, the menu button, the segmented control, the hover
+ * header with its rose rule (VAN-5083), the faces, the menu button, the segmented control, the hover
  * card, the peek, and the Display popover. Families tint a face through the
  * kit's `.fam-*` slots, so a name keeps its color everywhere.
  */
@@ -9,7 +9,7 @@ export const GRAMMAR_CSS = `
 a.key{cursor:pointer}
 a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2)}
 .v-key,.ref{white-space:nowrap}
-.phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding-bottom:12px;border-bottom:2px solid var(--mark)}
 .phead.above>.ptile{margin-top:26px}
 .pmain{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pabove{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:22px;color:var(--muted);font-size:var(--fs-s)}
