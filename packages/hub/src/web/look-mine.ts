@@ -2,7 +2,9 @@
  * My work's look (VAN-5044 point 4, VAN-5045, the approved site plan):
  * three small cards on top (the reader's move, what is coming, their
  * orders), the year's goals in one line that opens, then the list with
- * the row every list shares. On a narrow screen the cards stack.
+ * the row every list shares. On a narrow screen the cards stack; on a
+ * phone they are one line of facts that scrolls sideways, and the lens
+ * moves from the header onto the control line (VAN-5067).
  */
 export const MINE_CSS = `
 .mw-page{display:flex;flex-direction:column;gap:16px;width:100%;padding:8px 0 48px}
@@ -40,6 +42,20 @@ export const MINE_CSS = `
 @container main (max-width:899px){
 .mw-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .mw-ords{grid-column:1/-1}
+}
+.mw-lens-ph{display:none}
+@container main (max-width:640px){
+.mw-page>.phead>.pacts{display:none}
+.mw-lens-ph{display:inline-flex}
+.mw-cards{display:flex;flex-wrap:nowrap;gap:16px;overflow-x:auto;scrollbar-width:none}
+.mw-cards>.mw-card{flex:none;flex-direction:row;align-items:baseline;gap:6px;padding:0;border:0;border-radius:0;background:none}
+.mw-card h2{font-weight:400;color:var(--muted)}
+.mw-card .mw-n{order:-1;font:var(--w-strong) var(--fs-m)/1.3 var(--font)}
+.mw-bar{display:none}
+.mw-ords ul{flex-direction:row;gap:12px}
+.mw-ords li{display:flex;gap:6px;padding:0;border:0}
+.mw-ords li+li{border:0}
+.mw-ords li a{white-space:nowrap}
 }
 @container main (max-width:479px){
 .mw-ords li a,.mw-gd{min-height:24px;line-height:24px}

@@ -12,8 +12,8 @@ export const LIST_CSS = `
 .work-page{display:flex;flex-direction:column;gap:14px;min-width:0}
 .work-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
 .work-bar .sp{flex:1}
-.work-page:not(.gpl)>.work-bar{border-bottom:0;padding-bottom:0}
-@container main (max-width:640px){.work-page:not(.gpl)>.work-bar:not(:has(.wk-save)){flex-wrap:nowrap}.work-page:not(.gpl)>.work-bar>.btn{flex:none}.wk-keep{width:44px;height:44px;padding:0;justify-content:center}.wk-keep>.wk-keep-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar){border-bottom:0;padding-bottom:0}
+@container main (max-width:640px){:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar):not(:has(.wk-save)){flex-wrap:nowrap}:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar)>.btn{flex:none}.wk-keep{width:44px;height:44px;padding:0;justify-content:center}.wk-keep>.wk-keep-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .bv-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .bv-bar .sp{flex:1}
 .bv-bar .chip{height:26px;padding:0 10px;text-decoration:none}

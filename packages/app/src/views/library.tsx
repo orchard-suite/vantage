@@ -14,7 +14,7 @@ import { FORM_WORD, docUrl, libraryHref, narrowed, plural, sections, type Librar
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
 import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
-import { PageHeader, SpaceTile } from '../kit/marks.tsx';
+import { ControlLine, PageHeader, SpaceTile } from '../kit/marks.tsx';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -316,8 +316,10 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   return (
     <div className="libpage">
       <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} {...(here ? {} : { help: 'What the organization knows and decided, newest first.' })} actions={actions} />
-      <ViewsStrip v={m.views} />
-      <FilterBarView f={m.bar} after={<LookSeg m={m} />} />
+      <ControlLine>
+        <ViewsStrip v={m.views} />
+        <FilterBarView f={m.bar} after={<LookSeg m={m} />} />
+      </ControlLine>
       <div className="libgrid">
         <div className="lib-main">
           {filtered ? null : <StarredStrip m={m} />}

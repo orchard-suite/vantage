@@ -1,5 +1,7 @@
 /** The Goals place's own layout (VAN-5054): the scope switch and the year, in a row above the goals; the picture, with what takes it out of the place above it; the heat map of scopes by month. */
 export const GOALS_PLACE_CSS = `
+.gpl-views-ph{display:none}
+@container main (max-width:640px){.gpl-views-ph{display:flex}.gpl .wk-views{display:none}}
 .gpl-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .gpl-bar .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 .gpl-bar .seg>a{white-space:nowrap}

@@ -30,7 +30,24 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .help-b:hover,.help-b[aria-expanded=true]{color:var(--ink2)}
 .help-at>.help-pop{left:0;right:auto;width:360px;padding:12px 14px;color:var(--ink2);line-height:1.5;text-wrap:pretty}
 .help-pop p{margin:0}.help-pop p+p{margin-top:8px}
-@media (max-width:640px){.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{margin-top:0}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
+/* A phone keeps the facts, the line above the title, and the controls to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
+@media (max-width:640px){.psub,.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.psub>*,.pabove>*,.pacts>*{flex:none}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{margin-top:0}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
+/* A page's controls (ControlLine): their own rows on a wide screen, one line that scrolls sideways on a phone (VAN-5067). */
+.ctl{display:contents}
+@container main (max-width:640px){
+.ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.ctl>*,.ctl .work-bar>*,.ctl .wk-tools>*,.ctl .wv-at>*{flex:none}
+.ctl :is(.wv-at,.work-bar,.wk-tools){display:flex;flex:none;flex-wrap:nowrap;gap:8px;margin:0;padding:0;border:0}
+.ctl .wv-ph{padding:0}
+.ctl .wv-ph :is(.select,.selbtn){width:auto}
+.ctl>.work-bar{flex:1 0 auto}
+.ctl .wf{flex:1 0 auto;min-width:min(240px,62vw)}
+.ctl .wq{flex-wrap:nowrap}
+.ctl .wq-t{white-space:nowrap}
+.ctl .wq-in{flex:1 0 96px}
+.ctl .wk-facets{overflow:visible;mask-image:none}
+.ctl :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}
+}
 .metas{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .avatar.face{width:20px;height:20px;font-size:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent);letter-spacing:-.03em}
 .avatar.face.sm{width:16px;height:16px;font-size:8px;letter-spacing:-.04em}

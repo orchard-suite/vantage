@@ -11,9 +11,9 @@ import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import { ControlLine, PageHeader } from '../kit/marks.tsx';
 import { ViewMenu, ViewTabs } from '../kit/view-tabs.tsx';
-import { FilterBarView, SaveView, ViewsAside } from './work-bars.tsx';
+import { FilterBarView, SaveView, ViewsAside, ViewsStrip } from './work-bars.tsx';
 import { DisplayPopover, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 import type { GoalsReview } from '../../../hub/src/web/goals-review.ts';
@@ -87,7 +87,13 @@ function GoalsPlace({ m }: { readonly m: Place }) {
       <div className="wk">
         <ViewsAside v={m.views} />
         <div className="wk-main">
-          <FilterBarView key={m.filter.query} f={m.filter} />
+          <ControlLine>
+            {/* A phone picks the view from a menu on the control line, in place of the views down the side. */}
+            <span className="gpl-views-ph">
+              <ViewsStrip v={m.views} />
+            </span>
+            <FilterBarView key={m.filter.query} f={m.filter} />
+          </ControlLine>
           {m.views.save ? (
             <div className="wk-meta">
               <span className="sp" />

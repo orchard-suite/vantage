@@ -12,7 +12,7 @@ import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Alert } from '../kit/alert.tsx';
 import { MenuButton } from '../kit/controls.tsx';
-import { PageHeader } from '../kit/marks.tsx';
+import { ControlLine, PageHeader } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
@@ -75,13 +75,15 @@ export function QueryView({ view: m }: { readonly view: Page }) {
           </>
         }
       />
-      <ViewsStrip v={m.views} {...(m.tally ? { after: <Tally t={m.tally} /> } : {})} />
-      <FilterBarView key={m.filter.query} f={m.filter} {...(count ? { count } : {})} {...(m.save ? { after: <SaveChanges m={m} s={m.save} /> } : {})} />
-      <div className="wk-tools">
-        <Facets facets={m.facets} />
-        <span className="sp" />
-        {m.pop && m.list ? <ListTools o={m.list.source.options} pop={m.pop} /> : null}
-      </div>
+      <ControlLine>
+        <ViewsStrip v={m.views} {...(m.tally ? { after: <Tally t={m.tally} /> } : {})} />
+        <FilterBarView key={m.filter.query} f={m.filter} {...(count ? { count } : {})} {...(m.save ? { after: <SaveChanges m={m} s={m.save} /> } : {})} />
+        <div className="wk-tools">
+          <Facets facets={m.facets} />
+          <span className="sp" />
+          {m.pop && m.list ? <ListTools o={m.list.source.options} pop={m.pop} /> : null}
+        </div>
+      </ControlLine>
       {said ? <Alert live>{said}</Alert> : null}
       {m.list ? <ListEngine src={m.list.source} d={m.list.display} picked={picked} pick={pick} clear={clear} say={setSaid} /> : null}
       <p className="none-here">
