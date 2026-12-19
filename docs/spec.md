@@ -5157,7 +5157,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its words and sends none. An agent's question is one of three things,
   which it names (VAN-3186): a ruling where the work clashes with a
   record or an item it names, a choice between two answers that are each
-  the best, or a step only the person can do, or a fact only they hold.
+  the best, or a fact only the person holds. A step only the person can
+  do is the third thing an agent may bring, and it is never a question:
+  it is a step card (`task`), which says why it is theirs.
   Any other is refused with what to do in its place: leave to go on is
   never asked, and where an item is filed is the agent's pick, noted on
   the item. What may wait on a person is one table of standing rules

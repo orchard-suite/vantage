@@ -60,7 +60,7 @@ describe('a step a person must do', () => {
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     const count = async () => Number((await t.ctx.db.query<{ n: string }>('select count(*) as n from item_rows'))[0]!.n);
     const before = await count();
-    const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.' }, 's1');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands' }] }, 's1');
     expect(filed.line).toContain('they are one card on ADA-1, a button for each, with no item of their own');
     expect(await count()).toBe(before);
     const work = await item('ADA-1');
@@ -69,8 +69,8 @@ describe('a step a person must do', () => {
     expect(work.links.some((l) => l.rel === 'waits-on')).toBe(false);
     expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'))).turn).toContain('to do its step');
     // The same step again changes nothing; a step needs words.
-    expect((await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.' }, 's2')).status).toBe('unchanged');
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: '  ' }, 's3'))).status).toBe(400);
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands' }] }, 's2')).status).toBe('unchanged');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: '  ', needs: 'hands' }] }, 's3'))).status).toBe(400);
   });
 
   test('a step that names what its rulers are already asked in their Inbox is refused with the link, so a ruling is never a chore beside its own page', async () => {
@@ -96,7 +96,7 @@ describe('a step a person must do', () => {
     const { t, ada, session, runHeaders, item, desk, stage } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
-    await fileStep(t.ctx, session, 'ADA-1', { title: 'Delete the old snapshot by hand' }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Delete the old snapshot by hand', needs: 'hands' }] }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     const d = await desk('/inbox?tab=do');
     const row = d.desk.rows.find((r) => r.id === 'item:ADA-1')!;

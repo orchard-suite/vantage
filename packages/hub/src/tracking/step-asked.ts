@@ -11,7 +11,7 @@ import { waits } from '../decisions/authority.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { placedByRef, refOf, type PlacedRow } from '../decisions/repo.ts';
 import { HttpError } from '../http.ts';
-import type { StepLine } from './step-ask.ts';
+import type { CheckedStep } from './step-ask.ts';
 
 /** The most citations read out of one card's words. */
 const NAMED_MAX = 12;
@@ -19,8 +19,8 @@ const NAMED_MAX = 12;
 const CONFLICT = /\bconflicts\/(\d+)\b/g;
 const CITATION = /\b[A-Z][A-Z0-9]*-\d+\b/g;
 
-/** Whether the step says the act is the hub's own: one it keeps for people, or one that names no reason at all. */
-const hubAct = (l: StepLine): boolean => !l.act && (l.needs === 'act' || l.needs === undefined);
+/** Whether the step says the act is the hub's own: one it keeps for people. */
+const hubAct = (l: CheckedStep): boolean => !l.act && l.needs === 'act';
 
 /** What a step names that the hub already asks, each with its link. */
 interface Asked {
@@ -29,10 +29,10 @@ interface Asked {
   readonly url: string;
 }
 
-const wordsOf = (l: StepLine): string => `${l.title}\n${l.body ?? ''}`;
+const wordsOf = (l: CheckedStep): string => `${l.title}\n${l.body ?? ''}`;
 
 /** Refuses the steps whose words name an open clash, or a record with one, or a record that waits for its ruling. */
-export async function refuseAsked(ctx: AppContext, orgId: string, lines: readonly StepLine[]): Promise<void> {
+export async function refuseAsked(ctx: AppContext, orgId: string, lines: readonly CheckedStep[]): Promise<void> {
   const numbers = [...new Set(lines.flatMap((l) => [...wordsOf(l).matchAll(CONFLICT)].map((m) => Number(m[1]))))];
   const cited = [...new Set(lines.filter(hubAct).flatMap((l) => wordsOf(l).match(CITATION) ?? []))].slice(0, NAMED_MAX);
   if (!numbers.length && !cited.length) return;
