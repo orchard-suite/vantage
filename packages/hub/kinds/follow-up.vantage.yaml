@@ -1,6 +1,6 @@
 vantage: 1
 title: Follow-up
-description: The kind of follow-up the hub ships (VAN-3116), read as the Agent watchlist. A follow-up is a wait the person's agents keep for them, with a person and a date, in the person's own space. Its way is waiting (someone owes the person); what the person owes is a task on their Tasks, so the hub refuses a new owe (VAN-3201). who names the other side, due is when to check, and from says where it came from (a journal day, a thread, a mail, a meeting). It is not work, and it never counts in the person's My work, due list, or Inbox. A watch whose check day passed with nothing moving since is dropped by the hub with a note. A space keeps one such kind, built on this one with a kind block of its own (prefix, name, base follow-up).
+description: The kind of follow-up the hub ships (VAN-3116), read as the Agent watchlist. A follow-up is a wait the person's agents keep for them, with a person and a date, in the person's own space. Its way is waiting (someone owes the person); what the person owes is a task on their Tasks, so the hub refuses a new owe (VAN-3201). who names the other side, due is when to check, and from says where it came from (a journal day, a thread, a mail, a meeting). Its proof is the answer. A mail or Teams message the person got or sent, read by the hub, closes it proven (VAN-3207). It is not work, and it never counts in the person's My work, due list, or Inbox. A watch whose check day passed with nothing moving since is dropped by the hub with a note. A space keeps one such kind, built on this one with a kind block of its own (prefix, name, base follow-up).
 kind:
   prefix: FOLLOWUP
   name: Follow-up
@@ -22,6 +22,7 @@ views:
       - { id: dropped, text: Dropped, class: parked, description: "No longer owed; its note says why" }
     moves:
       - { from: open, to: done, label: done, who: [author, owner] }
+      - { from: open, to: done, label: answered, who: [proof] }
       - { from: open, to: dropped, label: drop, who: [author, owner], needs: [note] }
       - { from: done, to: open, label: reopen, who: [author, owner], needs: [note] }
       - { from: dropped, to: open, label: reopen, who: [author, owner], needs: [note] }

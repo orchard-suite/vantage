@@ -24,6 +24,7 @@ import { codeTaken } from './codes.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
+import { isMessageTarget, messageTarget, messageText } from './messages.ts';
 import { isRunTarget, runTarget } from '../catalog/runs.ts';
 import { namesRecord, recordWaitTarget } from './record-waits.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
@@ -52,6 +53,8 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot become itself`);
     return other.item.id;
   }
+  // A message in the person's own mail or Teams is read as them before it is proof (VAN-3207).
+  if (isMessageTarget(t)) return messageTarget(ctx, p, f, rel, t);
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
   if (isRunTarget(t)) return runTarget(ctx.config, rel, t);
   // A wait on a ruling names the proposed record itself (VAN-3156).
@@ -142,6 +145,10 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
   if (isCarrierTarget(target)) return carrierText(target);
   if (isVerifiedTarget(target)) return verifiedText(target);
   if (INCIDENT.test(target) || isRunTarget(target)) return target;
+  if (isMessageTarget(target)) {
+    const m = await maybe<{ target: string; dir: 'out' | 'in'; title: string; who: string[] }>(ctx.db, 'select target, dir, title, who from message_proofs where target = $1', [target]);
+    return m ? messageText(m) : target.startsWith('mail:') ? 'a mail' : 'a Teams message';
+  }
   const record = RECORD_TARGET.exec(target);
   if (record) return linkText(ctx, 'decision', record[1]!);
   if (target.startsWith('ticket:')) {

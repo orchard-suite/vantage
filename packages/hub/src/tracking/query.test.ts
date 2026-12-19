@@ -147,6 +147,13 @@ describe('the item query', () => {
     expect(await keys('basket', stranger.headers)).toEqual([]);
   });
 
+  test("space: ~ is the reader's own space, and a space no one has is refused, never answered as no items (VAN-3207)", async () => {
+    const { ask, keys } = await seeded();
+    expect(await keys('space: ~ state: open')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
+    const nowhere = await ask('space: nowhere state: open');
+    expect([nowhere.status, nowhere.body['error']]).toEqual([400, expect.stringContaining('nowhere')]);
+  });
+
   test('a saved query has a name, an owner, and a link; anyone opens it as themselves; only its owner changes it', async () => {
     const { t, me, keys } = await seeded();
     const saved = await t.json('/api/v1/queries/api-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'API work', query: 'kind: SW label: area=api' }) });

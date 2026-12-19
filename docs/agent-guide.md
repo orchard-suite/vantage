@@ -4882,7 +4882,7 @@ them makes alternatives, and parentheses group them:
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
-| `workspace`, `space` | the spaces that keep the items, by slug |
+| `workspace`, `space` | the spaces that keep the items, by slug; `~` is your own space. A name no space has is refused, never answered as no items |
 
 The answer is shaped by four more: `sort:` (`rank`, the type's order and
 the default for one type; `updated`, newest first and the default across
@@ -9412,6 +9412,17 @@ document.
   when the connector reports the tracker dropped it, and done once a
   read made after the link no longer reports it. A ticket is never a
   parent or a milestone.
+- A mail or a Teams message is proof of a task or a follow-up
+  (VAN-3207): `{"rel": "proof", "target": "mail:<message id>"}` or
+  `teams:<chat id>/<message id>`, with Microsoft Graph's ids. Only the
+  person the item is owed by (its owner, else its asker) names one, and
+  the hub reads it as them when the link is made: one in their mailbox or
+  chats, sent or got, never a draft. It is done at once, so it closes
+  an open item, or certifies one done on a word, as proven. `GET
+  /api/v1/day/proof?item=<key>` answers the three messages since the
+  item was filed that best match it (mail and Teams the person sent,
+  or for a follow-up got), each with its `target`; the item page's Find
+  proof button shows the same.
 - Done means done, for everyone (VAN-3079). Report an item done (`move`
   to `reported` with a note) and it is done on your word: it stands in
   Done, counts for flow, and takes no forecast. Proof it names certifies

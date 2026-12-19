@@ -235,6 +235,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   item_apps: none('setting'),
   live_sessions: none('machinery'),
   day_copies: none('personal'),
+  message_proofs: none('personal'),
   day_photos: none('personal'),
   sprout_hosted: none('machinery'),
   sprout_host_commands: none('machinery'),

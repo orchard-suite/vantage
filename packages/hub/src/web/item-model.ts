@@ -202,6 +202,8 @@ export interface ItemModel {
   /** Its owner may say what is wrong with it now that it shipped (VAN-3135). */
   readonly feedback?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
+  /** Find proof: the route that reads the reader's mail and Teams for a message that proves the item (VAN-3207). */
+  readonly findProof?: string;
   /** Its run sheet, when it is an initiative with open parts (VAN-3181). */
   readonly run?: RunSheet;
   /** The order it is, or the open order that holds it, which the page leads with (VANW-2145). */
@@ -440,7 +442,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
   const forecast = forecastOf(c, m.keys, approves);
-  const hero = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me);
+  const hero = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -511,6 +513,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.charting ? { charting: true as const } : {}),
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
+    ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(m.run ? { run: m.run } : {}),
     ...(m.order ? { order: m.order } : {}),

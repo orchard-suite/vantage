@@ -8,6 +8,8 @@ import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
+import { isWorked } from '../tracking/worked.ts';
+import { owedBy } from '../tracking/messages.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { snoozedFor } from '../desk/snooze.ts';
 import { programPartText, programThing } from '../program/thing.ts';
@@ -296,6 +298,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,
       chart: chartable && !charting ? f.item.events : undefined,
       charting: charting || undefined,
+      findsProof: isWorked(def) && owedBy(f.item) === p.userId && f.item.class !== 'parked' && f.item.grade !== 'proven' ? true : undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,

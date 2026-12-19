@@ -40,6 +40,7 @@ import { ParentLine } from './item-lead.tsx';
 import { OrderCase } from './order-case.tsx';
 import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
+import { FindProof } from './item-proof.tsx';
 import { AtWork, atWork } from './item-at-work.tsx';
 import { StartBox } from './item-start.tsx';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
@@ -223,7 +224,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
   const hero = !away && !asking ? m.hero : undefined;
-  const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'dropped';
+  const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'word' || hero?.look === 'dropped';
   // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
   const quiet = !hero && !yours && !lead && !leadSprout && !proposal;
   // The card's headline is what it asks, when it asks; where it stands follows it, or a proposal's reason does.
@@ -261,6 +262,8 @@ function Band({ m }: { readonly m: ItemModel }) {
       </ActButton>
     ) : null,
     m.stamp ? <Stamp key="stamp" k={m.key} s={m.stamp} /> : null,
+    // Done on a word leads with Find proof; an open item offers it beside its moves.
+    m.findProof && !away ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} /> : null,
   ].filter(Boolean);
   const start = m.blockers ? null : <StartMenu api={m.api} start={m.start} />;
   const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;

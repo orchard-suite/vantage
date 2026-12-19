@@ -110,8 +110,9 @@ describe('an item page in plain words', () => {
 
   test('a done item shows a certificate only when proof or a second person made it done, never on someone\'s word alone (VAN-3079)', () => {
     const done = (over: Partial<Card>): ItemModel['hero'] => page(card({ holders: [], state: 'shipped', stateText: 'shipped', class: 'done', ...over })).hero;
-    expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'unproven']);
-    expect(done({ grade: 'attested', awaitsProof: true })?.line).toBe('The proof it names has not certified it yet.');
+    expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'word']);
+    // Only proof it named and has not landed stays amber; none named is done on a word, calmly (VAN-3207).
+    expect([done({ grade: 'attested', awaitsProof: true })?.look, done({ grade: 'attested', awaitsProof: true })?.line]).toEqual(['unproven', 'The proof it names has not certified it yet.']);
     // Work under way reads as building only while someone or a run is on it.
     expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'paused', undefined]);
   });

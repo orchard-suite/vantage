@@ -12,7 +12,8 @@ import { dayText } from '../day.ts';
 import { named } from './marks.ts';
 
 export interface Hero {
-  readonly look: Exclude<Look, 'planned'>;
+  /** `word` is done on a person's word with no proof named: calm, since nothing is missing that was promised. */
+  readonly look: Exclude<Look, 'planned'> | 'word';
   /** The look in a few words, over the head. */
   readonly eyebrow: string;
   readonly head: string;
@@ -39,7 +40,7 @@ function factsOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly to
   ];
 }
 
-export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string): Hero | undefined {
+export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string, own?: boolean): Hero | undefined {
   const look = lookOf({ class: c.class, grade: c.grade, live: !!c.working || c.holders.length > 0 });
   if (look === 'planned') return undefined;
   const day = dayText(c.since);
@@ -49,8 +50,10 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
     const release = evidence.find((x) => x.kind === 'release');
     return { look, eyebrow: 'Certified complete', head: `${state}${c.grade ? ` and ${c.grade}` : ''}.`, line: `${release ? `Released in ${release.name}. ` : ''}${state} ${on(day)}.`, facts };
   }
+  // Named proof that has not landed stays amber; an item that named none is done on a word, said calmly (VAN-3207).
+  if (look === 'unproven' && !c.awaitsProof) return { look: 'word', eyebrow: own ? 'Done on your word' : "Done on someone's word", head: `${state}.`, line: own ? 'It names no proof. Find it in your mail and Teams to certify it.' : 'It names no proof.', facts };
   if (look === 'unproven') {
-    return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: c.awaitsProof ? 'The proof it names has not certified it yet.' : 'It names no proof, so nothing certifies it.', facts };
+    return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: 'The proof it names has not certified it yet.', facts };
   }
   if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
   const since = `${state} since ${day}.`;

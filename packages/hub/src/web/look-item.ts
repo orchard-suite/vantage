@@ -345,6 +345,19 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .ic-move.ih-unproven{border-color:var(--warn-line);background:var(--warn-bg)}
 .ih-unproven .ih-eye{color:var(--path-amber)}
 .ih-unproven .ih-facts li{border-color:var(--warn-line);background:color-mix(in srgb,var(--warn-bg) 55%,var(--panel))}
+.ic-move.ih-word{border-color:var(--line2)}
+.ih-word .ih-eye{color:var(--ink2)}
+.ip{display:flex;flex-direction:column;gap:8px;flex-basis:100%}
+.ip>.btn{align-self:flex-start}
+.ip-sheet{display:flex;flex-direction:column;gap:8px}
+.ip-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ip-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken)}
+.ip-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ip-title,.ip-meta,.ip-preview,.ip-none{margin:0}
+.ip-title{color:var(--ink);overflow-wrap:anywhere}
+.ip-meta{font-size:var(--fs-s);color:var(--muted)}
+.ip-preview{font-size:var(--fs-s);color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ip-none{color:var(--ink2)}
 .ih-dropped .ih-head{color:var(--muted)}
 .ih-seal{width:104px;height:104px;transform:rotate(-6deg);animation:ih-stamp var(--d-art) var(--ease) 1 both}
 @keyframes ih-stamp{from{transform:scale(1.3) rotate(-14deg);opacity:0}to{transform:rotate(-6deg);opacity:1}}
