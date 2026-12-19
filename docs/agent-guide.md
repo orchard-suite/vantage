@@ -6132,7 +6132,9 @@ top (the file `VANTAGE_MACHINE_FACTS` names). Nothing in it is written by
 hand (VAN-5081): the first time, what you had written there goes to the
 hub as your standing instructions, or, when you already saved your own,
 as your original to read and copy from, and from then an edit to the
-file is replaced. Edit your instructions on your settings page. A file
+file is replaced. The file is read-only, and an agent that tries to
+write it is refused and told where to go. Edit your instructions on your
+settings page, Preferences, For you. A file
 another tool names (`VANTAGE_STACK_INTO`) gets only a block between two
 marker lines until that tool hands the machine's facts over. The domains and the program
 follow where a session works: in a repository its estate maps to a

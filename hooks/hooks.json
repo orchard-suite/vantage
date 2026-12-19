@@ -17,6 +17,10 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/own-file.sh\"", "timeout": 5 }]
+      },
+      {
         "matcher": "Artifact|Skill",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/deck-route.sh\"", "timeout": 5 }]
       },

@@ -14,7 +14,7 @@
  * never read each other's. When the hub does not answer, the copies stay
  * and the line says how old they are.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Rest } from './hub-http.ts';
@@ -83,11 +83,18 @@ function save(file: string, next: string, was: string): void {
   writeFileSync(file, next);
 }
 
-/** Writes the file whole: the plugin's line, the machine's facts, and the stack. */
+/**
+ * Writes the file whole: the plugin's line, the machine's facts, and the
+ * stack. The file is left read-only, so a tool or an editor that would
+ * change it is stopped and told; the plugin alone opens it to write, and
+ * each session start puts back what the hub holds.
+ */
 export function writeWhole(file: string, hub: string, text: string, facts?: string): void {
   const was = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const machine = facts && existsSync(facts) ? readFileSync(facts, 'utf8').trim() : '';
+  if (existsSync(file)) chmodSync(file, 0o644);
   save(file, [wholeOf(hub), machine, text.trim()].filter(Boolean).join('\n\n') + '\n', was);
+  chmodSync(file, 0o444);
 }
 
 /**
