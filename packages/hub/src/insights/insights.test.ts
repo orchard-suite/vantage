@@ -121,7 +121,7 @@ describe('insights', () => {
   });
 
   test('the feed queues a run once for a burst, never a write; the nightly net raises what only time shows', async () => {
-    const { t, a } = await seeded();
+    const { t, a, ada } = await seeded();
     const queued = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'insights' and state = 'queued'"))[0]!.n;
     await settleModels(t.ctx);
     await t.ctx.db.query("delete from jobs where kind = 'insights'");
@@ -136,6 +136,20 @@ describe('insights', () => {
     expect(r.raised).toEqual(['ADA-3']);
     expect((await findItem(t.ctx, a, 'ADA-3')).item.title).toBe('Work item "Pay page" has not changed in 20 days');
     expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
+    // A ticket another tracker owns is never a finding: once its space mirrors that tracker, the card ends and none is raised.
+    const [w] = await t.ctx.db.query<{ workspace_id: string; kind_id: string }>("select workspace_id, kind_id from items where key = 'ADA-1'");
+    await t.ctx.db.query("insert into workspace_mirrors (workspace_id, org_id, kind_id, tracker, site, project, mapping, live) values ($1, $2, $3, 'jira', 'https://tracker.example', 'SW', '{}', true)", [w!.workspace_id, a.orgId, w!.kind_id]);
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
+    expect((await findItem(t.ctx, a, 'ADA-3')).item.state).toBe('dismissed');
+    await t.ctx.db.query('delete from workspace_mirrors where workspace_id = $1', [w!.workspace_id]);
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual(['ADA-4']);
+    // An admin turns a finder off: its open card closes with their reason, and it raises nothing more.
+    const off = await t.json('/api/v1/admin/finders/quiet-item/off', { method: 'POST', headers: ada.headers, body: JSON.stringify({ why: 'Nobody acted on one' }) });
+    expect(off.body).toMatchObject({ closed: 1 });
+    expect((await findItem(t.ctx, a, 'ADA-4')).item.state).toBe('dismissed');
+    expect((await finderScores(t.ctx.db, a.orgId, [quietItem], {}))[0]!.off!.reason).toBe('Turned off by an admin: Vantage stopped looking for when an item under way has not changed in two weeks. Nobody acted on one. An admin turns it on again.');
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
+    expect((await t.json('/api/v1/admin/finders/quiet-item/off', { method: 'POST', headers: ada.headers })).status).toBe(404);
   });
 
   test("a full run dismisses what a retired detector left open, with why it was retired (VAN-3088)", async () => {

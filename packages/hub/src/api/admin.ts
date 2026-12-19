@@ -5,7 +5,8 @@
  * read takes whoever reads that room, a change whoever acts in it, and a
  * path no room names is a Platform admin's.
  */
-import { turnOn } from '../insights/score.ts';
+import { adminOffReason, switchedOff, switchOff, turnOn } from '../insights/score.ts';
+import { DETECTORS } from '../insights/detectors/index.ts';
 import { emptyChanges, emptyFor, writeEmpty } from '../widgets/empty-settings.ts';
 import { emptyWords } from '../widgets/empty.ts';
 import { MODELS } from '../models/models.ts';
@@ -249,6 +250,18 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     if (!(await turnOn(ctx.db, p.orgId, finder))) throw notFound(`no finder ${finder} is off; GET /insights/finders lists each with its score`);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'insights.finder.on', surface: p.surface, target: `org:${p.orgId}`, details: { finder } });
     return c.json({ line: `${finder} is on again; its score starts over from now` });
+  });
+
+  reg.add({ method: 'post', path: '/admin/finders/:finder/off', summary: 'Turn a finder off (VAN-3195): it raises nothing more, its open findings are dismissed with the reason, and each person who held one is told once; `why` is one sentence the reason carries', tag: 'admin', params: ['finder'], auth: 'admin', responses: { '404': 'no finder by that id runs' } });
+  app.post('/admin/finders/:finder/off', async (c) => {
+    const p = principal(c);
+    const finder = c.req.param('finder');
+    const { why } = await body(c, z.object({ why: z.string().trim().max(300).optional() }).default({}));
+    const d = DETECTORS.find((x) => x.id === finder);
+    if (!d || (await switchedOff(ctx.db, p.orgId)).has(finder)) throw notFound(`no finder ${finder} runs; GET /insights/finders lists each with its score`);
+    const closed = await switchOff(ctx, p.orgId, d, adminOffReason(d.about, why));
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'insights.finder.off', surface: p.surface, target: `org:${p.orgId}`, details: { finder, why, closed } });
+    return c.json({ line: `${finder} is off; it closed ${closed} open finding${closed === 1 ? '' : 's'}. POST /admin/finders/${finder}/on turns it on again`, closed });
   });
 
   reg.add({ method: 'get', path: '/admin/jobs', summary: 'Recent jobs with their run logs', tag: 'admin', query: ['limit'], auth: 'admin' });

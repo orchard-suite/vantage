@@ -28,6 +28,8 @@ import { ITEM_TIME_SQL, SIZE_DAYS } from '../tracking/sizes.ts';
 import { healthFacts } from './health.ts';
 import { writerMisses } from '../tracking/card-misses.ts';
 
+/** An item another tracker owns: its space mirrors that tracker, so its people work it there and a card here asks nobody for anything. */
+const MIRRORED = 'exists (select 1 from workspace_mirrors m where m.workspace_id = i.workspace_id and m.live)';
 const WORK = `coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 /** The item (aliased `i`) is not one of the hub's own insight cards: a card about a scope is never that scope's work. */
@@ -177,7 +179,7 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
     )
   ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, unreadable: r.unreadable, since: dayOf(r.since ?? now) }));
   const underWay = (
-    await db.query<{ key: string; scope: string | null; state: string; active_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.active_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} order by i.key`, [orgId])
+    await db.query<{ key: string; scope: string | null; state: string; active_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.active_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} and not ${MIRRORED} order by i.key`, [orgId])
   ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.active_at) }));
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))

@@ -3514,7 +3514,10 @@ by hand, and published in editions (VAN-3018). The code is
   fewer than 1 in 5 acted on is turned off (`finder_switches`), its open
   cards dismissed with the reason, and each person who held one told.
   `GET /api/v1/insights/finders` answers every finder's score by day;
-  `POST /api/v1/admin/finders/<id>/on` turns one on again. A roadmap
+  `POST /api/v1/admin/finders/<id>/on` turns one on again, and `POST
+  /api/v1/admin/finders/<id>/off` turns one off by an admin's own call,
+  closing its open cards with their reason. `quiet-item` never reads a
+  ticket in a space that mirrors a tracker. A roadmap
   fault a write leaves is told in that write's answer (`Fix now:`),
   never filed: an item under no initiative where its type's items sit
   under one, an XL with no parts, an unsized item in now.
