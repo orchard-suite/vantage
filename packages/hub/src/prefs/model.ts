@@ -30,6 +30,9 @@ export function knownZone(name: string): boolean {
 /** The longest standing instructions a person keeps, in characters: the person's layer of their stack, the whole of what their laptop's agent was told in their own words (ORC-0080 point 7). */
 export const STANDING_MAX = 40000;
 
+/** The longest instruction file the first import keeps whole (VAN-5081 point 4): over STANDING_MAX it is served as it is, and the person trims it under STANDING_MAX before any save. */
+export const IMPORT_MAX = 400_000;
+
 /** How many facts a person keeps about themselves, each a label and its value (ORC-0080 point 7). */
 export const FACTS_MAX = 40;
 export const FactSchema = z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(300) }).strict();
@@ -87,8 +90,8 @@ export const PREFS = {
   'names.show': { schema: z.enum(['full', 'first', 'face']), fallback: 'full' },
   /** The key beside each act on a wide screen. */
   'keys.hints': { schema: z.boolean(), fallback: true },
-  /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. */
-  'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
+  /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. A save holds at most STANDING_MAX; only the first import holds more (VAN-5081). */
+  'sprout.instructions': { schema: z.string().max(IMPORT_MAX), fallback: '', personal: true },
   /** Facts about the person, as data, never instructions: their addresses, machines, and accounts (ORC-0080 point 7). Every session of theirs is handed them beside their standing instructions. Theirs alone. */
   'person.facts': { schema: z.array(FactSchema).max(FACTS_MAX), fallback: [], personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */

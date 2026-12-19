@@ -5,7 +5,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { isPersonal, isPrefName, PREF_NAMES, PrefsPatchSchema, type PrefName } from '../prefs/model.ts';
+import { isPersonal, isPrefName, PREF_NAMES, PrefsPatchSchema, STANDING_MAX, type PrefName } from '../prefs/model.ts';
 import { clearOrgPref, clearPref, readOrgPrefs, readPrefs, writeOrgPrefs, writePrefs } from '../prefs/repo.ts';
 import { requireRoom } from '../roles.ts';
 
@@ -29,6 +29,9 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person has preferences');
     const patch = await body(c, PrefsPatchSchema);
     own(p.via, Object.keys(patch));
+    // Only the first import holds more (VAN-5081 point 4): a save waits until the person trims it.
+    const standing = patch['sprout.instructions'];
+    if (standing !== undefined && standing.length > STANDING_MAX) throw badRequest(`standing instructions hold at most ${STANDING_MAX} characters to save; these have ${standing.length}. Trim them first`);
     const prefs = await writePrefs(ctx.db, p.userId, patch);
     ctx.log.info('me.prefs', { userId: p.userId, set: Object.keys(patch) });
     return c.json({ prefs });
