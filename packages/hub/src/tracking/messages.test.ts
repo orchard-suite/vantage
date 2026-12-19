@@ -25,9 +25,14 @@ async function gated() {
   const s = await world({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
   s.net.templates.push(template);
   const me = { id: 'u-ada', mail: 'ada@example.com' };
+  const sent = { id: 'm-sent', subject: 'The oven is fixed', isDraft: false, sentDateTime: '2026-12-18T18:35:28Z', from: { emailAddress: { name: 'Ada', address: me.mail } }, toRecipients: [{ emailAddress: { name: 'Sam Sample', address: 'sam@example.com' } }], webLink: 'https://outlook.example.com/m-sent' };
+  // The newest mail is all notices got since: the sent mail is only in Sent Items.
+  const notices = Array.from({ length: 3 }, (_, i) => ({ id: `n-${i}`, subject: `The oven service notice ${i} is fixed`, isDraft: false, sentDateTime: '2026-12-18T20:00:00Z', from: { emailAddress: { name: 'Bakery Notices', address: 'notices@example.com' } }, toRecipients: [{ emailAddress: { address: me.mail } }] }));
   const graph: Record<string, unknown> = {
     '/v1.0/me': me,
-    '/v1.0/me/messages/m-sent': { id: 'm-sent', subject: 'The oven is fixed', isDraft: false, sentDateTime: '2026-12-18T18:35:28Z', from: { emailAddress: { name: 'Ada', address: me.mail } }, toRecipients: [{ emailAddress: { name: 'Sam Sample', address: 'sam@example.com' } }], webLink: 'https://outlook.example.com/m-sent' },
+    '/v1.0/me/messages/m-sent': sent,
+    '/v1.0/me/messages': { value: notices },
+    '/v1.0/me/mailFolders/sentitems/messages': { value: [sent] },
     '/v1.0/me/messages/m-draft': { id: 'm-draft', subject: 'Draft to the supplier', isDraft: true, from: { emailAddress: { address: me.mail } } },
   };
   s.net.also = (c) => {
@@ -57,6 +62,12 @@ describe('a message as proof', () => {
     expect((await link(made.open, 'mail:m-gone')).body['error']).toContain('not in your mailbox');
     expect(await card(made.open)).toMatchObject({ state: 'todo' });
     expect((await t.ctx.db.query('select target from message_proofs')).length).toBe(0);
+  });
+
+  test('Find proof puts the mail the person sent first, even when the newest mail is notices they got that share more of its words', async () => {
+    const { t, ada, made } = await gated();
+    const found = (await t.json(`/api/v1/day/proof?item=${made.open}`, { headers: ada.headers })).body['candidates'] as { target: string }[];
+    expect(found[0]?.target).toBe('mail:m-sent');
   });
 
   test('a sent mail closes an open task proven, and raises one marked done on a word to proven, each as an event in its history', async () => {

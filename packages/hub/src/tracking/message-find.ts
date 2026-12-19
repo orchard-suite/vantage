@@ -63,11 +63,23 @@ const listOf = async <T>(call: ProductCall, path: string, query: Record<string, 
   return got.status < 300 ? ((got.body as List<T>).value ?? []) : [];
 };
 
-/** The person's mail since a time, sent and received, never a draft. */
+const MAIL_FIELDS = 'id,subject,isDraft,sentDateTime,from,toRecipients,ccRecipients,webLink,bodyPreview';
+
+/**
+ * The person's mail since a time, sent and received, never a draft. What
+ * they sent is read from Sent Items on its own, so a busy inbox never
+ * crowds it out of the newest few.
+ */
 async function mailSince(call: ProductCall, self: Self, since: string): Promise<Candidate[]> {
-  const got = await listOf<Mail>(call, '/v1.0/me/messages', { $filter: `receivedDateTime ge ${since}`, $orderby: 'receivedDateTime desc', $select: 'id,subject,isDraft,sentDateTime,from,toRecipients,ccRecipients,webLink,bodyPreview', $top: String(MAILS) });
-  return got.flatMap((m) => {
-    const f = m.id ? mailFacts(`mail:${m.id}`, m, self) : 'no id';
+  const [sent, all] = await Promise.all([
+    listOf<Mail>(call, '/v1.0/me/mailFolders/sentitems/messages', { $filter: `sentDateTime ge ${since}`, $orderby: 'sentDateTime desc', $select: MAIL_FIELDS, $top: String(MAILS) }),
+    listOf<Mail>(call, '/v1.0/me/messages', { $filter: `receivedDateTime ge ${since}`, $orderby: 'receivedDateTime desc', $select: MAIL_FIELDS, $top: String(MAILS) }),
+  ]);
+  const seen = new Set<string>();
+  return [...sent, ...all].flatMap((m) => {
+    if (!m.id || seen.has(m.id)) return [];
+    seen.add(m.id);
+    const f = mailFacts(`mail:${m.id}`, m, self);
     return typeof f === 'string' ? [] : [{ ...f, preview: (m.bodyPreview ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) }];
   });
 }
@@ -88,12 +100,17 @@ async function saidSince(call: ProductCall, self: Self, since: string): Promise<
   return each.flat();
 }
 
-/** The best few messages for an item, from what the person's mail and Teams hold since it was filed. */
+/**
+ * The best few messages for an item, from what the person's mail and Teams
+ * hold since it was filed. A message the way the item's proof goes comes
+ * first, so a notice that shares its words never outranks the mail that kept it.
+ */
 export function rank(item: ReadonlySet<string>, wants: 'out' | 'in', found: readonly Candidate[]): Candidate[] {
+  const way = (m: Candidate): number => (m.dir === wants ? 1 : 0);
   return found
     .map((m) => ({ m, score: scoreOf(item, m, wants) }))
     .filter((x) => x.score >= 2)
-    .sort((a, b) => b.score - a.score || b.m.at.localeCompare(a.m.at))
+    .sort((a, b) => way(b.m) - way(a.m) || b.score - a.score || b.m.at.localeCompare(a.m.at))
     .slice(0, BEST)
     .map((x) => x.m);
 }
