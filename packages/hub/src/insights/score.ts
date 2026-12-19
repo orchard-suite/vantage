@@ -140,9 +140,8 @@ export async function finderScores(db: Db, orgId: string, finders: readonly Pick
 }
 
 /**
- * Turns off each running finder people keep leaving: keeps the switch,
- * dismisses its open findings with the reason, and tells each person who
- * held one, once. Answers the finders it turned off.
+ * Turns off each running finder people keep leaving. Answers the finders
+ * it turned off.
  */
 export async function judgeFinders(ctx: AppContext, orgId: string, finders: readonly Detector[], now = new Date()): Promise<string[]> {
   const vs = await verdicts(ctx.db, orgId, new Date(now.getTime() - SCORE_DAYS * 86_400_000), now);
@@ -152,21 +151,35 @@ export async function judgeFinders(ctx: AppContext, orgId: string, finders: read
     if (off.has(d.id)) continue;
     const t = tally(vs.filter((v) => v.detector === d.id));
     if (!leftAlone(t)) continue;
-    const reason = offReason(d.about, t);
-    await ctx.db.query('insert into finder_switches (org_id, detector, off_at, reason) values ($1, $2, $3, $4) on conflict (org_id, detector) do update set off_at = excluded.off_at, reason = excluded.reason', [orgId, d.id, now, reason]);
-    const open = await ctx.db.query<{ id: string; owner_id: string | null; owner_kind: string | null; workspace_id: string }>(
-      "select i.id, i.owner_id, i.owner_kind, i.workspace_id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
-      [orgId, d.id],
-    );
-    for (const x of open) await dismissByHub(ctx, orgId, x.id, reason, 'its finder was turned off');
-    const told = new Map(open.filter((x) => x.owner_kind === 'user' && x.owner_id).map((x) => [x.owner_id!, x.workspace_id]));
-    for (const [userId, workspaceId] of told) {
-      await notifyPerson(ctx, { orgId, workspaceId, userId, kind: 'insight', title: `Vantage stopped looking for when ${d.about}`, body: reason, once: `finder-off:${d.id}:${now.toISOString()}` });
-    }
-    ctx.log.warn('insights.finder.off', { orgId, detector: d.id, ...t, closed: open.length });
+    const closed = await switchOff(ctx, orgId, d, offReason(d.about, t), now);
+    ctx.log.warn('insights.finder.off', { orgId, detector: d.id, ...t, closed });
     turned.push(d.id);
   }
   return turned;
+}
+
+/** The words a finder an admin turned off carries. */
+export function adminOffReason(about: string, why: string | undefined): string {
+  return `Turned off by an admin: Vantage stopped looking for when ${about}.${why ? ` ${why.trim().replace(/[.\s]+$/, '')}.` : ''} An admin turns it on again.`;
+}
+
+/**
+ * Turns one finder off: keeps the switch, dismisses its open findings with
+ * the reason, and tells each person who held one, once. Answers how many
+ * findings it closed.
+ */
+export async function switchOff(ctx: AppContext, orgId: string, d: Pick<Detector, 'id' | 'about'>, reason: string, now = new Date()): Promise<number> {
+  await ctx.db.query('insert into finder_switches (org_id, detector, off_at, reason) values ($1, $2, $3, $4) on conflict (org_id, detector) do update set off_at = excluded.off_at, reason = excluded.reason', [orgId, d.id, now, reason]);
+  const open = await ctx.db.query<{ id: string; owner_id: string | null; owner_kind: string | null; workspace_id: string }>(
+    "select i.id, i.owner_id, i.owner_kind, i.workspace_id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
+    [orgId, d.id],
+  );
+  for (const x of open) await dismissByHub(ctx, orgId, x.id, reason, 'its finder was turned off');
+  const told = new Map(open.filter((x) => x.owner_kind === 'user' && x.owner_id).map((x) => [x.owner_id!, x.workspace_id]));
+  for (const [userId, workspaceId] of told) {
+    await notifyPerson(ctx, { orgId, workspaceId, userId, kind: 'insight', title: `Vantage stopped looking for when ${d.about}`, body: reason, once: `finder-off:${d.id}:${now.toISOString()}` });
+  }
+  return open.length;
 }
 
 /** Turns a finder on again: its score starts over from now. Answers whether it was off. */

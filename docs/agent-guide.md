@@ -9928,7 +9928,9 @@ views: []
     read those cards and change how that writer asks;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
-  - `quiet-item`: an item under way has had no event for 14 days;
+  - `quiet-item`: an item under way has had no event for 14 days. A
+    ticket in a space that mirrors a tracker is never one: its people
+    work it there. The card ends when the item changes;
   - `standard-departure`: a line departs from another with no exception,
     so the machine gate refused the scope's edition.
   - `steward-unresolved`: a scope that serves a space or open work
@@ -9976,7 +9978,10 @@ views: []
   and tells each person who held one. `GET /api/v1/insights/finders`
   lists every finder's score, by day, and whether it is off or retired;
   an admin turns one on again with `POST
-  /api/v1/admin/finders/<id>/on`, and its score starts over. Retired:
+  /api/v1/admin/finders/<id>/on`, and its score starts over. An admin
+  turns one off without waiting for the score, with `POST
+  /api/v1/admin/finders/<id>/off` and an optional `why` (one sentence):
+  its open cards close with that reason, the same way. Retired:
   `owed-work` and `shipped-open` (VAN-3193 keeps an item's books from
   commits, and a decision built in its conversation files no item),
   `no-outcome` and `big-unsplit` (told at the write).
