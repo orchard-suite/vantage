@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.107.0](https://github.com/orchard-suite/vantage/compare/v7.106.0...v7.107.0) (2026-12-19)
+
+### Features
+
+* **vantage:** keep claude code's reminder off ([55b9c83](https://github.com/orchard-suite/vantage/commit/55b9c831e9aa123f65adb419363110a19afa5c9f))
+
 ## [7.106.0](https://github.com/orchard-suite/vantage/compare/v7.105.2...v7.106.0) (2026-12-19)
 
 ### Features
