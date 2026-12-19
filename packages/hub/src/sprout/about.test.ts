@@ -7,6 +7,8 @@ import { pageModel, bare } from '../testing.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { aboutText, STEP_OPENED, untoldAbout } from './about.ts';
+import { sproutPrincipal } from './principal.ts';
+import { claim } from '../tracking/work.ts';
 
 /** The orders a text gives Sprout: the opening text carries facts, never what to do with them (VAN-5042 point 14). */
 const ordersIn = (text: string): string[] => ['Explain', 'Never ', 'never ', 'Help them', 'ask them', 'Ask them', 'say what it caused', 'make that move as them'].filter((w) => text.includes(w));
@@ -32,7 +34,7 @@ async function hub() {
 }
 
 describe('a conversation opened from a card', () => {
-  test('starts with the card, titled by its item, moves nothing, and is told to Sprout once', async () => {
+  test('starts with the card, titled by its item, moves nothing, is told to Sprout once, and shows on the item once it claims it', async () => {
     const { t, app, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'SW', title: 'Cache the prices', owner: 'me' })).status).toBeLessThan(300);
     const before = (await call('/api/v1/items/ANA-1')).body['card'];
@@ -61,6 +63,12 @@ describe('a conversation opened from a card', () => {
     // The conversation's page opens over the item, told or not.
     const page = await pageModel({ app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
     expect(page.over).toEqual({ label: 'ANA-1: Cache the prices', href: about!.href });
+
+    // Once Sprout claims the item from it, as its conversation's own run, the item shows the conversation working it (VAN-5085).
+    const ana = (await t.ctx.db.query<{ user_id: string }>('select user_id from sprout_conversations where id = $1', [c.id]))[0]!.user_id;
+    expect((await claim(t.ctx, (await sproutPrincipal(t.ctx.db, ana, c.id))!, 'ANA-1', undefined, undefined)).status).toBe('done');
+    const card = (await call('/api/v1/items/ANA-1')).body['card'] as { talking?: { id: string; works: string }[] };
+    expect(card.talking?.map((x) => [x.id, x.works])).toEqual([[c.id, 'start']]);
   });
 
   test('an item the person cannot see opens nothing', async () => {

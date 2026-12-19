@@ -46,8 +46,8 @@ import { Go, StartSteps, startTime } from './item-start.tsx';
 import { dock } from '../frame/dock-store.ts';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
 
-/** What the step's button says it does once the reader works the step with Sprout (VAN-5085). */
-const OPEN_SAYS = 'Opens your conversation on this step in Sprout, where you left it.';
+/** What the Sprout button says it does once the reader has a conversation on the item (VAN-5085). */
+const OPEN_SAYS = 'Opens your Sprout conversation on this item, where it stands now.';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -258,7 +258,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
   // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
   const lead = whose === 'Not your move' ? undefined : first;
-  // A step the reader already works with Sprout opens that conversation (VAN-5085).
+  // The one way to the reader's conversation on the item, whatever opened it: the step's button, Start, or a chat that claimed it (VAN-5085).
   const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine || !!steps;
@@ -276,7 +276,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const quiet = !hero && !yours && !lead && !leadSprout && !proposal && !starts && !m.dropped;
   // Beside the point of the step, in the menu: what Sprout said before, charting it, and proof for work done elsewhere.
   const more = [
-    ...(m.start?.runs ?? []).filter((r) => r.state !== 'working').map((r) => ({ label: `Open ${r.title || 'the Sprout conversation'}`, title: 'Read what Sprout said about it', act: () => dock.open(r.id) })),
+    ...(m.start?.runs ?? []).filter((r) => r.id !== m.sprout?.open?.id).map((r) => ({ label: `Open ${r.title || 'the Sprout conversation'}`, title: r.state === 'working' ? 'It works now: open it to talk to it as it does' : 'Read what Sprout said about it', act: () => dock.open(r.id) })),
     ...(m.chart ? [{ label: 'Plan this', title: 'Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what', act: () => void w.run('POST', '/api/v1/items/batch', m.chart) }] : []),
     ...(m.findProof && !away && hero?.look !== 'word' ? [{ label: 'Find proof in mail and Teams', title: 'For work done outside the hub', act: () => setProving(true) }] : []),
   ];
@@ -313,7 +313,7 @@ function Band({ m }: { readonly m: ItemModel }) {
     m.findProof && !away && (hero?.look === 'word' || proving) ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} go={proving} /> : null,
   ].filter(Boolean);
   // Start shows once the step's own ask is behind it; it leads when nothing stops it, and waits when something does.
-  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu api={m.api} start={m.start} wait={starts && !ready} lead={ready && !lead} /> : null;
+  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu api={m.api} start={m.start} wait={starts && !ready} lead={ready && !lead} running={m.sprout?.open?.works === 'start'} /> : null;
   const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;
   return (
     <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">

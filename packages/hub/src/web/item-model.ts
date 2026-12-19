@@ -150,7 +150,7 @@ export interface ItemModel {
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps an order's goals wait on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
-  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on this step, open now (VAN-5085): the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState } };
+  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start' } };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
   readonly sendBack?: string;
   /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
@@ -276,7 +276,10 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
   const people = c.holders.map((h) => (h === me ? 'you' : h));
   // An agent working for the reader says no "for": the page names the reader as you.
   const by = c.working && me ? c.working.by.replace(` for ${me}`, '') : c.working?.by;
-  const who = c.working
+  // Sprout working it says so: its claim alone would name only its person.
+  const who = c.talking?.[0]?.works === 'start'
+    ? talkingSays(c.talking, me)
+    : c.working
     ? named(`${by} works on it now.`)
     : c.talking
       ? talkingSays(c.talking, me)
@@ -294,7 +297,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
   return who ? `${head} ${who}` : head;
 }
 
-/** Who works the item in a conversation now (VAN-5085), in a sentence: on its step with Sprout, or Sprout running it from Start. */
+/** Who works the item in a conversation now (VAN-5085), in a sentence: on its step with Sprout, or Sprout working it to done. */
 function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string {
   const t = talking[0]!;
   const who = t.by === me ? 'you' : t.by;
@@ -308,11 +311,15 @@ function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string
 /** Where the reader's own conversation on the step stands, in a sentence. */
 const TALK_STANDS: Readonly<Record<ConversationState, string>> = { working: 'Sprout is at work now.', waiting: 'Sprout waits on your reply.', done: 'Sprout answered: your turn.', failed: 'Its last turn failed.' };
 
-/** The reader's own conversation on the item's step, open now (VAN-5085). */
-function openStep(c: Card, reader: string | undefined): { open?: { id: string; state: ConversationState } } {
-  const t = c.talking?.find((x) => x.works === 'step' && x.userId === reader);
-  return t ? { open: { id: t.id, state: t.state } } : {};
+/** The reader's own conversation on the item now (VAN-5085): the one on its step, else the one working it. One button opens it, whatever opened it. */
+function openOf(c: Card, reader: string | undefined): { open?: { id: string; state: ConversationState; works: 'step' | 'start' } } {
+  const mine = c.talking?.filter((x) => x.userId === reader) ?? [];
+  const t = mine.find((x) => x.works === 'step') ?? mine[0];
+  return t ? { open: { id: t.id, state: t.state, works: t.works } } : {};
 }
+
+/** The button that continues the reader's conversation on an item with no step of Sprout's. */
+const CONTINUE = 'Continue in Sprout';
 
 /** The reader's own agents hold the next move and none works it: nothing moves until the reader starts one. */
 const startsIt = (m: ItemPageModel): boolean => m.card.moving?.kind === 'queue' && m.card.moving.who === `agents:${m.reader}` && !m.card.working && !m.card.resume && !m.card.holders.length && (!!m.step || !!m.start);
@@ -341,7 +348,7 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
     row('Working on it', people(c.holders)),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
-    ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'agent', who: 'Sprout', words: `${t.works === 'step' ? `${t.by === m.me ? 'You' : t.by}, on this step` : `For ${t.by === m.me ? 'you' : t.by}, from Start`}, since ${whenText(t.since)}` })),
+    ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'agent', who: 'Sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
     ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
@@ -502,7 +509,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     filed: dayText(c.filed),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined) },
     ...(droppedOf(c).length ? { dropped: droppedOf(c) } : {}),
-    ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on'), ...openStep(c, m.reader) } } : {}),
+    ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on'), ...openOf(c, m.reader) } } : openOf(c, m.reader).open ? { sprout: { button: CONTINUE, lead: false, ...openOf(c, m.reader) } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     ...(hero ? { hero } : {}),

@@ -4182,12 +4182,17 @@ its proof:
 - A conversation that works an item shows on it while it works it
   (VAN-5085): one from a step's button while its person has not settled
   or deleted it and the item stands in that step, one from Start while
-  it runs. An item read says `in a conversation now:` with whose it is,
-  how, and since when, beside `working now:` for a run's claim. Its
-  words stay its person's. A second press of the step's button opens the
-  conversation already on the step and makes none; the page's button
-  says Continue in Sprout. A conversation claims nothing: a claim is a
-  run building the item (VAN-3136).
+  it runs, and any conversation, an Ask chat too, while it holds the
+  item's claim. Sprout claims as its conversation's own run, so a chat
+  that the person turns to working the item claims it as its first act,
+  and the item shows that chat. Opening a step's or an Ask's chat claims
+  nothing: a claim is a run building the item (VAN-3136). An item read
+  says `in a conversation now:` with whose it is, how, and since when,
+  beside `working now:` for a run's claim. Its words stay its person's.
+  The page has one way in: while the reader has a conversation on the
+  item, its Sprout button says Continue in Sprout and opens it, in any
+  state, and a press of the step's button through the API answers that
+  conversation and makes none.
 - The first step, where a type opens on work not yet taken on
   (`triage`), only talks (VAN-5084): whether the work is taken
   on or dropped is the person's own press, on the item's page. Its

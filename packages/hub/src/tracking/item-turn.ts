@@ -118,7 +118,7 @@ async function talkingOf(item: ItemState, r: TurnReads): Promise<{ talking?: Tal
 }
 
 /** The conversations that work the item, in one line: each person, how, and since when. */
-export const talkingText = (talking: readonly Talking[], step: string): string => talking.map((t) => `${t.by} ${t.works === 'step' ? `works its ${step} step with Sprout` : 'runs it with Sprout from Start'} since ${clockOf(t.since)}`).join('; ');
+export const talkingText = (talking: readonly Talking[], step: string): string => talking.map((t) => `${t.by} ${t.works === 'step' ? `works its ${step} step with Sprout` : 'has Sprout work it to done'} since ${clockOf(t.since)}`).join('; ');
 
 /** Who moves next, as the card says it: what kind, who by name, and since when (ORC-4026). */
 export async function moverLine(ctx: AppContext, m: Mover): Promise<string> {
