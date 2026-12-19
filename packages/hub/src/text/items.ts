@@ -94,6 +94,15 @@ export async function placeAddress(ctx: AppContext, p: Principal, a: Address): P
   return a;
 }
 
+/** Where a new item can go, in the space a kind that is not there names: its lists, each as the address a write takes. */
+async function listsHere(ctx: AppContext, p: Principal, prefix: string): Promise<string> {
+  const named = prefix.slice(0, prefix.indexOf('/'));
+  const slug = named === PERSONAL ? (await personalWorkspace(ctx, p, 'viewer')).slug : named;
+  const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === slug);
+  const lists = space ? (await kindsFor(ctx, p)).filter((k) => k.workspace_id === space.id).map((k) => listAddress(k.address)) : [];
+  return lists.length ? `a new item in ${slug} goes in one of its lists: ${lists.join(', ')}` : `${slug || prefix} holds no list of work; vantage_outline names the spaces and their lists`;
+}
+
 /** A write's text for a document, refused when it is an item written at a list's own document: the refusal names the list address that adds one. */
 export async function notAnItem(ctx: AppContext, p: Principal, a: Extract<Address, { kind: 'document' }>, text: string): Promise<string> {
   if (!/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.test(text.trimStart())) return text;
@@ -402,7 +411,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
   if (target.create) {
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindToFile(ctx, p, target.prefix);
-    if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
+    if (!kind) throw new HttpError(404, `no kind ${target.prefix}; ${await listsHere(ctx, p, target.prefix)}`);
     const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();

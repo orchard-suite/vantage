@@ -2201,7 +2201,7 @@ export interface IndexTarget {
   text in the page store by hash; `journal_days` holds the head), each with
   its author, the agent it came through, and its surface. A day's revision
   is the first 12 hex digits of the SHA-256 of its trimmed text; a whole
-  write names the revision it read, and one against a moved day saves
+  write names the revision it read (none is the empty page's), and one against a moved day saves
   nothing and answers the day as it stands. Edits apply to the day as it
   stands and need no revision: each edit's old text, found once, holds
   them to the page. A day holds up to 256 KB. A rollback

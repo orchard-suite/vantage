@@ -19,14 +19,15 @@ export interface Edit {
  * revision it was composed against. Edits apply to the page as it stands
  * when the write lands, so they need no revision and a stale one is no
  * matter: each edit's old text, found once, is what holds them to the page.
- * Answers the revision a page write checks, undefined for edits.
+ * A whole page with no revision is written against the empty page: it makes
+ * a page that is not there yet, and on one that is, it answers that page as
+ * it stands, as a stale revision does. Answers the revision a page write
+ * checks, undefined for edits.
  */
 export function writeArgs(revision: string | undefined, page: string | undefined, edits: readonly Edit[] | undefined): string | undefined {
   if (!page === !edits?.length) throw badRequest('pass either page (the whole page) or edits, not both and not neither');
   if (edits?.length) return undefined;
-  const r = (revision ?? '').trim();
-  if (!r) throw badRequest('revision is required with a whole page: pass the revision of the page you composed against, from a read or your last write, or send edits, which need none');
-  return r;
+  return (revision ?? '').trim() || journalRevision('');
 }
 
 /** The line the MCP front ends a cut answer with (`packages/mcp/src/front.ts`). A page that holds it was composed from a cut read. */

@@ -136,7 +136,9 @@ describe('the journal tool contract on the hub', () => {
     expect((await a.attempt('write_journal', { date: day, revision: 'e3b0c44298fc', edits: [{ old: 'One page a day.', new: 'One page a day, kept short.' }] })).isError).toBe(false);
     const stale = await a.attempt('write_journal', { date: day, revision: 'e3b0c44298fc', page: '# Blind' });
     expect(stale.text).toContain('the page changed since that revision');
-    expect((await a.attempt('write_journal', { date: day, page: '# Blind' })).text).toContain('revision is required with a whole page');
+    // A whole page with no revision makes a day that is not there, and answers one that is as it stands.
+    expect((await a.attempt('write_journal', { date: day, page: '# Blind' })).text).toContain('the page changed since that revision');
+    expect((await a.attempt('write_journal', { date: '2026-11-29', page: '# Sunday' })).isError).toBe(false);
     // A missed edit names the lines most like it.
     expect((await a.attempt('write_journal', { date: day, edits: [{ old: 'The store and tests.', new: 'x' }] })).text).toContain('Nearest lines: L5: The store and its tests.');
     const outline = await a.call('read_journal', { date: day, outline: true });

@@ -2118,10 +2118,12 @@ own (a space, a registry, a type) reads as its outline.
 
 A call with an argument the tool does not take is taken as the one call
 it meant, where only one fits: a word for the argument (`q` for `query`),
-its singular or plural, or one entry of a list sent bare
-(`{address, old, new}` for a patch). The answer ends with the shape it
-was taken as; send that shape next time. A call that could mean two is
-refused with the arguments the tool takes.
+its singular or plural, one entry of a list sent bare
+(`{address, old, new}` for a patch), or an act named in a field of an
+entry (`{item, action: note, text}` for `{item, note}`). The answer ends
+with the shape it was taken as; send that shape next time. A call that
+could mean two is refused, naming the argument or the entry's field it
+does not take, then the ones it does.
 
 A space's outline lists its documents as far as its size limit lets
 it, then says how many it showed and the call for the next page:
@@ -2869,8 +2871,10 @@ Settings, and nobody writes a team journal yet; it only reads.
   `read_journal` with `outline` lists a day's subjects, and with
   `subject` reads one. `write_journal` with `edits` changes the day as it
   stands and needs no revision; a whole `page` needs the revision you
-  read, and is refused when the day moved since. `write_page` is the
-  same: edits need no fresh revision. A missed edit names the lines most
+  read, and is refused when the day moved since. A whole page with no
+  revision makes a page that is not there yet; on one that is, it
+  answers the page as it stands. `write_page` is the same: edits need
+  no fresh revision. A missed edit names the lines most
   like it.
 
 ## Comments in a hub
