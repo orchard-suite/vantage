@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.110.2](https://github.com/orchard-suite/vantage/compare/v7.110.1...v7.110.2) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** item reads load without a cycle ([f115959](https://github.com/orchard-suite/vantage/commit/f1159598773fda2e6a861b2fab84c8a7bc4c0d20))
+
 ## [7.110.1](https://github.com/orchard-suite/vantage/compare/v7.110.0...v7.110.1) (2026-12-19)
 
 ### Bug Fixes
