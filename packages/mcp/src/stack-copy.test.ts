@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { intoOf, ownText, refreshStack, writeInto, writeWhole } from './stack-copy.ts';
@@ -82,4 +82,15 @@ test("the machine's facts go on top, and a file another tool names is written wh
   expect(intoOf({}).whole).toBe(true);
   expect(intoOf({ VANTAGE_STACK_INTO: '~/kit/AGENTS.md' }).whole).toBe(false);
   expect(intoOf({ VANTAGE_STACK_INTO: '~/kit/AGENTS.md', VANTAGE_MACHINE_FACTS: '~/kit/machine.md' })).toMatchObject({ whole: true, facts: expect.stringMatching(/kit\/machine\.md$/) });
+});
+
+test('the file written whole is left read-only, and the plugin still writes it again', () => {
+  const file = join(dir, 'locked.md');
+  writeFileSync(file, 'Edited by hand.\n');
+  writeWhole(file, 'https://hub.example.com', 'Version one.');
+  expect(statSync(file).mode & 0o777).toBe(0o444);
+  expect(() => writeFileSync(file, 'An edit.\n')).toThrow();
+  writeWhole(file, 'https://hub.example.com', 'Version two.');
+  expect(readFileSync(file, 'utf8')).toEndWith('Version two.\n');
+  expect(statSync(file).mode & 0o777).toBe(0o444);
 });

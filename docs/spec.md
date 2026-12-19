@@ -2938,7 +2938,13 @@ export interface IndexTarget {
   hub's marked block taken out) goes to `POST /me/standing/import`, once;
   the hub keeps it as their standing instructions when they had none, else
   as their original, and the file stays untouched when the hub does not
-  take it (VAN-5081). A file another tool names (`VANTAGE_STACK_INTO`)
+  take it (VAN-5081). The plugin leaves the whole file read-only, and its
+  PreToolUse hook (`scripts/own-file.sh`) refuses an agent's write to it,
+  through any name that points to it, saying where the person's
+  instructions are changed (`/settings/preferences`); each session start
+  writes it again, so an edit by hand is put back. A session the hub hands
+  its stack itself names the hub in `VANTAGE_STACK_HANDED`, and the hook
+  refuses writes to the runtime's own instruction files there too. A file another tool names (`VANTAGE_STACK_INTO`)
   keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; its
   `session` part (domains and program, for the
   mapped space or none) is the hook's own output, so it reaches that
