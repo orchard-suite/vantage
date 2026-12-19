@@ -31,6 +31,8 @@ export interface ObservedEntity {
   readonly description?: string;
   /** The facts a box shows, labelled and formatted by the source; absent, a box shows every fact by its key. */
   readonly display?: readonly DisplayFact[];
+  /** Every other id its source reads as this entity: the ids it had before. What was kept under one belongs to this entity now. */
+  readonly formerly?: readonly string[];
   readonly firstObserved: string;
   readonly observed: string;
   /** Set when a full batch from its source left it out; cleared when it returns. */
@@ -120,6 +122,7 @@ function toEntity(source: string, e: BatchEntity, observed: string, previous: Ob
     ...(e.subtitle !== undefined ? { subtitle: e.subtitle } : {}),
     ...(e.description !== undefined ? { description: e.description } : {}),
     ...(e.display !== undefined ? { display: e.display } : {}),
+    ...(e.formerly?.length ? { formerly: e.formerly } : {}),
     firstObserved: previous?.firstObserved ?? observed,
     observed,
     provenance: { source, sourceId: e.id, observed, ...(e.url !== undefined ? { url: e.url } : {}) },

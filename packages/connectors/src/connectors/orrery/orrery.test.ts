@@ -276,3 +276,19 @@ test('an edge blueprint is folded arrows and stubs, never boxes, and each bluepr
   }
 });
 
+
+test('an entity names the ids it had before, so what was kept under one can follow it', async () => {
+  const fetch = fixtureFetch(dir, [
+    { match: '/v1/whoami', json: { identity: { kind: 'token', name: 'vantage' }, version: '3.67.0', web: 'https://web.example.test/' } },
+    { match: '/v1/blueprints/team', json: { id: 'team', fields: {} } },
+    { match: 'blueprint=team', json: { total: 2, limit: 200, offset: 0, entities: [
+      { blueprint: 'team', key: 'platform', title: 'Platform', state: 'active', fields: {}, relations: { department: [{ blueprint: 'team', key: 'platform', title: 'Platform' }], organization: [{ blueprint: 'organization', key: 'acme', title: 'Acme' }] }, formerly: ['department:1', 'department:platform'] },
+      { blueprint: 'team', key: 'web', title: 'Web', state: 'active', fields: {}, relations: { department: [{ blueprint: 'team', key: 'platform', title: 'Platform' }] } },
+    ] } },
+  ]);
+  const config = OrreryConfigSchema.parse({ url: 'https://hub.example.test', token: 'orrery-token', blueprints: ['team'], parentRelation: { team: ['parent', 'department', 'organization'] }, alerts: false });
+  const batch = mergeBatches(await drain(orreryConnector.discover(fixtureContext(config, fetch.fetch, { 'orrery-token': 't' }))), '2026-10-28T10:00:00Z');
+  expect(batch.entities.map((e) => [e.id, e.formerly])).toEqual([['team:platform', ['department:1', 'department:platform']], ['team:web', undefined]]);
+  // Two groups that became one name themselves as the one above: that is no parent, and the next relation is.
+  expect(batch.entities.map((e) => e.parent)).toEqual(['organization:acme', 'team:platform']);
+});

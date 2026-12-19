@@ -65,6 +65,7 @@ export const BatchEntitySchema = z
     description: z.string().optional(),
     items: z.array(OpenItemSchema).optional().describe('What is open against this entity now; an entity sent without it has nothing open'),
     display: z.array(DisplayFactSchema).optional().describe('The facts a box shows, in order, each with its label and value as text; without it a box shows every fact by its key. Facts stay the raw values that filters and colors read'),
+    formerly: z.array(z.string().min(1)).optional().describe('Every other id the source reads as this entity, such as the id it had before its kind was renamed or merged into another; whatever was kept under one moves to this id'),
   })
   .strict();
 
