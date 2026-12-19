@@ -6,7 +6,8 @@
  * once it is live where it counts: with `running`, only when the release
  * that address answers carries the release that carries the item; an item
  * no release carries, or a release of another repository, is closed when
- * it is done. One dropped there is reported dropped, never closed, so no
+ * it is done. A closed one is reported with how it was proven there, its
+ * grade and how many lines of its Done when are met (VAN-3206). One dropped there is reported dropped, never closed, so no
  * request here is resolved by work nobody did; its owner is asked what
  * becomes of it. One the token cannot read is unreadable,
  * never closed. The connector reads nothing else and writes nothing.
@@ -14,7 +15,7 @@
 import { z } from 'zod';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
-import { droppedTicketItem, ticketItem, unreadableTicketItem } from '../../tickets.ts';
+import { closedTicketItem, droppedTicketItem, ticketItem, unreadableTicketItem, type ClosedProof } from '../../tickets.ts';
 
 export const VantageHubConfigSchema = z
   .object({
@@ -36,7 +37,12 @@ interface HubCard {
   readonly stateText?: string;
   readonly class: 'not-started' | 'in-progress' | 'done' | 'parked';
   readonly release?: { readonly repository: string; readonly tag: string };
+  readonly grade?: ClosedProof['grade'] | null;
+  readonly criteria?: readonly { readonly tick?: unknown }[];
 }
+
+/** How a done item was proven on its hub: its grade, and its Done when lines met of all it has. */
+const proofOf = (card: HubCard): ClosedProof => ({ ...(card.grade ? { grade: card.grade } : {}), ...(card.criteria ? { met: card.criteria.filter((c) => !!c.tick).length, of: card.criteria.length } : {}) });
 
 /** A release's numbers, from a tag or a version: v7.36.2 and 7.36.2 both read [7, 36, 2]. */
 const numbers = (v: string): number[] | undefined => {
@@ -70,7 +76,7 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       if (!running) throw new Error(`${config.running} answered no version`);
     }
     for (const key of config.tickets) {
-      const url = `${base}/api/v1/items/${encodeURIComponent(key)}?fields=key,kind,title,stateText,class,release`;
+      const url = `${base}/api/v1/items/${encodeURIComponent(key)}?fields=key,kind,title,stateText,class,release,grade,criteria`;
       const res = await ctx.fetch(url, { headers, signal: ctx.signal });
       if (res.status === 404 || res.status === 403) {
         log.warn('vantage-hub cannot read ticket', { ticket: key, status: res.status });
@@ -85,6 +91,7 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
         const mine = !!card.release && (!config.repository || card.release.repository === config.repository);
         if (!running || !mine || carries(running, card.release!.tag)) {
           count.closed++;
+          items.push(closedTicketItem(key, card.title, page, proofOf(card)));
           continue;
         }
         count.waiting++;
@@ -98,7 +105,7 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       }
       items.push(ticketItem(key, card.title, page, card.stateText, undefined));
     }
-    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.unreadable - count.waiting - count.dropped, ...count });
+    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.closed - count.unreadable - count.waiting - count.dropped, ...count });
     yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items };
   },
 };

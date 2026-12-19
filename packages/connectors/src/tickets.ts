@@ -7,7 +7,10 @@
  * stays held and the hub names it as one the connector cannot read. A
  * ticket the tracker dropped (declined, won't do) is not done either: it is
  * reported with the fact `ticket-dropped`, so it holds no wait and proves
- * nothing, as a dropped item of the hub.
+ * nothing, as a dropped item of the hub. A tracker that knows how its
+ * closed ticket was proven reports it with the fact `ticket-closed` and
+ * that proof (VAN-3206); any other closed ticket is one it no longer
+ * reports.
  */
 import type { BatchItem } from './batch.ts';
 
@@ -19,6 +22,28 @@ export const UNREADABLE_TICKET_FACT = 'ticket-unreadable';
 
 /** The fact a ticket the tracker dropped carries. */
 export const DROPPED_TICKET_FACT = 'ticket-dropped';
+
+/** The fact a closed ticket carries when its tracker says how it was proven. */
+export const CLOSED_TICKET_FACT = 'ticket-closed';
+
+/** How a closed ticket was proven where it lives: its grade there, and how many lines of its Done when are met. */
+export interface ClosedProof {
+  readonly grade?: 'proven' | 'approved' | 'attested' | undefined;
+  readonly met?: number | undefined;
+  readonly of?: number | undefined;
+}
+
+const CLOSED_STATUS = /^Done(?:, (proven|approved|attested))?(?:, (\d+) of (\d+) lines met)?$/;
+
+/** A closed ticket's proof as its status says it: `Done, proven, 2 of 2 lines met`. */
+export const closedStatus = (p: ClosedProof): string => ['Done', p.grade, p.of !== undefined ? `${p.met ?? 0} of ${p.of} lines met` : undefined].filter(Boolean).join(', ');
+
+/** The proof a closed ticket's status says, as `closedStatus` wrote it; nothing for any other words. */
+export function closedProof(status: string | undefined): ClosedProof {
+  const m = CLOSED_STATUS.exec(status ?? '');
+  if (!m) return {};
+  return { ...(m[1] ? { grade: m[1] as ClosedProof['grade'] } : {}), ...(m[3] ? { met: Number(m[2]), of: Number(m[3]) } : {}) };
+}
 
 /** An open ticket as the item the hub reads its state from. */
 export function ticketItem(id: string, title: string, url: string, status: string | undefined, updated: string | undefined): BatchItem {
@@ -33,4 +58,9 @@ export function unreadableTicketItem(id: string, url: string | undefined, why: s
 /** A ticket the tracker dropped, with its state there (such as `Declined`), as the item the hub reads its state from. */
 export function droppedTicketItem(id: string, title: string, url: string, status: string): BatchItem {
   return { id, kind: 'issue', title: `${id} ${title}`.trim(), url, status: `Dropped: ${status}`, target: { fact: DROPPED_TICKET_FACT, value: id } };
+}
+
+/** A closed ticket with the proof its tracker gave it, as the item the hub reads its state from. */
+export function closedTicketItem(id: string, title: string, url: string, proof: ClosedProof): BatchItem {
+  return { id, kind: 'issue', title: `${id} ${title}`.trim(), url, status: closedStatus(proof), target: { fact: CLOSED_TICKET_FACT, value: id } };
 }

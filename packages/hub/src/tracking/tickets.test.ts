@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { batchItemKey, droppedTicketItem, unreadableTicketItem, youtrackConnector, type Connector } from '@vantage/connectors';
+import { batchItemKey, closedTicketItem, droppedTicketItem, unreadableTicketItem, youtrackConnector, type ClosedProof, type Connector } from '@vantage/connectors';
 import { world } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
@@ -35,11 +35,11 @@ async function seeded() {
   const t = await base();
   const { me, w, ws } = t.made;
   let run = 0;
-  // One connector run: the tickets it reports open, those it reports it cannot read, and those it reports dropped, keyed as a run stores them.
-  const read = async (open: Record<string, string>, unreadable: readonly string[] = [], dropped: readonly string[] = []) => {
+  // One connector run: the tickets it reports open, those it reports it cannot read, those it reports dropped, and those it reports closed with their proof, keyed as a run stores them.
+  const read = async (open: Record<string, string>, unreadable: readonly string[] = [], dropped: readonly string[] = [], closed: Record<string, ClosedProof> = {}) => {
     await t.ctx.db.query("delete from observed_items where source_id = 'yt1'");
     for (const [key, status] of Object.entries(open)) await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [`youtrack:${key}@ticket=${key}`, JSON.stringify({ id: key, status }), new Date().toISOString()]);
-    for (const item of [...unreadable.map((key) => unreadableTicketItem(key, undefined, '404')), ...dropped.map((key) => droppedTicketItem(key, 'A second price feed', 'https://tracker.example.com/' + key, 'Declined'))]) {
+    for (const item of [...unreadable.map((key) => unreadableTicketItem(key, undefined, '404')), ...dropped.map((key) => droppedTicketItem(key, 'A second price feed', 'https://tracker.example.com/' + key, 'Declined')), ...Object.entries(closed).map(([key, proof]) => closedTicketItem(key, 'Cards live in the vault', 'https://tracker.example.com/' + key, proof))]) {
       await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [batchItemKey('youtrack', item), JSON.stringify(item), new Date().toISOString()]);
     }
     run++;
@@ -104,6 +104,25 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('building');
     expect(await s.read({})).toEqual(['ADA-1']);
     expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('shipped');
+  });
+
+  test('a ticket another hub proved with every line met meets the code lines here and grades it proven; a (live) line stays for proof here', async () => {
+    const s = await seeded();
+    const body = 'Cards move to the vault.\n\n## Done when\n- Every saved card is kept in the vault.\n- (live) The shop reads a card from the vault.\n';
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Cards live in the vault', body }, 'p1');
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    // A ticket closed with no proof it names is closed on the tracker's word, and meets no line.
+    await s.read({});
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item).toMatchObject({ class: 'done', grade: 'attested' });
+    const lines = async () => (await readText(s.t.ctx, s.p, ['ADA-1#criteria'])).text;
+    expect(await lines()).toContain('0 of 2 met');
+    await s.read({}, [], [], { 'CMT-7': { grade: 'proven', met: 2, of: 2 } });
+    expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.grade).toBe('proven');
+    expect(await lines()).toContain('1. [x] Every saved card is kept in the vault.; check CMT-7 (2 of 2) proven on its hub, every line met');
+    expect(await lines()).toContain('2. [ ] (live)');
+    // Proven there with a line open there is not the same proof: the line it met opens again.
+    await s.read({}, [], [], { 'CMT-7': { grade: 'proven', met: 1, of: 2 } });
+    expect(await lines()).toContain('1. [ ] Every saved card');
   });
 
   test('a ticket the tracker dropped proves nothing and holds no wait, so a request whose work it was asks its owner', async () => {

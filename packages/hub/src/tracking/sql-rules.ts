@@ -6,16 +6,16 @@
  * where nothing of the hub's is imported: composing them never meets an
  * import loop half loaded.
  */
-import { DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT } from '@vantage/connectors';
+import { CLOSED_TICKET_FACT, DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 
 /**
  * SQL for whether the ticket an `item_links` row (aliased `l`) names is
  * not known to be closed: the connector still reports it, open or
  * unreadable, or has not read since the item named it. A ticket is closed
- * only when a run that finished after the link no longer reports it, or
- * reports it dropped, which holds a wait no more than a dropped item does.
+ * only when a run that finished after the link no longer reports it,
+ * reports it closed, or reports it dropped, which holds a wait no more than a dropped item does.
  */
-export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0 and strpos(o.key, '@${DROPPED_TICKET_FACT}=') = 0)
+export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0 and strpos(o.key, '@${DROPPED_TICKET_FACT}=') = 0 and strpos(o.key, '@${CLOSED_TICKET_FACT}=') = 0)
   or not exists (select 1 from source_runs r where r.source_id = split_part(l.target, ':', 2) and r.status = 'ok' and r.finished_at > coalesce((select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target), now())))`;
 
 /**
