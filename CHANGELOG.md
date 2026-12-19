@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.97.0](https://github.com/orchard-suite/vantage/compare/v7.96.1...v7.97.0) (2026-12-19)
+
+### Features
+
+* **vantage:** give spaces and sprout more room ([b2c48b6](https://github.com/orchard-suite/vantage/commit/b2c48b673a2b726d442bc2a12e38cc8551f36ca9))
+
 ## [7.96.1](https://github.com/orchard-suite/vantage/compare/v7.96.0...v7.96.1) (2026-12-19)
 
 ### Bug Fixes
