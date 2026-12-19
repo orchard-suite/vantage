@@ -3,9 +3,10 @@
  * later one superseded, its related names a record that was declined or
  * deprecated, or it still uses a name a later record retired. Code can be
  * sure of each but a retired word of prose, so the hub makes that fix
- * itself and files the finding as news that ends at once (VAN-3195); a
- * word of prose is filed for a person, and ends once the record no longer
- * says it.
+ * itself and files the finding as news that ends at once (VAN-3195). A
+ * word of prose is read by meaning by the hub's writing model on the
+ * nightly run, which rewrites or keeps it, and its finding is news too;
+ * only a hub with no writing model files it for a person.
  */
 import { PROSE_WORD } from '../../text/retired-words.ts';
 import type { Detector, Finding, Fix, StaleRef } from '../detector.ts';
@@ -37,7 +38,7 @@ export function staleFinding(s: StaleRef): Finding {
     severity: 'low',
     evidence: [{ line: `${s.record} ${s.where === 'related' ? 'names it in related' : `says it in its ${s.where}`}`, address: `${s.record}#${s.where === 'related' || s.where === 'title' ? 'L1-30' : s.where}` }, ...(s.by ? [{ line: `${s.by} ${s.why === 'superseded' ? `supersedes ${s.cited}` : `retires ${s.cited}`}`, address: s.by }] : [])],
     facts: { record: s.record, cited: s.cited, why: s.why, ...(s.use ? { use: s.use } : {}) },
-    ...(fix ? { fix, mend: { recordId: s.recordId, cited: s.cited, use: s.use, related: s.where === 'related' } } : {}),
+    ...(fix ? { fix, mend: { recordId: s.recordId, cited: s.cited, use: s.use, related: s.where === 'related' } } : s.why === 'retired' && s.use ? { read: { recordId: s.recordId, record: s.record, cited: s.cited, use: s.use, by: s.by } } : {}),
   };
 }
 

@@ -26,6 +26,8 @@ import { TITLE_MAX, type EventData } from '../tracking/state.ts';
 import { fingerprint, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 import { hubReword } from '../decisions/hub-wording.ts';
+import { readWord, type WordReading } from '../decisions/hub-reading.ts';
+import { jsonAsk, type JsonAsk } from '../writing/title-judge.ts';
 import { endByRecord } from './insight.ts';
 import { namedTitle } from './named.ts';
 
@@ -107,8 +109,21 @@ export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net',
 
 /** A finding the hub already fixed: its lead says what changed and how to undo it, and it offers no fix to make. */
 function withoutFix(f: Finding, lead: string): Finding {
-  const { fix: _fix, mend: _mend, ...rest } = f;
+  const { fix: _fix, mend: _mend, read: _read, ...rest } = f;
   return { ...rest, lead };
+}
+
+/** How many retired words of prose one run reads by meaning; the rest wait for the next nightly run, unfiled. */
+export const READS_A_RUN = 40;
+
+/** Reads one retired word of prose by meaning. A read that fails is logged and waits for the next run: it is never a person's card. */
+async function reading(ctx: AppContext, orgId: string, f: Finding, ask: JsonAsk): Promise<WordReading | undefined> {
+  try {
+    return await readWord(ctx, orgId, f.read!, ask);
+  } catch (err) {
+    ctx.log.warn('insights.read.failed', { orgId, subject: f.subject, error: (err as Error).message });
+    return undefined;
+  }
 }
 
 /** A body without its last line, which says when and how it was found. */
@@ -148,6 +163,10 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
   const today = dayOf(now);
   // What the detector raised before, read once for every finding.
   const priors = findings.length ? await priorsOf(ctx.db, orgId, detector.id) : new Map<string, Prior[]>();
+  // A retired word of prose is read by meaning on the nightly run, while the hub holds a writing model (VAN-3195).
+  const ask = findings.some((f) => f.read) ? jsonAsk(ctx) : undefined;
+  let reads = 0;
+  const readNow = (f: Finding): boolean => Boolean(f.read && ask && by === 'net' && reads < READS_A_RUN);
   for (const f of findings) {
     const fp = await fingerprint(detector.id, f);
     const subject = clip(f.subject, 200);
@@ -159,8 +178,22 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
         await endByRecord(ctx, orgId, waiting.id, subject);
         continue;
       }
+      if (waiting && readNow(f)) {
+        reads++;
+        const read = await reading(ctx, orgId, f, ask!);
+        if (read) await endByRecord(ctx, orgId, waiting.id, subject, read.line);
+        continue;
+      }
       if (await reword(ctx, orgId, detector, f, by, today, prior.find((x) => x.class === 'not-started'))) ctx.log.info('insights.reworded', { orgId, detector: detector.id, subject: f.subject });
       continue;
+    }
+    // A word the hub reads is never filed for a person: it is read now, or it waits for the nightly run.
+    let read: WordReading | undefined;
+    if (f.read && ask) {
+      if (!readNow(f)) continue;
+      reads++;
+      read = await reading(ctx, orgId, f, ask);
+      if (!read) continue;
     }
     const kind = await insightKindFor(ctx.db, orgId, f.scope);
     if (!kind) {
@@ -176,7 +209,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     const title = clip(await namedTitle(ctx.db, orgId, f.title), TITLE_MAX);
     // A fix the hub can make it makes first; the finding then tells its owner what changed and how to undo it (VAN-3195).
     const mended = f.mend ? await hubReword(ctx, orgId, f.mend, f.fix?.why ?? title) : undefined;
-    const g: Finding = mended ? withoutFix(f, mended) : f;
+    const g: Finding = mended ? withoutFix(f, mended) : read ? withoutFix(f, read.line) : f;
     const made = await itemTransaction(ctx.db, async (tx) => {
       // A second run that raced this one finds it filed once it holds the subject.
       await holdSubject(tx, orgId, detector.id, subject);
@@ -188,8 +221,10 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     });
     if (!made) continue;
     raised.push(made.s.key);
-    appended.push({ before: undefined, after: made.s, data: made.data });
+    // What the hub read by meaning is no news to a person: its card is filed only so the same use is never read twice.
+    if (!read) appended.push({ before: undefined, after: made.s, data: made.data });
     if (mended) await endByRecord(ctx, orgId, made.s.id, subject);
+    if (read) await endByRecord(ctx, orgId, made.s.id, subject, read.line);
   }
   if (appended.length) await noticeWrite(ctx, HUB, appended);
   return raised;

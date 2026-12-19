@@ -12,6 +12,7 @@ import type { Health } from './health.ts';
 import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
+import type { WordRead } from '../decisions/hub-reading.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -37,6 +38,8 @@ export interface Finding {
   readonly fix?: Fix;
   /** A wording fix the hub makes itself before it files the finding, which then ends as acted on (VAN-3195). */
   readonly mend?: Rewording;
+  /** A retired word of prose the hub's writing model reads by meaning: it rewrites or keeps it, and the finding ends as news either way (VAN-3195). */
+  readonly read?: WordRead;
 }
 
 /** One exact edit, as vantage_patch takes it, and what it does. */
