@@ -57,6 +57,7 @@ import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { refuseHardTitles } from '../writing/title.ts';
+import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
@@ -232,16 +233,18 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
 async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
-  if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) {
-    const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
-    throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
-  }
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  // An agent's new or changed title is one a newcomer can read, read by what its kind is (VAN-0023).
-  const judged = (k: KindRow): Promise<void> | undefined => (!input.copied && !input.byHub && input.title !== found?.item.title ? refuseHardTitles(ctx, p, [input.title], shapeOfKind(k.definition)) : undefined);
+  // An agent's new or changed title fits its line and is one a newcomer can read, read by what its kind is (VAN-0023).
+  const judged = async (k: KindRow): Promise<void> => {
+    const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
+    if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) {
+      const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
+      throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
+    }
+    if (!input.copied && !input.byHub && input.title !== found?.item.title) await refuseHardTitles(ctx, p, [input.title], shapeOfKind(k.definition));
+  };
   if (found) {
     await judged(found.kind);
     // An item named with another kind of its space becomes that kind and keeps its key (VAN-3144).
@@ -263,6 +266,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (!input.kind) throw badRequest('a new item names its kind by its address (kind: shop/work); to change one, name it (item: VAN-12)');
   const kind = await kindToFile(ctx, p, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
+  // A new item an agent may not file is refused before its words are weighed: a better title would still be refused (VAN-3201). The store checks again as it lands.
+  const actor = actorOf(p);
+  if (actor.kind === 'agent' && !input.copied) await refuseAgentFiling(ctx.db, kind.id, actor);
   await judged(kind);
   if (p.module) {
     const app = await requireApp(ctx, p);
