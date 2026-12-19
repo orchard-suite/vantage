@@ -443,11 +443,6 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const api = mention.record ? `/api/v1/decisions/${encodeURIComponent(mention.record)}/comments` : `/api/v1/workspaces/${encodeURIComponent(mention.workspace)}/documents/${encodeURIComponent(mention.document ?? '')}/comments`;
       return { form: 'mention', row, mention, acts: [{ label: 'Reply', key: 'a', icon: 'enter', method: 'POST', api, body: { replyTo: mention.commentId }, note: 'text', needsNote: true, primary: true, result: 'posts in the thread' }] };
     }
-    case 'stale': {
-      const f = await findItem(ctx, p, row.key);
-      const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
-      return { form: 'check', row, item: await x.facts(f, row.href), run: null, proof: [], ...(await x.ends(f, row.who)), acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true, result: 'points at the new one' }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep', result: 'stops asking' }] };
-    }
     case 'unasked': {
       // News, never an ask: the item as it stands, and its page is the way back (ask-rules.ts).
       const f = await findItem(ctx, p, row.key);
@@ -466,7 +461,6 @@ const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
   freed: 'What it waited on is done. It is free to start.',
   stopped: 'The agent stopped before it finished.',
   due: 'This is due soon.',
-  stale: 'A record points at something that changed.',
   unasked: 'The hub took this off your Inbox.',
 };
 

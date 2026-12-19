@@ -154,18 +154,15 @@ describe('the Inbox queue', () => {
     const m: Mine = { ...base, waiting: { ...base.waiting, insights: [
       { workspace: 'shop', detector: 'no-outcome', total: 3, first: card('SWI-3', 'SW-9 serves no initiative'), keys: ['SWI-3', 'SWI-4', 'SWI-5'] },
       { workspace: 'shop', detector: 'now-unready', total: 1, first: card('SWI-7', 'SW-2 is planned for now but has no size'), keys: ['SWI-7'] },
-      { workspace: 'shop', detector: 'stale-reference', total: 2, first: card('SWI-1', 'SHOP-2001 still points to SHOP-2000'), keys: ['SWI-1', 'SWI-2'] },
     ] } };
     const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s });
     expect(d.rows.filter((r) => r.lane === 'check').map((r) => [r.id, r.form, r.title])).toEqual([
       ['check:SWI-3', 'insight', 'SW-9 serves no initiative, and 2 more like it'],
       ['check:SWI-7', 'insight', 'SW-2 is planned for now but has no size'],
-      ['stale:SWI-1', 'stale', '2 records link to things that changed since they were written.'],
     ]);
     expect(d.rows.map((r) => r.id)).toContain('item:SW-4');
     // A batch act counts and reaches every finding a row stands for, not only the first of each group.
     expect(upkeepBatches(d.rows).map((b) => [b.form, b.n, b.act, b.keys])).toEqual([
-      ['stale', 2, 'Update all 2', ['SWI-1', 'SWI-2']],
       ['insight', 4, 'Dismiss all 4', ['SWI-3', 'SWI-4', 'SWI-5', 'SWI-7']],
     ]);
   });

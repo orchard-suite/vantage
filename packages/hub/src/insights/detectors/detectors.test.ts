@@ -9,7 +9,6 @@ import { spendRise } from './spend-rise.ts';
 import { cameBack } from './came-back.ts';
 import { waitRise } from './wait-rise.ts';
 import { milestoneLate } from './milestone-late.ts';
-import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
@@ -18,14 +17,14 @@ import { estimateHigh } from './estimate-high.ts';
 import { unusedSetup } from './unused-setup.ts';
 import { cardMisses } from './card-misses.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] } };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] } };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(20);
+    expect(DETECTORS.length).toBe(19);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -104,21 +103,16 @@ describe('detectors', () => {
     expect(found[0]!.evidence[0]!.address).toBe('PLANM-1#forecast');
   });
 
-  test('quiet-item: an item under way with no event for two weeks', () => {
-    const found = quietItem.detect(facts({ underWay: [{ key: 'SW-1', scope: null, state: 'doing', last: '2026-11-10' }, { key: 'SW-2', scope: null, state: 'doing', last: '2026-11-25' }, { key: 'SW-3', scope: null, state: 'review', last: '2026-10-01' }] }));
-    expect(found.map((x) => [x.subject, x.severity, x.facts['last']])).toEqual([['SW-1', 'low', '2026-11-10'], ['SW-3', 'medium', '2026-10-01']]);
-  });
-
   test('standard-departure: a refused edition whose line departs with no exception', () => {
     const found = standardDeparture.detect(facts({ departures: [{ scope: 'checkout', version: 3, problems: ['CHK-1: departs from PAY-1 with no exception in force (VAN-3020); grant one or change the record'] }] }));
     expect(found[0]).toMatchObject({ subject: 'standard/checkout', scope: 'checkout', severity: 'high', facts: { version: 3 } });
   });
 
   test('a fingerprint changes with the facts and nothing else', async () => {
-    const a = await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-10' } });
-    expect(await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-10' } })).toBe(a);
-    expect(await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-11' } })).not.toBe(a);
-    expect(await fingerprint('quiet-item', { subject: 'SW-2', facts: { last: '2026-11-10' } })).not.toBe(a);
+    const a = await fingerprint('ticket-hold', { subject: 'SW-1', facts: { last: '2026-11-10' } });
+    expect(await fingerprint('ticket-hold', { subject: 'SW-1', facts: { last: '2026-11-10' } })).toBe(a);
+    expect(await fingerprint('ticket-hold', { subject: 'SW-1', facts: { last: '2026-11-11' } })).not.toBe(a);
+    expect(await fingerprint('ticket-hold', { subject: 'SW-2', facts: { last: '2026-11-10' } })).not.toBe(a);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
   });
 

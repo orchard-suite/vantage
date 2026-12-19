@@ -9973,9 +9973,6 @@ views: []
     read those cards and change how that writer asks;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
-  - `quiet-item`: an item under way has had no event for 14 days. A
-    ticket in a space that mirrors a tracker is never one: its people
-    work it there. The card ends when the item changes;
   - `standard-departure`: a line departs from another with no exception,
     so the machine gate refused the scope's edition.
   - `steward-unresolved`: a scope that serves a space or open work
@@ -10013,9 +10010,11 @@ views: []
   cites a superseded record, lists one no longer in force as related, or
   uses a retired name with one exact replacement is rewritten by the
   hub as a wording fix, so its Last updated stays and what a person said
-  is untouched. The `stale-reference` card is still filed, as news to
-  its owner, and ends at once as acted on; its first line says what
-  changed and how to put it back. A retired word of prose, such as
+  is untouched. The `stale-reference` card is still filed, so the same
+  fault is never worked twice, and ends at once as acted on; its first
+  line says what changed and how to put it back. It is the hub's own
+  turn (VAN-3205): it is on no person's Inbox, in no agent's `@me`, and
+  nobody is told of one. A retired word of prose, such as
   Schedule, is read by meaning: on the nightly run the hub's writing
   model reads each paragraph that still says it, and rewrites it where
   it means the retired idea or keeps it where it means something else,
@@ -10028,6 +10027,11 @@ views: []
   either is not taken, and the use is kept. Either way the card is news
   that ends at once and no person is told, and the same use is never
   read twice. Only a hub with no writing model files it for a person.
+- **An item that has not moved is a mark, never a card** (VAN-3205).
+  The `quiet-item` finder is retired. An open item with no event for
+  its work type's `stale_days` reads Quiet on its page and its plan,
+  `is: quiet` finds it, and the program read lists it. Nothing is filed
+  and nobody is told.
 - **Each finder keeps a score** (VAN-3195). A finding ends acted on,
   dismissed, ignored (still open 7 days after it was made), or ended by
   the hub because it no longer holds, which counts neither way. Over 30

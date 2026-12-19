@@ -11,13 +11,12 @@ import { findItem } from '../tracking/access.ts';
 import { classOf } from '../tracking/kinds.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { move, release } from '../tracking/write.ts';
-import { settleStale } from '../insights/settle.ts';
 import { snooze } from './snooze.ts';
 import { readDesk } from './read.ts';
 import type { DeskRow, RowForm } from './queue.ts';
 
 /** The forms upkeep holds, in the order a person meets them: what frees work first. */
-export const UPKEEP_FORMS = ['freed', 'orphan', 'stopped', 'stale', 'insight', 'due'] as const satisfies readonly RowForm[];
+export const UPKEEP_FORMS = ['freed', 'orphan', 'stopped', 'insight', 'due'] as const satisfies readonly RowForm[];
 export type UpkeepForm = (typeof UPKEEP_FORMS)[number];
 
 export const isUpkeepForm = (f: string): f is UpkeepForm => (UPKEEP_FORMS as readonly string[]).includes(f);
@@ -40,7 +39,6 @@ const WORDS: Record<UpkeepForm, { title: (n: number) => string; act: (n: number)
   freed: { title: (n) => (n === 1 ? 'is free to start' : 'are free to start'), act: (n) => (n === 1 ? 'Start it' : `Start all ${n}`), result: 'what they waited on is done, so each moves to its first step' },
   orphan: { title: () => 'shipped, and nobody closed them', act: (n) => (n === 1 ? 'Close it' : `Close all ${n}`), result: 'each is reported done' },
   stopped: { title: (n) => (n === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished'), act: (n) => (n === 1 ? 'Give it back' : `Give all ${n} back`), result: 'each goes back for another agent to take up' },
-  stale: { title: (n) => (n === 1 ? 'record links to something that changed' : 'records link to things that changed'), act: (n) => (n === 1 ? 'Update the link' : `Update all ${n}`), result: 'each link points at what it became' },
   insight: { title: (n) => (n === 1 ? 'thing Vantage noticed' : 'things Vantage noticed'), act: (n) => (n === 1 ? 'Nothing to do' : `Dismiss all ${n}`), result: 'never raised again for the same facts' },
   due: { title: () => 'due soon', act: (n) => (n === 1 ? 'Snooze it' : `Snooze all ${n}`), result: 'back tomorrow' },
 };
@@ -74,10 +72,6 @@ export interface UpkeepAnswer {
 
 /** One row's clearing act, run as the reader's own. */
 async function clear(ctx: AppContext, p: Principal, r: DeskRow, key: string): Promise<void> {
-  if (r.form === 'stale') {
-    await settleStale(ctx, p, r.key, { update: true }, key);
-    return;
-  }
   if (r.form === 'due') {
     await snooze(ctx, p, r.key, 'Tomorrow');
     return;

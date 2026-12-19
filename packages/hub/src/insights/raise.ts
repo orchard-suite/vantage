@@ -23,7 +23,7 @@ import { saveBody } from '../tracking/write.ts';
 import { noticeWrite, type Appended } from '../tracking/notify-items.ts';
 import { clip } from '../tracking/notices.ts';
 import { TITLE_MAX, type EventData } from '../tracking/state.ts';
-import { fingerprint, type Detector, type Finding } from './detector.ts';
+import { fingerprint, HUB_SETTLES, type Detector, type Finding } from './detector.ts';
 import { itemTransaction, holdSubject } from '../tracking/feed.ts';
 import { hubReword } from '../decisions/hub-wording.ts';
 import { readWord, type WordReading } from '../decisions/hub-reading.ts';
@@ -221,8 +221,8 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
     });
     if (!made) continue;
     raised.push(made.s.key);
-    // What the hub read by meaning is no news to a person: its card is filed only so the same use is never read twice.
-    if (!read) appended.push({ before: undefined, after: made.s, data: made.data });
+    // A finding the hub settles is no news to a person: its card is filed only so the same fault is never worked twice.
+    if (!read && !HUB_SETTLES.has(detector.id)) appended.push({ before: undefined, after: made.s, data: made.data });
     if (mended) await endByRecord(ctx, orgId, made.s.id, subject);
     if (read) await endByRecord(ctx, orgId, made.s.id, subject, read.line);
   }

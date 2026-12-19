@@ -108,14 +108,12 @@ export interface MilestoneLate {
   readonly p85: string;
 }
 
-/** An item under way. */
-export interface QuietItem {
-  readonly key: string;
-  readonly scope: string | null;
-  readonly state: string;
-  /** The day of its last event. */
-  readonly last: string;
-}
+/**
+ * The finders whose findings the hub settles itself (VAN-3205): it makes
+ * the fix or keeps the words, so a finding of theirs is never a person's
+ * turn and nobody is told of one.
+ */
+export const HUB_SETTLES: ReadonlySet<string> = new Set(['stale-reference']);
 
 /** An edition of a scope's standard the machine gate refused because a line departs with no exception. */
 export interface Departure {
@@ -218,7 +216,6 @@ export interface Facts {
   readonly cameBack: readonly CameBack[];
   readonly waits: readonly ScopeWaits[];
   readonly milestones: readonly MilestoneLate[];
-  readonly underWay: readonly QuietItem[];
   readonly departures: readonly Departure[];
   readonly lostStewards: readonly LostSteward[];
   readonly stale: readonly StaleRef[];

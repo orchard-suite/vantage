@@ -12,7 +12,6 @@ import { agentLabels } from '../auth/agents.ts';
 import { parseTicket } from '../tracking/tickets.ts';
 import { TICKET_NOT_CLOSED, TICKET_UNREADABLE } from '../tracking/sql-rules.ts';
 import { forecastOf } from '../forecast/plan.ts';
-import { NOT_WORK } from '../forecast/not-work.ts';
 import { scopeName } from '../standards/model.ts';
 import type { DoubleKind, EstimateFit, Facts, LostSteward, RunTrouble, SizeFit, StaleRef, UnusedSpace } from './detector.ts';
 import type { SetupSpace } from '../setup/readers.ts';
@@ -28,9 +27,6 @@ import { ITEM_TIME_SQL, SIZE_DAYS } from '../tracking/sizes.ts';
 import { healthFacts } from './health.ts';
 import { writerMisses } from '../tracking/card-misses.ts';
 
-/** An item another tracker owns: its space mirrors that tracker, so its people work it there and a card here asks nobody for anything. */
-const MIRRORED = 'exists (select 1 from workspace_mirrors m where m.workspace_id = i.workspace_id and m.live)';
-const WORK = `coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 /** The item (aliased `i`) is not one of the hub's own insight cards: a card about a scope is never that scope's work. */
 const NOT_INSIGHT = "not exists (select 1 from item_kinds k where k.id = i.kind_id and k.root = 'insight')";
@@ -178,13 +174,10 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
       [orgId],
     )
   ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, unreadable: r.unreadable, since: dayOf(r.since ?? now) }));
-  const underWay = (
-    await db.query<{ key: string; scope: string | null; state: string; active_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.active_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} and not ${MIRRORED} order by i.key`, [orgId])
-  ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.active_at) }));
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId) };
 }
 
 /** The spaces in service whose own kinds of work have setup nobody used in the window they read (VAN-3179 point 8). */

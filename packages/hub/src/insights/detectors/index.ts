@@ -6,7 +6,6 @@ import { spendRise } from './spend-rise.ts';
 import { cameBack } from './came-back.ts';
 import { waitRise } from './wait-rise.ts';
 import { milestoneLate } from './milestone-late.ts';
-import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { stewardUnresolved } from './steward-unresolved.ts';
 import { staleReference } from './stale-reference.ts';
@@ -21,7 +20,7 @@ import { seamlessRecord } from './seamless-record.ts';
 import { cardMisses } from './card-misses.ts';
 import { unusedSetup } from './unused-setup.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open
@@ -33,5 +32,6 @@ export const RETIRED: Readonly<Record<string, string>> = {
   'shipped-open': "Shipped work with lines still open sits in its owner's agents' queue, and the hub keeps its books from commits (VAN-3193, VAN-3195).",
   'no-outcome': 'Where an item is filed is the pick of the agent or the hub that files it, and a flat item is allowed when no initiative fits (VAN-3186); the write that files one names the initiatives to pick from (VAN-3195).',
   'big-unsplit': 'The write that sizes an item XL with no parts tells its writer to split it (VAN-3195).',
+  'quiet-item': 'An item that has not changed in two weeks is a fact, shown as the Quiet mark on the item and its plan, found by `is: quiet`, and listed in the program read (VAN-3111). It is never a card for a person (VAN-3205).',
   'owed-work': 'A decision built in its conversation files no item (VAN-3193), so a record with no item is no sign of owed work (VAN-3195).',
 };

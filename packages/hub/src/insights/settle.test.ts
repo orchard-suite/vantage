@@ -10,6 +10,7 @@ import { runDetectors } from './run.ts';
 import { raiseFindings } from './raise.ts';
 import { staleRefs } from './facts.ts';
 import { staleFinding, staleReference } from './detectors/stale-reference.ts';
+import { mine } from '../tracking/mine.ts';
 
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
@@ -64,12 +65,13 @@ describe('stale-reference cards', () => {
     expect((await record('ARC-3002')).decision).toBe('A claim follows the queue of ARC-3001.');
   }, 30_000);
 
-  test('a card left open from before is fixed by the next run and ends; an admin runs the detectors on demand', async () => {
+  test('a card left open from before is the hub\'s turn and never on its owner\'s Inbox, is fixed by the next run and ends; an admin runs the detectors on demand', async () => {
     const { t, ada, record } = await seeded();
     const orgId = ada.principal.orgId;
     const [first] = (await staleRefs(t.ctx.db, orgId)).map(staleFinding);
     const [key] = await raiseFindings(t.ctx, orgId, staleReference, [{ subject: first!.subject, scope: first!.scope, title: first!.title, severity: first!.severity, evidence: first!.evidence, facts: first!.facts }], 'event');
     expect((await findItem(t.ctx, ada.principal, key!)).item.state).toBe('open');
+    expect((await mine(t.ctx, ada.principal)).waiting.insights).toEqual([]);
     await runDetectors(t.ctx, orgId, 'event');
     expect((await findItem(t.ctx, ada.principal, key!)).item.state).toBe('acted');
     expect((await record('ARC-3002')).decision).toBe('A claim follows the queue of ARC-3004.');

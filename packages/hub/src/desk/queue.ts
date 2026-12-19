@@ -34,13 +34,12 @@ import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
 import { byAge, byWeight } from './order.ts';
 import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
-import { staleReference } from '../insights/detectors/stale-reference.ts';
 import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'stale' | 'due' | 'unasked';
+export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'due' | 'unasked';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -296,7 +295,7 @@ function checkRow(r: Row, form: 'orphan' | 'freed' | 'stopped' | 'due', names: D
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'freed', 'stopped', 'due', 'stale']);
+export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'freed', 'stopped', 'due']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {
@@ -323,12 +322,10 @@ export function deskQueue(i: DeskInput): Desk {
   const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) && !i.stepped?.has(r.key)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
-  // One row per workspace and detector, so a detector's first run never buries the rest; stale references keep their own two acts.
+  // One row per workspace and detector, so a detector's first run never buries the rest.
   const noticed = w.insights.map((g): Bare => ({ ...noticedRow(g), ...(g.keys.length > 1 ? { more: g.keys.slice(1) } : {}) }));
   function noticedRow(g: (typeof w.insights)[number]): Bare {
-    return g.detector === staleReference.id
-      ? { id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }
-      : { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
+    return { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
   }
   const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key) && !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.

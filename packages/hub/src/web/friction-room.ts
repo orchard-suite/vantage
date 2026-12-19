@@ -189,7 +189,6 @@ function settingOf(k: KindLife, o: RoomOpts): RoomKind['setting'] {
   const href = space ? o.stepsHref(space) : undefined;
   switch (k.form) {
     case 'insight':
-    case 'stale':
       return { words: 'an upkeep finder, turned on or off below', href: '#finders' };
     case 'move':
     case 'proposal':
