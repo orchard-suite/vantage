@@ -40,6 +40,7 @@ import { commitPrefix, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerif
 import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import { partsLines } from './parts-lines.ts';
+import { ticketLines } from './ticket-lines.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
@@ -124,7 +125,8 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, dropped when the tracker dropped it, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
-    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'dropped' ? 'parked' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? 'attested' : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
+    // A closed ticket takes the grade its tracker proved it with, where it says one (VAN-3206).
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'dropped' ? 'parked' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? (t.proof?.grade ?? 'attested') : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
   }
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
   for (const l of named.filter((x) => x.target.includes('#'))) {
@@ -279,6 +281,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     };
     // Its parts meet or open its `(parts)` lines before its lines are read (VAN-3015), on every kind.
     s = await partsLines(tx, orgId, s, namer);
+    s = await ticketLines(tx, orgId, s, namer);
     // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
     if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
     const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);

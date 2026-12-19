@@ -22,6 +22,7 @@ import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
+import { ITEM_GROUND } from './sql-rules.ts';
 
 /** What `rests-on:` names: a record by its citation, else an item by its key. */
 async function groundOf(ctx: AppContext, p: Principal, reach: Reach, ref: string): Promise<{ kind: 'record' | 'item'; id: string }> {
@@ -206,7 +207,9 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   }
   if (q.restsOn) {
     const ground = await groundOf(ctx, p, reach, q.restsOn);
-    add((n) => `i.footing -> '${ground.kind}s' @> jsonb_build_array(jsonb_build_object('id', $${n}::text))`, ground.id);
+    // Approved work by what it was approved against, and work not approved yet by the records it rests on now, as a write that would shake it reads them (VAN-0025).
+    const planned = (n: number): string => (ground.kind === 'record' ? ` or (i.class not in ('done', 'parked') and exists (select 1 from ${ITEM_GROUND} g where g.item_id = i.id and g.record_id = $${n}))` : '');
+    add((n) => `(i.footing -> '${ground.kind}s' @> jsonb_build_array(jsonb_build_object('id', $${n}::text))${planned(n)})`, ground.id);
   }
   for (const l of q.links ?? []) {
     params.push(l.rel);

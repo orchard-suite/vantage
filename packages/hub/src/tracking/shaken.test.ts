@@ -107,11 +107,13 @@ describe('the holds verb', () => {
 });
 
 describe('the rests-on read', () => {
-  test('lists the open work that rests on a record or an item', async () => {
+  test('lists the open work that rests on a record or an item, planned work too, as the refusal that points to it counts it', async () => {
     const s = await approved();
     const keys = async (q: string) => (await readThing(s.t.ctx, s.p, parseAddress(`?${q}`))).text;
     expect(await keys(`rests-on: ${s.one.ref} state: open`)).toContain('AUTH-2');
     expect(await keys('rests-on: AUTH-1')).toContain('AUTH-2');
-    expect(await keys(`rests-on: ${s.one.ref}`)).not.toContain('AUTH-1 ');
+    // AUTH-1 is not approved, and links the record as its decision: the refusal of a change to it names AUTH-1, so its read does.
+    expect(await keys(`rests-on: ${s.one.ref} state: open`)).toContain('AUTH-1');
+    expect(await keys(`rests-on: ${s.two.ref} state: open`)).not.toContain('AUTH-1');
   });
 });

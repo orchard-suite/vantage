@@ -5365,7 +5365,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `proof` link to work that exists, an item or another hub's item read
   by the `vantage-hub` connector), the hub resolves it by that proof
   once the work is done, asks its owner when all of it was dropped, and
-  a person may resolve it with a note. A question or a problem report
+  a person may resolve it with a note. Its Done when is one its builders
+  prove, never one that waits on its asker: triage rewords a line worded
+  from the asker's side (VAN-3206). Another hub's item closes with its
+  grade and its lines met there, and once every such item is proven
+  with every line met, the hub meets the request's lines that carry no
+  mark. A question or a problem report
   asks for no change and needs no alignment. A space keeps one kind built on each of
   request, risk, insight, proposal, goal, follow-up, and order (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and

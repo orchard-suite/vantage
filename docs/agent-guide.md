@@ -7397,7 +7397,13 @@ kind: { name: Payments risks, base: risk }
   kept on another hub. On the card the accept offers File it as new work
   or Name work that exists. The hub resolves an accepted request by its
   proof, once all of that work is done; a ticket on another hub closes
-  only once the release running here carries it. When all of it was
+  only once the release running here carries it. The same proof meets
+  the request's own Done when (VAN-3206): once every ticket it names is
+  proven on its hub with every line met, the hub meets each of the
+  request's lines that has no mark. A line only this side can prove is
+  marked `(live)` or `(picture)` when the request is accepted, and its
+  builder meets it here, against this side's running system or with a
+  picture. When all of it was
   dropped, the hub asks the request's owner what becomes of it. A
   person may resolve one with a note (a question answered, a problem
   that needed no change), and the asker may withdraw their own with a
@@ -8736,6 +8742,17 @@ It acts as its template's own agent, in its install's space alone.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "asks": "yours", "ask": "..."}`) and stop. It stays in
    `triaging`, and their answer sends it to you again.
+   Then read its Done when as its builders will (VAN-3206). Each line
+   is one the team that builds it can prove while it builds, on its own
+   system, a test world, or its own account. A line worded from the
+   asker's side, met only when the asker acts or shows proof, or only
+   on the asker's own system or data ("reaches my journal"), you
+   rewrite in place with a `vantage_patch` to the body, keeping what
+   the asker wanted ("a new fact found during a briefing reaches that
+   day's journal"); the note of step 8 quotes the old words. A line
+   only the asker's side of another hub can prove, such as the release
+   running there, starts `(live)`. Where you cannot reword a line
+   without guessing what the asker wanted, ask them.
 6. Align it: weigh its problem against what the program wrote down, as
    guide#alignment says for the door, and write the result with
    `align`. Never design its fix.
@@ -9469,8 +9486,11 @@ document.
   item done there is closed once `running`, an address that answers
   `{version}` such as this hub's `/healthz`, carries the release of
   `repository` that shipped it, and one declined or dropped there is
-  reported dropped. A ticket is closed once a read made after the link
-  no longer reports it; until then, open or not read yet, the item
+  reported dropped. One closed there is reported with how it was proven
+  there: its grade and how many lines of its Done when are met
+  (VAN-3206). It takes that grade here, so a request done on work
+  proven there is proven too. A ticket is closed once a read made after
+  the link reports it closed or no longer reports it; until then, open or not read yet, the item
   waits and is not in the queue. A dropped ticket holds no wait and
   proves nothing, as a dropped item: a request whose work it was asks
   its owner what becomes of it.
