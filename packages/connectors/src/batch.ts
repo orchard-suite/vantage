@@ -83,6 +83,9 @@ export const BatchRelationSchema = z
 /** The most tickets one push carries, whatever their bytes. */
 export const TICKETS_MAX = 5_000;
 
+/** The most deployments one push carries; a run that read more sends them in slices (`splitBatch`). */
+export const DEPLOYMENTS_MAX = 2_000;
+
 /** The most characters of one file's change a batch carries; the rest is cut with a marker. */
 export const PATCH_MAX = 4_000;
 
@@ -270,7 +273,7 @@ export const BatchSchema = z
     relations: z.array(BatchRelationSchema).default([]),
     items: z.array(BatchItemSchema).optional().describe('Open items that point at entities by key or by fact, for sources that track work rather than things'),
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
-    deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
+    deployments: z.array(DeploymentSchema).max(DEPLOYMENTS_MAX).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
     switches: z.array(SwitchSchema).max(2000).optional().describe("The feature switches a switch store keeps that name items (VAN-3171); the hub keeps each change as an event on the items it names"),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
@@ -387,19 +390,24 @@ const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
 /**
  * A run's batch as the pushes that carry it, each at most `max` bytes when
  * its parts allow. A batch that fits goes whole. One that does not sends
- * a tracker's setup first, then its repository histories and tickets,
- * packed into partial slices (the hub keeps each repository's history on
- * its own), and the rest last as the full read, so what the run did not
+ * a tracker's setup first, then its repository histories, tickets, and
+ * deployments, packed into partial slices (the hub keeps each repository's
+ * history and each deployment on its own), and the rest last as the full
+ * read, so what the run did not
  * see is still marked missing.
  */
 export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
-  if ((!batch.changes?.length && !batch.tickets?.length && !batch.wiki?.pages?.length) || (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX && (batch.wiki?.pages?.length ?? 0) <= PAGES_MAX)) return [batch];
-  const { changes, tickets, setup, wiki, ...rest } = batch;
+  if (
+    (!batch.changes?.length && !batch.tickets?.length && !batch.wiki?.pages?.length && !batch.deployments?.length) ||
+    (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX && (batch.wiki?.pages?.length ?? 0) <= PAGES_MAX && (batch.deployments?.length ?? 0) <= DEPLOYMENTS_MAX)
+  )
+    return [batch];
+  const { changes, tickets, deployments, setup, wiki, ...rest } = batch;
   const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
   // A tracker's setup goes first, so the hub writes every ticket of the run by the mapping it makes; a wiki's tree goes first too, so every page has its place before its text lands.
   const shell = wiki ? { system: wiki.system, site: wiki.site, space: wiki.space } : undefined;
   const pages = shell ? packedPages(empty, shell, wiki?.pages ?? [], max) : [];
-  const out = [...(setup ? [{ ...empty, setup }] : []), ...(shell && wiki?.tree ? [{ ...empty, wiki: { ...shell, tree: wiki.tree } }] : []), ...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max), ...pages];
+  const out = [...(setup ? [{ ...empty, setup }] : []), ...(shell && wiki?.tree ? [{ ...empty, wiki: { ...shell, tree: wiki.tree } }] : []), ...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max), ...packed(empty, 'deployments', deployments ?? [], max), ...pages];
   out.push(rest);
   return out;
 }
@@ -425,13 +433,13 @@ function packedPages(empty: Batch, shell: Omit<Wiki, 'tree' | 'pages'>, parts: r
 }
 
 /** Parts of one list packed into partial slices of at most `max` bytes each, where each part allows. */
-function packed<K extends 'changes' | 'tickets'>(empty: Batch, key: K, parts: NonNullable<Batch[K]>, max: number): Batch[] {
+function packed<K extends 'changes' | 'tickets' | 'deployments'>(empty: Batch, key: K, parts: NonNullable<Batch[K]>, max: number): Batch[] {
   const base = bytesOf({ ...empty, [key]: [] });
   const out: Batch[] = [];
   let pack: unknown[] = [];
   let size = base;
-  // A slice of tickets is also held to the count a push takes, however small each one is.
-  const most = key === 'tickets' ? TICKETS_MAX : Infinity;
+  // A slice of tickets or deployments is also held to the count a push takes, however small each one is.
+  const most = key === 'tickets' ? TICKETS_MAX : key === 'deployments' ? DEPLOYMENTS_MAX : Infinity;
   for (const c of parts) {
     const s = bytesOf(c) + 1;
     if (pack.length && (size + s > max || pack.length >= most)) {
