@@ -103,7 +103,7 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
   if (s.additionalProperties !== undefined && s.additionalProperties !== false) return undefined;
   const names = Object.keys(s.properties ?? {});
   const extra = Object.keys(args).filter((k) => !names.includes(k));
-  if (!extra.length) return undefined;
+  if (!extra.length) return unknownFields(t, args);
   const [only] = names;
   const [wrong] = extra;
   const one = only && names.length === 1 && args[only] === undefined ? (s.properties![only] as { type?: unknown; items?: { type?: unknown } }) : undefined;
@@ -111,10 +111,25 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
   if (one?.type === 'array' && one.items?.type === 'object') return text(`${t.name} takes ${only}, a list, and got one entry of it bare: ${t.name} ${JSON.stringify({ [only!]: [args] })}`, true);
   // One argument given in place of the one the tool takes: name the call it meant, with the value in the shape that argument takes.
   if (one && wrong && extra.length === 1) {
-    const meant = shaped(one.type, args[wrong]);
+    const meant = shaped(one, args[wrong]);
     if (meant !== undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only!]: meant })}`, true);
   }
-  return text(`${t.name} takes ${names.length ? names.join(', ') : 'no arguments'}; ${extra.join(', ')} ${extra.length === 1 ? 'is not one of them' : 'are not among them'}`, true);
+  return text(`${t.name} has no argument ${extra.join(', ')}; it takes ${names.length ? names.join(', ') : 'none'}`, true);
+}
+
+/** A field an entry of a list does not take, named first, with the fields an entry takes. */
+function unknownFields(t: Tool, args: Record<string, unknown>): CallToolResult | undefined {
+  const props = (t.inputSchema as { properties?: Record<string, { type?: unknown; items?: { type?: unknown; properties?: Record<string, unknown>; additionalProperties?: unknown } }> }).properties ?? {};
+  for (const [list, p] of Object.entries(props)) {
+    const fields = p.type === 'array' && p.items?.type === 'object' && p.items.additionalProperties === false ? Object.keys(p.items.properties ?? {}) : undefined;
+    const given = args[list];
+    if (!fields || !Array.isArray(given)) continue;
+    for (const [i, e] of given.entries()) {
+      const extra = e && typeof e === 'object' ? Object.keys(e).filter((k) => !fields.includes(k)) : [];
+      if (extra.length) return text(`${t.name} ${list}[${i}] has no field ${extra.join(', ')}; an entry of ${list} takes ${fields.join(', ')}`, true);
+    }
+  }
+  return undefined;
 }
 
 /**

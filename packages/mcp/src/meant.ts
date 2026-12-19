@@ -11,6 +11,8 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 interface Prop {
   readonly type?: unknown;
+  readonly properties?: Record<string, unknown>;
+  readonly required?: readonly string[];
   readonly items?: { readonly type?: unknown; readonly properties?: Record<string, unknown> };
 }
 
@@ -19,21 +21,36 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   q: ['query'],
   query: ['address'],
   words: ['query'],
+  pattern: ['query'],
   args: ['arguments'],
   input: ['arguments'],
   name: ['tool'],
   address: ['addresses', 'in'],
   scope: ['in'],
+  workspace: ['in'],
+  space: ['in'],
   ref: ['addresses', 'address', 'item'],
   refs: ['addresses'],
   reads: ['addresses'],
   patches: ['edits'],
   changes: ['edits'],
   folder: ['dir'],
-  content: ['text'],
-  path: ['file'],
+  prefix: ['dir'],
+  content: ['text', 'page'],
+  text: ['note', 'page'],
+  body: ['note', 'text', 'page'],
+  comment: ['note'],
+  path: ['file', 'dir'],
   key: ['item'],
+  state: ['move'],
+  question: ['ask'],
+  meet: ['tick'],
+  criterion: ['tick'],
+  criteria: ['tick'],
 };
+
+/** Fields an agent names its act in, with the act as the value: `{action: "note", text: "..."}` for `{note: "..."}`. */
+const VERBS = ['action', 'op', 'do', 'act'] as const;
 
 /** The argument a word means among those a schema takes: itself, its singular or plural, or another word for it. */
 function home(word: string, takes: readonly string[]): string | undefined {
@@ -42,10 +59,12 @@ function home(word: string, takes: readonly string[]): string | undefined {
   return near.find((w) => takes.includes(w));
 }
 
-/** A value as the argument it lands on takes it: the one string of a list, a list of the one string, or nothing when it cannot be that argument's. */
-export function shaped(type: unknown, value: unknown): unknown {
+/** A value as the argument it lands on takes it: the one string of a list, a list of the one string, the one field an object needs, or nothing when it cannot be that argument's. */
+export function shaped(prop: Prop | undefined, value: unknown): unknown {
+  const type = prop?.type;
   if (type === 'string') return typeof value === 'string' ? value : Array.isArray(value) && value.length === 1 && typeof value[0] === 'string' ? value[0] : undefined;
   if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
+  if (type === 'object' && (value === null || typeof value !== 'object')) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
   return value;
 }
 
@@ -56,12 +75,38 @@ function renamed(fields: Record<string, unknown>, props: Record<string, unknown>
   for (const [k, v] of Object.entries(fields)) {
     const to = home(k, takes);
     if (!to || to in out) return undefined;
-    const value = to === k ? v : shaped((props[to] as Prop | undefined)?.type, v);
+    const value = to === k ? v : shaped(props[to] as Prop | undefined, v);
     if (value === undefined) return undefined;
     out[to] = value;
   }
   return out;
 }
+
+/**
+ * An entry as its schema takes it: its fields renamed, and an act named in
+ * a verb field (`{action: "note", text: "..."}`) made the field it names,
+ * with the one field that is its value, or true for an act that takes no
+ * value. Undefined when no one entry fits.
+ */
+function entryMeant(entry: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> | undefined {
+  const takes = Object.keys(props);
+  const verb = VERBS.find((v) => !takes.includes(v) && typeof entry[v] === 'string');
+  if (!verb) return renamed(entry, props);
+  const to = home(String(entry[verb]), takes);
+  if (!to) return undefined;
+  const rest = Object.entries(entry).filter(([k]) => k !== verb);
+  const value = rest.filter(([k]) => { const h = home(k, takes); return !h || h === to; });
+  const others = renamed(Object.fromEntries(rest.filter(([k]) => !value.some(([v]) => v === k))), props);
+  if (!others || to in others) return undefined;
+  const prop = props[to] as Prop | undefined;
+  const given = prop?.type === 'object' && prop.properties && value.length ? renamed(Object.fromEntries(value), prop.properties)
+    : value.length === 1 ? shaped(prop, value[0]![1])
+    : value.length === 0 && prop?.type === 'boolean' ? true
+    : undefined;
+  return given === undefined ? undefined : { ...others, [to]: given };
+}
+
+const isEntry = (e: unknown): e is Record<string, unknown> => !!e && typeof e === 'object' && !Array.isArray(e);
 
 /**
  * The arguments the call meant, or undefined when the tool takes them as
@@ -82,7 +127,7 @@ export function meantArguments(t: Tool, args: Record<string, unknown>): Record<s
   const loose: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     const to = home(k, takes);
-    const value = to && (to === k ? v : shaped((props[to] as Prop).type, v));
+    const value = to && (to === k ? v : shaped(props[to] as Prop, v));
     if (to && value !== undefined && !(to in top)) top[to] = value;
     else loose[k] = v;
   }
@@ -90,13 +135,23 @@ export function meantArguments(t: Tool, args: Record<string, unknown>): Record<s
     // What is left belongs to the entries of the one list the tool takes.
     if (lists.length !== 1) return undefined;
     const list = lists[0]!;
-    const entry = renamed(loose, (props[list] as Prop).items!.properties!);
+    const entry = entryMeant(loose, (props[list] as Prop).items!.properties!);
     if (!entry) return undefined;
     const given = top[list];
     if (given === undefined) top[list] = [entry];
     else if (Array.isArray(given)) top[list] = given.map((e) => (e && typeof e === 'object' ? { ...entry, ...(e as Record<string, unknown>) } : e));
     else return undefined;
   }
-  const same = Object.keys(top).length === Object.keys(args).length && Object.entries(top).every(([k, v]) => args[k] === v);
+  // A pattern sent as its own argument is a pattern to match.
+  if ('pattern' in args && !('pattern' in props) && 'regex' in props && top['query'] !== undefined && top['regex'] === undefined) top['regex'] = true;
+  // Each entry of a list sent is taken as its schema takes it.
+  for (const list of lists) {
+    const given = top[list];
+    if (!Array.isArray(given)) continue;
+    const entries = given.map((e) => (isEntry(e) ? entryMeant(e, (props[list] as Prop).items!.properties!) : e));
+    if (entries.some((e) => e === undefined)) return undefined;
+    top[list] = entries;
+  }
+  const same = JSON.stringify(top) === JSON.stringify(args);
   return same ? undefined : top;
 }

@@ -8,7 +8,8 @@ const outline: Tool = { name: 'vantage_outline', inputSchema: schema({ address: 
 const find: Tool = { name: 'vantage_find', inputSchema: schema({ query: { type: 'string' }, in: { type: 'string' }, regex: { type: 'boolean' } }) };
 const patch: Tool = { name: 'vantage_patch', inputSchema: schema({ edits: { type: 'array', items: { type: 'object', properties: { address: { type: 'string' }, old: { type: 'string' }, new: { type: 'string' } } } }, message: { type: 'string' }, minor: { type: 'boolean' } }) };
 const write: Tool = { name: 'vantage_write', inputSchema: schema({ writes: { type: 'array', items: { type: 'object', properties: { address: { type: 'string' }, text: { type: 'string' }, file: { type: 'string' } } } }, message: { type: 'string' } }) };
-const item: Tool = { name: 'vantage_item', inputSchema: schema({ actions: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, claim: { type: 'boolean' }, note: { type: 'string' } } } } }) };
+const tick = { type: 'object', properties: { criterion: { type: 'number' }, commit: { type: 'string' }, note: { type: 'string' } }, required: ['criterion'] };
+const item: Tool = { name: 'vantage_item', inputSchema: schema({ actions: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, claim: { type: 'boolean' }, note: { type: 'string' }, move: { type: 'string' }, ask: { type: 'string' }, tick } } } }) };
 const door: Tool = { name: 'vantage_tool', inputSchema: { type: 'object', properties: { group: { type: 'string' }, tool: { type: 'string' }, arguments: { type: 'object' } } } };
 
 test('the call an agent meant is worked out from its words, and no call is made up where the words are unclear', () => {
@@ -31,6 +32,15 @@ test('the call an agent meant is worked out from its words, and no call is made 
     expect(meantArguments(patch, { address: 'shop/api', patches: [{ old: 'a', new: 'b' }, { address: 'shop/web', old: 'c', new: 'd' }] })).toEqual({
       edits: [{ address: 'shop/api', old: 'a', new: 'b' }, { address: 'shop/web', old: 'c', new: 'd' }],
     });
+  }
+  // an entry inside a list is taken as its schema takes it, and an act named in a verb field is that act
+  {
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', action: 'note', text: 'shipped' }] })).toEqual({ actions: [{ item: 'SW-12', note: 'shipped' }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', action: 'claim' }, { item: 'SW-13', state: 'doing' }] })).toEqual({ actions: [{ item: 'SW-12', claim: true }, { item: 'SW-13', move: 'doing' }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', meet: 2 }, { item: 'SW-12', question: 'Ship it?' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2 } }, { item: 'SW-12', ask: 'Ship it?' }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', action: 'tick', criterion: 2, commit: 'abc' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2, commit: 'abc' } }] });
+    expect(meantArguments(find, { pattern: 'cart|basket', workspace: 'shop' })).toEqual({ query: 'cart|basket', in: 'shop', regex: true });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', began: '2026-12-01' }] })).toBeUndefined();
   }
   // no call is made up: a word with no home, two words for one argument, or arguments already right
   {
