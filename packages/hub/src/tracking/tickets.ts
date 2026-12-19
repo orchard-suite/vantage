@@ -72,21 +72,37 @@ export async function unreadableLines(db: Db, item: { readonly id: string; reado
 }
 
 /** One ticket link's state, by the same rule as `TICKET_NOT_CLOSED`, with the time it last changed. */
-export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ state: TicketState; status?: string; url?: string; at: string; proof?: ClosedProof }> {
+export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ state: TicketState; status?: string; url?: string; title?: string; at: string; proof?: ClosedProof }> {
   const t = parseTicket(kept);
   if (!t) return { state: 'unread', at: new Date(0).toISOString() };
-  const open = await maybe<{ key: string; data: { status?: string; url?: string }; observed: string }>(db, "select key, data, observed from observed_items where source_id = $1 and strpos(key, ':' || $2 || '@') > 0 order by key limit 1", [t.sourceId, t.key]);
+  const open = await maybe<{ key: string; data: { status?: string; url?: string; title?: string }; observed: string }>(db, "select key, data, observed from observed_items where source_id = $1 and strpos(key, ':' || $2 || '@') > 0 order by key limit 1", [t.sourceId, t.key]);
   // A closed ticket its tracker said how it proved (VAN-3206).
-  if (open?.key.includes(`@${CLOSED_TICKET_FACT}=`)) return { state: 'closed', proof: closedProof(open.data.status), ...(open.data.url ? { url: open.data.url } : {}), at: open.observed };
-  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : open.key.includes(`@${DROPPED_TICKET_FACT}=`) ? 'dropped' : 'open', ...(open.data.status ? { status: open.data.status } : {}), ...(open.data.url ? { url: open.data.url } : {}), at: open.observed };
+  // A tracker names a ticket by its key and title; the title alone is kept, as the hub names an item.
+  const named = open?.data.title;
+  const title = named?.startsWith(`${t.key} `) ? named.slice(t.key.length + 1) : named;
+  const seen = { ...(open?.data.url ? { url: open.data.url } : {}), ...(title ? { title } : {}) };
+  if (open?.key.includes(`@${CLOSED_TICKET_FACT}=`)) return { state: 'closed', proof: closedProof(open.data.status), ...(open.data.status ? { status: open.data.status } : {}), ...seen, at: open.observed };
+  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : open.key.includes(`@${DROPPED_TICKET_FACT}=`) ? 'dropped' : 'open', ...(open.data.status ? { status: open.data.status } : {}), ...seen, at: open.observed };
   const linked = await maybe<{ at: Date | null }>(db, "select max(at) as at from item_events where item_id = $1 and type = 'linked' and data ->> 'rel' = $2 and data ->> 'target' = $3", [itemId, rel, kept]);
   const ran = await maybe<{ at: Date | null }>(db, "select min(finished_at) as at from source_runs where source_id = $1 and status = 'ok' and finished_at > $2", [t.sourceId, linked?.at ?? new Date()]);
   return ran?.at ? { state: 'closed', at: new Date(ran.at).toISOString() } : { state: 'unread', at: new Date(linked?.at ?? 0).toISOString() };
 }
 
-/** The tickets of a connector that items wait on or are proven by: what a tracker connector reads. */
+/** The item class a ticket's state reads as, beside the hub's own items. */
+export const ticketClass = (s: TicketState): 'done' | 'parked' | 'not-started' | 'in-progress' => (s === 'closed' ? 'done' : s === 'dropped' ? 'parked' : s === 'unread' ? 'not-started' : 'in-progress');
+
+/** A ticket's state in words, where its tracker gave none. */
+const TICKET_WORDS: Record<TicketState, string> = { open: 'Open there', unreadable: 'The connector cannot read it', dropped: 'Dropped there', closed: 'Closed there', unread: 'Not read yet' };
+
+/** A linked ticket as an item's links show it: its title, its page there, and where it stands, as its connector last read it. */
+export async function ticketShown(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ title?: string; url?: string; state: { text: string; cls: ReturnType<typeof ticketClass> } }> {
+  const s = await ticketState(db, itemId, rel, kept);
+  return { ...(s.title ? { title: s.title } : {}), ...(s.url ? { url: s.url } : {}), state: { text: s.status ?? TICKET_WORDS[s.state], cls: ticketClass(s.state) } };
+}
+
+/** The tickets of a connector that items come from, wait on, or are proven by: what a tracker connector reads. One an item came from is read so its page shows where the ask stands there (VAN-3155). */
 export async function namedTickets(db: Db, sourceId: string): Promise<string[]> {
   const prefix = keptTicket(sourceId, '');
-  const rows = await db.query<{ key: string }>("select distinct substr(target, $2) as key from item_links where rel in ('waits-on', 'proof') and target like $1 order by 1", [`${prefix}%`, prefix.length + 1]);
+  const rows = await db.query<{ key: string }>("select distinct substr(target, $2) as key from item_links where rel in ('came-from', 'waits-on', 'proof') and target like $1 order by 1", [`${prefix}%`, prefix.length + 1]);
   return rows.map((r) => r.key);
 }

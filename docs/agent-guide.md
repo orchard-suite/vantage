@@ -9522,7 +9522,12 @@ document.
   its ticket: `{"rel": "waits-on", "target": "ticket:jira#OPS-12"}`, a
   connector in the item's space (or `ticket:ops/jira#OPS-12` for
   another space's). The `youtrack`, `github`, `jira`, and `vantage-hub`
-  connectors read only the tickets items wait on or are proven by.
+  connectors read only the tickets items come from, wait on, or are
+  proven by. An item's links show each ticket by its title, with its
+  page there and where it stands there, as the connector last read it:
+  work built here for a request filed on another hub links `came-from`
+  that request, one link for each request it answers, so its page says
+  whose ask it is and where that ask stands.
   `vantage-hub` reads another Vantage hub's items as tickets, with a
   read token for that hub (`{url, token, running, repository}`): an
   item done there is closed once `running`, an address that answers

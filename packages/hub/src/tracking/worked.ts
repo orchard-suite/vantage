@@ -47,7 +47,7 @@ import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
 import { sendBack } from './failure.ts';
 import { gateReader } from './pipeline-approvals.ts';
-import { parseTicket, ticketState } from './tickets.ts';
+import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { inService } from '../in-service.ts';
@@ -127,7 +127,7 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
     // A closed ticket takes the grade its tracker proved it with, where it says one (VAN-3206).
-    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'dropped' ? 'parked' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? (t.proof?.grade ?? 'attested') : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: ticketClass(t.state), since: t.at, grade: t.state === 'closed' ? (t.proof?.grade ?? 'attested') : null, ticket: { ...(t.status ? { status: t.status } : {}), ...(t.url ? { url: t.url } : {}) } });
   }
   items.push(...(await messageItems(db, item)));
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
