@@ -18,6 +18,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { documentLink, itemLink, recordLink } from '../text/links.ts';
 import { commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCommitTarget } from './commit-target.ts';
 import { linkText } from './links.ts';
+import { isTicketTarget, ticketShown } from './tickets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import type { ItemState, LinkRel } from './state.ts';
 
@@ -154,7 +155,7 @@ async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<
 }
 
 /** What the other end of each link is, for this reader: an item, a record, a box or view, or a commit. */
-async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: readonly { rel: LinkRel; target: string }[]): Promise<{ targets: (LinkTarget | undefined)[]; hidden: number }> {
+async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, itemId: string, links: readonly { rel: LinkRel; target: string }[]): Promise<{ targets: (LinkTarget | undefined)[]; hidden: number }> {
   const itemIds = links.filter((l) => !l.target.includes(':') && !l.target.includes('#') && l.rel !== 'decision').map((l) => l.target);
   const items = await seenItems(ctx, reach, p.orgId, itemIds);
   // A discarded item the reader may see is named as discarded, never counted as hidden (VAN-3109).
@@ -201,7 +202,9 @@ async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: rea
       }
       if (discarded.has(t)) return { text: await linkText(ctx, l.rel, t) };
       if (!t.includes(':') && !t.includes('#')) return void hidden++;
-      // A ticket, an incident: named in the hub's words, with no page of its own here.
+      // A ticket: named in the hub's words, with its title, its page there, and where it stands, as its connector last read it.
+      if (isTicketTarget(t)) return { text: await linkText(ctx, l.rel, t), ...(await ticketShown(ctx.dbRead, itemId, l.rel, t)) };
+      // An incident: named in the hub's words, with no page of its own here.
       return { text: await linkText(ctx, l.rel, t) };
     }),
   );
@@ -258,7 +261,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const parts = rows.map((r) => (r === last ? { ...r, setsDate: true as const } : r));
   const outgoing = item.links.filter((l) => OUT[l.rel] && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target));
   const fromItems = await seenItems(ctx, reach, item.orgId, incoming.map((l) => l.item_id));
-  const out = await targetsOf(ctx, p, reach, outgoing);
+  const out = await targetsOf(ctx, p, reach, item.id, outgoing);
   const entries = [
     ...outgoing.flatMap((l, i) => (out.targets[i] ? [{ label: OUT[l.rel]!, target: out.targets[i]! }] : [])),
     ...incoming.flatMap((l) => {

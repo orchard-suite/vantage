@@ -9,6 +9,7 @@ import { queue } from './queue.ts';
 import { readProof, reworkSource } from './worked.ts';
 import { allDropped } from './request-work.ts';
 import { linksOf } from './read.ts';
+import { relatedOf } from './related.ts';
 import { namedTickets, ticketState } from './tickets.ts';
 import { read as readText } from '../text/read.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -139,15 +140,20 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     expect(await s.queued()).toEqual(['ADA-1']);
   });
 
-  test('the connector is handed only the tickets items wait on or are proven by', async () => {
+  test('the connector is handed only the tickets items come from, wait on, or are proven by, and an item shows each as its tracker last read it', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Two' }, 'p2');
     await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
     await link(s.t.ctx, s.p, 'ADA-1', { rel: 'relates', target: 'ticket:youtrack#CMT-8' }, 'l2');
     await link(s.t.ctx, s.p, 'ADA-1', { rel: 'proof', target: `ticket:${s.ws.slug}/youtrack#CMT-9` }, 'l3');
-    expect(await namedTickets(s.t.ctx.db, 'yt1')).toEqual(['CMT-7', 'CMT-9']);
-    expect(await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'yt1'))!)).toEqual({ url: 'https://tracker.example.com', token: 'YT_TOKEN', tickets: ['CMT-7', 'CMT-9'] });
+    await link(s.t.ctx, s.p, 'ADA-1', { rel: 'came-from', target: 'ticket:youtrack#CMT-6' }, 'l4');
+    expect(await namedTickets(s.t.ctx.db, 'yt1')).toEqual(['CMT-6', 'CMT-7', 'CMT-9']);
+    expect(await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'yt1'))!)).toEqual({ url: 'https://tracker.example.com', token: 'YT_TOKEN', tickets: ['CMT-6', 'CMT-7', 'CMT-9'] });
+    // The ask an item answers shows by its title, its page there, and where it stands there, so a reader here knows whose ask it is.
+    await s.t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', 'youtrack:CMT-6@ticket=CMT-6', $1, now())", [JSON.stringify({ id: 'CMT-6', title: 'CMT-6 Save a card for next time', url: 'https://tracker.example.com/CMT-6', status: 'Accepted' })]);
+    const came = (await relatedOf(s.t.ctx, s.p, await findItem(s.t.ctx, s.p, 'ADA-1'), 10)).links.find((g) => g.label === 'Came from')!.targets;
+    expect(came).toEqual([{ text: `ticket:${s.ws.slug}/youtrack#CMT-6`, title: 'Save a card for next time', url: 'https://tracker.example.com/CMT-6', state: { text: 'Accepted', cls: 'in-progress' } }]);
   });
 
   test('a ticket names a connector the space has, and is never a parent or a milestone', async () => {
