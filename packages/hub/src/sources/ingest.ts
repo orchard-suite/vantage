@@ -18,7 +18,7 @@ import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/d
 import { orgTiers, unmapped } from '../tracking/tiers.ts';
 import { keepSwitches } from '../tracking/switches.ts';
 import { linkCommits } from '../tracking/commits.ts';
-import { settleChecks } from '../tracking/commit-check.ts';
+import { askAgain, settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory, readHistory } from './history.ts';
 import { missedPushes } from './forge-heard.ts';
 import { keepShipments } from '../tracking/shipped.ts';
@@ -103,6 +103,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A commit a person named is proof once this run checked it on its branch (VAN-3037).
     const checked = await settleChecks(ctx, source, input.batch.changes);
     if (checked.linked.length || checked.refused) log.info('ingest.commits.checked', { linked: checked.linked.length, refused: checked.refused });
+    // A commit that is proof with no release, and has left this run's history, is checked on the next run (VAN-3057).
+    const again = await askAgain(ctx, source, input.batch.changes);
+    if (again) log.info('ingest.commits.asked-again', { commits: again });
     // A release that touched files a box is tied to moves the ground under work approved on that box (VAN-0007).
     await keepShipments(ctx, source.org_id, input.batch.changes);
   }

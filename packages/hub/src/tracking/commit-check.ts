@@ -15,6 +15,12 @@
  * otherwise a note says why. A verified landing proves every commit it
  * landed: each is kept in `verified_landings`, and the items whose proof
  * holds one are worked out again, so the check passes them too.
+ *
+ * A run reads only the newest commits of a branch. A commit a trailer
+ * linked that leaves that window before a release carries it would never
+ * be asked about again, and its item would wait on proof for good. So the
+ * hub asks about it itself, the same way, until a release carries it: no
+ * person is asked to look.
  */
 import type { Changes } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
@@ -77,7 +83,8 @@ export async function askCommitCheck(ctx: AppContext, p: Principal, f: Found, c:
 
 /** The commits a connector is asked to check, as host/owner/name@sha, and those of them named as a pipeline. */
 export async function checksFor(db: Db, sourceId: string): Promise<{ commits: string[]; verify: string[] }> {
-  const rows = await db.query<{ repository: string; sha: string; pipeline: boolean }>('select repository, sha, bool_or(pipeline) as pipeline from commit_checks where source_id = $1 group by 1, 2 order by 1, 2 limit 200', [sourceId]);
+  // What a person named is asked first; a commit the forge no longer holds on its branch is never asked about again.
+  const rows = await db.query<{ repository: string; sha: string; pipeline: boolean }>('select repository, sha, bool_or(pipeline) as pipeline from commit_checks where source_id = $1 and refused_at is null group by 1, 2 order by bool_or(asked_by is not null) desc, 1, 2 limit 200', [sourceId]);
   const named = (r: { repository: string; sha: string }): string => `${r.repository}@${r.sha}`;
   return { commits: rows.map(named), verify: rows.filter((r) => r.pipeline).map(named) };
 }
@@ -86,21 +93,23 @@ export async function checksFor(db: Db, sourceId: string): Promise<{ commits: st
 export async function settleChecks(ctx: AppContext, source: SourceRow, changes: readonly Changes[]): Promise<{ linked: string[]; refused: number }> {
   const proofs = new Map<string, CommitProof[]>();
   const notes: HubNote[] = [];
-  const answered: { repository: string; sha: string; release: boolean; running: boolean; piped: boolean }[] = [];
+  const answered: { repository: string; sha: string; release: boolean; running: boolean; piped: boolean; gone: boolean }[] = [];
   const asker = async (id: string | null): Promise<string> => {
     const who = id ? (await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [id]))?.email : null;
     return who ? `, named by ${who},` : '';
   };
   for (const c of changes) {
     for (const k of c.checked ?? []) {
-      const asked = await ctx.db.query<{ item_id: string; asked_by: string | null; pipeline: boolean }>('select item_id, asked_by, pipeline from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, c.repository, k.sha]);
+      const asked = await ctx.db.query<{ item_id: string; asked_by: string | null; pipeline: boolean }>('select item_id, asked_by, pipeline from commit_checks where source_id = $1 and repository = $2 and sha = $3 and refused_at is null', [source.id, c.repository, k.sha]);
       if (!asked.length) continue;
       const landed = !!(k.full && k.at && !k.refused);
-      answered.push({ repository: c.repository, sha: k.sha, release: landed && !k.release, running: landed && k.verify?.state === 'running', piped: k.verify !== undefined && k.verify.state !== 'running' });
+      answered.push({ repository: c.repository, sha: k.sha, release: landed && !k.release, running: landed && k.verify?.state === 'running', piped: k.verify !== undefined && k.verify.state !== 'running', gone: !landed });
       for (const a of asked) {
         const short = `${c.repository}@${k.sha.slice(0, 8)}`;
         if (!landed) {
-          notes.push({ itemId: a.item_id, text: `Commit ${short}${await asker(a.asked_by)} is not linked as proof: ${k.refused ?? 'the connector did not say when it landed'}.` });
+          // A commit the hub asked about itself is linked already: the item is told once that no release will be found for it.
+          const why = k.refused ?? 'the connector did not say when it landed';
+          notes.push({ itemId: a.item_id, text: a.asked_by === null ? `Commit ${short} is proof here, and no release will be found for it: ${why}.` : `Commit ${short}${await asker(a.asked_by)} is not linked as proof: ${why}.` });
           continue;
         }
         const v = a.pipeline ? k.verify : undefined;
@@ -117,9 +126,40 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
     // A pipeline still running is asked about again on each run (VAN-3070); once it has an answer, its pipeline is not read again.
     if (a.piped && !a.running) await ctx.db.query('update commit_checks set pipeline = false where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
     // A commit on the branch that no release carries yet is asked about again on each run, until one does (VAN-3057).
-    if (!a.release && !a.running) await ctx.db.query('delete from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
+    if (a.release || a.running) continue;
+    // One the hub asked about itself and the forge no longer holds stays, marked, so it is never asked about again.
+    if (a.gone) await ctx.db.query('update commit_checks set refused_at = now() where source_id = $1 and repository = $2 and sha = $3 and asked_by is null', [source.id, a.repository, a.sha]);
+    await ctx.db.query('delete from commit_checks where source_id = $1 and repository = $2 and sha = $3 and refused_at is null', [source.id, a.repository, a.sha]);
   }
   return { linked: out.linked, refused: notes.length };
+}
+
+/**
+ * Asks the connector to check each commit an item holds as proof, with no
+ * release, that this run's history no longer reaches (VAN-3057). Only
+ * where the run read a release on the branch: a repository that cuts none
+ * has none to find. An item that is dropped, or already proven, asks
+ * nothing. Answers how many commits it asked about.
+ */
+export async function askAgain(ctx: AppContext, source: SourceRow, changes: readonly Changes[]): Promise<number> {
+  let asked = 0;
+  for (const c of changes) {
+    if (!c.releases) continue;
+    const rows = await ctx.db.query<{ sha: string }>(
+      `insert into commit_checks (item_id, org_id, source_id, repository, sha)
+       select l.item_id, $1, $2, $3, m[2]
+         from item_links l join items i on i.id = l.item_id
+        cross join lateral regexp_match(l.target, '^commit:(.+)@([0-9a-f]+)@[^@]+$') as m
+        where i.org_id = $1 and l.rel = 'proof' and starts_with(l.target, $5) and m[1] = $3 and m[2] <> all($4::text[])
+          and i.class <> 'parked' and not (i.class = 'done' and i.grade = 'proven')
+          and not exists (select 1 from item_links r where r.item_id = l.item_id and r.rel = 'proof' and starts_with(r.target, 'release:' || $3 || '@') and r.target like '%@' || m[2])
+          and not exists (select 1 from commit_checks k where k.item_id = l.item_id and k.repository = $3 and starts_with(m[2], k.sha))
+       on conflict (item_id, repository, sha) do nothing returning sha`,
+      [source.org_id, source.id, c.repository, c.commits.map((x) => x.sha), `commit:${c.repository}@`],
+    );
+    asked += rows.length;
+  }
+  return asked;
 }
 
 /**

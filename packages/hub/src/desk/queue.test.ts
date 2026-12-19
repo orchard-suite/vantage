@@ -44,7 +44,7 @@ describe('the Inbox queue', () => {
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
     const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3', finder: { agent: 'vantage on laptop-1' } }], total: 1 } } };
-    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
+    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
       // SW-2 is under way, so its approval comes before a plan change that starts nothing yet.
       ['approve', 'move', 'item:SW-2'],
@@ -74,7 +74,7 @@ describe('the Inbox queue', () => {
   test('counts what it did not read past each page, and approvals from other systems wait under Approve', () => {
     const m = mine({ stopped: { rows: [], total: 4 } });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 3, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 2, approvedBy: ['bo@example.com'], requester: 'cy@example.com', requestedAt: '2026-11-30T17:48:00Z', actions: [] }] } };
-    const args = { mine: away, proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], unproven: [], freed: [], names: (s: string) => s };
+    const args = { mine: away, proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], freed: [], names: (s: string) => s };
     const d = deskQueue(args);
     expect(d.rows.map((r) => [r.lane, r.form, r.key, r.where])).toEqual([['approve', 'approval', 'orrery', '1 of 2 approvals']]);
     expect(d.rows[0]!.keyHref).toBe('/approval?key=orrery%2Frun%2Fr1');
@@ -89,7 +89,7 @@ describe('the Inbox queue', () => {
     const m = mine({ waitRows: [row('SW-1', '2026-11-20T10:00:00Z'), row('SW-2', '2026-11-30T10:00:00Z'), row('SW-4', '2026-11-30T10:00:00Z')], why: { 'SW-1': ['answer its question'], 'SW-2': ['answer its question'], 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 1, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 1, approvedBy: [], requester: null, requestedAt: '2026-12-01T10:00:00Z', actions: [] }] } };
     const questions = new Map([['SW-2', { text: 'The mail tools failed, so I could not save the draft. Should I try again?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: false }, working: false }], ['SW-1', { text: 'Which region?', by: { kind: 'agent' as const, name: 'vantage on laptop-1', live: true }, working: true }]]);
-    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
+    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s, weights: new Map([['SW-2', heavy], ['SW-1', light], ['SW-4', heavy]]), questions });
     expect(d.rows.map((r) => r.id)).toEqual(['approval:orrery/run/r1', 'item:SW-4', 'item:SW-2', 'item:SW-1']);
     // The one who asked is who wants the answer; an agent that let go reads as stopped.
     expect(d.rows.find((r) => r.id === 'item:SW-2')).toMatchObject({ agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1' }, asks: 'The mail tools failed, so I could not save the draft.', weight: heavy });
@@ -101,7 +101,7 @@ describe('the Inbox queue', () => {
     const record: WaitingRecord = { id: 'r1', ref: 'SHOP-2002', title: 'Orders go through a queue', workspace: 'shop', url: '/w/shop/decisions/SHOP-2002', updated: '2026-12-01T10:00:00Z', amends: ['SHOP-2001'], supersedes: null, promotion: null, revision: null, lead: 'Orders go through a queue.', by: null, registry: 'SHOP', batch: null, deciders: [] };
     const base = mine({ waitRows: [row('SW-4', '2026-11-30T10:00:00Z', { class: 'not-started' })], why: { 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const m: Mine = { ...base, waiting: { ...base.waiting, records: { rows: [record], total: 1 } } };
-    const parts = { proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], unproven: [], freed: [], holds: new Map([['SHOP-2002', ['SW-9']]]) };
+    const parts = { proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], freed: [], holds: new Map([['SHOP-2002', ['SW-9']]]) };
     for (const p of [parts, partsOf(heldJson(parts))]) {
       const d = deskQueue({ ...p, mine: m, names: (s) => s });
       expect(d.rows.slice(0, 2).map((r) => [r.lane, r.id, r.holds])).toEqual([['approve', 'record:SHOP-2002', ['SW-9']], ['approve', 'item:SW-4', undefined]]);
@@ -138,13 +138,13 @@ describe('the Inbox queue', () => {
       why: { 'SW-5': ['start it'], 'SW-6': ['decide'] },
     });
     const withRecord: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 } } };
-    const d = deskQueue({ mine: withRecord, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-5', heavy]]) });
+    const d = deskQueue({ mine: withRecord, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s, weights: new Map([['SW-5', heavy]]) });
     expect(d.rows.filter((r) => r.lane === 'decide').map((r) => r.id)).toEqual(['item:SW-6', 'record:SHOP-2001', 'item:SW-5']);
   });
 
   test('a move that is not an approval, such as a triage, waits under Decide, never under Approve (VANR-392)', () => {
     const m = mine({ waitRows: [row('REQ-1', '2026-11-30T10:00:00Z', { state: 'new', class: 'not-started' }), row('SW-4', '2026-11-30T09:00:00Z')], why: { 'REQ-1': ['triage'], 'SW-4': ['approve'] }, approvals: ['SW-4'] });
-    const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
+    const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s });
     expect(d.rows.map((r) => [r.id, r.lane])).toEqual([['item:SW-4', 'approve'], ['item:REQ-1', 'decide']]);
   });
 
@@ -156,7 +156,7 @@ describe('the Inbox queue', () => {
       { workspace: 'shop', detector: 'now-unready', total: 1, first: card('SWI-7', 'SW-2 is planned for now but has no size'), keys: ['SWI-7'] },
       { workspace: 'shop', detector: 'stale-reference', total: 2, first: card('SWI-1', 'SHOP-2001 still points to SHOP-2000'), keys: ['SWI-1', 'SWI-2'] },
     ] } };
-    const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
+    const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s });
     expect(d.rows.filter((r) => r.lane === 'check').map((r) => [r.id, r.form, r.title])).toEqual([
       ['check:SWI-3', 'insight', 'SW-9 serves no initiative, and 2 more like it'],
       ['check:SWI-7', 'insight', 'SW-2 is planned for now but has no size'],

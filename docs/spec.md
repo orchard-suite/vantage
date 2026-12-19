@@ -1210,7 +1210,7 @@ export interface IndexTarget {
   Updates, and Snoozed, each with its count; an admin also has Admin.
   Upkeep (what the hub found to
   tidy: shipped and unclosed, runs that stopped, old
-  links, what Vantage noticed, done but unproven, and due soon) shows as
+  links, what Vantage noticed, and due soon) shows as
   one batch per kind, each a sentence that counts it, its keys, each of
   which opens its own card with its own acts (a run that stopped offers
   Start it again there, VANW-1516), and one act that
@@ -3505,7 +3505,10 @@ by hand, and published in editions (VAN-3018). The code is
   (VAN-3195). A retired word of prose needs judgment, which the hub's
   writing model gives on the nightly run: it rewrites each paragraph
   that means the retired idea and keeps the rest, the hub takes no
-  rewrite that changes a quoted word or more than the name, and the
+  rewrite that changes a quoted word or more than the name, never reads
+  the Decision of a record that quotes its person in `said:`, and has a
+  second read fail any rewrite that no longer reads as plain English or
+  says something else; the
   card is news that ends at once with no notice. A hub with no writing
   model files it for a person, and it ends by itself once the record no
   longer says it. A person ends one with Update the link (that
@@ -5951,7 +5954,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   component on its own), `false` for none,
   or `landing`, for a repository whose release is landing on its branch:
   each commit there that names an item is its own release, named after
-  the branch and cut when it landed. The
+  the branch and cut when it landed. A connector asks about releases
+  only within the commits it reads, so the hub asks again itself: on a
+  run that reads a release (`releases` on its changes), each commit an
+  item not yet certified holds as proof, that the run no longer reads and no release
+  link carries, is kept in `commit_checks` with no asker and checked by
+  the connector until a release carries it. One the branch no longer
+  holds is noted once on its item and marked `refused_at`, never asked
+  again. The
   hub keeps the latest per repository, and
   `workspace/document/stale` lists every tie a later commit touched, with
   diffs, worked out on read. VAN-3013.

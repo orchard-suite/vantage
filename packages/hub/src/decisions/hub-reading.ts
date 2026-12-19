@@ -6,7 +6,11 @@
  * the word, and answers rewrite or keep. A rewrite changes the name and
  * the few words that must agree with it, and nothing inside a quote, a
  * block quote, or code font: the hub checks that itself and takes no
- * rewrite that fails. What a person said (`said`) is never read.
+ * rewrite that fails. What a person said (`said`) is never read, and
+ * neither is the Decision of a record that quotes its person: those are
+ * their words (VAN-0017). A second read then checks each rewrite as a
+ * newcomer would, and one that does not read right, or that moved the
+ * meaning, is left as it was.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -89,10 +93,13 @@ interface Spot {
 
 const paragraphs = (text: string): string[] => text.split(/(\n[ \t]*\n)/);
 
-/** Each paragraph of the record's prose that says the word outside a held part. */
-export function spotsOf(f: Pick<DecisionFields, Prose>, name: string): Spot[] {
+/** The prose of a record the hub may reword. The Decision of a record that quotes its person (`said`) is their words (VAN-0017), so it is held whole. */
+export const openFields = (f: Pick<DecisionFields, 'said'>): readonly Prose[] => (f.said.length ? PROSE.filter((p) => p !== 'decision') : PROSE);
+
+/** Each paragraph of the record's open prose that says the word outside a held part. */
+export function spotsOf(f: Pick<DecisionFields, Prose | 'said'>, name: string): Spot[] {
   const pattern = namePattern(name);
-  return PROSE.flatMap((field) => paragraphs(f[field]).flatMap((text, at) => (pattern.test(open(text)) ? [{ field, at, text }] : [])));
+  return openFields(f).flatMap((field) => paragraphs(f[field]).flatMap((text, at) => (pattern.test(open(text)) ? [{ field, at, text }] : [])));
 }
 
 const Answer = z.object({ paragraphs: z.array(z.object({ n: z.number().int(), verdict: z.enum(['rewrite', 'keep']), text: z.string().optional(), why: z.string().max(400) })) });
@@ -121,9 +128,62 @@ const SYSTEM = `You fix one retired name in a decision record. A later record re
 
 For each paragraph, answer one of two verdicts.
 - rewrite: the old name means the retired idea here. Give the whole paragraph back with the new name. Change only the name and the few words beside it that must agree with the new one: a or an, a plural, the form of a verb. Change no other word, no punctuation, and no order. Change nothing inside quotes, a block quote, or code font.
-- keep: the old name means something else here, such as the everyday word or another product's term; or the sentence tells history, what the thing was called then; or the old name sits in a person's own words. Give no text.
+- keep: the old name means something else here, such as the everyday word or another product's term; or the sentence tells history, what the thing was called then, or names an old part by the name it had; or the old name sits in a person's own words. Give no text.
+
+What to say in its place is not always a name that drops in. It may be a phrase, or a choice of words for different meanings. Then pick the word that fits this sentence, and reword the few words beside it so the paragraph reads as plain, correct English a person would write. Never drop a phrase in where a noun stood. When the paragraph cannot read right within those limits, answer keep.
 
 When you are not sure the old name means the retired idea, answer keep. Say why in one short plain sentence.`;
+
+const Checked = z.object({ paragraphs: z.array(z.object({ n: z.number().int(), pass: z.boolean(), why: z.string().max(400) })) });
+
+const CHECK_SCHEMA = {
+  type: 'object',
+  required: ['paragraphs'],
+  properties: {
+    paragraphs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['n', 'pass', 'why'],
+        properties: {
+          n: { type: 'integer', description: 'The paragraph number' },
+          pass: { type: 'boolean' },
+          why: { type: 'string', description: 'One short sentence a person reads: why it passes or fails' },
+        },
+      },
+    },
+  },
+} as const;
+
+const CHECK = `You check a wording fix to a decision record. A retired name was replaced in each paragraph. You get each paragraph as it was and as it is now.
+
+Pass a paragraph only when both of these hold.
+- It reads as plain, correct English a person would write. Fail it when the new words were dropped in where they do not fit: a phrase standing where a noun was, a sentence that no longer parses, a name that now reads oddly.
+- It says what it said before, with the new name for the same idea. Fail it when the meaning moved, or when the old name was the name of an old part and the sentence tells history.
+
+When you are not sure, fail it. Say why in one short plain sentence.`;
+
+/** A rewrite the first read gave and the hub's own checks took. */
+interface Taken {
+  readonly spot: Spot;
+  readonly text: string;
+}
+
+/** The rewrites that read right to a second reader, and why each of the others did not. */
+async function checked(ask: JsonAsk, model: string, w: WordRead, taken: readonly Taken[]): Promise<{ readonly pass: Taken[]; readonly failed: string[] }> {
+  if (!taken.length) return { pass: [], failed: [] };
+  const prompt = [`<retired name="${w.cited}" say="${w.use}" />`, ...taken.map((t, i) => `<paragraph n="${i + 1}">\n<before>\n${t.spot.text}\n</before>\n<after>\n${t.text}\n</after>\n</paragraph>`)].join('\n');
+  const answer = Checked.parse(await ask({ model, system: CHECK, prompt, schema: CHECK_SCHEMA, maxTokens: 2000 }));
+  const pass: Taken[] = [];
+  const failed: string[] = [];
+  for (const [i, t] of taken.entries()) {
+    const a = answer.paragraphs.find((x) => x.n === i + 1);
+    if (!a) throw new Error(`the check gave no verdict for paragraph ${i + 1} of ${w.record}`);
+    if (a.pass) pass.push(t);
+    else failed.push(a.why.trim());
+  }
+  return { pass, failed };
+}
 
 /**
  * Reads one retired word of prose in one record. Answers what the hub did,
@@ -137,9 +197,9 @@ export async function readWord(ctx: AppContext, orgId: string, w: WordRead, ask:
   const f = fieldsOf(row);
   const spots = spotsOf(f, w.cited);
   if (!spots.length) {
-    // The finder reads quoted words too; the hub never changes them, so a name only they hold is kept.
+    // The finder reads quoted words and a person's own Decision too; the hub never changes them, so a name only they hold is kept.
     const quoted = PROSE.some((field) => namePattern(w.cited).test(f[field].replace(/`[^`\n]*`/g, ' ')));
-    return quoted ? { how: 'kept', line: `The hub read where ${w.record} says "${w.cited}" and kept it: the name sits in quoted words, which the hub never changes. Nothing changed, and nobody has anything to do.` } : undefined;
+    return quoted ? { how: 'kept', line: `The hub read where ${w.record} says "${w.cited}" and kept it: the name sits in quoted words or in what its person decided in their own words, which the hub never changes. Nothing changed, and nobody has anything to do.` } : undefined;
   }
   const by = w.by ? await placedByRef(ctx.db, orgId, w.by) : undefined;
   const prompt = [
@@ -151,7 +211,7 @@ export async function readWord(ctx: AppContext, orgId: string, w: WordRead, ask:
   const answer = Answer.parse(await ask({ model: writingModel(ctx), system: SYSTEM, prompt, schema: SCHEMA, maxTokens: 4000 }));
   const next: Record<Prose, string[]> = { title: paragraphs(f.title), context: paragraphs(f.context), decision: paragraphs(f.decision), design: paragraphs(f.design), consequences: paragraphs(f.consequences) };
   const kept: string[] = [];
-  let rewrote = 0;
+  const taken: Taken[] = [];
   for (const [i, s] of spots.entries()) {
     const a = answer.paragraphs.find((x) => x.n === i + 1);
     if (!a) throw new Error(`the model gave no verdict for paragraph ${i + 1} of ${w.record}`);
@@ -162,9 +222,13 @@ export async function readWord(ctx: AppContext, orgId: string, w: WordRead, ask:
     const text = (a.text ?? '').trim();
     const no = text ? refusal(s.text, text, w.cited, w.use) : 'it gave no text';
     if (no) throw new Error(`the rewrite of ${w.record}'s ${s.field} is not taken: ${no}`);
-    next[s.field][s.at] = s.field === 'title' ? text.slice(0, 200) : text;
-    rewrote++;
+    taken.push({ spot: s, text: s.field === 'title' ? text.slice(0, 200) : text });
   }
+  // A second read, as a newcomer: a rewrite that does not read right stays as it was.
+  const { pass, failed } = await checked(ask, writingModel(ctx), w, taken);
+  for (const t of pass) next[t.spot.field][t.spot.at] = t.text;
+  kept.push(...failed);
+  const rewrote = pass.length;
   const from = w.by ? `, as ${w.by} decided` : '';
   if (!rewrote) return { how: 'kept', line: `The hub read where ${w.record} says "${w.cited}" and kept it: ${sentence(kept[0] ?? 'it does not mean the retired idea')} Nothing changed, and nobody has anything to do.` };
   const line = `${w.record} now says ${w.use} where it said "${w.cited}", in ${rewrote} paragraph${rewrote === 1 ? '' : 's'}${from}.${kept.length ? ` It kept ${kept.length} other${kept.length === 1 ? '' : 's'}: ${sentence(kept[0]!)}` : ''} The hub made this wording fix itself, by meaning (VAN-3195). To undo it, patch the old words back: the record's history shows them.`;

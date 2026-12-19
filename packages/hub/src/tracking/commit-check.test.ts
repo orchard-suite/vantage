@@ -14,6 +14,9 @@ views: []
 const REPO = 'gitlab.example.com/acme/platform/shop';
 const OLD = `a0a0a0a${'1'.repeat(33)}`;
 const BRANCHED = `b0b0b0b${'2'.repeat(33)}`;
+/** A commit on main that names AUTH-1, older than the other: the history holds it only while `reaches` is true. */
+const GONE = `c0c0c0c${'3'.repeat(33)}`;
+let reaches = false;
 
 /** Whether the fake forge has cut a release, v1.0.0, on the commit on main. */
 let released = false;
@@ -25,14 +28,14 @@ const forge: FetchLike = async (input) => {
   const commit = /repository\/commits\/([0-9a-f]+)(\/[a-z_]+)?/.exec(url);
   if (url.endsWith('projects/acme%2Fplatform%2Fshop')) return json({ default_branch: 'main' });
   if (url.includes('repository/tags?')) return json(released ? [{ name: 'v1.0.0', commit: { id: OLD } }] : []);
-  if (url.includes('repository/commits?ref_name=main')) return json([{ id: OLD, message: 'feat: the old work', committed_date: '2025-06-01T10:00:00.000+00:00' }]);
-  if (commit && [OLD, BRANCHED].some((s) => s.startsWith(commit[1]!))) {
-    const full = OLD.startsWith(commit[1]!) ? OLD : BRANCHED;
-    if (commit[2] === '/refs' && url.includes('type=tag')) return json(released && full === OLD ? [{ type: 'tag', name: 'v1.0.0' }] : []);
-    if (commit[2] === '/refs') return json(full === OLD ? [{ type: 'branch', name: 'main' }] : [{ type: 'branch', name: 'spike' }]);
+  if (url.includes('repository/commits?ref_name=main')) return json([{ id: OLD, message: 'feat: the old work', committed_date: '2025-06-01T10:00:00.000+00:00' }, ...(reaches ? [{ id: GONE, message: 'feat: the first work\n\nWork: AUTH-1', committed_date: '2025-05-01T10:00:00.000+00:00' }] : [])]);
+  if (commit && [OLD, BRANCHED, GONE].some((s) => s.startsWith(commit[1]!))) {
+    const full = [OLD, BRANCHED, GONE].find((s) => s.startsWith(commit[1]!))!;
+    if (commit[2] === '/refs' && url.includes('type=tag')) return json(released && full !== BRANCHED ? [{ type: 'tag', name: 'v1.0.0' }] : []);
+    if (commit[2] === '/refs') return json(full === BRANCHED ? [{ type: 'branch', name: 'spike' }] : [{ type: 'branch', name: 'main' }]);
     if (commit[2] === '/diff') return json([]);
     if (commit[2] === '/merge_requests') return json([]);
-    return json({ id: full, message: 'a change', committed_date: full === OLD ? '2025-06-01T10:00:00.000+00:00' : '2025-07-01T10:00:00.000+00:00' });
+    return json({ id: full, message: full === GONE ? 'feat: the first work\n\nWork: AUTH-1' : 'a change', committed_date: full === OLD ? '2025-06-01T10:00:00.000+00:00' : full === GONE ? '2025-05-01T10:00:00.000+00:00' : '2025-07-01T10:00:00.000+00:00' });
   }
   return json({ message: '404 Commit Not Found' }, 404);
 };
@@ -103,6 +106,33 @@ describe('3037: a person names a commit as proof, and the git connector checks i
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
     expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
     expect((await run()).changes![0]!.checked).toBeUndefined();
+  });
+
+  test('a commit that names an item and leaves the history a run reads before any release carries it is checked again by the hub, so its item ships when a release does', async () => {
+    const { t, p, run } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'First work' }, 'First work');
+    const proofs = async (): Promise<string[]> => (await findItem(t.ctx, p, 'AUTH-1')).item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
+    // The run reads the commit while its history reaches it, and no release carries it yet.
+    reaches = true;
+    try {
+      await run();
+    } finally {
+      reaches = false;
+    }
+    expect(await proofs()).toEqual([`commit:${REPO}@${GONE}@2025-05-01T10:00:00.000Z`]);
+    await move(t.ctx, p, 'AUTH-1', { to: 'reported', note: 'the first work is done' }, 'm1');
+    // The history no longer reaches it, and a release is cut: this run reads the release, so the hub asks about the commit itself.
+    released = true;
+    try {
+      expect((await run()).changes![0]!.checked).toBeUndefined();
+      expect((await t.ctx.db.query<{ sha: string; asked_by: string | null }>('select sha, asked_by from commit_checks'))).toEqual([{ sha: GONE, asked_by: null }]);
+      expect((await run()).changes![0]!.checked![0]!.release).toEqual({ tag: 'v1.0.0', at: '2025-06-01T10:00:00.000Z' });
+    } finally {
+      released = false;
+    }
+    expect(await proofs()).toEqual([`commit:${REPO}@${GONE}@2025-05-01T10:00:00.000Z`, `release:${REPO}@v1.0.0@2025-06-01T10:00:00.000Z@${GONE}`]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
+    expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
   });
 
   test('a repository no git connector reads is refused, and a commit with a time typed by hand is never taken', async () => {
