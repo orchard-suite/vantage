@@ -227,7 +227,7 @@ export function DecidedWidget({ data, size }: { readonly data: WidgetData['space
     const rows: MiniRow[] = [...r.ruling.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: 'Your ruling', tone: 'ask' as const })), ...r.decided.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: calendarDay(d.on) }))];
     return (
       <Part kind="space-decided" size={size} space={data.space} more={{ href: `${data.space.href}/records`, text: 'Records' }}>
-        {rows.length ? <Mini rows={rows.slice(0, SMALL)} /> : <None>Nothing accepted this week, and nothing waits on you.</None>}
+        {rows.length ? <Mini rows={rows.slice(0, SMALL)} /> : <None>Nothing accepted this week, and no record waits on your ruling.</None>}
       </Part>
     );
   }
