@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.0](https://github.com/orchard-suite/vantage/compare/v7.99.0...v7.100.0) (2026-12-19)
+
+### Features
+
+* **vantage:** add the friction room for admins ([3d2c5b0](https://github.com/orchard-suite/vantage/commit/3d2c5b09d339ef3cc798cecd8c1f751079e24b3f))
+
 ## [7.99.0](https://github.com/orchard-suite/vantage/compare/v7.98.0...v7.99.0) (2026-12-19)
 
 ### Features
