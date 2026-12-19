@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { BatchSchema, entityKey, mergeBatches, relationKey, splitBatch, type Batch } from './batch.ts';
+import { BatchSchema, DEPLOYMENTS_MAX, entityKey, mergeBatches, relationKey, splitBatch, type Batch } from './batch.ts';
 
 const spec = {
   source: 'orrery',
@@ -73,6 +73,19 @@ test('merging and splitting batches loses nothing: keys, a mirror’s full read,
     expect(last).toEqual({ source: 's', observed: '2026-10-28T10:00:00Z', entities: batch.entities, relations: [] });
     expect(pushes.slice(0, -1).every((p) => p.partial === true && p.entities.length === 0)).toBe(true);
     expect(pushes.flatMap((p) => p.changes ?? []).map((c) => c.repository)).toEqual(batch.changes!.map((c) => c.repository));
+  }
+  // a run that read more deployments than one push takes sends them in slices, each a push the hub accepts, then the full read
+  {
+    const d = (i: number) => ({ id: `sw_deployment:${i}`, repository: 'git.example.com/acme/shop', environment: 'production', sha: 'a'.repeat(40), at: '2026-10-28T10:00:00.000Z', status: 'succeeded' as const });
+    const batch: Batch = { source: 's', observed: '2026-10-28T10:00:00Z', entities: [{ id: 'a', type: 't', name: 'A' }], relations: [], deployments: Array.from({ length: DEPLOYMENTS_MAX + 5 }, (_, i) => d(i)) };
+    expect(BatchSchema.safeParse(batch).success).toBe(false);
+    const pushes = splitBatch(batch);
+    expect(pushes.map((p) => p.deployments?.length ?? 0)).toEqual([DEPLOYMENTS_MAX, 5, 0]);
+    expect(pushes.every((p) => BatchSchema.safeParse(p).success)).toBe(true);
+    expect(pushes.slice(0, -1).every((p) => p.partial === true && p.entities.length === 0)).toBe(true);
+    expect(pushes.at(-1)).toEqual({ source: 's', observed: '2026-10-28T10:00:00Z', entities: batch.entities, relations: [] });
+    const few: Batch = { ...batch, deployments: batch.deployments!.slice(0, 3) };
+    expect(splitBatch(few)).toEqual([few]);
   }
 });
 
