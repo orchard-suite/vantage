@@ -27,7 +27,7 @@ export const FRAME_CSS = `
 .rail-scroll::-webkit-scrollbar{display:none}
 .rail-scroll[data-more]{-webkit-mask-image:linear-gradient(var(--ink) calc(100% - 24px),transparent);mask-image:linear-gradient(var(--ink) calc(100% - 24px),transparent)}
 .rail>.rail-more{flex:0 1 auto;margin-top:4px;padding-top:8px;background:linear-gradient(var(--line),var(--line)) center top/32px 1px no-repeat}
-.rail-mid{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;margin:4px 0;width:100%;background:linear-gradient(var(--line),var(--line)) center top/32px 1px no-repeat,linear-gradient(var(--line),var(--line)) center bottom/32px 1px no-repeat}
+.rail-mid{display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 0;margin:6px 0;width:100%;background:linear-gradient(var(--line),var(--line)) center top/32px 1px no-repeat,linear-gradient(var(--line),var(--line)) center bottom/32px 1px no-repeat}
 .rail-mid .rb .ri{width:48px;height:42px;border-radius:var(--r-l);background:var(--hover);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
 .rail-mid .rb:hover .ri{background:var(--press)}
 .rail-mid .rb .lbl{color:var(--ink2);font-weight:var(--w-medium);margin-bottom:0}
@@ -35,7 +35,7 @@ export const FRAME_CSS = `
 .rail-mid .rb[aria-current=page] .ri,.rail-mid .rb[aria-pressed=true] .ri{background:var(--press);box-shadow:inset 0 0 0 1px var(--line2)}
 .rail>.rail-recent{flex:1 1 0;min-height:76px;display:flex;flex-direction:column;align-items:center;width:100%}
 .rail>.rail-rest{flex:1 1 0}
-.rail-caps{margin:2px 0 4px;font:var(--w-medium) 9.5px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.rail-caps{margin:10px 0 4px;font:var(--w-medium) 9.5px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 .rail-recent .rail-scroll{flex:1 1 auto}
 .rv{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;padding:4px 0;border-radius:var(--r-m);color:var(--muted);text-decoration:none;flex:none}
 .rv:hover{background:var(--hover);color:var(--ink)}
