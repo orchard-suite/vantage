@@ -75,6 +75,10 @@ test("the machine's facts go on top, and a file another tool names is written wh
   const file = join(dir, 'facts-whole.md');
   writeWhole(file, 'https://hub.example.com', 'Estate.', facts);
   expect(readFileSync(file, 'utf8').split('\n\n').slice(1)).toEqual(['Laptop: the-laptop', 'Estate.\n']);
+  // The machine's facts a tool wrote into the file are not the person's own.
+  const kitFile = join(dir, 'kit.md');
+  writeFileSync(kitFile, 'Laptop: the-laptop\n\nAnswer in French.\n');
+  expect(ownText(kitFile, facts)).toBe('Answer in French.');
   expect(intoOf({}).whole).toBe(true);
   expect(intoOf({ VANTAGE_STACK_INTO: '~/kit/AGENTS.md' }).whole).toBe(false);
   expect(intoOf({ VANTAGE_STACK_INTO: '~/kit/AGENTS.md', VANTAGE_MACHINE_FACTS: '~/kit/machine.md' })).toMatchObject({ whole: true, facts: expect.stringMatching(/kit\/machine\.md$/) });

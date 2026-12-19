@@ -67,12 +67,14 @@ function withoutBlocks(text: string): string {
   return text.replace(/<!-- vantage stack from [^\n]*-->[\s\S]*?<!-- end of the vantage stack from [^\n]*-->/g, '');
 }
 
-/** What the file holds that the plugin did not write: the person's own words, to bring in once. A file the plugin wrote whole holds none. */
-export function ownText(file: string): string {
+/** What the file holds that the plugin did not write: the person's own words, to bring in once. A file the plugin wrote whole holds none, and the machine's facts, which another tool wrote there, are not theirs. */
+export function ownText(file: string, facts?: string): string {
   if (!existsSync(file)) return '';
   const was = readFileSync(file, 'utf8');
   if (was.startsWith('<!-- Written whole by the Vantage plugin')) return '';
-  return withoutBlocks(was).replace(/\n{3,}/g, '\n\n').trim();
+  const machine = facts && existsSync(facts) ? readFileSync(facts, 'utf8').trim() : '';
+  const own = withoutBlocks(was);
+  return (machine ? own.replace(machine, '') : own).replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function save(file: string, next: string, was: string): void {
@@ -112,8 +114,8 @@ export function writeInto(file: string, hub: string, text: string): void {
  * it held nothing of theirs, or the hub kept it. When the hub did not
  * take it, the file stays as it is, so nothing the person wrote is lost.
  */
-async function brought(rest: Rest, file: string): Promise<boolean> {
-  const text = ownText(file);
+async function brought(rest: Rest, file: string, facts?: string): Promise<boolean> {
+  const text = ownText(file, facts);
   if (!text) return true;
   try {
     return (await rest('POST', '/me/standing/import', { text })).ok;
@@ -163,7 +165,7 @@ export async function refreshStack(hub: string, rest: Rest, space?: string, now:
   const label = space ? `for work in ${space}` : 'for work in no space';
   try {
     // The person's own words reach the hub before the stack is read, so the stack carries them.
-    const whole = target?.whole === true && (await brought(rest, target.file));
+    const whole = target?.whole === true && (await brought(rest, target.file, target.facts));
     const answer = (await (await rest('GET', `/me/stack${space ? `?space=${encodeURIComponent(space)}` : ''}`)).json()) as StackAnswer;
     // A hub from before the split answers the whole stack as text alone: it all goes to memory, as it did.
     const shared = answer.shared ?? answer.text;
