@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.103.2](https://github.com/orchard-suite/vantage/compare/v7.103.1...v7.103.2) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** one rule under a page heading ([25c559b](https://github.com/orchard-suite/vantage/commit/25c559baeedb3df85c8bbb7fb06b7efedbac5cb2))
+
 ## [7.103.1](https://github.com/orchard-suite/vantage/compare/v7.103.0...v7.103.1) (2026-12-19)
 
 ### Bug Fixes
