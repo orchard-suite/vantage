@@ -82,15 +82,18 @@ describe("an item's sections", () => {
     expect(sent[1]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 2, check: 'ci green' } });
   });
 
-  test('a proposal accepts only the changes left checked', async () => {
+  test('a proposal accepts only the changes left ticked, on its move card', async () => {
     const sent = wire();
-    const view = { reason: 'The cache slipped.', evidence: [], stale: [], changes: [{ id: 'c1', line: 'SW-1 horizon: now → next' }, { id: 'c2', line: 'SW-2 owner: → a user' }], lenses: [{ name: 'milestones', lines: ['M-1 on track → at risk'] }] };
-    const { container } = drawWith(item({ proposal: { view, open: true } }));
-    fireEvent.click(container.querySelector('input[value=c2]')!);
-    fireEvent.submit(container.querySelector('form.work-accept')!);
+    const cards = [{ id: 'c1', kind: 'field' as const, key: 'SW-1', title: 'Cache prices', field: 'horizon', from: 'now', to: 'next' }, { id: 'c2', kind: 'new' as const, title: 'Warm the cache', where: 'Shop work' }];
+    const view = { reason: 'The cache slipped.', evidence: [], stale: [], changes: [{ id: 'c1', line: 'SW-1 horizon: now → next' }, { id: 'c2', line: 'new item' }], cards, lenses: [{ name: 'milestones', lines: ['M-1 on track → at risk'] }] };
+    const moves = [{ to: 'accepted', label: 'Accept, to Accepted', button: 'Accept', note: 'none' as const, way: 'on' as const }];
+    const { container } = drawWith(item({ state: { ...item().state, moves }, proposal: { view, open: true, ask: 'Make these 2 changes to the plan?', cards } }));
+    expect([...container.querySelectorAll('.ic-move button')].filter((b) => b.textContent === 'Accept')).toHaveLength(0);
+    fireEvent.click(container.querySelector('input[aria-label="Accept: Warm the cache"]')!);
+    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Accept 1 of 2')!);
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/move`, body: { accept: ['c1'] } });
-    expect(container.querySelector('.dec-body h3')?.textContent).toBe('Milestones');
+    expect(container.querySelector('.ip-lens h3')?.textContent).toBe('Milestones');
   });
 
   test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {

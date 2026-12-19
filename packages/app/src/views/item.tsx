@@ -25,11 +25,13 @@ import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { whoName } from '../lib/people.ts';
 import { RunSheet } from './item-run.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { ActButton, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
-import { Alignment, Body, Criteria, Failed, Frontier, Parts, Proposal, Question, Stale, Stamp, Standing, Steps, Waits } from './item-sections.tsx';
+import { Alignment, Body, Criteria, Failed, Frontier, Parts, Question, Stale, Stamp, Standing, Steps, Waits } from './item-sections.tsx';
+import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
 import { Files } from './item-files.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu } from './snooze-menu.tsx';
@@ -174,20 +176,25 @@ function MyPart({ x }: { readonly x: PartRow }) {
 }
 
 /**
- * The move panel: where it stands and whose move it is, in a sentence,
- * every move open to the reader as a button, and the track. The first move
- * on is the primary one, unless the move needs the reader elsewhere first;
- * a move back or aside is quiet. One that needs no note goes at once.
+ * The move card (VAN-5017): whose move it is, with the track of its kind's
+ * states and the card's tools on one line; then what it asks, as one
+ * question, and where it stands under it; then, for a proposal, each change
+ * as a card; and every move open to the reader on one bar at its foot. The
+ * first move on is the primary one, unless the move needs the reader
+ * elsewhere first; a move back or aside is quiet. One that needs no note
+ * goes at once.
  */
 function Band({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [opened, setOpen] = useState<string | null>(null);
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const moves = m.state.moves;
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
-  // A move an approval card offers is made on the card alone (VAN-0014 point 11).
+  // A move an approval card offers is made on the card alone (VAN-0014 point 11); an open proposal is accepted on its own cards.
+  const proposal = m.proposal?.open ? m.proposal : undefined;
   const carded = m.agents?.runs?.decides ?? [];
-  const shown = (asking ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
+  const shown = (asking || proposal ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
   // When its parent waits on the reader, that is the move: the parent's ask leads, and this item's own moves follow, quiet.
   const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
@@ -197,7 +204,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   // A move that takes it by hand, where agents can work it, is the last choice, in the menu (VANW-2145).
   const hand = shown.filter((o) => o.byHand);
   const onCard = shown.filter((o) => !o.byHand);
-  const first = asking || leadSprout || up || steps ? undefined : ((m.state.lead ? onCard.find((o) => o.to === m.state.lead) : undefined) ?? onCard.find((o) => o.way === 'on'));
+  const first = asking || leadSprout || up || steps || proposal ? undefined : ((m.state.lead ? onCard.find((o) => o.to === m.state.lead) : undefined) ?? onCard.find((o) => o.way === 'on'));
   const note = moves.find((o) => o.to === opened);
   const press = (o: MoveModel): void => {
     if (o.note !== 'none') return setOpen(o.to);
@@ -218,44 +225,73 @@ function Band({ m }: { readonly m: ItemModel }) {
   const hero = !away && !asking ? m.hero : undefined;
   const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'dropped';
   // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
-  const quiet = !hero && !yours && !lead && !leadSprout;
+  const quiet = !hero && !yours && !lead && !leadSprout && !proposal;
+  // The card's headline is what it asks, when it asks; where it stands follows it, or a proposal's reason does.
+  const ask = !away && !asking && !carded.length ? m.state.ask : undefined;
   const tools = (
     <div className="ic-tools">
       {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
       <PinMenu what={{ kind: 'item', ref: m.key }} />
-      <MoreMenu m={m} aside={onCard.filter((o) => o.way === 'aside')} hand={hand} press={press} />
+      <MoreMenu m={m} aside={proposal ? [] : onCard.filter((o) => o.way === 'aside')} hand={hand} press={press} />
     </div>
   );
+  const acts = [
+    leadSprout ? step : null,
+    proposal ? <AcceptChanges key="accept" api={m.api} p={proposal} off={off} /> : null,
+    // A proposal's answers are all on its card: accept, and declining it beside.
+    ...onCard.filter((o) => o.way !== 'aside' || proposal).map((o) => (
+      <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : o.way === 'aside' ? 'btn ghost' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
+        {o.button}
+      </button>
+    )),
+    m.sendBack && !carded.length ? (
+      <button key="send" type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
+        Send back
+      </button>
+    ) : null,
+    leadSprout ? null : step,
+    m.stops && !atWork(m) ? (
+      <ActButton key="stop" url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
+        <Icon name="close" size={14} />
+      </ActButton>
+    ) : null,
+    m.chart ? (
+      <ActButton key="chart" url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what">
+        <Icon name="layers" size={14} />
+      </ActButton>
+    ) : null,
+    m.stamp ? <Stamp key="stamp" k={m.key} s={m.stamp} /> : null,
+  ].filter(Boolean);
+  const start = m.blockers ? null : <StartMenu api={m.api} start={m.start} />;
+  const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;
   return (
     <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">
       <div className={yours ? 'ic-now yours' : 'ic-now'}>
-        {hero ? <HeroHead h={hero} tools={tools} /> : null}
-        {m.track && !hero ? <Track steps={m.track} /> : null}
-        {hero ? null : (
-        <>
-        {/* Whose move it is; the card's own tools (put it off for later, and the rest) sit in its corner, or beside this item's line when the move is elsewhere. */}
-        <div className="ic-top">
-          <p className="ic-whose">{whose}</p>
-          {away ? null : tools}
-        </div>
-        {mine ? null : (
-        <p className="ic-says">
-          {up ? (
-            <>
-              Its parent{' '}
-              <a className="ic-says-up" href={up.url}>
-                {up.key}
-              </a>{' '}
-              <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.
-            </>
-          ) : steps ? (
-            `It waits on you for ${steps.length === 1 ? 'one step' : `${steps.length} steps`}. Each one says what to do.`
-          ) : (
-            m.state.says
-          )}
-        </p>
+        {hero ? <HeroHead h={hero} tools={tools} /> : (
+          // Whose move it is, the road it is on, and the card's own tools, on one line; the tools sit beside this item's line when the move is elsewhere.
+          <div className="ic-top">
+            <p className="ic-whose">{whose}</p>
+            {m.track ? <Track steps={m.track} /> : null}
+            {away ? null : tools}
+          </div>
         )}
-        </>
+        {hero || mine ? null : up ? (
+          <p className="ic-says">
+            Its parent{' '}
+            <a className="ic-says-up" href={up.url}>
+              {up.key}
+            </a>{' '}
+            <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.
+          </p>
+        ) : steps ? (
+          <p className="ic-says">{`It waits on you for ${steps.length === 1 ? 'one step' : `${steps.length} steps`}. Each one says what to do.`}</p>
+        ) : ask ? (
+          <>
+            <h2 className="ic-ask">{ask}</h2>
+            {proposal?.reason ? <p className="ic-said" dangerouslySetInnerHTML={{ __html: proposal.reason.html }} /> : <p className="ic-said">{m.state.says}</p>}
+          </>
+        ) : (
+          <p className="ic-says">{m.state.says}</p>
         )}
         {up ? <ParentAsk up={up} /> : null}
         {steps ? <YourSteps rows={steps} /> : null}
@@ -267,40 +303,24 @@ function Band({ m }: { readonly m: ItemModel }) {
             </p>
             {tools}
           </div>
-        ) : m.state.ask && !asking && !carded.length ? (
-          <p className="ic-ask">{m.state.ask}</p>
         ) : null}
-        <div className="it-moves">
-          {leadSprout ? step : null}
-          {onCard.filter((o) => o.way !== 'aside').map((o) => (
-            <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
-              {o.button}
-            </button>
-          ))}
-          {m.sendBack && !carded.length ? (
-            <button type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
-              Send back
-            </button>
-          ) : null}
-          {leadSprout ? null : step}
-          {m.stops && !atWork(m) ? (
-            <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
-              <Icon name="close" size={14} />
-            </ActButton>
-          ) : null}
-          {m.blockers ? null : <StartMenu api={m.api} start={m.start} />}
-          {m.chart ? (
-            <ActButton url="/api/v1/items/batch" body={m.chart} label="Plan this" title="Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what">
-              <Icon name="layers" size={14} />
-            </ActButton>
-          ) : null}
-          {m.stamp ? <Stamp k={m.key} s={m.stamp} /> : null}
-        </div>
+        {m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
         {m.charting ? <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p> : null}
         {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
         {opened === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
         <WriteError text={w.error} />
       </div>
+      {acts.length || start || hint ? (
+        <div className="it-moves">
+          {acts}
+          {hint || start ? (
+            <span className="ic-end">
+              {hint}
+              {start}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -336,9 +356,12 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
   // An order is not a work item: it has a page of its own (VAN-5049).
   if (m.orderPage) return <OrderCase m={m} p={m.orderPage} />;
   const runs = m.agents?.runs;
-  const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} /> : null;
+  const done = m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} sealed={m.hero?.look === 'certified'} /> : null;
+  // What the work is holds its Done when where the words put it; an item with no words draws the list on its own.
+  const written = m.body?.kind === 'work' && !!(m.body.lead ?? m.body.before ?? m.body.after ?? m.body.agent);
+  const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} done={done} proposal={!!m.proposal} /> : null;
   // A parent with nothing written leads with its parts; the line that asks for words follows them.
-  const bodyLast = !!m.parts && m.body?.kind !== 'insight' && !m.body?.prose;
+  const bodyLast = !!m.parts && m.body?.kind === 'work' && !written;
   return (
     <div className="case item-case">
       <div className="ic-body">
@@ -350,6 +373,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
               sub={[
                 <KeyChip key="k" k={m.key} {...(m.href ? { href: m.href } : {})} />,
                 m.kind,
+                <span key="by">{m.asker ? `Filed by ${m.me && toWho(m.asker) === m.me ? 'you' : whoName(toWho(m.asker))}, ${m.filed}` : `Filed ${m.filed}`}</span>,
                 m.flow ? (
                   <a key="f" className="ic-flow" href={m.flow.href}>
                     {m.flow.text}
@@ -385,9 +409,8 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {m.failed ? <Failed f={m.failed} /> : null}
           {m.waits ? <Waits p={m.waits} /> : null}
           {m.standing ? <Standing s={m.standing} /> : null}
-          {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
           {bodyLast ? null : body}
-          {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} sealed={m.hero?.look === 'certified'} /> : null}
+          {written ? null : done}
           {m.goal ? <GoalSection g={m.goal} /> : null}
           {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} me={m.me} starts={partStarts(m)} /> : null}
           {bodyLast ? body : null}

@@ -193,6 +193,50 @@ function LinkList({ g }: { readonly g: LinkGroup }) {
   );
 }
 
+/** The links a person adds from the page, each by what it means for this item. */
+const RELS: readonly (readonly [string, string])[] = [
+  ['relates', 'Relates to'],
+  ['waits-on', 'Waits on'],
+  ['decision', 'Follows the decision'],
+  ['duplicates', 'Duplicates'],
+];
+
+/** Link it to another item or record by its key: the same link verb the API and the agents call. */
+function AddLink({ k, bare }: { readonly k: string; readonly bare: boolean }) {
+  const w = useWrite();
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    void w.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: String(f.get('rel')), target: String(f.get('target') ?? '').trim().toUpperCase() }).then((ok) => ok && form.reset());
+  };
+  return (
+    <section className="ic-links" aria-label="Add a link">
+      {bare ? <h2 className="ic-label">Links</h2> : null}
+      <details className="ic-addlink">
+        <summary>
+          <Icon name="plus" size={13} />
+          Add a link
+        </summary>
+        <form className="work-move it-link" onSubmit={submit}>
+          <select className="field" name="rel" aria-label="What the link means">
+            {RELS.map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <input className="field" name="target" required maxLength={40} placeholder="A key, like SW-12" aria-label="The key it links to" />
+          <button className="btn sm" disabled={w.busy}>
+            Link
+          </button>
+          <WriteError text={w.error} />
+        </form>
+      </details>
+    </section>
+  );
+}
+
 /** The rail: when it should be done, its facts, its links, and the rest of its record. */
 export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string | null }) {
   const more = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
@@ -205,7 +249,6 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />
-        <Fact label="Filed by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
         {m.choices.some((c) => c.name === 'size') ? null : <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>}
         {m.horizon && !m.choices.some((c) => c.name === 'horizon') ? (
           <Fact label="Planned for">
@@ -231,6 +274,7 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
         <LinkList key={g.label} g={g} />
       ))}
       {m.links?.hidden ? <p className="ic-none">{m.links.hidden} more links you may not see.</p> : null}
+      {m.author ? <AddLink k={m.key} bare={!groups.length} /> : null}
       {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
     </aside>
   );

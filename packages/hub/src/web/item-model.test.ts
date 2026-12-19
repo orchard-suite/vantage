@@ -46,6 +46,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   stateText: 'Building',
   class: 'in-progress',
   since: '2026-11-29',
+  filed: '2026-11-20',
   asker: 'user@example.com',
   owner: null,
   scope: null,
@@ -175,13 +176,15 @@ describe('an item page in plain words', () => {
     expect(of(undefined)).toBe(false);
   });
 
-  test('a body draws its Done when list once: in its own section, not again in the prose', () => {
-    const body = 'Every app calls the kit.\n\n## Done when\n\n- The kit answers\n\n## Notes\n\nLater.';
+  test('a body draws its Done when list once, a proposal block never as prose, and the agent notes apart', () => {
+    const body = 'Every app calls the kit.\n\n```proposal\nreason: r\nchanges: []\n```\n\n## Done when\n\n- The kit answers\n\n## Notes\n\nLater.\n\n## For the agent\n\nRead the kit.';
     const m = itemModel(WS, base(card({ criteria: [{ n: 1, text: 'The kit answers', tick: null }] }), { body }));
-    const html = m.body?.kind === 'work' ? (m.body.prose?.html ?? '') : '';
-    expect(html).toContain('Every app calls the kit.');
-    expect(html).toContain('Later.');
-    expect(html).not.toContain('Done when');
+    const b = m.body?.kind === 'work' ? m.body : undefined;
+    expect(b?.lead?.html).toContain('Every app calls the kit.');
+    expect(b?.after?.html).toContain('Later.');
+    expect(b?.agent?.html).toContain('Read the kit.');
+    expect(JSON.stringify(b)).not.toContain('Done when');
+    expect(JSON.stringify(b)).not.toContain('reason: r');
     expect(m.criteria?.rows.map((r) => r.text)).toEqual(['The kit answers']);
   });
 
@@ -207,7 +210,7 @@ describe('an item page in plain words', () => {
   test('labels read as properties, a key in one is a link, and the body is the work', () => {
     const m = page(card());
     expect(prop(m, 'From')).toEqual({ kind: 'keyed', html: '<a class="key" href="/w/shop/work/SHOP-5004">SHOP-5004</a>' });
-    expect(m.body?.kind === 'work' ? m.body.prose?.html : '').toContain('Every app calls the kit.');
+    expect(m.body?.kind === 'work' ? m.body.lead?.html : '').toContain('Every app calls the kit.');
   });
 });
 

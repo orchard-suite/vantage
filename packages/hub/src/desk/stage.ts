@@ -22,7 +22,10 @@ import { cardFactsOf, waysOf } from './card-facts.ts';
 import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
-import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } from '../tracking/proposal.ts';
+import { parseProposal, resolveProposal, staleKeys, againstOf } from '../tracking/proposal.ts';
+import { changeCard, type ChangeCard } from '../tracking/proposal-card.ts';
+
+export type { ChangeCard };
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
@@ -91,21 +94,6 @@ export interface ItemFacts {
   readonly done: readonly Criterion[];
   /** The newest agent run that acted on it: its steps, time, and spend. */
   readonly history: RunHistory | null;
-}
-
-/** One proposed change drawn on what it changes: the item, the field, old to new. */
-export interface ChangeCard {
-  readonly id: string;
-  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order' | 'done';
-  readonly key?: string;
-  readonly title: string;
-  readonly field?: string;
-  readonly from?: string;
-  readonly to?: string;
-  /** A report's reason the work is done (VAN-3118). */
-  readonly note?: string;
-  /** A report's proof, each as the hub keeps it. */
-  readonly proof?: readonly string[];
 }
 
 export type Stage = BareStage & {
@@ -229,42 +217,6 @@ export async function lastNoteOf(ctx: AppContext, f: Found): Promise<LastNote | 
 async function runOf(ctx: AppContext, f: Found): Promise<RunRecord | null> {
   const r = await newestEvent<{ run: RunRecord | null }>(ctx.dbRead, 'ran', f.item.id);
   return r?.run ?? null;
-}
-
-const value = (v: unknown): string => (v === undefined || v === null ? 'none' : String(v));
-
-/** A resolved change as a card on what it changes. */
-export function changeCard(r: Resolved): ChangeCard {
-  const c = r.change;
-  if (c.do === 'kind') return { id: c.id, kind: 'field', title: `${c.space}/${c.document}`, field: 'kind', to: r.setup?.line.replace(/^\S+\s+/, '') ?? (c.base ? 'changed' : 'new') };
-  if (c.do === 'board') return { id: c.id, kind: 'field', title: `${c.space} ${c.board} board`, field: `view ${c.view}`, to: c.remove ? 'removed' : 'set' };
-  if (c.do === 'dashboard') return { id: c.id, kind: 'field', title: `${c.space} dashboard ${c.dashboard}`, field: 'dashboard', to: 'removed' };
-  if (c.do === 'query') return { id: c.id, kind: 'field', title: `${c.space} saved query ${c.query}`, field: 'shared', to: 'no longer shared' };
-  if (c.do === 'create') return { id: c.id, kind: 'new', title: c.title, ...(c.labels && Object.keys(c.labels).length ? { field: Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ') } : {}), ...(c.parent ? { to: `part of ${c.parent}` } : {}) };
-  const s = r.target!.item;
-  const base = { id: c.id, key: s.key, title: s.title };
-  switch (c.do) {
-    case 'label':
-      return { ...base, kind: 'field', field: c.label, from: value(s.labels[c.label]), to: value(c.to) };
-    case 'horizon':
-      return { ...base, kind: 'field', field: 'horizon', from: value(s.labels['horizon']), to: c.to };
-    case 'order':
-      return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its list` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
-    case 'link':
-      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}` };
-    case 'drop':
-      return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
-    case 'report':
-      return { ...base, kind: 'done', field: 'state', from: s.state, to: r.to ?? 'done', note: c.note, proof: c.proof };
-    case 'promote':
-      return { ...base, kind: 'new', field: 'criterion', to: `criterion ${c.criterion} as a part of it` };
-    case 'demote':
-      return { ...base, kind: 'drop', field: 'state', from: s.state, to: `a criterion of ${r.reshape?.also[0]?.f.item.key ?? 'its parent'}` };
-    case 'split':
-      return { ...base, kind: 'drop', field: 'split', from: s.state, to: c.into.map((x) => x.title).join('; ') };
-    case 'merge':
-      return { ...base, kind: 'drop', field: 'merge', from: s.state, to: `merged into ${c.into.toUpperCase()}` };
-  }
 }
 
 /** How much of a card to read: all of it for the Inbox, or for Today only its acts and a question's card, which is all Today draws. */

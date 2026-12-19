@@ -30,6 +30,7 @@ import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
 import { isSetup, resolveSetup, type SetupResolved } from './setup-change.ts';
 import { ViewIdSchema } from '../prefs/board-views.ts';
+import { changeCard, type ChangeCard } from './proposal-card.ts';
 
 export function isProposal(def: KindDef): boolean {
   return rootOf(def) === 'proposal';
@@ -304,6 +305,8 @@ export interface ProposalView {
   readonly reason: string;
   readonly evidence: readonly string[];
   readonly changes: readonly { readonly id: string; readonly line: string }[];
+  /** Each change drawn on what it changes, for a person (VAN-5017). */
+  readonly cards: readonly ChangeCard[];
   /** The items where what a change reads moved since it was made; its owner accepts it as it reads now. */
   readonly stale: readonly string[];
   /** What each lens reads in it: the milestones before and after, and a forecast once one joins. */
@@ -318,7 +321,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
     block = parseProposal(body);
     resolved = await resolveProposal(ctx, p, block);
   } catch (err) {
-    return { reason: '', evidence: [], changes: [{ id: '-', line: `it does not resolve against the plan now: ${(err as Error).message}` }], stale: [], lenses: [] };
+    return { reason: '', evidence: [], changes: [{ id: '-', line: `it does not resolve against the plan now: ${(err as Error).message}` }], cards: [], stale: [], lenses: [] };
   }
   const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), resolved) : [];
   const read: { name: string; lines: string[] }[] = [];
@@ -326,7 +329,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
     const lines = await l.read(ctx, resolved);
     if (lines.length) read.push({ name: l.name, lines });
   }
-  return { reason: block.reason, evidence: block.evidence, changes: resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), stale, lenses: read };
+  return { reason: block.reason, evidence: block.evidence, changes: resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), cards: resolved.map(changeCard), stale, lenses: read };
 }
 
 /** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */

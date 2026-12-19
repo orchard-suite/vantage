@@ -67,6 +67,8 @@ export interface Card {
   readonly stateText: string;
   readonly class: ItemState['class'];
   readonly since: string;
+  /** The day it was filed. */
+  readonly filed: string;
   readonly asker: string | null;
   /** On the base for people's work, its owner is its assignee and its asker its reporter, in those words on every surface (VAN-3154). */
   readonly trackerWords?: true;
@@ -228,6 +230,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     stateText: stateOf(def, item.state)?.text ?? item.state,
     class: item.class,
     since: dayOf(item.stateSince),
+    filed: dayOf(item.createdAt),
     asker,
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(isRequest(def) && item.askerId ? { askerStands: await askerStanding(ctx.db, item.workspaceId, item.askerId) } : {}),

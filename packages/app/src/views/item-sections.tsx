@@ -1,13 +1,13 @@
 /**
  * The sections of an item's main column (VAN-5017, VAN-0007, VAN-5011), as
  * item-model.ts lays them out: what moved under its approval and what it
- * waits on, where its commits went, a proposal's changes, what the work
+ * waits on, where its commits went, what the work
  * is, an insight's acts, its Done when, its parts, its plan tools, its
  * frontier and steps, its links, and its files. Every change calls the
  * same item verbs the API and the agents call.
  */
 import { Alert } from '../kit/alert.tsx';
-import { useRef, type FormEvent } from 'react';
+import { useRef, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { InsightActs } from '../../../hub/src/web/insight-view.ts';
 import { EVIDENCE_MAX } from '../../../hub/src/tracking/criteria.ts';
@@ -137,59 +137,6 @@ export function Standing({ s }: { readonly s: Of<'standing'> }) {
 }
 
 
-/** A proposal's changes against the plan now; its owner accepts the ones they check. */
-export function Proposal({ api, p }: { readonly api: string; readonly p: Of<'proposal'> }) {
-  const w = useWrite();
-  const v = p.view;
-  const submit = (e: FormEvent<HTMLFormElement>): void => {
-    e.preventDefault();
-    const ids = new FormData(e.currentTarget).getAll('change').map(String);
-    if (ids.length) void w.run('POST', `${api}/move`, { accept: ids.length === v.changes.length ? true : ids });
-  };
-  const rows = v.changes.map((c) => (
-    <li key={c.id}>
-      {p.open && c.id !== '-' ? (
-        <label>
-          <input type="checkbox" name="change" value={c.id} defaultChecked /> <code>{c.line}</code>
-        </label>
-      ) : (
-        <code>{c.line}</code>
-      )}
-    </li>
-  ));
-  return (
-    <article className="dec-body">
-      <section aria-label="Proposed changes">
-        <h2>Proposed changes</h2>
-        {v.reason ? <p>{v.reason}</p> : null}
-        {v.evidence.length ? <p className="caps">Evidence: {v.evidence.join(', ')}</p> : null}
-        {v.stale.length ? <Alert tone="bad" closable={false}>{`Changed since: ${v.stale.join(', ')}. This cannot be accepted. Propose it again.`}</Alert> : null}
-        {p.open ? (
-          <form className="work-accept" onSubmit={submit}>
-            <ul className="dec-links">{rows}</ul>
-            <button className="btn sm primary" disabled={w.busy}>
-              Accept the checked changes
-            </button>
-            <WriteError text={w.error} />
-          </form>
-        ) : (
-          <ul className="dec-links">{rows}</ul>
-        )}
-        {v.lenses.map((l) => (
-          <div key={l.name}>
-            <h3>{l.name.charAt(0).toUpperCase() + l.name.slice(1)}</h3>
-            <ul className="dec-links">
-              {l.lines.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
-    </article>
-  );
-}
-
 /** An insight's acts: a stale reference's update or keep, or follow up in the item it is about, or nothing to do. */
 function InsightActsView({ a }: { readonly a: InsightActs }) {
   const yes = useWrite();
@@ -233,8 +180,12 @@ function InsightActsView({ a }: { readonly a: InsightActs }) {
   );
 }
 
-/** What the work is, or what an insight found. */
-export function Body({ b, item }: { readonly b: Of<'body'>; readonly item?: string | undefined }) {
+/**
+ * What the work is, or what an insight found. Its opening words lead; its
+ * sections follow, with its Done when list where the words put it; the
+ * notes written for the agent that works it fold shut under one line.
+ */
+export function Body({ b, item, done, proposal = false }: { readonly b: Of<'body'>; readonly item?: string | undefined; readonly done?: ReactNode; readonly proposal?: boolean }) {
   if (b.kind === 'insight')
     return (
       <section className="work-body rec-body ins-card" aria-label="What it found">
@@ -244,11 +195,24 @@ export function Body({ b, item }: { readonly b: Of<'body'>; readonly item?: stri
       </section>
     );
   // With nothing written, the section is one quiet line, not a heading over empty space.
-  if (!b.prose) return <NoBody item={item} />;
+  if (!(b.lead ?? b.before ?? b.after ?? b.agent)) return <NoBody item={item} />;
   return (
-    <section className="work-body rec-body" aria-label="The work">
-      <h2>What the work is</h2>
-      <Html html={b.prose.html} />
+    <section className="work-body" aria-label="The work">
+      {/* A proposal's words say why it came up; its changes are on its card. */}
+      {proposal && b.lead ? <h2>Why this came up</h2> : null}
+      {b.lead ? <Html className="rec-body ib-lead" html={b.lead.html} /> : null}
+      {b.before ? <Html className="rec-body" html={b.before.html} /> : null}
+      {done}
+      {b.after ? <Html className="rec-body" html={b.after.html} /> : null}
+      {b.agent ? (
+        <details className="ib-agent">
+          <summary>
+            <Icon name="right" size={12} />
+            Notes for the agent
+          </summary>
+          <Html className="rec-body" html={b.agent.html} />
+        </details>
+      ) : null}
     </section>
   );
 }

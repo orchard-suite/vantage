@@ -20,7 +20,7 @@ import { partDaysText, spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { moneyLine } from '../money/outcome.ts';
-import { evidenceText, pictureSrc, withoutDoneWhen, type TickEvidence } from '../tracking/criteria.ts';
+import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
 
 /** A tick's picture, to draw beside its line. */
 const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; name: string } } => {
@@ -32,7 +32,7 @@ import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
 import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
-import type { ProposalView } from '../tracking/proposal.ts';
+import { proposalModel, workBody, type ProposalModel, type WorkBody } from './item-body.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { RunsPanel } from './item-runs-data.ts';
 import { runResult, type ShownRound } from './run-result.ts';
@@ -144,6 +144,8 @@ export interface ItemModel {
   readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
   /** Who asked for it, when someone did. */
   readonly asker?: string;
+  /** The day it was filed, as a person says it. */
+  readonly filed: string;
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps an order's goals wait on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
@@ -188,8 +190,8 @@ export interface ItemModel {
   readonly alignment?: { readonly words: string; readonly stands: boolean; readonly line?: Prose; readonly brief: Prose };
   readonly waits?: Prose;
   readonly standing?: { readonly rows: readonly { readonly text: string; readonly repo: string; readonly full: string; readonly sha: string; readonly at: string }[]; readonly barred: readonly { readonly labels: readonly string[]; readonly why: string }[] };
-  readonly proposal?: { readonly view: ProposalView; readonly open: boolean };
-  readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
+  readonly proposal?: ProposalModel;
+  readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | WorkBody;
   readonly goal?: GoalModel;
   readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly look: Look; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
@@ -430,11 +432,11 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const question = m.author ? m.questionKind : undefined;
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   // Moves barred for one reason share one line: approve and send back are usually barred together.
-  // The Done when list is drawn on its own, so the body leaves it out.
-  const prose = c.criteria?.length ? withoutDoneWhen(m.body) : m.body;
   const shaped = shapeOf(m, movesOf(m));
   const moves = shaped.moves;
-  const ask = shaped.ask ?? askOf(m, moves);
+  const proposal = c.proposal ? proposalModel(c.key, c.proposal, !!m.accepts && !c.proposal.stale.length, m.keys) : undefined;
+  // An open proposal asks where its changes go (VAN-5017); its owner answers on its cards.
+  const ask = (proposal?.open ? proposal.ask : undefined) ?? shaped.ask ?? askOf(m, moves);
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
   const forecast = forecastOf(c, m.keys, approves);
@@ -453,6 +455,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
+    filed: dayText(c.filed),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
@@ -469,7 +472,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),
-    ...(m.start ? { start: m.start } : {}),
+    // Nobody works a proposal: its owner answers it, so no run starts from it.
+    ...(m.start && !c.proposal ? { start: m.start } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,
@@ -485,10 +489,10 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.evidence?.length || m.barred?.length
       ? { standing: { rows: (m.evidence ?? []).map((x) => ({ text: `${KIND_TEXT[x.kind]} ${x.name}`, repo: x.repository.split('/').slice(-2).join('/'), full: `${x.repository}@${x.sha}`, sha: x.sha.slice(0, 8), at: x.at })), barred: [...byWhy].map(([why, labels]) => ({ labels, why })) } }
       : {}),
-    ...(c.proposal ? { proposal: { view: c.proposal, open: !!m.accepts && !c.proposal.stale.length } } : {}),
+    ...(proposal ? { proposal } : {}),
     ...(m.insight
       ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
-      : c.hasBody ? { body: { kind: 'work' as const, ...(prose.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, prose, m.keys) } } : {}) } } : {}),
+      : c.hasBody ? { body: workBody(c.key, m.body, m.keys) } : {}),
     ...(goal ? { goal } : {}),
     ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
     ...(partsTotal || partsHidden || sealed.length || add

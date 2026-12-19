@@ -10,4 +10,6 @@ export const RUN_LANE_CSS = `
 .rl-run span{position:relative;padding:0 8px 0 9px;overflow:hidden;font:var(--w-medium) var(--fs-xs)/16px var(--font);color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
 .rl-run:hover i,.rl-run[aria-expanded=true] i{box-shadow:inset 3px 0 0 var(--k),0 0 0 2px var(--ink)}
 .rl-run:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* On a phone a bar takes a finger: its box grows to 24px about the same 14px bar, the lane's rows unmoved. */
+@media (max-width:640px){.rl-run{height:24px;margin-top:-4px}.rl-run i{inset:5px 0}}
 `;

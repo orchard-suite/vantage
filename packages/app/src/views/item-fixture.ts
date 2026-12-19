@@ -11,6 +11,7 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     api,
     href: '/w/shop/work/SW-4',
     kind: 'Shop work',
+    filed: 'yesterday',
     flow: { href: '/w/shop/flow/SW', text: 'How Shop work flows' },
     partOf: { above: [{ key: 'SW-1', url: '/w/shop/work/SW-1', title: 'Checkout', state: { text: 'Doing', cls: 'in-progress' } }], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices', state: { text: 'Triage', cls: 'not-started' }, parts: { done: 1, total: 3 } } },
     state: {
