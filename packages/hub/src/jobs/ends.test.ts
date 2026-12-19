@@ -100,7 +100,10 @@ describe("a job's run that ends", () => {
     const waiting = () => t.ctx.db.query<{ source: string; conversation: string; words: string }>("select source, conversation, words from journal_turns where user_id = $1 and state = 'waiting' order by conversation", [bob.principal.userId]);
     await setTrigger({ on: 'schedule', cron: '0 7 * * *' });
     await fire('run-brief', now);
-    net.runs = [[install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-brief', now.toISOString(), now.toISOString(), 'The 10:00 review moved to 2:00.']];
+    // A run's words are what its agent said in the run's conversation; the runtime keeps no summary of it.
+    await t.ctx.db.query("insert into sprout_conversation_rows (id, org_id, user_id, job_run) values ('cnv-brief', $1, $2, 'run-brief')", [bob.principal.orgId, bob.principal.userId]);
+    await t.ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ('cnv-brief', 1, '{"kind":"text","turn":"t1","block":0,"delta":"The 10:00 review "}'), ('cnv-brief', 2, '{"kind":"text","turn":"t1","block":0,"delta":"moved to 2:00."}')`);
+    net.runs = [[install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-brief']];
     await endsPass(t.ctx, bob.principal.orgId, now);
     const sent = await waiting();
     expect(sent.map((w) => [w.source, w.conversation])).toEqual([['job', 'run-brief']]);
