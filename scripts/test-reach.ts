@@ -30,11 +30,12 @@ const HARNESS = /(^|\/)(testing\.tsx?|testing\/[^/]+|scratch\.ts|db\/test-[a-z-]
 /** Changes that reach every test: what every test process is built from. */
 const WHOLE = /^(bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|packages\/[^/]+\/package\.json|scripts\/(test|test-[a-z]+|check)\.ts)$/;
 
-/** Files no test names one by one, and the folders whose tests read them. */
-const READ_BY: readonly (readonly [RegExp, readonly string[]])[] = [
+/** Files no test names one by one, and the folders whose tests read them. An entry marked `code` holds code its readers run and never import, such as the tools a pin test lists from a running hub. */
+const READ_BY: readonly (readonly [RegExp, readonly string[], 'code'?])[] = [
   [/^packages\/hub\/migrations\//, ['packages/hub/src/db/', 'packages/hub/src/catalog/coverage.test.ts']],
   [/^examples\//, ['packages/layout/', 'packages/cli/', 'scripts/']],
   [/^(docs|skills|evals|hooks)\/|^[^/]+\.md$/, ['scripts/']],
+  [/^packages\/mcp\/src\//, ['packages/hub/src/mcp/client-schema.test.ts', 'packages/hub/src/sprout/surface.test.ts'], 'code'],
 ];
 
 /** Code the scanner reads. A declaration file holds no code, and the scanner refuses one. */
@@ -85,10 +86,11 @@ export function reach(changed: readonly string[], tree: Tree): Reach {
     const direct = importers.get(file) ?? [];
     for (const t of users(file, importers)) if (TEST.test(t)) pick(t, `imports ${file}`, direct.includes(t) && !HARNESS.test(file));
     for (const t of tests) if (dirname(t) === dirname(file)) pick(t, `beside ${file}`);
+    const [, readers = [], runs] = READ_BY.find(([files]) => files.test(file)) ?? [];
+    if (runs || !CODE.test(file)) for (const folder of readers) for (const t of tests) if (t.startsWith(folder)) pick(t, `${folder} reads ${file}`);
     if (CODE.test(file)) continue;
     const name = basename(file);
     for (const t of tests) if (tree.text.get(t)?.includes(name)) pick(t, `names ${file}`);
-    for (const folder of READ_BY.find(([files]) => files.test(file))?.[1] ?? []) for (const t of tests) if (t.startsWith(folder)) pick(t, `${folder} reads ${file}`);
   }
   return { picked };
 }
