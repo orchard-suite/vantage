@@ -198,8 +198,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const p = c.get('principal')!;
     // A template runs only for a person who holds it, as the catalog says now (ORC-0077 point 13).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
-    const { row } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
-    return c.json(summaryOf(row), 201);
+    const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
+    return c.json(summaryOf(row), again ? 200 : 201);
   });
 
   app.delete(SPROUT_API, async (c) => {

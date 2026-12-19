@@ -68,7 +68,7 @@ describe('a conversation opened from a card', () => {
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);
   });
 
-  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it, and Triage names no move Sprout may make", async () => {
+  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it, and Triage names no move Sprout may make; the item shows it, and a second press opens it until it is settled", async () => {
     const { t, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
     // In Triage the step only talks: taking the work on, or dropping it, is the person's own press.
@@ -81,8 +81,14 @@ describe('a conversation opened from a card', () => {
     const before = (await call('/api/v1/items/ANA-1')).body['card'];
     const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
     expect(opened.status).toBe(201);
-    expect((await call('/api/v1/items/ANA-1')).body['card']).toEqual(before);
     const id = (opened.body as unknown as ConversationSummary).id;
+    // It moved nothing, and the item shows the conversation on its step, not the one from Triage it left (VAN-5085).
+    const { talking, ...after } = (await call('/api/v1/items/ANA-1')).body['card'] as Record<string, unknown>;
+    expect(after).toEqual(before as Record<string, unknown>);
+    expect((talking as { id: string; works: string }[]).map((x) => [x.id, x.works])).toEqual([[id, 'step']]);
+    // A second press opens the conversation already on the step, and makes none.
+    const again = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
+    expect([again.status, (again.body as unknown as ConversationSummary).id]).toEqual([200, id]);
     const text = (await untoldAbout(t.ctx.db, id))!.text;
     expect(text).toContain('## The step: Shaping');
     expect(text).toContain('Its plan is not ready: it needs a Done when list and a size.');
@@ -96,6 +102,9 @@ describe('a conversation opened from a card', () => {
     // Where the space has a person approve plans, the hub refuses the move to an agent, and the facts say so.
     const slug = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!.slug;
     expect((await call(`/api/v1/workspaces/${slug}`, 'PATCH', { settings: { steps: { plan: 'person' } } })).status).toBeLessThan(300);
+    // Settled, it is off the step, and the next press starts a new one.
+    expect((await call(`${SPROUT_API}/${id}`, 'PATCH', { settled: true })).status).toBe(200);
+    expect((await call('/api/v1/items/ANA-1')).body['card']).not.toHaveProperty('talking');
     const strict = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
     expect((await untoldAbout(t.ctx.db, (strict.body as unknown as ConversationSummary).id))!.text).toContain("At this step's level only a person makes it: the hub refuses it to an agent.");
     // A step is asked for with true, or not at all.

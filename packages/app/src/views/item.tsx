@@ -46,6 +46,9 @@ import { Go, StartSteps, startTime } from './item-start.tsx';
 import { dock } from '../frame/dock-store.ts';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
 
+/** What the step's button says it does once the reader works the step with Sprout (VAN-5085). */
+const OPEN_SAYS = 'Opens your conversation on this step in Sprout, where you left it.';
+
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
   const w = useWrite();
@@ -255,7 +258,8 @@ function Band({ m }: { readonly m: ItemModel }) {
   const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
   // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
   const lead = whose === 'Not your move' ? undefined : first;
-  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} /> : null;
+  // A step the reader already works with Sprout opens that conversation (VAN-5085).
+  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.

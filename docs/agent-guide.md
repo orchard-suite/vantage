@@ -4179,6 +4179,15 @@ its proof:
   leading; a ready one shows who wrote it with Approve and Send back, a
   note to its writer that says what to change. A state's `sprout` is its
   button's words, at most 40 characters; `guide` is `guide#<topic>`.
+- A conversation that works an item shows on it while it works it
+  (VAN-5085): one from a step's button while its person has not settled
+  or deleted it and the item stands in that step, one from Start while
+  it runs. An item read says `in a conversation now:` with whose it is,
+  how, and since when, beside `working now:` for a run's claim. Its
+  words stay its person's. A second press of the step's button opens the
+  conversation already on the step and makes none; the page's button
+  says Continue in Sprout. A conversation claims nothing: a claim is a
+  run building the item (VAN-3136).
 - The first step, where a type opens on work not yet taken on
   (`triage`), only talks (VAN-5084): whether the work is taken
   on or dropped is the person's own press, on the item's page. Its

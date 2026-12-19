@@ -28,12 +28,13 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * work item, a record, or a document keeps the visit, one more (VAN-5075).
  * Every page reads which of the reader's journals have today's page, one
  * statement, and Today's journal reads the reader's day, one more (VAN-5080).
+ * An item's page reads the conversations that work it now, one statement (VAN-5085).
  */
 const BUDGETS: Record<string, number> = {
   '/': 36,
   '/w/beacon': 45,
-  '/w/beacon/work/BCN-1': 71,
-  '/w/beacon/work/BCN-2': 74,
+  '/w/beacon/work/BCN-1': 72,
+  '/w/beacon/work/BCN-2': 75,
   '/w/beacon/beacon-map': 33,
 };
 

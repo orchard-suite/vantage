@@ -2,7 +2,8 @@
  * The one way a page brings Sprout to a thing. Ask on a card hands the thing
  * over: a mention of it goes into the dock's open conversation, and no
  * conversation is made for it (VAN-5042 point 7). A step's own button on an
- * item (VAN-5043) opens a conversation on that step's work. Either way the
+ * item (VAN-5043) opens a conversation on that step's work, or the one
+ * already open on it (VAN-5085). Either way the
  * person stays on the page they were on, and nothing moves or wakes.
  */
 import { WriteError } from '../kit/controls.tsx';
@@ -25,13 +26,19 @@ export interface SproutStartProps {
   readonly lead?: boolean;
   /** Drawn as a card's verdict, with this line under its label: where the step is the card's next one (VANW-1492). */
   readonly verdict?: string;
+  /** The reader's conversation already on this step (VAN-5085): the press opens it, and makes none. */
+  readonly opens?: string | undefined;
   readonly from?: DockStore;
 }
 
-export function SproutStart({ about, label, says, small, lead, verdict, from = shared }: SproutStartProps) {
+export function SproutStart({ about, label, says, small, lead, verdict, opens, from = shared }: SproutStartProps) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
+    if (opens) {
+      from.open(opens);
+      return;
+    }
     if (!('step' in about && about.step)) {
       from.handOver(mentionSource('item' in about ? about.item : `runs/${about.run}`));
       return;

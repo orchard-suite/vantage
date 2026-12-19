@@ -14,6 +14,7 @@ import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background } from './contract.ts';
 import type { Spent } from './meter.ts';
 import type { GoPoints } from '../go/acts.ts';
+import { tellItemPeople, type Works } from './on-item.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
@@ -42,6 +43,9 @@ export interface ConversationRow {
   readonly template: string | null;
   /** The fired job's run it is, null for a person's own (ORC-0077 point 1): its install's budget pays for it, and its person's list leaves it out. */
   readonly job_run: string | null;
+  /** The item it was opened from, and how it works it: a step's button or Start (VAN-5085); none for a card's Ask. */
+  readonly item_id: string | null;
+  readonly works: Works | null;
   /** The copy of the hub that runs it now, and until when, if any does. */
   readonly runner: string | null;
   readonly runner_until: Date | null;
@@ -96,16 +100,18 @@ export interface Owner {
 }
 
 /** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. With `template`, the agent template it runs on, which the caller held to one its person may use. */
-export async function createConversation(db: Db, owner: Owner, model: string, host?: string, template?: string, jobRun?: string): Promise<ConversationRow> {
+export async function createConversation(db: Db, owner: Owner, model: string, host?: string, template?: string, jobRun?: string, item?: { readonly id: string; readonly works?: Works | undefined }): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
   return db.transaction(async (tx) => {
     // Its template is the one picked, else the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
-      'insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7) returning *',
-      [id, owner.orgId, owner.userId, model, host ?? null, template ?? null, jobRun ?? null],
+      'insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9) returning *',
+      [id, owner.orgId, owner.userId, model, host ?? null, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null],
     );
     if (host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
     await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
+    // A conversation that works an item shows on it at once (VAN-5085).
+    if (item?.works) await tellItemPeople(tx, [id]);
     return rows[0]!;
   });
 }
@@ -201,7 +207,7 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const change = summaryChange(bodies);
   // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
   const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
-  const row = await maybe<{ seq: string | number; user_id: string }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id`, [
+  const row = await maybe<{ seq: string | number; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id, works`, [
     conversationId,
     bodies.length,
     ...change.params,
@@ -220,6 +226,8 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const when = (at[0]?.at ?? new Date()).toISOString();
   await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
   if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
+  // Where it stands shows on the item it works (VAN-5085).
+  if (change.sql && row.works) await tellItemPeople(tx, [conversationId]);
   return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
 }
 
@@ -456,6 +464,8 @@ export async function deleteConversations(db: Db, owner: Owner, ids?: readonly s
   return db.transaction(async (tx) => {
     const which = ids ? 'and id = any($3::text[])' : '';
     const args = ids ? [owner.orgId, owner.userId, ids] : [owner.orgId, owner.userId];
+    // Told before they go: an item a deleted conversation worked shows it no more (VAN-5085).
+    await tellItemPeople(tx, (await tx.query<{ id: string }>(`select id from sprout_conversations where org_id = $1 and user_id = $2 and works is not null ${which}`, args)).map((r) => r.id));
     // A kept conversation leaves the person's list at once and stays a record until the sweep removes it (VAN-5029).
     const hidden = await tx.query<{ id: string; session_id: string | null }>(`update sprout_conversation_rows set hidden_at = now(), day = null where org_id = $1 and user_id = $2 and kept and hidden_at is null ${which} returning id, session_id`, args);
     const removed = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversations where org_id = $1 and user_id = $2 and not kept ${which} returning id, session_id`, args);

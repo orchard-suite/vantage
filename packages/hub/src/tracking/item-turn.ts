@@ -17,6 +17,8 @@ import { ownerKey, ownerLabels } from './owner.ts';
 import type { ItemState } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
 import { HUB_QUEUE, type Mover } from './mover.ts';
+import type { Works } from '../sprout/on-item.ts';
+import type { ConversationState } from '../sprout/contract.ts';
 
 /** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
 export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -76,6 +78,18 @@ export interface TurnParts {
   readonly holders: readonly string[];
   readonly claim: { claim: string; working: Working } | Record<string, never>;
   readonly criteria: { criteria?: Criterion[] };
+  /** The conversations that work it now, by whose they are (VAN-5085). */
+  readonly talking: { talking?: Talking[] };
+}
+
+/** A conversation that works the item now (VAN-5085): which, whose it is, by name, how it works it, where it stands, and since when. Its words stay its person's (VAN-5029): only they open it. */
+export interface Talking {
+  readonly id: string;
+  readonly state: ConversationState;
+  readonly userId: string;
+  readonly by: string;
+  readonly works: Works;
+  readonly since: string;
 }
 
 /** An item's next turn, with the parts the card shows beside it. */
@@ -89,10 +103,22 @@ export async function itemTurn(ctx: AppContext, item: ItemState, def: KindDef, r
     holders: item.holders.map((h) => who.get(h) ?? 'a person'),
     claim: item.claim ? await claimOf(ctx, item) : {},
     criteria: criteria.length ? { criteria } : {},
+    talking: await talkingOf(item, r),
   };
   const turn = await turnOf(ctx, { item, def, owner: parts.owner, asker: parts.asker, holders: parts.holders, claim: parts.claim.claim, criteria: parts.criteria.criteria }, r);
   return { turn, parts };
 }
+
+/** The conversations that work the item now, each named by its person. */
+async function talkingOf(item: ItemState, r: TurnReads): Promise<{ talking?: Talking[] }> {
+  const on = await r.talking(item);
+  if (!on.length) return {};
+  const who = await r.people(on.map((c) => c.userId));
+  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since })) };
+}
+
+/** The conversations that work the item, in one line: each person, how, and since when. */
+export const talkingText = (talking: readonly Talking[], step: string): string => talking.map((t) => `${t.by} ${t.works === 'step' ? `works its ${step} step with Sprout` : 'runs it with Sprout from Start'} since ${clockOf(t.since)}`).join('; ');
 
 /** Who moves next, as the card says it: what kind, who by name, and since when (ORC-4026). */
 export async function moverLine(ctx: AppContext, m: Mover): Promise<string> {

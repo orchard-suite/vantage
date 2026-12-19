@@ -9,6 +9,7 @@ import { channelName, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { ConversationChange } from './contract.ts';
 import { SPROUT_PERSON_PREFIX, type Owner } from './store.ts';
+import { tellItemPeople } from './on-item.ts';
 
 /** A key that sorts as text: lowercase letters after an optional leading 0, never ending in a, which would leave no room above it. */
 const OrderKey = z.string().regex(/^0?[a-z]*[b-z]$/).max(64);
@@ -58,7 +59,9 @@ function columns(change: ConversationChange, now: Date): { sql: string[]; params
 export async function changePlace(db: Db, owner: Owner, id: string, change: ConversationChange, now = new Date()): Promise<void> {
   const { sql, params } = columns(change, now);
   if (sql.length === 0) return;
-  const rows = await db.query<{ id: string }>(`update sprout_conversations set ${sql.join(', ')} where id = $1 and org_id = $${params.length + 2} and user_id = $${params.length + 3} returning id`, [id, ...params, owner.orgId, owner.userId]);
+  const rows = await db.query<{ id: string; works: string | null }>(`update sprout_conversations set ${sql.join(', ')} where id = $1 and org_id = $${params.length + 2} and user_id = $${params.length + 3} returning id, works`, [id, ...params, owner.orgId, owner.userId]);
   if (rows.length === 0) throw new HttpError(404, 'no such conversation');
   await db.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
+  // A settle takes a step's conversation off its item, and bringing it back puts it on again (VAN-5085).
+  if (rows[0]!.works && change.settled !== undefined) await tellItemPeople(db, [id]);
 }

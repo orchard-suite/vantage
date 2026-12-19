@@ -20,6 +20,7 @@ import { factWhere } from './facts.ts';
 import { ownerLabels } from './owner.ts';
 import { bodyOf, people } from './item-turn.ts';
 import type { ItemState, Owner } from './state.ts';
+import { onItem, onItems, type OnItem } from '../sprout/on-item.ts';
 
 type RunWait = { target: string; run: KeptRun | undefined };
 
@@ -40,6 +41,8 @@ export interface TurnReads {
   /** When the newest claim on it was made, or an order's newest move. */
   newest(item: ItemState, which: 'claim' | 'move'): Promise<string | undefined>;
   body(item: ItemState): Promise<string>;
+  /** The conversations that work it now (VAN-5085). */
+  talking(item: ItemState): Promise<OnItem[]>;
 }
 
 const NEWEST = { claim: "type = 'claimed'", move: "type = 'changed' and data -> 'labels' ? 'move'" } as const;
@@ -68,6 +71,7 @@ export function oneByOne(ctx: AppContext): TurnReads {
       return r ? new Date(r.at).toISOString() : undefined;
     },
     body: (item) => bodyOf(ctx, item),
+    talking: (item) => onItem(ctx.dbRead, item.orgId, item.id),
   };
 }
 
@@ -82,7 +86,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
   const newest = (which: 'claim' | 'move') => db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [ids]);
-  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held] = await Promise.all([
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
@@ -94,6 +98,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     newest('move'),
     bodies.length ? db.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [bodies]) : Promise.resolve([]),
     heldNames(db, ids),
+    onItems(db, orgId, ids),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
@@ -121,5 +126,6 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     people: async (want) => (known(names, want) ? names : one.people(want)),
     newest: async (item, which) => newestBy[which].get(item.id),
     body: async (item) => (item.bodyId ? (text.get(item.bodyId) ?? '') : ''),
+    talking: async (item) => talks.get(item.id) ?? [],
   };
 }

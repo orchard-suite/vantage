@@ -9,7 +9,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
 import type { Usable } from '../catalog/templates.ts';
-import { aboutOf, RUN_STARTED, STEP_OPENED } from './about.ts';
+import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
+import { onItem } from './on-item.ts';
 import type { AboutRef } from './contract.ts';
 import { advance } from './hosted.ts';
 import { heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
@@ -41,6 +42,8 @@ export function defaultModel(ctx: AppContext): string {
 export interface Started {
   readonly row: ConversationRow;
   readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'new';
+  /** A step's button pressed again: the conversation already on the step, and nothing made. */
+  readonly again?: true;
 }
 
 /** Where a conversation runs and on which template: a host, or none for the hub. */
@@ -82,19 +85,30 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
   return { host: SHARED_HOST, template };
 }
 
-/** Starts a conversation for its person, on the host it belongs on, with what it was opened from. */
+/**
+ * Starts a conversation for its person, on the host it belongs on, with
+ * what it was opened from. A step's button pressed while its person has a
+ * conversation on that step answers that one: a step has one conversation
+ * at a time (VAN-5085).
+ */
 export async function startConversation(ctx: AppContext, p: Principal, o: Owner, open: Opening): Promise<Started> {
   // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
-  const about = open.about ? await aboutOf(ctx, p, open.about) : undefined;
-  const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
-  const { model } = await pickModel(ctx, p, { pick: open.model, template: template !== undefined });
-  const row = await createConversation(ctx.db, o, model, host, template?.name);
-  // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
-  if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
+  const opening = open.about ? await openingOf(ctx, p, open.about) : undefined;
+  const about = opening?.about;
   // A step's button does the step's work, so the agent speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
   const step = open.about !== undefined && 'item' in open.about && open.about.step === true;
   // A run on an item acts from go (ORC-0077 point 11): its first message is its item, and the hub sends it.
   const run = open.about !== undefined && 'item' in open.about && open.about.start === true;
+  const itemId = opening?.itemId;
+  if (step && itemId) {
+    const held = (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'step');
+    if (held) return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
+  }
+  const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
+  const { model } = await pickModel(ctx, p, { pick: open.model, template: template !== undefined });
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
+  // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
+  if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
   if (about && (step || run)) {
     await enqueue(ctx.db, row.id, step ? STEP_OPENED : RUN_STARTED, { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
     // The hub's engine wakes on the message; a host hears it now, never on the next thing it says.

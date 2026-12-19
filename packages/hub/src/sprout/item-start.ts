@@ -9,15 +9,13 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
 import { overrides } from '../roles.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { isOrder } from '../tracking/order.ts';
-import { workspaceSlug } from '../text/links.ts';
-import { RUN_STARTED } from './about.ts';
+import { onItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { defaultModel, startConversation } from './start.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
@@ -82,21 +80,17 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
   return { picks, held: usable?.templates ?? [], ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
 }
 
-/** The item's address in a conversation's about line. */
-const hrefOf = async (ctx: AppContext, f: Found): Promise<string> => `/w/${encodeURIComponent(await workspaceSlug(ctx, f.item.workspaceId))}/work/${encodeURIComponent(f.item.key)}`;
-
 /** How many of the reader's conversations about an item its page lists. */
 const RUNS_SHOWN = 5;
 
 /** The reader's own conversations about the item, newest first; for an admin of its space, every person's run of it too (ORC-0077 point 12). One statement: the page reads it beside everything else. */
 async function runsOf(ctx: AppContext, p: Principal, f: Found): Promise<ItemRun[]> {
   return ctx.db.query<ItemRun>(
-    `select c.id, c.title, c.state from workspaces w join sprout_conversations c on c.org_id = $1
+    `select c.id, c.title, c.state from workspaces w join sprout_conversations c on c.org_id = $1 and c.item_id = $4
       where w.id = $3
-        and (c.user_id = $2 or ($5 and (w.owner_user_id = $2 or $6) and c.host is not null and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.text = $7)))
-        and exists (select 1 from sprout_events a where a.conversation_id = c.id and a.body->>'kind' = 'about' and a.body->'about'->>'href' = '/w/' || w.slug || '/work/' || $4)
+        and (c.user_id = $2 or ($5 and (w.owner_user_id = $2 or $6) and c.host is not null and c.works = 'start'))
       order by c.created_at desc limit ${RUNS_SHOWN}`,
-    [p.orgId, p.userId, f.item.workspaceId, encodeURIComponent(f.item.key), !p.viewAs, overrides(p), RUN_STARTED],
+    [p.orgId, p.userId, f.item.workspaceId, f.item.id, !p.viewAs, overrides(p)],
   );
 }
 
@@ -109,23 +103,15 @@ export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promi
   return { ...offer, ...(runs.length ? { runs } : {}) };
 }
 
-/** The run of this item its person started that still works, if one does: its first message not yet answered, or a turn of it under way or waiting on them. A second press answers it rather than start another. */
-async function working(ctx: AppContext, o: Owner, href: string): Promise<ConversationRow | undefined> {
-  const r = await maybe<{ id: string }>(
-    ctx.db,
-    `select c.id from sprout_conversations c
-      where c.org_id = $1 and c.user_id = $2
-        and exists (select 1 from sprout_events a where a.conversation_id = c.id and a.body->>'kind' = 'about' and a.body->'about'->>'href' = $3)
-        and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.text = $4 and (q.state <> 'done' or c.state in ('working', 'waiting')))
-      order by c.created_at desc limit 1`,
-    [o.orgId, o.userId, href, RUN_STARTED],
-  );
+/** The run of this item its person started that still works, if one does (VAN-5085): a second press answers it rather than start another. */
+async function working(ctx: AppContext, o: Owner, itemId: string): Promise<ConversationRow | undefined> {
+  const r = (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
   return r ? ownConversation(ctx.db, o, r.id) : undefined;
 }
 
 /** The reader's run of the item that still works, if one does: Explain asks its agent (ORC-0077 point 12). */
 export async function runOnItem(ctx: AppContext, p: Principal, f: Found): Promise<ConversationRow | undefined> {
-  return working(ctx, { orgId: p.orgId, userId: p.userId }, await hrefOf(ctx, f));
+  return working(ctx, { orgId: p.orgId, userId: p.userId }, f.item.id);
 }
 
 /**
@@ -138,8 +124,7 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const why = barred(p, f);
   if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
-  const href = await hrefOf(ctx, f);
-  const running = await working(ctx, o, href);
+  const running = await working(ctx, o, f.item.id);
   if (running) return { row: running, started: false, line: `${f.item.key} runs already in ${running.title || running.id}` };
   const offer = await picksFor(ctx, p, f);
   const asked = pick.host !== undefined || pick.template !== undefined;

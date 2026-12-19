@@ -10,6 +10,7 @@ import { stringify } from 'yaml';
 import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
 import type { Card } from '../tracking/read.ts';
+import { talkingText } from '../tracking/item-turn.ts';
 import type { LabelValue } from '../tracking/state.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
@@ -102,6 +103,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     holders: [...c.holders],
     ...(c.watchers.length ? { watchers: [...c.watchers] } : {}),
     ...(c.claim ? { claim: c.claim } : {}),
+    ...(c.talking ? { conversation: talkingText(c.talking, c.stateText) } : {}),
     ...(c.turn ? { 'next turn': c.turn } : {}),
     ...(c.mover ? { mover: c.mover } : {}),
     ...(c.suggested ? { suggested: c.suggested } : {}),
@@ -160,8 +162,8 @@ export function parseItemText(text: string): ItemFields {
     throw badRequest(`the item's fields do not parse: ${(err as Error).message}`);
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
-  // The live run is shown for as long as its claim holds, and a write never sets it, so a copy read while it held still writes.
-  const known = new Set(['title', 'labels', 'parent', 'owner', 'assignee', 'scope', 'claim', 'touches', ...Object.keys(FIXED)]);
+  // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
+  const known = new Set(['title', 'labels', 'parent', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
   if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner (assignee), scope`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
