@@ -8,7 +8,7 @@
  * reader keeps: by when, by whose move, or by program. Work in review
  * rises as one sentence with one act; Later says what its pile lacks.
  */
-import { PageHeader } from '../kit/marks.tsx';
+import { ControlLine, PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useCallback, useState } from 'react';
@@ -20,7 +20,7 @@ import { LENS_WORD, MINE_LENSES } from '../../../hub/src/prefs/mine.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { Segmented } from '../kit/controls.tsx';
+import { MenuButton, Segmented } from '../kit/controls.tsx';
 import { GoalBars } from '../widgets/instruments.tsx';
 import { ListEngine } from './list/engine.tsx';
 import { FilterBarView } from './work-bars.tsx';
@@ -101,6 +101,7 @@ function Cards({ c, orders }: { readonly c: MineCards; readonly orders: OrdersVi
 }
 
 const NONE: ReadonlySet<string> = new Set();
+const LENS_LABEL = 'Lay out by, kept for you';
 
 export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
   const { refresh, say } = useActs();
@@ -117,10 +118,16 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
   if (!m.orders.rows.length && !m.list.source.rows.length && !m.filter.query) return <EmptyState spot="mine" size="l" />;
   return (
     <div className="mw-page">
-      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="My work" actions={<Segmented label="Lay out by, kept for you" options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />} />
+      <PageHeader tile={{ form: 'icon', icon: 'clock' }} title="My work" actions={<Segmented label={LENS_LABEL} options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />} />
       <Cards c={m.list.cards} orders={m.orders} />
       <GoalLine g={m.goals} />
-      <FilterBarView key={m.filter.query} f={m.filter} />
+      <ControlLine>
+        {/* A phone lays out by the same lens from a menu on the control line, in place of the header's switch. */}
+        <span className="mw-lens-ph">
+          <MenuButton label={LENS_LABEL} ariaLabel={LENS_LABEL} align="left" items={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, checked: m.lens === l }))} onPick={pick} />
+        </span>
+        <FilterBarView key={m.filter.query} f={m.filter} />
+      </ControlLine>
       {said ? <Alert live>{said}</Alert> : null}
       <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />
     </div>

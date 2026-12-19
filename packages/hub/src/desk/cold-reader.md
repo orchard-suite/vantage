@@ -12,8 +12,11 @@ often on a phone, between other things.
 
 They know their own business: their team, their products, what they
 asked for a month ago. They have used this hub before, so they know its
-standing places by name: the Inbox, Today, an item's page, Snooze,
-Explain, and Sprout, the hub's own assistant. They do not know what an agent did since, what a
+standing places by name: the places on its rail and its phone's bar
+(Today, the Inbox, My work, Goals, Orchestrate, where work is run, the
+Library, and Sprout, the hub's own assistant; VAN-5044, VAN-5060), an
+item's page, Snooze, and Explain. They know the Inbox holds and counts
+what waits on them. They do not know what an agent did since, what a
 key such as SW-12 stands for unless its title is beside it, or any word
 the hub uses on the inside.
 
@@ -98,10 +101,16 @@ reader must be able to:
 - Fail: name each one the reader could not do, and quote the words that
   stopped them, or say what is missing.
 
-The page comes to you as its words, top to bottom. `[Words]` is a
-button, `(box: words)` is a box to type in, `(folded shut)` is a part
-the reader has not opened, and a line that ends with a colon names the
-part under it. A line that says something is still being read is the
+The page comes to you as a phone's screen shows it: its words top to
+bottom, the words that sit side by side on the screen as one line, and
+`--- the first screen ends here ---` where the screen's first view ends.
+The first line is the screen's top bar, and the line just above the mark
+is the bar of places along its foot, the same on every page, whose
+counts are what waits for the reader there. What the screen hides is not
+in it. `[Words]` is a button, `[Label:
+choice]` is a picker showing its choice, `(box: words)` is a box to type
+in, `(folded shut)` is a part the reader has not opened, and a line that
+ends with a colon names the part under it. A line that says something is still being read is the
 page loading, never a fault. A place or a button the reader knows by
 name, as above, needs no explaining. A label or a count beside the
 path, which the reader could skip and still act, never fails the page:

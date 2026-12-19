@@ -84,9 +84,10 @@ it would reopen, each reopening a challenge on its record
   it, as `guide#writing-an-item` and `guide#writing-a-title` say, and move the request to
   `accepted` with a note; without, propose the item.
 - **Work each insight to an act or a dismissal** (`#insights`;
-  `guide#insights`). Read its evidence first. File what it calls for (an
-  item, a risk, or a proposal) linked `came-from` it, or link it `became`
-  the record that settles it; the hub moves it to acted. A wait that
+  `guide#insights`). Read its evidence first. Propose what it calls for
+  (an item or a risk, each a `create` change, step 4) and link the
+  proposal `came-from` it, or link it `became` the record that settles
+  it; the hub moves it to acted. A wait that
   threatens a milestone calls for a risk (below), never only a question;
   a slip calls for the replan of "Keep the plan true". Only its owner dismisses one, with a reason: ask them when
   nothing should follow.
@@ -148,9 +149,9 @@ it would reopen, each reopening a challenge on its record
   (VAN-3190); the rest is the owner's ruling. Tell them what the hub
   settled and what waits, each conflict as its link.
 - **Raise and review risks** (`#risks`, act `risk`). Raise one where a
-  wait, a slip, or an insight threatens a milestone, linked `threatens`
-  it, with likelihood, impact, a trigger date, and the mitigation in its
-  body. Review the open ones most exposed first: a trigger date passed,
+  wait, a slip, or an insight threatens a milestone, as a `create` change
+  in a proposal (step 4): likelihood, impact, and a trigger date as its
+  labels, and the milestone it threatens and the mitigation in its body. Review the open ones most exposed first: a trigger date passed,
   a mitigation that did not land, or one that came true (`realized`,
   linked `became`). Accepting a risk is the owner's move.
 - **Draft the status edition** (act `status`; `guide#status-editions`).

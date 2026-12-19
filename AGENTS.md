@@ -279,9 +279,11 @@ listed in its `index.ts` (VAN-0014 points 5 and 10). Each reads a card or
 a page of the hub as text on the shop world: the item page with an open
 question, the Inbox, Today, and each question the hub writes itself
 (`packages/hub/src/tracking/hub-question-lines.ts`; a new hub question
-adds its case). A page is drawn by the app's own views from the model the
-hub serves (`packages/app/src/testing/page-text.tsx`); a run has no
-browser. One call judges it, by the one file that holds the cold reader's
+adds its case). A page is read as a phone's screen shows it: the hub is
+served to a headless Chromium, the app draws the page with its own
+styles, and only what that screen shows is read, with the line where its
+first screen ends (`scripts/cold/screen.ts`,
+`packages/app/src/testing/screen-text.ts`). One call judges it, by the one file that holds the cold reader's
 instructions, `packages/hub/src/desk/cold-reader.md`, which Explain writes
 by too. An eval run calls them through `scripts/cold-eval.ts`, judged like
 any case, and picks them when the hub's code, the app's, or a case

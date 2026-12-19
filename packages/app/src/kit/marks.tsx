@@ -250,3 +250,13 @@ export function PageHeader({
     </header>
   );
 }
+
+/**
+ * A page's controls under its header: its views, its query, its facets,
+ * and how it lays out (VAN-5067: one line of controls). Each keeps its own
+ * row on a wide screen; on a phone they share one line that scrolls
+ * sideways, and a menu opened from it rises from the foot of the screen.
+ */
+export function ControlLine({ children }: { readonly children: ReactNode }) {
+  return <div className="ctl">{children}</div>;
+}

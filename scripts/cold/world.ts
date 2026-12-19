@@ -3,13 +3,13 @@
  * (evals/worlds/shop.ts), where Bob works on the price cache and has asked
  * Ada, who owns it, one question. Ada is the reader: every page is read as
  * the hub serves it to her, unless a case reads it as Dee, who joined the
- * shop today and holds nothing yet.
+ * shop today and holds nothing yet. A page is read as a phone's screen
+ * shows it (screen.ts).
  */
-import { pageText } from '../../packages/app/src/testing/page-text.tsx';
 import { createToken } from '../../packages/hub/src/auth/tokens.ts';
 import { cardOn, cardText } from '../../packages/hub/src/desk/explain.ts';
 import { caseHub } from '../../packages/hub/src/evals/case-hub.ts';
-import { bootOf, testApp } from '../../packages/hub/src/testing.ts';
+import { testApp } from '../../packages/hub/src/testing.ts';
 import { findItem } from '../../packages/hub/src/tracking/access.ts';
 import { itemTransaction } from '../../packages/hub/src/tracking/feed.ts';
 import { membersOf, namedBy } from '../../packages/hub/src/tracking/gate.ts';
@@ -19,6 +19,7 @@ import { hubAsksOf } from '../../packages/hub/src/tracking/questions.ts';
 import { stateById } from '../../packages/hub/src/tracking/store.ts';
 import { shop } from '../../evals/worlds/shop.ts';
 import type { ColdWorld } from './case.ts';
+import { phoneScreen } from './screen.ts';
 
 /** Makes the world on a hub in memory; `close` ends it. */
 export async function coldWorld(env: Readonly<Record<string, string>> = {}): Promise<ColdWorld & { close(): Promise<void> }> {
@@ -43,24 +44,21 @@ export async function coldWorld(env: Readonly<Record<string, string>> = {}): Pro
   const dee = await hub.as('dee');
   const bearer = async (userId: string) => ({ authorization: `Bearer ${(await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId, kind: 'personal', name: 'cold reader' })).plaintext}` });
   const headers = { ada: await bearer(ada.userId), dee: await bearer(dee.userId) };
+  const screen = phoneScreen((r) => t.app.fetch(r));
   return {
     t,
     hub,
     ada,
     reader: ada.principal,
     shop: made,
-    async page(path, as = 'ada') {
-      const r = await t.app.request(path, { headers: headers[as] });
-      if (r.status !== 200) throw new Error(`${path} answered ${r.status}`);
-      const boot = bootOf(await r.text());
-      return pageText(boot.page, boot.frame);
-    },
+    page: (path, as = 'ada') => screen.read(path, headers[as]),
     async pathOf(key) {
       const url = /^url: (\S+)$/m.exec(await ada.call('vantage_read', { addresses: [key] }))?.[1];
       if (!url) throw new Error(`${key} names no page`);
       return new URL(url).pathname;
     },
     async close() {
+      await screen.close();
       await hub.close();
       await t.ctx.db.close().catch(() => undefined);
     },

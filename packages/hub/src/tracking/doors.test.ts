@@ -70,6 +70,9 @@ describe('items through the doors', () => {
       expect(err).toContain('an agent working by itself files no work item');
     };
     await refused({ ...p, run: 'job-1', background: { kind: 'delegation', ref: '1' } }, 'b1');
+    // Refused before its title is weighed: a better title would be refused the same, so no turn goes to rewriting it.
+    const unfit = await put(t.ctx, { ...p, run: 'job-1', background: { kind: 'delegation', ref: '1' } }, { kind: 'SW', title: `SW-12 ${'waits on the price list '.repeat(5)}` }, 'b2').then(() => '', (e: Error) => e.message);
+    expect(unfit).toContain('an agent working by itself files no work item');
     await t.ctx.db.query(`insert into runs (org_id, id, user_id, started_at, last_at, events, handout) values ($1, 'order-1', $2, now(), now(), 0, '{"words":"Build the price cache"}')`, [p.orgId, p.userId]);
     await refused({ ...p, run: 'order-1' }, 'o1');
     // The same agent in a conversation its person opened files on their word.

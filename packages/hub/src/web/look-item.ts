@@ -15,7 +15,7 @@ export const ITEM_CSS = `
 .ic-up-st{flex:none;padding-left:8px;border-left:1px solid var(--line2);color:var(--ink2);font-size:var(--fs-s);white-space:nowrap}
 .ic-flag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border:1px solid var(--warn-line);border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s);font-weight:var(--w-medium);white-space:nowrap}
 .it-choice{min-width:9em}
-.case .psub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
+.case .psub{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .case .psub a{display:inline-flex;align-items:center;min-height:24px;color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .case .psub a:hover{color:var(--ink);text-decoration-color:currentColor}
 .case .psub .key-chip,.case .psub a.key{color:var(--muted);text-decoration:none}
@@ -209,9 +209,10 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 
 .it-moves>#stamp>summary{min-height:44px;width:100%}
 .it-fact-btn,.ic-more,.ic-up-step a,.case .psub a{min-height:44px}
-.ic-parent{min-height:44px;flex-wrap:wrap;row-gap:0}
-.ic-parent .t{flex:1 1 calc(100% - 96px)}
-.ic-parent .ic-up-st{flex:0 1 auto;padding:0;border-left:0}
+.ic-up{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.ic-up>*{flex:none}
+.ic-parent{min-height:44px;max-width:none}
+.ic-parent .t{overflow-wrap:normal}
 }
 .ins-card .ins-lead{font-size:var(--fs-l);line-height:1.45;margin:0 0 12px;text-wrap:pretty}
 .ins-card .ins-acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}

@@ -20,8 +20,9 @@ export const INBOX_CSS = `
 .ib-ahead a.over b{color:var(--warn-ink)}
 .ib-ahead a.ib-more{display:none;color:var(--ink2)}
 .ib-split{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tabs pane" "list pane"}
-.ib-tabs{grid-area:tabs;display:flex;flex-wrap:wrap;gap:0 18px;padding:14px 18px 0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ib-tabs a{display:inline-flex;align-items:baseline;min-height:32px;padding:0 0 9px;box-sizing:border-box;border-bottom:2px solid transparent;color:var(--muted);font:var(--w-medium) var(--fs-m)/1.4 var(--font);text-decoration:none;white-space:nowrap}
+/* The tabs are one line that scrolls sideways (VAN-5067). */
+.ib-tabs{grid-area:tabs;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0 18px;padding:14px 18px 0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ib-tabs a{flex:none;display:inline-flex;align-items:baseline;min-height:32px;padding:0 0 9px;box-sizing:border-box;border-bottom:2px solid transparent;color:var(--muted);font:var(--w-medium) var(--fs-m)/1.4 var(--font);text-decoration:none;white-space:nowrap}
 .ib-tabs a:hover{color:var(--ink)}
 .ib-tabs a[aria-current]{color:var(--ink);border-color:var(--accent)}
 .ib-tabs span{margin-left:5px;font:400 var(--fs-xs)/1 var(--mono);color:var(--faint)}
@@ -60,13 +61,16 @@ export const INBOX_CSS = `
 .wrap:has(>.inbox){flex:none}
 .inbox{height:auto}
 .ib-split,.inbox[data-view] .ib-split{display:flex;flex-direction:column;overflow:visible}
-.ib-tabs,.inbox[data-view] .ib-tabs{order:1;border-right:0;padding:10px 16px 0}
+.ib-tabs,.inbox[data-view] .ib-tabs{order:1;flex:none;border-right:0;padding:10px 16px 0}
 .ib-pane,.inbox[data-view] .ib-pane{order:2;display:block;overflow:visible;padding:18px 16px 24px}
 .ib-list,.inbox[data-view] .ib-list{order:3;overflow:visible;border-right:0;border-top:1px solid var(--line);padding:0}
+/* With no card open, the list comes first: what waits, then what the Inbox is for. */
+.inbox .ib-split:has(.sg-empty)>.ib-pane{order:4}
 .inbox>.phead .ib-views{display:none}
 }
 @container main (max-width:599px){
-.ib-ahead{gap:0 14px}
+.ib-ahead{gap:0 14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.ib-ahead>*{flex:none}
 .ib-ahead a:nth-of-type(n+3){display:none}
 .ib-ahead a.ib-more{display:inline-flex}
 .ib-ahead a,.ib-tabs a{min-height:44px;align-items:center}

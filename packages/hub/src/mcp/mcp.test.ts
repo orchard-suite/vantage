@@ -138,7 +138,7 @@ describe('the agent door over http', () => {
     // The door lists the rest by group, describes one, and calls it.
     expect(await a.call(TOOL_DOOR, {})).toContain('review: vantage_comments');
     expect(await a.call(TOOL_DOOR, { group: 'documents' })).toContain('vantage_diff: Unified diff between two versions');
-    expect(await a.call(TOOL_DOOR, { tool: 'vantage_diff' })).toContain('"workspace"');
+    expect(await a.call(TOOL_DOOR, { tool: 'vantage_diff' })).toContain('- workspace (needed): text');
     await a.call(TOOL_DOOR, { tool: 'vantage_comment', arguments: { workspace: ws, document: 'sample', text: 'check the label', view: 'context', targets: ['shop-api'] } });
     const listed = await a.call(TOOL_DOOR, { tool: 'vantage_comments', arguments: { workspace: ws, document: 'sample' } });
     expect(listed).toContain('view=context boxes=shop-api');

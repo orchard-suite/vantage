@@ -10,6 +10,7 @@
  * many.
  */
 import { Alert } from '../kit/alert.tsx';
+import { ControlLine } from '../kit/marks.tsx';
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
@@ -127,13 +128,15 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
         </section>
       ) : (
         <WorkHeader h={w.head}>
-          <ViewsStrip v={w.views} {...(w.tally ? { after: <Tally t={w.tally} /> } : {})} />
-          <FilterBarView key={w.filter.query} f={w.filter} {...(count ? { count } : {})} {...(w.views.save ? { after: <SaveView key={w.views.save.query} s={w.views.save} fold /> } : {})} />
-          <div className="wk-tools">
-            <Facets facets={w.facets} />
-            <span className="sp" />
-            {w.pop && w.list && !w.lineup ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
-          </div>
+          <ControlLine>
+            <ViewsStrip v={w.views} {...(w.tally ? { after: <Tally t={w.tally} /> } : {})} />
+            <FilterBarView key={w.filter.query} f={w.filter} {...(count ? { count } : {})} {...(w.views.save ? { after: <SaveView key={w.views.save.query} s={w.views.save} fold /> } : {})} />
+            <div className="wk-tools">
+              <Facets facets={w.facets} />
+              <span className="sp" />
+              {w.pop && w.list && !w.lineup ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
+            </div>
+          </ControlLine>
           {said ? <Alert live>{said}</Alert> : null}
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
           {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}

@@ -12,6 +12,7 @@
 export const DASHBOARD_CSS = `
 .hb-tabs{display:flex;align-items:center;gap:8px;min-width:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .hb-tabs>.vtabs-at{flex:1 1 auto;min-width:0}
+.pacts>.hb-tabs{padding:0;border:0}
 .hb-new{position:relative;flex:none}
 .hb-new>summary{list-style:none}
 .hb-new>summary::-webkit-details-marker{display:none}

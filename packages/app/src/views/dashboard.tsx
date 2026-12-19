@@ -62,9 +62,9 @@ export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) 
 /**
  * A dashboard and its controls, under its tab row (`bar`). `gone` is where
  * the page goes once it is deleted; `hidden` is what the reader keeps off
- * their home. `head` draws the page's header with the controls on its
- * title line, where the dashboard is a tab of a space's page, which has
- * its own header; else the dashboard's name is the header.
+ * their home. `head` draws the page's header with the tab row and the
+ * controls on its title line, where the dashboard is a tab of a space's
+ * page, which has its own header; else the dashboard's name is the header.
  */
 export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
   const { refresh, say } = useActs();
@@ -207,8 +207,14 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
   );
   return (
     <div className={`db-page${editing ? ' editing' : ''}${dropping ? ' dropping' : ''}${inSpace ? ' in-space' : ''}`}>
-      {head ? head(actions, from) : null}
-      {bar}
+      {/* A space's page holds its tabs on its title line with the rest of its controls (VAN-5067: one line of controls). */}
+      {head ? head(
+          <>
+            {bar}
+            {actions}
+          </>,
+          from,
+        ) : bar}
       {head ? null : <PageHeader tile={{ form: 'icon', icon: 'grid' }} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">
