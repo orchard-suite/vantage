@@ -92,4 +92,26 @@ describe("a job's run that ends", () => {
     expect(titles.sort()).toEqual(['day-brief ended its run with work left', 'day-brief finished its run']);
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 0, dropped: 0, open: 0 });
   });
+
+  test("hands a scheduled run's summary to its person's journal job, and never a run the journal started (JNL-5003)", async () => {
+    const { t, net, bob, install, fire } = await withJob();
+    const now = new Date();
+    const setTrigger = (on: object) => t.ctx.db.query('update job_installs set trigger = $2 where id = $1', [install.id, JSON.stringify(on)]);
+    const waiting = () => t.ctx.db.query<{ source: string; conversation: string; words: string }>("select source, conversation, words from journal_turns where user_id = $1 and state = 'waiting' order by conversation", [bob.principal.userId]);
+    await setTrigger({ on: 'schedule', cron: '0 7 * * *' });
+    await fire('run-brief', now);
+    net.runs = [[install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-brief', now.toISOString(), now.toISOString(), 'The 10:00 review moved to 2:00.']];
+    await endsPass(t.ctx, bob.principal.orgId, now);
+    const sent = await waiting();
+    expect(sent.map((w) => [w.source, w.conversation])).toEqual([['job', 'run-brief']]);
+    expect(sent[0]!.words).toContain('The 10:00 review moved to 2:00.');
+
+    // A job its person's turns start is the journal job itself: its run would feed the journal its own words.
+    await setTrigger({ on: 'turns' });
+    await fire('run-journal', now);
+    net.runs.push([install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-journal', now.toISOString(), now.toISOString(), 'Wrote the day.']);
+    forgetRuns();
+    await endsPass(t.ctx, bob.principal.orgId, now);
+    expect((await waiting()).map((w) => w.conversation)).toEqual(['run-brief']);
+  });
 });
