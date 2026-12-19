@@ -67,10 +67,10 @@ describe('misses on cards', () => {
     const [top, ...rest] = await writerMisses(t.ctx.db, org);
     expect(rest).toEqual([]);
     expect(top).toEqual({ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 2, by: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 }, items: ['ADA-1', 'ADA-2'] });
-    // The telemetry reads the same week by kind of writer: questions beside misses, so a board draws misses per hundred.
+    // The telemetry reads the same week by kind of writer: questions beside misses, so a board draws misses per hundred, and the reading each asked (VAN-0028).
     expect(await cardMeasures(t.ctx.db)).toEqual([
-      { org, writer: 'agent', questions: 2, misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 } },
-      { org, writer: 'hub', questions: 1, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
+      { org, writer: 'agent', questions: 2, words: expect.any(Number), misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 } },
+      { org, writer: 'hub', questions: 1, words: 152, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
     ]);
     // The insight names that writer.
     const found = cardMisses.detect(await gatherFacts(t.ctx.db, org));

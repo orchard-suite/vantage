@@ -4,6 +4,7 @@ import { bare } from '../testing.ts';
 import { createToken } from '../auth/tokens.ts';
 import { readPrefs } from './repo.ts';
 import { STANDING_MAX } from './model.ts';
+import { ESTATE, saveLayer } from '../sprout/layers.ts';
 
 async function setUp() {
   const t = await bare();
@@ -58,6 +59,17 @@ describe("a person's own layer", () => {
     // A second import changes nothing.
     expect((await call('POST', '/me/standing/import', token, { text: 'Something else.' })).body).toEqual({ kept: 'already' });
     expect((await readPrefs(t.ctx.db, me.id))['sprout.instructions']).toBe('Keep it short.');
+  });
+
+  test("the person's own layer holds only the room the whole stack's budget leaves after the layers above it (VAN-0027)", async () => {
+    const { t, me, signed, call } = await setUp();
+    await saveLayer(t.ctx.db, me.org_id, ESTATE, 'Speak plainly. '.repeat(500).trim(), null);
+    const page = (await call('GET', '/me/standing', signed)).body as { max: number; stack: { size: number; budget: number } };
+    expect(page.max).toBe(page.stack.budget - page.stack.size);
+    expect(page.max).toBeLessThan(STANDING_MAX);
+    const over = await call('PUT', '/me/prefs', signed, { 'sprout.instructions': 'x'.repeat(page.max + 1) });
+    expect([over.status, String(over.body['error'])]).toEqual([400, expect.stringContaining('Cut 1 first')]);
+    expect((await call('PUT', '/me/prefs', signed, { 'sprout.instructions': 'x'.repeat(page.max) })).status).toBe(200);
   });
 
   test('an import beside instructions the person already saved is kept aside as the original only', async () => {

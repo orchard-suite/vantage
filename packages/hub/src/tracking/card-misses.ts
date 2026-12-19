@@ -11,7 +11,7 @@
 import { randomId } from '../crypto.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { maybe, type Db } from '../db/db.ts';
-import type { EventData } from './state.ts';
+import type { EventData, QuestionShape } from './state.ts';
 
 export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read' | 'cold-title';
 /** Who wrote a card (VAN-0014 point 9). */
@@ -42,9 +42,17 @@ export async function recordMiss(db: Db, log: { info(msg: string, fields: Record
   log.info('card.miss', { miss: m.miss, writer: m.writer.kind, name: m.writer.name, ...(m.itemId ? { item: m.itemId } : {}) });
 }
 
-/** Keeps one question as it is asked, in the write that asks it: the week's questions are counted from these rows. */
-export async function keepAsked(tx: Db, orgId: string, itemId: string, q: { readonly agentId: string | null; readonly run: string | null; readonly person: boolean; readonly header: string | undefined }): Promise<void> {
-  await tx.query('insert into card_asks (id, org_id, item_id, agent_id, run, person, header) values ($1, $2, $3, $4, $5, $6, $7)', [`asked_${randomId()}`, orgId, itemId, q.agentId, q.run, q.person, q.header ?? null]);
+const wordsIn = (s: string | undefined): number => (s ? s.split(/\s+/).filter(Boolean).length : 0);
+
+/** The reading a question asks of its person (VAN-0028): every word its writer put on the card, its choices with their lines included. */
+export function askWords(q: { readonly text: string; readonly options?: readonly string[] } & QuestionShape): number {
+  const choices = q.choices?.reduce((n, c) => n + wordsIn(c.label) + wordsIn(c.line) + wordsIn(c.because) + wordsIn(c.then), 0) ?? q.options?.reduce((n, o) => n + wordsIn(o), 0) ?? 0;
+  return wordsIn(q.text) + wordsIn(q.header) + wordsIn(q.why) + wordsIn(q.before) + wordsIn(q.silent) + wordsIn(q.late) + choices;
+}
+
+/** Keeps one question as it is asked, in the write that asks it: the week's questions, and the reading they ask, are counted from these rows. */
+export async function keepAsked(tx: Db, orgId: string, itemId: string, q: { readonly agentId: string | null; readonly run: string | null; readonly person: boolean; readonly header: string | undefined; readonly words: number }): Promise<void> {
+  await tx.query('insert into card_asks (id, org_id, item_id, agent_id, run, person, header, words) values ($1, $2, $3, $4, $5, $6, $7, $8)', [`asked_${randomId()}`, orgId, itemId, q.agentId, q.run, q.person, q.header ?? null, q.words]);
 }
 
 /** The days the telemetry and the insight look back over. */
@@ -56,7 +64,7 @@ export const MISS_DAYS = 7;
  * hub's own line, named by its title.
  */
 const ASKED = `
-  select e.org_id, e.item_id,
+  select e.org_id, e.item_id, e.words,
          case when e.agent_id is not null then case when r.background is not null then 'job' else 'agent' end when not e.person then 'hub' else 'person' end as kind,
          case when e.agent_id is not null then coalesce(r.background, case when a.host is not null and a.name not like '% on ' || a.host then a.name || ' on ' || a.host else a.name end, 'an agent')
               when not e.person then coalesce(e.header, 'question') else 'a person' end as name
@@ -65,11 +73,13 @@ const ASKED = `
     left join runs r on r.org_id = e.org_id and r.id = e.run
    where e.at > now() - make_interval(days => ${MISS_DAYS})`;
 
-/** One organization's week by kind of writer: the questions asked, and the misses of each sort. */
+/** One organization's week by kind of writer: the questions asked, the reading they ask, and the misses of each sort. */
 export interface CardMeasure {
   readonly org: string;
   readonly writer: WriterKind;
   readonly questions: number;
+  /** The median words a question asked its person to read (VAN-0028); absent with no question that counted them. */
+  readonly words?: number;
   readonly misses: Readonly<Record<Miss, number>>;
 }
 
@@ -77,15 +87,19 @@ export const MISSES: readonly Miss[] = ['explain', 'question-back', 'refused-ask
 
 /** The measures behind the card telemetry: the last week's questions and misses, by organization and kind of writer. */
 export async function cardMeasures(db: Db): Promise<CardMeasure[]> {
-  const asked = await db.query<{ org: string; kind: WriterKind; n: string | number }>(`select q.org_id as org, q.kind, count(*) as n from (${ASKED}) q group by 1, 2`);
+  const asked = await db.query<{ org: string; kind: WriterKind; n: string | number; words: string | number | null }>(`select q.org_id as org, q.kind, count(*) as n, percentile_cont(0.5) within group (order by q.words) as words from (${ASKED}) q group by 1, 2`);
   const missed = await db.query<{ org: string; kind: WriterKind; miss: Miss; n: string | number }>(`select org_id as org, writer_kind as kind, miss, count(*) as n from card_misses where at > now() - make_interval(days => ${MISS_DAYS}) group by 1, 2, 3`);
-  const out = new Map<string, { org: string; writer: WriterKind; questions: number; misses: Record<Miss, number> }>();
+  const out = new Map<string, { org: string; writer: WriterKind; questions: number; words?: number; misses: Record<Miss, number> }>();
   const at = (org: string, writer: WriterKind) => {
     const k = `${org} ${writer}`;
     if (!out.has(k)) out.set(k, { org, writer, questions: 0, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } });
     return out.get(k)!;
   };
-  for (const r of asked) at(r.org, r.kind).questions = Number(r.n);
+  for (const r of asked) {
+    const m = at(r.org, r.kind);
+    m.questions = Number(r.n);
+    if (r.words !== null) m.words = Math.round(Number(r.words));
+  }
   for (const r of missed) at(r.org, r.kind).misses[r.miss] = Number(r.n);
   return [...out.values()].sort((a, b) => a.org.localeCompare(b.org) || a.writer.localeCompare(b.writer));
 }

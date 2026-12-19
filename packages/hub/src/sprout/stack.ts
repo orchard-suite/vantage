@@ -26,8 +26,9 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, workspaceRole } from '../authz.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
+import { BUDGET } from '@vantage/mcp';
 import { readPrefs } from '../prefs/repo.ts';
-import type { Fact } from '../prefs/model.ts';
+import { STANDING_MAX, type Fact } from '../prefs/model.ts';
 import { domainWords, spaceDomains } from './domains.ts';
 import { ESTATE, liveLayer, workspaceLayer } from './layers.ts';
 import { followedPersona } from './persona-follow.ts';
@@ -128,4 +129,29 @@ export async function personStack(ctx: AppContext, p: Principal, o: { readonly s
   if (standing) parts.push({ layer: 'person', name: 'standing', version: (await sha256(standing)).slice(0, 12), text: standing });
   const text = stackText(parts);
   return { parts, text, version: (await sha256(text)).slice(0, 16), shared: stackText(parts.filter((x) => SHARED.has(x.layer))), session: sessionText(parts.filter((x) => !SHARED.has(x.layer))) };
+}
+
+/** The room a person's own standing instructions have (VAN-0027): what the stack's budget leaves after every layer above theirs, read as their widest stack, and never more than a person's layer holds. */
+export interface StandingRoom {
+  /** The characters every layer above the person's own takes. */
+  readonly above: number;
+  /** The stack's budget, in characters of layer text. */
+  readonly budget: number;
+  /** The most the person's own layer may hold to save. */
+  readonly room: number;
+}
+
+export async function standingRoom(ctx: AppContext, p: Principal): Promise<StandingRoom> {
+  const { parts } = await personStack(ctx, p);
+  const above = parts.filter((x) => !(x.layer === 'person' && x.name === 'standing')).reduce((n, x) => n + x.text.length, 0);
+  const budget = BUDGET.standing.stack;
+  return { above, budget, room: Math.max(0, Math.min(STANDING_MAX, budget - above)) };
+}
+
+/** Why a save of the person's own layer at `size` characters is refused, or nothing when it fits. */
+export function overRoom(r: StandingRoom, size: number): string | undefined {
+  if (size <= r.room) return undefined;
+  return r.room < STANDING_MAX
+    ? `your agents read at most ${r.budget} characters of instructions in all (VAN-0027); the layers above yours take ${r.above}, so yours may hold ${r.room}, and these have ${size}. Cut ${size - r.room} first`
+    : `standing instructions hold at most ${STANDING_MAX} characters to save; these have ${size}. Trim them first`;
 }

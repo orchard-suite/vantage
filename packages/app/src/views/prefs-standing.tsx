@@ -25,6 +25,8 @@ interface Standing {
   readonly size: number;
   readonly max: number;
   readonly over: boolean;
+  /** Every layer's text the reader's agents read, and the budget for it (VAN-0027). */
+  readonly stack?: { readonly size: number; readonly budget: number };
   readonly versions: readonly PrefVersion[];
   readonly original?: PrefVersion;
   readonly above: readonly AboveLayer[];
@@ -158,7 +160,9 @@ export function StandingRow({ kept, s, w }: { readonly kept: string; readonly s:
       <form className="st-write" onSubmit={submit}>
         {over ? (
           <p className="st-over" role="status">
-            These came in from your own file at {n(text.length)} characters. Trim them under {n(max)} to save a change.
+            {max < 40000 && m?.stack
+              ? `Your agents read at most ${n(m.stack.budget)} characters of instructions in all. The layers above yours take ${n(m.stack.size - m.size)}, so yours may hold ${n(max)}. Cut ${n(text.length - max)} to save a change.`
+              : `These came in from your own file at ${n(text.length)} characters. Trim them under ${n(max)} to save a change.`}
           </p>
         ) : null}
         <label className="sr-only" htmlFor="sp-standing">

@@ -13,6 +13,7 @@ import itemPageWithAQuestion from './item-page-with-a-question.ts';
 import libraryPage from './library-page.ts';
 import myWorkPage from './my-work-page.ts';
 import oldWhoOwnsCard from './old-who-owns-card.ts';
+import paddedCard from './padded-card.ts';
 import recordPage from './record-page.ts';
 import spaceOverviewPage from './space-overview-page.ts';
 import todayPage from './today-page.ts';
@@ -32,6 +33,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'library-page': libraryPage,
   'my-work-page': myWorkPage,
   'old-who-owns-card': oldWhoOwnsCard,
+  'padded-card': paddedCard,
   'record-page': recordPage,
   'space-overview-page': spaceOverviewPage,
   'today-page': todayPage,
