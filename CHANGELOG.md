@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.2](https://github.com/orchard-suite/vantage/compare/v7.100.1...v7.100.2) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** old words and quiet work ask nobody ([cb48aaf](https://github.com/orchard-suite/vantage/commit/cb48aaf497e0094bddcd59693e12f59a032bc895))
+
 ## [7.100.1](https://github.com/orchard-suite/vantage/compare/v7.100.0...v7.100.1) (2026-12-19)
 
 ### Bug Fixes
