@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.105.0](https://github.com/orchard-suite/vantage/compare/v7.104.0...v7.105.0) (2026-12-19)
+
+### Features
+
+* **vantage:** carry an entity's former ids ([2ebe349](https://github.com/orchard-suite/vantage/commit/2ebe349735234405c7729879fc4f157815939c90))
+* **vantage:** follow a scope whose id moved ([9f6dfed](https://github.com/orchard-suite/vantage/commit/9f6dfed25f8e1b2fe761cb0454176d95a50283d9))
+
 ## [7.104.0](https://github.com/orchard-suite/vantage/compare/v7.103.2...v7.104.0) (2026-12-19)
 
 ### Features
