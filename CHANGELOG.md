@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.96.0](https://github.com/orchard-suite/vantage/compare/v7.95.0...v7.96.0) (2026-12-19)
+
+### Features
+
+* **vantage:** ship the t3 code theme from tokens ([25ce4b0](https://github.com/orchard-suite/vantage/commit/25ce4b0769f798196b57be32cb6add9202bb9b08))
+
 ## [7.95.0](https://github.com/orchard-suite/vantage/compare/v7.94.1...v7.95.0) (2026-12-19)
 
 ### Features
