@@ -33,8 +33,9 @@ import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { keyed } from '../models/event-keys.ts';
 
-import { LOST_SECONDS, type Seat } from './wake-shape.ts';
-export { LOST_SECONDS };
+import { LOST_SECONDS, RUN_GONE_SQL, type Seat } from './wake-shape.ts';
+// Kept beside the time they use, which imports nothing, so a read that names a lost run loads without this module.
+export { LOST_SECONDS, RUN_GONE_SQL };
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
@@ -49,8 +50,6 @@ export interface GitFacts {
   readonly uncommitted?: number | undefined;
 }
 
-/** The SQL that says a run's claim no longer holds though its end has not come: the run ended, or it beats and went unheard. `r` is the run's row. */
-export const RUN_GONE_SQL = `(r.ended is not null or (r.beats and greatest(r.seen_at, r.last_at) < now() - make_interval(secs => ${LOST_SECONDS})))`;
 
 /** Whether a claim holds now: before its end, and its run neither ended nor, when it beats, gone quiet. */
 export async function claimHolds(db: Db, orgId: string, c: Claim): Promise<boolean> {
