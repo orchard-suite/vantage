@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.105.1](https://github.com/orchard-suite/vantage/compare/v7.105.0...v7.105.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** send a run's deployments in slices ([8e479cc](https://github.com/orchard-suite/vantage/commit/8e479cc4e2fe387468665baa2de173991faa5f7b))
+
 ## [7.105.0](https://github.com/orchard-suite/vantage/compare/v7.104.0...v7.105.0) (2026-12-19)
 
 ### Features
