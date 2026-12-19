@@ -2914,6 +2914,9 @@ export interface IndexTarget {
   one keeps what it began with. Claude Code's own memory is off in every
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
+  So is its reminder to speak (`CLAUDE_CODE_SILENT_TURN_REMINDER=0`,
+  ORC-0082): left on, Claude Code tells the agent to say what it is doing
+  after a few quiet steps, and when Sprout speaks is the layers' to say.
   A new hub has no layer, and Sprout runs on the kernel alone.
 - One stack for every place a person works (ORC-0080 point 7,
   `packages/hub/src/sprout/stack.ts`). The layers, lowest first: the

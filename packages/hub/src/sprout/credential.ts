@@ -59,7 +59,7 @@ export function cacheEnv(life: CacheLife): Record<string, string> {
   return life === '1h' ? { ENABLE_PROMPT_CACHING_1H: '1' } : { FORCE_PROMPT_CACHING_5M: '1' };
 }
 
-/** The whole environment of one Sprout process: its own home, the credential, its metrics, how long its cache is kept, and no traffic Sprout does not need. */
+/** The whole environment of one Sprout process: its own home, the credential, its metrics, how long its cache is kept, no traffic Sprout does not need, and no memory or reminder of Claude Code's own. */
 export function processEnv(home: string, credential: Record<string, string>, hub: Readonly<Record<string, string | undefined>>, cache: CacheLife): Record<string, string> {
   return {
     ...cacheEnv(cache),
@@ -76,5 +76,7 @@ export function processEnv(home: string, credential: Record<string, string>, hub
     // Claude Code's own memory stays off: what Sprout keeps lives in the hub, in its instructions' layers and on the things it changes (VAN-5042 point 15).
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     CLAUDE_CODE_DISABLE_ORG_MEMORY: '1',
+    // Claude Code adds no words of its own to a session: left on, it tells the agent to say what it is doing after a few quiet steps. When Sprout speaks is said by its instructions' layers (ORC-0082).
+    CLAUDE_CODE_SILENT_TURN_REMINDER: '0',
   };
 }
