@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.5](https://github.com/orchard-suite/vantage/compare/v7.100.4...v7.100.5) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** name a host's person in lower case ([cf4b858](https://github.com/orchard-suite/vantage/commit/cf4b8583a0b318e367f0ed22e6a23f6d2c5ed6ac))
+
 ## [7.100.4](https://github.com/orchard-suite/vantage/compare/v7.100.3...v7.100.4) (2026-12-19)
 
 ### Bug Fixes
