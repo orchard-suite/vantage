@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.101.0](https://github.com/orchard-suite/vantage/compare/v7.100.5...v7.101.0) (2026-12-19)
+
+### Features
+
+* **vantage:** request lines met by another hub's proof ([36c89c7](https://github.com/orchard-suite/vantage/commit/36c89c7ac3009e22cf4237ff335823d029042998))
+
+### Bug Fixes
+
+* **vantage:** list planned work in a rests-on read ([3e38a69](https://github.com/orchard-suite/vantage/commit/3e38a6979117a6f889f1bce7043ae9ac71a7db5b))
+
 ## [7.100.5](https://github.com/orchard-suite/vantage/compare/v7.100.4...v7.100.5) (2026-12-19)
 
 ### Bug Fixes
