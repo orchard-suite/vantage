@@ -5,8 +5,8 @@
  *
  * Paper and ink: dark is a warm graphite, light a warm paper, never a
  * neutral gray. Hairlines and space group things; only what a person acts
- * on is raised. One vermilion accent, from the logo, for the primary act
- * and focus. Color carries a field's meaning or stays neutral: the lanes a
+ * on is raised. Blue, the logo's vantage point, for the primary act and
+ * focus; rose for what marks and is never clicked (VAN-5083). Color carries a field's meaning or stays neutral: the lanes a
  * person acts in, add, change, and remove, and health. A display serif for
  * what matters, a sans for the interface, mono for what a person copies.
  * Motion short and eased.
@@ -47,6 +47,8 @@ export interface Surfaces {
   readonly onAccent: string;
   /** The highlight stroke in the picture: hovered or pinned boxes and edges. */
   readonly hi: string;
+  /** Rose: what marks and is never clicked, such as the rule under a page's heading (VAN-5083). */
+  readonly mark: string;
   readonly warn: Tone;
   readonly bad: Tone;
   readonly ok: Tone;
@@ -93,14 +95,15 @@ export const LIGHT: Surfaces = {
   line: '#e3ddd0',
   line2: '#d3ccbc',
   grid: '#dcd5c6',
-  accent: '#d4552a',
-  accentHover: '#dc6236',
-  accentInk: '#a83f1b',
-  accentSoft: '#f8e6dc',
+  accent: '#2d5bd2',
+  accentHover: '#3868dc',
+  accentInk: '#2148a8',
+  accentSoft: '#e4ebfa',
   bar: '#cfc8b9',
   badMark: '#d27a6a',
-  onAccent: '#1a0f0a',
-  hi: '#d4552a',
+  onAccent: '#ffffff',
+  hi: '#b0356a',
+  mark: '#b0356a',
   warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98' },
   bad: { bg: '#f8e3de', ink: '#7f2218', line: '#ebb4aa' },
   ok: { bg: '#e2efe3', ink: '#1b5636', line: '#a9d3b4' },
@@ -110,7 +113,7 @@ export const LIGHT: Surfaces = {
   shadow3: '0 0 0 1px rgba(60,50,30,.09), 0 8px 20px rgba(60,50,30,.08), 0 28px 64px rgba(60,50,30,.18)',
   scrim: 'rgba(29,27,23,.42)',
   severity: { critical: '#b3352b', high: '#c2471f', medium: '#8a5d00', low: '#1f6a9e', info: '#66615a' },
-  lane: { approve: '#8a5d00', answer: '#1f6a9e', decide: '#6a45c0', do: '#23733f', tidy: '#67625a' },
+  lane: { approve: '#8a5d00', answer: '#b0356a', decide: '#6a45c0', do: '#23733f', tidy: '#67625a' },
   change: { add: '#23733f', chg: '#8a5d00', del: '#b3352b', rep: '#963c7f' },
   health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
   run: { work: '#2f9e6a', wait: '#d6912a', waitDeep: '#a86d16', stop: '#d64545', done: '#9aa0ab' },
@@ -132,14 +135,15 @@ export const DARK: Surfaces = {
   line: '#26262a',
   line2: '#34343a',
   grid: '#222226',
-  accent: '#f0764a',
-  accentHover: '#f48a62',
-  accentInk: '#ffa27e',
-  accentSoft: '#2b1d17',
+  accent: '#6f9cf6',
+  accentHover: '#86adf8',
+  accentInk: '#a9c4ff',
+  accentSoft: '#172036',
   bar: '#5b5850',
   badMark: '#7a3a33',
-  onAccent: '#1a0f0a',
-  hi: '#ffa27e',
+  onAccent: '#0a1326',
+  hi: '#f08cb6',
+  mark: '#f08cb6',
   warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a' },
   bad: { bg: '#311b19', ink: '#f6c9c2', line: '#7a3a33' },
   ok: { bg: '#15261b', ink: '#bfe6cc', line: '#2f5c3e' },
@@ -149,7 +153,7 @@ export const DARK: Surfaces = {
   shadow3: '0 0 0 1px rgba(255,255,255,.07), 0 8px 13px #0f1012, 0 0 68px #0f1012',
   scrim: 'rgba(0,0,0,.6)',
   severity: { critical: '#f07067', high: '#f0764a', medium: '#e8b04a', low: '#6cb6e8', info: '#a29e94' },
-  lane: { approve: '#e8b04a', answer: '#6cb6e8', decide: '#b79cf0', do: '#6fcf8e', tidy: '#8f8b81' },
+  lane: { approve: '#e8b04a', answer: '#f08cb6', decide: '#b79cf0', do: '#6fcf8e', tidy: '#8f8b81' },
   change: { add: '#6fcf8e', chg: '#e8b04a', del: '#f07067', rep: '#e98fd0' },
   health: { ok: '#6fcf8e', risk: '#e8b04a', off: '#f07067' },
   run: { work: '#4cc38a', wait: '#e5a84b', waitDeep: '#b9842f', stop: '#e86a6a', done: '#6f7480' },
@@ -271,7 +275,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
-    `--accent:${s.accent}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
+    `--accent:${s.accent}`, `--mark:${s.mark}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
     `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`,
     `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`,
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`,
