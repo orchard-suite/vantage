@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.104.0](https://github.com/orchard-suite/vantage/compare/v7.103.2...v7.104.0) (2026-12-19)
+
+### Features
+
+* **vantage:** light spaces and sprout in their color ([12369db](https://github.com/orchard-suite/vantage/commit/12369db4c0473d29cd6e10a213f878abe4d5ea29))
+
 ## [7.103.2](https://github.com/orchard-suite/vantage/compare/v7.103.1...v7.103.2) (2026-12-19)
 
 ### Bug Fixes
