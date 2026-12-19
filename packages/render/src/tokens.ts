@@ -49,6 +49,8 @@ export interface Surfaces {
   readonly hi: string;
   /** Rose: what marks and is never clicked, such as the rule under a page's heading (VAN-5083). */
   readonly mark: string;
+  /** Sprout's own color: its leaf wherever it shows awake, and its rail button while its dock is open. */
+  readonly leaf: string;
   readonly warn: Tone;
   readonly bad: Tone;
   readonly ok: Tone;
@@ -104,6 +106,7 @@ export const LIGHT: Surfaces = {
   onAccent: '#ffffff',
   hi: '#b0356a',
   mark: '#b0356a',
+  leaf: '#2f8a55',
   warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98' },
   bad: { bg: '#f8e3de', ink: '#7f2218', line: '#ebb4aa' },
   ok: { bg: '#e2efe3', ink: '#1b5636', line: '#a9d3b4' },
@@ -144,6 +147,7 @@ export const DARK: Surfaces = {
   onAccent: '#0a1326',
   hi: '#f08cb6',
   mark: '#f08cb6',
+  leaf: '#5fd08a',
   warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a' },
   bad: { bg: '#311b19', ink: '#f6c9c2', line: '#7a3a33' },
   ok: { bg: '#15261b', ink: '#bfe6cc', line: '#2f5c3e' },
@@ -275,7 +279,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
-    `--accent:${s.accent}`, `--mark:${s.mark}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
+    `--accent:${s.accent}`, `--mark:${s.mark}`, `--leaf:${s.leaf}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
     `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`,
     `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`,
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`,

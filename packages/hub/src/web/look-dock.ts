@@ -26,7 +26,7 @@ export const DOCK_CSS = `
 .sface .sf-l{transform-origin:12px 15px;transition:transform var(--d-2) var(--ease)}
 .sface .sf-r{transform-origin:12px 12px;transition:transform var(--d-2) var(--ease)}
 .sface .sf-bud{opacity:0;transition:opacity var(--d-2) var(--ease)}
-.sface[data-state=opened],.sface[data-state=turned],.sface[data-state=working]{color:var(--accent)}
+.sface[data-state=opened],.sface[data-state=turned],.sface[data-state=working]{color:var(--leaf)}
 .sface[data-state=opened] .sf-l{transform:rotate(14deg)}
 .sface[data-state=opened] .sf-r{transform:rotate(-10deg)}
 .sface[data-state=turned] .sf-plant{transform:rotate(-14deg)}
@@ -39,7 +39,7 @@ export const DOCK_CSS = `
 .sface[data-state=failed]{color:var(--bad-ink)}
 .sface[data-state=failed] .sf-l{transform:rotate(-42deg)}
 .sface[data-state=failed] .sf-r{transform:rotate(56deg)}
-.rb[aria-current=page] .sface,.rb[aria-pressed=true] .sface{color:var(--ink)}
+.rb[aria-current=page] .sface,.rb[aria-pressed=true] .sface{color:inherit}
 .rb[aria-pressed=true] .ri{background:var(--press)}
 @media (prefers-reduced-motion:reduce){.sface .sf-plant,.sface .sf-l,.sface .sf-r,.sface .sf-bud{transition:none}}
 body:has(.v-present) .sdock{display:none}

@@ -31,8 +31,9 @@ export const FRAME_CSS = `
 .rail-mid .rb .ri{width:48px;height:42px;border-radius:var(--r-l);background:var(--hover);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
 .rail-mid .rb:hover .ri{background:var(--press)}
 .rail-mid .rb .lbl{color:var(--ink2);font-weight:var(--w-medium);margin-bottom:0}
-.rail-mid .rb[data-lit] .ri{background:var(--accent);color:var(--on-accent);box-shadow:none}
-.rail-mid .rb[aria-current=page] .ri,.rail-mid .rb[aria-pressed=true] .ri{background:var(--press);box-shadow:inset 0 0 0 1px var(--line2)}
+.rail-mid .rb{--lit:var(--accent)}.rail-mid .rb[data-rail=sprout]{--lit:var(--leaf)}
+.rail-mid .rb:is([data-lit],[aria-current=page],[aria-pressed=true]) .ri{color:var(--lit);background:color-mix(in srgb,var(--lit) 14%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lit) 45%,transparent)}
+.rail-mid .rb:is([data-lit],[aria-current=page],[aria-pressed=true]) .lbl{color:var(--ink)}
 .rail>.rail-recent{flex:1 1 0;min-height:76px;display:flex;flex-direction:column;align-items:center;width:100%}
 .rail>.rail-rest{flex:1 1 0}
 .rail-caps{margin:10px 0 4px;font:var(--w-medium) 9.5px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
