@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.94.0](https://github.com/orchard-suite/vantage/compare/v7.93.0...v7.94.0) (2026-12-19)
+
+### Features
+
+* **vantage:** own the instruction file, keep versions ([5a98aad](https://github.com/orchard-suite/vantage/commit/5a98aadb7106ec904fb98653c8b06d56d51a554a))
+
 ## [7.93.0](https://github.com/orchard-suite/vantage/compare/v7.92.1...v7.93.0) (2026-12-18)
 
 ### Features
