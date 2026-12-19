@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.95.0](https://github.com/orchard-suite/vantage/compare/v7.94.1...v7.95.0) (2026-12-19)
+
+### Features
+
+* **vantage:** draw the item page as a decision card ([60594d3](https://github.com/orchard-suite/vantage/commit/60594d3416c4b24b00775cd3e4d2dc739f4661a7))
+
 ## [7.94.1](https://github.com/orchard-suite/vantage/compare/v7.94.0...v7.94.1) (2026-12-19)
 
 ### Bug Fixes
