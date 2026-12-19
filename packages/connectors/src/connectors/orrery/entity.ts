@@ -16,6 +16,8 @@ export interface OrreryEntity {
   relations: Record<string, OrreryRef[]>;
   updatedAt?: string;
   lastSeenAt?: string | null;
+  /** Every other id the hub reads as this entity: the ids it had before its blueprint was renamed or folded into another. */
+  formerly?: string[];
 }
 
 export function orreryEntityId(ref: Pick<OrreryRef, 'blueprint' | 'key'>): string {

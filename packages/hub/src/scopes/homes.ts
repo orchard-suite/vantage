@@ -21,6 +21,7 @@ import { scopeSetting } from './setting.ts';
 import { syncAccess } from './access.ts';
 import { changeGovernance, type GovernanceAnswer } from './governance-write.ts';
 import { can } from '../roles.ts';
+import { scopeNow } from './now.ts';
 
 /** A scope and every scope below it. */
 export function subtree(tree: readonly Scope[], id: string): Scope[] {
@@ -67,7 +68,8 @@ export interface FrontPage {
   readonly workspaces: readonly string[];
 }
 
-export async function frontPage(ctx: AppContext, p: Principal, scope: string): Promise<FrontPage> {
+export async function frontPage(ctx: AppContext, p: Principal, asked: string): Promise<FrontPage> {
+  const scope = await scopeNow(ctx.dbRead, p.orgId, asked);
   const setting = await scopeSetting(ctx.dbRead, p.orgId);
   const tree = await listScopes(ctx.dbRead, p.orgId, setting.source);
   const s = tree.find((x) => x.id === scope);

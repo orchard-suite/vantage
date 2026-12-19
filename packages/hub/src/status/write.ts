@@ -35,6 +35,7 @@ import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor, unlinkKeys } from '../text/links.ts';
 import { peopleByAddress, personByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
+import { scopeNow } from '../scopes/now.ts';
 
 interface ScopeRow {
   readonly id: string;
@@ -43,7 +44,7 @@ interface ScopeRow {
 }
 
 async function scopeOf(ctx: AppContext, orgId: string, id: string): Promise<ScopeRow> {
-  const s = await maybe<ScopeRow>(ctx.db, 'select id, name, steward from scopes where org_id = $1 and id = $2', [orgId, id]);
+  const s = await maybe<ScopeRow>(ctx.db, 'select id, name, steward from scopes where org_id = $1 and id = $2', [orgId, await scopeNow(ctx.db, orgId, id)]);
   if (!s) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them, and a status update is for one of them`);
   return s;
 }

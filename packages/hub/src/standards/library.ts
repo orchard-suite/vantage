@@ -15,6 +15,7 @@ import { ESTATE, scopeKey, scopeName, type DomainPin, type ScopeKey, type Standa
 import { latestEditions } from './repo.ts';
 import { editionWithheld, readableEdition, readsLine, standardReader } from './access.ts';
 import { pathText } from './text.ts';
+import { standardNow } from '../scopes/now.ts';
 
 export interface LibraryScope {
   readonly key: string;
@@ -66,7 +67,8 @@ export interface LibraryPage {
 
 const whyOf = (l: StandardLine): LibraryLine['why'] => (l.topic !== undefined ? 'domain' : l.path.length ? 'inherited' : 'own');
 
-export async function libraryPage(ctx: AppContext, p: Principal, name: string): Promise<LibraryPage> {
+export async function libraryPage(ctx: AppContext, p: Principal, asked: string): Promise<LibraryPage> {
+  const name = await standardNow(ctx.dbRead, p.orgId, asked);
   const index = await libraryIndex(ctx, p);
   const scope = index.find((s) => s.key === name);
   if (!scope) throw new HttpError(404, `no scope ${name}; the library lists every scope`);

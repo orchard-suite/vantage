@@ -27,6 +27,7 @@ import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type Edition, type
 import { citingPages, clearNext, hasStandards, latestEditions, linesAmong, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
 import { standardSetting } from './setting.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
+import { standardNow } from '../scopes/now.ts';
 
 export interface Built {
   readonly scope: string;
@@ -293,7 +294,8 @@ export async function rebuildNow(ctx: Pick<AppContext, 'log' | 'db'>, orgId: str
 }
 
 /** A scope's steward, or an admin, publishes the edition that waits for them; the scopes below build on it at once. */
-export async function publishEdition(ctx: AppContext, p: Principal, name: string, who: string): Promise<string> {
+export async function publishEdition(ctx: AppContext, p: Principal, asked: string, who: string): Promise<string> {
+  const name = await standardNow(ctx.db, p.orgId, asked);
   const key = scopeKey(name);
   const tree = await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source);
   const scope = key === '' ? ESTATE_SCOPE : tree.find((s) => s.id === key);

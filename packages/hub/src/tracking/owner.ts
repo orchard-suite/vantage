@@ -18,6 +18,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { liveMirrors } from './mirrored.ts';
 import type { Delegation, ItemState, Owner } from './state.ts';
 import { addressesIn, peopleByAddress, personByAddress } from '../auth/people.ts';
+import { scopeNow } from '../scopes/now.ts';
 
 /** The owner a caller names: `me`, a person by email, or `team:<slug>`. */
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
@@ -59,7 +60,7 @@ export async function teamsNamed(db: Db, orgId: string, name: string): Promise<s
 
 /** A scope the tree has, or a refusal that names where the tree is read. */
 export async function checkScope(db: Db, orgId: string, scope: string): Promise<string> {
-  const row = await maybe<{ id: string }>(db, 'select id from scopes where org_id = $1 and id = $2', [orgId, scope]);
+  const row = await maybe<{ id: string }>(db, 'select id from scopes where org_id = $1 and id = $2', [orgId, await scopeNow(db, orgId, scope)]);
   if (!row) throw badRequest(`no scope ${scope} in the scope tree; vantage_outline scopes lists them`);
   return row.id;
 }

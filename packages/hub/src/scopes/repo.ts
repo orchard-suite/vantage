@@ -10,6 +10,7 @@ import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
 import type { TopicGrant } from './topics.ts';
 import { governanceState, type GovernanceState } from './governance.ts';
+import { followMoved } from './moved.ts';
 
 export type ScopeOrigin = 'catalog' | 'hub';
 
@@ -43,6 +44,8 @@ export interface Scope {
   readonly groups?: readonly string[];
   /** The scopes it works for beside its parent, such as the programs a team builds. */
   readonly serves?: readonly string[];
+  /** The ids the catalog knew it by before, read each time the tree is: what the hub kept under one moves to this scope (`moved.ts`). Never kept on the row. */
+  readonly formerly?: readonly string[];
 }
 
 interface ScopeRow {
@@ -123,7 +126,7 @@ export function depthFirst(scopes: readonly Scope[]): Scope[] {
 }
 
 /** Replaces one origin's tree with `next`, in one transaction. */
-export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[], log: Logger = silentLogger): Promise<{ added: number; changed: number; removed: number; pending: number }> {
+export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[], log: Logger = silentLogger): Promise<{ added: number; changed: number; removed: number; pending: number; moved: number }> {
   return db.transaction(async (tx) => {
     const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
     // Another origin's rows give way: the tree has one source at a time.
@@ -143,11 +146,14 @@ export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, 
         [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])], [...(s.groups ?? [])], [...(s.serves ?? [])]],
       );
     }
+    // A scope the catalog reads under a new id takes what the hub kept under its old one, before that row goes (ORC-1029).
+    const followed = await followMoved(tx, orgId, next.flatMap((s) => (s.formerly?.length ? [{ id: s.id, formerly: s.formerly }] : [])), new Set(next.map((s) => s.id)), log);
     const gone = [...before.keys()];
     if (gone.length) await tx.query('delete from scopes where org_id = $1 and id = any($2::text[])', [orgId, gone]);
     // Each steward is a person with every address the tree knows them by; one who never signed in is a pending person, so what serves their scope has an owner (VAN-3024).
     const pending = await stewardPeople(tx, log, orgId, next.map((s) => ({ addresses: [...(s.steward ? [s.steward] : []), ...(s.stewardAddresses ?? [])], ...(s.stewardName ? { name: s.stewardName } : {}) })));
-    return { added, changed, removed: gone.length, pending };
+    // A former id the tree never held, with nothing kept under it, moved nothing.
+    return { added, changed, removed: gone.length, pending, moved: followed.moves.filter((m) => before.has(m.from) || m.rows > 0).length };
   });
 }
 

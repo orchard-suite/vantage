@@ -21,6 +21,7 @@ import { programSteering } from '../steering/card.ts';
 import { programsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor } from '../text/links.ts';
+import { scopeNow } from '../scopes/now.ts';
 
 /** Where a program is read. */
 export const PROGRAM = 'program';
@@ -30,7 +31,8 @@ export const PROGRAMS_MAX = 30;
 export const programLink = (ctx: Pick<AppContext, 'config'>, scope: string): string => `${ctx.config.PUBLIC_URL}/program/${encodeURIComponent(scope)}`;
 
 /** Everything the card and its parts say of one scope. */
-export async function programView(ctx: AppContext, p: Principal, id: string, now = new Date()): Promise<ProgramView> {
+export async function programView(ctx: AppContext, p: Principal, asked: string, now = new Date()): Promise<ProgramView> {
+  const id = await scopeNow(ctx.db, p.orgId, asked);
   const state = await scopesState(ctx, p);
   const scope = state.scopes.find((s) => s.id === id);
   if (!scope) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them, and a program is read at program/<scope>`);
@@ -48,7 +50,8 @@ export async function programView(ctx: AppContext, p: Principal, id: string, now
 }
 
 /** The card as a thing's text, with a version a held read compares. */
-export async function programThing(ctx: AppContext, p: Principal, id: string): Promise<{ address: string; version: string; text: string; link: string }> {
+export async function programThing(ctx: AppContext, p: Principal, asked: string): Promise<{ address: string; version: string; text: string; link: string }> {
+  const id = await scopeNow(ctx.db, p.orgId, asked);
   const v = await programView(ctx, p, id);
   const text = programCard(v, undefined, await linker(ctx, p, programCard(v, Number.POSITIVE_INFINITY)));
   return { address: `${PROGRAM}/${id}`, version: (await sha256(text)).slice(0, 12), text, link: v.link };
@@ -57,7 +60,8 @@ export async function programThing(ctx: AppContext, p: Principal, id: string): P
 export const isProgramPart = (part: string): part is ProgramPart => (PROGRAM_PARTS as readonly string[]).includes(part);
 
 /** One part of a program whole, or the change since the caller's bookmark. */
-export async function programPartText(ctx: AppContext, p: Principal, id: string, asked: string): Promise<string> {
+export async function programPartText(ctx: AppContext, p: Principal, scope: string, asked: string): Promise<string> {
+  const id = await scopeNow(ctx.db, p.orgId, scope);
   // `unreported` is the old name of the orphan part (VAN-3129).
   const part = asked === 'unreported' ? 'orphan' : asked;
   if (!isProgramPart(part)) throw badRequest(`a program's parts are ${PROGRAM_PARTS.map((x) => `#${x}`).join(', ')}`);

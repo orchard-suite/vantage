@@ -10,6 +10,7 @@ import { standardSetting } from './setting.ts';
 import { editionVersion, scopeHead, settingsThing, STANDARD } from './text.ts';
 import { dayOf } from '../day.ts';
 import { readableEdition, standardReader } from './access.ts';
+import { standardNow } from '../scopes/now.ts';
 
 const day = (d: Date | null): string => (d ? dayOf(d) : 'not yet');
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -48,7 +49,8 @@ export async function standardsOutline(ctx: AppContext, p: Principal): Promise<s
   return lines;
 }
 
-export async function standardOutline(ctx: AppContext, p: Principal, name: string): Promise<string[]> {
+export async function standardOutline(ctx: AppContext, p: Principal, asked: string): Promise<string[]> {
+  const name = await standardNow(ctx.db, p.orgId, asked);
   const key = scopeKey(name);
   const head = await scopeHead(ctx, p, name);
   const whole = await editionOf(ctx.db, p.orgId, key);

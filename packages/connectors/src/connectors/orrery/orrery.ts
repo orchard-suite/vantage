@@ -199,7 +199,8 @@ function convert(config: OrreryConfig, web: string, e: OrreryEntity, defs: Recor
   const id = orreryEntityId(e);
   let parentRef: OrreryRef | undefined;
   for (const rel of parentRelationsFor(config, e.blueprint)) {
-    parentRef = visibleRefs(e, rel)[0];
+    // A thing is never inside itself: a relation that points back at it (a merged group that names itself as the one above) is passed over.
+    parentRef = visibleRefs(e, rel).find((r) => orreryEntityId(r) !== id);
     if (parentRef) break;
   }
   // Containment stays a relation too: a diagram may nest by another relation and still want this one.
@@ -222,6 +223,7 @@ function convert(config: OrreryConfig, web: string, e: OrreryEntity, defs: Recor
     url: entityUrl(web, e),
     tags: [e.blueprint],
     ...(parentRef !== undefined ? { parent: orreryEntityId(parentRef) } : {}),
+    ...(e.formerly?.length ? { formerly: e.formerly } : {}),
   };
   return { entity, relations };
 }

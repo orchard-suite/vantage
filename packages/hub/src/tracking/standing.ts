@@ -71,7 +71,9 @@ export type StandingData =
   | { readonly type: 'granted'; readonly number: number; readonly agentId: string; readonly agentUser: string; readonly over: Over; readonly policy: readonly PolicyAct[]; readonly never?: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string; readonly note: string }
   /** New terms for one in force: what it may do alone, what never, how long an item is quiet, and its last day. */
   | { readonly type: 'changed'; readonly policy: readonly PolicyAct[]; readonly never: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string }
-  | { readonly type: 'revoked'; readonly reason?: string };
+  | { readonly type: 'revoked'; readonly reason?: string }
+  /** The catalog reads its scope under another id (ORC-1029): the same scope, by the id it has now. The hub writes it, never a person. */
+  | { readonly type: 'moved'; readonly scope: string };
 
 /** How an act stands under a delegation: taken alone, asked first (proposed), or never. */
 export type ActStand = 'alone' | 'ask' | 'never';
@@ -104,6 +106,7 @@ export function foldStanding(before: Standing | undefined, e: StandingEvent, org
   }
   if (!before) throw new Error(`event ${e.id} comes before delegation ${e.delegationId} was granted`);
   if (d.type === 'changed') return { ...before, policy: d.policy, never: d.never, quietDays: d.quietDays, ends: d.ends, position: e.position };
+  if (d.type === 'moved') return { ...before, over: { scope: d.scope }, position: e.position };
   return { ...before, revokedAt: before.revokedAt ?? e.at, revokedBy: before.revokedBy ?? e.actorId, position: e.position };
 }
 
@@ -177,12 +180,12 @@ export async function standingsFor(db: Db, orgId: string, userId: string, admin:
 }
 
 /** Appends one event and writes the row it folds to. Call inside a transaction. */
-export async function appendStanding(tx: Db, orgId: string, delegationId: string, before: Standing | undefined, data: StandingData, actor: { readonly userId: string; readonly agentId: string | null }): Promise<Standing> {
+export async function appendStanding(tx: Db, orgId: string, delegationId: string, before: Standing | undefined, data: StandingData, actor: { readonly userId: string | null; readonly agentId: string | null }): Promise<Standing> {
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into standing_delegation_events (id, org_id, delegation_id, type, actor_id, agent_id, data) values ($1, $2, $3, $4, $5, $6, $7) returning position, at', [id, orgId, delegationId, data.type, actor.userId, actor.agentId, JSON.stringify(data)]))[0]!;
   const after = foldStanding(before, { position: Number(row.position), id, delegationId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
   const v = [after.id, after.orgId, after.number, after.agentId, after.agentUser, after.grantedBy, 'scope' in after.over ? after.over.scope : null, 'kindId' in after.over ? after.over.kindId : null, JSON.stringify(after.policy), after.quietDays, after.ends, after.note, after.grantedAt, after.revokedAt, after.revokedBy, after.position, JSON.stringify(after.never)];
-  if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4, policy = $5, never = $6, quiet_days = $7, ends = $8 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position, JSON.stringify(after.policy), JSON.stringify(after.never), after.quietDays, after.ends]);
+  if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4, policy = $5, never = $6, quiet_days = $7, ends = $8, scope = $9 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position, JSON.stringify(after.policy), JSON.stringify(after.never), after.quietDays, after.ends, 'scope' in after.over ? after.over.scope : null]);
   else await tx.query('insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, kind_id, policy, quiet_days, ends, note, granted_at, revoked_at, revoked_by, position, never) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)', v);
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   const subject = `${DELEGATIONS}/${after.number}`;
@@ -191,7 +194,7 @@ export async function appendStanding(tx: Db, orgId: string, delegationId: string
     type: `vantage.delegation.${data.type}`,
     subject,
     time: new Date(row.at).toISOString(),
-    suite: { actor: actor.agentId ? `agent:${actor.agentId}` : `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
+    suite: actor.userId === null ? { actor: 'system:hub', authority: 'system:hub', cause: 'catalog', effects: [subject] } : { actor: actor.agentId ? `agent:${actor.agentId}` : `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
     data: { delegation: after.number, agent: `agent:${after.agentId}`, for: `user:${after.agentUser}`, grantedBy: `user:${after.grantedBy}`, ...after.over, policy: after.policy, never: after.never, ends: after.ends, revoked: after.revokedAt !== null },
   });
   return after;

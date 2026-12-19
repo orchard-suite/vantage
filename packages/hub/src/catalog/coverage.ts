@@ -136,6 +136,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   item_event_ids: none('history'),
   item_event_keys: none('history'),
   wake_outcomes: none('history'),
+  scope_moves: none('history'),
   card_asks: none('history'),
   card_misses: none('history'),
   card_reads: none('machinery'),
