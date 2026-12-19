@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.110.1](https://github.com/orchard-suite/vantage/compare/v7.110.0...v7.110.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** a decision names who made it, or asks ([6def2bf](https://github.com/orchard-suite/vantage/commit/6def2bf06eb193d92d312e8e2aff5788b3b1f373))
+* **vantage:** a program's insights and risks are proposed ([59ff3ea](https://github.com/orchard-suite/vantage/commit/59ff3ea3bacaeee18166fdc31948ac4a780ac7b8))
+* **vantage:** a background agent hears it may not file first ([2bf1cfc](https://github.com/orchard-suite/vantage/commit/2bf1cfc4292831379b7cb55c2a22030511eb8568))
+* **vantage:** the tool door's arguments fit its answer ([501ca83](https://github.com/orchard-suite/vantage/commit/501ca83d30f804ac0f0b180f9d09a78b251c48a6))
+* **vantage:** the cold reader reads a page on a phone ([717a583](https://github.com/orchard-suite/vantage/commit/717a5832a576eb4fe83dd8861e7e97510808a1cf))
+* **vantage:** a space's Decided lately names records ([9594efb](https://github.com/orchard-suite/vantage/commit/9594efb1bd673835f8c7da9d377bbea524bb9b05))
+* **vantage:** a phone's first screen has one control line ([3e371d6](https://github.com/orchard-suite/vantage/commit/3e371d62453a5e432fc6cff69eec5ce9555db2b1))
+* **vantage:** the cold reader knows the rail's places ([ec29e78](https://github.com/orchard-suite/vantage/commit/ec29e78136dfd9e216b7b3c92d302a52456989e0))
+
 ## [7.110.0](https://github.com/orchard-suite/vantage/compare/v7.109.0...v7.110.0) (2026-12-19)
 
 ### Features
