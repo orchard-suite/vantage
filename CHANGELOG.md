@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.111.0](https://github.com/orchard-suite/vantage/compare/v7.110.4...v7.111.0) (2026-12-19)
+
+### Features
+
+* **vantage:** budget the reading agents ask of people ([e9765d1](https://github.com/orchard-suite/vantage/commit/e9765d1de96135ec3f9fb23f7100201ab302cef0))
+
 ## [7.110.4](https://github.com/orchard-suite/vantage/compare/v7.110.3...v7.110.4) (2026-12-19)
 
 ### Bug Fixes
