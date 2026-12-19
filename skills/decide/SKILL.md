@@ -131,11 +131,15 @@ a record each.
 ## 4. Write it
 
 - **Decision makers**: the real people who decide it, by name, in
-  `deciders`. A proposed record waits on them, so name the person who
-  holds the choice, never your own person by reflex: for a choice about
-  one thing (a program, a workload), its owner in the catalog. If you do
-  not know who decides, ask before you write anything: after the search
-  of step 3, and with the outline of the record you would write (its
+  `deciders`. A decision already made ("we decided") names the people
+  who made it, and only the conversation says who they are: never your
+  own person, the owner of the thing, or the deciders of an older
+  record in their place. A proposed record nobody has decided yet waits
+  on its deciders, so name the person who holds the choice, never your
+  own person by reflex: for a choice about one thing (a program, a
+  workload), its owner in the catalog. If you do not know who decided,
+  or who decides, ask before you write anything: after the search of
+  step 3, and with the outline of the record you would write (its
   sections, category, and the boxes it governs). Never guess, and never
   put a role or a team where a name belongs.
 - **The ask** (VAN-0024): a proposed record carries `ask`, what it asks
