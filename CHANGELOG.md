@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.98.0](https://github.com/orchard-suite/vantage/compare/v7.97.0...v7.98.0) (2026-12-19)
+
+### Features
+
+* **vantage:** read retired words by meaning ([2d3d67b](https://github.com/orchard-suite/vantage/commit/2d3d67b82b6d78557c45d06dd114e39b725dbb53))
+
 ## [7.97.0](https://github.com/orchard-suite/vantage/compare/v7.96.1...v7.97.0) (2026-12-19)
 
 ### Features
