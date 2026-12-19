@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.106.0](https://github.com/orchard-suite/vantage/compare/v7.105.2...v7.106.0) (2026-12-19)
+
+### Features
+
+* **vantage:** guard the instruction file the hub writes ([6f5ec0a](https://github.com/orchard-suite/vantage/commit/6f5ec0ac7375673e36d3cf7d5902fa949128f33b))
+
 ## [7.105.2](https://github.com/orchard-suite/vantage/compare/v7.105.1...v7.105.2) (2026-12-19)
 
 ### Bug Fixes
