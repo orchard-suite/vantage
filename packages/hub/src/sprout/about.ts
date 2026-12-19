@@ -70,7 +70,7 @@ function sproutMay(job: StepJob, def: KindDef, item: ItemState, caller: Caller, 
 }
 
 /** A card's item as Sprout reads it; on a step, with that step's work. */
-async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false, start = false): Promise<About> {
+async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false, start = false): Promise<Opening> {
   const f = await findItem(ctx, p, key);
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
@@ -94,7 +94,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
-  return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) };
+  return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) }, itemId: s.id };
 }
 
 /** What opening a conversation from a job's run did, and how its moves are put back. */
@@ -119,9 +119,20 @@ async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<Abo
   return { href: r.open ?? r.report ?? '/', title: `a run of ${r.template}`, text: lines.join('\n') };
 }
 
+/** What a conversation opened from a thing starts with, and the item it is about when it is one (VAN-5085). */
+export interface Opening {
+  readonly about: About;
+  readonly itemId?: string;
+}
+
+/** What a conversation opened from this thing starts with, with its item. */
+export async function openingOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<Opening> {
+  return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true, ref.start === true) : { about: await aboutRun(ctx, p, ref.run) };
+}
+
 /** What a conversation opened from this thing starts with. */
 export async function aboutOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<About> {
-  return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true, ref.start === true) : aboutRun(ctx, p, ref.run);
+  return (await openingOf(ctx, p, ref)).about;
 }
 
 /**

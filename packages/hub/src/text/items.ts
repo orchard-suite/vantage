@@ -34,6 +34,7 @@ import { startText } from '../sprout/item-start.ts';
 import { proofShotText, shotText } from '../tracking/showcase-shape.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { runsPart } from '../tracking/item-runs.ts';
+import { talkingText } from '../tracking/item-turn.ts';
 import { put } from '../tracking/write.ts';
 import { listAddress, RECORD, WORK, type Address } from './address.ts';
 import { PERSONAL, personalWorkspace } from './workspace-at.ts';
@@ -291,6 +292,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
+    ...(c.talking ? [`in a conversation now: ${talkingText(c.talking, c.stateText)}`] : []),
     ...(c.turn ? [`next turn: ${c.turn}`] : []),
     ...(c.suggested ? [`suggested: ${c.suggested}`] : []),
     ...(c.aligned ? [`alignment: ${c.aligned}`] : []),

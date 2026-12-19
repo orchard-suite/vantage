@@ -50,7 +50,7 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
-import { actingText, bodyOf, itemTurn, moverLine, people, type Working } from './item-turn.ts';
+import { actingText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn, type Alignment } from './align.ts';
@@ -133,6 +133,7 @@ export interface Card {
   readonly aligned?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
   readonly working?: Working;
+  /** The conversations that work it now, such as Sprout on its step (VAN-5085). */ readonly talking?: readonly Talking[];
   /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
   readonly resume?: { readonly agent: string; readonly until: string };
   readonly runs: number;
@@ -217,7 +218,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const related = await relatedOf(ctx, p, f, parts);
   const source = await mirroredSource(ctx.db, item);
   const { turn, parts: said } = await itemTurn(ctx, item, def);
-  const { owner, asker, holders, claim, criteria } = said;
+  const { owner, asker, holders, claim, criteria, talking } = said;
   const plan = await planOfItem(ctx, def, item);
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
@@ -261,7 +262,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(plan ? { plan } : {}),
     ...(await staleOf(ctx, p, item)),
     ...(item.failed ? { failed: item.failed } : {}),
-    ...claim,
+    ...claim, ...talking,
     ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover), moving: turn.mover } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
     ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
