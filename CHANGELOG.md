@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.110.3](https://github.com/orchard-suite/vantage/compare/v7.110.2...v7.110.3) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** take list entries as their tool means ([2e208d0](https://github.com/orchard-suite/vantage/commit/2e208d0bcf63b58a4dc63ad5f40dbd7fb8eb417c))
+* **vantage:** refuse fewer page and item writes ([5a94d07](https://github.com/orchard-suite/vantage/commit/5a94d0730e1aef0b1c808d1ebce73141546cfb45))
+
 ## [7.110.2](https://github.com/orchard-suite/vantage/compare/v7.110.1...v7.110.2) (2026-12-19)
 
 ### Bug Fixes
