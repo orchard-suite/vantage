@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.94.1](https://github.com/orchard-suite/vantage/compare/v7.94.0...v7.94.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** never import the machine's facts ([d52aaa0](https://github.com/orchard-suite/vantage/commit/d52aaa0b7cffaf730a1d3f81e51cc3a0c85fa117))
+
 ## [7.94.0](https://github.com/orchard-suite/vantage/compare/v7.93.0...v7.94.0) (2026-12-19)
 
 ### Features
