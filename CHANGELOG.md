@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.4](https://github.com/orchard-suite/vantage/compare/v7.100.3...v7.100.4) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** send a job run's own words to journal ([f3c82b2](https://github.com/orchard-suite/vantage/commit/f3c82b281f0ad6360894f1bf022daed30d8ae68e))
+
 ## [7.100.3](https://github.com/orchard-suite/vantage/compare/v7.100.2...v7.100.3) (2026-12-19)
 
 ### Bug Fixes
