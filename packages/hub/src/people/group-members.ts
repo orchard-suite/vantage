@@ -23,14 +23,14 @@ export interface GroupPeople {
 }
 
 /** Each group a scope's entry names, with the people its members relation lists; empty when the setting names no members relation. */
-export function groupPeopleInModel(model: ObservedModel, setting: Pick<CatalogSetting, 'kinds' | 'addresses' | 'groups' | 'groupClaim' | 'members'>): GroupPeople[] {
+export function groupPeopleInModel(model: ObservedModel, setting: Pick<CatalogSetting, 'kinds' | 'addresses' | 'groups' | 'groupClaim' | 'members'> & Partial<Pick<CatalogSetting, 'kindFrom'>>): GroupPeople[] {
   if (!Object.keys(setting.members).length) return [];
   const present = new Map(Object.values(model.entities).filter((e) => e.missingSince === undefined).map((e) => [e.id, e]));
   const relations = Object.values(model.relations).filter((r) => r.missingSince === undefined);
   const groupsOf = groupNamer(model, setting);
   const people = new Map<string, string[][]>();
   for (const e of present.values()) {
-    const kind = kindOf(e.tags, e.type, setting.kinds);
+    const kind = kindOf(e, setting);
     const via = kind === undefined ? undefined : setting.members[kind];
     if (kind === undefined || via === undefined) continue;
     const listed = relations.filter((r) => r.from === e.id && r.label === via).map((r) => addressFacts(present.get(r.to)?.facts, setting.addresses)).filter((a) => a.length);

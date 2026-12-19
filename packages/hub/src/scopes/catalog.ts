@@ -7,7 +7,7 @@
  * hub's copy, which no edit changes.
  */
 import { dueChecks } from '../tracking/checks.ts';
-import type { ObservedModel } from '@vantage/connectors';
+import type { ObservedEntity, ObservedModel } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { connectorIn, observedModel, type SourceRow } from '../sources/repo.ts';
 import { workspaceBySlug } from '../authz.ts';
@@ -29,9 +29,18 @@ import { learnGitIdentities } from './git-identities.ts';
 import { managersInModel, replaceManagers, replaceTimeIds, timeIdsInModel } from '../people/managers.ts';
 import { groupPeopleInModel, replacePendingTeams } from '../people/group-members.ts';
 
-/** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
-export function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
-  return kinds.find((k) => k === type) ?? kinds.find((k) => tags.includes(k));
+/**
+ * The kind of an observed entity among the kinds that are scopes: its
+ * type, or the tag its connector gave it. Where the setting names a field
+ * for that kind (`kindFrom`) and the entry's value there is one of the
+ * kinds, the entry is that kind: a team at department level is a
+ * department. Any other value leaves it the kind its type says.
+ */
+export function kindOf(e: Pick<ObservedEntity, 'tags' | 'type' | 'facts'>, setting: Pick<CatalogSetting, 'kinds'> & Partial<Pick<CatalogSetting, 'kindFrom'>>): string | undefined {
+  const kind = setting.kinds.find((k) => k === e.type) ?? setting.kinds.find((k) => e.tags.includes(k));
+  const field = kind === undefined ? undefined : setting.kindFrom?.[kind];
+  const said = field === undefined ? undefined : e.facts[field];
+  return typeof said === 'string' && setting.kinds.includes(said) ? said : kind;
 }
 
 function facetsOf(value: unknown): string[] {
@@ -67,10 +76,10 @@ export function groupNamer(model: ObservedModel, setting: Partial<Pick<CatalogSe
 }
 
 /** The scopes an observed model holds, by the setting: present entities of its kinds only, each with the profile fields its entry has. */
-export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSetting, 'connector' | 'kinds' | 'steward' | 'facets' | 'addresses'> & Partial<Pick<CatalogSetting, 'groups' | 'groupClaim' | 'serves'>>, fields: readonly string[]): Scope[] {
+export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSetting, 'connector' | 'kinds' | 'steward' | 'facets' | 'addresses'> & Partial<Pick<CatalogSetting, 'groups' | 'groupClaim' | 'serves' | 'kindFrom'>>, fields: readonly string[]): Scope[] {
   const present = Object.values(model.entities).filter((e) => e.missingSince === undefined);
   const picked = present.flatMap((e) => {
-    const kind = kindOf(e.tags, e.type, setting.kinds);
+    const kind = kindOf(e, setting);
     return kind ? [{ e, kind }] : [];
   });
   const ids = new Set(picked.map((x) => x.e.id));
@@ -107,6 +116,8 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
       topics: {},
       ...(groups.length ? { groups } : {}),
       ...(serves.length ? { serves } : {}),
+      // The ids the catalog knew it by before: what the hub kept under one follows it here (`moved.ts`).
+      ...(e.formerly?.length ? { formerly: e.formerly } : {}),
     };
   });
 }
@@ -118,7 +129,9 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
   const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses, ...(setting.catalog.people.timeId ? [setting.catalog.people.timeId] : [])]]] : [];
-  return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...setting.profile]]), ...people]);
+  // The field that names an entry's kind is read with the rest, or a level could not be told.
+  const kindFrom = setting.catalog.kindFrom;
+  return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...setting.profile, ...(kindFrom[k] !== undefined ? [kindFrom[k]] : [])]]), ...people]);
 }
 
 /**
@@ -189,7 +202,7 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   ctx.log.info('scopes.catalog.filled', { orgId, source: setting.catalog.connector, scopes: scopes.length, ...counts, ...(refused.length ? { refusedFacets: refused, facetMax: FACET_MAX } : {}) });
   // A person who never signed in is in the groups the catalog lists them in, until their sign-in says.
   if (Object.keys(setting.catalog.members).length) ctx.log.info('people.catalog.groups', { orgId, ...(await replacePendingTeams(ctx.db, orgId, groupPeopleInModel(model, setting.catalog), ctx.log)) });
-  if (counts.added || counts.changed || counts.removed) await rebuildNow(ctx, orgId, `connector:${source.id}`);
+  if (counts.added || counts.changed || counts.removed || counts.moved) await rebuildNow(ctx, orgId, `connector:${source.id}`);
   // A team's group or a scope's place may have changed: who reads each workspace follows (VAN-2015).
   await syncAccess(ctx, orgId);
   return { scopes: scopes.length };

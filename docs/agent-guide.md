@@ -11340,6 +11340,23 @@ workspaces:
   reads the copy again. A scope removed from the tree leaves its spaces to the
   whole estate. Setting `source: hub` (and dropping `catalog:`) keeps the
   copy for authors to keep.
+- Where one catalog kind holds several of the estate's levels,
+  `kindFrom: { team: level }` names the field of that kind's entries
+  that says which: a team whose `level` is `department` is a department
+  here, with a department's steward relation, viewers, and work types.
+  A value that is none of `kinds` leaves the entry the kind its type
+  says. The connector keeps that field too.
+- A scope whose id moved in the catalog (its kind was renamed, or merged
+  into another) keeps what the hub held under the old id. The catalog's
+  entry names the ids it had, and the next fill moves each to the new
+  one: the spaces it owns, the program they serve, its items, its
+  standard and status editions, its exceptions, grants, delegations,
+  topics, and home. Where two scopes became one, what the one that stays
+  already holds stands, and the other's is left where it was, never
+  deleted. `scope_moves` keeps each move, and the old id keeps
+  answering: a link, a pin, or another product's setting that still
+  names it reads the scope it became (`program/`, `status/`,
+  `standard/`, a scope on an item or in a filter).
 - A steward named by the catalog's own key (`person:pat`) is found by the
   addresses `addresses:` names on that person's entry, so the connector
   reads the people the tree names (its `blueprints` list the person

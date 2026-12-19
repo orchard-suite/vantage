@@ -20,6 +20,7 @@ import { editionOf } from './repo.ts';
 import { StandardSettingSchema, standardSetting, type StandardSetting } from './setting.ts';
 import { dayOf } from '../day.ts';
 import { editionWithheld, readableEdition, standardReader, WITHHELD } from './access.ts';
+import { standardNow } from '../scopes/now.ts';
 
 /** The address of the estate's settings and the root of every scope's standard. */
 export const STANDARD = 'standard';
@@ -165,7 +166,7 @@ async function withProfile(ctx: AppContext, p: Principal, head: ScopeHead): Prom
 
 /** One scope's standard as the reader may read it (VAN-3093), the newest edition or the one named: its text and the edition behind it. Every door that shows a standard calls this. */
 export async function standardRead(ctx: AppContext, p: Principal, address: string): Promise<{ thing: { address: string; version: string; text: string }; edition: Edition | undefined }> {
-  const { name, version } = parseStandardName(address);
+  const { name, version } = parseStandardName(await standardNow(ctx.db, p.orgId, address));
   const whole = await editionOf(ctx.db, p.orgId, scopeKey(name), version);
   const found = (await scopeHead(ctx, p, name)) ?? (whole ? { name, title: whole.manifest.name, kind: whole.manifest.kind } : undefined);
   if (!found) throw new HttpError(404, `no scope ${name}; vantage_outline scopes lists them, and standard/estate is the whole estate`);

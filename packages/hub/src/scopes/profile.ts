@@ -14,6 +14,7 @@ import { sha256 } from '../crypto.ts';
 import { lineage, sortedTopics, type Scope } from './repo.ts';
 import { topicsLine } from './topics.ts';
 import { scopesState } from './text.ts';
+import { scopeNow } from './now.ts';
 
 export interface ProfileField {
   readonly field: string;
@@ -52,7 +53,8 @@ export interface ScopeView {
   readonly work: ReadonlyMap<string, string>;
 }
 
-export async function scopeView(ctx: AppContext, p: Principal, id: string): Promise<ScopeView> {
+export async function scopeView(ctx: AppContext, p: Principal, asked: string): Promise<ScopeView> {
+  const id = await scopeNow(ctx.db, p.orgId, asked);
   const state = await scopesState(ctx, p);
   if (!state.scopes.some((s) => s.id === id)) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them`);
   const up = await lineage(ctx.db, p.orgId, id);

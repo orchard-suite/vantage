@@ -15,6 +15,7 @@ export const CatalogSettingSchema = z
   .object({
     connector: z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'a connector is workspace/connector, such as platform/catalog').describe('The catalog connector that reads the tree, as workspace/connector'),
     kinds: z.array(z.string().min(1)).min(1).default([...CORE_KINDS]).describe("The kinds that are scopes, in the estate's own words"),
+    kindFrom: z.record(z.string(), z.string().min(1)).default({}).describe("Kind to the field of its entries that names their kind, such as { team: level }: where one catalog kind holds several of the estate's levels, an entry whose field holds one of the kinds is that kind, and any other entry keeps its own"),
     steward: z.record(z.string(), z.string().min(1)).default({}).describe('Kind to the relation that names its steward, such as { team: lead }'),
     facets: z.string().min(1).default('facets').describe("The field that holds a scope's facets"),
     addresses: z.array(z.string().min(1)).default(['email', 'emails']).describe("The fields of a steward's own catalog entry that list the addresses they are known by, read when the catalog connector reads that entry (VAN-3024)"),
