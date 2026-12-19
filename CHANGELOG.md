@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.96.1](https://github.com/orchard-suite/vantage/compare/v7.96.0...v7.96.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** keep quiet-item off mirrored tickets ([f907f1a](https://github.com/orchard-suite/vantage/commit/f907f1ab96b8d0c499c7e672c7be267d8fa82d6e))
+
 ## [7.96.0](https://github.com/orchard-suite/vantage/compare/v7.95.0...v7.96.0) (2026-12-19)
 
 ### Features
