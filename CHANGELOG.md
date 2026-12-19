@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.102.0](https://github.com/orchard-suite/vantage/compare/v7.101.0...v7.102.0) (2026-12-19)
+
+### Features
+
+* **vantage:** mail and teams messages prove items ([023ec39](https://github.com/orchard-suite/vantage/commit/023ec39e15dcb693a1ef0bd4e7ca7052c9e8380f))
+
+### Bug Fixes
+
+* **vantage:** read space: ~ as your own space ([2c898b5](https://github.com/orchard-suite/vantage/commit/2c898b5229111c413271240294c42b3bb52c06f6))
+
 ## [7.101.0](https://github.com/orchard-suite/vantage/compare/v7.100.5...v7.101.0) (2026-12-19)
 
 ### Features
