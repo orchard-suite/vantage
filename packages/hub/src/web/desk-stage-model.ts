@@ -113,7 +113,6 @@ const VERB: Record<RowForm, string> = {
   question: 'asks you',
   mention: 'mentioned you',
   orphan: 'shipped this, and nothing says whose turn it is',
-  unproven: "says it's done, nothing shows it yet",
   freed: 'is free to start: what it waited on is done',
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',

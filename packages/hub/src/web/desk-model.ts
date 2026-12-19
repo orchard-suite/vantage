@@ -118,8 +118,6 @@ function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; rea
       return r.plain ? { glyph: 'review', tone: 'green', word: 'Settled by an agent' } : { glyph: 'decide', tone: 'blue', word: 'Conflict' };
     case 'orphan':
       return { glyph: 'review', tone: 'green', word: 'Shipped, not marked done' };
-    case 'unproven':
-      return { glyph: 'review', tone: 'green', word: 'Done, not proven' };
     case 'freed':
       return { glyph: 'freed', tone: 'green', word: 'Free to start' };
     case 'stopped':

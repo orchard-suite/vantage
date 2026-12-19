@@ -9355,6 +9355,17 @@ document.
   A commit the forge does not have, or has only on another branch, comes
   back as a note on the item saying why. A repository no git connector
   reads is refused at once: connect it first.
+- The hub finishes its own proof (VAN-3057). A git connector asks about
+  releases only for the newest commits it reads. A commit that named its
+  item and left that history before any release carried it is asked
+  about again by the hub itself, on each run that reads a release, until
+  a release carries it. Nobody checks it by hand, and no card is filed.
+  A commit the branch no longer holds gets one note on its item saying
+  no release will be found for it, and is never asked about again.
+- Done on someone's word, with named proof that has not landed, is a
+  fact, never a card (VAN-3079): `is: unproven` finds it, the item says
+  "awaits proof", and the program read lists it under `#unproven`. No
+  Inbox holds it, since the only thing to do is wait for the proof.
 - A landing whose release pipeline passed `release-damnit verify` is
   proof the hub checks itself (VAN-3070). Name the commit as a pipeline:
   `{"rel": "proof", "target": "pipeline:gitlab.com/acme/platform/shop@a1b2c3d"}`,
@@ -9979,8 +9990,10 @@ views: []
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
   - Roadmap health (VAN-3067), on every type with a horizon:
-    `wait-order`, an item in now that waits on one in a later horizon,
-    or placed before one it waits on; `wait-broken`, waits that loop, or
+    `wait-order`, an item planned after items that wait on it, in a
+    later horizon or placed after them: one card for the item that holds
+    the others up, however many wait, since one move of it fixes them
+    all; `wait-broken`, waits that loop, or
     a wait on a dropped item; `now-unready`, an item in now with no size
     or no change for a week; `now-unordered`, a type with two or more
     items in now and none placed; `seamless-record`, a record filed
@@ -10008,10 +10021,13 @@ views: []
   it means the retired idea or keeps it where it means something else,
   tells history, or sits in a person's words. A rewrite changes the name
   and the few words that must agree with it, never a word in quotes, a
-  block quote, or code font; the hub checks that and takes no rewrite
-  that fails. Either way the card is news that ends at once and no
-  person is told, and the same use is never read twice. Only a hub with
-  no writing model files it for a person.
+  block quote, or code font, and never the Decision of a record that
+  quotes its person in `said:`: those are their words. The hub checks
+  that, then a second read checks that each rewrite still reads as
+  plain English and says what it said before; a rewrite that fails
+  either is not taken, and the use is kept. Either way the card is news
+  that ends at once and no person is told, and the same use is never
+  read twice. Only a hub with no writing model files it for a person.
 - **Each finder keeps a score** (VAN-3195). A finding ends acted on,
   dismissed, ignored (still open 7 days after it was made), or ended by
   the hub because it no longer holds, which counts neither way. Over 30

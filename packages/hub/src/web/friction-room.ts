@@ -196,8 +196,6 @@ function settingOf(k: KindLife, o: RoomOpts): RoomKind['setting'] {
       return space ? { words: `who does each step, in ${space}`, ...(href ? { href } : {}) } : { words: 'who does each step, in its space' };
     case 'freed':
       return { words: 'none: a person starts work' };
-    case 'unproven':
-      return { words: 'none: work was marked done with no proof' };
     case 'approval':
     case 'gate':
       return { words: 'none: a new connector or publication waits for an admin' };

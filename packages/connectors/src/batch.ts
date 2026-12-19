@@ -255,6 +255,7 @@ export const ChangesSchema = z
     counted: z.boolean().optional().describe("The branch is the repository's default branch (VAN-3098): the hub counts each of its commits for its author, on the day it landed"),
     head: z.string().regex(/^[0-9a-f]{7,64}$/),
     commits: z.array(CommitSchema).max(1000).describe('Oldest first; the head is last'),
+    releases: z.boolean().optional().describe('The run read a release on the branch (VAN-3057): the hub then asks it to check each commit an item holds as proof that left this history before a release carried it'),
     checked: z.array(CheckedSchema).max(200).optional().describe('The commits the hub asked the run to check (VAN-3037), each as asked: on the branch with its full hash and landing time, or why not'),
   })
   .strict();

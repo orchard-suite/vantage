@@ -40,7 +40,7 @@ import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'unproven' | 'freed' | 'stopped' | 'stale' | 'due' | 'unasked';
+export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'stale' | 'due' | 'unasked';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -116,8 +116,6 @@ export interface DeskInput {
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
   readonly orphan: readonly Row[];
-  /** Items the reader owns, done on a word, whose named proof has not certified them. */
-  readonly unproven: readonly Row[];
   /** Items the reader owns that are free to start: everything they waited on is done (VAN-0007). */
   readonly freed: readonly Row[];
   /** A space's name for its slug. */
@@ -286,11 +284,10 @@ function mentionRow(m: MentionItem): Bare {
   return { id: `mention:${m.commentId}`, lane: 'answer', form: 'mention', key, keyHref: m.link, title: m.text, what: 'mention', who: m.authorLabel ? { kind: 'person', name: m.authorLabel } : { kind: 'hub' }, where: `in ${m.documentName}`, at: m.createdAt.toISOString(), href: m.link, ...(plain ? { plain: true as const } : {}) };
 }
 
-function checkRow(r: Row, form: 'orphan' | 'unproven' | 'freed' | 'stopped' | 'due', names: DeskInput['names']): Bare {
+function checkRow(r: Row, form: 'orphan' | 'freed' | 'stopped' | 'due', names: DeskInput['names']): Bare {
   const where = names(r.workspace);
   const words = {
     orphan: { what: 'orphan', where: `${where}, shipped, and nothing says whose turn it is` },
-    unproven: { what: 'not checked', where: `${where}, marked done, nothing shows it works yet` },
     freed: { what: 'free to start', where: `${where}, what it waited on is done` },
     stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'waiting for its agent to come back'}` },
     due: { what: r.due?.overdue ? 'overdue' : 'due soon', where: `${where}, due ${r.due?.date ?? ''}`.trim() },
@@ -299,7 +296,7 @@ function checkRow(r: Row, form: 'orphan' | 'unproven' | 'freed' | 'stopped' | 'd
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'unproven', 'freed', 'stopped', 'due', 'stale']);
+export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'freed', 'stopped', 'due', 'stale']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {
@@ -333,7 +330,7 @@ export function deskQueue(i: DeskInput): Desk {
       ? { id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }
       : { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
   }
-  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key) && !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key) && !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.
   // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
   const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);

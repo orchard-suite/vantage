@@ -41,9 +41,9 @@ export async function snoozeMine(ctx: AppContext, p: Principal, m: Mine, parts?:
 }
 
 /** The Desk's other lists without what the reader snoozed. */
-export function snoozeParts<P extends Pick<DeskParts, 'freed' | 'orphan' | 'unproven'>>(parts: P, m: Mine): P {
+export function snoozeParts<P extends Pick<DeskParts, 'freed' | 'orphan'>>(parts: P, m: Mine): P {
   const hidden = new Set((m.snoozed ?? []).map((s) => s.key));
   if (!hidden.size) return parts;
   const keep = (rows: readonly Row[]): Row[] => rows.filter((r) => !hidden.has(r.key));
-  return { ...parts, freed: keep(parts.freed), orphan: keep(parts.orphan), unproven: keep(parts.unproven) };
+  return { ...parts, freed: keep(parts.freed), orphan: keep(parts.orphan) };
 }

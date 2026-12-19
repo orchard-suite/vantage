@@ -79,7 +79,7 @@ describe('stale-reference cards', () => {
     expect((await t.ctx.db.query<{ payload: { by: string } }>('select payload from all_jobs where id = $1', [run.body['job']]))[0]!.payload.by).toBe('net');
   }, 30_000);
 
-  test("a retired word of prose never reaches a person: the nightly run rewrites the use that means the retired idea and no quoted word, keeps the use that means something else, takes no rewrite that changes more than the name, and reads no use twice", async () => {
+  test("a retired word of prose never reaches a person: the nightly run rewrites the use that means the retired idea and no quoted word, keeps the use that means something else, takes no rewrite that changes more than the name or that a second read fails, never rewords a Decision its person is quoted for, and reads no use twice", async () => {
     const { t, ada, record } = await seeded();
     const orgId = ada.principal.orgId;
     const post = async (title: string, decision: string, more: object = {}): Promise<void> => {
@@ -93,7 +93,9 @@ describe('stale-reference cards', () => {
     const keep = { paragraphs: [{ n: 1, verdict: 'keep', why: 'It names a maker of racks, not the page' }] };
     let answer: (prompt: string) => unknown = (prompt) => (prompt.includes('Tins') ? keep : { paragraphs: [{ n: 1, verdict: 'rewrite', text: 'Orders ship from the Rack when the Rack is ready, said nobody.', why: 'It means the page.' }] });
     let calls = 0;
-    const ai: ModelProvider = { defaultModel: 'claude-test', models: async () => ['claude-test'], ask: async (r) => ({ input: (calls++, answer(r.prompt)), usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }) };
+    // The second read gets each rewrite as it was and as it is now.
+    let check: () => unknown = () => ({ paragraphs: [{ n: 1, pass: true, why: 'It reads right.' }] });
+    const ai: ModelProvider = { defaultModel: 'claude-test', models: async () => ['claude-test'], ask: async (r) => ({ input: (calls++, r.prompt.includes('<before>') ? check() : answer(r.prompt)), usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }) };
     const ctx = { ...t.ctx, ai };
     // After an event it waits for the nightly read, unfiled; a rewrite that changes more than the name is not taken, and still nobody is asked.
     expect(await raiseFindings(ctx, orgId, staleReference, stale, 'event')).toEqual([]);
@@ -120,5 +122,17 @@ describe('stale-reference cards', () => {
     calls = 0;
     expect(await raiseFindings(ctx, orgId, staleReference, left, 'net')).toEqual([]);
     expect(calls).toBe(0);
+    // A rewrite the second read fails stays as it was, and a Decision its person is quoted for is kept with no model call: both end as news.
+    await post('Returns wait', 'A return waits by the Shelf door.');
+    await post('The till stays', 'The till is by the Shelf.', { said: ['The till is by the Shelf.'] });
+    const more = (await staleRefs(t.ctx.db, orgId)).map(staleFinding).filter((f) => f.read && /^ARC-300[89] /.test(f.subject));
+    answer = () => ({ paragraphs: [{ n: 1, verdict: 'rewrite', text: 'A return waits by the Rack door.', why: 'It means the page.' }] });
+    check = () => ({ paragraphs: [{ n: 1, pass: false, why: 'It names an old door, which tells history' }] });
+    const ended = await raiseFindings(ctx, orgId, staleReference, more, 'net');
+    expect(ended.length).toBe(2);
+    expect(calls).toBe(2);
+    expect((await record('ARC-3008')).decision).toBe('A return waits by the Shelf door.');
+    expect((await record('ARC-3009')).decision).toBe('The till is by the Shelf.');
+    expect(await bodyOf(t.ctx, (await findItem(t.ctx, ada.principal, ended[0]!)).item)).toContain('kept it: It names an old door, which tells history.');
   }, 30_000);
 });

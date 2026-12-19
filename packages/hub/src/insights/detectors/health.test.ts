@@ -20,11 +20,12 @@ describe('roadmap health', () => {
     for (const d of [waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord]) expect(d.detect(f)).toEqual([]);
   });
 
-  test('wait-order: an item planned before what it waits on, by horizon or by place', () => {
+  test('wait-order: an item planned after what waits on it, by horizon or by place, is one finding however many wait', () => {
     const f = facts({
       roadmaps: [
         road([
           item('PLAN-2', { waitsOn: [wait('PLAN-7', { horizon: 'later' })] }),
+          item('PLAN-1', { horizon: 'next', waitsOn: [wait('PLAN-7', { horizon: 'later' })] }),
           item('PLAN-3', { rank: 'a', waitsOn: [wait('PLAN-4', { rank: 'b' })] }),
           item('PLAN-5', { horizon: 'later', waitsOn: [wait('PLAN-6', { horizon: 'now' })] }),
           item('PLAN-8', { waitsOn: [wait('PLAN-9', { horizon: 'later', open: false })] }),
@@ -32,8 +33,9 @@ describe('roadmap health', () => {
       ],
     });
     const found = waitOrder.detect(f);
-    expect(found.map((x) => x.subject)).toEqual(['PLAN-2 waits on PLAN-7', 'PLAN-3 waits on PLAN-4']);
-    expect(found.map((x) => x.title)).toEqual(['PLAN-2 is planned to start before work it waits on', 'PLAN-3 is planned to start before work it waits on']);
+    expect(found.map((x) => x.subject)).toEqual(['PLAN-7 holds work up', 'PLAN-4 holds work up']);
+    expect(found.map((x) => x.title)).toEqual(['PLAN-7 is planned after 2 items that wait on it', 'PLAN-4 is planned after an item that waits on it']);
+    expect(found[0]!.lead).toBe('They cannot start before PLAN-7. Move PLAN-7 up to now, or move them back to later.');
   });
 
   test('wait-broken: a loop of waits is one finding, and a wait on a dropped item is another', () => {

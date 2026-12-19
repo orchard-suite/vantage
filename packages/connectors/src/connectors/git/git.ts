@@ -296,7 +296,7 @@ export const gitConnector: Connector<GitConfig> = {
       const head = commits[commits.length - 1]?.sha;
       log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, verified: checked.filter((k) => k.verify?.state === 'verified').length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
-      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, ...(branch === main ? { counted: true } : {}), head, commits, ...(checked.length ? { checked } : {}) }] };
+      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, ...(branch === main ? { counted: true } : {}), head, commits, ...(landing || releases.length ? { releases: true } : {}), ...(checked.length ? { checked } : {}) }] };
     }
   },
 };

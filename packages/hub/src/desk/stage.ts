@@ -336,12 +336,10 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   }
   // A check: what proves it, and the act that ends it.
   const done = doneMove(f, moves);
-  const back = backMove(f, moves);
   const acts: Act[] = [];
   // Free to start: its first move on, short of done or parked, starts it.
   const start = row.form === 'freed' ? moves.find((m) => !['done', 'parked'].includes(classOf(f.kind.definition, m.to) ?? '')) : undefined;
   if (start) acts.push(moveAct(move, start, { label: start.label[0]!.toUpperCase() + start.label.slice(1), key: 'a', icon: 'check', primary: true }));
-  else if (row.form === 'unproven' && back) acts.push({ label: 'Not done, reopen it', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
   // A stopped run's item starts again with the agent that stopped, where it stopped, as Builders' Restart does; only its owner hands an item to an agent.
   if (row.form === 'stopped' && f.item.resume && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId) acts.push({ label: 'Start it again', icon: 'enter', method: 'PUT', api: '/api/v1/items', body: { item: row.key, delegate: f.item.resume.agentId }, result: 'its agent starts on it again next time' });
@@ -465,7 +463,6 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
 /** What a check card says to its reader: what it is. Nobody asked them anything, so it asks nothing (VAN-3188). */
 const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
   orphan: 'It shipped, and nobody marked it done.',
-  unproven: 'Done on someone\'s word. Its proof has not come in yet.',
   freed: 'What it waited on is done. It is free to start.',
   stopped: 'The agent stopped before it finished.',
   due: 'This is due soon.',
