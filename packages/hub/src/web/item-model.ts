@@ -221,6 +221,8 @@ export interface ItemModel {
   readonly forecast?: ItemForecast;
   /** Whether it can start, and what stops it, in the order to clear them (item-start.ts). */
   readonly blockers?: StartView;
+  /** Work it waits on that was set aside, such as a declined item: the card says so, and its forecast waits. */
+  readonly dropped?: readonly { readonly key: string; readonly url?: string; readonly title?: string; readonly state: string; readonly since?: string }[];
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
@@ -265,10 +267,11 @@ function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
  * when, then the run that works it now, the run it waits to resume, the
  * people on it, or that nobody is. Every fact is one the card keeps.
  */
-export function standsOf(c: Card, me?: string): string {
-  const day = dayText(c.since);
+export function standsOf(c: Card, me?: string, starts = false, filedBy?: string): string {
+  const day = dayText(filedBy ? c.filed : c.since);
   const on = day in AT_DAY ? day : `on ${day}`;
-  const head = c.class === 'done' ? `${cap(c.stateText)} ${on}.` : `${cap(c.stateText)} since ${day}.`;
+  // Where it was filed, nothing has moved it: who filed it and when says more than its state's name.
+  const head = filedBy ? `Filed by ${filedBy === me ? 'you' : filedBy} ${on}.` : c.class === 'done' ? `${cap(c.stateText)} ${on}.` : `${cap(c.stateText)} since ${day}.`;
   const people = c.holders.map((h) => (h === me ? 'you' : h));
   // An agent working for the reader says no "for": the page names the reader as you.
   const by = c.working && me ? c.working.by.replace(` for ${me}`, '') : c.working?.by;
@@ -278,12 +281,27 @@ export function standsOf(c: Card, me?: string): string {
       ? `Paused: ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`
       : people.length
         ? named(`${cap(list(people))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`)
-        : c.class === 'not-started'
-          ? 'Nobody has started it.'
-          : c.class === 'in-progress'
-            ? 'Nobody works on it now.'
-            : '';
+        : starts
+          ? 'No agent is working on it, and none starts by itself.'
+          : c.class === 'not-started'
+            ? 'Nobody has started it.'
+            : c.class === 'in-progress'
+              ? 'Nobody works on it now.'
+              : '';
   return who ? `${head} ${who}` : head;
+}
+
+/** The reader's own agents hold the next move and none works it: nothing moves until the reader starts one. */
+const startsIt = (m: ItemPageModel): boolean => m.card.moving?.kind === 'queue' && m.card.moving.who === `agents:${m.reader}` && !m.card.working && !m.card.resume && !m.card.holders.length && (!!m.step || !!m.start);
+
+/** Whether the next press is the reader's (ORC-4026): the move is theirs, it is their own agents' and they start them, or a step before its start is theirs. */
+const yoursOf = (m: ItemPageModel): boolean => (m.card.moving?.kind === 'person' && m.card.moving.who === m.reader) || startsIt(m) || !!m.blockers?.steps.some((s) => s.yours);
+
+/** The work an open item waits on that was set aside: it cannot be built as written. */
+function droppedOf(c: Card): NonNullable<ItemModel['dropped']> {
+  if (c.class === 'done' || c.class === 'parked') return [];
+  const waits = c.related.links.find((g) => g.label === 'Waits on')?.targets ?? [];
+  return waits.filter((t) => t.state?.cls === 'parked').map((t) => ({ key: t.text, ...(t.url ? { url: t.url } : {}), ...(t.title ? { title: t.title } : {}), state: t.state!.text.toLowerCase(), ...(t.state!.since ? { since: dayText(t.state!.since) } : {}) }));
 }
 
 /** The near days a sentence says bare: "since today", not "since on today". */
@@ -391,7 +409,7 @@ function myStep(m: ItemPageModel): { readonly ask: string; readonly lead: string
 function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly moves: readonly MoveModel[]; readonly ask?: string; readonly short: boolean; readonly sendBack?: string } {
   const plan = m.card.plan;
   if (!plan) return { moves: all, short: false };
-  if (!plan.ready) return { moves: all.filter((o) => o.to !== plan.to), ask: `The plan needs ${listed(plan.missing)} before it can be approved.`, short: true };
+  if (!plan.ready) return { moves: all.filter((o) => o.to !== plan.to), ask: `Its plan is not ready. It needs ${listed(plan.missing)}.`, short: true };
   const approves = all.some((o) => o.to === plan.to);
   const by = plan.by ? `Written by ${plan.by}. ` : '';
   return {
@@ -458,7 +476,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
     filed: dayText(c.filed),
-    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined) },
+    ...(droppedOf(c).length ? { dropped: droppedOf(c) } : {}),
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),

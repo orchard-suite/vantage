@@ -86,7 +86,7 @@ describe('an item page in plain words', () => {
 
   test('it carries Start, beside what stops the item, so the page can offer both', () => {
     const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
-    const blockers = { head: 'Nothing stops it', ready: true, steps: [], go: false, time: 'Done in an hour.' };
+    const blockers = { head: 'Nothing stops it', ready: true, steps: [], go: false, untouched: true, span: 'an hour' };
     const m = itemModel(WS, base(card(), { start: { picks: [pick], default: pick }, blockers }));
     expect(m.start).toEqual({ picks: [pick], default: pick });
     expect(m.blockers).toEqual(blockers);
@@ -291,12 +291,20 @@ describe("the band says what the reader's move decides", () => {
   const shaping = (plan: NonNullable<Card['plan']>, o: Partial<ItemPageModel> = {}): ItemModel =>
     itemModel(WS, base(card({ state: 'shaping', plan }), { lifecycle: { states: AGENTIC, at: 'shaping' }, moves: [move('ready', 'approve'), move('declined', 'decline')], step: { state: 'shaping', step: 'Shaping', button: 'Shape it with Sprout' }, me: 'user@example.com', ...o }));
 
-  test('a plan that lacks what its approval needs says what is missing, offers no Approve, and leads with Shape it with Sprout (VAN-5043)', () => {
+  test('a plan that lacks what its approval needs says what is missing, offers no Approve, leads with Shape it with Sprout (VAN-5043), is the reader\'s move while their own agents sit idle, and names a declined item it waits on', () => {
     const m = shaping({ ready: false, missing: ['a Done when list', 'a size'], to: 'ready' });
-    expect(m.state.ask).toBe('The plan needs a Done when list and a size before it can be approved.');
+    expect(m.state.ask).toBe('Its plan is not ready. It needs a Done when list and a size.');
     expect(m.state.moves.map((o) => o.to)).toEqual(['declined']);
     expect(m.sprout).toEqual({ button: 'Shape it with Sprout', lead: true });
     expect(m.sendBack).toBeUndefined();
+    // The reader's own agents hold the approval and none works it: no agent starts by itself, so the press is the reader's, never "Not your move".
+    const idle = card({ state: 'shaping', stateText: 'Shaping', class: 'not-started', holders: [], plan: { ready: false, missing: ['a size'], to: 'ready' }, moving: { kind: 'queue', who: 'agents:u1', since: '2026-11-29T00:00:00.000Z' }, related: { ...NONE, links: [{ label: 'Waits on', targets: [{ text: 'SHOP-9', title: 'Build the home', state: { text: 'Declined', cls: 'parked', since: '2026-11-20' } }] }] } });
+    const mine = shaping(idle.plan!, { card: idle, reader: 'u1' });
+    expect(mine.state.yours).toBe(true);
+    expect(mine.state.says).toEndWith('No agent is working on it, and none starts by itself.');
+    expect(shaping(idle.plan!, { card: idle, reader: 'u2' }).state.yours).toBe(false);
+    // Work it waits on that was declined is said, never passed over as a wait that ended.
+    expect(mine.dropped).toMatchObject([{ key: 'SHOP-9', title: 'Build the home', state: 'declined' }]);
   });
 
   test('a ready plan says who wrote it, asks whether it is good enough to build, and offers Send back to its writer', () => {

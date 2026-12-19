@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { stateOf, type KindDef } from './kinds.ts';
+import { dayOf } from '../day.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { documentLink, itemLink, recordLink } from '../text/links.ts';
@@ -47,7 +48,7 @@ export interface LinkTarget {
   readonly url?: string;
   readonly title?: string;
   /** For an item: the state it stands in, in its kind's words, and its class. */
-  readonly state?: { readonly text: string; readonly cls: ItemState['class'] };
+  readonly state?: { readonly text: string; readonly cls: ItemState['class']; /** For an item set aside: the day it was. */ readonly since?: string };
 }
 
 /** The links of one relation, in one direction. */
@@ -117,13 +118,14 @@ interface ItemRow {
   readonly owner_id: string | null;
   readonly holders: readonly string[];
   readonly grade: Grade | null;
+  readonly state_since: Date;
 }
 
-const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders, i.grade`;
+const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders, i.grade, i.state_since`;
 const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
 
 /** An item's state in its kind's words, with its class. */
-const stateWords = (r: ItemRow): NonNullable<LinkTarget['state']> => ({ text: stateOf(r.definition, r.state)?.text ?? r.state, cls: r.class });
+const stateWords = (r: ItemRow): NonNullable<LinkTarget['state']> => ({ text: stateOf(r.definition, r.state)?.text ?? r.state, cls: r.class, ...(r.class === 'parked' ? { since: dayOf(r.state_since) } : {}) });
 
 /** The items among these ids the reader may see. */
 async function seenItems(ctx: AppContext, reach: Reach, orgId: string, ids: readonly string[]): Promise<Map<string, ItemRow>> {

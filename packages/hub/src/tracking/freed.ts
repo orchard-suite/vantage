@@ -1,7 +1,9 @@
 /**
  * What a finished item frees (VAN-0007): the open items that waited on it
  * and wait on nothing open now. A move that closes an item names them in
- * its answer, so the agent that finished the work sees what it opened.
+ * its answer, so the agent that finished the work sees what it opened. An
+ * item set aside frees nothing (VAN-3156): what waited on it lost what it
+ * was written for, and the answer says so.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -19,8 +21,9 @@ export async function freedBy(ctx: AppContext, p: Principal, itemId: string): Pr
 /** A move's answer, with the items it just freed when it closed the item. */
 export async function withFreed(ctx: AppContext, p: Principal, itemId: string, a: WriteAnswer): Promise<WriteAnswer> {
   if (a.status !== 'done') return a;
-  const closed = await ctx.db.query("select 1 as x from items where id = $1 and class in ('done', 'parked')", [itemId]);
-  if (!closed.length) return a;
+  const [closed] = await ctx.db.query<{ class: string }>("select class from items where id = $1 and class in ('done', 'parked')", [itemId]);
+  if (!closed) return a;
   const freed = await freedBy(ctx, p, itemId);
-  return freed.length ? { ...a, line: `${a.line}; frees ${freed.join(', ')}, free to start now` } : a;
+  if (!freed.length) return a;
+  return { ...a, line: closed.class === 'parked' ? `${a.line}; ${freed.join(', ')} waited on it and cannot be built as written: shape ${freed.length === 1 ? 'it' : 'each'} again, or set it aside` : `${a.line}; frees ${freed.join(', ')}, free to start now` };
 }

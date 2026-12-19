@@ -265,10 +265,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const page: ItemPageModel = {
       card,
       parent,
-      // An open item says whether it can start and what stops it; a goal measures and has none. An item with no parts,
-      // no parent, no wait, and no line limit has nothing before it, so the page reads nothing for it.
+      // An open item says whether it can start and what stops it; a goal measures and has none. Work not yet started
+      // says so every time, as its card's headline. Work under way with no parts, no parent, no wait, and no line
+      // limit has nothing before it, so the page reads nothing for it.
       blockers:
-        !card.goal && (f.item.class === 'not-started' || f.item.class === 'in-progress') && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))
+        !card.goal && (f.item.class === 'not-started' || (f.item.class === 'in-progress' && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))))
           ? await startView(ctx, p, f)
           : undefined,
       keys,

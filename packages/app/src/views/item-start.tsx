@@ -1,13 +1,11 @@
 /**
- * Whether an item can start, and what stops it (VAN-0024, VAN-5067), as
- * item-start.ts lays it out: one line that says ready or not, then each
- * thing in the order to clear it, numbered, with its act beside it. A
- * record or a question that waits on the reader is answered right here
- * with the one question card; anything else opens where it is done, or
- * only waits. The start comes last, in the same box: Order it, for an
- * initiative whose line waits on its hand-out, ready once the rows above
- * it clear; for any other item, Start, on an agent template or a machine,
- * which waits for the rows above in the same way.
+ * What stops an item's start (VAN-0024), as item-start.ts lays it out and
+ * the item's one card draws it (VAN-5017): each thing in the order to
+ * clear it, numbered, with its act beside it. A record or a question that
+ * waits on the reader is answered right here with the one question card;
+ * anything else opens where it is done, or only waits. The first act
+ * leads. Order it, for an initiative whose line waits on its hand-out, is
+ * ready once the rows above it clear.
  */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import type { RunRef } from '../../../hub/src/web/item-run.ts';
@@ -15,7 +13,6 @@ import { Icon } from '../kit/icon.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useOrder } from './item-run.tsx';
-import { StartMenu } from './item-runs.tsx';
 
 type Start = NonNullable<ItemModel['blockers']>;
 type Sheet = NonNullable<ItemModel['run']>;
@@ -23,7 +20,7 @@ type Sheet = NonNullable<ItemModel['run']>;
 const Ref = ({ r }: { readonly r: RunRef }) => (r.url ? <a href={r.url}>{r.title}</a> : <span>{r.title}</span>);
 
 /** The start itself: the order that carries it, Order it, or why nothing can order it. Order it waits for the rows above. */
-function Go({ run, ready, left }: { readonly run: Sheet; readonly ready: boolean; readonly left: number }) {
+export function Go({ run, ready, left }: { readonly run: Sheet; readonly ready: boolean; readonly left: number }) {
   const order = useOrder();
   if (run.carried)
     return (
@@ -45,16 +42,11 @@ function Go({ run, ready, left }: { readonly run: Sheet; readonly ready: boolean
   );
 }
 
-export function StartBox({ s, run, api, start }: { readonly s: Start; readonly run?: Sheet | undefined; readonly api: string; readonly start?: ItemModel['start'] }) {
-  const go = s.go && run;
-  // Nothing stops it and nothing waits to be started: the work moves, and its sheet or forecast says how.
-  if (!s.steps.length && !go && !s.handout && !start) return null;
+/** Each thing the item cannot start without, in the order to clear it; the first act that is the reader's own leads. */
+export function StartSteps({ s }: { readonly s: Start }) {
+  const lead = s.steps.find((x) => x.open && x.yours);
   return (
-    <section className={`blk${s.ready ? ' ready' : ''}`} aria-labelledby="go-h">
-      <h2 className="blk-head" id="go-h">
-        <i aria-hidden="true" />
-        {s.head}
-      </h2>
+    <>
       {s.steps.length ? (
         <ol className="blk-steps">
           {s.steps.map((x, i) => (
@@ -65,7 +57,7 @@ export function StartBox({ s, run, api, start }: { readonly s: Start; readonly r
                 {x.card ? <ItemQuestion card={x.card} /> : null}
               </div>
               {x.open ? (
-                <a className="btn sm" href={x.open.href}>
+                <a className={x === lead ? 'btn sm primary' : 'btn sm'} href={x.open.href}>
                   {x.open.label}
                   <Icon name="right" size={14} />
                 </a>
@@ -75,17 +67,12 @@ export function StartBox({ s, run, api, start }: { readonly s: Start; readonly r
         </ol>
       ) : null}
       {s.handout ? <p className="blk-said" dangerouslySetInnerHTML={{ __html: s.handout.html }} /> : null}
-      {go ? (
-        <div className="blk-go">
-          <Go run={run} ready={s.ready} left={s.steps.length} />
-        </div>
-      ) : start ? (
-        <div className="blk-go">
-          {s.steps.length ? <p className="blk-said">{`When the ${s.steps.length === 1 ? 'step above is' : `${s.steps.length} steps above are`} done, come back and start it here.`}</p> : null}
-          <StartMenu api={api} start={start} wait={s.steps.length > 0} />
-        </div>
-      ) : null}
-      <p className="blk-time">{s.time}</p>
-    </section>
+    </>
   );
 }
+
+/** When it ends, under the card's acts: how long once it starts, or that the start unlocks when the rows above clear. */
+export const startTime = (s: Start): string => {
+  const n = s.steps.length;
+  return n ? `Start unlocks here when ${n === 1 ? 'it is' : n === 2 ? 'both are' : `all ${n} are`} done. Then ${s.span} of agent time.` : `Done ${s.span} after it starts.`;
+};

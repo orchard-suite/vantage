@@ -14,6 +14,7 @@ import { tick } from './tick.ts';
 import { runQuery } from './query-read.ts';
 import { hold, link, move, put, release } from './write.ts';
 import { SHAPED } from './footing-kit.ts';
+import { startView } from '../web/item-start.ts';
 
 const kind = (yaml: string) => kindOf(parseDocumentText(yaml).document!)!;
 const on = (block: string, view = '') => `title: Team work\nkind:\n  prefix: TW\n  name: Team work\n  base: agentic-work\n${block}views:${view ? `\n${view}` : ' []\n'}`;
@@ -168,7 +169,7 @@ describe('an item on the base, end to end', () => {
     expect((await move(t.ctx, checker.principal, 'AUTH-2', { to: 'shipping', note: 'Checked against the spec.' }, 'n5')).line).toContain('shipping');
   });
 
-  test('backlog, stale, and blocked are worked out, as filters and outline parts', async () => {
+  test('backlog, stale, and blocked are worked out, as filters and outline parts, and blocked work names the work to start first', async () => {
     const { t, ws, owner } = await seeded();
     for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
     for (const key of ['AUTH-1', 'AUTH-2']) {
@@ -191,6 +192,9 @@ describe('an item on the base, end to end', () => {
     const api = await t.json('/api/v1/items?kind=TW&fact=blocked', { headers: owner.headers });
     expect(api.body['total']).toBe(1);
     expect((await t.json('/api/v1/items?fact=late', { headers: owner.headers })).status).toBe(400);
+    // Its page never says nothing stops it: the work it waits on is a step before its start, its owner's to take (VAN-0024).
+    const start = await startView(t.ctx, owner.principal, await findItem(t.ctx, owner.principal, 'AUTH-3'));
+    expect(start).toMatchObject({ head: 'Not ready to start: 1 thing first', ready: false, steps: [{ yours: true, open: { label: 'Open it to start' } }] });
   });
 });
 

@@ -169,7 +169,7 @@ export async function proofLine(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
 
 /** A worked item's proof in one line: its pieces by state, the newest release under it, and the age of the newest. */
 export function proofText(p: Proof, release: ReturnType<typeof releaseUnder> = null): string {
-  if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; reported done, it is done on your word (attested) and nothing certifies it; name parts or proof for proof to certify it';
+  if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; once it is reported done it stands on your word (attested), and nothing certifies it; name parts or proof for proof to certify it';
   const byClass = (c: string): number => p.items.filter((i) => i.class === c).length;
   const parts = p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} (${[['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'parked']].flatMap(([c, w]) => (byClass(c!) ? [`${byClass(c!)} ${w}`] : [])).join(', ')})` : '';
   const seen = p.boxes.filter((b) => b.seen === true).length;

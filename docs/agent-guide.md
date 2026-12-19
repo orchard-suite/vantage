@@ -4179,6 +4179,17 @@ its proof:
   leading; a ready one shows who wrote it with Approve and Send back, a
   note to its writer that says what to change. A state's `sprout` is its
   button's words, at most 40 characters; `guide` is `guide#<topic>`.
+- The first step, where a type opens on work not yet taken on
+  (`triage`), only talks (VAN-5084): whether the work is taken
+  on or dropped is the person's own press, on the item's page. Its
+  button gets a view and a pick, in a few lines, and no move out of the
+  step unless the person then says to make it.
+- When a step cannot go on without something only the person can
+  answer, ask it on the item (`vantage_item` with `ask`: why now, each
+  choice, and your pick), and say in one line that it waits there. The
+  item's page opens on an open question, and it is still there when the
+  conversation is closed; one asked only in a conversation is lost to
+  the page.
 - Hand to agents shows only where an agent will start: where a standing
   delegation in force covers the type, by the type or by its space's
   scope or one above it. The button names that agent and hands each item
@@ -4470,7 +4481,9 @@ the item that replaced it.
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`), and each freed item shows on
-  its owner's Inbox, with no email. The outline counts each, with what
+  its owner's Inbox, with no email. A move that sets an item aside
+  frees nothing: its answer names what waited on it (`SW-14 waited on it
+  and cannot be built as written: shape it again, or set it aside`). The outline counts each, with what
   it means; the facts no item has share one `none` clause. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
@@ -4560,8 +4573,8 @@ the item that replaced it.
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
   the same, under its parts, and its owner answers an open question there
-  in one move. An open initiative whose type takes parts has Plan this on
-  its owner's view of its page: it delegates the initiative to the owner's agents with a
+  in one move. An open initiative whose type takes parts has Plan this in
+  its page's menu, for its owner: it delegates the initiative to the owner's agents with a
   note to the next round to chart it (guide#unknowns). Until a run ends
   on it or it is taken back, the page says it waits for an agent instead.
   A stale item's card says what moved, each with its link (`stale:`),
