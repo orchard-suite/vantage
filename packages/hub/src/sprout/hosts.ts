@@ -114,8 +114,8 @@ export async function heldHost(db: Db, key: HostKey): Promise<void> {
   }
 }
 
-/** The address a host runs for: its person's sign-in. */
+/** The address a host runs for: its person's sign-in, in lower case, as the hub keys a person everywhere it names one to another system. */
 export async function personOf(db: Db, userId: string): Promise<string> {
-  const row = await maybe<{ person: string }>(db, 'select coalesce(email, subject) as person from users where id = $1', [userId]);
+  const row = await maybe<{ person: string }>(db, 'select coalesce(lower(email), subject) as person from users where id = $1', [userId]);
   return row?.person ?? '';
 }
