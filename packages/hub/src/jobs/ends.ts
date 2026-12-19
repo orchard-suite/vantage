@@ -5,8 +5,8 @@
  * yet told, this pass reads those runs' states, and for each that ended
  * stores at most one `job` notice each, as `tell` says: to the person a
  * personal job serves, or to every admin of the workspace for a workspace
- * job (VAN-5040 point 8).
- * A run the catalog
+ * job (VAN-5040 point 8). A personal job's run also hands its summary to
+ * its person's journal job (JNL-5003). A run the catalog
  * never shows ended is let go untold after a day.
  */
 import type { AppContext } from '../context.ts';
@@ -19,6 +19,8 @@ import { clockOf } from '../day.ts';
 import { jobRuns, runEnd } from './meter.ts';
 import { runHref } from '../floor/words.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
+import type { JobTrigger } from './install.ts';
+import { journalRun } from './journal-run.ts';
 
 /** How long a sent run waits to be seen ended before it is let go untold. */
 export const TELL_WITHIN_HOURS = 24;
@@ -32,6 +34,8 @@ interface OpenRun {
   readonly person: string | null;
   /** The fire's key, which names what fired it; a fire with no key of its own has none. */
   readonly key: string | null;
+  readonly trigger: JobTrigger;
+  readonly fence: string | null;
   readonly at: Date;
   readonly report: string | null;
   readonly workspace_id: string;
@@ -55,7 +59,7 @@ export interface Told {
 export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
   const log = ctx.log.child({ task: 'jobs.ends', orgId });
   const open = await ctx.db.query<OpenRun>(
-    `select f.run, f.key, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner
+    `select f.run, f.key, i.template, i.mode, i.trigger, i.fence, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner
        from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and f.sent_at is not null and f.told_at is null order by f.at limit $2`,
     [orgId, PASS_RUNS],
@@ -63,22 +67,26 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   if (!open.length) return { told: 0, dropped: 0, open: 0 };
   const runs = await jobRuns(ctx, orgId, now);
   if (runs?.error) log.warn('jobs.ends.catalog', { error: runs.error });
-  const stateOf = new Map((runs?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
+  const byRun = new Map((runs?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r]));
   const oldest = now.getTime() - TELL_WITHIN_HOURS * 3_600_000;
   let told = 0;
   let dropped = 0;
   let freed = false;
   for (const r of open) {
-    const end = runEnd(stateOf.get(r.run) ?? '');
+    const seen = byRun.get(r.run);
+    const end = runEnd(seen?.state ?? '');
     if (!end) {
       if (new Date(r.at).getTime() >= oldest) continue;
       await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
-      log.info('jobs.ends.dropped', { run: r.run, state: stateOf.get(r.run) ?? null });
+      log.info('jobs.ends.dropped', { run: r.run, state: seen?.state ?? null });
       dropped++;
       continue;
     }
     // A run withdrawn before it started, such as one a newer fire of its job replaced, did nothing to tell of.
-    if (end !== 'withdrawn') await tell(ctx, orgId, r, end);
+    if (end !== 'withdrawn') {
+      await tell(ctx, orgId, r, end);
+      await journalRun(ctx, orgId, r, seen?.summary ?? null, seen?.ended ?? null);
+    }
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
     told++;
     freed ||= r.key?.startsWith('showcase:') ?? false;

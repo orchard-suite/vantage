@@ -2815,6 +2815,12 @@ Settings, and nobody writes a team journal yet; it only reads.
   bridge's environment, and is refused unless the owner turned on
   background writers in the space's settings. An automation
   token never writes a journal.
+- Who may write is not who does. The person's journal job
+  (guide#the-journal-job) is the one writer of a personal journal's days
+  (JNL-5003). An agent in a conversation, a skill, and a job never write a
+  day, even where the store would let them: they read it, and say what is
+  worth keeping in their own answer or delivery, which reaches the
+  journal job as a turn. Write a day only when its person asks you to.
 - Every write is a version of that day alone, with who wrote it and
   through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
   them, and `#version:<id>` reads one. A person compares versions and
@@ -8225,7 +8231,12 @@ journal (guide#journal) from the turns they finished with their agents.
 Each agent a person works with (a laptop's Stop hook, a thread, Sprout)
 sends a turn the person started when it ends, with the person's prompt
 and the agent's own messages, never tool output. The agent never writes
-the journal in the turn itself. Install it on `{"on": "turns"}`: it fires
+the journal in the turn itself. A personal job's run that ends (a
+briefing, a triage) joins the same turns, by the hub, with source `job`:
+its words are the run's own summary, so a run says in its summary what
+the day should keep. A job that starts from the journal (on its turns or
+its saved day) and a fenced job send nothing. No skill and no job writes
+a day itself (JNL-5003). Install it on `{"on": "turns"}`: it fires
 once a person's conversations have been still for 5 minutes, once for
 each burst of turns, and never later than 30 minutes after the oldest
 waiting turn arrived, so busy agents never hold it off. It acts as its person, through its own agent

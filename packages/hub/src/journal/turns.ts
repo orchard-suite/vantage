@@ -21,8 +21,10 @@ import { badRequest } from '../http.ts';
 import { WAKE_OPENING } from '../tracking/order.ts';
 import { marked } from '../areas/mark.ts';
 
-/** Where a turn came from. */
-export const TURN_SOURCES = ['laptop', 'thread', 'sprout'] as const;
+/** Where a turn a person's agent sends comes from. */
+export const SENT_SOURCES = ['laptop', 'thread', 'sprout'] as const;
+/** Where a turn came from: a person's agent, or a personal job's run, which the hub sends itself when it ends (JNL-5003). */
+export const TURN_SOURCES = [...SENT_SOURCES, 'job'] as const;
 export type TurnSource = (typeof TURN_SOURCES)[number];
 
 /** The most characters one turn keeps: a diary needs the gist, never a transcript. */
@@ -34,7 +36,7 @@ export const TURN_READ = 50;
 
 export const TurnInSchema = z
   .object({
-    source: z.enum(TURN_SOURCES),
+    source: z.enum(SENT_SOURCES),
     conversation: z.string().min(1).max(200).describe('The session or thread the turn belongs to'),
     machine: z.string().max(100).optional().describe('The machine it ran on'),
     startedAt: z.iso.datetime(),
@@ -45,7 +47,7 @@ export const TurnInSchema = z
     run: z.string().min(1).max(200).optional().describe("The run the turn's agent called the hub under; the conversation when left out"),
   })
   .strict();
-export type TurnIn = z.output<typeof TurnInSchema>;
+export type TurnIn = Omit<z.output<typeof TurnInSchema>, 'source'> & { readonly source: TurnSource };
 
 /** One turn as the job reads it. */
 export interface Turn {
