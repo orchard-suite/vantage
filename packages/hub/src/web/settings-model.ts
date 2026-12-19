@@ -36,6 +36,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['jobs', 'Jobs', 'play', '/admin/jobs'],
   ['sprout', 'Sprout', 'bot', '/admin/sprout'],
   ['health', 'Health', 'monitor', '/admin/health'],
+  ['friction', 'Friction', 'wrench', '/admin/friction'],
   ['data', 'Data lifecycle', 'layers', '/admin/data'],
   ['connectors', 'Connectors and drift', 'updown', '/admin/connectors'],
   ['changes', 'Changes', 'clock', '/admin/changes'],
@@ -45,7 +46,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
 /** Admin's rooms in the groups its nav and the reader's menu draw them in (VAN-5075 point 6). */
 export const ADMIN_GROUPS: readonly (readonly [string, readonly AdminPage[]])[] = [
   ['People and access', ['people', 'organization', 'keys', 'workspaces']],
-  ['Running', ['health', 'jobs', 'connectors', 'sprout']],
+  ['Running', ['health', 'friction', 'jobs', 'connectors', 'sprout']],
   ['Rules and money', ['records', 'money', 'data', 'changes', 'hub']],
 ];
 

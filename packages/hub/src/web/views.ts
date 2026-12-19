@@ -4,6 +4,7 @@
  * here, one route that sends it, and one view in the app.
  */
 import type { FrictionModel } from './friction-page.ts';
+import type { FrictionRoomModel } from './friction-room.ts';
 import type { SearchModel } from './search-model.ts';
 import type { LibraryModel } from './library-model.ts';
 import type { BundleView } from '../bundles/view.ts';
@@ -125,6 +126,8 @@ export type View =
   | ({ readonly kind: 'admin-organization' } & OrgModel)
   | ({ readonly kind: 'admin-records' } & RecordsRoomModel)
   | ({ readonly kind: 'admin-changes' } & ChangesModel)
+  | ({ readonly kind: 'admin-friction' } & FrictionRoomModel)
+  | { readonly kind: 'admin-friction-person'; readonly name: string; readonly friction: FrictionModel }
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)

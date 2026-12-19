@@ -83,7 +83,7 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       status: `${n(last?.people ?? 0)} acts today`,
       lead: `${plural(f.people.total, 'person', 'people')} hold an account. Today they made ${n(last?.people ?? 0)} acts on work.`,
       lines: [],
-      rooms: [ROOMS.people, ACCESS],
+      rooms: [ROOMS.people, ACCESS, ROOMS.friction],
     },
     {
       id: 'tokens',

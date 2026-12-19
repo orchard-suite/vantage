@@ -74,6 +74,10 @@ import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
 import { emptyChanges } from '../widgets/empty-settings.ts';
 import { followsDeployment, hubPolicy } from '../hub-settings.ts';
+import { frictionRoomOf, readsPeople } from './friction-room-data.ts';
+import { frictionModel } from './friction-page.ts';
+import { scoreOf } from '../friction/read.ts';
+import { findersOf } from '../friction/finders.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -246,6 +250,22 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   });
 
   // The Jobs room (VAN-5048 point 4). The old install link (?workspace= with no tab) opens the tab that installs.
+  // The hub's friction score, or one team's (VAN-3196): what the hub and its agents cost people in attention.
+  app.get('/friction', async (c) => {
+    const p = reads(c, 'friction');
+    return sendAdmin(ctx, c, p, 'friction', 'Friction', { kind: 'admin-friction', ...(await frictionRoomOf(ctx, p, { team: c.req.query('team'), days: c.req.query('days') })) });
+  });
+
+  // One person's score as they see it, for a reader who may see numbers about a person (VAN-3094).
+  app.get('/friction/people/:id', async (c) => {
+    const p = reads(c, 'friction');
+    if (!readsPeople(p)) throw forbidden('numbers about a person open to a Platform admin or an org reader');
+    const who = (await ctx.dbRead.query<{ id: string; name: string }>("select id, coalesce(nullif(display_name, ''), email, subject) as name from users where org_id = $1 and id = $2", [p.orgId, c.req.param('id')]))[0];
+    if (!who) throw notFound('nobody here has that id');
+    const friction = frictionModel(await scoreOf(ctx.dbRead, p.orgId, who.id), await findersOf(ctx, p));
+    return sendAdmin(ctx, c, p, 'friction', who.name, { kind: 'admin-friction-person', name: who.name, friction }, [{ label: who.name }]);
+  });
+
   app.get('/jobs', async (c) => {
     const p = reads(c, 'jobs');
     const into = c.req.query('workspace') || undefined;

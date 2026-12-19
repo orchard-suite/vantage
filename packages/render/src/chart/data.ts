@@ -21,6 +21,8 @@ export interface ChartData {
   readonly series: readonly ChartSeries[];
   /** What a number is held to, such as its budget: each a dashed line along x, never a series of its own. */
   readonly limits?: readonly ChartSeries[];
+  /** A moment along x worth a line of its own, such as a release: a dashed line at stop `at` with its name. */
+  readonly marks?: readonly { readonly at: number; readonly name: string }[];
   /** Said after each number, such as `%` or ` ms`. */
   readonly unit?: string;
   /** Said before each number, such as `$`. */

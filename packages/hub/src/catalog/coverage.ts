@@ -182,6 +182,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   desk_looks: none('personal'),
   desk_rows: none('personal'),
   person_days: none('personal'),
+  card_lives: none('personal'),
   hub_releases: none('machinery'),
   desk_wanted: none('personal'),
   sprout_desk_reads: none('personal'),

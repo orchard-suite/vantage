@@ -8,6 +8,7 @@ import type { Db } from '../db/db.ts';
 import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 import { CARD, partOf, REAL, type Need } from './cards.ts';
+import { kindLives, type KindLife } from './lives.ts';
 import { MEASURE } from './days.ts';
 
 /** How many days the page and the text show. */
@@ -51,7 +52,8 @@ export interface Turned {
 
 /** The daily numbers a release can turn the wrong way, and which way is better for each. */
 export const METRICS = {
-  bookkeeping: { words: 'Bookkeeping cards', better: 'lower' },
+  upkeep: { words: 'Cards that are not yours to do', better: 'lower' },
+  gate: { words: 'Cards that wait for your own move', better: 'lower' },
   chatRate: { words: 'Questions in chat per 100 messages you typed', better: 'lower' },
   itemRate: { words: 'Questions agents asked on items per 100 messages you typed', better: 'lower' },
   steps: { words: 'Steps asked of you', better: 'lower' },
@@ -66,8 +68,10 @@ export type Metric = keyof typeof METRICS;
 /** One day's value of each metric; null where the day has none. */
 export function metricOf(m: Metric, d: Day): number | null {
   switch (m) {
-    case 'bookkeeping':
-      return d.cards ? d.cards.bookkeeping : null;
+    case 'upkeep':
+      return d.cards ? d.cards.upkeep : null;
+    case 'gate':
+      return d.cards ? d.cards.gate : null;
     case 'chatRate':
       return d.chat && d.chat.told ? (100 * d.chat.asked) / d.chat.told : null;
     case 'itemRate':
@@ -100,8 +104,8 @@ export interface Score {
   readonly days: readonly Day[];
   readonly releases: readonly Release[];
   readonly turned: readonly Turned[];
-  /** Today's cards by kind, the most first. */
-  readonly kinds: readonly { readonly need: Need; readonly what: string; readonly n: number }[];
+  /** Each kind of card over the days shown: how many wait now, how those that ended did, and how long they waited. */
+  readonly kinds: readonly KindLife[];
 }
 
 const mean = (xs: readonly (number | null)[]): number | null => {
@@ -139,7 +143,7 @@ export function turnsOf(days: readonly Day[], releases: readonly Release[], toda
   return out;
 }
 
-const NO_CARDS: Record<Need, number> = { ruling: 0, choice: 0, step: 0, person: 0, unsorted: 0, bookkeeping: 0 };
+const NO_CARDS: Record<Need, number> = { ruling: 0, choice: 0, step: 0, person: 0, unsorted: 0, gate: 0, upkeep: 0 };
 
 /** The days from `first` through `last`, as `YYYY-MM-DD`. */
 function daysFrom(first: string, last: string): string[] {
@@ -148,21 +152,26 @@ function daysFrom(first: string, last: string): string[] {
   return out;
 }
 
-/** The person's score over the days shown, read from the rows kept. */
-export async function scoreOf(db: Db, orgId: string, userId: string, now = new Date(), shown = SHOWN_DAYS): Promise<Score> {
-  const zone = await zoneOf(db, userId);
-  const today = clockIn(zone, now).day;
-  const first = clockIn(zone, new Date(now.getTime() - (shown - 1) * 86_400_000)).day;
-  const rows = await db.query<{ day: string; measure: string; part: string; n: number }>(
-    `select to_char(day, 'YYYY-MM-DD') as day, measure, part, n from person_days where org_id = $1 and user_id = $2 and day >= $3::date order by day`,
-    [orgId, userId, first],
-  );
-  const by = new Map<string, { measure: string; part: string; n: number }[]>();
+/** One kept count as a read hands it over. */
+export interface KeptRow {
+  readonly day: string;
+  readonly measure: string;
+  readonly part: string;
+  readonly n: number;
+}
+
+/** The kept rows laid out by day, from `first` through `today`: one person's, or many people's summed. */
+export function daysOf(rows: readonly KeptRow[], first: string, today: string): Day[] {
+  const by = new Map<string, KeptRow[]>();
   for (const r of rows) (by.get(r.day) ?? by.set(r.day, []).get(r.day)!).push(r);
-  const days = daysFrom(first, today).map((day): Day => {
+  return daysFrom(first, today).map((day): Day => {
     const rs = by.get(day) ?? [];
     const sum = (measure: string, part?: string): number => rs.filter((r) => r.measure === measure && (part === undefined || r.part === part)).reduce((s, r) => s + Number(r.n), 0);
-    const parts = (measure: string): Record<string, number> => Object.fromEntries(rs.filter((r) => r.measure === measure).map((r) => [r.part, Number(r.n)]));
+    const parts = (measure: string): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const r of rs) if (r.measure === measure) out[r.part] = (out[r.part] ?? 0) + Number(r.n);
+      return out;
+    };
     const cardRows = rs.filter((r) => r.measure === CARD);
     const cards = cardRows.length ? { ...NO_CARDS } : null;
     for (const r of cardRows) if (r.part && cards) cards[partOf(r.part).need] += Number(r.n);
@@ -179,21 +188,38 @@ export async function scoreOf(db: Db, orgId: string, userId: string, now = new D
       runs: { finished: sum(MEASURE.run, 'finished'), stopped: sum(MEASURE.run, 'stopped'), restarted: sum(MEASURE.run, 'restarted'), sentBack: sum(MEASURE.run, 'sent-back') },
     };
   });
+}
+
+/** The hub's releases from `first` on, on the day each first ran, in a zone. */
+export async function releasesOf(db: Db, zone: string, first: string): Promise<Release[]> {
   const rel = await db.query<{ version: string; at: Date }>(`select version, at from hub_releases where at >= $1::date - 1 order by at`, [first]);
-  const releases = rel.map((r) => ({ version: r.version, at: new Date(r.at).toISOString(), day: clockIn(zone, new Date(r.at)).day })).filter((r) => r.day >= first);
-  const kinds = (by.get(today) ?? [])
-    .filter((r) => r.measure === CARD && r.part)
-    .map((r) => ({ ...partOf(r.part), n: Number(r.n) }))
-    .sort((a, b) => b.n - a.n || a.what.localeCompare(b.what));
+  return rel.map((r) => ({ version: r.version, at: new Date(r.at).toISOString(), day: clockIn(zone, new Date(r.at)).day })).filter((r) => r.day >= first);
+}
+
+/** The person's score over the days shown, read from the rows kept. */
+export async function scoreOf(db: Db, orgId: string, userId: string, now = new Date(), shown = SHOWN_DAYS): Promise<Score> {
+  const zone = await zoneOf(db, userId);
+  const today = clockIn(zone, now).day;
+  const first = clockIn(zone, new Date(now.getTime() - (shown - 1) * 86_400_000)).day;
+  const rows = await db.query<KeptRow>(
+    `select to_char(day, 'YYYY-MM-DD') as day, measure, part, n from person_days where org_id = $1 and user_id = $2 and day >= $3::date order by day`,
+    [orgId, userId, first],
+  );
+  const days = daysOf(rows, first, today);
+  const releases = await releasesOf(db, zone, first);
+  const kinds = await kindLives(db, { orgId, users: [userId] }, new Date(now.getTime() - shown * 86_400_000), now);
   return { zone, today, days, releases, turned: turnsOf(days, releases, today), kinds };
 }
 
-/** How many of today's cards truly wait on the person, and how many are bookkeeping or unsorted. */
-export function cardsNow(s: Pick<Score, 'days'>): { readonly real: number; readonly bookkeeping: number; readonly unsorted: number } | null {
+/** How many of today's cards truly wait on the person, how many wait at a gate for their own move, how many are upkeep that is not theirs to do, and how many are unsorted. */
+export function cardsNow(s: Pick<Score, 'days'>): { readonly real: number; readonly gate: number; readonly upkeep: number; readonly unsorted: number } | null {
   const c = s.days.at(-1)?.cards;
   if (!c) return null;
-  return { real: (Object.keys(c) as Need[]).filter((k) => REAL.has(k)).reduce((n, k) => n + c[k], 0), bookkeeping: c.bookkeeping, unsorted: c.unsorted };
+  return { real: realOf(c), gate: c.gate, upkeep: c.upkeep, unsorted: c.unsorted };
 }
+
+/** A day's cards that truly wait on a person. */
+export const realOf = (c: Readonly<Record<Need, number>>): number => (Object.keys(c) as Need[]).filter((k) => REAL.has(k)).reduce((n, k) => n + c[k], 0);
 
 /** The days a rate at the top of the page sums. */
 export const RATE_DAYS = 7;

@@ -33,6 +33,23 @@ function limitShapes(d: ChartData, x: (i: number) => number, y: (v: number) => n
   });
 }
 
+/** Each mark as a dashed line down the plot at its stop, with its name at the top. */
+function markShapes(d: ChartData, x: (i: number) => number, plotTop: number, plotBottom: number): Shape[] {
+  // A name is drawn only where it clears the one before it; every mark keeps its line.
+  let named = Number.NEGATIVE_INFINITY;
+  return [...(d.marks ?? [])]
+    .sort((a, b) => a.at - b.at)
+    .flatMap((m): Shape[] => {
+      if (m.at < 0 || m.at >= d.labels.length) return [];
+      const at = x(m.at);
+      const last = m.at > d.labels.length * 0.8;
+      const line: Shape = { kind: 'line', x1: at, x2: at, y1: plotTop, y2: plotBottom, stroke: INK2, width: 1, dash: true };
+      if (at - named < FONT * 6) return [line];
+      named = at;
+      return [line, { kind: 'text', x: at + (last ? -3 : 3), y: plotTop + FONT - 2, text: m.name, size: FONT, fill: MUTED, anchor: last ? 'end' : 'start' }];
+    });
+}
+
 /** The y axis: its gridlines and numbers, and how wide its numbers are. */
 function yAxis(d: ChartData, top: number, w: number, plotTop: number, plotBottom: number): { readonly shapes: Shape[]; readonly left: number } {
   const marks = ticks(top);
@@ -74,7 +91,7 @@ function along(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
     marks.push({ kind: 'path', d: line, stroke: paint, width: 1.8 });
     if (stacked) base = vals.map((v) => num(v));
   });
-  shapes.push(...marks, ...limitShapes(d, x, y), ...xLabels(d, x, w - axis.left, h));
+  shapes.push(...marks, ...limitShapes(d, x, y), ...markShapes(d, x, plotTop, plotBottom), ...xLabels(d, x, w - axis.left, h));
   const columns: Column[] = d.labels.map((_, i) => ({ x: x(i), tip: tipAt(d, i) }));
   return { width: w, height: h, shapes, legend: legendOf(d), plot: { top: plotTop, bottom: plotBottom }, columns };
 }
@@ -107,7 +124,7 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
     });
   });
   const mid = (i: number): number => axis.left + slot * i + slot / 2;
-  shapes.push(...limitShapes(d, mid, (v) => plotBottom - y(v), slot / 2), ...xLabels(d, mid, w - axis.left, h, true));
+  shapes.push(...limitShapes(d, mid, (v) => plotBottom - y(v), slot / 2), ...markShapes(d, mid, plotTop, plotBottom), ...xLabels(d, mid, w - axis.left, h, true));
   return { width: w, height: h, shapes, legend: legendOf(d), plot: { top: plotTop, bottom: plotBottom }, columns };
 }
 

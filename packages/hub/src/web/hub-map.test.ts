@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { hubMapModel } from './hub-map.ts';
+import { keepCards } from '../friction/cards.ts';
+import type { DeskRow } from '../desk/queue.ts';
+import { NO_WEIGHT } from '../desk/weight.ts';
 
 /** An admin, a System reader, an org reader, a person with no role, and the Harbor space the admin archived. */
 const control = world(async (t) => {
@@ -28,6 +31,32 @@ describe('the Control room (VAN-5048)', () => {
       ['tokens', 'warn'],
     ]);
     expect(said.needs.map((n) => n.tone)).toEqual(['bad', 'warn']);
+  });
+
+  test('the Friction room shows numbers about a person only to a reader who may see them, and only an admin turns a finder off', async () => {
+    const t = await control();
+    const { admin, reader, plain } = t.made;
+    const who = (await t.bearer('plain')).principal;
+    const card = (id: string, lane: DeskRow['lane'], form: DeskRow['form'], what: string): DeskRow => ({ id, lane, form, key: id, keyHref: '/', title: 'A tin sits on no shelf.', what, who: { kind: 'hub' }, where: 'Harbor', space: 'Harbor', at: new Date().toISOString(), href: '/', weight: NO_WEIGHT });
+    await keepCards(t.ctx.db, who, { rows: [card('check:tin', 'check', 'insight', 'noticed'), card('item:rack', 'approve', 'move', 'ready')] });
+    await keepCards(t.ctx.db, who, { rows: [card('check:tin', 'check', 'insight', 'noticed')] });
+
+    const full = (await pageModel(t, '/admin/friction', admin, 'admin-friction')).view;
+    expect(full.persons?.map((p) => [p.name, p.real, p.gate, p.upkeep])).toEqual([['plain', 0, 0, 1]]);
+    expect([full.tiles[0]?.n, full.tiles[1]?.n, full.kinds.map((k) => [k.what, k.open, k.group])]).toEqual(['1', '0', [['noticed', 1, 'not theirs to do']]]);
+    const read = (await pageModel(t, '/admin/friction', reader, 'admin-friction')).view;
+    expect([read.persons, read.tiles[0]?.n, read.finders?.some((f) => f.turn)]).toEqual([null, '1', false]);
+    expect((await t.app.request('/admin/friction', { headers: plain })).status).toBe(403);
+    const person = full.persons![0]!.href;
+    expect([(await t.app.request(person, { headers: reader })).status, (await pageModel(t, person, admin, 'admin-friction-person')).view.name]).toEqual([403, 'plain']);
+
+    const hub = async (headers: Record<string, string>, address = 'friction#hub') => (await agent(t, headers)).call('vantage_read', { addresses: [address] });
+    expect([(await hub(admin)).includes('| plain |'), /cards that are not a person/.test(await hub(reader)), (await hub(reader)).includes('| plain |'), (await hub(plain, 'friction')).includes('## Hub')]).toEqual([true, true, false, false]);
+
+    const off = '/api/v1/admin/finders/quiet-item/off';
+    expect((await t.app.request(off, { method: 'POST', headers: reader })).status).toBe(403);
+    expect((await t.app.request(off, { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: '{}' })).status).toBe(200);
+    expect((await pageModel(t, '/admin/friction', admin, 'admin-friction')).view.finders?.find((f) => f.id === 'quiet-item')).toMatchObject({ off: 'off, by an admin', turn: 'on' });
   });
 
   test('a System reader reads the map with every room and no undo; anyone else is refused, by page or by agent', async () => {
