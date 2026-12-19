@@ -7,6 +7,7 @@
  */
 import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
+import { isVersioned, recordVersion, type VersionVia } from './history.ts';
 import { defaultPrefs, isPersonal, isPrefName, PREFS, type PrefName, type Prefs, type PrefsPatch } from './model.ts';
 
 /** Which layer a preference's value comes from. */
@@ -54,12 +55,15 @@ export async function readPrefs(db: Db, userId: string): Promise<Prefs> {
   return (await readLayered(db, userId)).prefs;
 }
 
-/** Sets the preferences named in a checked patch, and answers them all. */
-export async function writePrefs(db: Db, userId: string, patch: PrefsPatch): Promise<Prefs> {
+/** Sets the preferences named in a checked patch, and answers them all. A person's own layer keeps the change as a version (history.ts); `via` says what made it. */
+export async function writePrefs(db: Db, userId: string, patch: PrefsPatch, via: VersionVia = 'save'): Promise<Prefs> {
   const set = Object.entries(patch).filter(([, v]) => v !== undefined);
   if (set.length)
     await db.transaction(async (tx) => {
-      for (const [name, value] of set) await tx.query('insert into person_prefs (user_id, name, value) values ($1, $2, $3::jsonb) on conflict (user_id, name) do update set value = excluded.value, updated_at = now()', [userId, name, JSON.stringify(value)]);
+      for (const [name, value] of set) {
+        await tx.query('insert into person_prefs (user_id, name, value) values ($1, $2, $3::jsonb) on conflict (user_id, name) do update set value = excluded.value, updated_at = now()', [userId, name, JSON.stringify(value)]);
+        if (isVersioned(name)) await recordVersion(tx, userId, name, value, via);
+      }
     });
   return readPrefs(db, userId);
 }
@@ -72,7 +76,10 @@ export async function prefsSet(db: Db, userId: string): Promise<Set<PrefName>> {
 
 /** Puts one of a person's preferences back on the organization's default (or the built-in one), and answers them all. */
 export async function clearPref(db: Db, userId: string, name: PrefName): Promise<Prefs> {
-  await db.query('delete from person_prefs where user_id = $1 and name = $2', [userId, name]);
+  await db.transaction(async (tx) => {
+    await tx.query('delete from person_prefs where user_id = $1 and name = $2', [userId, name]);
+    if (isVersioned(name)) await recordVersion(tx, userId, name, PREFS[name].fallback, 'clear');
+  });
   return readPrefs(db, userId);
 }
 

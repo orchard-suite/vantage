@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStack, refreshStandard, stackInto, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStack, refreshStandard, intoOf, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -269,7 +269,8 @@ async function main(argv: string[]): Promise<number> {
       if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
       const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
       // The estate's and the person's layers go into user memory, alike for every session; this session's domains and program are its own, said here.
-      const got = await refreshStack(link.url, rest, str('space'), new Date(), str('into') ?? stackInto());
+      const named = str('into');
+      const got = await refreshStack(link.url, rest, str('space'), new Date(), named ? { ...intoOf(), file: named } : intoOf());
       console.log([got.session, got.line].filter(Boolean).join('\n\n'));
       return 0;
     }

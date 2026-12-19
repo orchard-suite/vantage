@@ -20,6 +20,7 @@ import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
 import { DeskReadRow, PersonaRow } from './prefs-desk-read.tsx';
 import { FactsRow } from './prefs-facts.tsx';
+import { StandingRow } from './prefs-standing.tsx';
 import { ModelRow, Tools } from './prefs-holds.tsx';
 import { Mark, Pick, useSaver, type Saver } from './prefs-kit.tsx';
 import { Inbox, MineLens, Start, TodayWidgetsPref } from './prefs-home.tsx';
@@ -257,39 +258,12 @@ function Keys({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   );
 }
 
-/** What the reader wrote for their own Sprout. A new conversation's session reads it, so the words here are an order only from the reader, signed in. */
-function Sprout({ m, s, max, busy }: { readonly m: Prefs; readonly s: Saver; readonly max: number; readonly busy: boolean }) {
-  const kept = m.prefs['sprout.instructions'];
-  const [text, setText] = useState(kept);
-  const submit = (e: FormEvent<HTMLFormElement>): void => {
-    e.preventDefault();
-    s.save('sprout.instructions', text.trim());
-  };
-  const mark = kept ? (
-    <span className="st-yours">
-      yours{' '}
-      <button type="button" onClick={() => s.reset('sprout.instructions')}>
-        Clear
-      </button>
-    </span>
-  ) : undefined;
+/** The reader's own layer of instructions and what goes with it. A new conversation's session reads it, so the words here are an order only from the reader, signed in. */
+function Sprout({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonly w: Write }) {
+  const busy = w.busy;
   return (
     <Sec id="sprout" title="Sprout" lead="Sprout is the agent in Vantage. It works as you, with your access.">
-      <Row label="Standing instructions" small="Sprout follows these in every new conversation, as your own words. They cannot give it a tool or a power it lacks. A conversation already open keeps the ones it began with." mark={mark} />
-      <form className="st-write" onSubmit={submit}>
-        <label className="sr-only" htmlFor="sp-standing">
-          Standing instructions
-        </label>
-        <textarea className="field" id="sp-standing" rows={6} maxLength={max} placeholder="Like: Answer in short bullet points. Call the Harbor team by its full name. Ask before you change a decision record." value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="foot">
-          <small>
-            {text.length} of {max} characters
-          </small>
-          <button className="btn primary" disabled={busy || text.trim() === kept}>
-            Save
-          </button>
-        </div>
-      </form>
+      <StandingRow kept={m.prefs['sprout.instructions']} s={s} w={w} />
       <FactsRow facts={m.prefs['person.facts']} s={s} busy={busy} />
       {m.sprout ? <ModelRow mine={m.prefs['sprout.model']} admin={m.sprout.model.admin} locked={m.sprout.model.locked} onPick={(v) => (v ? s.save('sprout.model', v) : s.reset('sprout.model'))} /> : null}
       {m.sprout ? <PersonaRow open={m.sprout.personas.open} org={m.sprout.personas.org} mine={m.prefs['sprout.persona']} onPick={(v) => (v ? s.save('sprout.persona', v) : s.reset('sprout.persona'))} /> : null}
@@ -414,7 +388,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       <Appearance m={m} s={s} w={w} />
       <Dates m={m} s={s} />
       <Keys m={m} s={s} />
-      {m.sprout ? <Sprout key={m.prefs['sprout.instructions']} m={m} s={s} max={m.sprout.max} busy={w.busy} /> : null}
+      {m.sprout ? <Sprout key={m.prefs['sprout.instructions']} m={m} s={s} w={w} /> : null}
       {m.packs ? <Tools packs={m.packs} /> : null}
       {m.views ? <Views views={m.views} /> : null}
       {org ? null : <Away m={m} />}

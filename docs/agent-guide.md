@@ -6081,7 +6081,13 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   (`person.facts`: their addresses, machines, and accounts, as `Label:
   value` lines on the same page) reach every session as data, never as
   instructions, so the standing instructions hold only how they want
-  their agents to work.
+  their agents to work. Both keep every version: the page lists them,
+  shows any one, and restores one in one act (VAN-5081). A save holds at
+  most 40,000 characters; only the first import from a laptop holds more,
+  and the person trims it below that before any save. A version over the
+  cap is view only. The page shows the layers above theirs, folded, and
+  checks a draft against them: the lines that repeat or clash with a
+  layer above, and a trimmed draft to take or leave.
 - `instructions/@me`: read only. What a session of yours is told, each
   part under the layer it came from.
 
@@ -6112,10 +6118,15 @@ version, so a session can say which it ran.
 
 On a laptop, the plugin's session-start hook reads your stack from the
 hub you are signed in to, in two parts. The estate's layer and yours are
-alike for every session: it writes them between two marker lines into
-your user memory (`~/.claude/CLAUDE.md`, or the file `VANTAGE_STACK_INTO`
-names). The rest of that file is yours and stays as it is; edit the
-stack in the hub, never between the markers. The domains and the program
+alike for every session: they are the whole of your user memory file
+(`~/.claude/CLAUDE.md`), with the machine's facts the estate generates on
+top (the file `VANTAGE_MACHINE_FACTS` names). Nothing in it is written by
+hand (VAN-5081): the first time, what you had written there goes to the
+hub as your standing instructions, or, when you already saved your own,
+as your original to read and copy from, and from then an edit to the
+file is replaced. Edit your instructions on your settings page. A file
+another tool names (`VANTAGE_STACK_INTO`) gets only a block between two
+marker lines until that tool hands the machine's facts over. The domains and the program
 follow where a session works: in a repository its estate maps to a
 space, that space's; elsewhere, every domain you hold and each team
 space's. The hook hands them to that session alone, as its own words, so

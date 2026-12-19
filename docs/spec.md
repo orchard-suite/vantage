@@ -1679,7 +1679,7 @@ export interface IndexTarget {
     opening the hub from outside it (a bookmark, a typed address) lands
     on the picked start page. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
-    (`sprout.instructions`, at most 40,000 characters: the person's layer of their stack, which holds what their laptop's agent is told in their own words), and the persona
+    (`sprout.instructions`, at most 40,000 characters to save, and only the first import more, every version kept in `person_pref_versions` with `person.facts`'s (VAN-5081): the person's layer of their stack, which holds what their laptop's agent is told in their own words), and the persona
     their conversations follow when they pick none (`sprout.persona`),
     and their default model (`sprout.model`). The page's Your tools
     section shows the packs the estate's Toolshed says they hold, on
@@ -2931,10 +2931,16 @@ export interface IndexTarget {
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
   session-start hook (`scripts/stack-check.sh`, `vantage stack`) splits
-  it: the answer's `shared` part (estate and person) goes between two
-  marker lines into the user memory file the runtime loads
-  (`~/.claude/CLAUDE.md`, or `VANTAGE_STACK_INTO`), leaving the rest of
-  the file as it is; its `session` part (domains and program, for the
+  it: the answer's `shared` part (estate and person) is the whole of the
+  user memory file the runtime loads (`~/.claude/CLAUDE.md`), under the
+  machine's facts the estate generates (`VANTAGE_MACHINE_FACTS`). Before
+  the first whole write, the text the person wrote in the file (every
+  hub's marked block taken out) goes to `POST /me/standing/import`, once;
+  the hub keeps it as their standing instructions when they had none, else
+  as their original, and the file stays untouched when the hub does not
+  take it (VAN-5081). A file another tool names (`VANTAGE_STACK_INTO`)
+  keeps the marked block until that tool sets `VANTAGE_MACHINE_FACTS`; its
+  `session` part (domains and program, for the
   mapped space or none) is the hook's own output, so it reaches that
   session alone, with a copy at `~/.cache/vantage/stack/<hub>/<space>.md`
   (`_.md` for none). A session part past 9,000 characters is named by its
