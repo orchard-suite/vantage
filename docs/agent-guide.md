@@ -9968,8 +9968,16 @@ views: []
   hub as a wording fix, so its Last updated stays and what a person said
   is untouched. The `stale-reference` card is still filed, as news to
   its owner, and ends at once as acted on; its first line says what
-  changed and how to put it back. A retired word of prose is rewritten
-  by meaning, so it stays a card.
+  changed and how to put it back. A retired word of prose, such as
+  Schedule, is read by meaning: on the nightly run the hub's writing
+  model reads each paragraph that still says it, and rewrites it where
+  it means the retired idea or keeps it where it means something else,
+  tells history, or sits in a person's words. A rewrite changes the name
+  and the few words that must agree with it, never a word in quotes, a
+  block quote, or code font; the hub checks that and takes no rewrite
+  that fails. Either way the card is news that ends at once and no
+  person is told, and the same use is never read twice. Only a hub with
+  no writing model files it for a person.
 - **Each finder keeps a score** (VAN-3195). A finding ends acted on,
   dismissed, ignored (still open 7 days after it was made), or ended by
   the hub because it no longer holds, which counts neither way. Over 30

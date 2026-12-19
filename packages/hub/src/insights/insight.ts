@@ -40,7 +40,7 @@ async function openInsight(tx: Db, id: string): Promise<{ s: ItemState; def: Kin
  * to one, or a `became` link from one. Call inside the write's
  * transaction, after its events. Answers the keys it moved.
  */
-export async function actOnInsights(tx: Db, orgId: string, events: readonly { readonly id: string; readonly data: EventData }[]): Promise<string[]> {
+export async function actOnInsights(tx: Db, orgId: string, events: readonly { readonly id: string; readonly data: EventData }[], said?: string): Promise<string[]> {
   const moved: string[] = [];
   for (const e of events) {
     if (e.data.type !== 'linked' || (e.data.rel !== 'came-from' && e.data.rel !== 'became')) continue;
@@ -67,7 +67,7 @@ export async function actOnInsights(tx: Db, orgId: string, events: readonly { re
     const act = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'done' && (m.who ?? []).includes('proof'));
     if (!act) continue;
     const followed = onItem ? (await stateById(tx, other, true))?.key : undefined;
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: followed ? `Followed up in ${followed}.` : 'Followed up.', grade: 'proven' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: said ?? (followed ? `Followed up in ${followed}.` : 'Followed up.'), grade: 'proven' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
     moved.push(s.key);
   }
   return moved;
@@ -121,10 +121,11 @@ export async function endGone(ctx: AppContext, orgId: string, detector: Pick<Det
 /**
  * Ends one open insight as acted on, by the record its subject names (the
  * subject starts with its citation): the hub links it `became` that
- * record, once the record no longer says what it found. Answers the keys
- * it ended.
+ * record, once the record no longer says what it found; `said` is the
+ * note its ending carries, when the hub has more to say than that it was
+ * followed up. Answers the keys it ended.
  */
-export async function endByRecord(ctx: AppContext, orgId: string, insightId: string, subject: string): Promise<string[]> {
+export async function endByRecord(ctx: AppContext, orgId: string, insightId: string, subject: string, said?: string): Promise<string[]> {
   const record = await placedByRef(ctx.db, orgId, subject.split(' ')[0] ?? '');
   if (!record) return [];
   return itemTransaction(ctx.db, async (tx) => {
@@ -133,7 +134,7 @@ export async function endByRecord(ctx: AppContext, orgId: string, insightId: str
     const members = await membersOf(tx, orgId, found.def);
     const data: EventData = { type: 'linked', rel: 'became', target: `record:${record.id}` };
     await append(tx, { orgId, itemId: insightId, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} was fixed in the record`, named: (s) => namedBy(found.def, s, members) });
-    return actOnInsights(tx, orgId, [{ id: insightId, data }]);
+    return actOnInsights(tx, orgId, [{ id: insightId, data }], said);
   });
 }
 

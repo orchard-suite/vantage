@@ -5,6 +5,7 @@ import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
 import { bodyOf } from '../tracking/read.ts';
 import type { Decision } from '../decisions/types.ts';
+import type { ModelProvider } from '../revise/provider.ts';
 import { runDetectors } from './run.ts';
 import { raiseFindings } from './raise.ts';
 import { staleRefs } from './facts.ts';
@@ -76,5 +77,48 @@ describe('stale-reference cards', () => {
     const run = await t.json('/api/v1/admin/insights/run', { method: 'POST', headers: ada.headers });
     expect(run.status).toBe(202);
     expect((await t.ctx.db.query<{ payload: { by: string } }>('select payload from all_jobs where id = $1', [run.body['job']]))[0]!.payload.by).toBe('net');
+  }, 30_000);
+
+  test("a retired word of prose never reaches a person: the nightly run rewrites the use that means the retired idea and no quoted word, keeps the use that means something else, takes no rewrite that changes more than the name, and reads no use twice", async () => {
+    const { t, ada, record } = await seeded();
+    const orgId = ada.principal.orgId;
+    const post = async (title: string, decision: string, more: object = {}): Promise<void> => {
+      expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title, decision, decidedOn: '2026-11-05', updatedOn: '2026-11-05', ...more }) })).status).toBe(201);
+    };
+    await post('Orders wait', 'An order waits on the Shelf until it ships. A buyer once said "the Shelf is slow".');
+    await post('Stock sits high', 'Tins go on a Shelf Brothers rack in the stock room.');
+    await post('The Shelf is the Rack', 'The page is the Rack.', { retires: [{ name: 'Shelf', use: 'Rack' }] });
+    const stale = (await staleRefs(t.ctx.db, orgId)).map(staleFinding).filter((f) => f.read);
+    expect(stale.map((f) => f.subject)).toEqual(['ARC-3005 says Shelf', 'ARC-3006 says Shelf']);
+    const keep = { paragraphs: [{ n: 1, verdict: 'keep', why: 'It names a maker of racks, not the page' }] };
+    let answer: (prompt: string) => unknown = (prompt) => (prompt.includes('Tins') ? keep : { paragraphs: [{ n: 1, verdict: 'rewrite', text: 'Orders ship from the Rack when the Rack is ready, said nobody.', why: 'It means the page.' }] });
+    let calls = 0;
+    const ai: ModelProvider = { defaultModel: 'claude-test', models: async () => ['claude-test'], ask: async (r) => ({ input: (calls++, answer(r.prompt)), usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }) };
+    const ctx = { ...t.ctx, ai };
+    // After an event it waits for the nightly read, unfiled; a rewrite that changes more than the name is not taken, and still nobody is asked.
+    expect(await raiseFindings(ctx, orgId, staleReference, stale, 'event')).toEqual([]);
+    const [kept, ...none] = await raiseFindings(ctx, orgId, staleReference, stale, 'net');
+    expect(none).toEqual([]);
+    expect((await record('ARC-3005')).decision).toContain('waits on the Shelf');
+    // A use that means something else is kept: the record stays as it was, and the card is news that ended.
+    expect((await record('ARC-3006')).decision).toBe('Tins go on a Shelf Brothers rack in the stock room.');
+    expect((await findItem(t.ctx, ada.principal, kept!)).item.state).toBe('acted');
+    expect(await bodyOf(t.ctx, (await findItem(t.ctx, ada.principal, kept!)).item)).toContain('The hub read where ARC-3006 says "Shelf" and kept it: It names a maker of racks, not the page.');
+    answer = (prompt) => {
+      expect(prompt).toContain('<retired name="Shelf" say="Rack" by="ARC-3007">');
+      expect(prompt).not.toContain('Tins');
+      return { paragraphs: [{ n: 1, verdict: 'rewrite', text: 'An order waits on the Rack until it ships. A buyer once said "the Shelf is slow".', why: 'It means the page.' }] };
+    };
+    const [key] = await raiseFindings(ctx, orgId, staleReference, stale, 'net');
+    expect((await record('ARC-3005')).decision).toBe('An order waits on the Rack until it ships. A buyer once said "the Shelf is slow".');
+    const card = (await findItem(t.ctx, ada.principal, key!)).item;
+    expect(card.state).toBe('acted');
+    expect(await bodyOf(t.ctx, card)).toContain('ARC-3005 now says Rack where it said "Shelf", in 1 paragraph, as ARC-3007 decided.');
+    expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from notifications where kind = 'insight'"))[0]!.n).toBe(0);
+    // What is left sits in a person's quoted words: the hub keeps it by its own rule, with no model call, and never reads it again.
+    const left = (await staleRefs(t.ctx.db, orgId)).map(staleFinding).filter((f) => f.read);
+    calls = 0;
+    expect(await raiseFindings(ctx, orgId, staleReference, left, 'net')).toEqual([]);
+    expect(calls).toBe(0);
   }, 30_000);
 });

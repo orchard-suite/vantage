@@ -49,18 +49,9 @@ async function wholeReach(ctx: AppContext, orgId: string): Promise<Reach> {
   return { slugs: new Map(ws.map((w) => [w.id, w.slug])), registries };
 }
 
-/**
- * Makes the fix as the hub. Answers the line that says what changed and
- * how to put it back, or undefined when the record no longer says it.
- */
-export async function hubReword(ctx: AppContext, orgId: string, w: Rewording, why: string): Promise<string | undefined> {
-  const row = await placedById(ctx.db, orgId, w.recordId);
-  if (!row) return undefined;
-  const next = await reworded(ctx, orgId, fieldsOf(row), w);
-  if (!next) return undefined;
+/** Writes a record as the hub, as a wording fix: a minor write whose revision and audit line carry `line`. */
+export async function hubWrite(ctx: AppContext, orgId: string, row: { readonly id: string; readonly prefix: string; readonly number: number }, next: DecisionFields, line: string): Promise<void> {
   const ref = qualifiedRef(row.prefix, row.number);
-  const back = w.related ? (w.use ? `put ${w.cited} back in its related list in place of ${w.use}` : `put ${w.cited} back in its related list`) : `write ${w.cited} again where it now says ${w.use}`;
-  const line = `${why} The hub made this wording fix itself (VAN-3195). To undo it, ${back}.`;
   const hub: Principal = { userId: '', orgId, subject: 'Vantage', teamIds: [], surface: 'system', via: 'none' };
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, next, true);
@@ -71,5 +62,19 @@ export async function hubReword(ctx: AppContext, orgId: string, w: Rewording, wh
     await addRevision(tx, { orgId, decisionId: row.id, snapshot, message: line, authorUserId: null, surface: 'system', agent: null });
     await audit(tx, ctx.log, { orgId, who: 'the hub', what: 'decision.update', surface: 'system', target: `decision:${row.id}`, details: { ref, message: line } });
   });
+}
+
+/**
+ * Makes the fix as the hub. Answers the line that says what changed and
+ * how to put it back, or undefined when the record no longer says it.
+ */
+export async function hubReword(ctx: AppContext, orgId: string, w: Rewording, why: string): Promise<string | undefined> {
+  const row = await placedById(ctx.db, orgId, w.recordId);
+  if (!row) return undefined;
+  const next = await reworded(ctx, orgId, fieldsOf(row), w);
+  if (!next) return undefined;
+  const back = w.related ? (w.use ? `put ${w.cited} back in its related list in place of ${w.use}` : `put ${w.cited} back in its related list`) : `write ${w.cited} again where it now says ${w.use}`;
+  const line = `${why} The hub made this wording fix itself (VAN-3195). To undo it, ${back}.`;
+  await hubWrite(ctx, orgId, row, next, line);
   return line;
 }
