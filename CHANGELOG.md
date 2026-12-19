@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.1](https://github.com/orchard-suite/vantage/compare/v7.100.0...v7.100.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** give upkeep to the hub, not a person ([153b052](https://github.com/orchard-suite/vantage/commit/153b052c1448fec5ce3dcc7901c9d9ec9ad09e1e))
+
 ## [7.100.0](https://github.com/orchard-suite/vantage/compare/v7.99.0...v7.100.0) (2026-12-19)
 
 ### Features
