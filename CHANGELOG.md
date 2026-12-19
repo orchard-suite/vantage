@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.100.3](https://github.com/orchard-suite/vantage/compare/v7.100.2...v7.100.3) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** read a long list one item at a time ([c658989](https://github.com/orchard-suite/vantage/commit/c6589896503921658e2714637c7cce6e60640516))
+
 ## [7.100.2](https://github.com/orchard-suite/vantage/compare/v7.100.1...v7.100.2) (2026-12-19)
 
 ### Bug Fixes
