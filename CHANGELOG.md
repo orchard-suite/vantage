@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.103.0](https://github.com/orchard-suite/vantage/compare/v7.102.1...v7.103.0) (2026-12-19)
+
+### Features
+
+* **vantage:** blue accent and rose marks ([3a14684](https://github.com/orchard-suite/vantage/commit/3a14684734d36bb7b566c3b0f951c33e12d81f6b))
+
 ## [7.102.1](https://github.com/orchard-suite/vantage/compare/v7.102.0...v7.102.1) (2026-12-19)
 
 ### Bug Fixes
