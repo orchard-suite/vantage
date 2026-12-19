@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.103.1](https://github.com/orchard-suite/vantage/compare/v7.103.0...v7.103.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** find proof reads sent mail first ([162f5dc](https://github.com/orchard-suite/vantage/commit/162f5dceaabd75354fcb9e04f2844c486a30cf9c))
+
 ## [7.103.0](https://github.com/orchard-suite/vantage/compare/v7.102.1...v7.103.0) (2026-12-19)
 
 ### Features
