@@ -226,8 +226,8 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const when = (at[0]?.at ?? new Date()).toISOString();
   await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
   if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
-  // Where it stands shows on the item it works (VAN-5085).
-  if (change.sql && row.works) await tellItemPeople(tx, [conversationId]);
+  // Where it stands shows on the item it works, by its opening or its claim (VAN-5085).
+  if (change.sql) await tellItemPeople(tx, [conversationId]);
   return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
 }
 
@@ -465,7 +465,7 @@ export async function deleteConversations(db: Db, owner: Owner, ids?: readonly s
     const which = ids ? 'and id = any($3::text[])' : '';
     const args = ids ? [owner.orgId, owner.userId, ids] : [owner.orgId, owner.userId];
     // Told before they go: an item a deleted conversation worked shows it no more (VAN-5085).
-    await tellItemPeople(tx, (await tx.query<{ id: string }>(`select id from sprout_conversations where org_id = $1 and user_id = $2 and works is not null ${which}`, args)).map((r) => r.id));
+    await tellItemPeople(tx, (await tx.query<{ id: string }>(`select id from sprout_conversations where org_id = $1 and user_id = $2 ${which}`, args)).map((r) => r.id));
     // A kept conversation leaves the person's list at once and stays a record until the sweep removes it (VAN-5029).
     const hidden = await tx.query<{ id: string; session_id: string | null }>(`update sprout_conversation_rows set hidden_at = now(), day = null where org_id = $1 and user_id = $2 and kept and hidden_at is null ${which} returning id, session_id`, args);
     const removed = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversations where org_id = $1 and user_id = $2 and not kept ${which} returning id, session_id`, args);

@@ -42,7 +42,7 @@ export function defaultModel(ctx: AppContext): string {
 export interface Started {
   readonly row: ConversationRow;
   readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'new';
-  /** A step's button pressed again: the conversation already on the step, and nothing made. */
+  /** A step's button pressed again: the person's conversation already on the item, and nothing made. */
   readonly again?: true;
 }
 
@@ -101,7 +101,9 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const run = open.about !== undefined && 'item' in open.about && open.about.start === true;
   const itemId = opening?.itemId;
   if (step && itemId) {
-    const held = (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'step');
+    // The person's conversation on the item, on this step or working it, is the one the button opens: never a second.
+    const mine = (await onItem(ctx.db, o.orgId, itemId)).filter((c) => c.userId === o.userId);
+    const held = mine.find((c) => c.works === 'step') ?? mine[0];
     if (held) return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
   }
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
