@@ -327,6 +327,11 @@ shared interface kit (buttons, fields, menus and the rest) lives in
 `packages/render/src/kit.ts`; a signed in hub reader sees every part at
 `/kit`. Icon packs
 and their licenses are documented in `packages/render/src/icons/README.md`.
+
+T3 Code wears the same look: `vantage theme t3 --install` publishes the
+Vantage theme, light and dark, to this machine's T3 Code and switches to
+it. It is built from the tokens (`packages/render/src/t3-theme.ts`), so it
+moves when a token moves; run it again after an update.
 The `azure`, `aws`, and `k8s` profiles in `packages/model/profiles` give
 infrastructure diagrams their vendor icons; a document adds its own icons
 and pictures as files beside it (`docs/agent-guide.md`).

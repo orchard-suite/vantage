@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, left, listen, host, bundle, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, left, listen, host, bundle, theme, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -13,6 +13,7 @@ import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { listen } from './listen.ts';
 import { HOST_HELP, hostCommand } from './host.ts';
+import { THEME_HELP, themeCommand } from './theme.ts';
 
 interface Args {
   readonly cmd: string;
@@ -72,6 +73,7 @@ const HELP = `vantage <command> [options]
                   --resume. Only an admin turns it off, on the hub.
 ${HOST_HELP}
 ${BUNDLE_HELP}
+${THEME_HELP}
   init <file>     Write a starter document
   connector run <id>  Run one space connector outside the hub and push what it finds. It signs in as its own OAuth client:
                   --hub <url> --token-url <issuer token endpoint> --client-id <id> --scope <hub app id URI>/.default
@@ -323,6 +325,8 @@ async function main(argv: string[]): Promise<number> {
       console.log(await bundleCommand(restOf(link), positional, flags));
       return 0;
     }
+    case 'theme':
+      return themeCommand(positional, flags);
     case 'init': {
       const file = positional[0] ?? 'architecture.vantage.yaml';
       writeFileSync(file, STARTER, { flag: 'wx' });
