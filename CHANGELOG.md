@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.102.1](https://github.com/orchard-suite/vantage/compare/v7.102.0...v7.102.1) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** reach pin tests from a tool change ([ed33e1f](https://github.com/orchard-suite/vantage/commit/ed33e1f92f0b3c54150ea5e1029ff404d67ae1eb))
+* **vantage:** a step is never sent as a question ([667fc7d](https://github.com/orchard-suite/vantage/commit/667fc7da557b407622ba655cca6b029849c7b60c))
+
 ## [7.102.0](https://github.com/orchard-suite/vantage/compare/v7.101.0...v7.102.0) (2026-12-19)
 
 ### Features
