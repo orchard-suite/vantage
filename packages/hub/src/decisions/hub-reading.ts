@@ -91,7 +91,26 @@ interface Spot {
   readonly text: string;
 }
 
-const paragraphs = (text: string): string[] => text.split(/(\n[ \t]*\n)/);
+/** A fenced block: held whole, wherever its blank lines fall. */
+const FENCE = /(```[\s\S]*?```)/;
+/** Where one paragraph ends and the next begins: blank lines, or the line break before a list item, each with the indent that follows. */
+const BREAK = /(\n(?:[ \t]*\n)+[ \t]*|\n[ \t]*(?=(?:[-*+]|\d+\.)[ \t]))/;
+
+/**
+ * A text as the paragraphs the hub reads one at a time, with what sits
+ * between them, so joining them gives the text back. One item of a list is
+ * a paragraph of its own: a long list with no blank line is never one
+ * paragraph the model must write out whole to change one word.
+ */
+const paragraphs = (text: string): string[] => text.split(FENCE).flatMap((part, i) => (i % 2 ? [part] : part.split(BREAK)));
+
+/** A model token holds about this many characters of prose, counted low so an answer is never cut short. */
+const CHARS_A_TOKEN = 3;
+/** The tokens an answer spends on each paragraph beside its text: the number, the verdict, and why. */
+const VERDICT_TOKENS = 200;
+
+/** The room an answer needs to give a verdict on each paragraph, and to write out `chars` of text. */
+export const roomFor = (count: number, chars = 0): number => 500 + count * VERDICT_TOKENS + Math.ceil(chars / CHARS_A_TOKEN);
 
 /** The prose of a record the hub may reword. The Decision of a record that quotes its person (`said`) is their words (VAN-0017), so it is held whole. */
 export const openFields = (f: Pick<DecisionFields, 'said'>): readonly Prose[] => (f.said.length ? PROSE.filter((p) => p !== 'decision') : PROSE);
@@ -173,7 +192,7 @@ interface Taken {
 async function checked(ask: JsonAsk, model: string, w: WordRead, taken: readonly Taken[]): Promise<{ readonly pass: Taken[]; readonly failed: string[] }> {
   if (!taken.length) return { pass: [], failed: [] };
   const prompt = [`<retired name="${w.cited}" say="${w.use}" />`, ...taken.map((t, i) => `<paragraph n="${i + 1}">\n<before>\n${t.spot.text}\n</before>\n<after>\n${t.text}\n</after>\n</paragraph>`)].join('\n');
-  const answer = Checked.parse(await ask({ model, system: CHECK, prompt, schema: CHECK_SCHEMA, maxTokens: 2000 }));
+  const answer = Checked.parse(await ask({ model, system: CHECK, prompt, schema: CHECK_SCHEMA, maxTokens: roomFor(taken.length) }));
   const pass: Taken[] = [];
   const failed: string[] = [];
   for (const [i, t] of taken.entries()) {
@@ -208,7 +227,9 @@ export async function readWord(ctx: AppContext, orgId: string, w: WordRead, ask:
     '</retired>',
     ...spots.map((s, i) => `<paragraph n="${i + 1}" of="${s.field}">\n${s.text}\n</paragraph>`),
   ].join('\n');
-  const answer = Answer.parse(await ask({ model: writingModel(ctx), system: SYSTEM, prompt, schema: SCHEMA, maxTokens: 4000 }));
+  // The answer writes each rewritten paragraph out whole, so its room is what those paragraphs hold.
+  const room = roomFor(spots.length, spots.reduce((n, x) => n + x.text.length, 0));
+  const answer = Answer.parse(await ask({ model: writingModel(ctx), system: SYSTEM, prompt, schema: SCHEMA, maxTokens: room }));
   const next: Record<Prose, string[]> = { title: paragraphs(f.title), context: paragraphs(f.context), decision: paragraphs(f.decision), design: paragraphs(f.design), consequences: paragraphs(f.consequences) };
   const kept: string[] = [];
   const taken: Taken[] = [];

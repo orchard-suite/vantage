@@ -10018,7 +10018,8 @@ views: []
   Schedule, is read by meaning: on the nightly run the hub's writing
   model reads each paragraph that still says it, and rewrites it where
   it means the retired idea or keeps it where it means something else,
-  tells history, or sits in a person's words. A rewrite changes the name
+  tells history, or sits in a person's words. One item of a list is a
+  paragraph of its own, and a fenced block is never read. A rewrite changes the name
   and the few words that must agree with it, never a word in quotes, a
   block quote, or code font, and never the Decision of a record that
   quotes its person in `said:`: those are their words. The hub checks
@@ -10026,7 +10027,8 @@ views: []
   plain English and says what it said before; a rewrite that fails
   either is not taken, and the use is kept. Either way the card is news
   that ends at once and no person is told, and the same use is never
-  read twice. Only a hub with no writing model files it for a person.
+  read twice. On a hub with no writing model the finding stays open
+  in the program read, on no Inbox, and its page offers the fix.
 - **An item that has not moved is a mark, never a card** (VAN-3205).
   The `quiet-item` finder is retired. An open item with no event for
   its work type's `stale_days` reads Quiet on its page and its plan,

@@ -3504,7 +3504,9 @@ by hand, and published in editions (VAN-3018). The code is
   card is filed as news that ends at once, saying how to undo it
   (VAN-3195). A retired word of prose needs judgment, which the hub's
   writing model gives on the nightly run: it rewrites each paragraph
-  that means the retired idea and keeps the rest, the hub takes no
+  that means the retired idea and keeps the rest (one item of a list is
+  a paragraph of its own, and a fenced block is never read), the hub
+  takes no
   rewrite that changes a quoted word or more than the name, never reads
   the Decision of a record that quotes its person in `said:`, and has a
   second read fail any rewrite that no longer reads as plain English or

@@ -11,6 +11,7 @@ import { raiseFindings } from './raise.ts';
 import { staleRefs } from './facts.ts';
 import { staleFinding, staleReference } from './detectors/stale-reference.ts';
 import { mine } from '../tracking/mine.ts';
+import { roomFor, spotsOf } from '../decisions/hub-reading.ts';
 
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
@@ -137,4 +138,14 @@ describe('stale-reference cards', () => {
     expect((await record('ARC-3009')).decision).toBe('The till is by the Shelf.');
     expect(await bodyOf(t.ctx, (await findItem(t.ctx, ada.principal, ended[0]!)).item)).toContain('kept it: It names an old door, which tells history.');
   }, 30_000);
+
+  test('a long list with no blank line is read one item at a time, with room for the answer to write each out, and a fenced block is never read', () => {
+    const item = (n: number, word: string): string => `${n}. **Step ${n}.** The buyer opens the ${word} and waits. `.padEnd(900, 'x');
+    const list = [item(1, 'Shelf'), item(2, 'till'), '   - under it, the Shelf again', item(3, 'till')].join('\n');
+    const context = `${list}\n\n\`\`\`\nrun Shelf\n\nagain Shelf\n\`\`\``;
+    const spots = spotsOf({ title: 'Orders', context, decision: '', design: '', consequences: '', said: [] }, 'Shelf');
+    expect(spots.map((s) => s.text.slice(0, 12))).toEqual(['1. **Step 1.', '- under it, ']);
+    // 18,000 characters is some 4,500 tokens: an answer with less room is cut off, and the fix never lands.
+    expect(roomFor(1, 18_000)).toBeGreaterThan(4_500);
+  });
 });
