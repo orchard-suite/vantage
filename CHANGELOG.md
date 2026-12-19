@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.99.0](https://github.com/orchard-suite/vantage/compare/v7.98.0...v7.99.0) (2026-12-19)
+
+### Features
+
+* **vantage:** job runs reach the journal as turns ([a6628c2](https://github.com/orchard-suite/vantage/commit/a6628c27e980dbe5afe4d46494eb54d866c7608a))
+
 ## [7.98.0](https://github.com/orchard-suite/vantage/compare/v7.97.0...v7.98.0) (2026-12-19)
 
 ### Features
