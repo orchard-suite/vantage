@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.110.4](https://github.com/orchard-suite/vantage/compare/v7.110.3...v7.110.4) (2026-12-19)
+
+### Bug Fixes
+
+* **vantage:** move to ui v0.1.3, dates show as days ([df30716](https://github.com/orchard-suite/vantage/commit/df30716ec413a9de4f7171e291ff6afb467fb632))
+
 ## [7.110.3](https://github.com/orchard-suite/vantage/compare/v7.110.2...v7.110.3) (2026-12-19)
 
 ### Bug Fixes
