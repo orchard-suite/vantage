@@ -9,6 +9,21 @@ export const ANALYTICS_CSS = `
 .an-tiles em.down{color:var(--warn-ink)}
 .fr-tiles{margin:0 0 14px}
 .fr-turned{color:var(--warn-ink)}
+.fr-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fr-three>div{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
+.fr-tiles .fr-bad{color:var(--bad-ink)}
+.fr-dim{color:var(--muted)}
+.fr-tune{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--fs-s)}
+.fr-tune:last-child{border-bottom:0;padding-bottom:0}
+.fr-tune span{color:var(--muted)}
+.fr-tune .btn{white-space:nowrap}
+.fr-knob{padding:1px 6px;border:1px solid var(--line);border-radius:var(--r-s);font-size:var(--fs-xs);white-space:nowrap}
+.fr-scroll{overflow-x:auto}
+.fr-scroll .run-items td:first-child{white-space:normal}
+.fr-scroll .run-items td.n,.fr-scroll .run-items th.n{white-space:nowrap;padding-left:10px}
+.fr-run{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.fr-latest{margin:10px 0 0;font-size:var(--fs-s)}
+.fr-latest summary{cursor:pointer;color:var(--muted)}
 .an-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 14px}
 .an-grid>.runs-box{min-width:0;overflow-x:auto}
 .an-cols{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--line)}
@@ -40,5 +55,5 @@ export const ANALYTICS_CSS = `
 .run-items th{color:var(--muted);font-size:var(--fs-xs);font-weight:510}
 .run-items td:first-child{white-space:nowrap}
 .run-sec{margin:14px 0 6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-@container main (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-pin{min-width:44px;min-height:44px;top:0;right:0}.an-tiles .an-tile{padding-right:48px}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
+@container main (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-pin{min-width:44px;min-height:44px;top:0;right:0}.an-tiles .an-tile{padding-right:48px}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}.fr-tune{flex-direction:column;align-items:flex-start}}
 `;

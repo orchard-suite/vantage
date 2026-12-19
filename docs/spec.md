@@ -4855,8 +4855,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Friction.** Each person's friction score (VAN-3196), kept by day in
   their time zone for 90 days in `person_days`: the cards on their Inbox
   at its last build each day, by what each asks (a ruling, a choice, a
-  step only they can do, a person's ask, unsorted, or bookkeeping), which
-  the Inbox builder writes; and, from history, which a worker pass keeps
+  step only they can do, a person's ask, unsorted, a gate that waits for
+  their own move, or upkeep that is not theirs to do and whose target is
+  none), which the Inbox builder writes, with each card's life in
+  `card_lives`: the build that first held it, the build that no longer
+  did, and who ended it (its person, an agent of theirs, someone else,
+  the hub, or nobody the events name); and, from history, which a worker pass keeps
   every five minutes, the messages they typed (a turn a hub wake started
   is not typed), the questions asked of them in chat (the `asked` count a
   journal turn carries) and on items, the steps asked of them by kind,
@@ -4868,7 +4872,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   dismissed, and ignored counts come from the finders' own score
   (VAN-3195). A person reads their own at `friction` and `/friction`; the
   top of the page holds its six numbers and nothing else (VAN-5067). A
-  number nothing counted reads not counted, never none.
+  number nothing counted reads not counted, never none. The Friction
+  room (`/admin/friction`, `friction#hub`) sums the same rows for the
+  whole hub or one team (VAN-3081): a System reader reads it and a
+  System admin turns a finder off or on there (VAN-2034); numbers about
+  one person show only to a reader who may see them (VAN-3094). It names
+  what to tune first, each kind of card with the setting that makes it,
+  and what the hub did by itself: its wording fixes to records, the
+  retired words it read and kept, the findings it ended, and the finders
+  it turned off (VAN-3195).
 - **Analytics.** One set of counted facts (`work_facts`), each on its day
   in the estate's time zone with its workspace, scope, person, and agent:
   runs and the items they worked, items shipped with the time from the

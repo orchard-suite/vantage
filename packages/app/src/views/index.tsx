@@ -18,6 +18,7 @@ import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
 import { FrictionView } from './friction.tsx';
+import { FrictionPersonView, FrictionRoomView } from './friction-room.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
 import { TextPageView } from './text-page.tsx';
@@ -130,6 +131,8 @@ const VIEWS: Views = {
   'admin-organization': AdminOrganization,
   'admin-records': AdminRecords,
   'admin-changes': AdminChanges,
+  'admin-friction': FrictionRoomView,
+  'admin-friction-person': FrictionPersonView,
   'admin-sprout': AdminSprout,
   'sprout-records': SproutRecords,
   records: RecordsView,

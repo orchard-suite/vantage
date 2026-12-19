@@ -394,6 +394,7 @@ const ROOM_OF: Readonly<Record<string, Room>> = {
   retention: 'data',
   restores: 'data',
   insights: 'health',
+  finders: 'friction',
   jobs: 'health',
   load: 'health',
   index: 'health',

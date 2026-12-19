@@ -57,7 +57,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   const asked = await db.query<{ day: string; part: string; kind: string | null; n: number }>(
     `select ${DAY('at')} as day,
             case when data->>'asks' in ('ruling', 'choice', 'yours') then data->>'asks' when data->>'step' = 'true' then 'yours'
-                 when actor_kind = 'agent' then 'unsorted' when actor_kind = 'user' then 'person' else 'hub' end as part,
+                 when actor_kind = 'agent' then 'unsorted' when actor_kind in ('person', 'token') then 'person' else 'hub' end as part,
             case when data->>'asks' = 'yours' or data->>'step' = 'true' then coalesce(data->>'needs', 'unnamed') end as kind,
             count(*)::int as n
        from item_events where org_id = $1 and type = 'asked' and at >= $4 and data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
@@ -75,7 +75,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   // A run's claim ends by itself, or a person stops it; a person letting go of their own hold is no run.
   const ended = await db.query<{ day: string; part: string; n: number }>(
     `select ${DAY('at')} as day, case when data->>'how' = 'finished' then 'finished' else 'stopped' end as part, count(*)::int as n
-       from item_events where org_id = $1 and type = 'released' and data->>'userId' = $2 and at >= $4 and (actor_kind <> 'user' or data->>'how' = 'stopped')
+       from item_events where org_id = $1 and type = 'released' and data->>'userId' = $2 and at >= $4 and (actor_kind not in ('person', 'token') or data->>'how' = 'stopped')
       group by 1, 2`,
     args,
   );
@@ -165,5 +165,6 @@ export async function scorePass(db: Db, log?: Logger, now = Date.now()): Promise
     }
   }
   await db.query('delete from person_days where day < (now() - make_interval(days => $1))::date', [KEPT_DAYS + 1]);
+  await db.query('delete from card_lives where gone_at < now() - make_interval(days => $1)', [KEPT_DAYS + 1]);
   return people.length;
 }

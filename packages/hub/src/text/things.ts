@@ -48,6 +48,9 @@ import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubThing } from '../web/hub-text.ts';
 import { wakesThing } from '../tracking/wakes-text.ts';
 import { frictionThing } from '../friction/text.ts';
+import { frictionRoomOf } from '../web/friction-room-data.ts';
+import { frictionRoomText } from '../web/friction-room-text.ts';
+import { can } from '../roles.ts';
 import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsThing } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -256,7 +259,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'wakes':
       return { ...(await wakesThing(ctx, p)), kind: 'markdown' };
     case 'friction':
-      return { ...(await frictionThing(ctx, p)), kind: 'markdown' };
+      return { ...(await frictionThing(ctx, p, can(p, 'friction', 'read') ? frictionRoomText(await frictionRoomOf(ctx, p)) : undefined)), kind: 'markdown' };
     case 'hub-settings':
       return { ...(await hubSettingsThing(ctx, p)), kind: 'yaml' };
     case 'timesheet': {

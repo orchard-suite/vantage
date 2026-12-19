@@ -108,6 +108,8 @@ export const DECLARATIONS: Declarations = {
   'admin-money-jobs': page('admin'),
   'admin-money-job': page('admin'),
   'admin-changes': page('admin'),
+  'admin-friction': page('admin'),
+  'admin-friction-person': page('admin'),
   'admin-sprout': page('admin'),
   'admin-health': page('admin'),
   'admin-organization': page('admin'),

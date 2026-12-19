@@ -3,7 +3,9 @@
  * numbers first, then a section for each measure by day
  * (`friction#cards`, `friction#questions`, `friction#steps`,
  * `friction#filed`, `friction#finders`, `friction#runs`,
- * `friction#releases`). A person reads their own score (VAN-3088).
+ * `friction#releases`). A person reads their own score (VAN-3088). A
+ * reader of the Friction room gets the hub's score under it, as
+ * `friction#hub`, which the caller hands in as text.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -11,10 +13,13 @@ import { sha256 } from '../crypto.ts';
 import { NEEDS } from './cards.ts';
 import { agentAsked, headlineOf, METRICS, RATE_DAYS, scoreOf, type Score } from './read.ts';
 import { findersOf, type Finders } from './finders.ts';
+import { actedShare, waitWords } from './lives.ts';
+
+const sharePct = (x: number | null): string => (x === null ? 'too few to say' : `${Math.round(100 * x)}%`);
 
 export const FRICTION_ADDRESS = 'friction';
 
-const NEED_WORDS = { ruling: 'a ruling', choice: 'a choice', step: 'a step only you can do', person: "a person's ask", unsorted: 'unsorted', bookkeeping: 'bookkeeping' } as const;
+const NEED_WORDS = { ruling: 'a ruling', choice: 'a choice', step: 'a step only you can do', person: "a person's ask", unsorted: 'unsorted', gate: 'waits for your own move', upkeep: 'not yours to do' } as const;
 
 const rate = (n: number | null): string => (n === null ? 'not counted' : n.toFixed(1));
 const share = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}%` : 'none');
@@ -23,7 +28,7 @@ export function frictionText(s: Score, f: Finders | null): string {
   const h = headlineOf(s);
   const L: string[] = [`# Your friction score, the last ${s.days.length} days`, '', `Days run in ${s.zone}; today is ${s.today}. Rates are over the last ${RATE_DAYS} days.`, ''];
   L.push(
-    h.cards ? `- Cards waiting on you: ${h.cards.real} truly need you, ${h.cards.bookkeeping} are bookkeeping${h.cards.unsorted ? `, ${h.cards.unsorted} are unsorted` : ''}.` : '- Cards waiting on you: not counted today yet.',
+    h.cards ? `- Cards waiting on you: ${h.cards.real} truly need you, ${h.cards.gate} wait for your own move, ${h.cards.upkeep} are not yours to do${h.cards.unsorted ? `, ${h.cards.unsorted} are unsorted` : ''}.` : '- Cards waiting on you: not counted today yet.',
     `- Questions in chat per 100 messages you typed: ${rate(h.chatRate)}${h.chatRate === null ? ' (no turn has said how many it asked)' : ` (${h.told} messages said)`}.`,
     `- Questions agents asked on items per 100 messages you typed: ${rate(h.itemRate)} (${h.itemAsked} questions, ${h.typed} messages).`,
     `- Steps asked of you: ${h.steps}.`,
@@ -36,7 +41,10 @@ export function frictionText(s: Score, f: Finders | null): string {
   }
   L.push('', '## Cards', '', '| Day | ' + NEEDS.map((n) => NEED_WORDS[n]).join(' | ') + ' |', '|---|' + NEEDS.map(() => '---').join('|') + '|');
   for (const d of s.days) if (d.cards) L.push(`| ${d.day} | ${NEEDS.map((n) => d.cards![n]).join(' | ')} |`);
-  if (s.kinds.length) L.push('', 'Today by kind:', '', ...s.kinds.map((k) => `- ${k.what}: ${k.n}, ${NEED_WORDS[k.need]}`));
+  if (s.kinds.length) {
+    L.push('', 'By kind, the cards that wait now and those that ended in these days:', '', '| Kind | Asks | Waiting | Ended | You or your agents ended | Middle wait |', '|---|---|---|---|---|---|');
+    for (const k of s.kinds) L.push(`| ${k.what} | ${NEED_WORDS[k.need]} | ${k.open} | ${k.ended} | ${sharePct(actedShare(k))} | ${waitWords(k.wait)} |`);
+  }
   L.push('', '## Questions', '', '| Day | Typed | Chat asked | Turns that said | Agents on items | Ruling | Choice | Yours | Unsorted | Hub itself |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const d of s.days) {
     const i = d.items;
@@ -64,17 +72,18 @@ export function frictionText(s: Score, f: Finders | null): string {
   return `${L.join('\n')}\n`;
 }
 
-export async function frictionThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const text = frictionText(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p));
+export async function frictionThing(ctx: AppContext, p: Principal, hub?: string): Promise<{ address: string; version: string; text: string }> {
+  const text = `${frictionText(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p))}${hub ? `\n${hub}` : ''}`;
   return { address: FRICTION_ADDRESS, version: (await sha256(text)).slice(0, 16), text };
 }
 
-export async function frictionOutline(ctx: AppContext, p: Principal): Promise<string[]> {
+export async function frictionOutline(ctx: AppContext, p: Principal, hub = false): Promise<string[]> {
   const s = await scoreOf(ctx.dbRead, p.orgId, p.userId);
   const h = headlineOf(s);
   return [
-    `${FRICTION_ADDRESS}  your friction score, the last ${s.days.length} days: ${h.cards ? `${h.cards.real} cards truly need you, ${h.cards.bookkeeping} bookkeeping` : 'no cards counted today'}; vantage_read ${FRICTION_ADDRESS}#<section>`,
+    `${FRICTION_ADDRESS}  your friction score, the last ${s.days.length} days: ${h.cards ? `${h.cards.real} cards truly need you, ${h.cards.gate} wait for your own move, ${h.cards.upkeep} not yours to do` : 'no cards counted today'}; vantage_read ${FRICTION_ADDRESS}#<section>`,
     ...(s.turned.length ? [`${FRICTION_ADDRESS}#turned-the-wrong-way  ${s.turned.length}`] : []),
     ...['cards', 'questions', 'steps', 'filed', 'finders', 'runs', 'releases'].map((x) => `${FRICTION_ADDRESS}#${x}`),
+    ...(hub ? [`${FRICTION_ADDRESS}#hub  the whole hub's score, what to tune first, and what the hub did by itself`] : []),
   ];
 }

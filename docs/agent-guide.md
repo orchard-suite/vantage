@@ -9657,9 +9657,19 @@ person reads their own, at `/friction` or `vantage_read friction`.
 - Cards: the cards on their Inbox at its last build each day, sorted
   by what each asks. A question takes the `asks` its agent named; a
   task is a step only they can do; a proposed record or a clash of
-  records is a ruling; a mention a person wrote is a person's ask;
-  the rest is bookkeeping. A question with no `asks` from an agent is
-  unsorted.
+  records is a ruling; a mention a person wrote is a person's ask.
+  Those truly need the person. Every other card is one of two things.
+  A gate waits for the person's own move because someone chose that a
+  person makes it: an OK, a start, a triage. Upkeep is a card the hub
+  raised about the state of things, which is not the person's to do:
+  the target for it is none. A question with no `asks` from an agent
+  is unsorted.
+- Each card's life: the hub follows every card from the Inbox build
+  that first held it to the build that no longer did. Each kind of
+  card shows how many wait, how many ended, the share its own person
+  or their agents ended, and the middle wait. A kind nobody acts on
+  should not be raised; a kind people do act on is real work that
+  should not reach a person.
 - Questions: questions agents asked them per 100 messages they typed,
   in chat and on items. A question the hub asks itself shows apart and
   stays out of the rate. A turn a hub wake started is not typed. In chat
@@ -9675,10 +9685,23 @@ person reads their own, at `/friction` or `vantage_read friction`.
   worse than the three days before it by more than a fifth. The
   score names the release under that number.
 
-Fewer bookkeeping cards, fewer questions, fewer steps, fewer items
-filed and closed the same day, and fewer stopped runs are better.
-Read `friction` before you change how agents ask, file, or run, and
-again after it ships.
+No upkeep cards, fewer gates, fewer questions, fewer steps, fewer
+items filed and closed the same day, and fewer stopped runs are
+better. A gate stays only where someone chose that a person makes the
+move. Read `friction` before you change how agents ask, file, or run,
+and again after it ships.
+
+Whoever runs the hub reads the whole hub's score in the Friction room
+(`/admin/friction`, a System reader and up) and as `friction#hub`:
+six numbers, each with what it is held to; what to tune first, each
+with the one setting that changes it; every kind of card with the
+setting that makes it; the cards by day with each release on its day;
+the upkeep finders, which a System admin turns off or on (`POST
+/api/v1/admin/finders/<id>/off` with one sentence of `why`, or
+`/on`); and what the hub did by itself, so no person had to. It reads
+for the whole hub or one team, over 7, 30, or 90 days. Numbers about
+one person show only to a Platform admin or an org reader (VAN-3094);
+everyone else reads sums.
 
 ### Orchestrate
 

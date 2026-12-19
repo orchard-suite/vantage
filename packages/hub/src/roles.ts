@@ -18,8 +18,8 @@ export const SYSTEM_ROLES = ['reader', 'admin', 'platform'] as const satisfies r
 /** What each role reads as, to a person. */
 export const ROLE_WORDS: Record<SystemRole, string> = { reader: 'System reader', admin: 'System admin', platform: 'Platform admin' };
 
-/** The rooms the Control room's boxes open (VAN-5048): data is Data lifecycle, hub is Hub settings. */
-export const ROOMS = ['people', 'keys', 'workspaces', 'organization', 'records', 'money', 'jobs', 'sprout', 'health', 'data', 'connectors', 'changes', 'hub'] as const;
+/** The rooms the Control room's boxes open (VAN-5048): data is Data lifecycle, hub is Hub settings, friction is the hub's friction score (VAN-3196). */
+export const ROOMS = ['people', 'keys', 'workspaces', 'organization', 'records', 'money', 'jobs', 'sprout', 'health', 'friction', 'data', 'connectors', 'changes', 'hub'] as const;
 export type Room = (typeof ROOMS)[number];
 
 export type Reach = 'read' | 'act';
@@ -33,6 +33,7 @@ export const ROOM_ROLES: Record<Room, Record<Reach, SystemRole>> = {
   money: { read: 'reader', act: 'admin' },
   jobs: { read: 'reader', act: 'admin' },
   health: { read: 'reader', act: 'admin' },
+  friction: { read: 'reader', act: 'admin' },
   data: { read: 'reader', act: 'admin' },
   connectors: { read: 'reader', act: 'admin' },
   changes: { read: 'reader', act: 'admin' },
