@@ -83,6 +83,8 @@ export interface ItemPageModel {
   readonly chart?: number | undefined;
   /** Its owner handed it to their agents to chart, and no run has taken it since: the page says it waits, in place of Plan this. */
   readonly charting?: true | undefined;
+  /** The item is owed to the reader and its kind takes proof: they may find a message that proves it (VAN-3207). */
+  readonly findsProof?: true | undefined;
   /** For a person who writes an item with parts: Start one like this, and whether its space marks it a starter (VAN-0007). */
   readonly stamp?: { readonly starter: boolean } | undefined;
   /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */

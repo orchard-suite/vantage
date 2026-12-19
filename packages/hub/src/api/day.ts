@@ -13,6 +13,7 @@ import { badRequest } from '../http.ts';
 import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
 import { photoIds, photosOf } from '../day/photos.ts';
+import { findProof } from '../tracking/message-find.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -51,6 +52,13 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.get('/day/photos', async (c) => {
     const photos = await photosOf(ctx, principal(c), photoIds(c.req.query('ids')));
     return c.json({ photos }, 200, { 'cache-control': 'private, max-age=86400' });
+  });
+
+  reg.add({ method: 'get', path: '/day/proof', summary: "Find proof for an item in the caller's own mail and Teams (VAN-3207): the messages since it was filed, sent and received, ranked by the people and words it names, read live as the caller and kept nowhere. Only the person the item is owed by asks. Name one as proof with a proof link to its target", tag: 'day', query: ['item'], auth: 'user', responses: { '200': '{ candidates: [{ target, at, dir: out or in, title, who, href?, preview }], gap? }', '400': 'no item, or not the person it is owed by' } });
+  app.get('/day/proof', async (c) => {
+    const item = c.req.query('item');
+    if (!item) throw badRequest('item names the item to find proof for');
+    return c.json(await findProof(ctx, principal(c), item), 200, { 'cache-control': 'no-store' });
   });
 
   return app;
