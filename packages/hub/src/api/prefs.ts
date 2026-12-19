@@ -5,9 +5,10 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { isPersonal, isPrefName, PREF_NAMES, PrefsPatchSchema, STANDING_MAX, type PrefName } from '../prefs/model.ts';
+import { isPersonal, isPrefName, PREF_NAMES, PrefsPatchSchema, type PrefName } from '../prefs/model.ts';
 import { clearOrgPref, clearPref, readOrgPrefs, readPrefs, writeOrgPrefs, writePrefs } from '../prefs/repo.ts';
 import { requireRoom } from '../roles.ts';
+import { overRoom, standingRoom } from '../sprout/stack.ts';
 
 /** The personal preferences among some names: the ones only the person, signed in, sets, and no organization keeps a default for. */
 const personal = (names: readonly string[]): PrefName[] => names.filter(isPrefName).filter(isPersonal);
@@ -29,9 +30,10 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person has preferences');
     const patch = await body(c, PrefsPatchSchema);
     own(p.via, Object.keys(patch));
-    // Only the first import holds more (VAN-5081 point 4): a save waits until the person trims it.
+    // Only the first import holds more (VAN-5081 point 4): a save waits until the person trims it, under the room the rest of their stack leaves (VAN-0027).
     const standing = patch['sprout.instructions'];
-    if (standing !== undefined && standing.length > STANDING_MAX) throw badRequest(`standing instructions hold at most ${STANDING_MAX} characters to save; these have ${standing.length}. Trim them first`);
+    const over = standing ? overRoom(await standingRoom(ctx, p), standing.length) : undefined;
+    if (over) throw badRequest(over);
     const prefs = await writePrefs(ctx.db, p.userId, patch);
     ctx.log.info('me.prefs', { userId: p.userId, set: Object.keys(patch) });
     return c.json({ prefs });

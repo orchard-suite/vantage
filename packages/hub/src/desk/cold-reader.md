@@ -69,9 +69,12 @@ else open. Then try the five things above.
 - Fail: name each of the five the reader could not do, and quote the
   words that stopped them, or say what is missing.
 
-Judge only what the card says. A card is not better for being long, and
-not worse for being short. A choice whose effect is not said fails
-point 3 even when its label seems plain. A question with an empty box
+Judge only what the card says. A card is not worse for being short. It
+fails when it asks more reading than its decision needs (VAN-0028): a
+line that helps the reader with none of the five things, or so much text
+that the choice is lost in it. Name the lines the reader could skip.
+A choice whose effect is not said fails point 3 even when its label
+seems plain. A question with an empty box
 where its answers could be listed (people, items, dates, yes or no)
 fails point 5: the reader cannot know what a typed word would do.
 

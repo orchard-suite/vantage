@@ -5654,7 +5654,10 @@ note you may change has Edit or retract under it.
   Choices are the norm. Send them whenever the answers can be listed:
   people, items, dates, and yes or no are choices. `"words": true` is
   only for a fact nobody but the person holds. A `why` never says the
-  question again: it says what the answer unblocks.
+  question again: it says what the answer unblocks. Write only what the
+  decision needs: the hub counts the words each card asks its person
+  to read, and the daily cold reader fails a card padded with your run's
+  story (VAN-0028).
 
   ```text
   Bad card:
@@ -6122,8 +6125,11 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   instructions, so the standing instructions hold only how they want
   their agents to work. Both keep every version: the page lists them,
   shows any one, and restores one in one act (VAN-5081). A save holds at
-  most 40,000 characters; only the first import from a laptop holds more,
-  and the person trims it below that before any save. A version over the
+  most 40,000 characters, and never more than the person's whole stack
+  leaves: every layer's text together, the estate's through their own,
+  holds at most 44,000 characters (VAN-0027), so a long layer above
+  takes room from theirs. Only the first import from a laptop holds
+  more, and the person trims it below that before any save. A version over the
   cap is view only. The page shows the layers above theirs, folded, and
   checks a draft against them: the lines that repeat or clash with a
   layer above, and a trimmed draft to take or leave.
@@ -10039,7 +10045,9 @@ views: []
     last seven days, two or more (VAN-0014). A miss is a card its reader
     could not act on as written: they pressed Explain, they left it for
     a conversation, the hub refused the ask, or the cold reader that
-    reads each agent's open cards once a day failed it. The writer is an agent,
+    reads each agent's open cards once a day failed it, for a card it
+    could not act on or one that asks more reading than its decision
+    needs (VAN-0028). The writer is an agent,
     a job, or one of the hub's own cards by its title. Its act is to
     read those cards and change how that writer asks;
   - `milestone-late`: a milestone's forecast passes its date (see

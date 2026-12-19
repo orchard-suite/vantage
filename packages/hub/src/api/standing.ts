@@ -17,6 +17,7 @@ import { IMPORT_MAX, STANDING_MAX } from '../prefs/model.ts';
 import { readPrefs, writePrefs } from '../prefs/repo.ts';
 import { suggestStanding, type Above } from '../prefs/suggest.ts';
 import { sessionLayers } from '../sprout/layers-text.ts';
+import { overRoom, standingRoom } from '../sprout/stack.ts';
 
 /** Only a person has a layer of their own. */
 function person(p: Principal): Principal {
@@ -58,12 +59,12 @@ const DraftSchema = z.object({ draft: z.string().max(IMPORT_MAX) }).strict();
 export function standingRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/me/standing', summary: "The caller's standing instructions as their settings page shows them: the text, its size against the cap, every version, the original their own file held, and each layer above theirs that reaches them", tag: 'auth', responses: { '200': '{ text, size, max, over, versions, original?, above }' } });
+  reg.add({ method: 'get', path: '/me/standing', summary: "The caller's standing instructions as their settings page shows them: the text, its size against the cap, every version, the original their own file held, and each layer above theirs that reaches them", tag: 'auth', responses: { '200': '{ text, size, max (the room the stack leaves, VAN-0027), over, stack: { size, budget }, versions, original?, above }' } });
   app.get('/me/standing', async (c) => {
     const p = person(principal(c));
     const text = (await readPrefs(ctx.dbRead, p.userId))['sprout.instructions'];
-    const [list, original, layers] = await Promise.all([versions(ctx.dbRead, p.userId, 'sprout.instructions'), originalOf(ctx.dbRead, p.userId), above(ctx, p)]);
-    return c.json({ text, size: text.length, max: STANDING_MAX, over: text.length > STANDING_MAX, versions: list, ...(original ? { original } : {}), above: layers.map((a) => ({ ...a, size: a.text.length })) });
+    const [list, original, layers, room] = await Promise.all([versions(ctx.dbRead, p.userId, 'sprout.instructions'), originalOf(ctx.dbRead, p.userId), above(ctx, p), standingRoom(ctx, p)]);
+    return c.json({ text, size: text.length, max: room.room, over: text.length > room.room, stack: { size: room.above + text.length, budget: room.budget }, versions: list, ...(original ? { original } : {}), above: layers.map((a) => ({ ...a, size: a.text.length })) });
   });
 
   reg.add({ method: 'get', path: '/me/prefs/:name/versions', summary: `Every version of one of the caller's own layers, newest first: ${VERSIONED.join(', ')}`, tag: 'auth', responses: { '200': '{ versions }', '400': 'a preference that keeps no versions' } });
@@ -89,6 +90,8 @@ export function standingRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const v = await versionOf(ctx.db, p.userId, name, version);
     if (!v) throw notFound(`version ${version} of ${name}`);
     if (!restorable(name, v.value)) throw badRequest(`version ${version} holds ${v.size} characters, over the ${STANDING_MAX} a save may hold; view it and copy from it instead`);
+    const over = name === 'sprout.instructions' ? overRoom(await standingRoom(ctx, p), v.size) : undefined;
+    if (over) throw badRequest(`version ${version} cannot come back as it is: ${over}; view it and copy from it instead`);
     const prefs = await writePrefs(ctx.db, p.userId, { [name]: v.value }, 'restore');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'me.prefs.restore', surface: p.surface, target: `user:${p.userId}`, details: { name, version } });
     return c.json({ prefs });

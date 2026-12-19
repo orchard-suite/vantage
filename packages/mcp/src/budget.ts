@@ -32,6 +32,8 @@ export const BUDGET = {
     instructionsLead: 512,
     /** The descriptions of every skill the plugin ships. Measured 2,419 with twelve skills. */
     skillDescriptions: 2_500,
+    /** A person's whole stack of instructions, every layer's text (VAN-0027): the estate's, each domain's and program's, the persona, their facts, and their own. Measured 43,293 for a person at work who holds four domains, the largest on December 19, 2026. Their own layer gets the room the rest leaves. */
+    stack: 44_000,
     /** The one line the session hook prints in a mapped repository: how many lines bind it, the copy's path, and the held check (VAN-5007). */
     sessionLine: 400,
   },
