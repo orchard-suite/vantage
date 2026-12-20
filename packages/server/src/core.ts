@@ -3,8 +3,8 @@
  * these. Text in, diagnostics and pictures out.
  */
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedGoalsView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
-import { exploreLayouts, layoutGoals, layoutRoadmap, layoutView, type GoalTreeData, type Layout, type QualityMetrics, type RoadmapData, type ScheduleData } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, drawGoals, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
+import { exploreLayouts, layoutGoals, layoutRoadmap, layoutView, RULES, type GoalTreeData, type Layout, type QualityMetrics, type RoadmapData, type ScheduleData } from '@vantage/layout';
+import { contactSheet, declaredSize, deckSheet, drawDeck, drawGoals, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
 import { drawHtmlSync, findChrome } from '@vantage/renderer';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -257,7 +257,9 @@ function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources
     if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.slides.map((s) => s.id).join(', ')}` }] };
     svg = fonts ? one.svg.replace('<style>', `<style>${fonts}`) : one.svg;
   } else {
-    svg = deckSheet(deck.slides.map((s, i) => ({ svg: s.svg, caption: `${i + 1}  ${s.id}${s.frame.problems.length ? '  (does not fit)' : ''}` })), deck.theme, fonts).svg;
+    // A sheet that becomes a PNG is made of small pictures, so the pass that draws it never holds every slide's full picture.
+    const cell = (slide: string): string => (req.format === 'png' ? smallSlide(fonts ? slide.replace('<style>', `<style>${fonts}`) : slide, req.scale ?? 1, deck.style?.fontBytes ?? []) : slide);
+    svg = deckSheet(deck.slides.map((s, i) => ({ svg: cell(s.svg), caption: `${i + 1}  ${s.id}${s.frame.problems.length ? '  (does not fit)' : ''}` })), deck.theme, fonts).svg;
   }
   // A deck's notes are what does not fit, slide by slide, so an agent reads what to cut beside the picture.
   const empty = layoutView(model, view);
@@ -266,6 +268,17 @@ function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources
   const layout = { ...empty, width: Number(size?.[1] ?? 1), height: Number(size?.[2] ?? 1), metrics: { ...empty.metrics, notes } };
   const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 1, fonts: deck.style?.fontBytes ?? [] }).bytes : undefined;
   return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
+}
+
+/**
+ * A slide as the small picture a contact sheet shows of it, drawn alone. A drawn slide carries a picture four
+ * times a screen, and a sheet that nests every slide whole makes one pass decode them all at once: a long deck
+ * then takes more memory than a hub's process has. Drawn one at a time, only one full picture is held.
+ */
+function smallSlide(svg: string, scale: number, fonts: readonly Uint8Array[]): string {
+  const { width, height } = declaredSize(svg) ?? { width: RULES.slide.width, height: RULES.slide.height };
+  const png = renderPng(svg, { width: Math.ceil(RULES.slide.sheetW * scale), fonts }).bytes;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" href="data:image/png;base64,${Buffer.from(png).toString('base64')}"/></svg>`;
 }
 
 /** The title block for a document, from the request or the document's own metadata. */
