@@ -34,10 +34,11 @@ export function queryOptions(o: DisplayOptions, opens: ViewId): DisplayOptions {
 }
 
 const STANDS: readonly Group[] = [
-  { id: 'done', text: 'Work done', mark: { kind: 'ring', cls: 'done' } },
-  { id: 'in-progress', text: 'Work under way', mark: { kind: 'ring', cls: 'in-progress' } },
-  { id: 'not-started', text: 'Work not started', mark: { kind: 'ring', cls: 'not-started' } },
-  { id: 'parked', text: 'Work dropped', mark: { kind: 'ring', cls: 'parked' } },
+  { id: 'shipped', text: 'Work shipped', mark: { kind: 'ring', cls: 'done' } },
+  { id: 'building', text: 'Work building', mark: { kind: 'ring', cls: 'in-progress' } },
+  { id: 'planned', text: 'Work in a plan', mark: { kind: 'ring', cls: 'not-started' } },
+  { id: 'backlog', text: 'Work in the backlog', mark: { kind: 'ring', cls: 'not-started' } },
+  { id: 'dropped', text: 'Work dropped', mark: { kind: 'ring', cls: 'parked' } },
   { id: '', text: 'No work named' },
 ];
 

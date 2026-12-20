@@ -29,12 +29,13 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * Every page reads which of the reader's journals have today's page, one
  * statement, and Today's journal reads the reader's day, one more (VAN-5080).
  * An item's page reads the conversations that work it now, one statement (VAN-5085).
+ * A piece of work's page reads who asked for it, one statement (VAN-3211).
  */
 const BUDGETS: Record<string, number> = {
   '/': 36,
   '/w/beacon': 45,
-  '/w/beacon/work/BCN-1': 72,
-  '/w/beacon/work/BCN-2': 75,
+  '/w/beacon/work/BCN-1': 73,
+  '/w/beacon/work/BCN-2': 76,
   '/w/beacon/beacon-map': 33,
 };
 

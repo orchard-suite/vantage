@@ -33,6 +33,9 @@ import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
+import { askedFor, requestStage } from './request-status.ts';
+import { isWork } from './proof-close.ts';
+import { STAGE_WORDS } from './work-behind.ts';
 import { askerStanding, type AskerStanding } from '../filers.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { moneyOf, type MoneyView } from '../money/outcome.ts';
@@ -72,6 +75,8 @@ export interface Card {
   readonly trackerWords?: true;
   /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
   readonly askerStands?: AskerStanding;
+  /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
+  readonly askedBy?: readonly string[];
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
   readonly owner: string | null;
   /** The scope it serves; its workspace's when it names none. */
@@ -222,6 +227,8 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const plan = await planOfItem(ctx, def, item);
   const inPlan = await planPlace(ctx, p, item);
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
+  const stage = await requestStage(ctx, p, def, item);
+  const askedBy = isWork(def) ? await askedFor(ctx, p, item) : [];
   const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
   return {
     key: item.key,
@@ -229,8 +236,10 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     kindName: kind.name,
     title: item.title,
     state: item.state,
-    stateText: stateOf(def, item.state)?.text ?? item.state,
+    // A request that waits on its work reads that work's stage (VAN-3211).
+    stateText: stage ? STAGE_WORDS[stage] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
+    ...(askedBy.length ? { askedBy } : {}),
     since: dayOf(item.stateSince),
     filed: dayOf(item.createdAt),
     asker,

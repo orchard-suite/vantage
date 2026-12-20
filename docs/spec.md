@@ -5479,7 +5479,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `proof` link to work that exists, an item or another hub's item read
   by the `vantage-hub` connector), the hub resolves it by that proof
   once the work is done, asks its owner when all of it was dropped, and
-  a person may resolve it with a note. Its Done when is one its builders
+  a person may resolve it with a note. While it waits on its work it has
+  no status of its own (VAN-3211, `tracking/request-status.ts`): its
+  card, its row, and its stage line read the work's stage, the least far
+  along of its pieces (Backlog, In a plan, Building, Shipped,
+  `tracking/work-behind.ts`), and the work's card names everyone who
+  asked through a request that names it. Its Done when is one its builders
   prove, never one that waits on its asker: triage rewords a line worded
   from the asker's side (VAN-3206). Another hub's item closes with its
   grade and its lines met there, and once every such item is proven

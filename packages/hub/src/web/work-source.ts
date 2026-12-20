@@ -21,7 +21,8 @@ import { hueOf, type Cell, type Group, type Grouping, type ListRow, type Mark, t
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
 import { kindWords } from './work-day.ts';
-import type { WorkBehind } from '../tracking/work-behind.ts';
+import { STAGE_WORDS, type WorkBehind } from '../tracking/work-behind.ts';
+import { waitsOnWork } from '../tracking/request-work.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
@@ -152,7 +153,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const href = itemUrl(r.workspace, r.key);
   // Across kinds, each row reads its state in its own kind's words.
   const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
-  const stateText = own?.states.find((s) => s.id === r.state)?.text ?? r.state;
+  // A request that waits on its work reads that work's stage (VAN-3211).
+  const stateText = r.work && own && waitsOnWork(own, r.state) && r.work.stage !== 'dropped' ? STAGE_WORDS[r.work.stage] : (own?.states.find((s) => s.id === r.state)?.text ?? r.state);
   const cols = r.columns ?? {};
   const parent = parentOf(r);
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
@@ -194,7 +196,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   groups['parent'] = parent ?? '';
   groups['epic'] = epicGroup(r);
   groups['plan'] = planOf(r);
-  groups['work'] = r.work?.cls ?? '';
+  groups['work'] = r.work?.stage ?? '';
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;
   const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.resume ? { kind: 'text', text: r.resume } : undefined;
