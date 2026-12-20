@@ -64,7 +64,7 @@ it would reopen, each reopening a challenge on its record
 
 - **Check a new idea against the spine first** (`guide#running-a-program`).
   The program's `vantage.yaml` names its spine page (`spine:`). An idea
-  that fits a seam is an item under the initiative it serves; file it or
+  that fits a seam is an item under the epic it serves; file it or
   propose it, with no record. Only one that adds or changes a block or a
   seam needs a record (`decide`), which changes the spine in the same
   pass. One that contradicts a line is a question for the owner.
@@ -103,10 +103,10 @@ it would reopen, each reopening a challenge on its record
   and no person approves one (VAN-3186). Write a proposal (`PROP`) only
   for its horizon, when it has none and your policy does not list
   `horizon`; never try a change first to see. Never
-  leave a new item unsized. A parent is an initiative, or an item under
-  one: find it before you weigh the initiatives. Read the item's body for
+  leave a new item unsized. A parent is an epic, or an item under
+  one: find it before you weigh the epics. Read the item's body for
   the items it names or builds on, and their parents; an item that
-  extends another goes under it. When no item and no initiative fits,
+  extends another goes under it. When no item and no epic fits,
   leave it flat and note why on it: where an item is filed is never a
   question for the owner (VAN-3186).
 - **Act on a roadmap health insight**, one of the five below
@@ -122,10 +122,10 @@ it would reopen, each reopening a challenge on its record
     to an agent when it is ready (`delegate`), or move it out of now
     (`horizon`).
   - `now-unordered`: place the items in now in the order they serve the
-    initiative (`order`).
+    epic (`order`).
   - `seamless-record`: a record is the owner's. Ask them whether it
     changes a seam (then the spine gains it) or is an idea that belongs
-    as an item under its initiative.
+    as an item under its epic.
 - **Keep the plan true.** When a forecast, a milestone at risk, a slip in
   `#late`, or a risk says the plan is wrong, change the plan only where
   the policy lists the act (`dates`, `horizon`, `order`, `link`).
@@ -162,7 +162,7 @@ it would reopen, each reopening a challenge on its record
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
   in `now`, nothing open they wait on, and an owner. An item with no
   parent goes under the parent it serves, found as triage finds it: the
-  item it names or builds on first, and an initiative only when no item
+  item it names or builds on first, and an epic only when no item
   fits. Note your pick; it stays flat when nothing fits: never a
   question (VAN-3186). At a
   steering department, a quiet program or one far under its share needs
@@ -176,7 +176,7 @@ it would reopen, each reopening a challenge on its record
   each the best (`choice`), or a fact only the owner holds (`yours`). A
   step only the owner can do is a step card (`task`), never a question.
   The hub refuses any other. Where an item is filed, which parent it
-  serves (the item it builds on before any initiative), who owns it,
+  serves (the item it builds on before any epic), who owns it,
   and whether agents take it are yours: pick,
   note your pick on the item, and go on. Write it for an owner who opens it
   cold: name each item by its title, say in `why` what their answer
@@ -185,7 +185,7 @@ it would reopen, each reopening a challenge on its record
   pick: when every answer does, you have not found the parent yet. Never ask leave to propose: the
   proposal is the question, and its owner answers it by accepting or
   declining. A date, a promise, a priority
-  between initiatives, and a dismissal are the owner's; a forecast, a count,
+  between epics, and a dismissal are the owner's; a forecast, a count,
   or who holds what is not.
 
 ## Finish

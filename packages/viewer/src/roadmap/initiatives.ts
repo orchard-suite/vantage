@@ -87,7 +87,7 @@ export function renderInitiatives(host: InitiativesHost): HTMLElement {
   // A program with no initiative takes one quiet line, not a band, unless it is the one asked for.
   const bare = shown.length > 1 ? shown.filter((p) => !p.streams.length) : [];
   for (const p of shown) if (!bare.includes(p)) out.appendChild(band(host, p));
-  if (bare.length) out.appendChild(h('p', 'in-none', `No initiative with open parts in ${listed(bare.map((p) => p.name))}.`));
+  if (bare.length) out.appendChild(h('p', 'in-none', `No epic with open parts in ${listed(bare.map((p) => p.name))}.`));
   return out;
 }
 
@@ -102,7 +102,7 @@ function legend(host: InitiativesHost): HTMLElement {
   if (regroup) {
     const seg = h('div', 'in-group');
     seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'Group the initiatives');
+    seg.setAttribute('aria-label', 'Group the epics');
     seg.appendChild(h('span', 'in-group-l', 'Group'));
     for (const [id, word] of INITIATIVES_GROUPS) {
       const b = h('button', 'in-group-b', word);
@@ -129,7 +129,7 @@ const found = (host: InitiativesHost, p: ScheduleProgram): Entry[] => p.streams.
 /** A band for each horizon, across every program shown, in flight first within each; an initiative with none comes last. */
 function horizons(host: InitiativesHost, shown: readonly ScheduleProgram[]): HTMLElement[] {
   const all = shown.flatMap((p) => found(host, p));
-  if (!all.length) return [h('p', 'in-none', 'No initiative here has open parts.')];
+  if (!all.length) return [h('p', 'in-none', 'No epic here has open parts.')];
   const met = [...new Set(all.map((e) => e.s.horizon ?? ''))];
   const rank = (x: string): number => (x === '' ? 99 : HORIZONS.includes(x.toLowerCase()) ? HORIZONS.indexOf(x.toLowerCase()) : 3 + met.indexOf(x));
   return met
@@ -139,7 +139,7 @@ function horizons(host: InitiativesHost, shown: readonly ScheduleProgram[]): HTM
       const sec = h('section', 'in-prog');
       sec.dataset['horizon'] = hz;
       const head = h('header', 'in-prog-head');
-      head.append(h('h2', undefined, hz ? hz[0]!.toUpperCase() + hz.slice(1) : 'No horizon'), h('span', 'in-prog-sub', `${plural(lines.length, 'initiative')} · ${lines.filter(moves).length} moving`));
+      head.append(h('h2', undefined, hz ? hz[0]!.toUpperCase() + hz.slice(1) : 'No horizon'), h('span', 'in-prog-sub', `${plural(lines.length, 'epic')} · ${lines.filter(moves).length} moving`));
       sec.appendChild(head);
       const rows = h('ol', 'in-rows');
       lines.forEach((e, n) => rows.appendChild(row(host, e.p, e.s, e.run, n + 1, true)));
@@ -160,7 +160,7 @@ function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
   const head = h('header', 'in-prog-head');
   const name = h(p.url ? 'a' : 'span', 'in-prog-name', p.name);
   if (p.url && name instanceof HTMLAnchorElement) name.href = p.url;
-  const said = lines.length ? [`${plural(lines.length, 'initiative')} in this order`, `${moving} moving`, `${plural(builders, 'builder')} at work${free ? `, ${plural(free, 'free slot')}` : ''}`] : [p.streams.length ? 'No initiative matches the words' : 'No initiative has open parts'];
+  const said = lines.length ? [`${plural(lines.length, 'epic')} in this order`, `${moving} moving`, `${plural(builders, 'builder')} at work${free ? `, ${plural(free, 'free slot')}` : ''}`] : [p.streams.length ? 'No epic matches the words' : 'No epic has open parts'];
   head.append(h('h2', undefined), h('span', 'in-prog-sub', said.join(' · ')));
   head.firstElementChild!.appendChild(name);
   sec.appendChild(head);
@@ -169,7 +169,7 @@ function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
   lines.forEach((e, n) => rows.appendChild(row(host, p, e.s, e.run, n + 1, false)));
   sec.appendChild(rows);
   const loose = Object.values(p.cards).filter((c) => !c.stream).length;
-  if (loose && !host.words) sec.appendChild(h('p', 'in-loose', `${plural(loose, 'open item')} ${loose === 1 ? 'sits' : 'sit'} under no initiative. Builders shows ${loose === 1 ? 'it' : 'them'}.`));
+  if (loose && !host.words) sec.appendChild(h('p', 'in-loose', `${plural(loose, 'open item')} ${loose === 1 ? 'sits' : 'sit'} under no epic. Builders shows ${loose === 1 ? 'it' : 'them'}.`));
   return sec;
 }
 
@@ -212,7 +212,7 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   if (s.order) {
     const by = h(s.order.url ? 'a' : 'span', 'sc-act in-carried', 'Open order');
     if (s.order.url && by instanceof HTMLAnchorElement) by.href = s.order.url;
-    by.title = `${s.order.key} (${s.order.title}) carries this initiative`;
+    by.title = `${s.order.key} (${s.order.title}) carries this epic`;
     end.appendChild(by);
   } else if (asks) {
     const go = h('a', 'sc-act in-answer', 'Answer');
@@ -222,7 +222,7 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   } else if (host.order && p.steer && p.orders && run.length) {
     const go = h('button', 'sc-act primary in-order', 'Start');
     go.type = 'button';
-    go.title = 'Order the initiative whole, from its first part';
+    go.title = 'Order the epic whole, from its first part';
     go.addEventListener('click', () => host.order!(p.id, s.key));
     end.appendChild(go);
   }

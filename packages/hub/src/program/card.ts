@@ -56,14 +56,14 @@ const pageHead = <T,>(p: Page<T>, what: string, many?: string): string => (p.tot
 
 /** The lineup's answer, then the open work no initiative reaches, so a reader that asks what is next sees all the program holds (VAN-5041). */
 function nextSection(f: ProgramFacts, goal: ProgramFacts['goal']): Section {
-  const streams = f.next.length ? `${plural(f.next.length, 'initiative')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}` : 'nothing on the roadmap may start now';
-  const loose = f.stray.total ? `${plural(f.stray.total, 'open item')} off the roadmap, which no initiative reaches: sort each under an initiative, or close it` : '';
+  const streams = f.next.length ? `${plural(f.next.length, 'epic')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}` : 'nothing on the roadmap may start now';
+  const loose = f.stray.total ? `${plural(f.stray.total, 'open item')} off the roadmap, which no epic reaches: sort each under an epic, or close it` : '';
   const rows = [
     ...f.next.flatMap((x) => [one(`- ${x.stream}: ${x.next ? `${x.next.key} ${x.next.title} (${x.next.state})` : 'nothing may start now'}`), ...x.skipped.map((y) => one(`  - skipped ${y.key} ${y.title}: ${y.note ?? ''}`))]),
     ...(goal ? [one(`- next item to hand out: ${goal.key} ${goal.title}${goal.first.key === goal.key ? ` (${goal.first.state})` : `, which starts at ${goal.first.key} ${goal.first.title} (${goal.first.state})`}`)] : []),
     ...f.stray.rows.map((r) => one(`- off the roadmap: ${r.key} ${r.title} (${r.state})${r.note ? `, ${r.note}` : ''}`)),
   ];
-  return { part: 'next', title: 'Next, by running initiative (the lineup)', head: [streams, ...(goal ? [`the next item to hand out is ${goal.key} ${goal.title}`] : []), ...(loose ? [loose] : [])].join('; '), rows, total: f.next.length + (goal ? 1 : 0) + f.stray.total, deeper: 'guide#the-one-order' };
+  return { part: 'next', title: 'Next, by running epic (the lineup)', head: [streams, ...(goal ? [`the next item to hand out is ${goal.key} ${goal.title}`] : []), ...(loose ? [loose] : [])].join('; '), rows, total: f.next.length + (goal ? 1 : 0) + f.stray.total, deeper: 'guide#the-one-order' };
 }
 
 function sections(v: ProgramView): Section[] {
@@ -78,7 +78,7 @@ function sections(v: ProgramView): Section[] {
   const goal = f.goal && !f.next.some((x) => x.stream.startsWith(`${f.goal!.key} `)) ? f.goal : undefined;
   const spend = f.agents.spend.map((s) => `${s.amount.toFixed(2)} ${s.currency} over ${plural(s.runs, 'run')}`).join(', ');
   const out: Section[] = [
-    { part: 'outcome', title: 'Initiative and owner', head: `Owner: ${v.scope.steward ?? 'no steward named'}; ${v.health.grade}${v.health.why.length ? ` (${v.health.why.slice(0, 3).join(', ')})` : ''}`, rows: v.profile.map((x) => one(`- ${fieldTitle(x.field)}: ${x.value}${x.from ? ` (from ${x.from})` : ''}`)), total: v.profile.length, deeper: `vantage_read scopes/${id}` },
+    { part: 'outcome', title: 'Epic and owner', head: `Owner: ${v.scope.steward ?? 'no steward named'}; ${v.health.grade}${v.health.why.length ? ` (${v.health.why.slice(0, 3).join(', ')})` : ''}`, rows: v.profile.map((x) => one(`- ${fieldTitle(x.field)}: ${x.value}${x.from ? ` (from ${x.from})` : ''}`)), total: v.profile.length, deeper: `vantage_read scopes/${id}` },
     nextSection(f, goal),
     { part: 'roadmap', title: 'Roadmap by horizon', head: roadTotal ? f.roadmap.map((h) => `${h.horizon}: ${Object.entries(h.states).map(([s, n]) => `${n} ${s}`).join(', ')}`).join('; ') : 'none; a roadmap is a kind built on roadmap-item (guide#roadmaps)', rows: f.roadmap.flatMap((h) => h.open.map((r) => one(`- ${h.horizon}: ${r.key} ${r.title} (${r.state})`))), total: f.roadmap.reduce((s, h) => s + h.open.length, 0) },
     { part: 'milestones', title: 'Milestones', head: f.milestones.total ? `${plural(f.milestones.total, 'open milestone')}, ${atRisk} at risk` : 'none', rows: f.milestones.rows.map(msRow), total: f.milestones.total, deeper: 'vantage_read <KEY>#forecast' },
@@ -86,7 +86,7 @@ function sections(v: ProgramView): Section[] {
     { part: 'waits', title: 'Chains held by an open wait', head: pageHead(f.waits, 'item'), rows: f.waits.rows.map(itemRow), total: f.waits.total, deeper: 'vantage_read <KEY>#links' },
     { part: 'late', title: 'Overdue and aging', head: f.overdue.total || f.aging.total ? `${f.overdue.total} overdue, ${f.aging.total} aging (in progress with no move for ${AGING_DAYS} days or more)` : 'none', rows: late.map(itemRow), total: f.overdue.total + f.aging.total, deeper: 'vantage_read <KEY>#history' },
     { part: 'overruns', title: 'Open work past one run', head: f.overruns.total ? `${plural(f.overruns.total, 'item')} still open after more than one run; a size promises one sitting, so split it or resize it` : 'none', rows: f.overruns.rows.map(itemRow), total: f.overruns.total, deeper: 'vantage_read <KEY>#runs' },
-    { part: 'budgets', title: 'Initiatives past their budget', head: f.budgets.total ? `${plural(f.budgets.total, 'initiative')} spent past its budget or forecast to pass it, at its pace to its forecast finish` : 'none', rows: f.budgets.rows.map(itemRow), total: f.budgets.total, deeper: 'vantage_read budgets' },
+    { part: 'budgets', title: 'Epics past their budget', head: f.budgets.total ? `${plural(f.budgets.total, 'epic')} spent past its budget or forecast to pass it, at its pace to its forecast finish` : 'none', rows: f.budgets.rows.map(itemRow), total: f.budgets.total, deeper: 'vantage_read budgets' },
     { part: 'orphan', title: 'Orphans', head: f.orphan.total ? `${plural(f.orphan.total, 'item')} whose commits all shipped, and nothing says whose turn it is, so nothing will move them` : 'none', rows: f.orphan.rows.map(itemRow), total: f.orphan.total, deeper: 'vantage_read <KEY>' },
     { part: 'closing', title: 'Closing lag', head: f.closing.length ? `from the release that carried an item's last commit to its done move, over ${CLOSING_DAYS} days: ${f.closing.map((c) => `${c.kind} ${c.median} days in the middle`).join(', ')}` : `nothing released closed in ${CLOSING_DAYS} days`, rows: f.closing.map((c) => one(`- ${c.kind}: ${plural(c.items, 'item')}, ${c.median} days in the middle, ${c.worst} at most`)), total: f.closing.length, deeper: `vantage_read program/${id}#orphan` },
     { part: 'unproven', title: 'Done, awaiting proof', head: f.unproven.total ? `${plural(f.unproven.total, 'item')} done on someone's word whose named proof has not certified them; check the proof, or unlink what will never come` : 'none', rows: f.unproven.rows.map(itemRow), total: f.unproven.total, deeper: 'vantage_read <KEY>' },

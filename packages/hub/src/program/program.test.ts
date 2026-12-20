@@ -66,7 +66,7 @@ describe('the program read', () => {
     const card = (await read(t.ctx, a, ['program/shop'])).text;
     const body = card.slice(card.indexOf('\n') + 1);
     expect(body.length).toBeLessThanOrEqual(BUDGET.programChars);
-    for (const h of ['## Initiative and owner', '## Roadmap by horizon', '## Milestones', '## Critical path and slack', '## Chains held by an open wait', '## Overdue and aging', '## Questions and reviews waiting on people', '## Open risks by exposure', '## Requests not triaged', '## Proposals waiting', '## Open insights', "## Departures from the scope's standard", '## Agent load and spend', '## Programs under it, worst first']) expect(body).toContain(h);
+    for (const h of ['## Epic and owner', '## Roadmap by horizon', '## Milestones', '## Critical path and slack', '## Chains held by an open wait', '## Overdue and aging', '## Questions and reviews waiting on people', '## Open risks by exposure', '## Requests not triaged', '## Proposals waiting', '## Open insights', "## Departures from the scope's standard", '## Agent load and spend', '## Programs under it, worst first']) expect(body).toContain(h);
     for (const part of ['roadmap', 'milestones', 'late', 'risks', 'requests', 'programs', 'since']) expect(body).toContain(`more: vantage_read program/shop#${part}`);
     expect(body).toContain('Outcome: Shoppers pay in one step');
   });

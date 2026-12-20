@@ -108,7 +108,7 @@ export async function startWait(db: Db, ctx: Pick<AppContext, 'config'>, def: Pi
   const top = await streamTop(db, s.id);
   const started = await startedIn(db, s.orgId, top, s.kindId, s.id);
   if (started.length < limit) return undefined;
-  const stream = top ? `the initiative of ${link(top)}` : 'the initiative of work under no initiative';
+  const stream = top ? `the epic of ${link(top)}` : 'the epic of work under no epic';
   const items = started.map((x) => `${link(x)} (${x.holder ? `held by ${x.holder}` : 'nobody holds it'})`).join(', ');
   return `${s.key} waits: ${stream} starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${items} ${started.length === 1 ? 'is' : 'are'} started (VAN-3165). Finish ${started.length === 1 ? 'it' : 'one'}, or its owner sets it aside, and ${s.key} may start`;
 }
@@ -140,9 +140,9 @@ export async function inFlightLines(db: Db, ctx: Pick<AppContext, 'config'>, org
   const streams = await inFlight(db, orgId, kindIds);
   const link = (x: Pick<Started, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));
   const total = streams.reduce((n, g) => n + g.items.length, 0);
-  if (!total) return ['in flight: nothing; no initiative has an item started'];
+  if (!total) return ['in flight: nothing; no epic has an item started'];
   return [
-    `in flight, by initiative (${total}):`,
-    ...streams.flatMap((g) => [`  ${g.top ? link(g.top) : 'work under no initiative'}:`, ...g.items.map((x) => `    ${link(x)}  ${x.state}  ${x.holder ? `held by ${x.holder}` : 'nobody holds it'}`)]),
+    `in flight, by epic (${total}):`,
+    ...streams.flatMap((g) => [`  ${g.top ? link(g.top) : 'work under no epic'}:`, ...g.items.map((x) => `    ${link(x)}  ${x.state}  ${x.holder ? `held by ${x.holder}` : 'nobody holds it'}`)]),
   ];
 }

@@ -129,7 +129,7 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
       return c.json({ jsonrpc: '2.0', error: { code: -32001, message: 'bearer token required' }, id: null }, 401, { 'www-authenticate': challenge });
     }
     if (c.req.method === 'GET' || c.req.method === 'DELETE') {
-      return c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'method not allowed: this server is stateless and offers no initiative' }, id: null }, 405, { allow: 'POST' });
+      return c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'method not allowed: this server is stateless and keeps no connection open' }, id: null }, 405, { allow: 'POST' });
     }
     // A client that lists tools on demand itself, or the laptop bridge, asks for every tool; a journal client (an office chat assistant) asks for the journal tools beside the core.
     const door = createHubMcpServer(ctx, p, { all: c.req.query('tools') === 'all', journal: c.req.query('tools') === 'journal' });

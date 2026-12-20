@@ -108,6 +108,8 @@ describe('the item query', () => {
     expect([await keys('kind: SW type: bug'), await keys('kind: SW type: Bug,task'), await keys('kind: SW type: none'), await keys('kind: SW -type: *')]).toEqual([['AUTH-3'], ['AUTH-3'], ['AUTH-1', 'AUTH-2'], ['AUTH-1', 'AUTH-2']]);
     expect(await keys('parent: AUTH-1')).toEqual(['AUTH-2']);
     expect(await keys('kind: SW parent: none')).toEqual(['AUTH-1', 'AUTH-3']);
+    // An epic is the item at the top of what a piece of work is part of (VAN-3211): its work, work in any epic, and work in none, which leaves the epic itself out.
+    expect([await keys('epic: AUTH-1'), await keys('kind: SW epic: *'), await keys('kind: SW epic: none')]).toEqual([['AUTH-2'], ['AUTH-2'], ['AUTH-3']]);
     expect(await keys('link: waits-on=AUTH-1')).toEqual(['AUTH-3']);
     expect(await keys('kind: SW proof: yes')).toEqual(['AUTH-1']);
     expect(await keys('kind: SW owner: none')).toEqual(['AUTH-1', 'AUTH-2', 'AUTH-3']);
@@ -130,13 +132,13 @@ describe('the item query', () => {
 
   test('answers a page with its total and the query that reads the next, and the columns it asks for', async () => {
     const { ask } = await seeded();
-    const first = (await ask('kind: SW sort: key limit: 2 columns: parent,waits-on,parts')).body;
+    const first = (await ask('kind: SW sort: key limit: 2 columns: parent,epic,waits-on,parts')).body;
     expect(first['total']).toBe(3);
     expect(first['pages']).toBe(2);
-    expect(first['next']).toBe('kind: SW sort: key columns: parent,waits-on,parts limit: 2 page: 2');
+    expect(first['next']).toBe('kind: SW sort: key columns: parent,epic,waits-on,parts limit: 2 page: 2');
     expect((first['rows'] as { key: string; columns: Record<string, string> }[]).map((r) => [r.key, r.columns])).toEqual([
-      ['AUTH-1', { parent: 'none', 'waits-on': 'none', parts: '0/1 done' }],
-      ['AUTH-2', { parent: 'AUTH-1', 'waits-on': 'none', parts: 'none' }],
+      ['AUTH-1', { parent: 'none', epic: 'none', 'waits-on': 'none', parts: '0/1 done' }],
+      ['AUTH-2', { parent: 'AUTH-1', epic: 'AUTH-1', 'waits-on': 'none', parts: 'none' }],
     ]);
     const second = (await ask(first['next'] as string)).body;
     expect((second['rows'] as { key: string }[]).map((r) => r.key)).toEqual(['AUTH-3']);

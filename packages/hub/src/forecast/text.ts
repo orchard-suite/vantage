@@ -49,7 +49,7 @@ export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): str
 export function laneText(f: Pick<ItemForecast, 'lane' | 'line'>): string {
   const n = `${f.lane} item${f.lane === 1 ? '' : 's'}`;
   if (!f.line) return `its owner works ${n} at once in its kind`;
-  const which = f.line.key ? `its line, ${f.line.key},` : 'its line of work under no initiative';
+  const which = f.line.key ? `its line, ${f.line.key},` : 'its line of work under no epic';
   return `${which} starts ${n} at a time${f.line.running ? '' : '; nobody has handed it out, so this counts as if it were handed out today'}`;
 }
 

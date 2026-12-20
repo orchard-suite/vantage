@@ -14,7 +14,7 @@ export function renderFlight(streams: readonly FlightStream[], next: readonly Ne
   el.appendChild(h('h3', undefined, total ? `In flight, ${total}` : 'In flight: nothing started'));
   for (const s of streams) {
     const row = el.appendChild(h('div', 'rm-flight-stream'));
-    row.appendChild(h('span', 'rm-flight-name', s.stream ? s.stream.title : 'Work under no initiative'));
+    row.appendChild(h('span', 'rm-flight-name', s.stream ? s.stream.title : 'Work under no epic'));
     for (const x of s.items) {
       const one = row.appendChild(h('button', 'rm-flight-item'));
       one.type = 'button';
@@ -26,13 +26,13 @@ export function renderFlight(streams: readonly FlightStream[], next: readonly Ne
   if (next.length) el.appendChild(h('h3', undefined, 'Next'));
   for (const s of next) {
     const row = el.appendChild(h('div', 'rm-flight-stream'));
-    row.appendChild(h('span', 'rm-flight-name', s.stream ? s.stream.title : 'Work under no initiative'));
+    row.appendChild(h('span', 'rm-flight-name', s.stream ? s.stream.title : 'Work under no epic'));
     if (s.item) {
       const x = s.item;
       const one = row.appendChild(h('button', 'rm-flight-item'));
       one.type = 'button';
       one.append(h('span', 'rm-key', x.key), h('span', undefined, x.title));
-      one.title = `${x.key} ${x.title}: next in its initiative`;
+      one.title = `${x.key} ${x.title}: next in its epic`;
       one.addEventListener('click', () => item(x.key));
     } else row.appendChild(h('span', 'rm-flight-why', 'Nothing may start now'));
     for (const x of s.skipped) row.appendChild(h('span', 'rm-flight-why', `${x.key} skipped: ${x.why}`));

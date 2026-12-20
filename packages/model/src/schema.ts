@@ -286,7 +286,7 @@ export const TimelineItemSchema = z
   .object({
     id: z.string().optional(),
     text: z.string().min(1),
-    lane: z.string().optional().describe('Owner or initiative; one band per lane'),
+    lane: z.string().optional().describe('Owner or epic; one band per lane'),
     start: z.string().describe('ISO date, or a plain label when `scale: ordinal`'),
     end: z.string().optional().describe('Omit for a milestone'),
     color: z.string().optional(),
@@ -363,8 +363,8 @@ export const RoadmapViewSchema = viewBase
   .extend({
     kind: z.literal('roadmap'),
     of: z.string().regex(KIND_REF, 'a kind, as space/kind').optional().describe("The kind whose items it draws, by its address (space/kind); by default the kind this document defines. With a query and no kind, it draws what the query names across kinds"),
-    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166, VAN-3180): schedule, shown as Builders, each program's builders as lanes of the cards they run next in agent time (the default); initiatives, each initiative one line of its parts in the order they run, drawn live on a page and as the timeline in an export; ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
-    toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the initiative a path follows, or a milestone the timeline marks'),
+    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166, VAN-3180): schedule, shown as Builders, each program's builders as lanes of the cards they run next in agent time (the default); initiatives, shown as Epics, each epic one line of its parts in the order they run, drawn live on a page and as the timeline in an export; ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
+    toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the epic a path follows, or a milestone the timeline marks'),
     query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
   })
   .strict();
@@ -480,8 +480,8 @@ export const KindSchema = z
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
     template: z.string().regex(/^[a-z0-9][a-z0-9._@-]*$/).max(120).optional().describe("The agent template Start runs this kind's items on when its person picks none (ORC-0077 point 10): a template from the estate's catalog, by name. The program's default for this kind of item"),
-    start_limit: z.number().int().min(0).max(50).optional().describe('Items one initiative starts at a time (VAN-3165): an initiative counts with its parts, and work under no initiative shares one line of its own. A start past it waits and says why. 0 turns it off. Taken from the base unless named here'),
-    now_limit: z.number().int().min(0).max(50).optional().describe('Initiatives a program holds in now at a time (VAN-3164 point 5): a move into now past it waits and says why. 0 turns it off. Taken from the base unless named here'),
+    start_limit: z.number().int().min(0).max(50).optional().describe('Items one epic starts at a time (VAN-3165): an epic counts with its parts, and work under no epic shares one line of its own. A start past it waits and says why. 0 turns it off. Taken from the base unless named here'),
+    now_limit: z.number().int().min(0).max(50).optional().describe('Epics a program holds in now at a time (VAN-3164 point 5): a move into now past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
     restate: z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))

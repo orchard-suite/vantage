@@ -57,15 +57,15 @@ async function world() {
   return { t, a, b: bob.principal, slug: ws.slug, rate, ran, card };
 }
 
-describe("an initiative's budget against its spend", () => {
+describe("an epic's budget against its spend", () => {
   test('spend is read from logged hours at the rate and from run costs, and a parent carries its parts', async () => {
     const { t, a, rate, ran, card } = await world();
     // With no budget anywhere, the card says nothing about money.
     expect((await card('PLAN-1')).money).toBeUndefined();
     await rate(100);
-    const said = await writeBudgets(t.ctx, a, `- initiative PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`);
+    const said = await writeBudgets(t.ctx, a, `- epic PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`);
     expect(said.message).toBe('saved budgets: 2 set, 0 lifted');
-    expect((await writeBudgets(t.ctx, a, `- initiative PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`)).status).toBe('unchanged');
+    expect((await writeBudgets(t.ctx, a, `- epic PLAN-2: 1000 USD\n- outcome PLAN-3: 500 USD\n`)).status).toBe('unchanged');
     // Six hours on a part of PLAN-2 and a 12.50 USD run on it; a run in another currency is named, not counted.
     await logTime(t.ctx, a, [{ day: dayOf(), hours: 6, item: 'PLAN-4' }]);
     await ran('PLAN-4', 12.5);
@@ -78,33 +78,33 @@ describe("an initiative's budget against its spend", () => {
     const text = (await read(t.ctx, a, ['PLAN-1'])).text;
     expect(text).toContain("budget 1500 USD, its parts' together; spent 612.50 USD (6 hours at 100 USD, 12.50 USD in runs); within its budget; runs in another currency not counted: 3 EUR");
     // Its own budget sits beside what its parts carry, and is the one it is held to.
-    await writeBudgets(t.ctx, a, `- initiative PLAN-1: 600 USD\n- initiative PLAN-2: 1000 USD\n- initiative PLAN-3: 500 USD\n`);
+    await writeBudgets(t.ctx, a, `- epic PLAN-1: 600 USD\n- epic PLAN-2: 1000 USD\n- epic PLAN-3: 500 USD\n`);
     const held = (await card('PLAN-1')).money!;
     expect(held).toMatchObject({ budget: 600, parts: 1500, over: true });
     expect((await read(t.ctx, a, ['PLAN-1'])).text).toContain('budget 600 USD (its parts carry 1500 USD); spent 612.50 USD');
     expect((await read(t.ctx, a, ['PLAN-1'])).text).toContain('past its budget by 12.50 USD');
     // The budgets text lists each outcome with what it spent; a line left out is lifted.
     const budgets = await readBudgets(t.ctx, a);
-    expect(budgets).toContain('- initiative PLAN-1: 600 USD; 612.50 USD is spent');
-    expect((await writeBudgets(t.ctx, a, `- initiative PLAN-2: 1000 USD\n- initiative PLAN-3: 500 USD\n`)).message).toBe('saved budgets: 0 set, 1 lifted');
+    expect(budgets).toContain('- epic PLAN-1: 600 USD; 612.50 USD is spent');
+    expect((await writeBudgets(t.ctx, a, `- epic PLAN-2: 1000 USD\n- epic PLAN-3: 500 USD\n`)).message).toBe('saved budgets: 0 set, 1 lifted');
     // Work that is no outcome takes no budget.
-    await expect(writeBudgets(t.ctx, a, '- initiative PLAN-4: 10 USD\n')).rejects.toThrow('a budget goes on an initiative');
+    await expect(writeBudgets(t.ctx, a, '- epic PLAN-4: 10 USD\n')).rejects.toThrow('a budget goes on an epic');
     // With no rate in its currency, hours are named and priced at nothing.
     const s = await timeSetting(t.ctx.db, a.orgId);
     await writeTime(t.ctx, a, timeText({ ...s, rate: undefined }), 'api');
     expect((await card('PLAN-2')).money).toMatchObject({ labor: 0, spent: 12.5, unpriced: true });
   }, 60_000);
 
-  test('money shows only to readers of numbers about people, and the program read lists initiatives past their budget', async () => {
+  test('money shows only to readers of numbers about people, and the program read lists epics past their budget', async () => {
     const { t, a, b, slug, rate, card } = await world();
     await rate(100);
-    await writeBudgets(t.ctx, a, '- initiative PLAN-2: 300 USD\n- initiative PLAN-3: 500 USD\n');
+    await writeBudgets(t.ctx, a, '- epic PLAN-2: 300 USD\n- epic PLAN-3: 500 USD\n');
     await logTime(t.ctx, a, [{ day: dayOf(), hours: 4, item: 'PLAN-4' }]);
     // An author with no analytics grant sees no money, on the card, its text, its page, or the budgets text, and sets none.
     expect((await card('PLAN-2', b)).money).toBeUndefined();
     expect((await read(t.ctx, b, ['PLAN-2'])).text).not.toContain('money:');
-    expect(await readBudgets(t.ctx, b)).toContain('No initiative budgets you may read.');
-    await expect(writeBudgets(t.ctx, b, '- initiative PLAN-1: 100 USD\n')).rejects.toThrow('may read numbers about people');
+    expect(await readBudgets(t.ctx, b)).toContain('No epic budgets you may read.');
+    await expect(writeBudgets(t.ctx, b, '- epic PLAN-1: 100 USD\n')).rejects.toThrow('may read numbers about people');
     // Bob's own write of what he reads leaves the budgets he cannot see alone.
     await writeBudgets(t.ctx, b, '');
     expect((await card('PLAN-2')).money?.budget).toBe(300);
@@ -113,14 +113,14 @@ describe("an initiative's budget against its spend", () => {
     expect(await page('PLAN-2', (await t.bearer('bob')).headers)).not.toContain('Budget');
     // The program read lists PLAN-2, spent past its budget, and not PLAN-3, which is within its own.
     const part = (await read(t.ctx, a, ['program/shop#budgets'])).text;
-    expect(part).toContain('1 initiative spent past its budget or forecast to pass it');
+    expect(part).toContain('1 epic spent past its budget or forecast to pass it');
     expect(part).toContain('Saved cards (planned): spent 400 USD of 300 USD');
     expect(part).not.toContain('PLAN-3');
     expect((await read(t.ctx, b, ['program/shop#budgets'])).text).toContain('none');
   }, 60_000);
 });
 
-describe("an initiative's money line", () => {
+describe("an epic's money line", () => {
   const base = { currency: 'USD', budget: 1000, parts: null, spent: 400, hours: 4, labor: 400, runs: 0, unpriced: false, rate: { amount: 100, currency: 'USD' }, other: [], over: false } as const;
   test('runs its pace on to the forecast finish and says whether that passes the budget', () => {
     expect(moneyLine({ ...base, finish: { day: '2027-01-15', spent: 900 } })).toBe('budget 1000 USD; spent 400 USD (4 hours at 100 USD); at its pace, 900 USD by 2027-01-15; within its budget');

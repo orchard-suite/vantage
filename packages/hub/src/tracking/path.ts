@@ -166,7 +166,7 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
   if (path.person.length) out.push('person steps first, each one this item cannot finish without; no lane they hold moves until each is done:', ...path.person.map((s) => `  ${personLine(s, name, lineName)}`));
   out.push('lanes, side by side; each takes its steps in the lineup, as many at once as its limit (guide#the-one-order):');
   for (const [i, l] of path.lanes.slice(0, PATH_LANES).entries()) {
-    out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no initiative's line`}`);
+    out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no epic's line`}`);
     // A line the item only crosses names the steps it needs; what runs ahead of them there is a count, never a list.
     const own = l.steps.some((s) => s.why === 'target' || s.why === 'part');
     const shown = own ? l.steps : l.steps.filter((s) => s.need);
@@ -194,7 +194,7 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
 }
 
 /** A line of work under no initiative, by the kind it belongs to. */
-export const looseName = (l: PathLine): string => `the ${l.kind ?? 'items'} items under no initiative`;
+export const looseName = (l: PathLine): string => `the ${l.kind ?? 'items'} items under no epic`;
 
 /** A person step in words; `text` makes a plain value safe where the words go (HTML on the page). */
 export function personLine(s: PersonStep, name: (id: string) => string, lineName: (l: PathLine) => string, text: (v: string) => string = (v) => v): string {

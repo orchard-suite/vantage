@@ -328,7 +328,7 @@ function PartStart({ k, ask }: { readonly k: string; readonly ask: OrderAsk }) {
   const before = ask.goals.length - 1;
   return (
     <span className="part-go">
-      <button type="button" className="btn sm primary" disabled={order.busy} title={before ? `Starts from the top, with the ${before} part${before === 1 ? '' : 's'} before ${k}` : `Starts the initiative with ${k}`} onClick={() => void order.open(ask)}>
+      <button type="button" className="btn sm primary" disabled={order.busy} title={before ? `Starts from the top, with the ${before} part${before === 1 ? '' : 's'} before ${k}` : `Starts the epic with ${k}`} onClick={() => void order.open(ask)}>
         Start
       </button>
       <WriteError text={order.error} />

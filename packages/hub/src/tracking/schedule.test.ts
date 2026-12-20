@@ -42,8 +42,8 @@ describe('the plan of one program', () => {
       item('SW-3', 2, { parentId: 'sw-1', waits: ['SW-2'] }),
       item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
     ];
-    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The initiative' })], orders: [], done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The initiative', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The epic' })], orders: [], done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The epic', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
     // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
     expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
     expect(p.lanes[0]!.likely).toBe(100);
@@ -51,7 +51,7 @@ describe('the plan of one program', () => {
     // SW-3 waits on SW-2, so the chain is critical; SW-4 stands alone.
     expect([p.cards['SW-2']!.critical, p.cards['SW-3']!.critical, p.cards['SW-4']!.critical]).toEqual([true, true, false]);
     // No builder carries SW-4: it waits in the tray, and starts when the one builder frees up.
-    expect(p.tray).toEqual([{ title: 'Work under no initiative', open: 1, likely: 30, atRest: 0, first: { key: 'SW-4', title: 'Another', rank: 4, url: '/w/shop/work/SW-4' }, frees: 0 }]);
+    expect(p.tray).toEqual([{ title: 'Work under no epic', open: 1, likely: 30, atRest: 0, first: { key: 'SW-4', title: 'Another', rank: 4, url: '/w/shop/work/SW-4' }, frees: 0 }]);
     expect(p.cards['SW-4']!.start).toBe(100);
     expect(p.folded).toBe(false);
   });
@@ -145,7 +145,7 @@ describe('the schedule a reader opens', () => {
     expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]], ['free', undefined, []]]);
     expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
     expect(shop.order).toEqual([a1, a2, b1]);
-    // Each initiative names what it shipped, with the day, and the order that carries it (VAN-3180).
+    // Each epic names what it shipped, with the day, and the order that carries it (VAN-3180).
     expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.order?.key])).toEqual([[cart, 2, 1, [a0], order], [search, 1, 0, [], undefined]]);
     expect(Date.parse(shop.streams[0]!.recent[0]!.at)).toBeGreaterThan(0);
     expect(shop.cards[a1]!.live?.stuck).toBe(false);
@@ -155,10 +155,10 @@ describe('the schedule a reader opens', () => {
     // The same answer for the kind alone.
     const kind = await t.json(`/api/v1/schedule?kind=PLAN`, { headers: ada.headers });
     expect((kind.body as unknown as ScheduleData).programs[0]!.lanes[0]!.cards).toEqual([a1, a2]);
-    // An initiative's run sheet reads the same plan, in the same run order (VAN-3181).
+    // An epic's run sheet reads the same plan, in the same run order (VAN-3181).
     const sheet = (await t.json(`/api/v1/schedule?item=${cart}`, { headers: ada.headers })).body as unknown as ScheduleData;
     expect(runOf(sheet.programs[0]!, cart).map((c) => c.key)).toEqual(runOf(shop, cart).map((c) => c.key));
-    // An initiative under another reads as one of its own on its page.
+    // An epic under another reads as one of its own on its page.
     const pay = await plan('Pay at the cart', a2);
     const inner = (await t.json(`/api/v1/schedule?item=${a2}`, { headers: ada.headers })).body as unknown as ScheduleData;
     expect(inner.programs[0]!.streams.find((x) => x.key === a2)).toMatchObject({ open: 1, shipped: 0 });

@@ -355,7 +355,7 @@ function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string 
     const first = open.find((i) => !blockOf(i));
     const why = first ? undefined : blockOf(open[0]!);
     out.push({
-      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no initiative' }),
+      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no epic' }),
       open: open.length,
       likely: open.reduce((n, i) => n + i.time.likely, 0),
       atRest: open.filter((i) => i.resting).length,

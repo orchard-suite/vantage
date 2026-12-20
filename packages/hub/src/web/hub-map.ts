@@ -286,7 +286,7 @@ function runsIt(f: HubFacts): MapBox[] {
       col: 'band',
       title: 'Budgets',
       n: f.budgets.set ? n(f.budgets.set) : 'none',
-      small: 'Agent caps, initiative budgets, and job budgets',
+      small: 'Agent caps, epic budgets, and job budgets',
       tone: f.budgets.unpriced ? 'warn' : f.budgets.set ? 'ok' : 'idle',
       status: f.budgets.unpriced ? `${plural(f.budgets.unpriced, 'piece', 'pieces')} of agent work with no cost` : 'All agent work has a cost',
       ...(f.budgets.unpriced ? { issue: { link: plural(f.budgets.unpriced, 'piece', 'pieces'), rest: ' of agent work ended this month without a cost', detail: 'A budget cannot hold what is not priced.', act: ROOMS.money, result: 'Each agent that sent no cost shows its work this month' } } : {}),

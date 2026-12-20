@@ -76,7 +76,7 @@ async function initiatives(tx: Db, kindId: string): Promise<{ named: string[]; t
 async function noInitiative(tx: Db, def: KindDef, s: ItemState): Promise<string> {
   const { named, total } = await initiatives(tx, s.kindId);
   const pick = named.length ? `: ${named.join(', ')}${total > named.length ? `, or one of ${total - named.length} more` : ''}` : '';
-  return `${s.key} sits under no initiative, where the other ${def.name} items sit under one. Put it under the one it serves with parent${pick}, or leave it flat when none fits (VAN-3186)`;
+  return `${s.key} sits under no epic, where the other ${def.name} items sit under one. Put it under the one it serves with parent${pick}, or leave it flat when none fits (VAN-3186)`;
 }
 
 /** What the write left on a roadmap that wants a fix, as words to add to its answer, or empty (VAN-3195). Call inside the write's transaction, once its events are in. */

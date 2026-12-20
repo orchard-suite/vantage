@@ -77,7 +77,7 @@ function css(): void {
 }
 
 /** How to read Initiatives, one press away. */
-const INITIATIVES_HELP = 'Each line is an initiative, numbered in its program\'s order. The meter shows what shipped; each dot is an open part, in the order its parts run. Press a dot to start that part from the top, with every part before it. Order it runs the whole initiative as one order, a part at a time. A name opens what runs next, what shipped, and what crosses other work.';
+const INITIATIVES_HELP = 'Each line is an epic, numbered in its program\'s order. The meter shows what shipped; each dot is an open part, in the order its parts run. Press a dot to start that part from the top, with every part before it. Order it runs the whole epic as one order, a part at a time. A name opens what runs next, what shipped, and what crosses other work.';
 
 /** The width a phone reads under, where the Schedule stacks its lanes. */
 const PHONE = '(max-width: 760px)';
@@ -373,7 +373,7 @@ export class RoadmapSurface {
     const d = await this.withSchedule();
     if (!d) return;
     const p = d.programs.find((x) => x.streams.some((s) => s.key === key));
-    if (!p) return this.say(`${key} is part of a larger initiative, or has no open part a builder can take. Order it from Initiatives.`);
+    if (!p) return this.say(`${key} is part of a larger epic, or has no open part a builder can take. Order it from Epics.`);
     this.order(p.id, key);
   }
 

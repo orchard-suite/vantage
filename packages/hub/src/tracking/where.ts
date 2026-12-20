@@ -80,6 +80,8 @@ export interface FindQuery {
   readonly labelSet?: Readonly<Record<string, boolean>>;
   /** A parent's key, or `none` for items that are part of nothing. */
   readonly parent?: string;
+  /** An epic's key, for every item below it at any depth and never the epic itself; `any` for work that is part of something; `none` for work in no epic: part of nothing, with no part of its own (VAN-3211). */
+  readonly epic?: string;
   /** An item's key: the item and every item below it, at any depth (VAN-5011). */
   readonly under?: string;
   /** An item's key or a record's citation: the approved items whose footing names it (VAN-3111). */
@@ -201,6 +203,12 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     const parent = await findItem(ctx, p, q.parent, reach);
     add((n) => `i.parent_id = $${n}`, parent.item.id);
   }
+  if (q.epic === 'any') where.push('i.parent_id is not null');
+  else if (q.epic === 'none') where.push('(i.parent_id is null and not exists (select 1 from items c where c.parent_id = i.id))');
+  else if (q.epic) {
+    const top = await findItem(ctx, p, q.epic, reach);
+    add((n) => `i.id in (with recursive t(id) as (select c.id from items c where c.parent_id = $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
+  }
   if (q.under) {
     const top = await findItem(ctx, p, q.under, reach);
     add((n) => `i.id in (with recursive t(id) as (select $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
@@ -267,7 +275,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
  */
 /** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */
 function namesPlace(q: FindQuery): boolean {
-  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || q.under || q.restsOn);
+  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || (q.epic && q.epic !== 'any' && q.epic !== 'none') || q.under || q.restsOn);
 }
 
 export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[] }> {

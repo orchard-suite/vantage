@@ -446,7 +446,7 @@ export function aheadLines(a: Pick<ProgramFacts, 'goal' | 'stray'>): string[] {
   if (a.goal) out.push(`${named(a.goal)} is the roadmap's next item.`);
   if (a.stray.total) {
     const more = a.stray.total - a.stray.rows.length;
-    out.push(`${a.stray.total === 1 ? 'One open item sits' : `${a.stray.total} open items sit`} off the roadmap, where no initiative reaches: ${a.stray.rows.map(named).join(', ')}${more > 0 ? `, and ${more} more` : ''}. Sort each under an initiative, close it, or name it as your person's to do.`);
+    out.push(`${a.stray.total === 1 ? 'One open item sits' : `${a.stray.total} open items sit`} off the roadmap, where no epic reaches: ${a.stray.rows.map(named).join(', ')}${more > 0 ? `, and ${more} more` : ''}. Sort each under an epic, close it, or name it as your person's to do.`);
   }
   if (!out.length) out.push('The roadmap holds no open item, and no open work sits off it.');
   return out;
