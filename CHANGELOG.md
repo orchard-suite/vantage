@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.7](https://github.com/orchard-suite/vantage/compare/v7.112.6...v7.112.7) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a cold reader step that hangs faults its case ([79e561c](https://github.com/orchard-suite/vantage/commit/79e561cdc227855d7a282bbbdbf6294125ed0005))
+
 ## [7.112.6](https://github.com/orchard-suite/vantage/compare/v7.112.5...v7.112.6) (2026-12-20)
 
 ### Bug Fixes
