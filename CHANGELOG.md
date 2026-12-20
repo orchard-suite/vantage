@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.10](https://github.com/orchard-suite/vantage/compare/v7.112.9...v7.112.10) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** chart every day a panel's range shows ([d7a85dc](https://github.com/orchard-suite/vantage/commit/d7a85dc0ace0759b05b2ad5634254a3c9acc4916))
+
 ## [7.112.9](https://github.com/orchard-suite/vantage/compare/v7.112.8...v7.112.9) (2026-12-20)
 
 ### Bug Fixes
