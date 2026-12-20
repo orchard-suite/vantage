@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.120.0](https://github.com/orchard-suite/vantage/compare/v7.119.2...v7.120.0) (2026-12-20)
+
+### Features
+
+* **vantage:** work joins a plan in a person's order ([0d9b448](https://github.com/orchard-suite/vantage/commit/0d9b4484801ac83b4b0b6e907f984ad7047a187b))
+
 ## [7.119.2](https://github.com/orchard-suite/vantage/compare/v7.119.1...v7.119.2) (2026-12-20)
 
 ### Bug Fixes
