@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.122.2](https://github.com/orchard-suite/vantage/compare/v7.122.1...v7.122.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** count a plan's work as its order's ([03b534f](https://github.com/orchard-suite/vantage/commit/03b534f85aa9ee65c36e8333cdf31680c0543b7c))
+* **vantage:** the item page says shape and design ([aa86063](https://github.com/orchard-suite/vantage/commit/aa86063ba813cbea742c7229218dfc356f613123))
+
 ## [7.122.1](https://github.com/orchard-suite/vantage/compare/v7.122.0...v7.122.1) (2026-12-20)
 
 ### Bug Fixes
