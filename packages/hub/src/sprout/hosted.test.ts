@@ -262,6 +262,8 @@ describe('whose machine it is', () => {
     // A run of Ana's item: Ben may not join it until he is an admin of its space. Then he reads it and steers it in words, signed, and the rest of it stays hers.
     const run = (await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body['conversation'] as ConversationSummary;
     await h.when(run.id, (e) => h.ended(e).length === 1);
+    // Its turn ended, and it is still the item's run: a second press answers it, and never starts another beside it.
+    expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: false, conversation: { id: run.id } });
     expect((await h.call(BEN, `${SPROUT_API}/${run.id}`)).status).toBe(404);
     expect((await h.say(BEN, run.id, 'Ship it.')).status).toBe(404);
     const ben = (await h.call(BEN, '/api/v1/me')).body['userId'] as string;
