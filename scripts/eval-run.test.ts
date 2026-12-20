@@ -216,6 +216,9 @@ describe('an eval run of main', () => {
     expect(readState(m.deps.home)).toEqual({ passed: commit, hub: { commit, cases: ['goals-page'], item: 'SHOPW-1' } });
     expect(m.filed.length).toBe(1);
     expect(m.filed[0]).toContain(`title: "${HUB_TITLE}"`);
+    // The hub refuses a title over 80 characters.
+    expect(HUB_TITLE.length).toBeLessThanOrEqual(80);
+    expect(HELD_TITLE.length).toBeLessThanOrEqual(80);
     expect(m.filed[0]).toContain('- `goals-page` scored 0.25 over 3 runs. Its bar is 0.70.');
     expect(promote(repo, commit)).toBe('v1.3.0');
     expect(evaluated()).toBe(released);
