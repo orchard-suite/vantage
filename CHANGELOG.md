@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.115.0](https://github.com/orchard-suite/vantage/compare/v7.114.1...v7.115.0) (2026-12-20)
+
+### Features
+
+* **vantage:** every kind of work has a type ([ae708e1](https://github.com/orchard-suite/vantage/commit/ae708e15fc9581f8f0bf257f4b16841d736b5ffe))
+
 ## [7.114.1](https://github.com/orchard-suite/vantage/compare/v7.114.0...v7.114.1) (2026-12-20)
 
 ### Bug Fixes
