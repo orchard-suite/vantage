@@ -11,7 +11,9 @@
  *
  * A fault of the machinery (no credential, a call that failed, a judge
  * with no verdict, a world that would not seed) is reported as a fault,
- * never as a score.
+ * never as a score. So is a step that never ends: a page the browser never
+ * draws, or a browser that died under it, faults its case at a deadline
+ * rather than hold the whole eval run open.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,6 +34,19 @@ export const JUDGE_MODEL = 'sonnet';
 const RUNS = 2;
 /** Judge calls at once: each is a Claude Code process. */
 const AT_ONCE = 3;
+/** How long reading one case's text may take: a world, a browser, and a page. */
+export const READ_DEADLINE_MS = 120_000;
+/** How long one judge call may take. */
+export const JUDGE_DEADLINE_MS = 300_000;
+
+/** A promise that settles as the one given does, or fails once its deadline passes: the step it waits on never ended. */
+export function within<T>(ms: number, what: string, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not end within ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 interface Run {
   readonly score?: number;
@@ -47,18 +62,19 @@ export const scoreOf = (c: Pick<ColdCase, 'expect'>, pass: boolean): number => (
 /** What the judge reads for a case: its card or page, from the eval world on a hub in memory of its own. */type ReadUsage = Awaited<ReturnType<ReadAsk>>['usage'];
 
 async function textOf(c: ColdCase): Promise<string> {
-  const world = await coldWorld();
+  const world = await within(READ_DEADLINE_MS, 'making the eval world', coldWorld());
   try {
-    return await c.text(world);
+    return await within(READ_DEADLINE_MS, 'reading the page', c.text(world));
   } finally {
-    await world.close();
+    // A world whose browser died may never close; the run ends the process when it is done.
+    await within(READ_DEADLINE_MS, 'closing the eval world', world.close()).catch(() => undefined);
   }
 }
 
 /** One call of the judge on a case's text. */
 async function judgeOnce(c: ColdCase, text: string, ask: ReadAsk, cost: (model: string, usage: ReadUsage) => number): Promise<Run> {
   try {
-    const verdict = await coldJudge(ask, JUDGE_MODEL, c.what, text);
+    const verdict = await within(JUDGE_DEADLINE_MS, 'the judge call', coldJudge(ask, JUDGE_MODEL, c.what, text));
     return { score: scoreOf(c, verdict.pass), usd: cost(verdict.answer.model, verdict.answer.usage), why: `${verdict.pass ? 'PASS' : 'FAIL'}: ${verdict.why}` };
   } catch (e) {
     return { fault: e instanceof Error ? e.message : String(e) };
