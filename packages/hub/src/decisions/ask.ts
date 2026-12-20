@@ -11,12 +11,9 @@
  */
 import { z } from 'zod';
 import type { AskCard, CardChoice } from '../tracking/questions.ts';
-import type { AppContext } from '../context.ts';
-import { isAgent, type Principal } from '../auth/principal.ts';
-import { badRequest } from '../http.ts';
-import { titleFaults } from '../writing/title.ts';
-import { writingSetting } from '../writing/settings.ts';
-import { SAID_MAX } from './types.ts';
+
+/** The longest thing a record keeps that its person said (VAN-0017). It lives here, beside the ask that writes one, so the record's types need nothing heavier than this file. */
+export const SAID_MAX = 1000;
 
 /** The longest question a record asks: what it is about, an example, and the question, read in one breath. */
 export const ASK_QUESTION_MAX = 800;
@@ -111,18 +108,4 @@ export function rulingFromAsk(ask: RecordAsk, a: AskAnswer): { readonly accept: 
   const words = a.text ? ` ${a.text}` : '';
   const said = `Asked: ${ask.question} Answered: ${c.label}.${words}`.slice(0, SAID_MAX);
   return c.decides ? { accept: true, note: `${c.label}.${words}`.slice(0, 500), said } : { accept: false, note: `Answered: ${c.label}: ${c.line}${words}`.slice(0, 500), said };
-}
-
-/**
- * Refuses an agent's ask whose words would stop the person it asks: a key,
- * code, or the hub's inside words in its question or a choice, the faults
- * a title is held to (VAN-0023). A person's own words pass.
- */
-export async function refuseHardAsk(ctx: AppContext, p: Principal, ref: string, ask: RecordAsk | null | undefined): Promise<void> {
-  if (!ask || !isAgent(p) || p.mirror || p.module) return;
-  const w = await writingSetting(ctx.db, p.orgId);
-  for (const [where, text] of [['its question', ask.question], ...ask.choices.flatMap((c) => [[`the choice "${c.label}"`, c.label], [`the line of "${c.label}"`, c.line]])] as const) {
-    const faults = titleFaults(w, text);
-    if (faults.length) throw badRequest(`${ref} asks its person in words that would stop them: in ${where}, ${faults.join('; ')}. ${ASK_SHAPE}`);
-  }
 }
