@@ -6,7 +6,7 @@
  */
 import type { HubLink } from './hub.ts';
 import type { Listed, Result, TextApi } from './workcopy.ts';
-import { RUN_HEADER } from './bridge.ts';
+import { RUN_HEADER } from './run-header.ts';
 import { sessionRun } from './run-cost.ts';
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;

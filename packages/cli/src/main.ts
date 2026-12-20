@@ -5,7 +5,8 @@ import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStack, refreshStandard, intoOf, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { loginToHub, readHubLink, removeHubLink, restOf, startMcp, writeHubLink } from '@vantage/mcp';
+import { stackCommand, standardCommand } from './hook-commands.ts';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -250,30 +251,14 @@ async function main(argv: string[]): Promise<number> {
       console.log(removeHubLink() ? 'forgot the hub; mcp serves the local tools only' : 'not signed in to a hub');
       return 0;
     case 'standard': {
-      const workspace = str('workspace');
-      if (!workspace) return fail('standard needs --workspace <slug>, the space the repository maps to');
-      const link = readHubLink();
-      // Another hub's standard is not this machine's to read; the session hears nothing.
-      if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
-      // A hub that hangs still leaves time, inside the hook's limit, to say how old the copy is.
-      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
-      // The standard and what is claimed in the repository's kinds (VAN-5023), read side by side inside the hook's limit.
-      const kinds = (str('kinds') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
-      const [standard, claims] = await Promise.all([
-        refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, workspace),
-        claimsLines(rest, link.url, kinds).catch(() => []),
-      ]);
-      console.log([standard, ...claims].join('\n'));
+      if (!str('workspace')) return fail('standard needs --workspace <slug>, the space the repository maps to');
+      const said = await standardCommand({ workspace: str('workspace'), hub: str('hub'), kinds: str('kinds') });
+      if (said) console.log(said);
       return 0;
     }
     case 'stack': {
-      const link = readHubLink();
-      if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
-      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
-      // The estate's and the person's layers go into user memory, alike for every session; this session's domains and program are its own, said here.
-      const named = str('into');
-      const got = await refreshStack(link.url, rest, str('space'), new Date(), named ? { ...intoOf(), file: named } : intoOf());
-      console.log([got.session, got.line].filter(Boolean).join('\n\n'));
+      const said = await stackCommand({ space: str('space'), hub: str('hub'), into: str('into') });
+      if (said) console.log(said);
       return 0;
     }
     case 'listen':
