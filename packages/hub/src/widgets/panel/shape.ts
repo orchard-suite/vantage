@@ -66,6 +66,19 @@ function dayStopper(zone: string): (iso: string) => string {
   return (iso) => (MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
 }
 
+/**
+ * A trend point's day stop. Orrery dates each point at the end of the span it
+ * holds the value for (its `trendOf`), so a daily point at midnight UTC is the
+ * UTC day that just ended, and the newest, dated at the end of today, is today.
+ */
+function spanStopper(zone: string): (iso: string) => string {
+  const day = dayStopper(zone);
+  return (iso) => {
+    const ended = new Date(Date.parse(iso) - 1).toISOString();
+    return MIDNIGHT.test(iso) ? ended.slice(0, 10) : day(ended);
+  };
+}
+
 /** Every stop of the range, oldest first, so a chart along time spans the whole range it says it shows: each hour of a short range, else each day where the reader is. */
 function rangeStops(o: ShapeOptions): string[] {
   const from = o.now - RANGE_MS[o.range];
@@ -82,11 +95,11 @@ function rangeStops(o: ShapeOptions): string[] {
   return [...out];
 }
 
-/** Each row a series along time, from its trend cells (`at`), cut to the range. A long range draws each day's last point, and every day of the range, empty where the trend holds none. */
+/** Each row a series along time, from its trend cells (`at`), cut to the range. A long range draws each point on the day it holds the value for, and every day of the range, empty where the trend holds none. */
 function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefined): ChartData {
   const from = o.now - RANGE_MS[o.range];
   const hourly = byHour(o.range);
-  const day = dayStopper(o.zone);
+  const day = spanStopper(o.zone);
   const byTime = new Map<string, Map<number, number>>();
   const name = index(f, 'title');
   f.rows.slice(0, MOST_SERIES).forEach((r, k) => {
