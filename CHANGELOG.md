@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.119.2](https://github.com/orchard-suite/vantage/compare/v7.119.1...v7.119.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** pin the pulse test's clock ([33e4f12](https://github.com/orchard-suite/vantage/commit/33e4f1234c61daea6235ad1f179cf20e6ff1747f))
+* **vantage:** keep a turn's things once ([3de0109](https://github.com/orchard-suite/vantage/commit/3de0109289335c1b8f62128959e2cd73b0f3c300))
+* **vantage:** tell sprout the chat as facts only ([a3667ac](https://github.com/orchard-suite/vantage/commit/a3667ac2db21d0e60d5070e20f908f7a001914b3))
+
 ## [7.119.1](https://github.com/orchard-suite/vantage/compare/v7.119.0...v7.119.1) (2026-12-20)
 
 ### Bug Fixes
