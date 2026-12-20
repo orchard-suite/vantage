@@ -20,7 +20,7 @@ import { agentLabels } from '../auth/agents.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import { jobOf, kindAmong, kindNamed, kindSlug, type KindRow } from '../tracking/kinds.ts';
+import { jobOf, kindAmong, kindNamed, kindSlug, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { levelOf, spaceSteps } from '../tracking/steps.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import { find, people, type Row } from '../tracking/read.ts';
@@ -135,9 +135,11 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const pool = sq ? sq.text : base;
 
   const views = sq ? [...QUERY_VIEWS] : [...viewsOf(current)];
-  const props = [...itemProps(def), ...(sq ? [WORK_PROP] : [])];
+  // A saved query, or a list of requests, reads the work behind each row: a request that waits on it reads its stage (VAN-3211).
+  const behind = !!sq || (!!def && rootOf(def) === 'request');
+  const props = [...itemProps(def), ...(behind ? [WORK_PROP] : [])];
   const check = levelOf('check', def?.steps, ws ? spaceSteps(ws.settings) : undefined);
-  const choices = itemOptions(current, views, props, [...itemGroupings(def, [], { check, days: { id: 'created', text: 'Day filed', groups: [] } }), ...(sq ? [workGrouping] : [])]);
+  const choices = itemOptions(current, views, props, [...itemGroupings(def, [], { check, days: { id: 'created', text: 'Day filed', groups: [] } }), ...(behind ? [workGrouping] : [])]);
   // A query of the work around some items opens on the flow of its waits.
   const options = sq ? queryOptions(choices, parseQuery(sq.text).clauses.some((c) => c.field === 'around') ? 'flow' : 'list') : choices;
   const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
@@ -216,7 +218,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), sq ? workBehind(ctx, p, keys) : new Map()]);
+  const [cols, forecasts, work] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map()]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {
@@ -259,7 +261,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     days: folded.grouping,
     titles,
     check,
-  }).concat(sq ? [workGrouping] : []);
+  }).concat(behind ? [workGrouping] : []);
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? (filters.query && !error ? { query: filters.query } : {}) : { query: error ? pool : allOf(base, filters.query) };
   const mounted = { address: current?.address ?? '', name: current ? current.name : ws ? `${ws.name} work` : sq.name };

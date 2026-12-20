@@ -7,7 +7,7 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
-import { link, move, put } from './write.ts';
+import { hold, link, move, put } from './write.ts';
 import { align } from './align.ts';
 import { ask } from './questions.ts';
 import { grantStanding, revokeStanding } from './standing-write.ts';
@@ -145,5 +145,29 @@ describe('requests', () => {
     expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('accepted');
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key like 'ADA-%' and e.under_delegation is not null");
     expect(under[0]!.n).toBeGreaterThanOrEqual(5);
+  });
+
+  test('requests that join one piece of work read its stage, the work names everyone who asked, and each resolves when it ships (VAN-3211)', async () => {
+    const { t, ada, carol } = await seeded();
+    const a = ada.principal;
+    const theirs = (await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Labels print the old address' }, 'j1')).key;
+    const mine = (await put(t.ctx, a, { kind: 'REQ', title: 'Wrong address on reprints' }, 'j2')).key;
+    const work = (await put(t.ctx, a, { kind: 'SW', title: 'Labels print the new address' }, 'j3')).key;
+    await align(t.ctx, a, theirs, { verdict: 'fits', brief: 'The shop prints its own labels.' }, 'j4');
+    for (const r of [theirs, mine]) {
+      await link(t.ctx, a, r, { rel: 'proof', target: work }, `j5-${r}`);
+      await move(t.ctx, a, r, { to: 'accepted', note: `${work}.` }, `j6-${r}`);
+    }
+    const card = async (key: string) => {
+      const [c] = await get(t.ctx, a, [key]);
+      return c && 'card' in c ? c.card : undefined;
+    };
+    expect((await card(theirs))?.stateText).toBe('Backlog');
+    expect((await card(work))?.askedBy).toHaveLength(2);
+    await hold(t.ctx, a, work, 'me', 'j7');
+    await move(t.ctx, a, work, { to: 'doing' }, 'j8');
+    expect([(await card(theirs))?.stateText, (await card(mine))?.stateText]).toEqual(['Building', 'Building']);
+    await move(t.ctx, a, work, { to: 'done' }, 'j9');
+    for (const r of [theirs, mine]) expect((await findItem(t.ctx, a, r)).item.state).toBe('resolved');
   });
 });

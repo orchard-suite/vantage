@@ -17,6 +17,9 @@ import type { ShapedMove } from './steps.ts';
 /** The kinds whose items are built work, closed by their Done when and their proof. */
 const WORK: ReadonlySet<BaseKind> = new Set(['agentic-work', 'people-work', 'hybrid-work', 'work-item', 'roadmap-item', 'delivery-expedited', 'delivery-gated']);
 
+/** Whether a kind's items are built work: what a request becomes or joins. */
+export const isWork = (def: KindDef): boolean => WORK.has(rootOf(def) as BaseKind);
+
 /** How the move reads. */
 export const CLOSE_LABEL = 'done on its proof';
 

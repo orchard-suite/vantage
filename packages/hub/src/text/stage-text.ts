@@ -10,6 +10,8 @@ import { people } from '../tracking/item-turn.ts';
 import { itemStanding, recordStanding, standingText } from '../tracking/stages.ts';
 import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
 import { recordAt } from './things.ts';
+import { requestStage } from '../tracking/request-status.ts';
+import { STAGE_WORDS, WORK_STAGES } from '../tracking/work-behind.ts';
 
 /** The part name, on an item and on a record. */
 export const STAGE = 'stage';
@@ -23,7 +25,12 @@ export async function itemStage(ctx: AppContext, p: Principal, key: string): Pro
   const other = item.holders.find((h) => h !== p.userId);
   const named = other ? (await people(ctx, [other])).get(other) : undefined;
   const holding = { agent: !!claim?.agentId, you: item.holders.includes(p.userId), ...(named ? { person: named } : {}) };
-  const standing = itemStanding(kind.definition, { state: item.state, class: item.class, worked: item.workedBy.length > 0 }, holding);
+  // A request that waits on its work stands where that work does (VAN-3211).
+  const stage = await requestStage(ctx, p, kind.definition, item);
+  const at = stage ? WORK_STAGES.indexOf(stage) : -1;
+  const standing = stage
+    ? { state: STAGE_WORDS[stage], words: 'as its work stands', stages: WORK_STAGES.map((s, i) => ({ name: STAGE_WORDS[s], mark: i < at || stage === 'shipped' ? ('done' as const) : i === at ? ('now' as const) : ('next' as const) })) }
+    : itemStanding(kind.definition, { state: item.state, class: item.class, worked: item.workedBy.length > 0 }, holding);
   const link = itemLink(ctx, await workspaceSlug(ctx, item.workspaceId), item.key);
   return `${titledLink(item.key, item.title, link)} · Work item · ${standingText(standing)}`;
 }

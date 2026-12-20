@@ -5007,8 +5007,9 @@ themselves; only its owner changes it. Its page is the Work list of its
 items: its text as the bar's chips, which its owner changes and saves,
 the facets, and the looks List, Board, Timeline, and Flow (`?view=flow`,
 where one that names `around:` opens). Each row names the work behind
-it, the pieces its proof names and the work that came from it, and the
-list groups by where that work stands. A saved query is its owner's
+it, the pieces its proof names and the work that came from it, at its
+stage, and the list groups by where that work stands. A list of a
+request kind does the same. A saved query is its owner's
 own view, or shared in a space they write with `space: <slug>` in its
 header: that space's Work tab then lists it as a view for everyone who
 opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.
@@ -7550,7 +7551,13 @@ kind: { name: Payments risks, base: risk }
   kept on another hub. On the card the accept offers File it as new work
   or Name work that exists. The hub resolves an accepted request by its
   proof, once all of that work is done; a ticket on another hub closes
-  only once the release running here carries it. The same proof meets
+  only once the release running here carries it. While it waits on its
+  work, a request has no status of its own (VAN-3211): its card, its
+  row, and its `#stage` read the work's stage, the least far along of
+  its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
+  requests may join one piece of work, each naming it as its work, and
+  the work's card names everyone who asked (`asked for by`); when it
+  ships, each request resolves and each asker hears. The same proof meets
   the request's own Done when (VAN-3206): once every ticket it names is
   proven on its hub with every line met, the hub meets each of the
   request's lines that has no mark. A line only this side can prove is
