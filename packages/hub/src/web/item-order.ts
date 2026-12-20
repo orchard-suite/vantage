@@ -12,6 +12,7 @@ import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { orderReach, type Unreached } from '../tracking/order-reach.ts';
 import { people } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
+import { ORDER_ITEMS } from '../tracking/order-items.ts';
 
 /** How far up an item's parents the order is looked for. */
 const DEPTH = 6;
@@ -37,7 +38,7 @@ async function holding(ctx: AppContext, p: Principal, f: Found): Promise<Found |
      )
      select o.key from items o join item_kinds k on k.id = o.kind_id
       where o.org_id = $1 and ${OPEN_ORDER}
-        and exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target in (select id from up))
+        and exists (select 1 from ${ORDER_ITEMS} l where l.order_id = o.id and l.item_id in (select id from up))
       order by o.created_at desc limit 3`,
     [p.orgId, f.item.id],
   );

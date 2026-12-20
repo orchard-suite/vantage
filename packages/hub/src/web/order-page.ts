@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { cardOf, people } from '../tracking/read.ts';
 import { TOGETHER } from '../tracking/order.ts';
+import { ORDER_ITEMS } from '../tracking/order-items.ts';
 import { orderReach } from '../tracking/order-reach.ts';
 import { standsOf, type Stand } from '../tracking/order-stands.ts';
 import { isWalkIn } from '../tracking/walk-in.ts';
@@ -126,13 +127,11 @@ function headlineOf(f: Found, goals: readonly OrderGoal[], stuck: string | undef
 /** The order's page model, for an item of the order kind. */
 export async function orderPageOf(ctx: AppContext, p: Principal, f: Found, now: string = new Date().toISOString()): Promise<OrderPage> {
   const { item } = f;
-  const links = item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':'));
-  // An item is linked by its id; each is read by its key, so the reader's reach decides what shows.
-  const keys = new Map((await ctx.dbRead.query<{ id: string; key: string }>('select id, key from item_rows where id = any($1)', [links.map((l) => l.target)])).map((r) => [r.id, r.key]));
+  // Each item, named or carried by a plan, is read by its key, so the reader's reach decides what shows.
+  const keys = await ctx.dbRead.query<{ key: string }>(`select t.key from ${ORDER_ITEMS} l join item_rows t on t.id = l.item_id where l.order_id = $1 order by l.ord, l.rank collate "C", t.key`, [item.id]);
   const found: Found[] = [];
-  for (const l of links) {
-    const key = keys.get(l.target);
-    const g = key ? await findItem(ctx, p, key).catch(() => undefined) : undefined;
+  for (const { key } of keys) {
+    const g = await findItem(ctx, p, key).catch(() => undefined);
     if (g) found.push(g);
   }
   const ids = found.map((g) => g.item.id);

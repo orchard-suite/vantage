@@ -55,7 +55,7 @@ async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'user
   const keys = new Set(asked.map((r) => r.key));
   const kinds = keys.size
     ? await ctx.dbRead.query<{ key: string; definition: KindDef; goals: string[] | null }>(
-        `select i.key, k.definition, (select array_agg(l.target) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and position(':' in l.target) = 0) as goals
+        `select i.key, k.definition, (select array_agg(l.item_id) from ${ORDER_ITEMS} l where l.order_id = i.id) as goals
            from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
         [p.orgId, [...new Set(rows.map((r) => r.key))]],
       )
@@ -79,7 +79,7 @@ async function carriedGoals(ctx: AppContext, p: Pick<Principal, 'orgId'>, rows: 
   if (!rows.length) return new Set();
   const found = await ctx.dbRead.query<{ key: string }>(
     `select g.key from items g where g.org_id = $1 and g.key = any($2::text[])
-        and exists (select 1 from item_links l join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id where l.rel = 'waits-on' and l.target = g.id and ${OPEN_ORDER})`,
+        and exists (select 1 from ${ORDER_ITEMS} l join items o on o.id = l.order_id join item_kinds k on k.id = o.kind_id where l.item_id = g.id and ${OPEN_ORDER})`,
     [p.orgId, rows.map((r) => r.key)],
   );
   return new Set(found.map((r) => r.key));
@@ -137,6 +137,7 @@ async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {
 }
 
 import { holding } from '../tracking/held.ts';
+import { ORDER_ITEMS } from '../tracking/order-items.ts';
 
 /** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
 export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;

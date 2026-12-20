@@ -10,6 +10,7 @@ import { find, type Row } from '../tracking/read.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import { itemHref } from './item-href.ts';
 import { orderMoveOf, type OrderMove } from '../tracking/order.ts';
+import { ORDER_ITEMS } from '../tracking/order-items.ts';
 
 /** How many orders a space or a person lists: every open one, and the newest that closed. */
 export const ORDERS_SHOWN = 20;
@@ -48,7 +49,7 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
           await ctx.dbRead.query<{ id: string }>(
             `select distinct o.id from items o join item_kinds k on k.id = o.kind_id
               where o.org_id = $1 and k.root = 'order'
-                and (o.workspace_id = $2 or exists (select 1 from item_links l join items g on g.id = l.target where l.item_id = o.id and l.rel = 'waits-on' and g.workspace_id = $2))`,
+                and (o.workspace_id = $2 or exists (select 1 from ${ORDER_ITEMS} l join items g on g.id = l.item_id where l.order_id = o.id and g.workspace_id = $2))`,
             [p.orgId, of.workspace],
           )
         ).map((r) => r.id);
@@ -59,8 +60,8 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
   const facts = rows.length
     ? await ctx.dbRead.query<{ key: string; done: number; total: number; line: string | null; at: Date | null }>(
         `select o.key,
-                (select count(*)::int from item_links l join items g on g.id = l.target where l.item_id = o.id and l.rel = 'waits-on' and g.class in ('done', 'parked')) as done,
-                (select count(*)::int from item_links l where l.item_id = o.id and l.rel = 'waits-on') as total,
+                (select count(*)::int from ${ORDER_ITEMS} l join items g on g.id = l.item_id where l.order_id = o.id and g.class in ('done', 'parked')) as done,
+                (select count(*)::int from ${ORDER_ITEMS} l where l.order_id = o.id) as total,
                 t.data ->> 'news' as line, t.at
            from items o left join lateral (select e.data, e.at from item_events e where e.item_id = o.id and e.type = 'told' order by e.position desc limit 1) t on true
           where o.org_id = $1 and o.key = any($2::text[])`,

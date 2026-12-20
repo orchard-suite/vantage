@@ -23,30 +23,15 @@ import { membersOf, namedBy } from './gate.ts';
 import { rankBetween } from './rank.ts';
 import { append, HUB, stateById } from './store.ts';
 import { OPEN_ORDER } from './order-measures.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 import { TOGETHER } from './order.ts';
 import { put } from './write.ts';
 import { fileOrder } from './order-file.ts';
 import type { EventData, ItemState } from './state.ts';
 
-/** The roots whose items are no builder's to take: a person works them, or nobody builds them. */
-const NOT_BUILDERS = ['task', 'people-work', 'follow-up', 'request', 'unknown', 'order', 'plan', 'goal', 'milestone', 'insight', 'proposal', 'risk'];
-const notBuilders = `array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[]`;
-
-/**
- * The items an order carries, in its order (`$1` is the order): each item
- * it waits on, and in place of a plan, the plan's work builders take, in
- * the plan's order. `r` is the item's rank in the plan, empty for an item
- * the order names itself.
- */
-export const ORDER_GOALS = `(select l.target as id, l.ord as o, ''::text as r from item_links l join items t on t.id = l.target join item_kinds tk on tk.id = t.kind_id
-     where l.item_id = $1 and l.rel = 'waits-on' and tk.root is distinct from 'plan'
-   union all
-   select x.id, l.ord, x.plan_rank from item_links l join items x on x.plan_id = l.target join item_kinds xk on xk.id = x.kind_id
-     where l.item_id = $1 and l.rel = 'waits-on' and coalesce(xk.root, '') <> all(${notBuilders}))`;
-
-/** An open order (aliased `o`) carries a plan that holds one of the items `$2` names, or a part of one. */
-export const CARRIES_TOUCHED = `exists (select 1 from item_links l join items x on x.plan_id = l.target where l.item_id = o.id and l.rel = 'waits-on'
-     and (x.id = any($2::text[]) or exists (select 1 from item_links pl where pl.rel = 'part-of' and pl.target = x.id and pl.item_id = any($2::text[]))))`;
+/** An open order (aliased `o`) carries one of the items `$2` names, or an item one of them is a part of. */
+export const CARRIES_TOUCHED = `exists (select 1 from ${ORDER_ITEMS} oi where oi.order_id = o.id
+     and (oi.item_id = any($2::text[]) or exists (select 1 from item_links pl where pl.rel = 'part-of' and pl.target = oi.item_id and pl.item_id = any($2::text[]))))`;
 
 /** The plan an order carries, with where it stands; none for an order of named items. */
 export async function carriedPlan(db: Db, orderId: string): Promise<Pick<ItemState, 'id' | 'key' | 'title' | 'class'> | undefined> {

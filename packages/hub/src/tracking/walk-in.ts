@@ -22,6 +22,7 @@ import { kindById, rootOf } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { link } from './write.ts';
 import { claimedBy } from './fence.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 
 /** The label that marks an order a walk-in, and its value. */
 export const WALK_IN = 'walk_in';
@@ -36,7 +37,7 @@ const NOT_BUILT = new Set(['order', 'plan', 'task', 'goal', 'milestone', 'insigh
 const ORDERED = `with recursive up(id, parent_id) as (
     select i.id, i.parent_id from items i where i.id = $1
     union all select p.id, p.parent_id from items p join up on p.id = up.parent_id)
-  select o.key, o.state, o.class from up join item_links l on l.target = up.id and l.rel = 'waits-on' join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id
+  select o.key, o.state, o.class from up join ${ORDER_ITEMS} l on l.item_id = up.id join items o on o.id = l.order_id join item_kinds k on k.id = o.kind_id
    where k.root = 'order' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}'))
    order by o.class = 'in-progress' desc, o.created_at desc limit 1`;
 
