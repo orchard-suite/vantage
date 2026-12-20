@@ -21,6 +21,7 @@ import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { NOT_BUILDERS } from './order-items.ts';
 import { buildersLimit } from './fuse.ts';
 import { addDays } from './plan-run.ts';
+import type { ItemState } from './state.ts';
 
 /** How many days back the builders' pace is read. */
 export const PACE_DAYS = 30;
@@ -114,4 +115,17 @@ export function fitLine(f: Fit): { readonly fits?: boolean; readonly head: strin
   const people = f.people !== undefined ? `people ${hoursText(f.people)} h free on their workdays, ` : '';
   const from = [`${people}${builders}, less the sizes`, apart].filter(Boolean).join(' · ');
   return { fits, head: fits ? 'Fits' : `Over by ${hoursText(f.need - f.have)} h`, hours: `${hoursText(f.need)} of ${hoursText(f.have)} hours`, from };
+}
+
+/** A plan's fit as one read: its open work, every item of it the hub keeps, against its dates. */
+export async function planFit(ctx: AppContext, p: Principal, plan: Pick<ItemState, 'id' | 'scope' | 'labels'>, today: string): Promise<Fit> {
+  const rows = await ctx.dbRead.query<{ kind_id: string; root: string | null; size: string | null; owner_user: string | null }>(
+    `select i.kind_id, k.root, i.labels ->> 'size' as size, case when i.owner_kind = 'user' then i.owner_id end as owner_user
+       from items i join item_kinds k on k.id = i.kind_id where i.plan_id = $1 and i.class not in ('done', 'parked')`,
+    [plan.id],
+  );
+  const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const start = text(plan.labels['start']);
+  const end = text(plan.labels['end']);
+  return fitOf(ctx, p, { scope: plan.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, rows.map((r) => ({ kindId: r.kind_id, root: r.root, size: r.size, ownerUser: r.owner_user })), today);
 }

@@ -25,6 +25,8 @@ export interface AtWork {
   readonly title: string;
   /** Its scope, else its workspace's. */
   readonly scope: string | null;
+  /** Its workspace, for its link. */
+  readonly workspace: string;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface AtWork {
  */
 export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
-    `select distinct on (g.id) g.key, g.title, coalesce(g.scope, w.scope) as scope
+    `select distinct on (g.id) g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace
        from items o join item_kinds k on k.id = o.kind_id and k.root = 'order'
        join ${ORDER_ITEMS} l on l.order_id = o.id
        join items g on g.id = l.item_id
@@ -117,4 +119,18 @@ export async function buildersLimit(db: Db, orgId: string, scope: string | null)
   const depts = scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(scope, tree, steering).map((s) => s.dept);
   const limits = depts.flatMap((d) => (steering.get(d)?.rules.builders !== undefined ? [steering.get(d)!.rules.builders!] : []));
   return limits.length ? Math.min(...limits) : undefined;
+}
+
+/** How full the builder limit over a scope is now: the builders at work under its tightest seat, and that seat's number; with no seat, every builder at work. */
+export async function buildersStanding(db: Db, orgId: string, scope: string | null): Promise<{ readonly at: number; readonly of?: number; readonly work: readonly AtWork[] }> {
+  const [steering, tree, atWork] = await Promise.all([steeringOf(db, orgId), treeOf(db, orgId), buildersAtWork(db, orgId)]);
+  const depts = scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(scope, tree, steering).map((s) => s.dept);
+  let best: { at: number; of: number; work: AtWork[] } | undefined;
+  for (const d of depts) {
+    const of = steering.get(d)?.rules.builders;
+    if (of === undefined) continue;
+    const work = atWork.filter((w) => under(tree, w.scope, d));
+    if (!best || of - work.length < best.of - best.at) best = { at: work.length, of, work };
+  }
+  return best ?? { at: atWork.length, work: atWork };
 }

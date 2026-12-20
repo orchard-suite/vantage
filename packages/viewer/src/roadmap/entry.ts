@@ -13,7 +13,7 @@ import type { RoadmapLook } from '@vantage/model';
 import { keepLive } from './live.ts';
 import { hubSource, mapSource, type MapOf } from './source.ts';
 import type { Picks } from './pick.ts';
-import { RoadmapSurface } from './surface.ts';
+import { RoadmapSurface, type SurfaceLook } from './surface.ts';
 
 /** What a mount is of: the kind, what it draws, the filters, and the live initiative. */
 export interface RoadmapMountOptions {
@@ -47,15 +47,15 @@ export interface RoadmapBundle {
   readonly mount: (el: HTMLElement, o: RoadmapMountOptions) => () => void;
 }
 
-const LOOKS: readonly RoadmapLook[] = ['schedule', 'initiatives', 'ranked', 'timeline', 'path', 'flow', 'lanes'];
+const LOOKS: readonly SurfaceLook[] = ['plan', 'schedule', 'initiatives', 'ranked', 'timeline', 'path', 'flow', 'lanes'];
 /** The looks the reader switches between, kept in the address. */
-const SWITCHED: readonly string[] = ['schedule', 'initiatives', 'timeline'];
+const SWITCHED: readonly string[] = ['plan', 'schedule', 'initiatives', 'timeline'];
 
 /** What a mount opens on: the look the address keeps, else the mount's own, else the Schedule. A lineup's lanes stay lanes, and a list's view is the look its tab names. */
-function lookOf(o: RoadmapMountOptions): RoadmapLook {
+function lookOf(o: RoadmapMountOptions): SurfaceLook {
   const own = LOOKS.find((l) => l === o.look) ?? 'schedule';
   const kept = new URL(location.href).searchParams.get('roadmap') ?? '';
-  return !o.view && own !== 'lanes' && own !== 'flow' && SWITCHED.includes(kept) ? (kept as RoadmapLook) : own;
+  return !o.view && own !== 'lanes' && own !== 'flow' && SWITCHED.includes(kept) ? (kept as SurfaceLook) : own;
 }
 
 function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {

@@ -30,7 +30,7 @@ export const AGENT_FILES_NO_WORK =
   'an agent working by itself files no work item (VAN-3201): this run holds an order or runs in the background. A line the item you serve still owes is a note on that item. New work nobody asked for is a proposal to its program\'s roadmap, which its owner accepts in one press: {"kind": "<space>/proposals", "title": "...", "body": "```proposal\\nreason: ...\\nchanges:\\n  - { id: a, do: create, kind: <space>/<roadmap>, title: ... }\\n```"} (guide#delegations-and-proposals)';
 
 /** Whether this agent acts in a conversation its person opened: no background kind, and a run that holds no order. */
-async function inPersonsConversation(tx: Db, orgId: string, actor: Actor): Promise<boolean> {
+export async function inPersonsConversation(tx: Db, orgId: string, actor: Actor): Promise<boolean> {
   if (actor.background) return false;
   if (!actor.run) return true;
   const run = await maybe<{ alone: boolean }>(tx, 'select (handout is not null or background is not null) as alone from runs where org_id = $1 and id = $2', [orgId, actor.run]);

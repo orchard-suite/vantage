@@ -158,7 +158,7 @@ describe('a run is live while its bridge beats', () => {
     // A person still says something on it, or renames it; only where it stands waits on the run.
     await put(t.ctx, me.principal, { item: 'AUTH-1', title: 'Cache the prices by region' }, 'u1');
     await note(t.ctx, me.principal, 'AUTH-1', 'A person may still say something.', 'n1');
-    expect((await abort(t.ctx, me.principal, 'AUTH-1', 'The prices move to the new store first.', 'x1')).line).toBe('AUTH-1: the run of vantage on laptop-1 for author@example.com is aborted, and the item is free');
+    expect((await abort(t.ctx, me.principal, 'AUTH-1', 'The prices move to the new store first.', 'x1')).line).toBe('AUTH-1: the run of vantage on laptop-1 for author@example.com is aborted, and the item is free. It is paused in its order, and starts again when you start it.');
     const stop = (await t.ctx.db.query<{ data: Record<string, unknown> }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'released'"))[0]?.data;
     expect(stop).toMatchObject({ how: 'stopped', run: 'run-a', note: 'The prices move to the new store first.' });
     expect((await refusal(put(t.ctx, a, { item: 'AUTH-1', title: 'Still going' }, 'u2'))).message).toContain('a person stopped your run on AUTH-1 at');

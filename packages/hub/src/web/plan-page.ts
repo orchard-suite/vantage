@@ -85,9 +85,9 @@ export interface PlanPageModel {
 /** What Suggest an order hands the owner's agents. */
 export const SUGGEST_NOTE = "Suggest an order for this plan: read each item's priority, size, epic, and what it waits on, and propose the order as one proposal its owner accepts. Change no plan yourself.";
 
-const stateOf = (cls: string): PlanState => (cls === 'in-progress' ? 'running' : cls === 'done' || cls === 'parked' ? 'closed' : 'draft');
+export const stateOf = (cls: string): PlanState => (cls === 'in-progress' ? 'running' : cls === 'done' || cls === 'parked' ? 'closed' : 'draft');
 const MOVE_OF: Record<string, PlanMove> = { running: 'run', closed: 'close' };
-const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+export const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** The moves the reader may make on a plan, by the words its page says. */
 async function movesOn(ctx: AppContext, p: Principal, f: Found): Promise<PlanMove[]> {
@@ -96,7 +96,7 @@ async function movesOn(ctx: AppContext, p: Principal, f: Found): Promise<PlanMov
   return openMoves(f.kind.definition, f.item, f.caller, members).flatMap((m): PlanMove[] => (m.to === 'draft' ? [f.item.state === 'closed' ? 'reopen' : 'stop'] : MOVE_OF[m.to] ? [MOVE_OF[m.to]!] : []));
 }
 
-interface ItemRow {
+export interface ItemRow {
   readonly key: string;
   readonly title: string;
   readonly workspace: string;
@@ -107,11 +107,11 @@ interface ItemRow {
   readonly owner_user: string | null;
 }
 
-const ROW_SQL = `select i.key, i.title, w.slug as workspace, i.kind_id, k.root, i.class, i.labels, case when i.owner_kind = 'user' then i.owner_id end as owner_user
+export const ROW_SQL = `select i.key, i.title, w.slug as workspace, i.kind_id, k.root, i.class, i.labels, case when i.owner_kind = 'user' then i.owner_id end as owner_user
    from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id`;
 
 /** Rows as the page draws them, with each owner's name and each size in hours. */
-async function rowsOf(ctx: AppContext, p: Principal, rows: readonly ItemRow[], needs: readonly (number | null | undefined)[]): Promise<PlanRow[]> {
+export async function rowsOf(ctx: AppContext, p: Principal, rows: readonly ItemRow[], needs: readonly (number | null | undefined)[]): Promise<PlanRow[]> {
   const names = await people(ctx, rows.map((r) => r.owner_user));
   return rows.map((r, i) => {
     const need = needs[i];
@@ -132,7 +132,7 @@ async function rowsOf(ctx: AppContext, p: Principal, rows: readonly ItemRow[], n
   });
 }
 
-const fitItem = (r: ItemRow): FitItem => ({ kindId: r.kind_id, root: r.root, size: label(r.labels['size']) ?? null, ownerUser: r.owner_user });
+export const fitItem = (r: ItemRow): FitItem => ({ kindId: r.kind_id, root: r.root, size: label(r.labels['size']) ?? null, ownerUser: r.owner_user });
 
 /** What a plan of the strip says under its name. */
 async function cardLine(ctx: AppContext, orgId: string, plan: { readonly id: string; readonly key: string; readonly title: string; readonly class: string; readonly labels: Record<string, unknown>; readonly since: string }, owner: string | undefined, today: string): Promise<string> {

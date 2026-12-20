@@ -4340,6 +4340,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   draft, running, and closed plans side by side. Its owner may ask an
   agent to suggest an order, which comes back as one proposal. The Work
   list's bar puts picked rows in a plan and sets their type.
+  A person's start wins (VAN-3211): starting an item (`start` on the
+  put verb and the item tool) puts it first among the running plan's
+  work no builder holds, else in an order of its own. Its start answer
+  names what to know first, each with its fixes (a wait outside the
+  plan, another builder on the same parent, a plan that no longer
+  fits); the person starts past them, and the order keeps the start
+  under `past`. Only the two hard limits, builders at once and spend,
+  hold a start, and then it waits first in line. An agent working by
+  itself never starts past a warning. A person's abort pauses the item
+  in every open order carrying it (`paused`) until they start it.
+  Orchestrate opens on the running plan: its day, what shipped, its
+  fit, each builder the limit counts, and its work in order, each row
+  with its stage, who has it, and one act (Pause, Start, Done).
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders
@@ -4769,8 +4782,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws its items as a list and links to the
-  space's Orchestrate, the one page that draws Epics, Builders, and
-  Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
+  space's Orchestrate, the one page that draws Plan, Builders, Epics,
+  and Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes

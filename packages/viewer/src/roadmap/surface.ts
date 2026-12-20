@@ -38,11 +38,14 @@ import type { Place, RoadmapSource } from './source.ts';
 import { RM_CSS } from './styles.ts';
 import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 
+/** What the surface draws: a roadmap look, or on Orchestrate the running plan, which the page draws itself. */
+export type SurfaceLook = RoadmapLook | 'plan';
+
 export interface SurfaceOptions {
   /** The title in the bar: the view's, or the kind's name. */
   readonly title?: string;
-  /** What it opens on: the schedule, the ranked list, the timeline, one initiative's path, the flow of waits, or a lineup's lanes. */
-  readonly look: RoadmapLook;
+  /** What it opens on: the schedule, the ranked list, the timeline, one initiative's path, the flow of waits, or a lineup's lanes; in the plan look the page draws the running plan, and the surface only its bar. */
+  readonly look: SurfaceLook;
   /** Told when the reader switches the look, so a page can keep it in its address. */
   readonly onLook?: (look: BarLook) => void;
   /** The initiative a path follows, or the one the timeline opens on. */
@@ -97,7 +100,7 @@ export class RoadmapSurface {
   private readonly error: HTMLElement;
   private data: RoadmapData | undefined;
   /** What it draws now; the switch changes it. */
-  private look: RoadmapLook;
+  private look: SurfaceLook;
   private sched: ScheduleData | undefined;
   private program: string | undefined;
   private words: Find | undefined;
@@ -198,7 +201,7 @@ export class RoadmapSurface {
 
   /** The look the switch marks: a path is the timeline opened on one initiative. */
   private barLook(): BarLook {
-    return this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives' ? this.look : 'timeline';
+    return this.look === 'plan' || this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives' ? this.look : 'timeline';
   }
 
   /** Switches the look, from the bar. */
@@ -219,6 +222,18 @@ export class RoadmapSurface {
   async load(): Promise<void> {
     const n = ++this.reading;
     try {
+      // The plan look's rows are the page's; the bar still reads the schedule, so what waits on the reader reads the same in every look.
+      if (this.look === 'plan') {
+        const d = this.source.schedule ? await this.source.schedule() : undefined;
+        if (n !== this.reading) return;
+        if (d) (this.sched = d, this.bar?.read(d, 'plan'));
+        else this.bar?.readNow();
+        this.bar?.explain(undefined);
+        this.error.replaceChildren();
+        this.body.replaceChildren();
+        this.dock.hidden = true;
+        return;
+      }
       if (this.scheduled()) {
         const d = await this.source.schedule!();
         if (n !== this.reading) return;
@@ -243,6 +258,7 @@ export class RoadmapSurface {
   }
 
   private draw(): void {
+    if (this.look === 'plan') return;
     if (this.scheduled()) return this.drawSchedule();
     this.dock.hidden = true;
     const data = this.data;

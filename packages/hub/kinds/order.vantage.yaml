@@ -1,6 +1,6 @@
 vantage: 1
 title: Order
-description: The kind of order the hub ships (VAN-5049). An order is what a person asked to have done, kept on the hub so nothing they asked for is lost. Its items are the ones it waits on, worked in their roadmap order, one at a time unless together says otherwise. Its seat says where an item runs, an agent template's name or machine. The hub stamps from, the conversation that wrote it, and keeps move, whose move it is now. A plain check carries it, and the hub moves it to done when its last item closes. A session that claims an item outside any order opens a walk-in order for it (VAN-3172), held while its program runs as many walk-ins as its steering allows, until its owner lets it through. A space keeps one Orders list, made with its first order.
+description: The kind of order the hub ships (VAN-5049). An order is what a person asked to have done, kept on the hub so nothing they asked for is lost. Its items are the ones it waits on, worked in their roadmap order, one at a time unless together says otherwise. Its seat says where an item runs, an agent template's name or machine. The hub stamps from, the conversation that wrote it, and keeps move, whose move it is now. A plain check carries it, and the hub moves it to done when its last item closes. Past names the items its person started while they wait on something, and paused the items its person paused, which start again only when they start them. A session that claims an item outside any order opens a walk-in order for it (VAN-3172), held while its program runs as many walk-ins as its steering allows, until its owner lets it through. A space keeps one Orders list, made with its first order.
 kind:
   prefix: ORDER
   name: Order
@@ -11,6 +11,8 @@ kind:
     - { name: from, type: text, title: Written in }
     - { name: tries, type: number, title: Tries }
     - { name: walk_in, type: choice, title: Walk-in, choices: [yes] }
+    - { name: past, type: text, title: Started past a wait }
+    - { name: paused, type: text, title: Paused }
   lifecycle: lifecycle
 views:
   - id: lifecycle
