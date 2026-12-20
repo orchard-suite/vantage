@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.128.1](https://github.com/orchard-suite/vantage/compare/v7.128.0...v7.128.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** the next ask's approve is never disabled ([4bd64d0](https://github.com/orchard-suite/vantage/commit/4bd64d0bad02c7f163a55b752929d539362ded1d))
+
 ## [7.128.0](https://github.com/orchard-suite/vantage/compare/v7.127.0...v7.128.0) (2026-12-20)
 
 ### Features
