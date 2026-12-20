@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.130.2](https://github.com/orchard-suite/vantage/compare/v7.130.1...v7.130.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a kind's own roadmap reads its kind ([dd9608a](https://github.com/orchard-suite/vantage/commit/dd9608ab82fdb4f29f442a6d55b8310c14f88144))
+
 ## [7.130.1](https://github.com/orchard-suite/vantage/compare/v7.130.0...v7.130.1) (2026-12-20)
 
 ### Bug Fixes
