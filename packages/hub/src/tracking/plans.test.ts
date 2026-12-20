@@ -14,6 +14,9 @@ import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
 import { buildersAtWork } from './fuse.ts';
+import { link } from './link-write.ts';
+import { abort } from './abort.ts';
+import { startItem } from './start.ts';
 import { orderPageOf } from '../web/order-page.ts';
 import { planPageOf } from '../web/plan-page.ts';
 
@@ -183,5 +186,39 @@ describe('a plan', () => {
     const page = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' }, '2026-03-16');
     expect([page.state, page.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);
     expect(page.plans.find((c) => c.self)?.line).toEndWith('· 1 shipped · 1 moved to Sprint 2, first.');
+  });
+
+  test('a start past a wait is refused once with its fix, then starts on the person\'s word, never an agent\'s alone; a person\'s pause holds work down until they start it again', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const built: string[] = [];
+    for (const title of ['Read the queue', 'Sign in behind the proxy', 'Open the floor']) built.push((await put(ctx, w.p, { kind: 'BW', title, owner: 'me' }, `bw-${title}`)).key);
+    const [first, waits, later] = built as [string, string, string];
+    await link(ctx, w.p, waits, { rel: 'waits-on', target: first }, 'wait');
+    await put(ctx, w.p, { item: waits, plan: w.plan }, 'in-waits');
+    await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
+    const pass = () => orderPass(ctx, w.p.orgId);
+    await pass();
+    await pass();
+    const started = async (): Promise<string[]> => {
+      const ids = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from items o join item_links l on l.item_id = o.id join items p on p.id = l.target join item_events e on e.item_id = o.id where p.key = $1 and l.rel = 'waits-on' and e.type = 'told' and e.data ? 'started'", [w.plan])).flatMap((r) => r.started);
+      return (await ctx.db.query<{ key: string }>('select key from items where id = any($1::text[]) order by key', [ids])).map((r) => r.key);
+    };
+    expect(await started()).toEqual([]);
+    const refused = await w.refusal(startItem(ctx, w.p, waits, false, 's1'));
+    expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes('Add it to the plan'), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    expect(await w.refusal(startItem(ctx, alone, waits, true, 'a1'))).toContain('an agent working by itself never starts an item past a warning');
+    expect((await startItem(ctx, w.p, waits, true, 's2')).line).toBe(`${waits} starts now in Sprint 1, past what it waits on`);
+    await pass();
+    expect(await started()).toEqual([waits]);
+    // Paused before its turn, work that joins the plan stays down; its person's start sends it.
+    await put(ctx, w.p, { item: later, plan: w.plan }, 'in-later');
+    expect((await abort(ctx, w.p, later, 'The floor waits for the store map.', 'pause')).line).toContain('It is paused in its order');
+    await pass();
+    expect(await started()).toEqual([waits]);
+    await startItem(ctx, w.p, later, false, 's3');
+    await pass();
+    expect(await started()).toEqual([later, waits].sort());
   });
 });

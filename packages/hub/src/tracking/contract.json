@@ -163,7 +163,8 @@
       "owner",
       "scope",
       "delegate",
-      "waits"
+      "waits",
+      "start"
     ]
   },
   {

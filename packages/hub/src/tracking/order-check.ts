@@ -47,7 +47,7 @@ import { startOnItem } from '../sprout/item-start.ts';
 import { feedBound, itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
 import { kindById, type KindDef } from './kinds.ts';
-import { startWait } from './streams.ts';
+import { listOf } from './order-lists.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
@@ -192,8 +192,8 @@ export interface Goal {
   readonly parts: readonly Part[];
   /** Its kind's states of class done: a move between two of them is no news. */
   readonly doneStates: readonly string[];
-  /** Why it may not start now: its initiative holds as many started items as it may (VAN-3165). */
-  readonly full: string | null;
+  /** Its person paused it (order-lists.ts): it starts only when they start it again. */
+  readonly paused: boolean;
   /** Why a fuse holds it now: builders at once, or spend (VAN-3200); the hub starts it once the fuse lets go. */
   readonly fused: string | null;
   /** Its scope, else its workspace's: where the builder limit counts it. */
@@ -223,10 +223,13 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
 const STOPPED_CLAIM = new Set(['lapsed']);
 
-type GoalRow = Omit<Goal, 'doneStates' | 'full' | 'fused' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string; readonly planned: boolean };
+type GoalRow = Omit<Goal, 'doneStates' | 'paused' | 'fused' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string; readonly planned: boolean };
 
-/** The order's items in the order they were linked, a plan's in the order its person gave (with no lineup place, so that order holds), each with whether it rests, its kind's done states, whether its initiative is full, and who moves it next as told to the order's person. */
-async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string | null): Promise<Goal[]> {
+/** The order's items in the order they were linked, a plan's in the order its person gave (with no lineup place, so that order holds), each with whether it rests, its kind's done states, what its person said of it, and who moves it next as told to the order's person. An item its person started past its wait no longer waits (VAN-3211). */
+async function goalsOf(ctx: AppContext, db: Db, order: Pick<ItemState, 'id' | 'labels'>, person: string | null): Promise<Goal[]> {
+  const orderId = order.id;
+  const past = listOf(order.labels, 'past');
+  const paused = listOf(order.labels, 'paused');
   const rows = await db.query<GoalRow>(
     `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
             coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0)), false) as ordered,
@@ -261,9 +264,8 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
   for (const r of rows) {
     if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
     const def = defs.get(r.kind_id);
-    const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
     const busy = r.held || r.parts.some((x) => x.held);
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) && !r.planned ? { place: places.get(r.id)! } : {}) });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits && !past.has(r.key), run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], paused: paused.has(r.key), stands: stands.get(r.id) ?? [], ...(places.get(r.id) && !r.planned ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -314,8 +316,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   let heard = false;
   const stopped = new Map<string, Goal>();
   const quiet = new Map<string, { goal: Goal; position: string }>();
-  // An item held again, by its run come back or another, is not stopped.
-  const down = (g: Goal): boolean => !closed(g) && !g.busy;
+  // An item held again, by its run come back or another, is not stopped; one its person paused is theirs to start again.
+  const down = (g: Goal): boolean => !closed(g) && !g.busy && !g.paused;
   const letGo = new Map<string, { goal: Goal; position: string }>();
   let tries = Number(order.labels['tries'] ?? 0) || 0;
   for (const e of events) {
@@ -398,22 +400,18 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
     }
   }
   // An item that waits moves only as what it waits on moves, read from the one fold (ORC-4026), whoever holds it: the session on it is its waiter.
-  const working = open.filter((g) => !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
+  const working = open.filter((g) => !g.paused && !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Items take their turns in their program's lineup, so a move on the roadmap steers the order (VAN-5055).
-  const ready = inOneOrder(open.filter((g) => !started(g) && !g.waits && !g.asked && !onProof(g)), (g) => g.place);
+  const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !onProof(g)), (g) => g.place);
   const idle = !askTwice && !(working.length || restart.length || waking.length || nudge.length);
-  // An item whose initiative is full is skipped, and the order says what fills the initiative (VAN-3165); with none left to start, it asks its person.
+  // Only the two fuses hold a start (VAN-3211): another builder on the same epic is a warning when its person starts it, never a wall here.
   const together = order.labels['together'] === TOGETHER;
-  const first = ready.findIndex((g) => !g.full);
-  const turn = askTwice ? [] : together ? ready : idle ? ready.slice(0, first < 0 ? ready.length : first + 1) : [];
-  const full = turn.filter((g) => g.full);
-  const start = turn.filter((g) => !g.full && !g.fused);
-  for (const g of full) say('waits', `${g.full}.`, g);
-  for (const g of turn.filter((x) => !x.full && x.fused)) {
+  const turn = askTwice ? [] : together ? ready : idle ? ready.slice(0, 1) : [];
+  const start = turn.filter((g) => !g.fused);
+  for (const g of turn.filter((x) => x.fused)) {
     holding.push(g);
     say('next', `${named(g)} is next. ${g.fused}.`, g);
   }
-  if (full.length && !start.length && order.labels['move'] !== 'person') heard = true;
   for (const g of start) {
     const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} is next`;
     say('next', where === undefined ? `${lead}. Open a worker on it on this machine.` : `${lead}, and it starts on ${where}.`, g);
@@ -424,12 +422,13 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
     for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.` });
     if (told.has(g.id)) continue;
     if (g.asked) placed.push({ whose: 'yours', line: `${named(g)} waits on you: its page has the card.` });
+    else if (g.paused) placed.push({ whose: 'under-way', line: `${named(g)} is paused, and starts when you start it.` });
     else if (!working.includes(g) && !g.waits && !onProof(g)) placed.push({ whose: 'under-way', line: `${named(g)} waits its turn.` });
     else if (!g.stands.length) placed.push({ whose: 'others', line: `${named(g)} waits on work outside this order.` });
     else for (const s of g.stands) placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
   }
   // An item that waits on its person makes the order theirs, as a question does (VAN-5049 point 12), so its card and its wake name the same mover.
-  const asking = askTwice !== undefined || (full.length > 0 && !start.length) || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
+  const asking = askTwice !== undefined || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   // With nothing under it moving, the order is its person's (VAN-5049 point 8), so what holds it is theirs to see.
   const stuck = !asking && !moving && !holding.length;
@@ -477,7 +476,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   // An order that carries a plan ends with it: done when it closed, stopped when it went back to a draft.
   const plan = await carriedPlan(ctx.db, orderId);
   if (plan && plan.class !== 'in-progress') return endCarried(ctx, orgId, orderId, kind.definition, plan);
-  const goals = await goalsOf(ctx, ctx.db, orderId, order.owner?.kind === 'user' ? order.owner.id : null);
+  const goals = await goalsOf(ctx, ctx.db, order, order.owner?.kind === 'user' ? order.owner.id : null);
   // A walk-in's items are its session's to work, never the check's to start; it finishes like any order once they close.
   const open = goals.filter((g) => !closed(g));
   if (isWalkIn(order.labels) && open.length) return carryWalkIn(ctx, orgId, orderId, open.some((g) => g.held));
@@ -536,7 +535,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
  * could start.
  */
 async function fused(ctx: AppContext, orgId: string, order: ItemState, goals: readonly Goal[]): Promise<Goal[]> {
-  const could = inOneOrder(goals.filter((g) => !closed(g) && !started(g) && !g.asked && !g.waits && !g.full && !onProof(g)), (g) => g.place);
+  const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !started(g) && !g.asked && !g.waits && !onProof(g)), (g) => g.place);
   if (!could.length) return [...goals];
   const fuses = await fusesFor(ctx, orgId, order.owner?.kind === 'user' ? order.owner.id : null);
   const why = new Map(could.map((g) => [g.id, fuses.hold(g)] as const));

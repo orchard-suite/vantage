@@ -11,12 +11,13 @@ import { MovesStatus, type MovesHost } from './moves.ts';
 import { clock } from './schedule-card.ts';
 
 /** The looks a bar marks: the three the switch offers, and Ranked, which a work type's Work tab names (VAN-3168). */
-export type BarLook = 'schedule' | 'initiatives' | 'ranked' | 'timeline';
+export type BarLook = 'plan' | 'schedule' | 'initiatives' | 'ranked' | 'timeline';
 
-/** The looks the switch offers on Orchestrate (VAN-3180), Initiatives first: Builders is the schedule of the builders. */
+/** The looks the switch offers on Orchestrate (VAN-3180, VAN-3211), the running plan first, which the page draws itself: Epics are the initiatives, and Builders is the schedule of the builders. */
 export const BAR_LOOKS: readonly { readonly id: BarLook; readonly text: string }[] = [
-  { id: 'initiatives', text: 'Initiatives' },
+  { id: 'plan', text: 'Plan' },
   { id: 'schedule', text: 'Builders' },
+  { id: 'initiatives', text: 'Epics' },
   { id: 'timeline', text: 'Timeline' },
 ];
 

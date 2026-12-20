@@ -2,7 +2,7 @@
  * The preview hub's plans (VAN-3211): Beacon's sprints, one closed the day
  * after its end with two items carried on, one running, and the next as a
  * draft, each with stories, bugs, and a task, so the plan page draws its
- * three states. Small and medium work is measured from finished runs, so
+ * three states and Orchestrate opens on the one that runs. Small and medium work is measured from finished runs, so
  * its rows read in hours and the fit line adds them up.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -37,11 +37,28 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   const three = await plan('Sprint 3', { goal, start: day(0), end: day(13), cadence: 'every two weeks' });
   await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'closed' });
   await orderPass(t.ctx, DEFAULT_ORG);
-  await fill(three, [await work('A standard is built from the accepted records that bind', 'story', 'M', sam.email), await work('A reader sees what waits on them the moment they sign in', 'story', 'L'), await work('Ask Payments for the proxy test address', 'task', 'S')]);
+  // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).
+  const scope = (await t.ctx.db.query<{ scope: string | null }>('select scope from workspaces where slug = $1', [space]))[0]?.scope;
+  if (scope) await t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup) values ($1, $2, '{"builders": 4}', '{}') on conflict (org_id, scope) do update set rules = excluded.rules`, [DEFAULT_ORG, scope]);
+  const standard = await work('A standard is built from the accepted records that bind', 'story', 'M', sam.email);
+  const reader = await work('A reader sees what waits on them the moment they sign in', 'story', 'L');
+  const queue = await work('The first queue read', 'story', 'S');
+  const proxy = twoLeft[1]!;
+  await call(ada.headers, 'POST', `/items/${proxy}/links`, { rel: 'waits-on', target: queue });
+  const floor = await work('The store floor opens on Beacon', 'bug', 'S');
+  const agents = await work('The Floor shows every agent at work with its step and time', 'story', 'M', sam.email);
+  await call(ada.headers, 'POST', `/items/${floor}/links`, { rel: 'waits-on', target: proxy });
+  await call(ada.headers, 'POST', `/items/${agents}/links`, { rel: 'waits-on', target: floor });
+  await fill(three, [standard, reader, await work('Ask Payments for the proxy test address', 'task', 'S'), floor, agents]);
   await call(ada.headers, 'POST', `/items/${three}/move`, { to: 'running' });
   await orderPass(t.ctx, DEFAULT_ORG);
+  await call(agent, 'POST', `/items/${standard}/hold`, { claim: 60 });
+  for (const to of ['doing', 'done']) await call(agent, 'POST', `/items/${standard}/move`, { to, note: 'Shipped.' });
+  await call(agent, 'POST', `/items/${standard}/release`, { run: { summary: 'Built it.', proof: [], seconds: 160 * 60 } }).catch(() => undefined);
+  await orderPass(t.ctx, DEFAULT_ORG);
+  for (const k of [reader, twoLeft[0]!]) await call(agent, 'POST', `/items/${k}/hold`, { claim: 240 }).catch(() => undefined);
   const four = await plan('Sprint 4', { goal, start: day(14), end: day(27), cadence: 'every two weeks' });
-  await fill(four, [await work('The store floor opens on Beacon', 'bug', 'S'), await work('The Floor shows every agent at work with its step and time', 'story', 'M', sam.email), await work('Records that clash are found when written', 'bug', 'M')]);
+  await fill(four, [await work('Records that clash are found when written', 'bug', 'M')]);
   // The backlog the page fills from: work in no plan.
   await work('Boards open by state and remember the display', 'story', 'M');
   await work('Renew the carrier key', 'task', 'S');

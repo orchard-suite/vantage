@@ -5636,7 +5636,9 @@ note you may change has Edit or retract under it.
   "abort": "why"}`, made by the person the claim is for or an author of
   the item, ends the claim, puts a stop for the run on the broker (the
   `vantage.item.released` event carries `run`, `stop: true`, and `why`),
-  and stays in the item's history. A note, a watch, and an answer to
+  and stays in the item's history. A person's abort also pauses the item
+  in every open order that carries it: no builder takes it again until
+  that person starts it (guide#plans). A note, a watch, and an answer to
   your question still land while you work.
 - A standing delegation gives a background run a whole scope, or a
   type, with a policy of what it may do there alone (see Delegations and
@@ -7726,6 +7728,21 @@ line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
   the builders' pace over the last 30 days times the workdays left, and
   the free hours of the people who own people's work in it. A size
   with too few finished items to measure says `not measured yet`.
+- A person starts one item now with `{"item": "SW-12", "start":
+  true}` (on `PUT /api/v1/items`, `{"item": "SW-12", "start": true}`).
+  In a running plan it goes first among the work no builder holds;
+  outside one it gets an order of its own. Its start answer says what
+  to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
+  `warnings` (it waits on work outside the plan, another builder is on
+  the same parent, or the plan no longer fits), each with its `fixes`
+  as calls or pages, and `limits`, the two hard limits: builders at
+  once, and spend. A start with warnings answers 409 with the answer in
+  `details.start`; the person's `"start": "anyway"` starts it past them,
+  and the order remembers it under `past`. Only the two limits hold a
+  start, and never as a warning: past one it waits first in line
+  (`queue`) and starts the moment that lifts. An agent working by
+  itself never starts anyway: the hub answers 403
+  `AGENT_STARTS_NO_WAIT`. Say what you would start, and why, in a note.
 - Its owner's Suggest an order hands the plan to agents with a note:
   read each item's priority, size, epic, and what it waits on, and
   propose the order as one proposal. Asked for it, change no plan:
@@ -10163,12 +10180,19 @@ A personal space's Orchestrate is its person's own; nobody else reads it.
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-Orchestrate opens on Epics, with its orders in motion above it:
-each open order that moves, with its act on the row (Answer when it
-asks the reader, Pause while an agent builds it, Open otherwise), and one
-fold for the orders that are paused or closed. Its Order act opens a sheet
-that picks an epic and then orders it whole, as Start on a line
-does. Builders and Timeline give the roadmap the whole frame: one thin
+Orchestrate opens on Plan when a plan runs (VAN-3211): one strip names
+the plan, its day, what shipped, and whether it fits; one line names
+each builder the limit counts and the two hard limits; then the plan's
+work in its order, each row with its stage, who has it now, and one
+act: Pause what builds (a person's abort, which pauses it), Start what
+waits (the start answer, above), Done on the reader's own work. One
+fold under it opens every order outside the plan. `?plan=<key>` picks
+another running plan. With no plan running it opens on Epics, with its
+orders in motion above it: each open order that moves, with its act on
+the row (Answer when it asks the reader, Pause while an agent builds it,
+Open otherwise), and one fold for the orders that are paused or closed.
+Its Order act opens a sheet that picks an epic and then orders it
+whole, as Start on a line does. Builders and Timeline give the roadmap the whole frame: one thin
 bar above names it and switches its mode and look, and on Timeline one
 thin bar below holds the navigator, Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
 rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces

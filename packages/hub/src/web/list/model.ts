@@ -169,8 +169,8 @@ export interface Prop extends Choice {
 export interface RoadmapMount {
   readonly kind: string;
   readonly title: string;
-  /** What it opens on: the Schedule, Ranked, the timeline of initiatives, one initiative's path, the flow of waits, or a lineup's lanes. */
-  readonly look: RoadmapLook;
+  /** What it opens on: the Schedule, Ranked, the timeline of initiatives, one initiative's path, the flow of waits, or a lineup's lanes; on Orchestrate, the running plan, which the page draws itself. */
+  readonly look: RoadmapLook | 'plan';
   /** With no kind, the space whose programs the Schedule draws (VAN-3166). */
   readonly space?: string;
   /** The initiative a path follows. */

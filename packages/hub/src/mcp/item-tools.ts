@@ -15,6 +15,7 @@ import { badRequest } from '../http.ts';
 import { namedFile } from '../uploads.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
+import { startItem } from '../tracking/start.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
 import { relocate } from '../tracking/relocate.ts';
@@ -93,6 +94,7 @@ interface Action {
   readonly withdraw?: { readonly note: string; readonly question?: string | undefined } | undefined;
   readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
+  readonly start?: true | 'anyway' | undefined;
   readonly area?: string | false | undefined;
   readonly as?: string | undefined;
   readonly watch?: boolean | undefined;
@@ -157,7 +159,7 @@ function itemFileType(name: string, given: string): string {
   return type === 'text/plain' && /\.html?$/i.test(name) ? 'text/html' : type;
 }
 
-/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, start, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, detach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -179,7 +181,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     if (Object.entries(a).some(([k, v]) => v !== undefined && !['item', 'plan', 'place', 'key'].includes(k))) throw badRequest('a plan goes in its own action, with place when it says where: {"item": "SW-12", "plan": "SW-40", "place": "first"}');
     return put(ctx, p, { item, plan: a.plan.trim().toLowerCase() === 'none' ? null : a.plan, place: a.place }, key);
   }
-  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
   const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined;
   if (fields && (verbs.length || a.note !== undefined)) throw badRequest(`a change to title, labels, or owner goes in its own action, apart from ${verbs[0] ?? 'note'}`);
@@ -211,6 +213,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return put(ctx, p, { item: a.item, place: a.place! }, key);
     case 'delegate':
       return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
+    case 'start':
+      return startItem(ctx, p, a.item, a.start === 'anyway', key);
     case 'area':
       return relocate(ctx, p, a.item, a.area!, { why: a.why ?? a.note, as: a.as }, key);
     case 'watch':

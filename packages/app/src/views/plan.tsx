@@ -23,9 +23,9 @@ const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 /** Where a drop lands: before or after a row, or last. */
 type Spot = { readonly before: string } | { readonly after: string } | 'last';
 
-const Type = ({ t }: { readonly t?: string | undefined }) => (t ? <span className={`pl-typ ${t.toLowerCase()}`}>{t.charAt(0).toUpperCase() + t.slice(1)}</span> : <span />);
+export const Type = ({ t }: { readonly t?: string | undefined }) => (t ? <span className={`pl-typ ${t.toLowerCase()}`}>{t.charAt(0).toUpperCase() + t.slice(1)}</span> : <span />);
 
-function Feature({ r }: { readonly r: PlanRow }) {
+export function Feature({ r }: { readonly r: PlanRow }) {
   if (!r.feature) return <span className="pl-feat none">no feature</span>;
   return (
     <span className="pl-feat">

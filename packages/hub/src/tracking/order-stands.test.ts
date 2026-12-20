@@ -166,7 +166,7 @@ describe("an order's wake says where each open goal stands", () => {
   });
 
   test('a goal its waiting session resumes is never started beside it, and starts once that session is gone', () => {
-    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', held: false, busy: false, asked: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, resumes: true, parts: [], doneStates: ['done'], full: null, fused: null, scope: null, stands: [] };
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', held: false, busy: false, asked: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, resumes: true, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
     const order = { id: 'o1', labels: {} };
     expect(workOut(order, [goal], [], new Set(), 'laptop-1').start).toEqual([]);
     expect(workOut(order, [{ ...goal, resumes: false }], [], new Set(), 'laptop-1').start.map((g) => g.key)).toEqual(['SB-1']);
@@ -175,7 +175,7 @@ describe("an order's wake says where each open goal stands", () => {
   test('a goal only its proof moves, whose run let go, never gets a worker, and the order is the hub\'s, not its person\'s', () => {
     const proof = 'the hub, to released once its proof arrives: no person or agent moves it on';
     const stand = { self: true, link: 'SB-1', key: 'SB-1', title: 'Cache the prices', url: '/work/SB-1', mine: false, working: false, hub: true, said: { self: `waits on ${proof}`, item: `which waits on ${proof}` } };
-    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', held: false, busy: false, asked: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, resumes: false, parts: [], doneStates: ['done'], full: null, fused: null, scope: null, stands: [stand] };
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', held: false, busy: false, asked: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [stand] };
     const out = workOut({ id: 'o1', labels: {} }, [goal], [], new Set(), 'laptop-1');
     expect(out.start).toEqual([]);
     expect(out.move).toBe('proof');

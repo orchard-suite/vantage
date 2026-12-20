@@ -110,21 +110,14 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     expect((await w.told(key)).at(-1)!.shipped).toEqual([`${part} (Move the readers off the old API), a part of ${resting}, is done.`]);
   });
 
-  test("when the next goal's epic is full, the wake names what fills it, under what waits on the person, and it is their move", async () => {
+  test('another goal at rest under the same epic never holds the next one: the order starts it (VAN-3211)', async () => {
     const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache');
-    const filling = await w.plan('Cache the price list', outcome);
-    await w.rest(filling);
+    await w.rest(await w.plan('Cache the price list', outcome));
     const next = await w.plan('Read prices through the cache', outcome);
-    const key = await w.order([next]);
+    await w.order([next]);
     await w.pass();
-    expect((await w.item(next)).delegate).toBeFalsy();
-    const parts = (await w.told(key)).at(-1)!;
-    expect(parts.next).toEqual([`No new item starts until ${next} (Read prices through the cache) ships.`]);
-    expect(parts.waits).toEqual([expect.stringContaining(`${next} waits: the epic of [${outcome} (Prices answer from a cache)]`)]);
-    expect(parts.waits[0]).toContain(`[${filling} (Cache the price list)]`);
-    expect(parts.waits[0]).toContain('nobody holds it');
-    expect((await w.item(key)).labels['move']).toBe('person');
+    expect((await w.item(next)).delegate).toBeTruthy();
   });
 
   test('a goal that ships is said once: reported, then shipped, gives one line', async () => {
