@@ -232,6 +232,15 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
 /** The groupings of the places every piece of work stands in, in the order the Group menu offers them. */
 export const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owner', 'l-type'];
 
+/** What a row of work shows where the list is grouped by a place and nobody chose its fields: where the work stands (VAN-3211). */
+const PLACE_PROPS: readonly string[] = ['l-type', 'plan', 'epic', 'owner', 'state'];
+
+/** A list grouped by a place, with no fields chosen by its reader or its space, shows where each piece of work stands. */
+export function placeShaped<D extends { readonly view: string; readonly group: string; readonly props: readonly string[] }>(d: D, chosen: boolean, offered: readonly { readonly id: string }[]): D {
+  if (chosen || d.view !== 'list' || !PLACE_GROUPS.includes(d.group)) return d;
+  return { ...d, props: PLACE_PROPS.filter((id) => offered.some((o) => o.id === id)) };
+}
+
 /** What a list of items can show and what it opens on: the list by the day filed, for a kind and for all of a space's work alike (VAN-5073); the board and the plan are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {
   const def = k?.definition;

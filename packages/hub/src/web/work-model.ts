@@ -48,7 +48,7 @@ import { OFF_THE_LIST } from './off-the-list.ts';
 import type { WorkTabModel } from './work-page.ts';
 import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
-import { PLACE_GROUPS, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { PLACE_GROUPS, placeShaped, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { namedKeys } from './work-features.ts';
 import { factsOf } from '../catalog/features.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
@@ -148,7 +148,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const settled = resolveDisplay(options, { view: asked, mine, shared });
   // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
   const boardViews = ws && settled.view === 'board' && !lineup ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
-  const display = withView(settled, options, boardViews?.active, mine.views?.board?.density);
+  const display = placeShaped(withView(settled, options, boardViews?.active, mine.views?.board?.density), Boolean(mine.views?.list?.props ?? shared?.views?.list?.props), options.props);
   // A space's list reads its top items, each with its parts; grouped by a place, hierarchy is the grouping (VAN-3211), so it reads the work, and an epic is a group, never a row.
   const spaceBase = `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${PLACE_GROUPS.includes(display.group) ? '(epic: * or epic: none)' : 'parent: none'}`;
   const base = current || !ws ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : spaceBase;

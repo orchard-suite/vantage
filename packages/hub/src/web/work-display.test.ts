@@ -29,7 +29,8 @@ describe('the work display', () => {
     const kind = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
     expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop kind', yaml: kind }) })).status).toBe(201);
     const file = async (title: string, parent?: string): Promise<string> => (await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': title }, body: JSON.stringify({ kind: 'SHOP', title, ...(parent ? { parent } : {}) }) })).body['key'] as string;
-    await file('Price the basket', await file('Checkout'));
+    const epic = await file('Checkout');
+    await file('Price the basket', epic);
     await file('Fix the receipt');
     const titles = async (group: string): Promise<string[]> => {
       await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.list': { [`${ws}/*`]: { group } } }) });
@@ -37,6 +38,10 @@ describe('the work display', () => {
     };
     expect(await titles('feature')).toEqual(['Fix the receipt', 'Price the basket']);
     expect(await titles('epic')).toEqual(['Fix the receipt', 'Price the basket']);
+    // Each row says where it stands until its reader picks the fields, and its epic names the epic it sits in.
+    const byEpic = (await workPage(t, `/w/${ws}?tab=work&view=list&query=`, ada.headers)).list;
+    expect(byEpic?.display.props).toEqual(['l-type', 'plan', 'epic', 'owner', 'state']);
+    expect(byEpic?.source.rows.find((r) => r.title === 'Price the basket')?.cells['epic']).toMatchObject({ kind: 'key', key: epic });
     expect(await titles('state')).toEqual(['Checkout', 'Fix the receipt']);
   });
 });

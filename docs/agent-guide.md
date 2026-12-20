@@ -4875,7 +4875,8 @@ the item that replaced it.
   the catalog says of it. A space's list shows its top items, each with
   its parts; grouped by a place (Domain › Feature, Epic, Plan, Owner, or
   Type) it shows the work itself, `(epic: * or epic: none)`, and an epic
-  is a group, never a row.
+  is a group, never a row. Each row then shows its type, plan, epic,
+  owner, and state, until its reader or its space picks the fields.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,
