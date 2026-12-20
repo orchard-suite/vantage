@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.124.0](https://github.com/orchard-suite/vantage/compare/v7.123.2...v7.124.0) (2026-12-20)
+
+### Features
+
+* **vantage:** a person's start, and Plan look ([8dbae84](https://github.com/orchard-suite/vantage/commit/8dbae8429b5d821c0491c9fa26b10eb8c02261e5))
+
 ## [7.123.2](https://github.com/orchard-suite/vantage/compare/v7.123.1...v7.123.2) (2026-12-20)
 
 ### Bug Fixes
