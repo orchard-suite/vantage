@@ -86,7 +86,7 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     tone: standing.tone,
     done: parts.done,
     total: parts.total,
-    left: run.length ? `Likely ${minutesText(left.likely)} of agent time, ${minutesText(left.late)} at the latest` : 'Nothing left to run',
+    left: run.length ? `Likely ${minutesText(left.likely)} of agent time, ${minutesText(left.late)} at the latest` : s.open ? `${s.open} part${s.open === 1 ? '' : 's'} left` : 'Nothing left to run',
     ...(at ? { live: { ...ref(at), ...(builder ? { builder } : {}) } } : s.held && holder ? { live: { ...ref(s), builder: holder } } : {}),
     shipped: s.recent.map((r) => ({ ...ref(r), at: r.at, day: shortDay(dayOf(r.at)) })),
     earlier: Math.max(0, s.shipped - s.recent.length),
