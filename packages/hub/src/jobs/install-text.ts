@@ -13,6 +13,7 @@ import { budgetText } from './budget.ts';
 import { addressesOf, metered, visibleInstall, visibleInstalls, type MeteredInstall } from './view.ts';
 import { switches } from '../live/switches.ts';
 import { can } from '../roles.ts';
+import { triageLines } from './triage-meter.ts';
 
 const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
@@ -57,6 +58,7 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     `- fires: ${i.counts.fired} sent, ${i.counts.held} held${i.counts.holds.length ? ` (${i.counts.holds.map((h) => `${h.n} ${h.why}`).join('; ')})` : ''}, ${i.counts.refused} refused${i.counts.refusals.length ? ` (${i.counts.refusals.map((r) => `${r.n} ${r.why}`).join('; ')})` : ''}`,
     `- changes here: ${i.counts.changes}, ${i.counts.undone} undone; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
     ...i.counts.people.map((r) => `- last run for ${r.address}: ${r.at.slice(0, 16).replace('T', ' ')} UTC, ${r.moved} moved, ${r.made} made, ${r.undone} undone, ${r.dismissed} dismissed`),
+    ...(i.triage ? triageLines(i.triage).map((l) => `- ${l.toLowerCase()}`) : []),
     ...(i.trigger.on === 'stale' ? [`- verdicts: ${i.counts.verdicts} stale items it said still hold, ${i.counts.overturned} of them sent back to be shaped by a person`] : []),
   ];
   const lines = [
@@ -66,6 +68,8 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     `- state: ${state(i)}`,
     ...(live ? [] : [`- acts: ${i.acts}`, `- model: ${i.model ?? "the template's own"}`, `- budget: ${i.budget === null ? "none of its own; the template's window holds" : `${budgetText(i.budget)}, ${dollars(i.spent ?? 0)} spent in it`}`]),
     `- trigger: ${trigger(i)}`,
+    ...(i.trigger.on === 'triage' ? [`- outside: ${i.outside} (${i.outside === 'strict' ? "a request from outside the space's team is weighed by the hostile reading" : "a request from outside the space's team is weighed by the door's questions alone"}, guide#alignment)`] : []),
+    ...(i.rule ? [`- rule: ${i.rule}${i.differs.length ? `; this space holds its own ${i.differs.join(', ')}, apart from the rule` : ', and it holds every setting the rule gives'}`] : []),
     ...(i.request ? [`- request: ${i.request}`] : []),
     `- installed: ${i.installedAt.slice(0, 10)} by ${i.installedBy}`,
     ...(i.guidance ? ['', '## Guidance', '', i.guidance] : []),

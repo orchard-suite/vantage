@@ -30,6 +30,9 @@ export type Mode = (typeof MODES)[number];
 /** What a job does with what it finds: proposes it for a person to accept, or does it where the policy allows (VAN-3082). */
 export const ACTS = ['suggest', 'do'] as const;
 export type Acts = (typeof ACTS)[number];
+/** How a triage install weighs a request from outside its space's team (VAN-3210): by the hostile reading, the shipped default, or by the door's questions alone. Inside work is always weighed lightly. */
+export const OUTSIDE = ['strict', 'open'] as const;
+export type Outside = (typeof OUTSIDE)[number];
 
 /** The item events an install on items may start on. */
 export const JOB_EVENTS: readonly EventType[] = ['created', 'changed', 'moved', 'noted', 'attached', 'linked', 'assigned', 'delegated', 'scoped', 'ran', 'measured', 'attested'];
@@ -80,6 +83,8 @@ export interface Settings {
   readonly budget: InstallBudget | null;
   readonly guidance: string;
   readonly trigger: JobTrigger;
+  /** How a triage install weighs an outside request; every install holds it, and only a triage install reads it. */
+  readonly outside: Outside;
 }
 
 export interface Install extends Settings {
@@ -108,7 +113,8 @@ export interface Install extends Settings {
 }
 
 export type InstallData =
-  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null; readonly rule?: string | null; readonly options?: readonly Option[]; readonly fence?: Fence | null } & Settings)
+  /** One installed before VAN-3210 names no `outside`, and folds to strict. */
+  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null; readonly rule?: string | null; readonly options?: readonly Option[]; readonly fence?: Fence | null } & Omit<Settings, 'outside'> & { readonly outside?: Outside })
   /** Values picked for the template's settings: the workspace job's, or one person's. */
   | { readonly type: 'valued'; readonly values: Values; readonly person?: string }
   | ({ readonly type: 'changed' } & Partial<Settings>)
@@ -133,7 +139,7 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
   if (d.type === 'installed') {
     if (before) throw new Error(`install ${e.installId} is made twice`);
     const people = d.mode === 'personal' ? d.people.map((user) => ({ user, on: false, by: null, at: null })) : [];
-    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position, rule: d.rule ?? null, options: d.options ?? [], values: {}, fence: d.fence ?? null };
+    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, outside: d.outside ?? 'strict', onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position, rule: d.rule ?? null, options: d.options ?? [], values: {}, fence: d.fence ?? null };
   }
   if (!before) throw new Error(`event ${e.id} comes before install ${e.installId} was made`);
   const s = { ...before, position: e.position };
@@ -176,6 +182,7 @@ interface Row {
   readonly budget: InstallBudget | null;
   readonly guidance: string;
   readonly trigger: JobTrigger;
+  readonly outside: Outside;
   readonly on_by: string | null;
   readonly on_at: Date | null;
   readonly people: InstallPerson[];
@@ -204,6 +211,7 @@ const fromRow = (r: Row): Install => ({
   budget: r.budget,
   guidance: r.guidance,
   trigger: r.trigger,
+  outside: r.outside,
   onBy: r.on_by,
   onAt: iso(r.on_at),
   people: r.people,
@@ -268,9 +276,9 @@ export async function appendInstall(tx: Db, orgId: string, installId: string, be
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into job_install_events (id, org_id, install_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, installId, data.type, actor.userId, JSON.stringify(data)]))[0]!;
   const a = foldInstall(before, { position: Number(row.position), id, installId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values)];
-  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13 where id = $1', values);
-  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options), a.fence]);
+  const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values), a.outside];
+  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13, outside = $14 where id = $1', values);
+  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", outside, org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options), a.fence]);
   // The pass reads from here on: an install fires on what happens after it, even before the first pass runs.
   if (EVENT_TRIGGERS.includes(a.trigger.on)) await tx.query('insert into job_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 on conflict do nothing', [orgId]);
   const subject = `${INSTALLS}/${a.id}`;

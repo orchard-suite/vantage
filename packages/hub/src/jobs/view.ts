@@ -16,6 +16,9 @@ import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
 import { hubCounts, jobRuns, metersOf, spentSince, type HubCounts, type InstallMeter } from './meter.ts';
 import { can } from '../roles.ts';
+import { triageCounts, type TriageCounts } from './triage-meter.ts';
+import { differsFromRule, type Followed } from './rule-follow.ts';
+import type { SettingsInput } from './install-write.ts';
 
 /** User ids to addresses, for every id these installs name. */
 export async function addressesOf(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -49,6 +52,10 @@ export interface InstallView {
   readonly values: Values;
   /** The rule that installed it into every workspace of a kind, if one did. */
   readonly rule: string | null;
+  /** The settings its space holds apart from that rule (VAN-3210): chosen there, and shown so a difference is never drifted into. */
+  readonly differs: readonly Followed[];
+  /** How a triage install weighs a request from outside its space's team; only a triage install reads it. */
+  readonly outside: Install['outside'];
   /** Whether its workspace's owner stopped every job there. */
   readonly stopped: boolean;
   readonly request: string | null;
@@ -61,6 +68,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
   const slugs = new Map((await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => [r.id, r.slug]));
   const held = new Set((await ctx.db.query<{ workspace_id: string }>('select workspace_id from job_holds where workspace_id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => r.workspace_id));
   const name = (id: string | null): string | null => (id ? (who.get(id) ?? id) : null);
+  const rules = new Map((await ctx.db.query<{ id: string; settings: SettingsInput }>('select id, settings from job_rules where id = any($1::text[]) and removed_at is null', [[...new Set(installs.flatMap((i) => (i.rule ? [i.rule] : [])))]])).map((r) => [r.id, r.settings]));
   const ungranted = new Set((await ctx.db.query<{ id: string }>("select id from users where id = any($1::text[]) and runtime_grant = 'none'", [[...new Set(installs.flatMap((i) => i.people.map((x) => x.user)))]])).map((r) => r.id));
   return installs.map((i) => ({
     id: i.id,
@@ -79,6 +87,8 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
     options: i.options,
     values: { ...defaultValues(i.options), ...i.values },
     rule: i.rule,
+    differs: i.rule && rules.has(i.rule) ? differsFromRule(i, rules.get(i.rule)!) : [],
+    outside: i.outside,
     stopped: held.has(i.workspaceId),
     request: i.request,
     installedBy: name(i.installedBy)!,
@@ -117,6 +127,8 @@ export interface ReadBack {
   readonly person: { readonly address: string; readonly on: boolean } | null;
   readonly acts: Install['acts'];
   readonly guidance: string;
+  /** A triage install's weighing of an outside request (VAN-3210); none for any other job. */
+  readonly outside?: Install['outside'];
 }
 
 /** Whether the caller is the runtime's own agent, made by a Platform admin: the one reader beside admins and the workspace's people. */
@@ -156,6 +168,7 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
     person: i.mode === 'personal' && named ? { address: named.address, on: named.on && !stopped } : covered ? { address: want, on } : null,
     acts: i.acts,
     guidance: i.guidance,
+    ...(i.trigger.on === 'triage' ? { outside: i.outside } : {}),
   };
 }
 
@@ -165,13 +178,16 @@ export interface MeteredInstall extends InstallView {
   /** What its runs spent in its budget's window, which ends now; null with no budget or no catalog. */
   readonly spent: number | null;
   readonly counts: HubCounts;
+  /** How its verdicts held up this month, for a triage install alone (VAN-3210). */
+  readonly triage?: TriageCounts;
 }
 
 /** Each install with what its runs spent and did; the catalog's error when it did not answer, and whether there is a catalog at all. */
 export async function metered(ctx: AppContext, orgId: string, installs: readonly Install[], now = new Date()): Promise<{ readonly installs: MeteredInstall[]; readonly catalog: boolean; readonly error?: string }> {
-  const [views, runs, counts] = await Promise.all([viewsOf(ctx, installs), jobRuns(ctx, orgId, now), hubCounts(ctx, orgId, installs.map((i) => i.id), now)]);
+  const triaging = installs.filter((i) => i.trigger.on === 'triage').map((i) => i.id);
+  const [views, runs, counts, triage] = await Promise.all([viewsOf(ctx, installs), jobRuns(ctx, orgId, now), hubCounts(ctx, orgId, installs.map((i) => i.id), now), triageCounts(ctx, orgId, triaging, now)]);
   const meters = runs ? metersOf(runs.rows, now) : new Map<string, InstallMeter>();
-  const out = views.map((v) => ({ ...v, meter: meters.get(v.id) ?? null, spent: runs && v.budget ? spentSince(runs.rows, v.id, windowStart(v.budget, now)) : null, counts: counts.get(v.id)! }));
+  const out = views.map((v) => ({ ...v, meter: meters.get(v.id) ?? null, spent: runs && v.budget ? spentSince(runs.rows, v.id, windowStart(v.budget, now)) : null, counts: counts.get(v.id)!, ...(triage.has(v.id) ? { triage: triage.get(v.id)! } : {}) }));
   return { installs: out, catalog: runs !== undefined, ...(runs?.error ? { error: runs.error } : {}) };
 }
 

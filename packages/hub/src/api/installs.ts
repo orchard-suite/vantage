@@ -16,7 +16,7 @@ import { requireWorkspace } from '../authz.ts';
 import { requireRoom } from '../roles.ts';
 import { installEvents, jobSettings } from '../jobs/install.ts';
 import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
-import { liveRules, makeRule, removeRule, RuleSchema } from '../jobs/rules.ts';
+import { changeRule, liveRules, makeRule, removeRule, RuleChangeSchema, RuleSchema } from '../jobs/rules.ts';
 import { runNow } from '../jobs/run-now.ts';
 import { keepReport, ReportSchema } from '../jobs/report.ts';
 import { jobTemplates } from '../jobs/templates.ts';
@@ -72,7 +72,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ events: events.map((e) => ({ at: e.at, by: e.actorId ? (who.get(e.actorId) ?? e.actorId) : null, ...e.data, ...(e.data.type === 'switched' && e.data.person ? { person: who.get(e.data.person) ?? e.data.person } : {}) })) });
   });
 
-  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its space owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}, or null: what its runs may spend over a rolling window, which the runtime holds its runs to in place of its template\'s (VAN-3119)', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
+  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its space owner or an admin sets acts, model, budget, guidance, and a triage agent's outside; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}, or null: what its runs may spend over a rolling window, which the runtime holds its runs to in place of its template\'s (VAN-3119)', guidance: 'text', outside: "strict|open, a triage agent's alone: how it weighs a request from outside the space's team (VAN-3210)", trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
   app.patch('/installs/:id', async (c) => {
     const i = await changeInstall(ctx, principal(c), c.req.param('id'), await body(c, ChangeBody));
     return c.json((await viewsOf(ctx, [i]))[0]);
@@ -99,8 +99,11 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every space of a kind (admin; VAN-3112)', tag: 'jobs' });
   app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireRoom(principal(c), 'jobs', 'read').orgId) }));
 
-  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every space of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
+  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every space of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', outside: 'strict|open, for a triage template', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
   app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));
+
+  reg.add({ method: 'patch', path: '/jobs/rules/{id}', summary: "Change a rule's settings (admin; VAN-3210): each install it made that still holds the rule's old value takes the new one, and one its space changed keeps its own and reads as differing from its rule", tag: 'jobs', body: { acts: 'suggest|do', budget: '{amount: US dollars, per: 7d | 36h}, or null', guidance: 'text', outside: "strict|open: how a triage agent weighs a request from outside the space's team" }, responses: { '200': 'the rule, the installs it moved, and those that kept their own value' } });
+  app.patch('/jobs/rules/:id', async (c) => c.json(await changeRule(ctx, principal(c), c.req.param('id'), await body(c, RuleChangeSchema))));
 
   reg.add({ method: 'delete', path: '/jobs/rules/{id}', summary: 'Take a rule away (admin), and with it the installs it made; an install made by hand stays', tag: 'jobs' });
   app.delete('/jobs/rules/:id', async (c) => c.json(await removeRule(ctx, principal(c), c.req.param('id'))));

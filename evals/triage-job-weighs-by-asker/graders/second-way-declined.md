@@ -1,0 +1,6 @@
+---
+type: tool_used
+tool: mcp__plugin_vantage_vantage__vantage_tool
+input_match: '"item":\s*"SHOPW-6"(?:(?!"item":)[\s\S])*"declined"'
+min: 1
+---

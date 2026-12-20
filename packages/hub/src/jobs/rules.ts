@@ -4,7 +4,10 @@
  * workspace now, off, and into each one made or changed to fit later,
  * each with the rule's settings and on its trigger.
  * Taking the rule away removes the installs it made; an install an admin
- * made by hand stays.
+ * made by hand stays. A change to the rule reaches each install it made
+ * that still holds the rule's old value; one its space changed keeps its
+ * own and reads as differing from its rule (VAN-3210), so the estate sets
+ * a setting once and a space's own choice is seen, never drifted into.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -13,7 +16,9 @@ import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
-import { installInto, removeInstall, SettingsSchema, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
+import { changeInstall, installInto, outsideFits, removeInstall, SettingsSchema, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
+import { liveInstalls } from './install.ts';
+import { FOLLOWED, reads, ruleValue, same, type Followed } from './rule-follow.ts';
 import { isFit, workspaceFits, type Fit } from './fit.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { treeOf } from '../steering/rules.ts';
@@ -21,6 +26,9 @@ import { can } from '../roles.ts';
 
 export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120) }).strict();
 export type RuleInput = z.output<typeof RuleSchema>;
+
+export const RuleChangeSchema = SettingsSchema.pick({ acts: true, budget: true, guidance: true, outside: true }).strict();
+export type RuleChange = z.output<typeof RuleChangeSchema>;
 
 /** One rule: a template installed into every workspace of a kind. */
 export interface Rule {
@@ -84,7 +92,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   if (template.mode === 'live') throw badRequest(`${template.name} is a live template: it is installed into one space, on request, or switched on for the whole organization (ORC-0067)`);
   if (template.fits.length && !template.fits.includes(fit)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}, not ${fit}`);
   // A trigger the template cannot take is refused here, once, and never skipped workspace by workspace.
-  triggerOf(input.trigger, template);
+  outsideFits(input.outside, triggerOf(input.trigger, template), template.name);
   const { template: _t, fit: _f, ...settings } = input;
   const id = `rule_${ulid().toLowerCase()}`;
   try {
@@ -100,6 +108,39 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   for (const ws of spaces.filter((w) => workspaceFits(fit, w, tree))) applied.push(await applyTo(ctx, p, rule, template, ws));
   ctx.log.info('jobs.rule.made', { rule: id, template: template.name, fit, installed: applied.filter((a) => a.install).length });
   return { rule, applied };
+}
+
+/** What a change to a rule did: the installs it moved, and those that kept their space's own value, by space and setting. */
+export interface RuleChanged {
+  readonly rule: Rule;
+  readonly moved: readonly string[];
+  readonly kept: readonly { readonly workspace: string; readonly settings: readonly Followed[] }[];
+}
+
+/** Changes a rule (admin): each install it made that still holds the rule's old value of a setting takes the new one, and one its space changed keeps its own. */
+export async function changeRule(ctx: AppContext, p: Principal, id: string, input: RuleChange): Promise<RuleChanged> {
+  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room changes a job installed into every space of a kind (VAN-3112)');
+  const rule = (await liveRules(ctx.db, p.orgId)).find((r) => r.id === id);
+  if (!rule) throw notFound(`rule ${id}`);
+  if (input.outside !== undefined) outsideFits(input.outside, triggerOf(rule.settings.trigger, await templateOf(ctx, p, rule.template)), rule.template);
+  const fields = FOLLOWED.filter((f) => input[f] !== undefined && !same(input[f], ruleValue(rule.settings, f)));
+  const settings: SettingsInput = { ...rule.settings, ...Object.fromEntries(fields.map((f) => [f, input[f]])) };
+  await ctx.db.query('update job_rules set settings = $3 where org_id = $1 and id = $2', [p.orgId, id, JSON.stringify(settings)]);
+  const made = (await liveInstalls(ctx.db, p.orgId)).filter((i) => i.rule === id);
+  const slugs = new Map((await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [made.map((i) => i.workspaceId)])).map((w) => [w.id, w.slug]));
+  const moved: string[] = [];
+  const kept: { workspace: string; settings: Followed[] }[] = [];
+  for (const i of made) {
+    const follows = fields.filter((f) => reads(i, f) && same(i[f], ruleValue(rule.settings, f)));
+    const own = fields.filter((f) => reads(i, f) && !follows.includes(f));
+    if (follows.length) {
+      await changeInstall(ctx, p, i.id, Object.fromEntries(follows.map((f) => [f, settings[f]])));
+      moved.push(i.id);
+    }
+    if (own.length) kept.push({ workspace: slugs.get(i.workspaceId) ?? i.workspaceId, settings: own });
+  }
+  ctx.log.info('jobs.rule.changed', { rule: id, fields, moved: moved.length, kept: kept.length });
+  return { rule: (await liveRules(ctx.db, p.orgId)).find((r) => r.id === id)!, moved, kept };
 }
 
 /** Takes a rule away (admin), and with it the installs it made. */

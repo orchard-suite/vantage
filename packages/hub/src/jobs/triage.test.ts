@@ -1,7 +1,10 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
 import { describe, expect, test } from 'bun:test';
 import { jobsWorld } from './fixture.ts';
-import { installJob, removeInstall, switchInstall } from './install-write.ts';
+import { changeInstall, installJob, removeInstall, switchInstall } from './install-write.ts';
+import { changeRule, makeRule } from './rules.ts';
+import { metered } from './view.ts';
+import { liveInstalls } from './install.ts';
 import { check, jobPass } from './fire.ts';
 import { waitingOnMe } from '../tracking/mine.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -156,5 +159,40 @@ describe('the triage agent', () => {
     await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     await removeInstall(s.t.ctx, s.ada.principal, triage.id);
     expect((await s.card('REQ-1')).state).toBe('new');
+  });
+
+  test("a rule's change reaches each space that kept the rule's setting, and a space that set its own keeps it and shows it (VAN-3210)", async () => {
+    const s = await shop();
+    const { rule } = await makeRule(s.t.ctx, s.ada.principal, { template: 'triage', fit: 'workspace:shop-floor', trigger: { on: 'triage' } });
+    const install = async () => (await liveInstalls(s.t.ctx.db, s.org)).find((i) => i.rule === rule.id)!;
+    expect((await install()).outside).toBe('strict');
+    expect(await changeRule(s.t.ctx, s.ada.principal, rule.id, { outside: 'open' })).toMatchObject({ moved: [(await install()).id], kept: [] });
+    expect((await install()).outside).toBe('open');
+    await changeInstall(s.t.ctx, s.ada.principal, (await install()).id, { guidance: 'Prices are the payments team\'s.' });
+    const changed = await changeRule(s.t.ctx, s.ada.principal, rule.id, { guidance: 'Weigh every ask against the shop floor.', outside: 'strict' });
+    expect(changed.kept).toEqual([{ workspace: 'shop-floor', settings: ['guidance'] }]);
+    expect(await install()).toMatchObject({ outside: 'strict', guidance: 'Prices are the payments team\'s.' });
+    expect((await metered(s.t.ctx, s.org, [await install()])).installs[0]!.differs).toEqual(['guidance']);
+  });
+
+  test("a triage install's meter counts what it weighed and reshaped, and the verdicts a person overruled (VAN-3210)", async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    for (const title of ['A price feed for the shop', 'Tags on shelf pages']) await s.bob('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
+    for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    await check(s.t.ctx, queued!.payload, s.org);
+    const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
+    const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
+    const run = s.as({ authorization: `Bearer ${minted.body['token'] as string}`, 'x-vantage-install': triage.id, 'x-vantage-run': fire!.run });
+    expect((await run('PUT', '/items', { item: 'REQ-1', title: 'Prices the shop reads stay current' })).status).toBeLessThan(300);
+    expect((await run('POST', '/items/REQ-1/align', { verdict: 'fits', brief: 'The shop reads prices; one feed serves every page.' })).status).toBe(200);
+    expect((await run('POST', '/items/REQ-2/align', { verdict: 'against', brief: 'Shelf pages already file under the page tree.' })).status).toBeLessThan(300);
+    // A person weighs REQ-2 again the other way: the agent was overruled once.
+    expect((await s.as(s.ada.headers)('POST', '/items/REQ-2/align', { verdict: 'fits', brief: 'Tags here sort stock, not pages.' })).status).toBeLessThan(300);
+    expect((await metered(s.t.ctx, s.org, [(await liveInstalls(s.t.ctx.db, s.org)).find((i) => i.id === triage.id)!])).installs[0]!.triage).toEqual({ weighed: 2, against: 1, quoted: 0, declined: 0, reshaped: 1, overruled: 1, answered: 0 });
   });
 });
