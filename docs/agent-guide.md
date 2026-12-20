@@ -4862,7 +4862,7 @@ the item that replaced it.
 - Where a piece of work sits in the product is the catalog's (VAN-3211,
   ORC-1030): a program's domains, and in each the features its
   repositories declare in `orrery.yaml`. Every type built on `work-item`
-  carries `feature`, the keys of the features it changes joined by
+  or `roadmap-item` carries `type`, and `feature`, the keys of the features it changes joined by
   commas (`feature: github/acme/shop/checkout/cart`), and `domain`, a
   domain's key (`shop/checkout`) for work no feature fits yet. Vantage
   keeps no list of them: the list, the item's page, and its Feature fact

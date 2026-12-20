@@ -3946,7 +3946,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and `estimate` beside the root's `type`, `size`, `priority`, `start`,
   and `due`. Type (story, bug, task) is on the work item itself, so
   every type of work carries it (VAN-3211), and so are `feature` and
-  `domain`: the catalog keys of the features it changes, or of a domain
+  `domain`; the roadmap item carries all three as well: the catalog keys of the features it changes, or of a domain
   while no feature fits (VAN-3211, ORC-1030). The hub keeps no list of
   domains and features; each page that names one reads it live from the
   catalog (`catalog/features.ts`) as its reader, and the list groups by
