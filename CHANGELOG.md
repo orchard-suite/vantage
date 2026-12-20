@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.130.0](https://github.com/orchard-suite/vantage/compare/v7.129.0...v7.130.0) (2026-12-20)
+
+### Features
+
+* **vantage:** planner drafts and place facets ([b505c49](https://github.com/orchard-suite/vantage/commit/b505c491eb7d1ee11c1def6c430e954823fd9076))
+
 ## [7.129.0](https://github.com/orchard-suite/vantage/compare/v7.128.2...v7.129.0) (2026-12-20)
 
 ### Features
