@@ -365,13 +365,13 @@ describe("a person's live session", () => {
     const c = await createConversation(t.ctx.db, owner, '');
     const off = await createConversation(t.ctx.db, owner, '');
     await t.ctx.db.query('update sprout_conversation_rows set host = $2 where id = $1', [c.id, SHARED_HOST]);
-    const inputs = { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'send_chat_message', arguments: { chat: 'c-1', text: 'Shipped at noon', to: 'cy@example.com' } } } };
+    const inputs = { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'send_chat_message', arguments: { chat: '19:a1_b2@unq.gbl.spaces', text: 'Shipped at noon', to: 'cy@example.com' } } } };
     const hold = (id: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/sprout/shared/${id}/acts`, { method: 'POST', headers, body: JSON.stringify(body) });
     expect((await hold(c.id, bob.headers, { act: 'g-1', tool: 'teams', inputs })).status).toBe(403);
     expect((await hold(off.id, reader, { act: 'g-1', tool: 'teams', inputs })).status).toBe(409);
     const act = (await hold(c.id, reader, { act: 'g-1', tool: 'teams', description: 'Posts in Teams as you.', inputs })).body['act'] as string;
     const card = (await eventsAfter(t.ctx.db, c.id, 0, 100)).find((e) => e.kind === 'act.held');
-    expect(card).toMatchObject({ act, tool: 'teams', body: { title: 'Posts in Teams as you.', to: ['cy@example.com'], lines: ['send_chat_message:', '  chat: c-1', '  text: Shipped at noon', '  to: cy@example.com'] } });
+    expect(card).toMatchObject({ act, tool: 'teams', body: { title: 'Posts in Teams as you.', to: ['cy@example.com'], lines: ['send_chat_message:', '  chat: 19:a1_b2@unq.gbl.spaces', '  text: Shipped at noon', '  to: cy@example.com'] } });
     const o = { conversationId: c.id, ...owner };
     expect(await settleAct(t.ctx, o, act, true)).toEqual({ outcome: 'sent', text: '200 OK' });
     expect(rt.hostSent).toEqual([{ act: 'g-1', person: 'bob@example.com', inputs }]);

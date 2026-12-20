@@ -58,7 +58,8 @@ export function outline(v: unknown, depth = 0): string[] {
   return entries.flatMap(([k, x]) => (x !== null && typeof x === 'object' ? [`${pad}${k}`, ...outline(x, depth + 1)] : [`${pad}${k} ${String(x)}`]));
 }
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+/** An address, never the tail of a longer token: a Teams id such as `19:a1_b2@unq.gbl.spaces` names a chat, not a person. */
+const EMAIL = /(?<![A-Za-z0-9._%+-]|\d:)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 
 /** Every address a call names, wherever in its inputs: who it reaches. */
 export function peopleIn(v: unknown): string[] {
