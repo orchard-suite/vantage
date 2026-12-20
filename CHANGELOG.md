@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.131.1](https://github.com/orchard-suite/vantage/compare/v7.131.0...v7.131.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a display keeps only what changed ([d4077f7](https://github.com/orchard-suite/vantage/commit/d4077f79a2bf1381dca905b0a252e8fa6a5d4424))
+
 ## [7.131.0](https://github.com/orchard-suite/vantage/compare/v7.130.2...v7.131.0) (2026-12-20)
 
 ### Features
