@@ -7257,6 +7257,8 @@ Templates by type of space (VAN-3112):
   they pick, each setting holds its first choice. A run carries the
   values in its event's `settings`. A space job holds one set of
   values, and its space's owner picks them on the space's Jobs page.
+  A time picked runs on workdays only: the days the organization's time
+  settings expect hours (`time`, Monday to Friday unless set).
 - A template that offers `every`, such as `every: quarter, month, week`,
   lets whoever holds the job pick how often it runs: `day`, `week` (each
   Monday), `month` (its first day), or `quarter` (the first day of

@@ -104,11 +104,13 @@ describe('job templates by kind of space', () => {
 
     const afternoon = when('0 13 * * *');
     // Off, it is due for no one; on, at the times picked and not at the others.
-    expect(dueFor((await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.id === mine.id)!, afternoon)).toEqual([]);
+    expect(dueFor((await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.id === mine.id)!, afternoon, true)).toEqual([]);
     await t.json(`/api/v1/installs/${mine.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) });
     const on = (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.id === mine.id)!;
-    expect(dueFor(on, afternoon)).toEqual([bob.principal.userId]);
-    expect(dueFor(on, when('0 7 * * *'))).toEqual([]);
+    expect(dueFor(on, afternoon, true)).toEqual([bob.principal.userId]);
+    expect(dueFor(on, when('0 7 * * *'), true)).toEqual([]);
+    // A weekend runs no briefing: the organization expects no hours on Saturday, so a time picked does not come due there.
+    expect(await scheduleDue(t.ctx, ada.principal.orgId, mine.id, minuteKey(new Date(afternoon.getTime() + 3 * 86_400_000)))).toEqual([]);
 
     // A briefing runs at each time picked, with no change needed, and tells the runtime what its person picked.
     const fired = await scheduleDue(t.ctx, ada.principal.orgId, mine.id, minuteKey(afternoon));
@@ -148,9 +150,9 @@ describe('job templates by kind of space', () => {
       }
       throw new Error('no such morning');
     };
-    expect(dueFor(on, morning(4, 1))).toEqual([null]);
-    expect(dueFor(on, morning(5, 1))).toEqual([]);
-    expect(dueFor(on, morning(4, 2))).toEqual([]);
+    expect(dueFor(on, morning(4, 1), true)).toEqual([null]);
+    expect(dueFor(on, morning(5, 1), true)).toEqual([]);
+    expect(dueFor(on, morning(4, 2), true)).toEqual([]);
 
     // Its run names the model the estate calls strongest now, and the estate cannot name none while an install runs on it.
     await fireInstall(t.ctx, on, null, { items: 1, first: 'SW-1' });
