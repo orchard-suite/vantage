@@ -102,7 +102,10 @@ describe('the widgets that point at one thing', () => {
     });
     const got = await READS.orrery(envOf(t, ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
     expect('chart' in got && got.show).toBe('line');
-    expect('chart' in got && [got.chart?.series.map((s) => [s.name, s.values]), got.chart?.limits?.map((s) => [s.name, s.values])]).toEqual([[['Spend', [1500, 1600, 1700]]], [['Budget', [1550, 1550, 1750]]]]);
+    // The axis spans the whole range, so the days with rows are the ones that hold a value.
+    const held = 'chart' in got ? (got.chart?.series[0]?.values ?? []).map((v) => v !== null) : [];
+    const on = (vs: readonly (number | null)[]) => vs.filter((_, i) => held[i]);
+    expect('chart' in got && [got.chart?.series.map((s) => [s.name, on(s.values)]), got.chart?.limits?.map((s) => [s.name, on(s.values)])]).toEqual([[['Spend', [1500, 1600, 1700]]], [['Budget', [1550, 1550, 1750]]]]);
     await t.ctx.db.close();
     const plain = await seeded({ json: { columns: [{ id: 'title', title: 'Service' }, { id: 'open', title: 'Open', kind: 'number' }], rows: ROWS.map((r) => ({ key: r.key, values: [r.values[0], 3] })), kept: 9 } });
     const rows = await READS.orrery(envOf(plain.t, plain.ada), 'l', 'q1', { kind: 'orrery', size: 'l', ref: 'q1' });
@@ -124,7 +127,7 @@ describe('the widgets that point at one thing', () => {
     await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
     const panel = { source: { trend: { blueprint: 'service', field: 'failure_trend', pick: ['orders-api', 'billing-api', 'payroll'] } }, view: { show: 'line' as const } };
     const got = await READS.panel(envOf(t, ada), 'm', '', { kind: 'panel', size: 'm', panel });
-    expect('chart' in got && got.chart?.series.map((s) => [s.name, s.values])).toEqual([['Orders API', [1, 2]], ['Billing API', [3, 4]]]);
+    expect('chart' in got && got.chart?.series.map((s) => [s.name, s.values.filter((v) => v !== null)])).toEqual([['Orders API', [1, 2]], ['Billing API', [3, 4]]]);
     expect(net.calls.every((c) => c.url.includes('for=ada%40example.com'))).toBe(true);
     await t.ctx.db.close();
   });
