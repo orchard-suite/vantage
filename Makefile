@@ -40,8 +40,9 @@ check:
 # first to end, so no case is scored under another run's load.
 #
 # A pass moves the branch `evaluated`, which agents load, to the newest
-# release whose inputs passed. A case that stays low holds the branch and
-# files one work item. `make evals CASES="<case> ..."` judges the cases
+# release whose plugin inputs passed. A case of the plugin that stays low
+# holds the branch and files one work item. A case of the hub's own (the
+# cold reader's, Sprout's) holds nothing agents load: it files its own item. `make evals CASES="<case> ..."` judges the cases
 # named, and `make evals CASES=--all` every case.
 evals:
 	@bun scripts/eval-run.ts $(CASES)
