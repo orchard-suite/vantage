@@ -206,7 +206,7 @@ function Dropped({ d, shaping, aside }: { readonly d: Gone; readonly shaping: bo
           , which {was(x)}
         </span>
       ))}
-      . It cannot be built as written{aside ? `: ${shaping ? 'shape it again' : 'change its plan'}, or ${aside.toLowerCase()} it.` : '.'}
+      . It cannot be built as written{aside ? `: ${shaping ? 'shape it again' : 'change its design'}, or ${aside.toLowerCase()} it.` : '.'}
     </p>
   );
 }
@@ -277,7 +277,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   // Beside the point of the step, in the menu: what Sprout said before, charting it, and proof for work done elsewhere.
   const more = [
     ...(m.start?.runs ?? []).filter((r) => r.id !== m.sprout?.open?.id).map((r) => ({ label: `Open ${r.title || 'the Sprout conversation'}`, title: r.state === 'working' ? 'It works now: open it to talk to it as it does' : 'Read what Sprout said about it', act: () => dock.open(r.id) })),
-    ...(m.chart ? [{ label: 'Plan this', title: 'Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what', act: () => void w.run('POST', '/api/v1/items/batch', m.chart) }] : []),
+    ...(m.chart ? [{ label: 'Shape this', title: 'Hand it to your agents to chart: its destination, what it does not know yet, and what waits on what', act: () => void w.run('POST', '/api/v1/items/batch', m.chart) }] : []),
     ...(m.findProof && !away && hero?.look !== 'word' ? [{ label: 'Find proof in mail and Teams', title: 'For work done outside the hub', act: () => setProving(true) }] : []),
   ];
   const tools = (
@@ -298,7 +298,7 @@ function Band({ m }: { readonly m: ItemModel }) {
       </button>
     )),
     m.sendBack && !carded.length ? (
-      <button key="send" type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
+      <button key="send" type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the design`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
         Send back
       </button>
     ) : null,
@@ -372,7 +372,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           </div>
         ) : null}
         {m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
-        {m.charting ? <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p> : null}
+        {m.charting ? <p className="item-quiet">Handed to your agents to shape. The next agent that takes it charts it.</p> : null}
         {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
         {opened === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
         <WriteError text={w.error} />
