@@ -6,10 +6,13 @@
  * whose own question cards the chat draws under the answer (VAN-3142
  * point 4). Both engines call it once a turn ends: the hub's own and a
  * host's. A turn that ended before the hub kept them has them kept once,
- * after the migrations (`backfillTurnThings`).
+ * after the migrations (`backfillTurnThings`). A turn holds one such
+ * event however many keepers reach it at once: the keeper checks while it
+ * holds the conversation, and the table's index refuses a second.
  */
 import { splitKeys } from '@vantage/model';
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import { personPrincipal } from '../models/desk.ts';
@@ -31,13 +34,23 @@ const KEYS_MAX = 60;
 /** The organization setting that says its turns from before the hub kept a turn's things have theirs. */
 const BACKFILLED = 'sprout-turn-things';
 
-/** Keeps a turn's things; a turn that named and read nothing keeps none. A failure is logged, never the turn's. `late` keeps them long after the turn, so the conversation's own time stays where it was. */
+/** Says, inside an append, that the turn already holds its things, so the append keeps nothing. */
+class Kept extends Error {}
+
+/** Keeps a turn's things, once; a turn that named and read nothing keeps none, and so does one that holds them already. A failure is logged, never the turn's. `late` keeps them long after the turn, so the conversation's own time stays where it was. */
 export async function keepTurnThings(ctx: AppContext, t: EndedTurn, late = false): Promise<boolean> {
   try {
     const body = await turnThings(ctx, t);
-    if (body) await append(ctx.db, t.conversationId, [body], late ? { quiet: true } : {});
-    return body !== undefined;
+    if (!body) return false;
+    // The append holds the conversation here, so two keepers of one turn go one after the other and the second finds the first's.
+    const once = async (tx: Db): Promise<void> => {
+      const had = await tx.query(`select 1 from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.things' and body->>'turn' = $2 limit 1`, [t.conversationId, t.turn]);
+      if (had.length) throw new Kept();
+    };
+    await append(ctx.db, t.conversationId, [body], { also: once, ...(late ? { quiet: true as const } : {}) });
+    return true;
   } catch (e) {
+    if (e instanceof Kept) return false;
     ctx.log.warn('sprout.turn-things.failed', { conversationId: t.conversationId, turn: t.turn, error: e instanceof Error ? e.message : String(e) });
     return false;
   }
@@ -47,7 +60,8 @@ export async function keepTurnThings(ctx: AppContext, t: EndedTurn, late = false
  * Keeps the things of every turn that ended before the hub kept them, so
  * an old answer shows what it read and titles the keys it names like a
  * new one. Runs with the migrations, once for each organization: its
- * setting says it is done, and a turn kept twice reads as its last.
+ * setting says it is done. Pods that migrate at once may each run it;
+ * each turn is still kept once (`keepTurnThings`).
  */
 export async function backfillTurnThings(ctx: AppContext): Promise<number> {
   const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where not (coalesce(settings, '{}'::jsonb) ? $1) order by id`, [BACKFILLED]);

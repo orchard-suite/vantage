@@ -28,7 +28,7 @@ import {
 } from './store.ts';
 import type { Spent } from './meter.ts';
 import { transcriptStore } from './transcripts.ts';
-import { backfillTurnThings } from './turn-things.ts';
+import { backfillTurnThings, keepTurnThings } from './turn-things.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
@@ -258,6 +258,27 @@ describe('the things of a turn from before the hub kept them', () => {
     // The organization is done: a second run reads nothing and keeps nothing.
     expect(await backfillTurnThings(ctx)).toBe(0);
     expect(Number((await ownConversation(ctx.db, ana, c.id)).seq)).toBe(5);
+    await ctx.db.close();
+  });
+
+  test('are kept once when two pods migrate at the same moment', async () => {
+    const { ctx } = await bare();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, 'claude-test');
+    await append(ctx.db, c.id, [
+      { kind: 'sent', id: 'm1', text: 'Where does SW-6 stand?' },
+      { kind: 'turn.started', turn: 't1', model: 'claude-test' },
+      { kind: 'text', turn: 't1', block: 0, delta: 'SW-6 waits on its review.' },
+      { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 },
+    ]);
+    const kept = await Promise.all([backfillTurnThings(ctx), backfillTurnThings(ctx)]);
+    expect(kept[0]! + kept[1]!).toBe(1);
+    expect((await eventsAfter(ctx.db, c.id, 4, 10)).map((e) => e.kind)).toEqual(['turn.things']);
+    // The turn's own keeper, late to a turn already kept, keeps nothing and moves no place.
+    expect(await keepTurnThings(ctx, { userId: ana.userId, conversationId: c.id, turn: 't1' })).toBe(false);
+    expect(Number((await ownConversation(ctx.db, ana, c.id)).seq)).toBe(5);
+    // The table refuses a second for any writer.
+    await expect(ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ($1, 99, $2::jsonb)`, [c.id, JSON.stringify({ kind: 'turn.things', turn: 't1', sources: [], links: [], asks: [] })])).rejects.toThrow();
     await ctx.db.close();
   });
 });
