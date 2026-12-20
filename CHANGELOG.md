@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.8](https://github.com/orchard-suite/vantage/compare/v7.112.7...v7.112.8) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a hub case's fault never stops the eval run ([d09fcb1](https://github.com/orchard-suite/vantage/commit/d09fcb1f32041986991be19b4d7971eddc654809))
+
 ## [7.112.7](https://github.com/orchard-suite/vantage/compare/v7.112.6...v7.112.7) (2026-12-20)
 
 ### Bug Fixes
