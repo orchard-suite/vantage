@@ -10,7 +10,7 @@
  */
 import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
-import { refuseHardTitles } from '../writing/title.ts';
+import { keepTitles } from '../writing/title.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -96,7 +96,6 @@ function checkInput(input: StampInput): void {
   if (input.start && input.end) throw badRequest('name one anchor: start or end; every other date moves with it');
   for (const d of [input.start, input.end]) if (d !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) throw badRequest('an anchor is a date, as 2026-03-01');
   if (input.title !== undefined && !input.title.trim()) throw badRequest(WRITTEN_TITLE_RULE);
-  if (input.title !== undefined && input.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', input.title.trim().length, WRITTEN_TITLE_RULE));
 }
 
 /** Refuses a copy the caller may not write: a new item of each kind needs the author role where the kind lives. */
@@ -114,10 +113,12 @@ async function bodyText(tx: Db, s: ItemState): Promise<string | undefined> {
 }
 
 /** Starts a new plan like `ref`: the item and every part under it, as new work, linked back to where it came from. */
-export async function stamp(ctx: AppContext, p: Principal, ref: string, input: StampInput, key: string | undefined): Promise<WriteAnswer> {
-  checkInput(input);
+export async function stamp(ctx: AppContext, p: Principal, ref: string, given: StampInput, key: string | undefined): Promise<WriteAnswer> {
+  checkInput(given);
   const root = await findItem(ctx, p, ref);
-  await refuseHardTitles(ctx, p, [input.title], shapeOfKind(root.kind.definition));
+  const kept = await keepTitles(ctx, p, [given.title], shapeOfKind(root.kind.definition), (await bodyText(ctx.db, root.item)) ?? '');
+  const input = { ...given, title: kept.titles[0] };
+  if (input.title !== undefined && input.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', input.title.trim().length, WRITTEN_TITLE_RULE));
   const { nodes, hidden } = await planUnder(ctx, p, root);
   if (nodes.length < 2) throw badRequest(`${root.item.key} has no parts, so it is no plan to copy; Start one like this copies an item with parts`);
   await requireKinds(ctx, p, nodes);
@@ -160,7 +161,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
     const more = keys.length - 1 > shown.length ? `, and ${keys.length - 1 - shown.length} more (vantage_read ${keys[0]}#parts lists them)` : '';
     const when = input.start || input.end ? (dates.length ? `; its dates moved ${days} day${Math.abs(days) === 1 ? '' : 's'}, so it ${input.start ? 'starts' : 'ends'} ${input.start ?? input.end}` : '; the plan holds no dates, so the anchor moved none') : '';
     const unseen = hidden ? `; ${hidden} part${hidden === 1 ? '' : 's'} you may not see stayed behind` : '';
-    return { events, line: `${keys[0]} is a new plan like ${root.item.key}, with ${keys.length - 1} part${keys.length === 2 ? '' : 's'}: ${shown.join(', ')}${more}${when}${unseen}`, key: keys[0]!, named: (x) => namedBy(root.kind.definition, x, members.get(root.kind.id)!) };
+    return { events, line: `${keys[0]} is a new plan like ${root.item.key}, with ${keys.length - 1} part${keys.length === 2 ? '' : 's'}: ${shown.join(', ')}${more}${when}${unseen}${kept.said}`, key: keys[0]!, named: (x) => namedBy(root.kind.definition, x, members.get(root.kind.id)!) };
   });
 }
 

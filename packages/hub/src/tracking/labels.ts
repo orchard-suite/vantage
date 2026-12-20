@@ -24,11 +24,14 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
     }
     switch (l.type) {
       case 'number':
-      case 'money':
-        if (typeof value !== 'number' || !Number.isFinite(value)) throw badRequest(`label ${name} is a ${l.type}; give a number`);
-        if ((l.min !== undefined && value < l.min) || (l.max !== undefined && value > l.max)) throw badRequest(`label ${name} is a number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`);
-        out[name] = value;
+      case 'money': {
+        // A number sent as its digits is that number.
+        const n = typeof value === 'string' && value.trim() && Number.isFinite(Number(value)) ? Number(value) : value;
+        if (typeof n !== 'number' || !Number.isFinite(n)) throw badRequest(`label ${name} is a ${l.type}; give a number`);
+        if ((l.min !== undefined && n < l.min) || (l.max !== undefined && n > l.max)) throw badRequest(`label ${name} is a number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`);
+        out[name] = n;
         break;
+      }
       case 'date':
         if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw badRequest(`label ${name} is a date; give it as 2026-03-01`);
         out[name] = value;

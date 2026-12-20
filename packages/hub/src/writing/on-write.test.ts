@@ -37,7 +37,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(edited.line).toContain('SHOP-2001 is named by key alone');
   });
 
-  test("an agent's title a newcomer cannot read is refused with its fix; a person's is never judged (VAN-0023)", async () => {
+  test("an agent's title with a fault, on a hub with no judge to mend it, is refused with its fix; a person's is never judged (VAN-0023)", async () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
     const bad = 'A rule on the work type that the hub runs with no model';
@@ -52,33 +52,47 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(person.line).not.toContain('would stop');
   });
 
-  test("the title judge refuses an agent's title it reads as unclear, with what it took it to mean; a person's, and a judge that is down, hold nothing (VAN-0023)", async () => {
+  test("the hub rewords an agent's title the judge reads as unclear or that runs too long, and keeps the write; one it cannot mend is refused with what it took it to mean; a person's, and a judge that is down, hold nothing (VAN-0023)", async () => {
     const { t, p } = await world();
     const agent = { ...p, surface: 'mcp' as const };
-    let calls = 0;
+    const MENDED = 'Shoppers see prices load at once';
+    let judged = 0;
     let pass: boolean | undefined = false;
     let unclear = ['cache path'];
+    let rewrite: string | undefined = MENDED;
     let prompt = '';
     const ai: ModelProvider = {
       defaultModel: 'claude-haiku-5-5',
       models: async () => ['claude-haiku-5-5'],
       ask: async (r) => {
-        calls++;
-        prompt = r.prompt;
         if (pass === undefined) throw new Error('the model API did not answer');
-        return { input: { verdicts: [{ n: 1, means: 'Something about how prices move through a cache', pass, unclear }] }, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
+        const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+        // The writer is asked for titles; the judge for verdicts, and it passes the writer's.
+        if ('titles' in (r.tool!.schema['properties'] as object)) return { input: { titles: rewrite ? [{ n: 1, title: rewrite }] : [] }, usage };
+        judged++;
+        prompt = r.prompt;
+        const ok = pass || r.prompt.includes(MENDED);
+        return { input: { verdicts: [{ n: 1, means: ok ? 'Shoppers see prices at once' : 'Something about how prices move through a cache', pass: ok, unclear: ok ? [] : unclear }] }, usage };
       },
     };
     const ctx = { ...t.ctx, ai };
     // The judge is off: nothing is judged.
     expect((await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j0')).status).toBe('done');
-    expect(calls).toBe(0);
+    expect(judged).toBe(0);
     await writeTitleJudge(ctx, p, { on: true }, 'api');
-    await expect(put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1')).rejects.toThrow('a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    const mended = await put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1');
+    expect(mended.line).toContain(`Its title is "${MENDED}": the hub reworded "Prices ride the cache path" (a newcomer read it as "Something about how prices move through a cache")`);
+    expect((await read(ctx, p, [mended.key])).text).toContain(`title: ${MENDED}`);
     // A title is read by the line for what it is: a work item's as a change, never a record's.
     expect(prompt).toContain('is="a change or a fault"');
+    const long = await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the price of every item in the cart at once when they open the checkout page' }, 'j1b');
+    expect(long.line).toContain(`Its title is "${MENDED}"`);
+    // A title the writer cannot mend is refused with what the judge took it to mean.
+    rewrite = undefined;
+    await expect(put(ctx, agent, { kind: 'SW', title: 'Prices ride the cache path' }, 'j1c')).rejects.toThrow('a person new to the program reads this title as "Something about how prices move through a cache", and would not know "cache path"');
+    const before = judged;
     expect((await put(ctx, p, { kind: 'SW', title: 'Prices ride the cache path' }, 'j2')).status).toBe('done');
-    expect(calls).toBe(1);
+    expect(judged).toBe(before);
     // A fail that quotes none of the title's own words, or only a name every reader knows, is a pass.
     unclear = ['which prices? no example given', 'Sprout (the hub\'s own assistant)', { words: 'at once', stops: false }] as never;
     expect((await put(ctx, agent, { kind: 'SW', title: 'Sprout shows prices at once' }, 'j2b')).status).toBe('done');

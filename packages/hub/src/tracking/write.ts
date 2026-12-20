@@ -56,7 +56,7 @@ import { itemTransaction } from './feed.ts';
 import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
-import { refuseHardTitles } from '../writing/title.ts';
+import { keepTitles } from '../writing/title.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
@@ -226,24 +226,30 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 
 /** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
-  const a = await throughNow(ctx, p, input, key, (i) => putItem(ctx, p, i, key));
-  return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${await readsHard(ctx, p, a.key, input)}` } : a;
+  // What the hub said of the title it kept, when it reworded the agent's.
+  const heard = { said: '' };
+  const a = await throughNow(ctx, p, input, key, (i) => putItem(ctx, p, i, key, heard));
+  return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}` } : a;
 }
 
-async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
+async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string }): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  // An agent's new or changed title fits its line and is one a newcomer can read, read by what its kind is (VAN-0023).
+  // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line.
   const judged = async (k: KindRow): Promise<void> => {
+    if (input.title?.trim() && !input.copied && !input.byHub && input.title !== found?.item.title) {
+      const kept = await keepTitles(ctx, p, [input.title], shapeOfKind(k.definition), input.body ?? (found ? ((await bodyOf(ctx, found.item)) ?? '') : ''));
+      heard.said = kept.said;
+      input = { ...input, title: kept.titles[0] };
+    }
     const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
     if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) {
       const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
       throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
     }
-    if (!input.copied && !input.byHub && input.title !== found?.item.title) await refuseHardTitles(ctx, p, [input.title], shapeOfKind(k.definition));
   };
   if (found) {
     await judged(found.kind);

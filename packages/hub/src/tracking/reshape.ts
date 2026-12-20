@@ -10,7 +10,7 @@
  */
 import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
-import { refuseHardTitles } from '../writing/title.ts';
+import { keepTitles } from '../writing/title.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -63,6 +63,8 @@ export interface Plan {
   readonly links?: readonly (readonly ItemLink[])[];
   /** A merge's kept item: where it stands as the gate reads it. */
   readonly keptGround?: Ground;
+  /** What the answer says of the titles the hub reworded. */
+  readonly said?: string;
 }
 
 const open = (s: Pick<ItemState, 'class'>): boolean => s.class !== 'done' && s.class !== 'parked';
@@ -112,9 +114,10 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   closePath(def, s, act.do === 'merge');
   if (act.do === 'split') {
     if (act.into.length < 2 || act.into.length > SPLIT_MAX) throw badRequest(`a split makes 2 to ${SPLIT_MAX} items`);
-    await refuseHardTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition));
+    const titled = await keepTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition), await bodyText(ctx.db, s));
+    const into = act.into.map((x, i) => ({ ...x, title: titled.titles[i] ?? x.title }));
     const links: ItemLink[][] = [];
-    for (const piece of act.into) {
+    for (const piece of into) {
       if (!piece.title.trim()) throw badRequest(`each piece has a title; ${WRITTEN_TITLE_RULE}`);
       if (piece.title.trim().length > WRITTEN_TITLE_MAX) throw badRequest(tooLong('title', piece.title.trim().length, `each piece has a title; ${WRITTEN_TITLE_RULE}`));
       checkLabels(def, piece.labels ?? {});
@@ -127,7 +130,7 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
       }
       links.push(kept);
     }
-    return { ...base, also: [], links, kind: { row: f.kind, members, at: { scope: s.scope, steward: s.owner } } };
+    return { ...base, act: { ...act, into }, said: titled.said, also: [], links, kind: { row: f.kind, members, at: { scope: s.scope, steward: s.owner } } };
   }
   const kept = await findItem(ctx, p, act.into);
   if (kept.item.id === s.id) throw badRequest(`${s.key} cannot merge into itself; into names the item that takes it in`);
@@ -280,6 +283,6 @@ export async function reshape(ctx: AppContext, p: Principal, ref: string, act: R
   await requireWrites(ctx, p, plan);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const r = await reshapeEvents(tx, p, plan, before!);
-    return { events: r.events, line: r.line, key: f.item.key, named: (x) => namedBy(f.kind.definition, x, plan.members) };
+    return { events: r.events, line: `${r.line}${plan.said ?? ''}`, key: f.item.key, named: (x) => namedBy(f.kind.definition, x, plan.members) };
   });
 }

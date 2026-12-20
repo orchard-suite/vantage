@@ -4456,8 +4456,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and a record is one plain sentence a person new to the program
   understands at once: a change says what is true when it is done, a
   fault what goes wrong and when, a record what was decided
-  (`guide#writing-a-title`). An agent's new or changed title is refused,
-  with each fix, when it holds a key, code or a path, a tag, an opening
+  (`guide#writing-a-title`). An agent's new or changed title fails when
+  it runs past its length, holds a key, code or a path, a tag, an opening
   that names the work, or an inside word (`writing/title.ts`). Then the
   title judge (`writing/title-judge.ts`), on when the organization turns
   it on (`PUT /admin/title-judge`), reads it as the cold reader
@@ -4465,8 +4465,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   fault, a finding, a risk, a question, a follow-up, or a record. It
   knows the names of the organization's programs, and reads a key by the
   title beside it. It says in one sentence what a newcomer takes the
-  title to mean and whether it passes, and a title that fails is refused
-  with that sentence and the words that stopped it. The judge runs on the
+  title to mean and whether it passes. A title that fails is reworded at
+  the door by the hub's title writer (`writing/title-mend.ts`), the one
+  the backlog rewords with, from the lines under it, judged again, and
+  kept only when it passes: the write goes in with it, and the answer
+  says the title kept and why, so an agent never pays a turn to retitle.
+  A title the writer cannot mend, or one on a hub whose judge is off, is
+  refused with the fault, or the judge's sentence and the words that
+  stopped it. The judge runs on the
   hub's writing model, the one that rewrites a title and writes Explain,
   through the hub's model credential, the organization's model API or
   else Claude Code on the hub's credential; a judge that does not answer in 20

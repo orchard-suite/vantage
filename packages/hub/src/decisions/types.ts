@@ -9,6 +9,9 @@ import { isRegistryPrefix } from '@vantage/model';
 import { MARKS } from '../tracking/footing.ts';
 import { AskSchema, SAID_MAX, type RecordAsk } from './ask.ts';
 
+/** The longest title a record keeps. */
+export const RECORD_TITLE_MAX = 200;
+
 /** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
 export const STATUSES = ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] as const;
 export type DecisionStatus = (typeof STATUSES)[number];
@@ -150,7 +153,7 @@ export const GovernsSchema = z
 export type GovernsInput = z.infer<typeof GovernsSchema>;
 
 const fields = {
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(RECORD_TITLE_MAX),
   decidedOn: Day.optional(),
   deciders: z.array(z.string().trim().min(1).max(120)).max(30),
   authors: z.array(z.string().trim().min(1).max(120)).max(30),

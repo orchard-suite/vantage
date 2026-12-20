@@ -208,29 +208,35 @@ export function judgedRefusal(j: TitleJudged): string {
   return `a person new to the program reads this title as "${j.means.replace(/[.\s]+$/, '')}"${words}`;
 }
 
+/** The judge at the door: its model and the names it was told, and its verdicts, none when it did not answer in time. */
+export interface AtDoor {
+  readonly ask: JsonAsk;
+  readonly model: string;
+  readonly known: readonly string[];
+  readonly judged: readonly TitleJudged[] | undefined;
+}
+
 /**
- * The judge's refusal for an agent's titles, or nothing: none when the
- * organization has the judge off, the hub holds no credential, or the
- * judge does not answer in time, so a write never waits on a judge that is
- * down.
+ * Judges an agent's titles at the door, or answers nothing: none when the
+ * organization has the judge off or the hub holds no credential. A judge
+ * that does not answer in time leaves `judged` empty, so a write never
+ * waits on a judge that is down.
  */
-export async function judgeAtDoor(ctx: AppContext, orgId: string, titles: readonly string[], shape: TitleShape): Promise<string | undefined> {
+export async function judgeAtDoor(ctx: AppContext, orgId: string, titles: readonly string[], shape: TitleShape): Promise<AtDoor | undefined> {
   const s = await titleJudgeSetting(ctx, orgId);
   const ask = s.on ? jsonAsk(ctx) : undefined;
   if (!ask || !titles.length) return undefined;
   const model = writingModel(ctx);
+  const known = await knownNames(ctx, orgId);
   const started = Date.now();
   try {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`no answer in ${DOOR_WAIT_MS} ms`)), DOOR_WAIT_MS)));
-    const known = await knownNames(ctx, orgId);
     const judged = await Promise.race([judgeTitles(ask, model, known, titles.map((title) => ({ title, shape }))), late]).finally(() => clearTimeout(timer));
     ctx.log.info('title.judge', { model, shape, titles: titles.length, ms: Date.now() - started, pass: judged.map((j) => j.pass) });
-    const low = judged.map((j, i) => ({ j, t: titles[i]! })).filter((x) => !x.j.pass);
-    if (!low.length) return undefined;
-    return low.map((x) => (titles.length > 1 ? `"${x.t}": ${judgedRefusal(x.j)}` : judgedRefusal(x.j))).join('; ');
+    return { ask, model, known, judged };
   } catch (err) {
     ctx.log.warn('title.judge.failed', { model, ms: Date.now() - started, error: (err as Error).message });
-    return undefined;
+    return { ask, model, known, judged: undefined };
   }
 }
