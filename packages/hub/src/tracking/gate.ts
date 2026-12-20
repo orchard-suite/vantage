@@ -17,6 +17,7 @@ import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standin
 import { peopleByAddress } from '../auth/people.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { normalAddress } from '../auth/address.ts';
+import { closeOnProof, isProofClose } from './proof-close.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -187,6 +188,7 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
     aligned: { why: 'an alignment first (VAN-3148): its asker is outside this space\'s team, so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
     work: { why: 'the work it became named first (VAN-3155): file work that links came-from it, or link what exists as its proof (an item, ticket:<connector>#<key>, a commit, or a release)', say: 'Name the work it becomes first.' },
     cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
+    proof: { why: 'its proof linked first: a commit that names it, or a proof link to what shows it done (an item, ticket:<connector>#<key>, a check, or a release)', say: 'Link its proof first.' },
     ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
@@ -205,6 +207,7 @@ function met(n: string, item: ItemState, given: Given): boolean {
   if (n.startsWith('link:')) return item.links.some((l) => l.rel === n.slice(5));
   if (n === 'criteria') return given.ground.criteria > 0;
   if (n === 'ticked') return unticked(given.ground).length === 0;
+  if (n === 'proof') return item.links.some((l) => l.rel === 'proof');
   if (n === 'answered') return given.ground.unknowns.length === 0;
   // Weighed and it fits; unweighed, only an ask from inside the team passes (VAN-3148).
   if (n === 'aligned') return given.ground.alignment ? given.ground.alignment.verdict === 'fits' : !given.ground.outside;
@@ -354,9 +357,11 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   const target = stateOf(def, to);
   if (!target) return refuse(`${def.name} has no state ${to}`, `There is no step called ${to}.`);
   const drawn = shapedMoves(def, caller).filter((m) => m.from === item.state && m.to === to);
-  const move = drawn.find((m) => mayMake(m, item, caller, members)) ?? drawn[0];
+  // Finished work closes on its proof from any open state, where no drawn move reaches done and proof is the check here (VAN-3212).
+  const move = drawn.find((m) => mayMake(m, item, caller, members)) ?? drawn[0] ?? (levelsOf(def.steps, caller.steps).check === 'proof' ? closeOnProof(def, item, to) : undefined);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   if (!jobHere(move, caller)) return refuse(`the lifecycle draws no move from ${item.state} to ${to} in this space: it is for a ${move.job} agent installed here, and none is (VAN-3134)`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
+  if (isProofClose(move) && caller.job) return refuse(`a job never closes ${item.key}; its holder, its owner, or an author closes it on its proof`, "You can't make this move.");
   if (move.step === 'check' && (move.who ?? []).includes('proof')) return refuse(`${move.label ?? 'this move'} is the check, and here proof makes it (VAN-3135): the hub passes ${item.key} once every line of its Done when is ticked with its evidence, the commits that name it landed, and their pipeline is green. Tick each line with its evidence; nobody presses it`, 'Its proof passes it once every line is ticked.');
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
@@ -506,6 +511,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       return [...out];
     }
     case 'moved': {
+      // Closing finished work on its proof is the work itself (VAN-3212).
+      if (d.onProof) return ['work'];
       const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
       // A step's move: its level already said who makes it, at the gate (VAN-3135).
       if (move?.step) return ['work'];

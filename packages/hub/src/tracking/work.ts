@@ -16,6 +16,7 @@ import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
+import { isProofClose } from './proof-close.ts';
 import { CLAIM_MINUTES, RUN_TEXT_MAX, RUN_TEXT_RULE, type EventData, type ItemState, type RunRecord } from './state.ts';
 import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
@@ -171,7 +172,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     if (input.move && input.move !== s.state) {
       const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary, ground });
       if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open, say: gate.say });
-      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) } });
+      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) } });
       moved = `, moved ${s.state} → ${input.move}`;
     }
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId, ...(s.claim?.userId === p.userId ? { how: 'finished' as const } : {}) } });

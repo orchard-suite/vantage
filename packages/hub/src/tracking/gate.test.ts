@@ -5,6 +5,7 @@ import { builtinDef, kindOf } from './kinds.ts';
 import { actsOf, checkMove, openMoves, type Caller } from './gate.ts';
 import type { ItemState } from './state.ts';
 import type { Ground } from './ground.ts';
+import { isProofClose } from './proof-close.ts';
 
 /** Ground that asks nothing: no criteria, no unknowns, not stale. */
 const ground: Ground = { criteria: 0, open: [], unknowns: [], stale: false, held: [], outside: false, became: 0 };
@@ -339,5 +340,39 @@ describe('a request is accepted only with its work named, and still weighed from
   test('accepting is filing for the triage install, keyed to the move that names the work', () => {
     expect(actsOf(req, asked(), { type: 'moved', from: 'new', to: 'accepted', class: 'in-progress' }, { userId: 'ada' })).toEqual(['file']);
     expect(actsOf(req, asked({ state: 'accepted', class: 'in-progress' }), { type: 'moved', from: 'accepted', to: 'resolved', class: 'done', note: 'answered' }, { userId: 'ada' })).not.toContain('file');
+  });
+});
+
+/** Finished work closes on its proof from any open state (VAN-3212), and only finished work does. */
+describe('finished work closes on its proof, whatever steps it skipped', () => {
+  const work = builtinDef('agentic-work', 'Work');
+  const proven = { links: [{ rel: 'proof' as const, target: 'commit:git.example.com/shop/api@abc123@2026-01-01T00:00:00.000Z' }], ticks: [] };
+  const met: Ground = { ...ground, criteria: 2 };
+  const owner: Caller = { userId: 'ada', teamIds: [], role: 'author', agent: true };
+  const cases = [['triage', 'not-started', ['accept', 'approve', 'pass']], ['ready', 'not-started', ['pass']], ['verifying', 'in-progress', ['pass']]] as const;
+  test.each(cases)('from %s an agent closes it with a note, and the move names the steps nobody took', (state, cls, skipped) => {
+    const gate = checkMove(work, item({ key: 'WORK-1', state, class: cls, ...proven }), 'done', owner, new Map(), { ground: met, note: 'every line met; four commits landed' });
+    expect(gate.ok).toBe(true);
+    if (!gate.ok) return;
+    expect(isProofClose(gate.move) && gate.move.onProof.skipped).toEqual([...skipped]);
+  });
+  test('an open line, no proof, no Done when, or no note refuses it, and names what it lacks', () => {
+    const at = item({ key: 'WORK-1', state: 'triage', ...proven });
+    const why = (i: ItemState, g: Ground, note?: string): string => {
+      const gate = checkMove(work, i, 'done', owner, new Map(), { ground: g, note });
+      return gate.ok ? 'moved' : gate.reason;
+    };
+    expect(why(at, { ...met, open: ['2. The docs say so'] }, 'n')).toContain('every line of its Done when ticked');
+    expect(why(item({ key: 'WORK-1', state: 'triage' }), met, 'n')).toContain('its proof linked first');
+    expect(why(at, ground, 'n')).toContain('a Done when list first');
+    expect(why(at, met)).toContain('a note');
+  });
+  test('a job never closes it, a space that checks by a person keeps its check, and a parked or done item, or a kind that is not built work, has no such move', () => {
+    const at = item({ key: 'WORK-1', state: 'triage', ...proven });
+    expect(checkMove(work, at, 'done', { ...owner, job: true }, new Map(), { ground: met, note: 'n' }).ok).toBe(false);
+    expect(checkMove(work, at, 'done', { ...owner, steps: { check: 'person' } }, new Map(), { ground: met, note: 'n' }).ok).toBe(false);
+    expect(checkMove(work, item({ ...at, state: 'declined', class: 'parked' }), 'done', owner, new Map(), { ground: met, note: 'n' }).ok).toBe(false);
+    const other = checkMove(mixed, item({ key: 'MIX-1', state: 'doing', class: 'in-progress', ...proven }), 'done', owner, new Map(), { ground: met, note: 'n' });
+    expect(other.ok ? 'moved' : other.reason).toContain('the lifecycle draws no move from doing to done');
   });
 });
