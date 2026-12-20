@@ -3945,7 +3945,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   backlog, to do, in progress, in review, done, canceled, with `tags`
   and `estimate` beside the root's `type`, `size`, `priority`, `start`,
   and `due`. Type (story, bug, task) is on the work item itself, so
-  every type of work carries it (VAN-3211). Its lifecycle is free: any card goes from any state to any
+  every type of work carries it (VAN-3211), and so are `feature` and
+  `domain`: the catalog keys of the features it changes, or of a domain
+  while no feature fits (VAN-3211, ORC-1030). The hub keeps no list of
+  domains and features; each page that names one reads it live from the
+  catalog (`catalog/features.ts`) as its reader, and the list groups by
+  Domain › Feature. Its lifecycle is free: any card goes from any state to any
   other, for anyone who writes the space, with no note, and a move it
   draws by name keeps its rule. Review is opt-in by the space's check:
   at proof, in review is not shown and a person moves a card to done on
@@ -6008,7 +6013,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `vantage_person` relates to the estate's kind for people, which the
   estate's relation rule links by email and its access rule opens only
   to that person and their manager. The catalog
-  lists them; the hub stays their home.
+  lists them; the hub stays their home. Each `vantage_item` carries its
+  `type`, its `stage` (backlog, planned, building, shipped, dropped), and
+  its `epic`, the top of what it is part of (VAN-3211). With `features`
+  in `CATALOG_PUSH`, it also relates to the features and the domain its
+  labels name, so the catalog counts each feature's open work from the
+  hub's items, and a feature not yet declared waits for its repository.
   Everything the hub holds that a person can open has a row, or a reason
   it has none (ORC-1001): every run it tracks, wherever it ran, its teams,
   listening machines, tokens by name and owner, saved queries, guest

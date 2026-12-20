@@ -13,7 +13,12 @@ import type { Db } from '../db/db.ts';
 import type { Mover } from '../tracking/mover.ts';
 import { faultsBySpace, type ItemMover } from '../tracking/movers.ts';
 import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
-import { BLUEPRINTS, PREFIX } from './kinds.ts';
+import { BLUEPRINTS, PREFIX, type FeatureKinds } from './kinds.ts';
+import { keysOf } from './features.ts';
+import { stageOf } from '../tracking/work-behind.ts';
+import type { ItemState } from '../tracking/state.ts';
+
+type ItemClass = ItemState['class'];
 import type { TermRow } from '../glossary/store.ts';
 import { termScope } from '../glossary/reach.ts';
 import { levelOf } from '../scopes/level.ts';
@@ -40,6 +45,8 @@ export interface InventoryOptions {
   readonly members: boolean;
   /** Who moves each open item next (ORC-4026), as the push folds it; an item with none sends no mover. */
   readonly movers?: readonly ItemMover[];
+  /** Relate each item to the features and the domain its labels name (VAN-3211), as these kinds of the estate's catalog. */
+  readonly features?: FeatureKinds;
 }
 
 /** Every entity one organization offers, in a stable order, so the same holdings hash the same. */
@@ -163,8 +170,8 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
   const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.id)]));
   for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.id), title: x.name, fields: kept({ address: x.address, base: x.root, ...kindFlow(x.states ?? [], x.moves ?? []), url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.address.slice(x.address.indexOf('/') + 1))}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
 
-  const items = await db.query<{ id: string; key: string; title: string; state: string; class: string; scope: string | null; kind_id: string; wslug: string; parent: string | null; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[] }>(
-    `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.labels, i.state_since as since,
+  const items = await db.query<{ id: string; key: string; title: string; state: string; class: ItemClass; scope: string | null; kind_id: string; wslug: string; parent: string | null; planned: boolean; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[] }>(
+    `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.plan_id is not null as planned, i.labels, i.state_since as since,
             coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'proof' and (l.target like 'release:%' or l.target like 'branch:%' or l.target like 'deployed:%')), '{}') as evidence,
             coalesce((select array_agg(coalesce(u.email, u.id) order by coalesce(u.email, u.id)) from jsonb_array_elements_text(i.holders) h join users u on u.id = h), '{}') as holders,
             case i.owner_kind when 'user' then (select coalesce(u.email, u.id) from users u where u.id = i.owner_id) when 'team' then (select 'team:' || t.slug from teams t where t.id = i.owner_id) end as owner,
@@ -176,14 +183,25 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
   );
   const moves = new Map((opts.movers ?? []).map((m) => [m.item.id, m.mover]));
   const sayer = await moverWords(db, orgId);
+  // The epic each item sits in (VAN-3211): the top of what it is part of, among the items pushed; none for a top item itself.
+  const parentOf = new Map(items.map((i) => [i.key, i.parent]));
+  const epicOf = (key: string): string | null => {
+    let at = parentOf.get(key) ?? null;
+    for (let hops = 0; at && parentOf.get(at) && hops < items.length; hops++) at = parentOf.get(at)!;
+    return at && parentOf.has(at) ? at : null;
+  };
   for (const i of items) {
     const m = moves.get(i.id);
+    const epic = epicOf(i.key);
+    const type = typeof i.labels['type'] === 'string' ? i.labels['type'] : null;
+    const fk = opts.features;
+    const sited = fk ? { features: keysOf(i.labels['feature']).map((x) => `${fk.feature}:${x}`), domains: keysOf(i.labels['domain']).map((x) => `${fk.domain}:${x}`) } : {};
     out.push({
       blueprint: `${PREFIX}item`,
       key: k(i.key),
       title: `${i.key} ${i.title}`,
-      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), ...(m ? { mover: m.kind, mover_id: sayer(m), mover_since_at: m.since } : {}), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
-      relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
+      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), ...(m ? { mover: m.kind, mover_id: sayer(m), mover_since_at: m.since } : {}), type, stage: stageOf(i.class, i.planned), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
+      relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, epic: epic ? k(epic) : null, ...sited, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
     });
   }
 

@@ -101,7 +101,7 @@ describe('the catalog push', () => {
     expect(plan.fields['stages']).toContain('planned (not-started)');
     expect(String(plan.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
     // An item carries its state and labels, never its body, and links the boxes it changes.
-    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${PREFIX}kind:${plan.key}`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
+    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'], stage: 'backlog' }, relations: { kind: `${PREFIX}kind:${plan.key}`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
     expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
     // Each person's load goes on a person of its own, related to the estate's people by email (VAN-3088).
@@ -233,10 +233,15 @@ describe('what the hub holds around its spaces (ORC-1001)', () => {
     expect(quiet.fields['handed']).toBeUndefined();
   });
 
-  test('with the estate\'s kind for people, each kind that names a person offers a link to it beside the field its rule matches', () => {
+  test('with the estate\'s kinds for people and for features, each kind offers a link to them beside the field or label its rule matches', () => {
     const kinds = new Map(offeredKinds('person').map((b) => [b.id, b]));
     expect(kinds.get(`${PREFIX}workspace`)!.relations['members']).toMatchObject({ target: 'person', many: true });
     for (const id of ['run', 'token', 'listener', 'saved_query', 'guest_link', 'agent']) expect(kinds.get(`${PREFIX}${id}`)!.relations['owner']).toMatchObject({ target: 'person', many: false });
     expect(offeredKinds().find((b) => b.id === `${PREFIX}workspace`)!.relations['members']).toBeUndefined();
+    // With the estate's kinds for features and domains, an item links the ones its labels name, so the catalog counts a feature's open work (VAN-3211).
+    const item = offeredKinds(undefined, { feature: 'sw_feature', domain: 'sw_domain' }).find((b) => b.id === `${PREFIX}item`)!;
+    expect(item.relations['features']).toMatchObject({ target: 'sw_feature', many: true });
+    expect(item.relations['domains']).toMatchObject({ target: 'sw_domain', many: true });
+    expect(offeredKinds().find((b) => b.id === `${PREFIX}item`)!.relations['features']).toBeUndefined();
   });
 });

@@ -34,6 +34,7 @@ import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
 import { askedFor, requestStage } from './request-status.ts';
+import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
 import { STAGE_WORDS } from './work-behind.ts';
 import { askerStanding, type AskerStanding } from '../filers.ts';
@@ -77,6 +78,8 @@ export interface Card {
   readonly askerStands?: AskerStanding;
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
   readonly askedBy?: readonly string[];
+  /** Where it sits in the product: the features and the domain its labels name, by name where the catalog answers (VAN-3211). */
+  readonly sited?: Sited;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
   readonly owner: string | null;
   /** The scope it serves; its workspace's when it names none. */
@@ -229,6 +232,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   const stage = await requestStage(ctx, p, def, item);
   const askedBy = isWork(def) ? await askedFor(ctx, p, item) : [];
+  const sited = await sitedOf(ctx, p, item.labels);
   const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
   return {
     key: item.key,
@@ -240,6 +244,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     stateText: stage ? STAGE_WORDS[stage] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
     ...(askedBy.length ? { askedBy } : {}),
+    ...(sited ? { sited } : {}),
     since: dayOf(item.stateSince),
     filed: dayOf(item.createdAt),
     asker,

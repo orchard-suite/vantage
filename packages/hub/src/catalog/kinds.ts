@@ -177,9 +177,11 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       mover: { type: 'enum', title: 'Moves next', values: ['run', 'machine', 'person', 'queue', 'nobody'], description: "Who moves an open item next (ORC-4026): a run, a person's machine, a person, or a queue; nobody is a fault." },
       mover_id: { type: 'string', title: 'Mover', description: 'Which one: a run by its id, a person or the person whose machine by email, a queue as hub, agents:<email> (the agents acting for that person), or team:<slug>; for nobody, its fault.' },
       mover_since_at: { type: 'datetime', title: 'Moves next since', description: 'When the mover took it.' },
+      type: { type: 'string', title: 'Type', description: 'What the piece of work is, from its type label: story, bug, task, or a word its kind names (VAN-3211).' },
+      stage: { type: 'enum', title: 'Stage', values: ['backlog', 'planned', 'building', 'shipped', 'dropped'], description: 'Where it stands on its way to shipped (VAN-3211): in the backlog, in a plan, building, shipped, or dropped. A feature counts its open work from it.' },
       url,
     },
-    relations: { kind: rel('kind', 'Kind', 'Items'), parent: rel('item', 'Part of', 'Parts'), boxes: rel('document', 'Documents', 'Items', true), decisions: rel('decision', 'Decisions', 'Items', true) },
+    relations: { kind: rel('kind', 'Kind', 'Items'), parent: rel('item', 'Part of', 'Parts'), epic: rel('item', 'Epic', 'Work in it', false), boxes: rel('document', 'Documents', 'Items', true), decisions: rel('decision', 'Decisions', 'Items', true) },
   },
   {
     id: `${PREFIX}delegation`,
@@ -384,16 +386,24 @@ export const PEOPLE_LINKS: Readonly<Record<string, Readonly<Record<string, { rea
   [`${PREFIX}guest_link`]: { owner: { field: 'person', many: false, title: 'Made by', inverseTitle: 'Vantage guest links' } },
 };
 
+/** The estate's kinds for a feature and a domain, when the push relates each item to the ones its labels name (VAN-3211). */
+export interface FeatureKinds {
+  readonly feature: string;
+  readonly domain: string;
+}
+
 /**
  * The kinds a push offers: every kind, each with its links to the estate's
- * people when the push names the kind for them, and each person's load.
+ * people when the push names the kind for them, each item's links to the
+ * features and the domain it names when the push names those kinds, and
+ * each person's load.
  */
-export function offered(people?: string): Blueprint[] {
+export function offered(people?: string, features?: FeatureKinds): Blueprint[] {
   const linked = (b: Blueprint): Blueprint => {
     const links = PEOPLE_LINKS[b.id];
-    if (!people || !links) return b;
-    const extra: Record<string, RelationDef> = Object.fromEntries(Object.entries(links).map(([name, l]) => [name, { target: people, many: l.many, title: l.title, inverseTitle: l.inverseTitle }]));
-    return { ...b, relations: { ...b.relations, ...extra } };
+    const extra: Record<string, RelationDef> = people && links ? Object.fromEntries(Object.entries(links).map(([name, l]) => [name, { target: people, many: l.many, title: l.title, inverseTitle: l.inverseTitle }])) : {};
+    if (features && b.id === `${PREFIX}item`) Object.assign(extra, { features: { target: features.feature, many: true, title: 'Features', inverseTitle: 'Work in Vantage' }, domains: { target: features.domain, many: true, title: 'Domains', inverseTitle: 'Work in Vantage' } });
+    return Object.keys(extra).length ? { ...b, relations: { ...b.relations, ...extra } } : b;
   };
   return [...BLUEPRINTS.map(linked), personBlueprint(people)];
 }

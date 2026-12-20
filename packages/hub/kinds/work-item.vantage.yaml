@@ -7,6 +7,9 @@ kind:
   labels:
     # What a piece of work is (VAN-3211): every kind built on this one carries it, and a kind may name its own list.
     - { name: type, type: choice, title: Type, choices: [story, bug, task] }
+    # Where it sits in the product (VAN-3211, ORC-1030): the features it changes, by their keys in the catalog, joined by commas; or, while no feature fits, a domain's key alone.
+    - { name: feature, type: text, title: Feature }
+    - { name: domain, type: text, title: Domain }
     - { name: due, type: date, title: Due }
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }

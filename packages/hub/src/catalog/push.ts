@@ -81,7 +81,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
   const started = Date.now();
   const movers = await moversOf(ctx, orgId);
   log.info('catalog.movers', { items: movers.length, nobody: movers.filter((m) => m.mover.kind === 'nobody').length, ms: Date.now() - started });
-  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub, { ...members, movers })), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await hubRowsOf(ctx.dbRead, orgId, hub, members)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub, { ...members, movers, ...(setting.features ? { features: setting.features } : {}) })), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await hubRowsOf(ctx.dbRead, orgId, hub, members)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);
@@ -98,7 +98,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     if (!res.ok) throw new Error(`catalog ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};
   };
-  const offer = await call('PUT', '/v1/ingest/blueprints', { blueprints: offered(setting.people?.blueprint) });
+  const offer = await call('PUT', '/v1/ingest/blueprints', { blueprints: offered(setting.people?.blueprint, setting.features) });
   // A kind the catalog refuses (its source is not granted it) refuses every entity of it, so the push says which and why.
   if (Array.isArray(offer['rejected']) && offer['rejected'].length) log.warn('catalog.push.kinds-refused', { rejected: offer['rejected'] });
   if (setting.approvals) {

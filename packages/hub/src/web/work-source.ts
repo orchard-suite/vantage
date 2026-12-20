@@ -23,6 +23,8 @@ import { dayOf } from '../day.ts';
 import { kindWords } from './work-day.ts';
 import { STAGE_WORDS, type WorkBehind } from '../tracking/work-behind.ts';
 import { waitsOnWork } from '../tracking/request-work.ts';
+import { NO_FACTS, type Facts } from '../catalog/features.ts';
+import { featureCell, featureGroupOf, featureGrouping } from './work-features.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
@@ -60,15 +62,20 @@ const CLASSES: readonly { readonly id: Row['class']; readonly text: string }[] =
   { id: 'parked', text: 'Set aside' },
 ];
 
-/** The places every piece of work stands in (VAN-3211): the choice fields of the one base all work is built on. A list across kinds shows them, where a list of one kind shows that kind's own fields. */
-const PLACES = shippedDef('work-item').labels.filter((l) => l.type === 'choice');
+/** The labels that say where work sits in the product, shown and grouped together as Domain › Feature (VAN-3211). */
+const SITED = new Set(['feature', 'domain']);
+
+/** The places every piece of work stands in (VAN-3211): the choice fields of the one base all work is built on, and where it sits in the product. A list across kinds shows them, where a list of one kind shows that kind's own fields. */
+const PLACES = shippedDef('work-item').labels.filter((l) => l.type === 'choice' || SITED.has(l.name));
 
 /** The fields a list shows: a kind's own, or across kinds the places all work shares. */
 const labelsOf = (k: KindDef | undefined) => k?.labels ?? PLACES;
 
 /** The properties a kind's list can show. */
 export function itemProps(k: KindDef | undefined): Prop[] {
-  const labels = labelsOf(k).filter((l) => l.name !== 'due').map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), track: 'minmax(72px,auto)' }));
+  const labels = labelsOf(k)
+    .filter((l) => l.name !== 'due' && l.name !== 'domain')
+    .map((l) => ({ id: `l-${l.name}`, text: l.name === 'feature' ? 'Domain › Feature' : (l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1)), track: 'minmax(72px,auto)' }));
   return [
     ...(k ? [] : [{ id: 'kind', text: 'Work type', track: 'minmax(72px,auto)' }]),
     { id: 'asker', text: 'Filed by', track: 'minmax(110px,auto)' },
@@ -111,7 +118,7 @@ const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.column
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'>; /** The features and domains the rows name, read live from the catalog, where the list groups by them. */ readonly facts?: Facts }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
@@ -136,20 +143,21 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   const titled = (g: Group): Group => ({ ...g, text: opts.titles?.get(g.id) ? `${g.id} ${opts.titles.get(g.id)}` : g.id });
   const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map(titled), { id: '', text: 'No epic' }] };
   const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).map(titled), { id: '', text: 'No plan' }] };
-  // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it.
+  // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it. Feature and domain group as one, Domain › Feature (VAN-3211).
+  const placed = labelsOf(k).some((l) => l.name === 'feature');
   const open: Grouping[] = labelsOf(k)
-    .filter((l) => !(l.type === 'choice' && l.choices?.length) && l.name !== 'due')
+    .filter((l) => !(l.type === 'choice' && l.choices?.length) && l.name !== 'due' && !(placed && SITED.has(l.name)))
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, epics, plans, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...(placed ? [featureGrouping(rows, opts.facts ?? NO_FACTS, opts.titles)] : []), ...labels, ...open, epics, plans, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */
 export const duePillOf = (r: Pick<Row, 'due'>): Cell | undefined => (r.due?.overdue ? { kind: 'pill', tone: 'bad', text: 'Overdue', title: `Due ${r.due.date}` } : r.due?.soon ? { kind: 'pill', tone: 'warn', text: 'Due soon', title: `Due ${r.due.date}` } : undefined);
 
 /** What the list shows of an item: its mark, key, title, the line under it, and a cell per property. */
-export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = [], today: string = dayOf()): ListRow {
+export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = [], today: string = dayOf(), facts: Facts = NO_FACTS): ListRow {
   const href = itemUrl(r.workspace, r.key);
   // Across kinds, each row reads its state in its own kind's words.
   const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
@@ -188,15 +196,19 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   const brief: Record<string, Cell> = { ...(closed ? {} : r.agent ? { holder: { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } } : r.holders[0] ? { holder: faceOf(r.holders[0]) } : {}), owner: faceOf(r.owner) };
   for (const l of labelsOf(own)) {
     const v = r.labels[l.name];
-    if (v === undefined || v === null || l.name === 'due') continue;
+    if (v === undefined || v === null || l.name === 'due' || SITED.has(l.name)) continue;
     cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
   }
+  // Where it sits in the product, by name: Domain › Feature (VAN-3211).
+  const sited = featureCell(r.labels, facts);
+  if (sited) cells['l-feature'] = sited;
   const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind, asker: r.asker ?? '', created: r.created };
   for (const l of labelsOf(k)) if (l.name !== 'due') groups[`l-${l.name}`] = labelText(r.labels[l.name]);
   groups['parent'] = parent ?? '';
   groups['epic'] = epicGroup(r);
   groups['plan'] = planOf(r);
   groups['work'] = r.work?.stage ?? '';
+  groups['feature'] = featureGroupOf(r.labels);
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;
   const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.resume ? { kind: 'text', text: r.resume } : undefined;

@@ -137,6 +137,37 @@ export interface Group {
   readonly more?: { readonly text: string; readonly href: string };
   /** What the group holds, in one sentence a head reads out, its names links that narrow the list (VAN-5073). */
   readonly say?: readonly SayPart[];
+  /** A small word before its name, in capitals: Feature. */
+  readonly label?: string;
+  /** The heading it sits under with the groups beside it, drawn once above the first of them: a domain over its features (VAN-3211). */
+  readonly under?: { readonly id: string; readonly text: string; readonly label?: string; readonly note?: string };
+  /** A pill beside its name: a feature's status. */
+  readonly chip?: GroupChip;
+  /** Its head draws no count: its note says how many. */
+  readonly bare?: true;
+  /** What its head opens: a card of facts about what the group stands for. */
+  readonly card?: GroupCard;
+}
+
+/** A pill on a group's head or card, in one of the kit's pill tones. */
+export interface GroupChip {
+  readonly text: string;
+  readonly tone: 'ok' | 'info' | 'warn' | '';
+}
+
+/** A card a group's head opens: a title, its facts, where they come from, and a link to where they live. */
+export interface GroupCard {
+  readonly label?: string;
+  readonly title: string;
+  readonly chip?: GroupChip;
+  /** A word at the card's right: what it sits in. */
+  readonly aside?: string;
+  /** Each fact as a name and its words; a fact may list short values as chips, or be a key in a fixed face. */
+  readonly facts: readonly { readonly k: string; readonly v: string; readonly mono?: boolean; readonly chips?: readonly string[] }[];
+  /** Where the facts come from, in a line. */
+  readonly source?: string;
+  readonly href?: string;
+  readonly hrefText?: string;
 }
 
 /** A piece of a group's sentence: words, or words that link. */

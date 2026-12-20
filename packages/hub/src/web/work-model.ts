@@ -49,6 +49,8 @@ import type { WorkTabModel } from './work-page.ts';
 import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
 import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { namedKeys } from './work-features.ts';
+import { factsOf } from '../catalog/features.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
 import { DONE_WINDOW } from '../prefs/board-views.ts';
 
@@ -239,6 +241,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     return { ...r, columns: { ...cols.get(r.key) }, ...(f ? { forecast: f } : {}), ...(run ? { working: run } : {}), ...(w ? { work: w } : {}) };
   });
 
+  // Where each row sits in the product, by name, read live from the catalog where any row names a feature or a domain (VAN-3211).
+  const sited = namedKeys(items);
+  const facts = await factsOf(ctx, p, sited.features, sited.domains);
+
   // A department's list reads the spaces under it, so its Kind facet names their kinds too.
   const others = (await Promise.all(Object.keys(kindCounts).filter((a) => !kinds.some((k) => k.address === a)).map((a) => kindNamed(ctx.dbRead, p.orgId, a)))).filter((k): k is KindRow => k !== undefined);
   const every = [...kinds, ...others];
@@ -261,6 +267,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     days: folded.grouping,
     titles,
     check,
+    facts,
   }).concat(behind ? [workGrouping] : []);
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? (filters.query && !error ? { query: filters.query } : {}) : { query: error ? pool : allOf(base, filters.query) };
@@ -270,7 +277,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const drawn: ListSource = {
     label: current ? `Views of ${current.address}` : sq ? `Views of ${sq.name}` : 'Views of the work',
     rows: folded.rows.map((r) => {
-      const row = itemRowOf(def, r, listed, today);
+      const row = itemRowOf(def, r, listed, today, facts);
       const by = row.cells['asker'];
       return by?.kind === 'person' ? { ...row, cells: { ...row.cells, asker: { ...by, href: askerHref(by.who), ...(by.who === me ? { you: true as const } : {}) } } } : row;
     }),
@@ -296,7 +303,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const starts = Object.fromEntries(held.flatMap((k) => (starters.has(k.id) ? [[k.address, { agent: starters.get(k.id)!, name: names.get(starters.get(k.id)!) ?? 'an agent' }]] : [])));
   const plans = author && ws ? await planChoices(ctx, p, ws.id) : [];
   const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
+  const answered = new Set([...facts.domains.keys(), ...[...facts.features.values()].flatMap((f) => (f.domain ? [f.domain.key] : []))]);
   return {
+    ...(facts.features.size || answered.size ? { sited: { domains: answered.size, features: facts.features.size } } : {}),
     kinds: listed,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),
     source,

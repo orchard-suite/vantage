@@ -102,6 +102,15 @@ export const ITEM_CSS = `
 .ic-fact code{font:var(--fs-s) var(--mono);overflow-wrap:anywhere}
 .it-fact-btn{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .it-fact-btn:hover{color:var(--accent-ink)}
+.it-sited{display:flex;flex-direction:column;gap:2px}
+.it-sited a{color:inherit;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.it-sited a:hover{text-decoration-color:var(--accent)}
+.it-pick-feature{flex-direction:column;align-items:stretch}
+.it-pick-list{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;display:flex;flex-direction:column}
+.it-pick-list [aria-pressed=true]{color:var(--accent-ink)}
+.it-pick-dom{margin:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.it-pick-dom [aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
+.it-pick-acts{display:flex;gap:6px;justify-content:flex-end}
 .ic-fc{display:flex;flex-direction:column;gap:6px}
 .ic-fc[data-review]{padding-left:12px;box-shadow:inset 2px 0 0 var(--accent)}
 .ic-fc-h{margin:0;font:400 var(--fs-l)/1.4 var(--font);color:var(--ink)}
