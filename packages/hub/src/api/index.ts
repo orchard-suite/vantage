@@ -56,6 +56,7 @@ import { grantRoutes } from './grants.ts';
 import { routineRoutes } from './routines.ts';
 import { deskActRoutes } from './desk.ts';
 import { feedRoutes } from './feed.ts';
+import { intakeRoutes } from './intake.ts';
 import { installRoutes } from './installs.ts';
 import { liveRoutes } from './live.ts';
 import { fileRoutes } from './files.ts';
@@ -147,6 +148,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', routineRoutes(ctx, reg));
   app.route('/', deskActRoutes(ctx, reg));
   app.route('/', feedRoutes(ctx, reg));
+  app.route('/', intakeRoutes(ctx, reg));
   app.route('/', templateRoutes(ctx, reg));
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', steeringRoutes(ctx, reg));

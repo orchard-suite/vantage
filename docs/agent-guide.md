@@ -4959,7 +4959,7 @@ names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
 `parent`, `epic`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
-`proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
+`came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
 
@@ -7317,6 +7317,12 @@ never fires a run (ORC-4007):
   when it becomes an orphan; the run's own ticks never fire it. Its
   trigger names `items` (each `key`, `release`, and `orphan`) and `read`
   (guide#the-close-shipped-job).
+- `{"on": "intake"}`, for a space job: each request filed on another
+  hub for the space that no item here answers yet, as its `vantage-hub`
+  connectors' `intake` reads them (VAN-3213), 30 seconds after the read
+  that found it, and again a day later while none answers it. Its
+  trigger names `requests` (each `connector` and `key`) and `read`, the
+  call that reads them with their text (guide#the-intake-job).
 - `{"on": "showcase"}`, for a space job: once for each done item in
   the space that is owed its showcase (`showcase: due`, VAN-3143),
   30 minutes after the last write on the item or a piece of it. One run
@@ -8555,6 +8561,72 @@ the run has:
 An HTTP write sends an `Idempotency-Key` header.
 
 
+### The intake job
+
+The intake job is a space job (guide#jobs) that writes the work for
+requests filed on another hub (VAN-3213). A space whose work answers
+requests that people file on another hub reads them through a
+`vantage-hub` connector with `intake`, an item query on that hub naming
+the requests meant for this space. Each read keeps the open ones that no
+item here answers yet, each with its text, and the job runs on
+`{"on": "intake"}` once for each, within a minute of the read that found
+it, never on a clock. A request it was handed and left unanswered comes
+again a day later. An estate's runtime runs it from a short template
+that points here, so this topic is the job's whole instruction. It acts
+as its template's own agent, in its install's space alone. Run now runs
+it at once.
+
+**What it does:**
+
+1. List the requests: the fire's `requests`, then read each with its
+   text: `GET /intake?workspace=<space>` (or `&key=<KEY>` for one). Each
+   has its `key` on the other hub, its `url`, its `state`, its `asker`,
+   its `text`, and its `ticket`, the link the work it becomes takes.
+2. Look for an item here that already answers it: `?ref: <KEY>`, then
+   the space's open and done requests and work by the words of its
+   title. One that covers what it asks answers it: link it
+   `came-from` the ticket (step 4) and file nothing.
+3. Otherwise file it as a request of this space, in the type whose
+   base is `request` (`GET /kinds` names each type's `address`), with
+   `ref` set to its key. Write its title and body yourself, in plain
+   words, from its text: what it asks for, then `## Why`, `## Done
+   when`, and `## Not in this` where its text has them. Its Done when
+   says what the request's says, in lines its builders prove here; a
+   line only the other hub can prove keeps its `(live)` mark. Say who
+   asked and what for, as the request does. Name nothing of the other
+   hub but its key and its page. End the body with `## For the agent`
+   and one line: the request's page on the other hub holds the full
+   report. A title the hub refuses as unclear is rewritten and sent
+   again with a new idempotency key.
+4. Link the item that answers it `came-from` its ticket, and write one
+   note on it: `<asker> asked for this as [<KEY> (<title>)](<url>).`
+5. End with one line for each request: the key there, and the item here
+   it was filed as or linked to.
+
+**Its rules.**
+
+- **It never moves an item.** The space's triage takes what it files
+  from `new`, as any request. The other hub reads what it filed
+  (`answers`, guide#roadmaps) and accepts its own request there.
+- **One item for each request it files.** Ref the request's key; a
+  second request that asks the same links `came-from` the item that
+  answers the first, and files nothing.
+- **Small.** Read the requests, the items step 2 names, and nothing
+  else.
+
+**Its calls**, over HTTP (`/api/v1`):
+
+| Step | HTTP |
+|---|---|
+| Read the requests | `GET /intake?workspace=<space>` |
+| Find one that answers it | `GET /items?query=ref%3A%20OPS-12`, `GET /items?query=<words>%20base%3A%20request` |
+| The request type | `GET /kinds`: the `address` of the one whose `base` is `request` |
+| File it | `PUT /items` `{"kind": "<address>", "ref": "OPS-12", "title": "...", "body": "..."}` |
+| Link it | `POST /items/SW-12/links` `{"rel": "came-from", "target": "ticket:<connector>#OPS-12"}` |
+| Note who asked | `POST /items/SW-12/notes` `{"text": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
 ### The showcase job
 
 The showcase job is a space job (guide#jobs) that writes a done
@@ -9657,7 +9729,8 @@ document.
   that request, one link for each request it answers, so its page says
   whose ask it is and where that ask stands.
   `vantage-hub` reads another Vantage hub's items as tickets, with a
-  read token for that hub (`{url, token, running, repository}`): an
+  read token for that hub (`{url, token, running, repository, intake,
+  answers}`): an
   item done there is closed once `running`, an address that answers
   `{version}` such as this hub's `/healthz`, carries the release of
   `repository` that shipped it, and one declined or dropped there is
@@ -9675,6 +9748,19 @@ document.
   card (`unreadable`) and the program's waits name it, "waits on
   OPS-12, which the connector cannot read". Restore the access, or
   unlink the ticket once the work is truly done.
+- Requests cross hubs by two reads of a `vantage-hub` connector, each
+  an item query the other hub answers (VAN-3213). On the hub that
+  builds, `intake` names the requests there meant for this space: each
+  open one no item here names yet is kept with its text, and the intake
+  job writes its work (guide#the-intake-job). On the hub that asked,
+  `answers` names the items there that answer its requests, such as
+  `space: shop ref: OPS-*`: each request one came from, by its `ref` or
+  a `came-from` link, takes that item as its proof,
+  `ticket:<connector>#<KEY>`, and is accepted by the hub when its
+  accept needs nothing else, with a note that names the work. An ask
+  from outside the team still waits for its alignment, and an item
+  dropped there names nothing. Neither hub writes to the other: each
+  reads with a read token, and moves only its own items.
 - Work that waits on a run in the catalog, such as an approval or an
   apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
 - A milestone is a dated point items gather to, a type built on the

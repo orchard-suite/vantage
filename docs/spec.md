@@ -4186,6 +4186,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub holds, notes what would show each line it leaves open, and
   proposes a report or a Done when for an orphan; its ticks are one act
   on the owner's Desk.
+- **Requests across hubs.** A request filed on one hub whose work is
+  built from another crosses by two reads of a `vantage-hub` connector,
+  never a write (VAN-3213). On the hub that builds, the connector's
+  `intake` query names the requests there meant for its space; each read
+  keeps exactly the open ones no item here answers yet, with their text,
+  in `hub_intake`, and queues one intake pass thirty seconds on. An item
+  answers one when it keeps its key as `ref`, or links its ticket. The
+  pass fires each install on `{"on": "intake"}` once with up to ten
+  requests it was not handed in the last day, keyed by the install, the
+  requests, and the day; the run reads them at `GET /intake`, files each
+  as a request with `ref` set, and links it `came-from` the ticket. On the
+  hub that asked, the connector's `answers` query names the items there
+  that came from requests here, by `ref` or `came-from` (the `came-from`
+  query column renders a ticket as `connector#KEY`); at ingest each
+  request it names takes the item as its proof, and the hub accepts the
+  request as itself when the accept needs nothing more, with a note that
+  names the work. A parked item names nothing.
 - **The program jobs.** A program runs itself under its owner (VAN-3067)
   through two workspace jobs, each with one trigger and its own agent.
   The program job fires on `{"on": "item", "events": ["created"]}` for

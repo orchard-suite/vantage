@@ -27,7 +27,7 @@ export const SORTS = ['rank', 'updated', 'created', 'age', 'key', 'forecast', 'l
 export type Sort = (typeof SORTS)[number];
 
 /** The columns a query may ask for beside each row's own fields. */
-export const COLUMNS = ['parent', 'epic', 'parts', 'waits-on', 'toward', 'decision', 'relates', 'duplicates', 'proof', 'owner', 'scope', 'asker', 'ref', 'created', 'moved', 'forecast'] as const;
+export const COLUMNS = ['parent', 'epic', 'parts', 'waits-on', 'toward', 'decision', 'relates', 'duplicates', 'came-from', 'proof', 'owner', 'scope', 'asker', 'ref', 'created', 'moved', 'forecast'] as const;
 export type Column = (typeof COLUMNS)[number];
 
 export interface Clause {

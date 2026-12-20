@@ -1,4 +1,5 @@
 export * from './batch.ts';
+export * from './hub-requests.ts';
 export * from './backstage.ts';
 export * from './connector.ts';
 export * from './kept.ts';

@@ -35,7 +35,10 @@ export interface QueryAnswer {
 /** The epic an item (aliased `i`) sits in (VAN-3211): the item at the top of what it is part of, and none for a top item itself. */
 const TOP_OF = '(with recursive up(id, parent_id) as (select i.id, i.parent_id union all select u.id, u.parent_id from items u join up on u.id = up.parent_id) select up.id from up where up.parent_id is null and up.id <> i.id)';
 
-const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates', duplicates: 'duplicates' };
+const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates', duplicates: 'duplicates', 'came-from': 'came-from' };
+
+/** A ticket a link names, `ticket:<source id>:<KEY>`, as its connector and key. */
+const TICKET = /^ticket:([^:]+):(.+)$/;
 
 /** The columns asked for, by key, for the rows of one page. */
 async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
@@ -53,12 +56,18 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
   const named = [...new Set(items.flatMap((i) => [...(i.parent ? [i.parent] : []), ...(i.top ? [i.top] : []), ...i.links.filter((l) => Object.values(ITEM_COLUMNS).includes(l.rel as LinkRel)).map((l) => l.target)]))];
   const vis = visibleWhere(reach, 3);
   const seen = named.length ? new Map((await ctx.dbRead.query<{ id: string; key: string }>(`select i.id, i.key from items i where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [p.orgId, named, ...vis.params])).map((r) => [r.id, r.key])) : new Map<string, string>();
+  // A came-from that names a ticket on another tracker reads as its connector and key: work-hub#OPS-12.
+  const sources = columns.includes('came-from') ? new Map((await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from sources where org_id = $1', [p.orgId])).map((r) => [r.id, r.slug])) : new Map<string, string>();
+  const ticketText = (target: string): string | undefined => {
+    const m = TICKET.exec(target);
+    return m && sources.has(m[1]!) ? `${sources.get(m[1]!)}#${m[2]}` : undefined;
+  };
   const fc = columns.includes('forecast') ? await forecastOf(ctx.db, p.orgId) : undefined;
   for (const i of items) {
     const c = out.get(i.key)!;
     for (const col of columns) {
       const rel = ITEM_COLUMNS[col];
-      if (rel) c[col] = i.links.filter((l) => l.rel === rel).map((l) => seen.get(l.target)).filter((k): k is string => !!k).join(', ') || 'none';
+      if (rel) c[col] = i.links.filter((l) => l.rel === rel).map((l) => seen.get(l.target) ?? (rel === 'came-from' ? ticketText(l.target) : undefined)).filter((k): k is string => !!k).join(', ') || 'none';
       else if (col === 'parent') c[col] = (i.parent && seen.get(i.parent)) || 'none';
       else if (col === 'epic') c[col] = (i.top && seen.get(i.top)) || 'none';
       else if (col === 'parts') c[col] = i.parts ? `${i.parts_done}/${i.parts} done` : 'none';

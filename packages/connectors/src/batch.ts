@@ -3,6 +3,7 @@
  * accepts. One batch is one observation of one source at one moment.
  */
 import { z } from 'zod';
+import { AnswerSchema, ANSWERS_MAX, IntakeSchema, INTAKE_MAX } from './hub-requests.ts';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
 import { FilledTicketSchema, TicketSchema, type FilledTicket, type Ticket } from './trackers/ticket.ts';
 import { TrackerSetupSchema } from './trackers/setup.ts';
@@ -276,6 +277,8 @@ export const BatchSchema = z
     deployments: z.array(DeploymentSchema).max(DEPLOYMENTS_MAX).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     checks: z.array(CheckAnswerSchema).max(500).optional().describe('The answers to the named checks the hub asked the run to call (VAN-3063); the hub keeps each as an event on its item'),
     switches: z.array(SwitchSchema).max(2000).optional().describe("The feature switches a switch store keeps that name items (VAN-3171); the hub keeps each change as an event on the items it names"),
+    intake: z.array(IntakeSchema).max(INTAKE_MAX).optional().describe("A vantage-hub connector's intake (VAN-3213): the requests on the other hub meant for this space that no item here answers yet, each with its text; the hub keeps exactly these, so a request missing from a read is answered or gone"),
+    answers: z.array(AnswerSchema).max(ANSWERS_MAX).optional().describe("A vantage-hub connector's answers (VAN-3213): the items on the other hub that came from requests here; the hub names each as its requests' proof"),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     filled: z
       .object({
@@ -378,7 +381,10 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   // The newest setup a slice carried is the run's.
   const setup = batches.findLast((b) => b.setup)?.setup;
   const fill = batches.find((b) => b.filled)?.filled;
-  const said = { ...(fill ? { filled: { fields: fill.fields, tickets: [...filled.values()], ...(batches.some((b) => b.filled?.done) ? { done: true } : {}) } } : {}), ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
+  // A hub's intake and answers are each one whole read: the newest slice that carried one is the run's.
+  const intake = batches.findLast((b) => b.intake)?.intake;
+  const answers = batches.findLast((b) => b.answers)?.answers;
+  const said = { ...(fill ? { filled: { fields: fill.fields, tickets: [...filled.values()], ...(batches.some((b) => b.filled?.done) ? { done: true } : {}) } } : {}), ...(wiki ? { wiki: { ...wiki, pages: [...pages.values()] } } : {}), ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(intake ? { intake } : {}), ...(answers ? { answers } : {}), ...(warned.length ? { warnings: warned } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}), ...(checks.length ? { checks } : {}), ...(switches.size ? { switches: [...switches.values()] } : {}) };
 }
 

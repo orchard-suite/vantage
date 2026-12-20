@@ -20,6 +20,7 @@ export function triggerWords(t: JobTrigger, you = true, every = false): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its space';
   if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
+  if (t.on === 'intake') return 'runs when a request for this space comes in from another hub';
   if (t.on === 'showcase') return 'makes one showcase page for each finished item here that is owed one';
   if (t.on === 'triage') return t.itself ? 'triages each new request here by itself' : 'triages each request a person here sends it';
   if (t.on === 'turns') return you ? 'runs a few minutes after a conversation of yours goes quiet' : 'runs a few minutes after a conversation of its person goes quiet';

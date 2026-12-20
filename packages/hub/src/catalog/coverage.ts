@@ -113,6 +113,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   site_holds: part('bundle'),
   mappings: part('mirror'),
   forge_heard: none('machinery'),
+  hub_intake: none('elsewhere'),
   mirror_heard: part('mirror'),
   workspace_mirror_links: part('mirror'),
   workspace_mirror_pages: part('mirror'),
