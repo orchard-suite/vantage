@@ -13,6 +13,7 @@ import { cardOf } from './read.ts';
 import { link, put } from './write.ts';
 import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
+import { withdrawQuestion } from './questions.ts';
 import { fileStep } from './step-ask.ts';
 import { fileRecordConflict } from '../conflicts/records.ts';
 import { memoryDrop } from '../drop/index.ts';
@@ -162,6 +163,10 @@ describe('a step a person must do', () => {
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }] }, 's2'))).message).toContain('say why this one could not be known then');
     await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }], late: 'The registry asked for it after the sign-in.' }, 's3');
     expect((await item('ADA-1')).questions.find((q) => q.text.includes('firewall'))?.late).toBe('The registry asked for it after the sign-in.');
+    // The side that asked takes one step back by its title, the only name it ever saw; a wrong title is refused with the titles to pick from.
+    expect((await refusal(withdrawQuestion(t.ctx, session, 'ADA-1', { note: 'Replaced.', question: 'Sign in' }, 'w0'))).message).toContain('"Publish the status edition"');
+    expect((await withdrawQuestion(t.ctx, session, 'ADA-1', { note: 'Replaced by a new step.', question: 'publish the status edition' }, 'w1')).line).toBe('ADA-1 withdrew its step "Publish the status edition"; it stays in open');
+    expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Approve the firewall rule**']);
   });
 
   test('a Done when line for a person is refused, and the refusal names the step beside the question, the run wait, and the check level', async () => {

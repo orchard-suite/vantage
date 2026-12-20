@@ -5858,8 +5858,11 @@ note you may change has Edit or retract under it.
   question from the person's Inbox and the waiting fact, and tells the
   people it asked and the item's holder. You may withdraw a question you
   or another agent of your person asked, or one the hub asked on an item
-  your person owns; `question` names one by id, else it takes the newest
-  your side asked. Only the person asked ever answers, and an agent never
+  your person owns; `question` names one by its title or
+  its id, else it takes the newest your side asked. A step of a card is
+  named by its title: to replace one step, withdraw it by title, then
+  send the new steps with `task`. A name that matches nothing is refused
+  with the titles to pick from. Only the person asked ever answers, and an agent never
   answers for them. Withdraw rather than leave a question that waits on
   nothing: when your write changes an item (a move, a link, a label, a
   body) that still holds a question your side asked, its answer names
