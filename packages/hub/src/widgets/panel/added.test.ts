@@ -155,7 +155,7 @@ test("a panel's own columns say its caption, its change, its light, and its targ
   expect(refused({ show: 'table', delta: 'change' })).toBe('delta draws on stat, gauge, headline, not on table');
 });
 
-test('a chart along time spans every day of the range it says it shows, empty where nothing fell but a count, and a trend point at midnight UTC keeps its own day', () => {
+test('a chart along time spans every day of the range it says it shows, empty where nothing fell but a count, and a trend point, dated at the end of the day it holds, draws on that day', () => {
   const at = { range: '7d' as const, zone: 'America/Chicago', now: Date.parse('2026-03-01T18:00:00Z') };
   const rows = [
     { key: 'a', values: ['2026-02-25T15:00:00Z', 2] },
@@ -168,7 +168,7 @@ test('a chart along time spans every day of the range it says it shows, empty wh
   const dates = { columns: [f.columns[0]!], rows: rows.map((r) => ({ key: r.key, values: [r.values[0]] })), kept: 2 };
   const counted = shapeFrame(dates, ViewSchema.parse({ show: 'bars', x: 'at', total: 'count' }), at).chart!;
   expect(counted.series[0]!.values).toEqual([0, 0, 0, 1, 0, 1, 0, 0]);
-  const trend = { columns: [{ id: 'title', title: 'Title' }, { id: 'calls', title: 'Calls', kind: 'trend' }], rows: [{ key: 'api', values: ['Orders', { points: [{ at: '2026-02-28T00:00:00.000Z', value: 5 }, { at: '2026-03-01T00:00:00.000Z', value: 7 }] }] }], kept: 1 };
+  const trend = { columns: [{ id: 'title', title: 'Title' }, { id: 'calls', title: 'Calls', kind: 'trend' }], rows: [{ key: 'api', values: ['Orders', { points: [{ at: '2026-03-01T00:00:00.000Z', value: 5 }, { at: '2026-03-02T00:00:00.000Z', value: 7 }] }] }], kept: 1 };
   const drawn = shapeFrame(trend, ViewSchema.parse({ show: 'line', y: 'calls' }), at).chart!;
   expect(drawn.labels.slice(-2)).toEqual(['Feb 28', 'Mar 1']);
   expect(drawn.series[0]!.values).toEqual([null, null, null, null, null, null, 5, 7]);
