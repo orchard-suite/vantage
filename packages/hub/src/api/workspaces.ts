@@ -77,7 +77,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'post', path: '/projects', summary: 'Start a project in one act (VAN-0007): its name and a starter (tasks, a task list; plan, initiatives with tasks under them and unknowns), in a space the caller writes or, with no space, in a new team space named for it. The hub writes the kinds behind it', tag: 'workspaces', body: { name: 'the project', starter: 'tasks | plan', space: 'optional space slug' }, responses: { '201': 'started: the space and the kinds made, the one to open first leading', '403': 'not allowed to write the space or to make a team space' } });
+  reg.add({ method: 'post', path: '/projects', summary: 'Start a project in one act (VAN-0007): its name and a starter (tasks, a task list; plan, epics with tasks under them and unknowns), in a space the caller writes or, with no space, in a new team space named for it. The hub writes the kinds behind it', tag: 'workspaces', body: { name: 'the project', starter: 'tasks | plan', space: 'optional space slug' }, responses: { '201': 'started: the space and the kinds made, the one to open first leading', '403': 'not allowed to write the space or to make a team space' } });
   app.post('/projects', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: Name, starter: z.enum(PROJECT_STARTERS.map((s) => s.id) as [ProjectStarter, ...ProjectStarter[]]), space: Slug.optional() }));
@@ -158,7 +158,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json(await renameCode(ctx, p, who(p), c.req.param('workspace'), input.code, input.release === true));
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this space, newest first, with delivery initiatives', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this space, newest first, with delivery results', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
   app.get('/workspaces/:workspace/notifications', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const rows = await listNotifications(ctx, ws.id, Number(c.req.query('limit') ?? 50));

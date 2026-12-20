@@ -42,7 +42,7 @@ export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode):
 /** The page's title, on the rail and in a space. */
 export const ORCHESTRATE = 'Orchestrate';
 
-const LOOKS = 'Initiatives orders a whole initiative; Builders shows who builds what today; Timeline puts them on one calendar.';
+const LOOKS = 'Epics orders a whole epic; Builders shows who builds what today; Timeline puts them on one calendar.';
 
 const ABOUT: Record<'person' | 'space', Partial<Record<MapPageMode, string>>> = {
   person: {

@@ -68,7 +68,7 @@ export function dropCard(p: ScheduleProgram, key: string, to: ScheduleLane, inde
     const room = opens(p, to);
     if ('kind' in room) return room;
     // A part in the middle starts only with every part before it (VAN-5063 point 2).
-    if (card.stream && inMiddle(p, key)) return { kind: 'start', key, stream: card.stream, says: `${key} runs after other parts of its initiative. Drop to start from the top.` };
+    if (card.stream && inMiddle(p, key)) return { kind: 'start', key, stream: card.stream, says: `${key} runs after other parts of its epic. Drop to start from the top.` };
     return { kind: 'handout', orders: room.orders, title: `Build ${card.title}`, goals: [key], ...off, says: `Opening an order for ${key} (${card.title})${from?.key ? `, off ${from.key}` : ''}: a builder starts it when it picks the order up. Likely ${minutesText(card.time.likely)}.` };
   }
   if (!to.key) return { kind: 'refused', says: `This builder runs no order on file, so it takes no card. Drop ${key} on another lane, or on a free slot.` };

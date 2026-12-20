@@ -123,6 +123,9 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
     }
     case 'parent':
       return { parent: v === 'none' ? 'none' : v.toUpperCase() };
+    // The epic a piece of work sits in (VAN-3211) is the item at the top of what it is part of: one epic's work, work in any epic, or work in none.
+    case 'epic':
+      return { epic: v === '*' ? 'any' : v.toLowerCase() === 'none' ? 'none' : v.toUpperCase() };
     case 'under':
       return { under: v.toUpperCase() };
     case 'rests-on':

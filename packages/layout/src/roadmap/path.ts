@@ -27,7 +27,7 @@ export function layoutPath(data: RoadmapData, toward?: string): RoadmapLayout {
   const marks: Mark[] = [];
   const boxes: RoadmapLayout['boxes'][number][] = [];
   if (!path) {
-    marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.title, text: 'No initiative here has parts to follow yet.' }, tone: 'muted' });
+    marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.title, text: 'No epic here has parts to follow yet.' }, tone: 'muted' });
     return { look: 'path', width: R.pad * 2 + P.step * 2, height: R.pad * 2 + T.line * 2, marks, boxes };
   }
   const lineY = R.pad + P.top;

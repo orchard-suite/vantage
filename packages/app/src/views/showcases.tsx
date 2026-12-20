@@ -29,7 +29,7 @@ export function ShowcasesView({ view: m }: { readonly view: ViewOf<'showcases'> 
   const where = m.space ? `in ${m.space.name}` : 'in every space you can open';
   return (
     <div className="st-body wide">
-      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Showcases" help={`One page for each finished initiative ${where}, newest first.`} sub={[m.total === 1 ? '1 showcase' : `${m.total} showcases`]} />
+      <PageHeader tile={{ form: 'icon', icon: 'book' }} title="Showcases" help={`One page for each finished item ${where}, newest first.`} sub={[m.total === 1 ? '1 showcase' : `${m.total} showcases`]} />
       {m.rows.length ? (
         <ol className="sc-list">
           {m.rows.map((r) => (

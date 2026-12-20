@@ -23,14 +23,14 @@ export function renderPath(host: PathHost): HTMLElement {
   const path = outcomePath(host.data, host.outcome);
   const top = h('div', 'rm-path-head');
   if (host.back) {
-    const back = h('button', 'rm-back', '← All initiatives');
+    const back = h('button', 'rm-back', '← All epics');
     back.type = 'button';
     back.addEventListener('click', () => host.back!());
     top.appendChild(back);
   }
   wrap.appendChild(top);
   if (!path) {
-    wrap.appendChild(h('p', 'rm-none', 'No initiative here has parts to follow yet.'));
+    wrap.appendChild(h('p', 'rm-none', 'No epic here has parts to follow yet.'));
     return wrap;
   }
   hued(wrap, path.hue);

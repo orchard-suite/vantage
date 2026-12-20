@@ -61,12 +61,12 @@ export function mapLines(m: MapData, slug: string): string {
   const waiting = new Set(m.waiting);
   const per = m.open ? OPEN_LINES : Math.max(1, Math.min(8, Math.floor(LINES / Math.max(1, m.lanes.length))));
   const out = [
-    `${m.whose.kind === 'person' ? 'Orchestrate' : `Orchestrate for ${m.whose.name}`}, ${word}: ${m.items.length} items in ${m.lanes.length} lanes, finished work from the last ${MAP_DAYS} days behind ${m.today}.${plan && !m.open ? ' Top initiatives only; open a lane for every level.' : ''}`,
+    `${m.whose.kind === 'person' ? 'Orchestrate' : `Orchestrate for ${m.whose.name}`}, ${word}: ${m.items.length} items in ${m.lanes.length} lanes, finished work from the last ${MAP_DAYS} days behind ${m.today}.${plan && !m.open ? ' Top epics only; open a lane for every level.' : ''}`,
     ...(m.waiting.length ? [`${m.waiting.length} wait on you to act: ${m.waiting.join(', ')}.`] : []),
   ];
   for (const lane of m.lanes) {
     const items = m.items.filter((i) => i.lane === lane.id);
-    out.push('', `${lane.text} (${lane.id}): ${lane.drawn} drawn, ${lane.work} open items of any kind${lane.drawn === 0 && lane.work > 0 && plan ? '; work with no initiative over it' : ''}`);
+    out.push('', `${lane.text} (${lane.id}): ${lane.drawn} drawn, ${lane.work} open items of any kind${lane.drawn === 0 && lane.work > 0 && plan ? '; work with no epic over it' : ''}`);
     out.push(...items.slice(0, per).map((i) => itemLine(i, waiting)));
     if (items.length > per) out.push(`  ${items.length - per} more. more: vantage_read ${base}:${lane.id}`);
   }

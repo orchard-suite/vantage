@@ -1349,7 +1349,7 @@ A type's items, live, for people (VAN-3036, VAN-3166). The view holds no
 item: each time it is read, the hub answers the items the reader may see.
 On screen a roadmap is a page of its own, not a picture on the diagram
 canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
-the look switch (Builders, Initiatives, Timeline), the filters (a program, and
+the look switch (Builders, Epics, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The surface is a
@@ -1357,7 +1357,7 @@ space's or a person's Orchestrate page (VAN-3180), the one place work is
 planned and handed out: a space's Work tab draws none of its looks, and
 links to the space's Orchestrate. On the Work tab a list sorted by rank
 stands for Ranked: a type's own items in the program's lineup, dragged
-to rank. On Builders and Initiatives, the bar's two status dots, Waiting on you and Stuck, count every gate that
+to rank. On Builders and Epics, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck; a count opens its list, each with its
 act, and Nudge tells a stuck builder to say where it stands. Each
@@ -1394,37 +1394,37 @@ forecast, and a link to its page. Its looks:
   order or a walk-in, it moves the item to that lane's order; a card or a
   line from the tray onto a free slot opens a new order that waits on it
   (a card leaves the order it was on), unless the limit holds the slot. A
-  part with an open part of its initiative before it never starts alone
+  part with an open part of its epic before it never starts alone
   (VAN-5063): dropped on a free slot it opens the order sheet to start
-  its initiative from the top, and writes nothing until the person opens
+  its epic from the top, and writes nothing until the person opens
   the order. A card at work stays where it is. An order needs no drag: a click on a free slot picks a
   line, and a line's Hand out sends it to the program's next free slot.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
-- `initiatives`: each program's initiatives, its open top items, as
+- `initiatives`: each program's epics, its open top items, as
   rows in the order they run (VAN-3180), one band for each program, or
   with Group set to Horizon one band for each horizon across programs,
-  each row naming its program. A row names the initiative, its
+  each row naming its program. A row names the epic, its
   standing in a word (Moving, Paused, Blocked, Not started),
   where Moving means a builder or a person is on a part or on the
-  initiative itself, and the item's own page says the same word; then
+  epic itself, and the item's own page says the same word; then
   its parts done of the total, and the work outside it that it waits on.
   Then its parts as a chain of chips: the two newest shipped, then each
   open part in the order they run, the part at work in the accent, the
   next one outlined, a part started and paused amber, and a part that
   waits outside red and dashed; past six chips the rest are a count. The
   row ends with the agent time left, likely and late, and one act: Open
-  order when an order carries the initiative, Answer when a part asks a
+  order when an order carries the epic, Answer when a part asks a
   question (it opens that part), or Start. Pressing the title opens the
   row: what runs next in order, what shipped and when, and the work it
   crosses. Start opens the order sheet: the parts in the order they run,
   their agent time, and their waits outside, then Open the order, which
   opens one order of the program's orders type that waits on the
-  initiative (VAN-5063). Pressing a chip past the first opens the same
+  epic (VAN-5063). Pressing a chip past the first opens the same
   sheet to start from the top: one order that waits on every part up to
   it, in order. Neither offers itself when the reader may not steer, the
-  program has no orders type, an order already carries the initiative,
+  program has no orders type, an order already carries the epic,
   or every part is at work or on an order already. Timeline's sheet on a
   top item holds Order it, which opens the same sheet.
 - `ranked`: a roadmap view's look for sorting a backlog, not
@@ -1433,17 +1433,17 @@ forecast, and a link to its page. Its looks:
   on, how many it frees, and when it likely starts. Rails at the left join
   an item to what it waits on, red where it is ranked ahead of it.
 
-- `timeline`: one calendar of the initiatives. Each top item is a lane, with
+- `timeline`: one calendar of the epics. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
-  parts of its own, and a last lane for items under no initiative. A roadmap
-  with no initiative at all gets a lane per horizon instead. A lane's
+  parts of its own, and a last lane for items under no epic. A roadmap
+  with no epic at all gets a lane per horizon instead. A lane's
   head shows its name, parts done of total, and the day it lands. A done
   bar runs from when it began to when it finished. An open bar runs from
   when it began, or a little before its 50% forecast, to its 85% forecast,
   hatched where it is only planned; a red dot marks one that waits. The
   dates sit on top at a week, month, or quarter scale, with a line at
   today. Tapping a bar opens its item; tapping a lane opens its path.
-  The whole plan shows (VAN-3053). An initiative's own plan (its `start`
+  The whole plan shows (VAN-3053). An epic's own plan (its `start`
   and `end`) is shaded behind its parts, and its forecast band hatched,
   so a part outside its window shows. Open work with no forecast stands
   where its plan puts it; work with no day at all waits under Not
@@ -1456,23 +1456,23 @@ forecast, and a link to its page. Its looks:
   the whole range, shaded by how much work stands in each week: press or
   drag on it to move, and its buttons zoom between the scales. An export
   draws the same, with the undated work named under the lanes.
-- `path`: one initiative as a line of stops, its parts in the order they
+- `path`: one epic as a line of stops, its parts in the order they
   land: done ones first, then the open ones by their 85% day. The line is
   travelled up to the first stop not done, marked You are here, and ends
-  at the initiative with the day it lands. Parked parts are left out. On a
+  at the epic with the day it lands. Parked parts are left out. On a
   phone it reads top to bottom.
-- `flow`: what waits on what, with no calendar. Each initiative is a lane,
-  with a last lane for work under no initiative, and each open item stands
+- `flow`: what waits on what, with no calendar. Each epic is a lane,
+  with a last lane for work under no epic, and each open item stands
   in a column after every item it waits on, across lanes too, so a chain
   of waits reads left to right. A card leads with the item's title, the
-  work, on up to two lines, with its key under it in the initiative's color,
+  work, on up to two lines, with its key under it in the epic's color,
   marked `waits` when it waits. A line joins each wait. Finished work is
   counted in its lane's head, not drawn. The open item that waits on
   nothing and frees the most other work is marked Next to move. Undated
   work stands where its waits put it, so it suits a plan with few dates.
   A saved query that names `around:` opens on it.
 
-Every color is the initiative's own, so a part reads as its initiative's in
+Every color is the epic's own, so a part reads as its epic's in
 every look. A bar names its item by its `short` label, else its title cut to
 fit: give each roadmap item a short name of two or three words, at most
 about 24 characters ("Cache warmup", not "The shop answers from the
@@ -1501,18 +1501,18 @@ filters): `vantage render plan.yaml --view plan --items items.json --look
 path`. Builders and Ranked draw the builders' schedule as the hub
 answers it (`GET /api/v1/schedule?kind=<space>:<kind>`, or `?space=<space>`
 for every program the space serves): `--schedule schedule.json`; with
-none they draw the timeline, and an export of Initiatives draws the
+none they draw the timeline, and an export of Epics draws the
 timeline too. `?item=<key>` reads the program of the item's type with
-that item as an initiative of its own, even a part of a larger one.
+that item as an epic of its own, even a part of a larger one.
 
 An open item with parts opens its page with its run sheet (VAN-3181),
 read that way: how it stands in a word, its parts done of the total, the
 part at work and its builder, the agent time left, what shipped and
 when, the parts still to run in order, and the work it crosses. It holds
 Order it, or names the order that carries it, and each part after the
-first offers Start here, which starts the initiative from the top up to
+first offers Start here, which starts the epic from the top up to
 that part. Its Parts list offers the same start on each part that is
-ready: Start on the first orders the initiative whole, and on a later
+ready: Start on the first orders the epic whole, and on a later
 one starts it from the top up to that part. The page is one layout for
 every kind: everything in one column beside the rail of its facts, from
 the top.
@@ -1946,15 +1946,18 @@ in one act from Create.
 A program's plan: its initiatives in the order they come, each in now,
 next, or later.
 
-#### Initiative {#word-initiative}
+#### Epic {#word-epic}
 
-A large piece of work with parts that ships as one, at the top of a
-roadmap. Each initiative builds one item at a time. Work under no
-initiative shares one line of its own. A drawing gives each initiative a
-row, its lane; a lane is never a thing that holds work.
+A large piece of work with an end. It holds stories, bugs, and tasks,
+and it ships as one, at the top of a roadmap. A piece of work sits in at
+most one epic. Nobody types an epic's state: it is read from its work.
+An epic is never a slice of the product; that is a domain, and it lives
+in the catalog. Work under no epic shares one line of its own. A drawing
+gives each epic a row, its lane; a lane is never a thing that holds work.
 
-- **In files:** `roadmap-item`; in code also `stream` and `outcome`
-- **Replaces:** outcome, stream, workstream
+- **In files:** `roadmap-item`, and a roadmap's look `initiatives`; in
+  code also `initiative`, `stream`, and `outcome`
+- **Replaces:** initiative, outcome, stream, workstream
 
 #### Item {#word-item}
 
@@ -4002,8 +4005,8 @@ views:
   state where work its owner set aside waits: it keeps its progress,
   and no roadmap finding asks anything of it.
   `start_limit: 1` on a type caps how many items
-  each initiative starts at a time (VAN-3165). `now_limit: 4` caps the top
-  level initiatives a program holds in `now` (VAN-3164); `0` turns it off.
+  each epic starts at a time (VAN-3165). `now_limit: 4` caps the top
+  level epics a program holds in `now` (VAN-3164); `0` turns it off.
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
   it, every board that shows the state marks it, counting every item of
   the type whatever a board narrows to; a person's move still lands. The
@@ -4390,7 +4393,7 @@ A line about something a person sees is proved by a picture of it
   `data` query parameters of the upload.
 - Only these two are pictures to a showcase: an image attached with a
   `shot`, and an image a tick names. Any other image may be a mockup or
-  a report of a fault: its line says no `picture:`, it earns an initiative
+  a report of a fault: its line says no `picture:`, it earns an epic
   with no pieces no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Inbox's
   shipped work lists each line with its evidence.
@@ -4596,7 +4599,7 @@ the item that replaced it.
   line whole into a list of what your work touched.
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
-  on (an unknown, most often), split three ways. An initiative still being
+  on (an unknown, most often), split three ways. An epic still being
   charted has one before it has a part: the items it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
@@ -4605,8 +4608,8 @@ the item that replaced it.
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
   the same, under its parts, and its owner answers an open question there
-  in one move. An open initiative whose type takes parts has Plan this in
-  its page's menu, for its owner: it delegates the initiative to the owner's agents with a
+  in one move. An open epic whose type takes parts has Plan this in
+  its page's menu, for its owner: it delegates the epic to the owner's agents with a
   note to the next round to chart it (guide#unknowns). Until a run ends
   on it or it is taken back, the page says it waits for an agent instead.
   A stale item's card says what moved, each with its link (`stale:`),
@@ -4921,9 +4924,10 @@ them makes alternatives, and parentheses group them:
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
 | `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
+| `epic` | an epic's key: the work in it, every item below it at any depth and never the epic itself; `*` for work in any epic; `none` for work in no epic, part of nothing and with no part of its own (VAN-3211) |
 | `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any space you may read (VAN-5011) |
-| `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the initiative, its parts, and up to four waits each way from them, as you may read them |
+| `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the epic, its parts, and up to four waits each way from them, as you may read them |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
@@ -4940,7 +4944,7 @@ soonest first; `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
-`parent`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
+`parent`, `epic`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
 `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
@@ -5025,8 +5029,8 @@ Small words, short sentences, one fact per sentence.
 - **No evidence in the prose.** Commits, runs, and test names go in
   `proof`; a long account is a file on the item.
 - **No inside words.** A person never reads the hub's own words: triage,
-  initiative, claimed, delegated, horizon. Say what they mean: sort, goal,
-  taken, handed to an agent, when it is planned. The organization keeps
+  claimed, delegated, horizon. Say what they mean: sort, taken, handed
+  to an agent, when it is planned. The organization keeps
   the list (`guide#writing-an-item`), and a title, a body, or a question
   that uses one comes back with the words to say. The same holds for
   what you say to a person in a reply.
@@ -5203,7 +5207,6 @@ title: <what is true when it is done, in the reader's words>
 
 - triage: sort
 - triaging: being sorted
-- initiative: goal
 - claimed: taken
 - claim it: take it
 - delegated: handed to an agent
@@ -5300,21 +5303,21 @@ to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
-**Which items get one.** Only an initiative: a done item of a kind that
+**Which items get one.** Only an epic: a done item of a kind that
 delivers, with no item of a kind that delivers above it (nothing above
 it, or only a goal or a milestone). An item's pieces are its parts that
 are not steps, and the items it names as proof.
 
-- An initiative with pieces gets one page that tells the whole initiative:
+- An epic with pieces gets one page that tells the whole epic:
   its direct pieces, with what their own pieces did folded in. A
-  quarter's phase initiative is an initiative, and its page tells the
+  quarter's phase epic is an epic, and its page tells the
   quarter.
-- An item under an initiative, at any depth, is told in the initiative's page
+- An item under an epic, at any depth, is told in the epic's page
   and gets none of its own, with a picture or without. Its pictures are
-  the initiative's page's to use.
-- An initiative with no pieces gets a small page only when it holds a
+  the epic's page's to use.
+- An epic with no pieces gets a small page only when it holds a
   picture.
-- A page is made once, when the initiative is done and the work under it
+- A page is made once, when the epic is done and the work under it
   rests. A piece that finishes later, or a release that lands under it,
   makes no new edition. A run started by hand for the item makes one.
 - Done is done: an item reported done on a person's word counts. Its
@@ -5621,7 +5624,7 @@ note you may change has Edit or retract under it.
   theirs and ends with one press. The hub refuses any other question
   from an agent, and the refusal says what to do in its place. Leave to start, to go on,
   or to take the next part is never asked: go on. Where an item is
-  filed, which initiative it serves, who owns it, and whether agents
+  filed, which epic it serves, who owns it, and whether agents
   take it are never asked: pick, note your pick on the item, and go on;
   the person moves it if it is wrong. With one clear pick, build it and
   note why. In a conversation the person is in, the question is put
@@ -6402,7 +6405,7 @@ its person's week; no agent's own work is ever logged as time.
   the keys the time system names them by: `project`, `task`, `code`,
   `project-id`, `service-item`, and `rate`, what an hour of logged time
   costs (`rate: { hour: 120, currency: USD }`), one blended rate that
-  prices an initiative's hours against its budget. A System admin writes it; a
+  prices an epic's hours against its budget. A System admin writes it; a
   scope's steward changes only that scope's lines.
 - An item's time goes to the first line, for its day, of the nearest
   scope that names lines, up the tree from the item's own scope, then
@@ -6977,10 +6980,10 @@ holds: finish the step you are on, keep what works, and take no new
 item. Its person hears one line, with where the cap is raised. Nothing
 asks before a start, and nothing shows a cost when work is queued.
 
-An initiative, an item of a type built on `roadmap-item`, may carry a budget
+An epic, an item of a type built on `roadmap-item`, may carry a budget
 too: money over its whole life, a line under `## Initiatives` in
-`budgets`, `- initiative PLAN-4: 40000 USD`. It stops no work; it says
-whether the initiative costs what was meant. Its spend is read, never typed:
+`budgets`, `- epic PLAN-4: 40000 USD`. It stops no work; it says
+whether the epic costs what was meant. Its spend is read, never typed:
 the hours logged on it and every part under it at the time settings'
 `rate`, and what its runs reported they cost in its currency (a cost in
 another is named and not counted). A parent with no budget of its own
@@ -7548,7 +7551,7 @@ a new type on the shipped `unknown`.
   answer it. File it as a task or as work when your person tells you to,
   and propose it when you work by yourself
   (guide#delegations-and-proposals).
-- Chart an initiative too big to plan in one session before anyone builds
+- Chart an epic too big to plan in one session before anyone builds
   it: name where it ends, write each unknown you can state now into its
   body with who must answer it, file the parts that are clear now when
   your person tells you to (a run by itself proposes them), and write what nobody can state yet as not yet known.
@@ -7621,8 +7624,8 @@ it.
   left on it, the hub looks again ten minutes on, and starts it again if
   nobody took it up. A question on a part waits on the person as one on
   the item does. When the next item's
-  initiative is full, nothing starts: the order says which items fill the
-  initiative under `Waits on you:`, and it is the person's move (VAN-3165).
+  epic is full, nothing starts: the order says which items fill the
+  epic under `Waits on you:`, and it is the person's move (VAN-3165).
   An item that reaches done is said once, even when it moves from
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
@@ -7690,7 +7693,7 @@ and `done`, any move by the type's authors or the task's owner, with a
   list is no front door, so a space is not limited to one.
 - A person starts a project in one act, from the Inbox, a space, or
   create (C, then Project): a name, and a starter. Blank is one task
-  list named for the project; a plan is initiatives (a type on
+  list named for the project; a plan is epics (a type on
   `roadmap-item`) with a task list as their parts. From the Inbox it makes a new space named for the project
   when the person may make team spaces; anyone else starts it in a
   space they write, and a call with no `space` is refused for them.
@@ -8412,7 +8415,7 @@ read that lists them.
    against beside the text now for a record or an item. Leave an item
    whose footing does not name the change.
 3. Judge one question: does the item, as approved, still hold with the
-   change in place? It holds when its initiative, its done-when lines, and
+   change in place? It holds when its epic, its done-when lines, and
    the way it is shaped to be built are all still true and allowed. It
    does not hold when the change forbids, replaces, or reshapes any of
    them.
@@ -8541,8 +8544,8 @@ An HTTP write sends an `Idempotency-Key` header.
 ### The showcase job
 
 The showcase job is a space job (guide#jobs) that writes a done
-initiative's showcase from what the hub holds (VAN-3143, VAN-3178,
-guide#showcases): one page that shows off what a whole initiative made
+epic's showcase from what the hub holds (VAN-3143, VAN-3178,
+guide#showcases): one page that shows off what a whole epic made
 possible, never a report on the work. It
 runs on `{"on": "showcase"}`: once for each item owed a page, 30
 minutes after the work under it comes to rest. One run makes one page
@@ -8563,7 +8566,7 @@ its install's space alone. Run now runs it at once.
 3. Read the tree under it: its direct pieces (`?parent: SW-12`, and
    each item its links name as `proof`), and for each piece with pieces
    of its own, their titles and cards. For each direct piece read its
-   card, its criteria, and its files. The page tells the initiative as
+   card, its criteria, and its files. The page tells the epic as
    one change: what all of it made possible, never one section per
    piece. A piece whose card says `showcase: made` was made by a person:
    it is one line in the page, its own first sentence in short; never
@@ -8632,7 +8635,7 @@ its install's space alone. Run now runs it at once.
   confident and warm about the product, never louder than the facts.
   Small words, short sentences, no dashes for pauses, no first person.
   It names no person: the work is told by what it does.
-- **Small.** One initiative, the tree under it, and the pictures it uses.
+- **Small.** One epic, the tree under it, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.
 
@@ -9007,9 +9010,9 @@ policy, and no person approves one (VAN-3186).
    only items still open that were created in that time. What you leave
    waits for the next run.
 3. **Sort each new roadmap item.** Read it (`PAY-10`), then its
-   program's initiatives: every open item of the roadmap type with no
+   program's epics: every open item of the roadmap type with no
    parent is one, `?kind: <roadmap kind> parent: none state: open`.
-   - Place it under the initiative it serves: a `part-of` link (`split`).
+   - Place it under the epic it serves: a `part-of` link (`split`).
      Where none fits well, pick the nearest and note your pick on the
      item: where an item is filed is never a question (VAN-3186).
    - Link what it waits on (`waits-on`) and the record that decided it
@@ -9058,7 +9061,7 @@ policy, and no person approves one (VAN-3186).
 - **One proposal per run.** An open proposal of its own that already
   names a change is left as it stands.
 - **A held item is its holder's.** A write refused because another run
-  holds the item is not the job's undone work: name the initiative it would
+  holds the item is not the job's undone work: name the epic it would
   link in its summary, for that run, and go on.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
@@ -9068,7 +9071,7 @@ the run has:
 |---|---|---|
 | Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
 | Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| List the initiatives | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
+| List the epics | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
 | What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
 | Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
 | Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
@@ -9212,7 +9215,7 @@ An HTTP write sends an `Idempotency-Key` header.
 ### Roadmaps
 
 A roadmap is items of a type built on the shipped roadmap item. Its
-items are initiatives: they keep the horizons now, next, and later, and the
+items are epics: they keep the horizons now, next, and later, and the
 states their proof moves. The work under them is a type built on
 `agentic-work`, `part-of` the roadmap item it serves. Dated commitments
 are milestones; there are no sprints or cycles on the base. A work item
@@ -9230,28 +9233,28 @@ A program has one lineup, and every reader that names a next item reads
 it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
 the Inbox's free to start, and an order's check (VAN-5055).
 
-- An initiative and its parts are one line of work. Work under no initiative
+- An epic and its parts are one line of work. Work under no epic
   is one line of its own, last.
-- Initiatives go horizon first (now, next, later), then place. Parts inside
+- Epics go horizon first (now, next, later), then place. Parts inside
   one go the same way, at every depth: horizon first, then place, as every
   list shows them. A place is only written against its own horizon.
 - An item with open parts is never next; its first open part is.
 - An item held, blocked, waiting on its question's answer, or past its
-  initiative's start limit is skipped, and the answer says why. A started
+  epic's start limit is skipped, and the answer says why. A started
   item paused is next in its turn: it resumes.
 - Asked for a program, the answer is the next item of each running
-  initiative (one with an item started), in the initiatives' order. With none
-  running, it is the first initiative that has a next item.
+  epic (one with an item started), in the epics' order. With none
+  running, it is the first epic that has a next item.
 - The program read also names the next item to hand out: the first
-  initiative, in this lineup, that runs nothing yet and has a next item (its
-  initiative, or the item where it is under no initiative). A
-  running initiative's next item is its own run's to take; the next item is
+  epic, in this lineup, that runs nothing yet and has a next item (its
+  epic, or the item where it is under no epic). A
+  running epic's next item is its own run's to take; the next item is
   what a chief of staff hands out.
-- The program read names, after the initiatives, each open item in the
-  program that no initiative reaches: under no open roadmap item and in no
-  kind with a start limit, such as a person's task left under an initiative
+- The program read names, after the epics, each open item in the
+  program that no epic reaches: under no open roadmap item and in no
+  kind with a start limit, such as a person's task left under an epic
   that shipped. No next answer would name it, so it is listed `off the
-  roadmap` with what it sits under. Sort each under an initiative, or close
+  roadmap` with what it sits under. Sort each under an epic, or close
   it. An order that closes says the same in its wake: the roadmap's next
   goal and each item off the roadmap, or that the program holds none.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
@@ -9275,7 +9278,7 @@ the lineup above across every program on the hub:
   in a line delays it and blocks nothing, so its question or its gate is
   never a person step here; the path counts such items in one line.
 - **Lanes, side by side.** Each lane is one line of the lineup: an
-  initiative and its parts, or work under no initiative. A lane takes its
+  epic and its parts, or work under no epic. A lane takes its
   steps in the lineup, as many at once as its start limit, its started
   items first. An item ahead that the lineup passes over now (held,
   blocked, or asked) does not stand before it, and is named.
@@ -9295,7 +9298,7 @@ or not, then each person step in the order to clear it (records to
 decide, then questions, then approvals, then what only waits), each with
 its act beside it. A record or a question that waits on the reader is
 answered right there, with the one question card. The start comes last
-in the same box: Order it, for an initiative nobody has handed out
+in the same box: Order it, for an epic nobody has handed out
 yet, ready once the steps above it clear.
 
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
@@ -9343,28 +9346,28 @@ document.
   it to `resting` ("Started, paused", class `in-progress`, its `work
   stops` or `work landed` move) and tells nobody. It keeps its progress
   and reads as started; the next holder or claim moves it back to
-  building. Only its owner takes it out of an initiative without finishing
+  building. Only its owner takes it out of an epic without finishing
   it: `set aside`, with a note, moves it to `aside` (class
   `not-started`). A part stands started as long as it began, so its
   parent reads it as under way.
 - When the roadmap's shape is wrong, change the shape: file the new
-  initiatives, move the parts under them (`unlink` then `link part-of`),
+  epics, move the parts under them (`unlink` then `link part-of`),
   and discard what was made by mistake. Never file an item about
   regrouping, sorting, or filing other items; the regroup is the work.
-  Move an initiative's open parts in before its done ones: an initiative whose
+  Move an epic's open parts in before its done ones: an epic whose
   every part is done the moment it has one ships at once, and proof never
   takes it back.
-- An initiative and every part under it are one line of work; work under
-  no initiative is one line of its own, per type (VAN-3165). An initiative
+- An epic and every part under it are one line of work; work under
+  no epic is one line of its own, per type (VAN-3165). An epic
   starts at most its type's `start_limit` items at a time (1 on the
   roadmap item; `start_limit: 0` turns it off). A started item is one
   building or paused with no open part; an item paused counts until it
   ships, drops, or is set aside. A hold or a claim that would start one
-  more is refused with 409, naming the initiative, each started item, and
+  more is refused with 409, naming the epic, each started item, and
   who holds it or that nobody does: finish one, or have its owner set it
-  aside. A claim on an initiative with open parts, or a commit, is never
+  aside. A claim on an epic with open parts, or a commit, is never
   refused. The type's outline and its roadmap list what is in flight
-  first, by initiative, each item with who holds it or that nobody does.
+  first, by epic, each item with who holds it or that nobody does.
   Both then say how fast the type fills and empties (`filed and closed:`,
   VAN-3186): the items filed in each of the last four weeks, and how long
   the ones closed lately lived. A type that fills by the dozen each week,
@@ -9595,7 +9598,7 @@ document.
 - People see a type's items on its document as a roadmap (see Roadmap
   view), and on the space's Work tab with `kind: PLAN` in its query,
   `/w/<workspace>?tab=work&query=kind:PLAN`, as Plan's Builders,
-  Initiatives, and Timeline (`&view=schedule`, `initiatives`,
+  Epics, and Timeline (`&view=schedule`, `initiatives`,
   `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
@@ -9612,16 +9615,16 @@ document.
     accepts. The answer names it. Asked again, it names the one that
     waits. A new item you file into `now` lands in `next` and asks the
     same way. You never make the move, and never accept it.
-  - `now` holds at most the type's `now_limit` initiatives for a
+  - `now` holds at most the type's `now_limit` epics for a
     program (4 on the roadmap item). A yes past it is refused with 409,
-    naming each initiative now holds: the owner moves one out first. A part
-    goes into `now` beside its initiative and never counts.
+    naming each epic now holds: the owner moves one out first. A part
+    goes into `now` beside its epic and never counts.
   - A move out of `now` asks nobody.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
   each milestone its items link toward as a marker at its date.
 - A roadmap kept in Markdown comes in with `vantage_work_import`, reader
-  `markdown`: a table with an initiative column, or bullets under Now, Next,
+  `markdown`: a table with an epic column, or bullets under Now, Next,
   and Later. <!-- bridge -->Give `file`, its path. <!-- /bridge -->Running it again makes
   nothing twice. A team's tickets come in the same way; see Moving in from
   another tracker.
@@ -9914,12 +9917,12 @@ space. A person's has three modes, and a space's two:
   everything under its owner scope (else the space alone).
 
 A plan (a person's Ours, and Everything) far out draws only the
-initiatives (types built on `roadmap-item` or `milestone`, part of
-nothing); opening a lane draws its initiatives at every level, each with
+epics (types built on `roadmap-item` or `milestone`, part of
+nothing); opening a lane draws its epics at every level, each with
 its parts. What waits on a person shows in each of their modes.
 
 Each keeps finished work for 90 days behind today. Each lane counts the
-open items of any type it holds, so a lane with work and no initiative over
+open items of any type it holds, so a lane with work and no epic over
 it is a gap to raise. Read it as text:
 
 - `<workspace>#orchestrate`: Mine, or a space's Ours.
@@ -9940,18 +9943,18 @@ A personal space's Orchestrate is its person's own; nobody else reads it.
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-Orchestrate opens on Initiatives, with its orders in motion above it:
+Orchestrate opens on Epics, with its orders in motion above it:
 each open order that moves, with its act on the row (Answer when it
 asks the reader, Pause while an agent builds it, Open otherwise), and one
 fold for the orders that are paused or closed. Its Order act opens a sheet
-that picks an initiative and then orders it whole, as Start on a line
+that picks an epic and then orders it whole, as Start on a line
 does. Builders and Timeline give the roadmap the whole frame: one thin
 bar above names it and switches its mode and look, and on Timeline one
 thin bar below holds the navigator, Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
 rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces
 panel, at `/w/<space>/orchestrate`, and a space's roadmap types leave its
 Boards for that line. An old `/map` address opens the same page. Far out each lane is a place (`byPlace` in the answer), its top
-items as bars; a lane opens to its initiatives, and an initiative to its path.
+items as bars; a lane opens to its epics, and an epic to its path.
 Link a person to `/orchestrate?mode=everything&lane=<lane>` to open one lane.
 
 The timeline draws layers over its bars, each one a reader turns on or
@@ -9962,7 +9965,7 @@ finished bar with a dot for how sure it is: proven, approved, or
 attested), and gaps.
 
 Gaps are the holes in a plan, worked out from what the hub holds. An
-item carries its own in `gaps`: `no-parts` (an open initiative with no
+item carries its own in `gaps`: `no-parts` (an open epic with no
 parts), `undated` (open work with no plan and no forecast, which sits in
 the tray), and `wait-unheld` (it waits on open work nobody holds, owns,
 or has claimed); the bar gets a ring and its title says which. The
@@ -10176,12 +10179,12 @@ views: []
     items in now and none placed; `seamless-record`, a record filed
     since the spine that sits on none of its seams (only an idea that
     adds or changes a seam needs a record; any other is an item under
-    its initiative). Each ends itself once the roadmap no longer shows
+    its epic). Each ends itself once the roadmap no longer shows
     it: fix the roadmap, and the hub dismisses the card with that reason.
 - **A fault is told at the write, not found later** (VAN-3195). Filing
   never blocks (VAN-3186), so a write lands, and its answer ends with
-  `Fix now:` and the fix, when it files an item under no initiative
-  where the type's other items sit under one (it names the initiatives
+  `Fix now:` and the fix, when it files an item under no epic
+  where the type's other items sit under one (it names the epics
   to pick from; leave it flat when none fits), sizes an item XL with no
   parts (file its parts under it), or puts an item in now with no size
   where the type is sized (set its size). Make the fix in your next
@@ -10320,13 +10323,13 @@ A program is a scope in the tree. Start from one read, at
   record that decided it and each seam with the default that ships
   behind it; a repository's `vantage.yaml` names it (`spine:`). Check a
   new idea against it first. An idea that fits a seam is an item under
-  the initiative it serves, with no record. Only an idea that adds or
+  the epic it serves, with no record. Only an idea that adds or
   changes a block or a seam gets a record, and that record changes the
   spine in the same pass. An idea that contradicts a line goes to the
   owner as a question.
 
 - **The card.** `vantage_outline program/<scope>` (or `vantage_read`
-  with no part) answers one card inside a fixed size: the initiative and
+  with no part) answers one card inside a fixed size: the epic and
   owner; the roadmap by horizon with each item's state; milestones on
   track or at risk with their forecasts; the critical path and its
   slack; chains held by an open wait; overdue and aging work (in
@@ -10343,7 +10346,7 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#overruns`, `#budgets` (initiatives spent past their budget
+  `#late`, `#overruns`, `#budgets` (epics spent past their budget
   or forecast to pass it, to readers of numbers about people), `#orphan` (shipped work with no
   next turn; `#unreported` reads it too), `#closing` (the closing lag
   by type over 90 days: from the release that carried an item's last
@@ -10422,7 +10425,7 @@ change the plan in the same turn. Their words are the yes.
 
 - **A decision** goes on record first, with the `decide` skill, before the
   turn ends, and the work it owes goes on the roadmap in the same pass.
-- **New work** is an item in the type that fits, under the initiative it
+- **New work** is an item in the type that fits, under the epic it
   serves (`part-of`), linked to the record that decided it. Search the
   type first, and widen an item that covers it rather than add a second.
 - **Order.** Place it where they said (`place`: first, last, or beside
@@ -10441,7 +10444,7 @@ When they say "work the next thing", or name an item or several:
 
 1. **Pick from the roadmap, never from memory.** "The next thing" is
    the next item to hand out that `program/<scope>#next` names
-   (guide#the-one-order). Each running initiative's next item there is its
+   (guide#the-one-order). Each running epic's next item there is its
    own run's, which the hub brings it; never hand one out. Where a department steers its programs,
    `vantage_queue` gives the order (guide#steering-a-department).
 2. **Only the items they named.** Never a list you picked, a bundle, or
@@ -10515,11 +10518,11 @@ conversation:
 
 - **The initiatives:** each one running, its run, and its next item.
 - **Side by side:** the items that may start beside them, which share no
-  item with a running initiative.
+  item with a running epic.
 - **Off the roadmap:** each item `#next` lists there. Sort or close it in
   the same turn when the hub shows how: a duplicate of another item, work
   a later release already covers, or a task that belongs under an open
-  initiative. Bring the rest as a question on its item, with your pick.
+  epic. Bring the rest as a question on its item, with your pick.
 - **Waiting on them:** each step only they can take, as its link.
 - **Your pick:** the one item to hand out next, and why it comes first.
   Handing it out still waits on their word.
@@ -10643,7 +10646,7 @@ never fixes it itself.
 
 A department that runs many programs with few people steers work across
 all of them at once, so agents spread across programs instead of
-draining one (VAN-3086). It has three controls that change apart: initiatives
+draining one (VAN-3086). It has three controls that change apart: epics
 say why (a top roadmap type whose parts are the programs' roadmap
 types), limits say how much, and a lineup says what is next. Limits and
 the lineup are text at `steering`:

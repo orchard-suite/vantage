@@ -264,7 +264,7 @@ word, the one item of step 3 is one proposal to `<space>/work/proposals`
    nothing; say so in your answer. What this conversation builds now
    gets no item.
 2. **Find the roadmap.** The program's `vantage.yaml` names its types:
-   `roadmap` (initiatives, such as `SHOPR`) and `work` (parts of them, such
+   `roadmap` (epics, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the
    program's own records say where its work is tracked; file it there.
 3. **Find or file one item.** `vantage_find` both types for the work

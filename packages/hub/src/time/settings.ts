@@ -79,7 +79,7 @@ export const TimeSettingSchema = z
     categories: z.array(CategorySchema).default([]),
     'charge-lines': z.record(z.string().min(1), z.array(LineSchema)).default({}).describe('Scope id to the charge lines it names, each for its period'),
     submit: SubmitSchema.default({ on: false }),
-    rate: RateSchema.optional().describe("What an hour of logged time costs; an initiative's spend prices its hours at it"),
+    rate: RateSchema.optional().describe("What an hour of logged time costs; an epic's spend prices its hours at it"),
   })
   .strict();
 
@@ -125,7 +125,7 @@ export function timeOutline(s: TimeSetting): string[] {
     `expected  ${WEEKDAYS.map((d) => `${d} ${s.expected[d] ?? DEFAULT_EXPECTED[d]}`).join(', ')}`,
     `categories  ${s.categories.length ? s.categories.map((c) => c.id).join(', ') : 'none'}`,
     `charge-lines  ${lines.length ? lines.map(([scope, ls]) => `${scope} (${ls.length})`).join(', ') : 'none yet'}`,
-    `rate  ${s.rate ? `${s.rate.hour} ${s.rate.currency} an hour` : "none: logged hours count nothing against an initiative's budget"}`,
+    `rate  ${s.rate ? `${s.rate.hour} ${s.rate.currency} an hour` : "none: logged hours count nothing against an epic's budget"}`,
     `submit  ${s.submit.on ? `on, to ${s.submit.endpoint}${s.submit.secret ? ', signed' : ''}` : 'off: nothing is sent'}`,
   ];
 }

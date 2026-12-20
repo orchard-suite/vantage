@@ -1069,8 +1069,8 @@ export interface IndexTarget {
   palette lists the items it names under how many there are, in the
   kind's name when they share one, and says why when the hub cannot read
   it. Enter opens the chosen item; Cmd Enter starts it on Orchestrate's
-  order sheet (an initiative whole, a part from the top of its
-  initiative); Tab puts the whole query on the list on the page; and Go
+  order sheet (an epic whole, a part from the top of its
+  epic); Tab puts the whole query on the list on the page; and Go
   to opens Orchestrate with the query as its filter. Orchestrate's find
   takes the same words: plain words match a key or a title, and a query
   narrows the looks to the items it names. Its address keeps the find as
@@ -3554,7 +3554,7 @@ by hand, and published in editions (VAN-3018). The code is
   (VAN-3205): an item with no event for its type's `stale_days` is the
   `quiet` fact, a mark on the item and its plan, never a finding. A roadmap
   fault a write leaves is told in that write's answer (`Fix now:`),
-  never filed: an item under no initiative where its type's items sit
+  never filed: an item under no epic where its type's items sit
   under one, an XL with no parts, an unsized item in now.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, the rules of the line's
@@ -3638,8 +3638,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   level, under its scope (else the space alone), never its members' work
   elsewhere, and its Everything the plan under its scope. A plan draws
   top outcomes first and every level once a lane opens. The page opens
-  on Initiatives, with the orders in motion above it, each with its act,
-  and an Order act that picks an initiative and orders it whole. Finished work
+  on Epics, with the orders in motion above it, each with its act,
+  and an Order act that picks an epic and orders it whole. Finished work
   stays 90 days behind today. A person's is their own: Orchestrate on the
   rail (`/orchestrate`). A space's is its Orchestrate line in the
   Spaces panel (`/w/<space>/orchestrate`), above its Work line, whose
@@ -4653,7 +4653,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   pinned on top: the look switch, the filters, what waits on the reader,
   how fresh it is, and a help button with how to read the look; on a
   page with a bar of its own (Orchestrate), they join that bar as one row. Its
-  looks are Builders, Initiatives, and Timeline (VAN-3180). It
+  looks are Builders, Epics, and Timeline (VAN-3180). It
   opens on Builders, the schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
   `why`, and its `until`, the item or record whose end lifts the cap by
@@ -4678,11 +4678,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
   Hand out does the same with no drag, and a drag near the edge scrolls.
   Work starts at the top of its chain (VAN-5063): a part with an open
-  part of its initiative before it, dropped on a free slot, opens the
-  order sheet to start the initiative from the top, never an order for
+  part of its epic before it, dropped on a free slot, opens the
+  order sheet to start the epic from the top, never an order for
   the part alone. On a phone Orchestrate scrolls as one page, and the
   order sheet rises over the foot of the screen, above the tab bar, so
-  Start works there as it does on a desk. Initiatives is each program's initiatives as rows in
+  Start works there as it does on a desk. Epics is each program's epics as rows in
   the order they run, grouped by program or by horizon, each its
   standing in a word, its parts done of the total, what it waits on
   outside, and its parts as a chain of chips (its newest shipped, then
@@ -4690,7 +4690,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   blocked outside), with its agent time left and one act: Open order,
   Answer for a part that asks a question, or Start. A row opens to what
   runs next, what shipped and when, and what it crosses. Start opens one
-  order of the program's orders kind that waits on the initiative;
+  order of the program's orders kind that waits on the epic;
   pressing a chip past the first
   starts it from the top, one order that waits on every part up to it,
   in order. One planner answers both for the look, the drag, Timeline's
@@ -4700,13 +4700,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   parts to run in order with Start here on each after the first (its
   Parts list offers the same Start on each ready part), what
   it crosses, and Order it or the order that carries it. `GET
-  /schedule?item=<key>` reads it, with that item as an initiative of
+  /schedule?item=<key>` reads it, with that item as an epic of
   its own. Ranked, a roadmap view's look, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers
   it for a kind or a space; the page redraws when an item or a run moves,
-  and an export draws Builders and Ranked as pictures too, and Initiatives as the timeline. Its third
+  and an export draws Builders and Ranked as pictures too, and Epics as the timeline. Its third
   look is
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
@@ -4720,7 +4720,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws its items as a list and links to the
-  space's Orchestrate, the one page that draws Initiatives, Builders, and
+  space's Orchestrate, the one page that draws Epics, Builders, and
   Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each

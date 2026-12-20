@@ -86,7 +86,6 @@ const Heading = z.string().trim().min(1).max(40).regex(/^[^#\n]+$/, 'a section n
 export const DEFAULT_PLAIN: Readonly<Record<string, string>> = {
   triage: 'sort',
   triaging: 'being sorted',
-  initiative: 'goal',
   claimed: 'taken',
   'claim it': 'take it',
   delegated: 'handed to an agent',

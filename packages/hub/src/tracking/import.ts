@@ -68,7 +68,7 @@ export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: 
   const kind = await kindNamed(ctx.db, p.orgId, prefix);
   if (!kind) throw new HttpError(404, `no kind ${prefix}`);
   const rows = parseRoadmap(text);
-  if (!rows.length) throw new HttpError(400, 'no roadmap found: give a Markdown table with an initiative column, or bullets under Now, Next, and Later headings');
+  if (!rows.length) throw new HttpError(400, 'no roadmap found: give a Markdown table with an epic column, or bullets under Now, Next, and Later headings');
   const horizon = kind.definition.labels.find((l) => l.name === 'horizon' && l.type === 'choice');
   const reported = kind.definition.states.find((s) => s.id === 'reported');
   const out: string[] = [];

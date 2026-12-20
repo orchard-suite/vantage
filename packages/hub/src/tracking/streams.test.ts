@@ -35,7 +35,7 @@ async function seeded() {
   return { t, p, state, refused };
 }
 
-describe('started work rests, and an initiative starts one item (VAN-3164, VAN-3165)', () => {
+describe('started work rests, and an epic starts one item (VAN-3164, VAN-3165)', () => {
   test('work started and let go reads as started, paused, and keeps its start', async () => {
     const { t, p, state } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
@@ -49,14 +49,14 @@ describe('started work rests, and an initiative starts one item (VAN-3164, VAN-3
     await t.ctx.db.close();
   });
 
-  test('an initiative starts one item; a second waits and says why, an item paused still counts, and setting it aside frees the initiative', async () => {
+  test('an epic starts one item; a second waits and says why, an item paused still counts, and setting it aside frees the epic', async () => {
     const { t, p, state, refused } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'o1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Cache the price list', parent: 'AUTH-1' }, 'a');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Read prices through the cache', parent: 'AUTH-1' }, 'b');
     await hold(t.ctx, p, 'AUTH-2', 'me', 'h2');
     const why = await refused('AUTH-3');
-    expect(why).toContain('AUTH-3 waits: the initiative of [AUTH-1 (Prices answer from a cache)]');
+    expect(why).toContain('AUTH-3 waits: the epic of [AUTH-1 (Prices answer from a cache)]');
     expect(why).toContain('starts 1 item at a time');
     expect(why).toContain('[AUTH-2 (Cache the price list)]');
     expect(why).toContain('held by');
@@ -75,7 +75,7 @@ describe('started work rests, and an initiative starts one item (VAN-3164, VAN-3
     await t.ctx.db.close();
   });
 
-  test('two initiatives each start an item, and neither waits', async () => {
+  test('two epics each start an item, and neither waits', async () => {
     const { t, p, state } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'o1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Cache the price list', parent: 'AUTH-1' }, 'a');
@@ -88,9 +88,9 @@ describe('started work rests, and an initiative starts one item (VAN-3164, VAN-3
     await t.ctx.db.close();
   });
 
-  test('the board lists in-flight work first, by initiative, each with who holds it or that nobody does', async () => {
+  test('the board lists in-flight work first, by epic, each with who holds it or that nobody does', async () => {
     const { t, p } = await seeded();
-    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('in flight: nothing; no initiative has an item started');
+    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('in flight: nothing; no epic has an item started');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'o1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Cache the price list', parent: 'AUTH-1' }, 'a');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Retire the old API' }, 'o2');
@@ -100,12 +100,12 @@ describe('started work rests, and an initiative starts one item (VAN-3164, VAN-3
 
     const outline = await kindOutline(t.ctx, p, 'PLAN', undefined);
     const lines = outline.split('\n');
-    const at = lines.findIndex((l) => l.startsWith('in flight, by initiative (2):'));
+    const at = lines.findIndex((l) => l.startsWith('in flight, by epic (2):'));
     expect(at).toBeGreaterThan(-1);
     expect(lines.slice(at + 1, at + 5)).toEqual([
       '  [AUTH-1 (Prices answer from a cache)](http://hub.test/w/author/work/AUTH-1):',
       expect.stringMatching(/^ {4}\[AUTH-2 \(Cache the price list\)\]\(.+\) {2}building {2}held by .+/),
-      '  work under no initiative:',
+      '  work under no epic:',
       expect.stringMatching(/^ {4}\[AUTH-3 \(Retire the old API\)\]\(.+\) {2}resting {2}nobody holds it$/),
     ]);
 

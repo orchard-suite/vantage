@@ -25,12 +25,12 @@ export function fillOrderSheet(sheet: HTMLElement, d: ScheduleData, p: ScheduleP
   const before = plan.parts.length - 1;
   sheet.replaceChildren();
   sheet.classList.add('in-order');
-  sheet.setAttribute('aria-label', top ? 'Start from the top' : 'Order this initiative');
+  sheet.setAttribute('aria-label', top ? 'Start from the top' : 'Order this epic');
   const head = h('div', 'rm-sheet-head');
   const shut = h('button', undefined, 'Close');
   shut.type = 'button';
   shut.addEventListener('click', () => host.close());
-  head.append(h('span', 'in-eyebrow', top ? 'Start from the top' : 'Order this initiative'), shut);
+  head.append(h('span', 'in-eyebrow', top ? 'Start from the top' : 'Order this epic'), shut);
   const name = plan.stream.short ?? plan.stream.title;
   const title = top && before > 0 ? `${plan.upTo!.short ?? plan.upTo!.title} needs ${plural(before, 'part')} before it` : top ? (plan.upTo!.short ?? plan.upTo!.title) : name;
   const says = top
@@ -49,7 +49,7 @@ export function fillOrderSheet(sheet: HTMLElement, d: ScheduleData, p: ScheduleP
   if (plan.parts.length) sheet.appendChild(list);
   if (plan.outside.length) {
     const more = h('p', undefined, `${plan.outside.map((w) => `${w.part} waits on ${w.key}${w.title ? ` (${w.title})` : ''}`).join('; ')}. The builder takes those parts once their waits clear.`);
-    sheet.appendChild(alertEl('bad', ['Waits outside this initiative.'], { more }));
+    sheet.appendChild(alertEl('bad', ['Waits outside this epic.'], { more }));
   }
   if (plan.held.length) sheet.appendChild(h('p', 'in-note', `${plan.held.map((x) => `${x.key} is on ${x.order}`).join('; ')}, and stays there.`));
   const foot = h('div', 'in-foot');
@@ -101,7 +101,7 @@ export function fillOrderPick(sheet: HTMLElement, d: ScheduleData, pick: (progra
   shut.type = 'button';
   shut.addEventListener('click', close);
   head.append(h('span', 'in-eyebrow', 'Start an order'), shut);
-  sheet.append(head, h('h2', undefined, 'What should be done?'), h('p', 'in-says', 'Pick an initiative. The next sheet shows its parts in the order they run, before anything starts.'));
+  sheet.append(head, h('h2', undefined, 'What should be done?'), h('p', 'in-says', 'Pick an epic. The next sheet shows its parts in the order they run, before anything starts.'));
   let any = false;
   for (const p of d.programs) {
     const ready = p.streams.filter((s) => s.open > 0 && !s.order);
@@ -120,7 +120,7 @@ export function fillOrderPick(sheet: HTMLElement, d: ScheduleData, pick: (progra
     }
     sheet.appendChild(list);
   }
-  if (!any) sheet.appendChild(h('p', 'in-status', 'Every initiative with open parts already has an order, or none has open parts. Shape one on its roadmap first.'));
+  if (!any) sheet.appendChild(h('p', 'in-status', 'Every epic with open parts already has an order, or none has open parts. Shape one on its roadmap first.'));
   sheet.hidden = false;
   (sheet.querySelector<HTMLButtonElement>('.in-pick button') ?? shut).focus();
 }

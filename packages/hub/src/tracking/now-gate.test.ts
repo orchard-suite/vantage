@@ -103,14 +103,14 @@ describe('the gate into now', () => {
     expect(no.message).toContain('names no cost seen in use');
   });
 
-  test("now holds at most the kind's number of initiatives, and a move past it waits and says why; a part never counts", async () => {
+  test("now holds at most the kind's number of epics, and a move past it waits and says why; a part never counts", async () => {
     const w = await seeded();
     const one = (await w.file(w.p, 'Cache the prices', { horizon: 'now' })).key;
     const two = (await w.file(w.p, 'Show the prices', { horizon: 'now' })).key;
     const three = (await w.file(w.p, 'Sell gift cards', { horizon: 'next' })).key;
     const full = await refusal(put(w.t.ctx, w.p, { item: three, labels: { horizon: 'now' } }, 'past'));
     expect(full.status).toBe(409);
-    expect(full.message).toContain(`${three} waits: now holds 2 initiatives`);
+    expect(full.message).toContain(`${three} waits: now holds 2 epics`);
     expect(full.message).toContain(`${one} (Cache the prices)`);
     // A part of an outcome in now goes in beside it.
     const part = (await put(w.t.ctx, w.p, { kind: w.kind, title: 'Warm the cache', owner: 'me', parent: one, labels: { horizon: 'now' }, body: COST }, 'part')).key;

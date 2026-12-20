@@ -45,7 +45,7 @@ describe('roadmap health facts', () => {
     const refund = await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now' } }, 'loose');
     const loose = refund.key;
     // Filing never blocks (VAN-3186): the write lands and tells its writer the fix, naming the initiative to pick (VAN-3195).
-    expect(refund.line).toContain(`Fix now: ${loose} sits under no initiative`);
+    expect(refund.line).toContain(`Fix now: ${loose} sits under no epic`);
     expect(refund.line).toContain(`${outcome} (Shoppers pay in one step)`);
     expect(refund.line).toContain(`${loose} is in now with no size`);
     const old = await item('Old idea', { horizon: 'later' }, outcome);

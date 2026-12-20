@@ -1,6 +1,6 @@
 ---
 name: roadmap
-description: "Plan a roadmap in Vantage at your level and those around it: initiatives, sizes, order, parts. Use to plan or order work, check its health (--review), map this conversation's work (here), or say what must finish before an item (path)."
+description: "Plan a roadmap in Vantage at your level and those around it: epics, sizes, order, parts. Use to plan or order work, check its health (--review), map this conversation's work (here), or say what must finish before an item (path)."
 argument-hint: "[here | path <item> | --review | --chart <item>] [type or program]"
 ---
 
@@ -15,7 +15,7 @@ Five modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
-- **Chart** (`/roadmap --chart <item>`): map an initiative too big for one
+- **Chart** (`/roadmap --chart <item>`): map an epic too big for one
   session before anyone plans its parts (step 9). It also answers a
   card whose `for the next run:` note says to plan the item.
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
@@ -80,7 +80,7 @@ and plan around it.
   be, and the level below for the parts of the items you will touch.
 - Read the conversation and anything the person gave you (notes, a
   strategy, a stale list). Never ask again for what is already there.
-- Search before you make anything: `vantage_find` the initiative's key words
+- Search before you make anything: `vantage_find` the epic's key words
   `in:` the type. Running the skill twice must never make an item twice.
 - When the work repeats a plan that ran before (a store install, an
   onboarding, a month-end close), start from it instead of shaping anew:
@@ -97,7 +97,7 @@ Each step is a proposal the person can change, never a silent choice.
    platform item says what the suite owes and who owes it. A program item
    says what the program delivers. Work items are what an agent picks up.
    Apply the estate's ownership rules first when it has them.
-2. **Give every item an initiative.** The body says what done looks like, in
+2. **Give every item an epic.** The body says what done looks like, in
    words a person outside the team could check: what they see, count, or
    can now do. When an item has none, ask until it does, or cut it: What
    does done look like? Who notices when it lands? What breaks if it
@@ -110,8 +110,8 @@ Each step is a proposal the person can change, never a silent choice.
    says what changes and for whom, why, then Done when in plain lines
    with each exact check nested under its line.
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
-   duplicates. Cut scope the initiative does not need. Name an item larger
-   than its initiative. Flag one that boils the ocean. An item is
+   duplicates. Cut scope the epic does not need. Name an item larger
+   than its epic. Flag one that boils the ocean. An item is
    something the person would name on a roadmap (VAN-3186): fold a
    leftover Done when line, a check to run later, a thing someone
    noticed, or a small fix back into the item it belongs to, as a line
@@ -127,10 +127,10 @@ Each step is a proposal the person can change, never a silent choice.
    bands. A parent's size is its parts', so a parent with parts carries
    none. Read `<WORKKIND>#sizes` first: what each size took in runs
    there. A size most of whose items took more than one run no longer
-   fits one sitting; size down, or split. With nothing better: an undecomposed initiative is `XL`.
-5. **Break up every `XL`.** It is an initiative wearing a task's name.
+   fits one sitting; size down, or split. With nothing better: an undecomposed epic is `XL`.
+5. **Break up every `XL`.** It is an epic wearing a task's name.
    Propose its parts, in the type below, as rows of the table you show,
-   each sized. Propose them even while its initiative is still a question:
+   each sized. Propose them even while its epic is still a question:
    a draft the person corrects shows what the size means. Two
    exceptions: it already has parts in another program's type, or the
    level is a register of whole commitments by its own rule.
@@ -176,7 +176,7 @@ Each step is a proposal the person can change, never a silent choice.
    and its proof once work exists. A suite item becomes `part-of` nothing;
    a program item is `part-of` the suite item it serves.
 10. **Point the work at its goal.** Where the space keeps goals (a
-   type built on `goal`, `guide#goals`), link each initiative `toward` the
+   type built on `goal`, `guide#goals`), link each epic `toward` the
    goal it serves, so the goal shows what works toward it. Read the year
    with `vantage_outline GOAL#2027`. A goal sits under its parent goal in
    another space with `part-of`. A goal that serves several parents
@@ -202,13 +202,13 @@ A cell with nothing to say holds `none`, never a dash.
 Then the items that still need an answer from the person, and why: only
 a ruling against a record, a choice between two answers that are each the
 best, or a fact only they hold (VAN-3186). Where an item goes, which
-initiative it serves, and who owns it are your picks, shown in the table.
+epic it serves, and who owns it are your picks, shown in the table.
 Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201).
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, that a newcomer understands at once,
   `guide#writing-a-title`),
-  `labels`, `parent` (the item it is part of), and the initiative as its
+  `labels`, `parent` (the item it is part of), and the epic as its
   body. Many items at once, where `vantage_checkout` is among your tools: check out the list
   and write files under `work/<space>/<kind>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
@@ -261,7 +261,7 @@ one table per level. Start each level from its program read,
 the milestones at risk, the critical path, the waits, overdue and aging
 work, and open insights below, and names the read for each part.
 
-- items with no initiative, or an initiative no one outside could check;
+- items with no epic, or an epic no one outside could check;
 - `now` items with no size, or with no parts when they are `L` or `XL`;
 - an `XL` with no parts;
 - open items past one run (`program/<scope>#overruns`), and sizes that
@@ -280,8 +280,8 @@ work, and open insights below, and names the read for each part.
   back to be shaped),
   `#quiet` (no event in a long time), and `#blocked` items, each with
   the one change that would move it;
-- each `now` initiative's `#frontier`: what under it can be worked now,
-  what waits and on what, and the parts not shaped yet; an initiative
+- each `now` epic's `#frontier`: what under it can be worked now,
+  what waits and on what, and the parts not shaped yet; an epic
   whose frontier is empty and not done is stuck;
 - `#orphan` items on each level: their commits all shipped, and
   nothing names whose turn it is, so nothing will move them; each needs
@@ -309,13 +309,13 @@ still needs the person. Give the board's link, the `board:` line of the
 type's outline. Say plainly
 whether running the skill again would change anything.
 
-## 9. Chart a foggy initiative
+## 9. Chart a foggy epic
 
-An initiative nobody can break into parts yet is charted first, never
+An epic nobody can break into parts yet is charted first, never
 built on a guess (VAN-0007). Its owner may hand it to you with Plan this
 on its page; the card then says so for the next run.
 
-1. Read the initiative, its links, and `<ITEM>#frontier`.
+1. Read the epic, its links, and `<ITEM>#frontier`.
 2. **Name the destination.** Make sure the body says what done looks
    like, as a `## Done when` list. When it does not, write the draft
    and say so.
@@ -328,7 +328,7 @@ on its page; the card then says so for the next run.
    into the body under `## Not yet known`, in plain words.
 5. **Build nothing, and file no parts** the unknowns would change. A part
    that is clear now, and stays clear whatever the answers, may be filed,
-   and so may the task or work each unknown becomes, with the initiative
+   and so may the task or work each unknown becomes, with the epic
    `waits-on` it (guide#unknowns). A run on its own, such as Plan this,
    proposes them instead.
 6. **Answer what is yours.** A question you can answer now in a few
@@ -355,11 +355,11 @@ hub so it is true when it is read (VAN-0002). Never draw it from memory.
    ideas the person only weighed or declined.
 3. **Ask the hub for the work around them.** `vantage_outline "?around:
    <keys joined by commas>"` answers the items, their parents up to the
-   initiative, their parts, and up to four waits each way. Save it once per
+   epic, their parts, and up to four waits each way. Save it once per
    conversation as `queries/<slug>` (`vantage_write`, named for what the
    conversation is about); a second run patches its text with the new
    keys. Its page, `/queries/<slug>`, opens on the flow look: a lane per
-   initiative, each item after the work it waits on, and Next to move
+   epic, each item after the work it waits on, and Next to move
    marked. That is the link the person keeps.
 4. **Show the same picture.** Keep one document in your person's own
    space for it, `~/<slug>`, with one roadmap view: `look: flow` and

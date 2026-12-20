@@ -54,9 +54,9 @@ export async function readBudgets(ctx: AppContext, p: Principal): Promise<string
     '',
     "## Initiatives",
     '',
-    "An initiative's budget is money over its life, `- initiative PLAN-4: 40000 USD`, set by a person who writes its space and reads numbers about people there (VAN-3094). Spend is read from the hours logged on it and its parts at the time settings' rate, and from its runs' costs. It stops no work.",
+    "An epic's budget is money over its life, `- epic PLAN-4: 40000 USD`, set by a person who writes its space and reads numbers about people there (VAN-3094). Spend is read from the hours logged on it and its parts at the time settings' rate, and from its runs' costs. It stops no work.",
     '',
-    ...(outcomes.length ? outcomes : ['No initiative budgets you may read.']),
+    ...(outcomes.length ? outcomes : ['No epic budgets you may read.']),
   ].join('\n');
 }
 
