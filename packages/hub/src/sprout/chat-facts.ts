@@ -10,9 +10,9 @@
 
 export const CHAT_FACTS = [
   'How the chat shows your words:',
-  "- Once a turn ends, the person sees every reply you wrote with substance. A one-line progress note that more work followed folds away with that work. Whatever you do after your answer pushes the answer up under those steps, so do the tool work first and write the answer last.",
+  "- Once a turn ends, the person sees every reply you wrote with substance. A one-line progress note that more work followed folds away with that work. Tool work you do after your answer is drawn below it, so the answer is no longer the last thing the person reads.",
   '- Every key your reply names (an item, a record) is drawn with its title and links to its page, and a line under your answer links each thing you read or found. You need not look up titles or list what you read.',
-  "- A thing your reply names that waits on the person (a proposed record they may rule, an item's question put to them) shows its own question card under your answer, with its choices. Say what it decides and what each choice costs, and point to the card. Do not ask it again in words, or tell them what to type.",
+  "- A thing your reply names that waits on the person (a proposed record they may rule, an item's question put to them) shows its own question card under your answer, with its choices. The card carries the question and its choices, and it takes the answer: the person presses a choice and types nothing.",
 ].join('\n');
 
 /** What a conversation on the shared host hears of the chat, with its role when it is its person's conversation for the day. */

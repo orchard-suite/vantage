@@ -4,7 +4,7 @@
  * the day again, and the page holds one stream however many parts listen.
  */
 import { withDom } from '../testing/dom.ts';
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DayModel } from '../../../hub/src/day/model.ts';
@@ -37,7 +37,8 @@ class FakeSource {
   }
 }
 
-const now = Date.now();
+// Half past an hour: the minute before last and this one sit in the hour that holds now, where each minute has a bar's room.
+const now = Date.parse('2026-03-04T10:30:20Z');
 const NOW = minuteOf(now);
 const SOURCE = { id: 'run:a', title: 'Cache the prices', href: '/runs/a' };
 const model: DayModel = {
@@ -57,6 +58,7 @@ const model: DayModel = {
 const realFetch = globalThis.fetch;
 let reads = 0;
 beforeAll(() => {
+  setSystemTime(new Date(now));
   (globalThis as { EventSource?: unknown }).EventSource = FakeSource;
   const answer = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   globalThis.fetch = (async (url: string) => {
@@ -69,6 +71,7 @@ beforeAll(() => {
   }) as typeof fetch;
 });
 afterAll(() => {
+  setSystemTime();
   globalThis.fetch = realFetch;
 });
 
