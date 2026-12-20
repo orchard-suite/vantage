@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.122.4](https://github.com/orchard-suite/vantage/compare/v7.122.3...v7.122.4) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** purge a typed secret on the next try ([735c268](https://github.com/orchard-suite/vantage/commit/735c268d8bc8eac62bba71cf228098c59b172749))
+
 ## [7.122.3](https://github.com/orchard-suite/vantage/compare/v7.122.2...v7.122.3) (2026-12-20)
 
 ### Bug Fixes
