@@ -221,7 +221,7 @@ describe('a conversation on a machine of its person', () => {
     expect(line.down.at(-1)).toMatchObject({ do: 'stop', conversation: c.id });
   });
 
-  test('takes words, answers, and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
+  test('takes words, answers, a card\'s press, and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
     const h = await hub();
     const c = await h.open(ANA);
     const send = (body: Record<string, unknown>) => h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', body);
@@ -229,6 +229,8 @@ describe('a conversation on a machine of its person', () => {
       expect((await send(body)).status).toBe(409);
     }
     expect(h.inner.controls).toEqual([]);
+    // A press on a card reaches the card: the shared host holds its acts for Send (GRF-2014).
+    expect((await send({ type: 'act', act: 'act_1', send: false })).body).toMatchObject({ error: 'that act no longer waits' });
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).status).toBe(409);
     // A conversation of today, or one opened from a card, is the hub's own.
     expect((await h.call(ANA, SPROUT_API, 'POST', { host: MACHINE, today: true })).status).toBe(400);
