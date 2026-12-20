@@ -77,6 +77,52 @@ describe.if(Boolean(url))('migrating a hub that is serving', () => {
   }, 120_000);
 });
 
+describe.if(Boolean(url))('the migrate command', () => {
+  test('exits once its work is done when the hub has a read pool, and never queries a pool it closed', async () => {
+    const admin = connectPostgres(url!, silentLogger);
+    const name = `vantage_once_${Date.now().toString(36)}`;
+    await admin.exec(`create database ${name}`);
+    const target = new URL(url!);
+    target.pathname = `/${name}`;
+    const at = target.toString();
+    const db = connectPostgres(at, silentLogger, { max: 2 });
+    // Telemetry on, as in a cluster: the last metric export reads the database as the command ends.
+    const otlp = Bun.serve({ port: 0, fetch: async (req) => (await req.arrayBuffer(), new Response('{}', { headers: { 'content-type': 'application/json' } })) });
+    try {
+      await migrate(db, silentLogger);
+      // An ended Sprout turn that names a key and has not kept its things: the backfill resolves the key through the read pool.
+      await db.query("insert into users (id, org_id, subject, email, display_name) values ('u', 'default', 'u', 'user@example.com', 'A user')");
+      await db.query("insert into sprout_conversation_rows (id, org_id, user_id, seq) values ('c', 'default', 'u', 2)");
+      await db.query(`insert into sprout_events (conversation_id, seq, at, body) values ('c', 1, now(), '{"kind":"text","turn":"t","block":0,"delta":"See SHOP-1."}'), ('c', 2, now(), '{"kind":"turn.ended","turn":"t"}')`);
+      const run = Bun.spawn([process.execPath, new URL('../main.ts', import.meta.url).pathname, 'migrate'], {
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          DATABASE_URL: at,
+          DATABASE_READ_URL: at,
+          PUBLIC_URL: 'http://localhost',
+          SESSION_SECRET: 'a'.repeat(64),
+          SECRETS_KEY: Buffer.alloc(32, 1).toString('base64'),
+          AUTH_MODE: 'proxy',
+          BLOB_DRIVER: 'fs',
+          BLOB_ROOT: mkdtempSync(join(tmpdir(), 'vantage-once-')),
+          OTEL_EXPORTER_OTLP_ENDPOINT: `http://localhost:${otlp.port}`,
+        },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      const [out, err, code] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]);
+      expect({ code, ended: (out + err).includes('CONNECTION_ENDED') }).toEqual({ code: 0, ended: false });
+      const [kept] = await db.query<{ n: number }>("select count(*)::int as n from sprout_events where conversation_id = 'c' and body->>'kind' = 'turn.things'");
+      expect(kept!.n).toBe(1);
+    } finally {
+      otlp.stop(true);
+      await db.close();
+      await admin.exec(`drop database ${name} with (force)`);
+      await admin.close();
+    }
+  }, 60_000);
+});
+
 /** One organization, one workspace with a live Jira mirror, and the items it brought. */
 async function seed(db: Db): Promise<void> {
   await db.query("insert into orgs (id, name, slug) values ('o', 'Acme', 'acme')");

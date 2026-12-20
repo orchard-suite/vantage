@@ -117,8 +117,7 @@ process.stdout.write('ready\n');
 process.on('SIGTERM', () => {
   void (async () => {
     await engine.stop();
-    await ctx.shutdownTelemetry();
-    await ctx.db.close();
+    await ctx.close();
     process.exit(0);
   })();
 });

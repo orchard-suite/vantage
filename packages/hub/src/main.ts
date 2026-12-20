@@ -69,15 +69,24 @@ const HELP = `vantage-hub <command>
             every one, and print what it found and queued; the worker pushes it
 `;
 
+/** The commands that do their work and exit; the rest serve until they are stopped. */
+const ONCE: ReadonlySet<string> = new Set(['migrate', 'index-reconcile']);
+
+/** A command's context, and the one way to end everything it opened. */
+export interface HubContext extends AppContext {
+  close(): Promise<void>;
+}
+
 /** Everything a command of the hub works with, as that command needs it. */
-export async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
+export async function buildContext(config: Config, log: Logger, cmd: string): Promise<HubContext> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
   const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool });
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
   const load = new Load(primary, log);
   const db = measuredDb(primary, load);
-  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool }), load) : db;
+  // A command that runs once reads what it has just written, which a replica may not hold yet; it reads through the primary.
+  const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool }), load) : db;
   const blob = measuredBlob(await openBlobStore(config, log), load);
   const fetchImpl = measuredFetch(globalThis.fetch, load);
   // Only the web takes a typed secret, and only the worker takes an expired one away.
@@ -99,7 +108,14 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;
-  return { config, db, dbRead, blob, drop, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
+  // Ended in the order nothing reaches what is closed: the last metric export reads the database, the
+  // ledger then stores what everything noted, and only then do the pools end. A pool left open keeps the
+  // process alive, so a command that ran once would never exit.
+  const ends: (() => Promise<void>)[] = [() => telemetry.shutdown(), () => render.close(), () => load.ledger.flush(), ...(dbRead !== db ? [() => dbRead.close()] : []), () => db.close()];
+  const close = async (): Promise<void> => {
+    for (const end of ends) await end().catch((err: Error) => log.error('hub.close.step.failed', { error: err }));
+  };
+  return { config, db, dbRead, blob, drop, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, close };
 }
 
 /** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */
@@ -159,7 +175,8 @@ export async function main(argv: string[]): Promise<number> {
   const ctx = await buildContext(config, log, cmd === 'restore' ? 'migrate' : cmd);
   // A process that serves or works says how it is each minute; what it noted is stored before it stops.
   if (cmd === 'web' || cmd === 'worker' || cmd === 'engine') sampleProcess(ctx.load.ledger, cmd);
-  const stops: (() => Promise<void>)[] = [ctx.shutdownTelemetry, () => ctx.db.close(), ...(ctx.dbRead !== ctx.db ? [() => ctx.dbRead.close()] : []), () => ctx.render.close(), () => ctx.load.ledger.flush()];
+  // Run last to first: what a command adds stops before the context it works in closes.
+  const stops: (() => Promise<void>)[] = [() => ctx.close()];
   const shutdown = async (signal: string): Promise<void> => {
     log.info('hub.shutdown.start', { signal });
     for (const stop of stops.reverse()) await stop().catch((err: Error) => log.error('hub.shutdown.step.failed', { error: err }));
@@ -190,9 +207,7 @@ export async function main(argv: string[]): Promise<number> {
         }
       }
       await migrateHub(ctx, config, log);
-      await ctx.render.close();
-      await ctx.db.close();
-      await ctx.shutdownTelemetry();
+      await ctx.close();
       return 0;
     }
     case 'restore': {
@@ -203,9 +218,7 @@ export async function main(argv: string[]): Promise<number> {
       await ctx.db.exec('analyze');
       log.info('restore.analyzed', { seconds: (Date.now() - analyzed) / 1000 });
       process.stdout.write(`restore ${r.id}: ${r.tables} tables, ${r.rows} rows from ${r.source}, ${r.matched ? 'every table matched the dump' : `${r.mismatches.length} tables did not match: ${r.mismatches.map((m) => `${m.table} ${m.database} of ${m.dump}`).join(', ')}`}\n`);
-      await ctx.render.close();
-      await ctx.db.close();
-      await ctx.shutdownTelemetry();
+      await ctx.close();
       return r.matched ? 0 : 1;
     }
     case 'index-reconcile': {
@@ -217,9 +230,7 @@ export async function main(argv: string[]): Promise<number> {
         const counts = (['documents', 'work'] as const).map((c) => `${c} vantage=${r.parity[c].vantage} ledger=${r.parity[c].ledger} held=${r.parity[c].held}`).join(', ');
         process.stdout.write(`${orgId}: ${r.status}; ${counts}; missing=${r.missing} gone=${r.gone} lost=${r.lost} unknown=${r.unknown} objectIdsFound=${r.found} membersFailed=${r.membersFailed}\n`);
       }
-      await ctx.render.close();
-      await ctx.db.close();
-      await ctx.shutdownTelemetry();
+      await ctx.close();
       return off ? 1 : 0;
     }
     case 'worker': {
