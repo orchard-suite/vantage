@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.126.0](https://github.com/orchard-suite/vantage/compare/v7.125.0...v7.126.0) (2026-12-20)
+
+### Features
+
+* **vantage:** one ask, one status ([a303f3a](https://github.com/orchard-suite/vantage/commit/a303f3a2aeac002c281333886b5cb10e16b2cf19))
+
 ## [7.125.0](https://github.com/orchard-suite/vantage/compare/v7.124.0...v7.125.0) (2026-12-20)
 
 ### Features
