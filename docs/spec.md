@@ -4334,6 +4334,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the order and moves its unfinished work, first and in its order, to
   the plan its cadence makes (`weekly`, `every two weeks`, `monthly`),
   else the oldest draft in the same list, else out of every plan.
+  A plan opens on its work: its rows in order, dragged into place, beside
+  its space's backlog; a fit line of its sized work against the
+  builders' measured pace and its people's free hours; and the space's
+  draft, running, and closed plans side by side. Its owner may ask an
+  agent to suggest an order, which comes back as one proposal. The Work
+  list's bar puts picked rows in a plan and sets their type.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders

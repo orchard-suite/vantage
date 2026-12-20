@@ -150,8 +150,11 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         order by i.state_since desc limit 100`,
       [p.orgId, spaces, ...vis.params, today],
     ),
-    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[] }>(
-      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in, array(select t.key from ${ORDER_ITEMS} l join items t on t.id = l.item_id where l.order_id = i.id order by l.ord, l.rank collate "C", t.key) as goals
+    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[]; plan: { key: string; title: string; workspace: string } | null }>(
+      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in,
+              (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from item_links l join items pl on pl.id = l.target join item_kinds pk on pk.id = pl.kind_id and pk.root = 'plan' join workspaces pw on pw.id = pl.workspace_id
+                where l.item_id = i.id and l.rel = 'waits-on' order by l.ord limit 1) as plan,
+              array(select t.key from ${ORDER_ITEMS} l join items t on t.id = l.item_id where l.order_id = i.id order by l.ord, l.rank collate "C", t.key) as goals
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.class = 'in-progress' and k.root = 'order' and ${visOrders.sql}`,
       [p.orgId, ...visOrders.params],
@@ -232,7 +235,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
       };
     });
-    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals, ...(o.walk_in ? { walkIn: true as const } : {}) }));
+    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals, ...(o.walk_in ? { walkIn: true as const } : {}), ...(o.plan ? { plan: { key: o.plan.key, title: o.plan.title, url: itemUrl(o.plan.workspace, o.plan.key) } } : {}) }));
     const planDone: PlanDone[] = done.filter(owns).map((d) => {
       const rel = releaseUnder(d.release);
       return { key: d.key, title: d.title, url: itemUrl(d.workspace, d.key), ...(rel ? { release: rel.tag } : {}), ...(d.run ? { run: d.run } : {}) };

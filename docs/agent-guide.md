@@ -4682,7 +4682,7 @@ the item that replaced it.
   (guide#a-decision-holds-its-ground).
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its parts page,
-  `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
+  `/w/<workspace>/work/SW-12/parts`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the type's list (`shop/work/shop-work`),
   when your person tells you to (guide#delegations-and-proposals),
@@ -7714,6 +7714,22 @@ line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
   goal; else the oldest draft in the same list; else out of every plan.
   Each move is a `planned` event on the item, so its history says where
   it went.
+- A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
+  shows its rows in order beside its space's backlog, the fit line, and
+  the space's draft, running, and closed plans side by side.
+  `?as=item` opens it as an item, to edit its fields. The fit line
+  says whether the work fits the time: the sizes, each read as the
+  median agent hours of finished work of that kind and size, against
+  the builders' pace over the last 30 days times the workdays left, and
+  the free hours of the people who own people's work in it. A size
+  with too few finished items to measure says `not measured yet`.
+- Its owner's Suggest an order hands the plan to agents with a note:
+  read each item's priority, size, epic, and what it waits on, and
+  propose the order as one proposal. Asked for it, change no plan:
+  write the proposal.
+- On the Work list, picked rows go into a plan from the bar's Plan
+  menu (the space's open plans, drafts first, and No plan), and take a
+  type from its Type menu.
 
 ### Orders
 

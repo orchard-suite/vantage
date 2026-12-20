@@ -29,6 +29,7 @@ import { dayEndpoint, seedDay } from './preview-seed-day.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { seedOrders } from './preview-seed-orders.ts';
+import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
@@ -307,6 +308,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');
+  await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Ada's goals, last so the roadmap keeps its keys, each measured. Three run the year: two near its pace and one well behind it.
   // One runs three months from the first of this month, so its tick stands at its own period's pace, far from the year's (VAN-3159).
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon goals kind', yaml: `title: Beacon goals\nkind: { prefix: BGL, name: Beacon goals, base: goal, ${reviewYaml(new Date())} }\nviews: []\n` });

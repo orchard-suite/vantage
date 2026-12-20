@@ -37,6 +37,7 @@ import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
 import { floorRuns } from '../floor/read.ts';
 import { money } from '../floor/words.ts';
 import { filtersOf, type WorkFilters } from './work-bulk.ts';
+import { planChoices } from '../tracking/plans.ts';
 import { valueOf, whoOf, withClause } from './work-who.ts';
 import { dayGrouping, foldDays, kindWords } from './work-day.ts';
 import { dayOf } from '../day.ts';
@@ -291,6 +292,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const starters = author ? await startersOf(ctx.dbRead, p.orgId, held) : new Map<string, string>();
   const names = starters.size ? await agentLabels(ctx.dbRead, [...new Set(starters.values())]) : new Map<string, string>();
   const starts = Object.fromEntries(held.flatMap((k) => (starters.has(k.id) ? [[k.address, { agent: starters.get(k.id)!, name: names.get(starters.get(k.id)!) ?? 'an agent' }]] : [])));
+  const plans = author && ws ? await planChoices(ctx, p, ws.id) : [];
   const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
   return {
     kinds: listed,
@@ -312,6 +314,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     me,
     author,
     starts,
+    ...(plans.length ? { plans } : {}),
     filters,
     ...(defaulted ? { defaulted: true as const } : {}),
     saved,

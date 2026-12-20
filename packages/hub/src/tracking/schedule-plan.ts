@@ -73,6 +73,8 @@ export interface PlanOrder {
   readonly goals: readonly string[];
   /** A walk-in order (VAN-3172): it counts against the walk-in limit, never the cap. */
   readonly walkIn?: true;
+  /** The plan it carries (VAN-3211): a person knows the work by the plan's name, so the plan stands for the order. */
+  readonly plan?: { readonly key: string; readonly title: string; readonly url: string };
 }
 
 /** An item finished today, and the run that last claimed it. */
@@ -331,7 +333,9 @@ function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, stri
     const top = byKey.get(k);
     if (!top) return [];
     const lane = lanes.find((l) => l.kind === 'order' && l.key && l.cards.some((c) => stream.get(c) === k));
-    const order = lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : input.orders.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
+    const held = lane?.order ? input.orders.find((o) => o.id === lane.order) : undefined;
+    const found = held ?? input.orders.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
+    const order = found?.plan ?? (lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : found);
     const done = input.parts?.get(k);
     return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: leaves.filter((l) => stream.get(l.key) === k).length, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(order ? { order: { key: order.key, title: order.title, ...(order.url ? { url: order.url } : {}) } } : {}) }];
   });

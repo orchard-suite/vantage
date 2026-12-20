@@ -273,7 +273,7 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
   );
 }
 
-type BulkAct = 'move' | 'assign' | 'delegate' | 'label';
+type BulkAct = 'move' | 'assign' | 'delegate' | 'label' | 'plan' | 'type';
 
 /** The bar of acts on the picked rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are picked. */
 export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly clear: () => void; readonly kindOf: (key: string) => string | undefined }) {
@@ -292,6 +292,9 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
     if (act === 'move') return send('POST', `/api/v1/items/${encodeURIComponent(key)}/move`, { to, ...(note.trim() ? { note: note.trim() } : {}) }, once());
     if (act === 'assign') return send('PUT', '/api/v1/items', { item: key, owner: owner.trim() || null }, once());
     if (act === 'delegate') return send('PUT', '/api/v1/items', { item: key, delegate: b.hand?.agent ?? true }, once());
+    // A plan's key, or none: out of the plan it is in (VAN-3211).
+    if (act === 'plan') return send('PUT', '/api/v1/items', { item: key, plan: to || null }, once());
+    if (act === 'type') return send('PUT', '/api/v1/items', { item: key, labels: { type: to } }, once());
     const v = value.trim();
     const n = Number(v);
     return send('PUT', '/api/v1/items', { item: key, labels: { [label]: v === '' ? null : b.numeric.includes(label) && !Number.isNaN(n) ? n : v } }, once());
@@ -336,6 +339,23 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
           </div>
         </DisplayPop>
       ) : null}
+      {b.plans?.length ? (
+        <DisplayPop label="Plan" icon="calendar">
+          <div className="wb-pop">
+            <div className="wb-to">
+              {b.plans.map((x) => (
+                <button key={x.key} type="button" className="btn sm" disabled={busy} title={`${x.key}, ${x.state}`} onClick={() => void run('plan', x.key)}>
+                  {x.title}
+                  <span className="wb-st">{x.state}</span>
+                </button>
+              ))}
+              <button type="button" className="btn sm" disabled={busy} onClick={() => void run('plan', '')}>
+                No plan
+              </button>
+            </div>
+          </div>
+        </DisplayPop>
+      ) : null}
       <DisplayPop label="Owner" icon="user">
         <div className="wb-pop">
           <input className="field" placeholder="me, an email, or team:slug" aria-label="New owner" value={owner} onChange={(e) => setOwner(e.target.value)} />
@@ -344,6 +364,19 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
           </button>
         </div>
       </DisplayPop>
+      {b.types?.length ? (
+        <DisplayPop label="Type" icon="type">
+          <div className="wb-pop">
+            <div className="wb-to">
+              {b.types.map((t) => (
+                <button key={t} type="button" className="btn sm" disabled={busy} onClick={() => void run('type', t)}>
+                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </DisplayPop>
+      ) : null}
       {b.labels.length ? (
         <DisplayPop label="Label" icon="flag">
           <div className="wb-pop">

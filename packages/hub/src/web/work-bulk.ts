@@ -11,7 +11,9 @@
  * were refused.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { rootOf, type KindRow } from '../tracking/kinds.ts';
+import type { PlanChoice } from '../tracking/plans.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
 import { allOf, parseQuery, queryText } from '../tracking/query.ts';
 import type { Mark } from './list/model.ts';
 
@@ -129,19 +131,29 @@ export interface BulkBar {
   readonly hand?: { readonly agent: string; readonly name: string };
   /** Across kinds, each kind's own bar by its address, for picked rows that are all of one kind. */
   readonly byKind?: Readonly<Record<string, BulkBar>>;
+  /** The open plans of the space the work may join, drafts first; absent where the rows are not work a plan holds (VAN-3211). */
+  readonly plans?: readonly PlanChoice[];
+  /** The kind's types (story, bug, task), from its `type` choice; absent where it has none. */
+  readonly types?: readonly string[];
 }
 
 /** The bar of acts on the selected rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are selected. */
-export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly name: string }): BulkBar {
+export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly name: string }, plans: readonly PlanChoice[] = []): BulkBar {
+  const type = k.definition.labels.find((l) => l.name === 'type' && l.type === 'choice');
+  const types = type?.choices ?? [];
+  const plannable = plans.length && !(NOT_WORK as readonly string[]).includes(rootOf(k.definition) ?? '');
   return {
     ...(hand ? { hand } : {}),
+    ...(plannable ? { plans } : {}),
+    ...(types.length ? { types } : {}),
     states: k.definition.states.map((s) => ({ label: s.text, value: s.id })),
-    labels: k.definition.labels.filter((l) => l.type !== 'date' || l.name === 'due').map((l) => ({ label: l.title ?? l.name, value: l.name })),
+    // Type has its own menu, so the label menu leaves it out.
+    labels: k.definition.labels.filter((l) => (l.type !== 'date' || l.name === 'due') && !(types.length && l === type)).map((l) => ({ label: l.title ?? l.name, value: l.name })),
     numeric: k.definition.labels.filter((l) => l.type === 'number' || l.type === 'money').map((l) => l.name),
   };
 }
 
-/** The acts on items of several kinds: each kind has its own states and labels, so only Assign is shared. */
+/** The acts on items of several kinds: each kind has its own states and labels, so only Assign, and Plan where every kind is work, are shared. */
 export const SHARED_ACTS: BulkBar = { states: [], labels: [], numeric: [] };
 
 export const WORK_BULK_CSS = `
@@ -167,6 +179,7 @@ export const WORK_BULK_CSS = `
 .wb-pop{display:flex;flex-direction:column;gap:8px;padding:10px}
 .wb-pop .field{width:100%}
 .wb-to{display:flex;flex-wrap:wrap;gap:6px}
+.wb-st{color:var(--muted);font-size:var(--fs-xs)}
 .wb .select .menu{top:auto;bottom:calc(100% + 4px)}
 .wb-say{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-s);text-align:center}
 .wb-say:empty{display:none}

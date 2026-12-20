@@ -145,3 +145,22 @@ export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemSt
 
 /** A plan place as one line of an item's text. */
 export const planPlaceLine = (x: PlanPlace): string => `${x.place} of ${x.of} in ${x.key} (${x.title}), ${x.state}`;
+
+/** An open plan as a menu names it: drafts first, then the running one. */
+export interface PlanChoice {
+  readonly key: string;
+  readonly title: string;
+  readonly state: 'draft' | 'running';
+}
+
+/** The open plans of a space the reader may see, for a menu that puts work in one. */
+export async function planChoices(ctx: AppContext, p: Principal, workspaceId: string): Promise<readonly PlanChoice[]> {
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<{ key: string; title: string; class: string }>(
+    `select i.key, i.title, i.class from items i join item_kinds k on k.id = i.kind_id
+      where i.org_id = $1 and i.workspace_id = $2 and k.root = 'plan' and i.class in ('not-started', 'in-progress') and ${vis.sql}
+      order by i.class = 'not-started' desc, coalesce(i.labels ->> 'start', ''), i.key limit 8`,
+    [p.orgId, workspaceId, ...vis.params],
+  );
+  return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft' }));
+}
