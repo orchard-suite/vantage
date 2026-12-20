@@ -10,7 +10,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PlanCard, PlanMove, PlanRow } from '../../../hub/src/web/plan-page.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { Face } from '../kit/marks.tsx';
+import { Face, PageHeader } from '../kit/marks.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { whoName } from '../lib/people.ts';
 
@@ -101,30 +101,26 @@ function Header({ m }: { readonly m: Plan }) {
     <a href={m.edit}>{m.key}</a>,
   ].filter(Boolean);
   return (
-    <header className="pl-head">
-      <div className="pl-hl">
-        <h1>{m.title}</h1>
-        <span className={`pl-pill ${m.state}`}>{STATE_WORD[m.state]}</span>
-        <span className="pl-acts">
-          {m.suggest ? (
-            <button type="button" className="btn ghost" disabled={w.busy} title="Your agents propose an order; you accept it or not" onClick={() => void w.run('POST', '/api/v1/items/batch', m.suggest)}>
-              Suggest an order
-            </button>
-          ) : null}
-          <a className="btn" href={m.edit}>
-            Edit
-          </a>
-          <Moves plan={m.key} moves={m.moves} />
-        </span>
-      </div>
-      <div className="pl-sub">
-        {sub.map((s, i) => (
-          <span key={i}>
-            {i ? ' · ' : ''}
-            {s}
+    <div className="pl-head">
+      <PageHeader
+        tile={{ form: 'work' }}
+        title={m.title}
+        sub={sub}
+        actions={
+          <span className="pl-acts">
+            <span className={`pl-pill ${m.state}`}>{STATE_WORD[m.state]}</span>
+            {m.suggest ? (
+              <button type="button" className="btn ghost" disabled={w.busy} title="Your agents propose an order; you accept it or not" onClick={() => void w.run('POST', '/api/v1/items/batch', m.suggest)}>
+                Suggest an order
+              </button>
+            ) : null}
+            <a className="btn" href={m.edit}>
+              Edit
+            </a>
+            <Moves plan={m.key} moves={m.moves} />
           </span>
-        ))}
-      </div>
+        }
+      />
       {m.goal ? <div className="pl-goal">Goal: {m.goal}</div> : null}
       <div className="pl-fit">
         {m.fit.fits === undefined ? <span className="pl-ok none">{m.fit.head}</span> : <span className={`pl-ok${m.fit.fits ? '' : ' over'}`}>
@@ -140,7 +136,7 @@ function Header({ m }: { readonly m: Plan }) {
         ) : null}
       </div>
       <WriteError text={w.error} />
-    </header>
+    </div>
   );
 }
 
