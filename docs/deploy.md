@@ -14,7 +14,7 @@ malformed value stops the process with the variable named.
 |---|---|
 | `DATABASE_URL` | Postgres connection string (the primary) |
 | `DATABASE_AUTH` | `password` (default): the password in `DATABASE_URL`. `azure`: an Entra token for the pod's workload identity is the password, so the URL carries the user and no password |
-| `DATABASE_READ_URL` | Optional; a read replica or a service over all instances, for reads that tolerate a moment of lag |
+| `DATABASE_READ_URL` | Optional; a read replica or a service over all instances, for reads that tolerate a moment of lag. `migrate` and `index-reconcile` read what they just wrote, so they never use it |
 | `PUBLIC_URL` | The URL readers use; links, embeds, and OIDC redirects are built from it |
 | `AUTH_MODE` | `oidc` (Entra or any issuer), `proxy` (trusted `X-Forwarded-User` and `X-Forwarded-Groups` from a front door), `none` (local development only) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_GROUPS_CLAIM` | Required when `AUTH_MODE=oidc`; groups map to teams |
