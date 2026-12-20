@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.128.0](https://github.com/orchard-suite/vantage/compare/v7.127.0...v7.128.0) (2026-12-20)
+
+### Features
+
+* **vantage:** start an item past what it waits on ([4848542](https://github.com/orchard-suite/vantage/commit/48485422301c0c7a7f325bf7352f26516c86b1b5))
+
 ## [7.127.0](https://github.com/orchard-suite/vantage/compare/v7.126.0...v7.127.0) (2026-12-20)
 
 ### Features
