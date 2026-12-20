@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.119.1](https://github.com/orchard-suite/vantage/compare/v7.119.0...v7.119.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a waiting card says only that it waits ([6c5d8ab](https://github.com/orchard-suite/vantage/commit/6c5d8aba615445b788fc7612fa538c5dbf0c4cd7))
+
 ## [7.119.0](https://github.com/orchard-suite/vantage/compare/v7.118.3...v7.119.0) (2026-12-20)
 
 ### Features
