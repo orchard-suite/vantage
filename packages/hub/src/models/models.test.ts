@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { settleModels, world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
-import { follow } from './model.ts';
+import { foldPass, follow } from './model.ts';
 import { kindCounts } from './kind-counts.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
@@ -38,6 +38,18 @@ const counted = async (t: TestApp): Promise<{ kept: number; real: number }> => {
 };
 
 describe('the read models', () => {
+  test('a fold pass that found nothing new still folds the next write', async () => {
+    const { t, file } = await seeded();
+    const pass = foldPass(t.ctx.db, [kindCounts]);
+    await file('Cache the prices');
+    expect(await pass()).toBeGreaterThan(0);
+    // Caught up: the next pass reads the feed's end, finds it where it was, and folds nothing.
+    expect(await pass()).toBe(0);
+    await file('Warm the cache');
+    expect(await pass()).toBeGreaterThan(0);
+    expect(await counted(t)).toEqual({ kept: 2, real: 2 });
+  });
+
   test('a fold counts each item once: two workers at once, a stretch folded again, and a model rebuilt after its shape moved', async () => {
     const { t, file } = await seeded();
     for (const title of ['Cache the prices', 'Warm the cache', 'Warm the plates']) await file(title);

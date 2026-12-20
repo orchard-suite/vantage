@@ -73,7 +73,13 @@ export function splitSaid(s: SplitLine | undefined): string {
   const top = parts[0];
   if (!top) return '';
   const word: Record<string, string> = { db: 'the database', files: 'the file store', render: 'drawing', search: 'search', outbound: 'calls out', own: "the hub's own code" };
-  return ` Most of its time is ${word[top[0]]} (${took(top[1] / s.count)} a call${top[0] === 'db' && s.statements ? `, ${count(s.statements / s.count)} statements` : ''}).`;
+  const each = s.work.startsWith('job:') ? 'a run' : 'a call';
+  const per = top[1] / s.count;
+  const wall = s.ms / s.count;
+  const statements = top[0] === 'db' && s.statements ? `, ${count(s.statements / s.count)} statements` : '';
+  // A part's time adds up the calls it made side by side, so it can pass the work's own time: say both, never the sum as if it were the wait.
+  if (per > wall) return ` Most of its time is ${word[top[0]]}: ${took(wall)} ${each}, in which ${took(per)} of ${word[top[0]]} ran side by side${statements}.`;
+  return ` Most of its time is ${word[top[0]]} (${took(per)} ${each}${statements}).`;
 }
 
 export function loadSignals(v: LoadView): LoadSignal[] {

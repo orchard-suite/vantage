@@ -59,6 +59,18 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     expect(s.index.items.has(page.id)).toBe(true);
   });
 
+  test('a space restricted after its things were indexed leaves the index, and its things are not counted missing (VAN-2012)', async () => {
+    const s = await seeded();
+    await s.push();
+    // The space turned restricted, and the feed row that would have removed its things never reached the worker.
+    await s.t.ctx.db.query("update workspaces set level = 'restricted' where id = $1", [s.shopId]);
+    await s.t.ctx.db.query('delete from index_feed');
+    expect(await s.check()).toMatchObject({ missing: 0, gone: 3, parity: { documents: { vantage: 0 }, work: { vantage: 0 } } });
+    await s.push();
+    expect(s.index.items.size).toBe(0);
+    expect((await s.check()).parity).toEqual({ documents: { vantage: 0, ledger: 0, held: 0 }, work: { vantage: 0, ledger: 0, held: 0 } });
+  });
+
   test('a change whose feed row was lost is found: what is missing is pushed, what is gone is removed', async () => {
     const s = await seeded();
     await s.push();
