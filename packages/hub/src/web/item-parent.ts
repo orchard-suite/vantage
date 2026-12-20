@@ -26,6 +26,16 @@ export interface ParentTurn {
 /** The words of a turn after whom it names: "Ada Example, to answer its question: …" is "answer its question". */
 const doing = (text: string): string | undefined => /, to ([^:]+)/.exec(text)?.[1]?.trim();
 
+/**
+ * What a parent's turn asks of the reader on a part's page. A parent that
+ * only waits to be started asks nothing there: a part keeps its own start,
+ * and its parent never takes its card over to send the reader back up.
+ */
+export const parentAsk = (cls: string, text: string): string | undefined => {
+  const asks = doing(text);
+  return cls === 'not-started' && asks?.startsWith('start it') ? undefined : asks;
+};
+
 /** The parent's parts and what it asks of the reader; nothing when the reader may not read it. */
 export async function parentTurn(ctx: AppContext, p: Principal, key: string): Promise<ParentTurn | undefined> {
   const f = await findItem(ctx, p, key).catch(() => undefined);
@@ -33,7 +43,7 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
   const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
   const who = turn?.person?.who;
   // An order's move is on the items it waits on, never on the order: a part of one keeps its own move.
-  const asks = f.item.class !== 'done' && !isOrder(f.kind.definition) && turn && who?.kind === 'user' && who.id === p.userId ? doing(turn.text) : undefined;
+  const asks = f.item.class !== 'done' && !isOrder(f.kind.definition) && turn && who?.kind === 'user' && who.id === p.userId ? parentAsk(f.item.class, turn.text) : undefined;
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
   const question = text ? plainText(text.split(/\n\s*\n/)[0] ?? text) : undefined;
