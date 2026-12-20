@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.127.0](https://github.com/orchard-suite/vantage/compare/v7.126.0...v7.127.0) (2026-12-20)
+
+### Features
+
+* **vantage:** domains and features live ([576f896](https://github.com/orchard-suite/vantage/commit/576f896592c27150f1a3759972984b77ebf2bd20))
+
 ## [7.126.0](https://github.com/orchard-suite/vantage/compare/v7.125.0...v7.126.0) (2026-12-20)
 
 ### Features
