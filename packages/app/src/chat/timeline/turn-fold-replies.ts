@@ -7,9 +7,11 @@
  * progress line (short and plain, `isProgressLine`) that more work came
  * after folds with that work, and the reply a question followed always
  * stays. Sprout is told the same rule (chat-facts.ts), so its answer
- * comes after its work.
+ * comes after its work. A person who folds steps alone keeps every reply
+ * (sprout/chat-view.ts).
  */
 import { isProgressLine } from '../../../../hub/src/sprout/progress-line.ts';
+import type { ChatFold } from '../../../../hub/src/sprout/chat-view.ts';
 
 /** One finished turn in order, reduced to what decides which replies a fold keeps visible. */
 export type TurnFoldReplyEntry =
@@ -20,10 +22,14 @@ export type TurnFoldReplyEntry =
   | { readonly kind: 'work'; readonly toolName?: string | undefined };
 
 /** Replies a folded turn keeps visible besides its last one. */
-export function selectRetainedTurnFoldAssistantIds(entries: ReadonlyArray<TurnFoldReplyEntry>): ReadonlySet<string> {
+export function selectRetainedTurnFoldAssistantIds(entries: ReadonlyArray<TurnFoldReplyEntry>, fold: ChatFold = 'notes'): ReadonlySet<string> {
   const retained = new Set<string>();
   for (const [index, entry] of entries.entries()) {
     if (entry.kind !== 'assistant') continue;
+    if (fold !== 'notes') {
+      retained.add(entry.id);
+      continue;
+    }
     const after = entries.slice(index + 1);
     const next = after.find((e) => e.kind !== 'reasoning');
     // The reply a question followed says what the question is about.

@@ -3,6 +3,7 @@ import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { conversationOf } from '../testing/stream.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import { deriveTimelineRows, keepUnchangedRows, LIVE_ACTIVITY_ROW_ID, WORKING_ROW_ID, type TimelineRow } from './rows.ts';
+import type { ChatFold, ChatTools } from '../../../../hub/src/sprout/chat-view.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 const sent = (id: string, text: string): EventBody[] => [{ kind: 'sent', id, text }, { kind: 'turn.started', turn: `t${id.slice(1)}`, model: 'harbor-large' }, { kind: 'state', state: 'working' }];
@@ -351,4 +352,55 @@ test('a row that says what it said before is the row it was, so only what change
   // Only the answer still arriving is a new row.
   expect(after.map((row, index) => row === before[index])).toEqual(before.map((row) => row.id !== 't1:1'));
   expect(after.at(-1)).toMatchObject({ text: 'Here it is.' });
+});
+
+describe('the steps and folds the reader chose', () => {
+  const rowsIn = (bodies: readonly EventBody[], tools: ChatTools, fold: ChatFold = 'notes', expandedTurns?: ReadonlySet<string>): TimelineRow[] =>
+    deriveTimelineRows({ conversation: conversationOf(bodies), view: { tools, fold }, ...(expandedTurns ? { expandedTurns } : {}) });
+  const turn = [...sent('m1', 'Check the shop'), text('t1', 0, 'Looking at the till.'), ...tool('t1', 'c1'), ...tool('t1', 'c2', true), text('t1', 1, 'Done'), ...ended('t1', 9_000)];
+
+  test('hide successful leaves out the steps that worked and keeps the one that failed', () => {
+    expect(ids(rowsIn(turn, 'hideSuccessful'))).toEqual(['m1', 'turn-fold:t1', 't1:1']);
+    expect(ids(rowsIn(turn, 'hideSuccessful', 'notes', new Set(['t1'])))).toEqual(['m1', 'turn-fold:t1', 't1:0', 'c2', 't1:1']);
+  });
+
+  test('hide all leaves out every step, and a turn with nothing else to fold has no fold', () => {
+    expect(ids(rowsIn([...sent('m1', 'Check the shop'), ...tool('t1', 'c2', true), text('t1', 1, 'Done'), ...ended('t1', 9_000)], 'hideAll'))).toEqual(['m1', 't1:1']);
+    // A note no shown step follows is no longer a note between steps: it stays in view.
+    expect(ids(rowsIn(turn, 'hideAll'))).toEqual(['m1', 't1:0', 't1:1']);
+  });
+
+  test('answers only shows what the person said and the answers a finished turn keeps', () => {
+    expect(ids(rowsIn(turn, 'zen'))).toEqual(['m1', 't1:1']);
+    const watch: EventBody[] = [
+      { kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__t3-code__watch_pull_request', input: {} },
+      { kind: 'tool.ended', call: 'c2', output: 'ok', error: false },
+    ];
+    expect(ids(rowsIn([...sent('m1', 'Ship the shop'), ...tool('t1', 'c1'), text('t1', 0, SUMMARY), ...watch, text('t1', 1, 'Watching the release.'), ...ended('t1', 8_000)], 'zen'))).toEqual(['m1', 't1:0', 't1:1']);
+  });
+
+  test('answers only holds a turn at work to its newest line until it ends', () => {
+    const working = [...sent('m1', 'Check the shop'), text('t1', 0, 'Looking at the till. Then the counter.'), ...tool('t1', 'c1')];
+    const rows = rowsIn(working, 'zen');
+    expect(ids(rows)).toEqual(['m1', WORKING_ROW_ID, LIVE_ACTIVITY_ROW_ID]);
+    expect(rows[2]).toMatchObject({ kind: 'thinking', label: 'Looking at the till.' });
+  });
+
+  test("what a step made keeps its card whichever steps show", () => {
+    const save: EventBody[] = [
+      { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__vantage__vantage_write', input: {} },
+      { kind: 'tool.ended', call: 'c1', output: 'saved harbor/berth-lights version v2. https://hub.example.com/w/harbor/berth-lights', error: false },
+    ];
+    const bodies = [...sent('m1', 'Make the deck'), ...save, text('t1', 1, 'Made it.'), ...ended('t1', 9_000)];
+    for (const tools of ['hideSuccessful', 'hideAll', 'zen'] as const) expect(ids(rowsIn(bodies, tools))).toEqual(['m1', 'made:c1:harbor/berth-lights', 't1:1']);
+  });
+
+  test('folding steps alone keeps every reply in view, and folding nothing leaves the turn whole', () => {
+    expect(ids(rowsIn(turn, 'showAll', 'steps'))).toEqual(['m1', 't1:0', 'turn-fold:t1', 't1:1']);
+    expect(ids(rowsIn(turn, 'zen', 'steps'))).toEqual(['m1', 't1:0', 't1:1']);
+    const whole = ids(rowsIn(turn, 'showAll', 'off'));
+    expect(whole.some((id) => id.startsWith('turn-fold'))).toBe(false);
+    expect(whole).toEqual(expect.arrayContaining(['m1', 't1:0', 't1:1']));
+    expect(whole.length).toBeGreaterThan(3);
+  });
 });

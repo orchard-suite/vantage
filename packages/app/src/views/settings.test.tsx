@@ -90,4 +90,19 @@ describe('Preferences', () => {
     expect(sent[1]?.body).toEqual({ 'dates.form': 'year' });
   });
 
+  test("where the hub runs Sprout, the chat's steps and folds are picks on either tier, and none where it runs none", async () => {
+    const sent = wire();
+    expect(drawIn(<PrefsView view={view()} />).container.querySelector('#chat')).toBeNull();
+    const c = drawIn(<PrefsView view={view({ chat: true })} />).container;
+    const steps = c.querySelector('#chat [role=radiogroup][aria-label="Steps in the chat"]')!;
+    expect([...steps.querySelectorAll('label')].map((l) => l.firstChild?.nextSibling?.firstChild?.textContent)).toEqual(['Show all', 'Hide successful', 'Hide all', 'Answers only']);
+    expect((steps.querySelector('input[value=showAll]') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(steps.querySelector('input[value=zen]')!);
+    fireEvent.click(c.querySelector('#chat [aria-label="When a turn ends"] input[value=steps]')!);
+    await settle();
+    expect(sent.map((x) => x.body)).toEqual([{ 'sprout.tools': 'zen' }, { 'sprout.fold': 'steps' }]);
+    const org = drawIn(<PrefsView view={view({ tier: 'organization', admin: true, api: '/api/v1/admin/prefs', chat: true })} />).container;
+    expect(org.querySelector('#chat [aria-label="When a turn ends"]')).not.toBeNull();
+  });
+
 });

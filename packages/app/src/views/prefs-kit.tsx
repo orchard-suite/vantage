@@ -47,3 +47,22 @@ export function Pick({ s, name, label, options, current, bool }: { readonly s: S
   );
 }
 
+/** One choice of a radio group: its value, its name, and a line that says what it gives. */
+export type Choice = readonly [value: string, label: string, small: string];
+
+/** A radio group that saves one preference the moment a choice is picked. */
+export function Radios({ s, name, label, choices, current }: { readonly s: Saver; readonly name: PrefName; readonly label: string; readonly choices: readonly Choice[]; readonly current: string }) {
+  return (
+    <div className="st-radios" role="radiogroup" aria-label={label}>
+      {choices.map(([value, text, small]) => (
+        <label key={value}>
+          <input type="radio" name={name} value={value} checked={value === current} onChange={() => s.save(name, value)} />
+          <span>
+            {text}
+            <small>{small}</small>
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}

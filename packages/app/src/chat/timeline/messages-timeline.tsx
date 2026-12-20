@@ -49,6 +49,7 @@ import { LiveWorkEntryTimelineRow, ThinkingTimelineRow, WorkGroupSection, WorkGr
 import { createWorkGroupViewState, WorkLogCtx, type WorkGroupViewState, type WorkLogView } from './work-log-context.ts';
 import { ViewedImagesTimelineRow } from './viewed-images-row.tsx';
 import { WorkLogBlock } from './work-log.tsx';
+import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/chat-view.ts';
 
 /** What the page around the timeline asks of it: the way back to its end, a frame for a message just sent, and the page keys of the message box. */
 export type MessagesTimelineHandle = Pick<TimelineFollower, 'scrollToEnd' | 'anchorNewTurn' | 'onPageScrollKeyDown' | 'onPageScrollKeyUp' | 'onPageScrollRelease'>;
@@ -82,6 +83,8 @@ export interface MessagesTimelineProps {
   /** Find in the conversation, while its bar is open. */
   readonly find?: TimelineFind | null;
   readonly footer?: ReactNode;
+  /** How many steps show and what a finished turn folds, as the reader chose. */
+  readonly view?: ChatView;
 }
 
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
@@ -192,7 +195,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, onAskInSideChat, rewind, footer, find = null }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -202,11 +205,13 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   const { turns: expandedTurns, groups: expandedWorkGroups, workGroupState } = opened;
 
   const kept = useRef<ReadonlyMap<string, TimelineRow>>(new Map());
+  // Find reads every reply, so while its bar is open answers only shows the replies and hides the steps.
+  const tools = find !== null && view.tools === 'zen' ? 'hideAll' : view.tools;
   const rows = useMemo(() => {
-    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups }));
+    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups, view: { tools, fold: view.fold } }));
     kept.current = new Map(next.map((row) => [row.id, row]));
     return next;
-  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups]);
+  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups, tools, view.fold]);
   const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
   const run = useMemo(() => timelineRun(conversation), [conversation]);
   const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);

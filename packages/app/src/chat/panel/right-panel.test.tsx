@@ -11,6 +11,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SPROUT_API, SPROUT_MODELS_API, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { settle, wire, withWire, type Sent } from '../../testing/wire.ts';
+import { FRAME_KEY, adopt } from '../../lib/frame.ts';
+import { testFrame } from '../../testing/frame.tsx';
 import { LIST_KEY } from '../list/use-list.ts';
 import { page } from '../testing/page.ts';
 import { summary } from '../thread/chat-view.testing.tsx';
@@ -64,6 +66,7 @@ afterEach(async () => {
 
 function draw() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(FRAME_KEY, adopt(testFrame()));
   client.setQueryData(LIST_KEY, { configured: true, conversations: LIST });
   render(
     <QueryClientProvider client={client}>

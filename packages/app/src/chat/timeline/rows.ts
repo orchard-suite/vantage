@@ -3,7 +3,8 @@
  * The conversation as the rows the timeline draws, in order: what the
  * person said, what Sprout answered, what it did on the way, and the rows
  * that stand for a state: a turn at work, a turn folded, a turn that
- * failed. The rules live here and the drawing in the components, so a row
+ * failed. How many steps show, and what a finished turn folds, are the
+ * person's to choose (sprout/chat-view.ts). The rules live here and the drawing in the components, so a row
  * is plain data a test can read.
  */
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
@@ -15,7 +16,9 @@ import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
-import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
+import { deriveTurnFolds, groupEntriesByTurn, keptReplyIds, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
+import { liveAnswerPreview, stepHidden } from './tool-visibility.ts';
+import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/chat-view.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
@@ -85,8 +88,8 @@ export type TimelineRow =
   | { readonly kind: 'about'; readonly id: string; readonly entry: EntryOf<'about'> }
   /** The head of the turn at work: where its fold will be once it ends. */
   | { readonly kind: 'working'; readonly id: string; readonly since: string | null }
-  /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. */
-  | { readonly kind: 'thinking'; readonly id: string; readonly groupId?: string; readonly expanded?: boolean }
+  /** Sprout is at work and nothing on the page shows it: no reply arriving, no tool running. After a step that failed, it opens that step's group. Where replies wait for the turn to end, it says the newest line. */
+  | { readonly kind: 'thinking'; readonly id: string; readonly groupId?: string; readonly expanded?: boolean; readonly label?: string }
   | { readonly kind: 'failure'; readonly id: string; readonly text: string };
 
 export type TimelineEvent =
@@ -120,6 +123,8 @@ export interface TimelineRowsInput {
   readonly expandedTurns?: ReadonlySet<string>;
   /** The groups of steps the reader opened. */
   readonly expandedWorkGroups?: ReadonlySet<string>;
+  /** How many steps show and what a finished turn folds, as the reader chose. */
+  readonly view?: ChatView;
 }
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
@@ -140,13 +145,17 @@ function sentFiles(conversationId: string | null | undefined, attachments: reado
   return shown;
 }
 
-export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups }: TimelineRowsInput): TimelineRow[] {
+export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW }: TimelineRowsInput): TimelineRow[] {
   const rows: TimelineRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
     const entries = conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries;
     const groups = groupEntriesByTurn(entries);
-    const folds = deriveTurnFolds(conversation, groups);
+    const answersOnly = view.tools === 'zen';
+    const quiet = (entry: Entry): boolean => stepHidden(entry, view.tools);
+    // A fold holds only what would show when it opens.
+    const shownEntries = view.tools === 'showAll' ? entries : entries.filter((entry) => !quiet(entry));
+    const folds = answersOnly ? new Map<string, TurnFold>() : deriveTurnFolds(conversation, shownEntries === entries ? groups : groupEntriesByTurn(shownEntries), view.fold);
     const foldOf = new Map<string, TurnFold>();
     for (const fold of folds.values()) for (const id of fold.hiddenEntryIds) foldOf.set(id, fold);
     const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
@@ -157,7 +166,9 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
     const workingRow: TimelineRow = { kind: 'working', id: WORKING_ROW_ID, since: active?.startedAt ?? null };
 
-    const activeWork = deriveActiveWork(entries, active?.id, expandedWorkGroups);
+    const activeWork = deriveActiveWork(shownEntries, active?.id, expandedWorkGroups);
+    // With answers only, a reply shows once its turn has ended, and only the replies the turn keeps in view.
+    const answers = answersOnly ? new Set(groups.flatMap((group) => (turns.get(group.turn)?.ended ? [...keptReplyIds(group, view.fold)] : []))) : undefined;
     let showsActivity = activeWork.showsActivity;
 
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
@@ -202,11 +213,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const anchored = new Set<string>();
     for (const [id, attempt] of attemptOf) if (!anchored.has(attempt)) anchored.add(attempt) && anchorOf.set(id, attempt);
     const foldedTurns = new Set([...folds.values()].map((fold) => fold.turn));
-    /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. A step a fold leaves in view (one that failed or never ended) stands alone. */
+    /** The steps that follow this one in its turn, on the same side of its fold, and are not the live group's. A step a fold leaves in view (one that failed or never ended) stands alone. A step the reader hides belongs to no fold, and joins the group around it. */
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
       if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
-      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && !isShowCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && foldOf.get(next.id) === foldOf.get(first.id) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && !isShowCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && (foldOf.get(next.id) === foldOf.get(first.id) || quiet(next)) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
 
@@ -235,7 +246,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           calls.push(next);
           index += 1;
         }
-        if (hidden) continue;
+        if (hidden || quiet(entry)) continue;
         const open = turns.get(entry.turn)?.ended === undefined;
         rows.push({ kind: 'event', id: `subagent:${entry.id}`, at: entry.at, event: { type: 'subagent', agents: calls.map((call) => subagentOf(call, conversation, open)) } });
         continue;
@@ -243,17 +254,22 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (isWorkSource(entry)) {
         const group = groupFrom(index, entry);
         index += group.length - 1;
-        // What the steps made is the turn's result, not a step: its card stays when a settled turn folds its steps away (VAN-5042 point 11).
+        // What the steps made is the turn's result, not a step: its card stays when a settled turn folds its steps away (VAN-5042 point 11), and when the reader hides steps.
         if (hidden) {
           if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...madeRowsOf(group));
           continue;
         }
-        const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
-        rows.push(...work.rows, ...madeRowsOf(group));
-        showsActivity ||= work.showsActivity;
+        const steps = group.filter((step) => !quiet(step));
+        if (steps.length > 0) {
+          const work = workGroupRows(steps, active?.id, last, expandedWorkGroups);
+          rows.push(...work.rows);
+          showsActivity ||= work.showsActivity;
+        }
+        rows.push(...madeRowsOf(group));
         continue;
       }
       if (hidden) continue;
+      if (answers && entry.kind === 'text' && !answers.has(entry.id)) continue;
       if (entry.kind === 'message' && entry.fresh) rows.push({ kind: 'event', id: `fresh-session:${entry.id}`, at: entry.at, event: { type: 'fresh-session' } });
       const row = rowOf(entry);
       if (row) rows.push(row);
@@ -262,7 +278,11 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work.
     if (working && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
     if (active && activeWork.failed) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, groupId: activeWork.failed.groupId, expanded: activeWork.failed.expanded }, ...activeWork.failed.rows);
-    else if (active && !showsActivity && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
+    else if (active && answersOnly) {
+      // Its replies wait for the turn to end, so the turn's newest line stands in for them, unless a question waits on the person.
+      const preview = liveAnswerPreview(entries, active.id);
+      if (!(last?.kind === 'ask' && last.answer === undefined)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, ...(preview ? { label: preview } : {}) });
+    } else if (active && !showsActivity && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
 
     const failure = lastFailure(conversation);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });

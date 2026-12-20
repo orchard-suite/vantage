@@ -13,6 +13,10 @@ describe('replies a folded turn keeps in view', () => {
     expect(kept({ kind: 'assistant', id: 'note', text: "I'm reading the record and the two it cites." }, { kind: 'work' }, { kind: 'assistant', id: 'final', text: ANSWER })).not.toContain('note');
   });
 
+  test('a reader who folds steps alone keeps every reply', () => {
+    expect(selectRetainedTurnFoldAssistantIds([{ kind: 'assistant', id: 'note', text: "I'm reading the record." }, { kind: 'work' }, { kind: 'assistant', id: 'final', text: ANSWER }], 'steps')).toContain('note');
+  });
+
   test('the reply before a question stays, even when it is short', () => {
     expect(kept({ kind: 'assistant', id: 'context', text: 'The till is the box on the right.' }, { kind: 'reasoning' }, { kind: 'question-answer' }, { kind: 'work' }, { kind: 'assistant', id: 'final', text: 'Done.' })).toContain('context');
   });

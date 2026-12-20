@@ -4,11 +4,14 @@
  * keeps its last reply in view and folds what led to it behind one row
  * that says how long it took; a failed turn folds the same way, and what
  * failed after its last reply stays in view. A turn the person stopped stays
- * whole until a newer turn starts.
+ * whole until a newer turn starts. What a fold takes is the person's to
+ * choose (sprout/chat-view.ts): its steps and short notes, its steps alone,
+ * or nothing, when no turn folds.
  */
 import type { Conversation, Entry } from '../state/conversation.ts';
 import { formatDuration } from './timestamp-format.ts';
 import { selectRetainedTurnFoldAssistantIds, type TurnFoldReplyEntry } from './turn-fold-replies.ts';
+import type { ChatFold } from '../../../../hub/src/sprout/chat-view.ts';
 
 /** One turn's rows, in the order they happened. */
 export interface TurnGroup {
@@ -85,8 +88,17 @@ function replyEntry(entry: Entry): TurnFoldReplyEntry[] {
   }
 }
 
+/** The replies of a turn that stay in view once it ends: its last, and those the fold keeps. */
+export function keptReplyIds(group: TurnGroup, fold: ChatFold): ReadonlySet<string> {
+  const kept = new Set(selectRetainedTurnFoldAssistantIds(group.entries.flatMap(replyEntry), fold));
+  const terminal = group.entries[terminalReplyIndex(group)];
+  if (terminal) kept.add(terminal.id);
+  return kept;
+}
+
 /** The fold of each finished turn that has something to fold, by the id of the first row it hides. */
-export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, groups: readonly TurnGroup[]): ReadonlyMap<string, TurnFold> {
+export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, groups: readonly TurnGroup[], fold: ChatFold = 'notes'): ReadonlyMap<string, TurnFold> {
+  if (fold === 'off') return new Map();
   const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
   const latest = conversation.turns[conversation.turns.length - 1];
   const folds = new Map<string, TurnFold>();
@@ -102,7 +114,7 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
     const lastKept = terminalIndex >= 0 ? terminalIndex : group.entries.length;
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast((entry) => entry.kind === 'compacted')?.id;
-    const retained = selectRetainedTurnFoldAssistantIds(group.entries.flatMap(replyEntry));
+    const retained = selectRetainedTurnFoldAssistantIds(group.entries.flatMap(replyEntry), fold);
     const hiddenEntryIds = new Set<string>();
     let hidesWork = false;
     for (const [index, entry] of group.entries.entries()) {

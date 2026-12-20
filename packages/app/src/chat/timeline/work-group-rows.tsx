@@ -155,7 +155,7 @@ const LIVE_BUTTON = 'group/live-work flex w-full max-w-full cursor-pointer round
 /** Sprout is at work with nothing else to show for it. After a step that failed, a press opens that step's group. */
 export function ThinkingTimelineRow({ row }: { readonly row: TimelineRowOf<'thinking'> }) {
   const { onToggleWorkGroup } = useWorkLog();
-  const activity = <LiveActivityRow label="Thinking" iconName="brain" active />;
+  const activity = <LiveActivityRow label={row.label ?? 'Thinking'} iconName="brain" active />;
   const { groupId } = row;
   if (groupId === undefined) return <div data-live-activity="true">{activity}</div>;
   return (

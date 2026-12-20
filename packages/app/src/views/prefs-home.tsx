@@ -7,37 +7,16 @@
  */
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { PrefName } from '../../../hub/src/prefs/model.ts';
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { SIZE_WORD, TODAY_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
 import { LENS_WORD, MINE_LENSES, type MineLens } from '../../../hub/src/prefs/mine.ts';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
-import { Mark, Pick, type Saver } from './prefs-kit.tsx';
+import { Mark, Pick, Radios, type Choice, type Saver } from './prefs-kit.tsx';
 
 type Prefs = ViewOf<'prefs'>;
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-/** One choice of a radio group: its value, its name, and a line that says what it gives. */
-type Choice = readonly [value: string, label: string, small: string];
-
-/** A radio group that saves one preference the moment a choice is picked. */
-function Radios({ s, name, label, choices, current }: { readonly s: Saver; readonly name: PrefName; readonly label: string; readonly choices: readonly Choice[]; readonly current: string }) {
-  return (
-    <div className="st-radios" role="radiogroup" aria-label={label}>
-      {choices.map(([value, text, small]) => (
-        <label key={value}>
-          <input type="radio" name={name} value={value} checked={value === current} onChange={() => s.save(name, value)} />
-          <span>
-            {text}
-            <small>{small}</small>
-          </span>
-        </label>
-      ))}
-    </div>
-  );
-}
 
 /** A small picture of what each home gives: Today's stack, the Inbox's list beside its card, My work's columns, a program's page. */
 const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'mine' | 'space', ReactNode>> = {
