@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.6](https://github.com/orchard-suite/vantage/compare/v7.112.5...v7.112.6) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a record says nothing waits on you ([35622b2](https://github.com/orchard-suite/vantage/commit/35622b29347409cd6bbbe40f60bc2dae233c3b92))
+
 ## [7.112.5](https://github.com/orchard-suite/vantage/compare/v7.112.4...v7.112.5) (2026-12-20)
 
 ### Bug Fixes
