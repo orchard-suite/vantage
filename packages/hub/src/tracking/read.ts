@@ -18,7 +18,7 @@ import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
-import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { partDaysOf, proofAtSql, spanFrom, spanOf, spanSql, type PartDays, type Span } from './dates.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
@@ -26,7 +26,7 @@ import { clockOf, dayOf, whenText } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
 import { delegationText, ownerLabels } from './owner.ts';
-import { itemWhere, type FindQuery } from './where.ts';
+import { itemWhere, TOP_OF, type FindQuery } from './where.ts';
 
 export type { FindQuery } from './where.ts';
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
@@ -359,6 +359,9 @@ export interface Row {
 
 export const FIND_LIMIT = 100;
 
+/** An owner counted as `user:<id>` or `team:<id>`, back to the owner; none for an item with no owner. */
+const ownerOfKey = (v: string): Owner | null => (v.startsWith('user:') ? { kind: 'user', id: v.slice(5) } : v.startsWith('team:') ? { kind: 'team', id: v.slice(5) } : null);
+
 /** Lists or counts the items the caller may see that match. A page never holds a row the caller may not see. */
 export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reach): Promise<{ rows: Row[]; total: number; counts?: Record<string, number>; others?: number }> {
   const reach = r ?? (await reachOf(ctx, p));
@@ -372,11 +375,22 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const count = async (): Promise<number> => Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, filtered))[0]?.n ?? 0);
   if (q.countBy) {
     const total = await count();
-    const col = { state: 'i.state', class: 'i.class', kind: 'k.address', holder: "coalesce(i.holders ->> 0, 'nobody')", asker: "coalesce(i.asker_id, 'nobody')" }[q.countBy];
+    // Each value as the query names it, so a count's value is the clause that narrows to it; an epic itself sits in none and is left out (VAN-3211).
+    const col = {
+      state: 'i.state',
+      class: 'i.class',
+      kind: 'k.address',
+      holder: "coalesce(i.holders ->> 0, 'nobody')",
+      asker: "coalesce(i.asker_id, 'nobody')",
+      owner: "coalesce(i.owner_kind::text || ':' || i.owner_id, 'none')",
+      type: "coalesce(nullif(i.labels ->> 'type', ''), 'none')",
+      plan: "coalesce((select x.key from items x where x.id = i.plan_id), 'none')",
+      epic: `case when i.parent_id is not null then (select x.key from items x where x.id = ${TOP_OF}) when not exists (select 1 from items c where c.parent_id = i.id) then 'none' end`,
+    }[q.countBy];
     // A count answers its largest groups, never more than a page of them; the rest are counted as one.
-    const grouped = await ctx.dbRead.query<{ v: string; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params);
+    const grouped = (await ctx.dbRead.query<{ v: string | null; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params)).filter((x): x is { v: string; n: number } => x.v !== null);
     const rows = grouped.slice(0, FIND_LIMIT);
-    const holders = q.countBy === 'holder' || q.countBy === 'asker' ? await people(ctx, rows.map((x) => x.v)) : new Map<string, string>();
+    const holders = q.countBy === 'holder' || q.countBy === 'asker' ? await people(ctx, rows.map((x) => x.v)) : q.countBy === 'owner' ? await ownerLabels(ctx.dbRead, rows.map((x) => ownerOfKey(x.v))) : new Map<string, string>();
     const counts = Object.fromEntries(rows.map((x) => [holders.get(x.v) ?? x.v, Number(x.n)]));
     const counted = rows.reduce((sum, x) => sum + Number(x.n), 0);
     return { rows: [], total, counts, ...(grouped.length > FIND_LIMIT ? { others: total - counted } : {}) };

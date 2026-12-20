@@ -20,7 +20,8 @@ import { classOf, startState, stateOf, type KindDef } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { checkDates } from './dates.ts';
-import { placement } from './rank.ts';
+import { placement, rankBetween } from './rank.ts';
+import { planName, planned } from './plans.ts';
 import { landsIn } from './now-gate.ts';
 import { defaultsFor } from './owner.ts';
 import { bodyOf } from './read.ts';
@@ -92,6 +93,8 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
       const into = classOf(def, r.to!)!;
       return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, gate.move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) })];
     }
+    // A plan change lands in the accepting act itself, which knows the plans it makes (acceptProposal).
+    case 'plan':
     case 'create':
     case 'promote':
     case 'demote':
@@ -106,9 +109,9 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
 }
 
 /** The events a new item from a proposal makes: the next key of its kind, its scope's defaults, and its parent. */
-async function created(tx: Db, p: Principal, r: Resolved, members: Members, proposal: string, parent: string | undefined, at: { scope: string | null; owner: ItemState['owner'] }): Promise<{ events: Pending[]; key: string }> {
+async function created(tx: Db, p: Principal, r: Resolved, members: Members, proposal: string, parent: string | undefined, at: { scope: string | null; owner: ItemState['owner'] }): Promise<{ events: Pending[]; key: string; id: string }> {
   const c = r.change;
-  if (c.do !== 'create') return { events: [], key: '' };
+  if (c.do !== 'create') return { events: [], key: '', id: '' };
   const kind = r.kind!;
   const def = kind.definition;
   const { series, number: n, key } = await mint(tx, kind);
@@ -121,11 +124,31 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   const named = (x: ItemState): Named[] => namedBy(def, x, members);
   return {
     key,
+    id,
     events: [
       { id, proposal, named, data: { type: 'created', key, number: n, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: at.owner, scope: at.scope } },
       ...(parent ? [{ id, proposal, named, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
     ],
   };
+}
+
+/** The event that puts an item in a plan as the accepting person: a plan this proposal makes, last in it, or an open plan by the gate a put meets (plans.ts). */
+async function planEvents(tx: Db, ctx: AppContext, p: Principal, r: Resolved, plansMade: ReadonlyMap<string, { id: string; key: string; title: string }>, tail: Map<string, string>, members: Members, proposal: string): Promise<Pending[]> {
+  const c = r.change;
+  if (c.do !== 'plan') return [];
+  const def = r.target!.kind.definition;
+  const s = (await stateById(tx, r.target!.item.id, true))!;
+  const named = (x: ItemState): Named[] => namedBy(def, x, members);
+  const out: { id: string; data: EventData }[] = [];
+  const fresh = r.planning?.to?.made ? plansMade.get(r.planning.to.made) : undefined;
+  if (r.planning?.to?.made && !fresh) throw badRequest(`change ${c.id} puts ${s.key} in the plan change ${r.planning.to.made} makes; accept that change with it`);
+  if (fresh) {
+    const rank = rankBetween(tail.get(fresh.id) ?? '', null);
+    tail.set(fresh.id, rank);
+    const was = s.plan ? await stateById(tx, s.plan.id) : undefined;
+    out.push({ id: s.id, data: { type: 'planned', plan: { id: fresh.id, rank }, named: planName(fresh), ...(was ? { was: planName(was) } : {}) } });
+  } else await planned(tx, ctx, p, def, s, { plan: r.planning?.to?.key ?? null, place: c.place, tail }, out);
+  return out.map((e) => ({ ...e, proposal, named }));
 }
 
 /** Accepts all of a proposal, or the changes `chosen` names, in one act. */
@@ -177,6 +200,9 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const states = new Map<string, ItemState>();
     const labels = new Map<string, Record<string, LabelValue>>();
     const made: string[] = [];
+    // The plans this proposal makes, by the change that makes each, and the last rank each plan took in this act (VAN-3211).
+    const plansMade = new Map<string, { id: string; key: string; title: string }>();
+    const tail = new Map<string, string>();
     for (const r of resolved) {
       // A change of setup landed before this transaction, as the lead's own save.
       if (r.setup) continue;
@@ -190,6 +216,11 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
         const c = await created(tx, p, r, members.get(r.kind!.address)!, s.id, parents.get(r.change.id), defaults.get(r.change.id)!);
         events.push(...c.events);
         made.push(c.key);
+        if (r.change.do === 'create') plansMade.set(r.change.id, { id: c.id, key: c.key, title: r.change.title.trim() });
+        continue;
+      }
+      if (r.change.do === 'plan') {
+        events.push(...(await planEvents(tx, ctx, p, r, plansMade, tail, members.get(r.target!.kind.definition.name)!, s.id)));
         continue;
       }
       const id = r.target!.item.id;

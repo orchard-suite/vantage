@@ -4566,8 +4566,9 @@ the item that replaced it.
   space's Orchestrate, one link below the list (VAN-3180). A type is a clause of the item query (see Queries below),
   never a place of its own: `kind: shop/work`. The query is typed in
   its bar, where each clause stands as a chip in a person's words that
-  they change or remove (VAN-5044). Facets beside the bar (Kind, Filed
-  by, State, Working on it, Created) each write one clause and count each
+  they change or remove (VAN-5044). Facets beside the bar (Type, Plan,
+  Epic, and Owner, the places every piece of work stands in, then Kind,
+  Filed by, State, Working on it, and Created) each write one clause and count each
   choice. Its views run across the top: Incoming (filed in the last
   seven days), Moving, Next up, Mine, and Everything, then the reader's
   own saved views and the ones shared in the space; Save view keeps
@@ -6885,13 +6886,18 @@ policy.
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
     - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
     - { id: c11, do: query, space: shop, query: old-open, unshare: true }
+    - { id: c12, do: plan, item: SW-12, plan: PLAN-4, place: first }
   ```
   ````
 
   `do` is `create` (a new item: kind, title, labels, parent, body),
   `label` (a label or a date; `to: null` takes it away), `horizon`,
-  `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
-  one away), `drop` (to the parked state its lifecycle's drop
+  `order` (`place` as in `vantage_item`), `plan` (VAN-3211: the
+  item into a plan, named by its key or its name, or by the id of an
+  earlier `create` in the same proposal that makes a plan in a
+  `<space>/plans` list; `place` as in `vantage_item`, last when left
+  out; `plan: null` takes it out; guide#drafting-a-plan), `link`
+  (`remove: true` takes one away), `drop` (to the parked state its lifecycle's drop
   reaches), or `report` (VAN-3118: the item reported done, with a
   `note` that says why, required, and `proof`, each as a `proof` link
   takes it, except a commit: it names one the item already holds, as
@@ -6920,7 +6926,7 @@ policy.
 - It records the plan it was made against: each item it changes, at its
   last event then. It goes stale only when what a change reads moves
   first (VAN-3177): a label or horizon change, that label; an order, the
-  item's place; a link, that same link; a drop, a report, or a reshape,
+  item's place; a plan change, the item's plan or its state; a link, that same link; a drop, a report, or a reshape,
   the item's state or body. A link or a title added beside it leaves it
   fresh. A stale proposal is not refused: its diff reads against the plan
   now, and its owner accepts it as it reads, in one press ("Approve as it
@@ -7768,11 +7774,52 @@ holds work or plans already gets none.
   `AGENT_STARTS_NO_WAIT`. Say what you would start, and why, in a note.
 - Its owner's Suggest an order hands the plan to agents with a note:
   read each item's priority, size, epic, and what it waits on, and
-  propose the order as one proposal. Asked for it, change no plan:
-  write the proposal.
+  propose the order as one proposal, each move a `plan` change with
+  its `place`. Asked for it, change no plan: write the proposal.
 - On the Work list, picked rows go into a plan from the bar's Plan
   menu (the space's open plans, drafts first, and No plan), and take a
   type from its Type menu.
+
+### Drafting a plan
+
+A planner agent drafts a plan's work, and the plan's owner accepts it
+in one act (VAN-3211). You are the planner when a person asks you to
+plan, or when they press Draft it with Sprout on a draft plan. The
+draft is one proposal (guide#delegations-and-proposals). It adds no
+work: it picks only from what is filed. It starts nothing: running the
+plan stays a person's act.
+
+1. Read the plan: its goal in one line (`goal`), its dates, its owner,
+   and what it holds (`vantage_outline ?plan: PLAN-4`). A person who
+   named no plan gets a new one in the proposal: a `create` in their
+   space's `<space>/plans`, with the `goal` they said, and their dates
+   when they gave any.
+2. Pick from the backlog, the open work in no plan (`vantage_outline
+   ?workspace: shop plan: none class: not-started`), in this order:
+   what the goal names (its words in the query), then priority
+   (`priority: highest,high` first), then who asked (work a request
+   joined, and work many people asked for, before the rest).
+3. Pull in what the picked work waits on and is not done: each
+   `waits-on` that is open, unless it is in another running plan.
+4. Fit the set to what the team can carry: the plan page's fit line
+   reads the sizes against the builders and the people's free hours.
+   Stop adding before it says the work does not fit, and say what you
+   left out.
+5. Flag two items on one feature (the same `feature` key): they are
+   in the proposal's reason, so the owner can pick an order or split
+   them across plans. Work on one feature in parallel collides.
+6. Write the proposal to the space's proposals list, one `plan` change
+   per item, in the order you would run them (each goes last, so the
+   list's order is the plan's), with the reason in a few lines: the
+   goal, what you picked and why, what you left out, and what you
+   flagged.
+
+Its owner accepts all of it, or the changes they pick, or changes it.
+Accepting puts each item in the plan as the person who accepts, through
+the same rules a put meets: a running plan takes work only from its
+owner. An epic is never in a plan: plan its work. With a `cadence`, the
+next plan is made as a draft each time a plan ends; draft it the same
+way when its person asks.
 
 ### Orders
 

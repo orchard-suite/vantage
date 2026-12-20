@@ -64,6 +64,16 @@ export type Planning = Pick<ItemState, 'id' | 'key' | 'plan' | 'workspaceId' | '
 export interface PlanInput {
   readonly plan?: string | null | undefined;
   readonly place?: Place | undefined;
+  /** The last rank each plan was given in this same act and not yet written, by the plan's id: several items placed last in one act keep the order given. */
+  readonly tail?: Map<string, string> | undefined;
+}
+
+/** Refuses to plan what never sits in a plan: a plan, and an epic, whose work goes in its place. */
+export async function refuseUnplannable(db: Db, def: KindDef, s: Pick<Planning, 'id' | 'key' | 'links'>, plan: string): Promise<void> {
+  if (isPlan(def)) throw badRequest(`${s.key} is a plan; a plan holds work, never another plan`);
+  if (!s.links.some((l) => l.rel === 'part-of') && (await maybe(db, 'select 1 as x from items where parent_id = $1 limit 1', [s.id]))) {
+    throw badRequest(`${s.key} is an epic, and an epic is never in a plan: its work is (VAN-3211). Add its work: {"command": "parent: ${s.key} state: open | plan: ${plan}"}`);
+  }
 }
 
 /**
@@ -84,10 +94,7 @@ export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDe
   // Read through the write's own transaction: it holds the item's row, and a second connection would wait on it.
   const found = await planNamed({ ...ctx, db: tx, dbRead: tx }, p, input.plan, s.workspaceId);
   requireAuthor(found);
-  if (isPlan(def)) throw badRequest(`${s.key} is a plan; a plan holds work, never another plan`);
-  if (!s.links.some((l) => l.rel === 'part-of') && (await maybe(tx, 'select 1 as x from items where parent_id = $1 limit 1', [s.id]))) {
-    throw badRequest(`${s.key} is an epic, and an epic is never in a plan: its work is (VAN-3211). Add its work: {"command": "parent: ${s.key} state: open | plan: ${found.item.key}"}`);
-  }
+  await refuseUnplannable(tx, def, s, found.item.key);
   // One writer places in a plan at a time, so two adds never take the same rank.
   await tx.query('select 1 from item_rows where id = $1 for update', [found.item.id]);
   const plan = (await stateById(tx, found.item.id)) ?? found.item;
@@ -112,7 +119,11 @@ export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDe
   }
   // Already there: the items before it are the ones before the place.
   if (!joins && peers.filter((x) => x.rank < s.plan!.rank).length === at) return [];
-  const rank = rankBetween(at > 0 ? peers[at - 1]!.rank : '', peers[at]?.rank ?? null);
+  // Placed last after others this same act placed last, it goes after them.
+  const pending = at === peers.length ? input.tail?.get(plan.id) : undefined;
+  const before = at > 0 ? peers[at - 1]!.rank : '';
+  const rank = rankBetween(pending !== undefined && pending > before ? pending : before, peers[at]?.rank ?? null);
+  if (at === peers.length) input.tail?.set(plan.id, rank);
   const was = joins && s.plan ? await stateById(tx, s.plan.id) : undefined;
   events.push({ id: s.id, data: { type: 'planned', plan: { id: plan.id, rank }, named, ...(was ? { was: planName(was) } : {}), ...(joins ? {} : { moved: true as const }) } });
   const where = typeof place === 'string' ? place : 'before' in place ? `before ${place.before.trim().toUpperCase()}` : `after ${place.after.trim().toUpperCase()}`;

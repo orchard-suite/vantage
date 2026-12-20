@@ -124,8 +124,11 @@ export interface FindQuery {
   readonly limit?: number;
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */
-  readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker';
+  readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker' | 'owner' | 'type' | 'plan' | 'epic';
 }
+
+/** The epic an item (aliased `i`) sits in (VAN-3211): the item at the top of what it is part of, and none for a top item itself. */
+export const TOP_OF = '(with recursive up(id, parent_id) as (select i.id, i.parent_id union all select u.id, u.parent_id from items u join up on u.id = up.parent_id) select up.id from up where up.parent_id is null and up.id <> i.id)';
 
 /** A word of the hub's own vocabulary as a SQL literal; anything else is refused, so no caller's text reaches the statement. */
 function vocabulary(word: string): string {

@@ -72,6 +72,10 @@ export function changeCard(r: Resolved): ChangeCard {
       return { ...base, kind: 'field', field: c.label, from: value(s.labels[c.label]), to: value(c.to) };
     case 'horizon':
       return { ...base, kind: 'field', field: 'horizon', from: value(s.labels['horizon']), to: c.to };
+    case 'plan': {
+      const to = r.planning?.to;
+      return { ...base, kind: 'field', field: 'plan', from: r.planning?.from ?? 'none', to: to ? (to.key ? `${to.key} (${to.title})` : `${to.title}, a new plan`) : 'none' };
+    }
     case 'order':
       return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its list` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
     case 'link':

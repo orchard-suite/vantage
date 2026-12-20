@@ -181,7 +181,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const countOf = async (by: NonNullable<FindQuery['countBy']>, extra: FindQuery = {}): Promise<Readonly<Record<string, number>>> =>
     ((pool ? await runQuery(ctx, p, pool, { within: { ...within, ...extra, countBy: by } }).catch(() => undefined) : await find(ctx, p, { ...within, ...extra, countBy: by })))?.counts ?? {};
 
-  const [counts, kindCounts, askerCounts] = await Promise.all([countOf(current ? 'state' : 'class'), current ? Promise.resolve({}) : countOf('kind'), countOf('asker')]);
+  const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = await Promise.all([countOf(current ? 'state' : 'class'), current ? Promise.resolve({}) : countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')]);
+  // The places every piece of work stands in (VAN-3211), each plan and epic by its title.
+  const placed = Object.fromEntries([...(await titlesOf(ctx.dbRead, p.orgId, [...Object.keys(planCounts), ...Object.keys(epicCounts)].filter((k) => k !== 'none')))].map(([k, n]) => [k, n.title]));
   const allItems = Object.values(counts).reduce((s, x) => s + x, 0);
   const narrowed = Boolean(filters.query && filters.query !== `kind: ${current?.address}` && filters.query !== sq?.text);
   // Every view opens with the shape of what it holds, by state: the whole list as much as a narrowed one.
@@ -320,7 +322,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     matched,
     ...(tallied.counts ? { tally: tallied.counts } : {}),
     counts,
-    facetCounts: { kinds: kindCounts, askers: askerCounts, states: counts },
+    facetCounts: { kinds: kindCounts, askers: askerCounts, states: counts, types: typeCounts, plans: planCounts, epics: epicCounts, owners: ownerCounts, titles: placed },
     who,
     me,
     author,

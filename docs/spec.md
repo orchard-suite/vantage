@@ -4346,8 +4346,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its space's backlog; a fit line of its sized work against the
   builders' measured pace and its people's free hours; and the space's
   draft, running, and closed plans side by side. Its owner may ask an
-  agent to suggest an order, which comes back as one proposal. The Work
-  list's bar puts picked rows in a plan and sets their type.
+  agent to suggest an order, which comes back as one proposal. A
+  planner agent drafts a plan's work from its goal as one proposal of
+  `plan` changes (`tracking/proposal.ts`), picking only from the
+  backlog: by the goal, then priority, then who asked, with what the
+  picked work waits on, fitted to what the team can carry, and two
+  items on one feature flagged; a draft plan's step opens it in Sprout.
+  It adds no work and starts nothing. Accepting it puts each item in
+  the plan as the person who accepts, through the rules a put meets,
+  and a plan the proposal makes is made first. The Work list's bar puts
+  picked rows in a plan and sets their type, and its facets narrow by
+  Type, Plan, Epic, and Owner, the places every piece of work stands
+  in.
   A person's start wins (VAN-3211): starting an item (`start` on the
   put verb and the item tool) puts it first among the running plan's
   work no builder holds, else in an order of its own. Its start answer
@@ -5916,7 +5926,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   stands for Ranked. Picking several items for a bulk act works in every look.
   Views run across the top (Incoming, Moving, Next up, Mine,
   Everything, then saved ones), each with its count; facets beside the
-  bar (Kind, Filed by, State, Working on it, Created) each write one clause.
+  bar (Type, Plan, Epic, Owner, Kind, Filed by, State, Working on it,
+  Created) each write one clause.
   The tab opens on Incoming. The list groups by the day each item was
   filed, each day's head a sentence of what was filed and by whom (past
   three filers, the rest counted together), each name a link to what

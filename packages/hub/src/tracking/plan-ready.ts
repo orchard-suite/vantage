@@ -19,7 +19,7 @@ import { groundOf } from './ground.ts';
 import { weighed } from './gate.ts';
 import { people } from './item-turn.ts';
 import type { KindDef } from './kinds.ts';
-import { classOf, stateOf } from './kinds.ts';
+import { classOf, rootOf, stateOf } from './kinds.ts';
 import type { ItemState } from './state.ts';
 
 /** A plan as an item read says it: ready, or what it lacks, each in a few plain words. */
@@ -111,8 +111,8 @@ export interface StepJob {
   readonly talks?: true;
 }
 
-/** Whether a state is where its kind's work is taken on or dropped: its first state, not yet started. */
-export const takesOn = (def: KindDef, state: string): boolean => def.states[0]?.id === state && def.states[0].class === 'not-started';
+/** Whether a state is where its kind's work is taken on or dropped: its first state, not yet started. A plan's draft takes no work on: it is filled (VAN-3211). */
+export const takesOn = (def: KindDef, state: string): boolean => rootOf(def) !== 'plan' && def.states[0]?.id === state && def.states[0].class === 'not-started';
 
 /** The Sprout work of the step an item stands in, where that step's work is a person's. */
 export function stepJob(def: KindDef, state: string): StepJob | undefined {

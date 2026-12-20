@@ -17,7 +17,7 @@ views:
     question: When does a plan run, and who closes it?
     direction: down
     states:
-      - { id: draft, text: Draft, class: not-started, description: "Being filled; nothing in it starts" }
+      - { id: draft, text: Draft, class: not-started, sprout: Draft it with Sprout, guide: 'guide#drafting-a-plan', description: "Being filled; nothing in it starts. A planner agent drafts its work from the goal as a proposal its owner accepts; it adds no work and starts nothing" }
       - { id: running, text: Running, class: in-progress, description: "Its owner said it runs; from here only its owner adds work to it" }
       - { id: closed, text: Closed, class: done, description: "Its end came, or its owner closed it; its history stays" }
     moves:
