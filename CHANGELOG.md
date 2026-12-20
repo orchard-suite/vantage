@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.122.3](https://github.com/orchard-suite/vantage/compare/v7.122.2...v7.122.3) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a time picked runs on workdays only ([d70d45f](https://github.com/orchard-suite/vantage/commit/d70d45f5ada256f3c9aa3eddec812aeccff2b191))
+
 ## [7.122.2](https://github.com/orchard-suite/vantage/compare/v7.122.1...v7.122.2) (2026-12-20)
 
 ### Bug Fixes
