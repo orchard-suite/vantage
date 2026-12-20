@@ -159,7 +159,7 @@ export function sproutSteps(def: KindDef, plan: StepLevel<'plan'> | undefined): 
   return def.states.flatMap((st) => {
     const job = stepJob(def, st.id);
     if (!job) return [];
-    const approves = job.ends && planMove(def, st.id) ? ` Plan approved by ${plan === 'person' ? 'a person, so Sprout asks before it' : 'the agent, so Sprout makes it on a ready plan'}.` : '';
+    const approves = job.ends && planMove(def, st.id) ? ` Design approved by ${plan === 'person' ? 'a person, so Sprout asks before it' : 'the agent, so Sprout makes it on a shaped item'}.` : '';
     return [{ state: st.id, step: job.step, button: job.button, instructions: def.stepRules?.[st.id] ?? '', ...(job.guide ? { guide: job.guide } : {}), ...(job.ends ? { ends: `Ends with ${job.ends.label}, to ${job.ends.text}.${approves}` } : {}) }];
   });
 }

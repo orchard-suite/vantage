@@ -9,7 +9,7 @@ import { SproutSteps } from './flow-sprout.tsx';
 withDom();
 withWire();
 
-const STEP = { state: 'shaping', step: 'Shaping', button: 'Shape it with Sprout', instructions: '', guide: 'guide#the-base-for-agentic-work', ends: 'Ends with approve, to Ready. Plan approved by the agent, so Sprout makes it on a ready plan.' };
+const STEP = { state: 'shaping', step: 'Shaping', button: 'Shape it with Sprout', instructions: '', guide: 'guide#the-base-for-agentic-work', ends: 'Ends with approve, to Ready. Design approved by the agent, so Sprout makes it on a ready plan.' };
 const MODEL: SproutStepsModel = { address: 'shop/team-work', version: 'v3', author: true, steps: [STEP] };
 
 describe("Sprout's work at each step", () => {
@@ -17,7 +17,7 @@ describe("Sprout's work at each step", () => {
     const sent = wire(() => ({ status: 'saved', version: 'v4' }));
     const c = drawIn(<SproutSteps m={MODEL} />).container;
     expect(c.querySelector('.fl-sprout h2')?.textContent).toBe('Sprout on each step');
-    expect(c.querySelector('.st-lab small')?.textContent).toContain('Plan approved by the agent');
+    expect(c.querySelector('.st-lab small')?.textContent).toContain('Design approved by the agent');
     expect(c.querySelector('textarea')?.getAttribute('placeholder')).toContain('guide#the-base-for-agentic-work');
     const save = [...c.querySelectorAll('button')].find((b) => b.textContent === 'Save')!;
     expect(save.disabled).toBe(true);

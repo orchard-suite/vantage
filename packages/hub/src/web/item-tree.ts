@@ -19,8 +19,8 @@ export interface QuestionKind {
   readonly answer?: { readonly from: string; readonly to: string } | undefined;
 }
 
-/** What Plan this hands the owner's agents with an outcome (VAN-0007): the roadmap skill's chart mode, which builds nothing. */
-export const CHART_NOTE = 'Plan this: chart it with the roadmap skill in chart mode. Name the destination, write each unknown you can state now into the body with who must answer it, propose the parts as one proposal its owner accepts, and write the rest as not yet known. Build nothing.';
+/** What Shape this hands the owner's agents with an outcome (VAN-0007): the roadmap skill's chart mode, which builds nothing. */
+export const CHART_NOTE = 'Shape this: chart it with the roadmap skill in chart mode. Name the destination, write each unknown you can state now into the body with who must answer it, propose the parts as one proposal its owner accepts, and write the rest as not yet known. Build nothing.';
 
 /** The plan around an item (VAN-5011): the roadmap surface over the item and every item below it, with the way back to the item and up to its parent's plan. */
 export interface PlanModel {

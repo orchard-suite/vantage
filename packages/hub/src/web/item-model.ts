@@ -196,7 +196,7 @@ export interface ItemModel {
   readonly goal?: GoalModel;
   readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly look: Look; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
-  /** Plan this: the batch that hands it to the owner's agents to chart. */
+  /** Shape this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
   /** Handed to the owner's agents to chart, and waiting for one to take it. */
   readonly charting?: true;
@@ -417,7 +417,7 @@ function askOf(m: ItemPageModel, moves: readonly MoveModel[]): string | undefine
   const first = m.lifecycle.states[0];
   if (m.task) return myStep(m)?.ask;
   if (first?.id === m.lifecycle.at && first.class === 'not-started') return 'Should we do this?';
-  if (m.lifecycle.at === 'shaping' && lead.to === 'ready') return 'Is the plan ready to build?';
+  if (m.lifecycle.at === 'shaping' && lead.to === 'ready') return 'Is the design ready to build?';
   return undefined;
 }
 
@@ -446,7 +446,7 @@ function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly moves:
   const by = plan.by ? `Written by ${plan.by}. ` : '';
   return {
     moves: all,
-    ask: approves ? `${by}Is this plan good enough to build?` : `${by}The plan is ready for its approval.`,
+    ask: approves ? `${by}Is this design good enough to build?` : `${by}The design is ready for its approval.`,
     short: false,
     ...(approves && plan.writer && plan.writer !== m.me ? { sendBack: plan.writer } : {}),
   };

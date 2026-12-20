@@ -4063,7 +4063,7 @@ views:
   that fits stands on it, or it was asked from inside the team and none
   stands against it), or `cited` (the alignment that stands goes
   against a quoted line). The hub adds `aligned` itself to every move
-  that accepts an ask or approves a plan, in any type (VAN-3148,
+  that accepts an ask or approves a design, in any type (VAN-3148,
   guide#alignment); a lifecycle need not name it. Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
@@ -4168,7 +4168,7 @@ its proof:
   makes each commit of the merged branch green, for every item those
   commits name. A repository the hub has seen no release of ships on
   landing. Nobody presses it.
-- The plan is approved into `ready` by the agent: in a session its
+- The design is approved into `ready` by the agent: in a session its
   person started, when they told it to do the work, or in a background
   run under a standing delegation that covers it. A job never approves
   it. Where neither can, the item's next turn says so: its owner, or
@@ -4209,7 +4209,7 @@ its proof:
   `triage`, Shape it with Sprout in `shaping`, Check it with Sprout in
   `verifying`. The item's page and its Inbox card offer that button in
   place of Ask. It opens Sprout in the dock on the step's facts and
-  Sprout speaks first: what the step asks, whether the plan is ready,
+  Sprout speaks first: what the step asks, whether the item is shaped,
   the move that ends it, and whether the step's level lets an agent make
   that move as the person (guide#who-does-each-step) or leaves it to a
   person, which the hub enforces. How the program does the step is the
@@ -4339,7 +4339,7 @@ the least friction to the most (VAN-3134, VAN-3135):
 | Step | Levels (first is the default) |
 |---|---|
 | triage | the triage agent installed in the space, else a person (guide#the-triage-job) |
-| `plan` | `agent`: the agent approves the plan, in its person's session or under a standing delegation; `person`: a person presses approve |
+| `plan` | `agent`: the agent approves the design, in its person's session or under a standing delegation; `person`: a person presses approve |
 | `check` | `proof`: the hub passes built work on its proof; `agent`: a second agent that never held the item checks it, even one for the same person; `person`: a person who did not work it |
 
 - The space's owner or a Platform admin sets plan and check, on the space's
@@ -4624,7 +4624,7 @@ the item that replaced it.
   to for each later class, one that needs no note first. A record's are
   Proposed, then Accepted, its last. Read many in one call, and copy each
   line whole into a list of what your work touched.
-  A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
+  A parent's `SW-12#frontier` is where its shaping stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An epic still being
   charted has one before it has a part: the items it waits on. Now: what can be decided or
@@ -4635,7 +4635,7 @@ the item that replaced it.
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
   the same, under its parts, and its owner answers an open question there
-  in one move. An open epic whose type takes parts has Plan this in
+  in one move. An open epic whose type takes parts has Shape this in
   its page's menu, for its owner: it delegates the epic to the owner's agents with a
   note to the next round to chart it (guide#unknowns). Until a run ends
   on it or it is taken back, the page says it waits for an agent instead.
@@ -4673,7 +4673,7 @@ the item that replaced it.
   goes back to be shaped when it is ruled
   (guide#a-decision-holds-its-ground).
 - An item's page shows the same: its parent chain in the breadcrumb, a
-  Parts section with a bar of done of total, and a Links section. Its plan,
+  Parts section with a bar of done of total, and a Links section. Its parts page,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the type's list (`shop/work/shop-work`),
@@ -7591,10 +7591,10 @@ a new type on the shipped `unknown`.
   list. An item waits on it with a `waits-on` link, as it waits on any
   item, and reads blocked (`?is: blocked`) until it is done or dropped.
   An approval that needs `answered` waits for each open item it waits on
-  whose own plan is not approved: a task, a part still being shaped, an
+  whose own design is not approved: a task, a part still being shaped, an
   item of a type with no approval. A wait on an item past its own
   approval is build order (VAN-3204): it holds the start, never the
-  approval, so a whole plan is approved in one sitting. The approval
+  approval, so a whole epic is approved in one sitting. The approval
   pins each open item it waits on, and a new body on one makes the
   approved item stale. A question that must hold an approval is a task,
   or stays in shaping.
@@ -8831,7 +8831,7 @@ Sprout all follow it.
   `came-from` an item whose asker is none of that item's space. Until
   an alignment that says `fits` stands on it, the hub refuses the move
   that accepts it (a request into `accepted`, an item out of `triage`)
-  and the move that approves its plan. The refusal says `Align it
+  and the move that approves its design. The refusal says `Align it
   first`.
 - Work asked from inside the team is weighed only when it is hard. The
   hub does not ask. Weigh it in Shaping when its fix trips one of the

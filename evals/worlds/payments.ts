@@ -159,7 +159,7 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
     { item: saved, move: 'accepted', note: 'It serves the one-step outcome.' },
     { item: p7, delegate: true },
   );
-  // Ada pressed Plan this on PAY-7: it is handed to her agents with the chart note for its next run.
+  // Ada pressed Shape this on PAY-7: it is handed to her agents with the chart note for its next run.
   const adaSelf: Principal = { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', teamIds: [], surface: 'api', via: 'token' };
   await note(hub.ctx, adaSelf, p7, CHART_NOTE, undefined, undefined, NEXT_ROUND);
 

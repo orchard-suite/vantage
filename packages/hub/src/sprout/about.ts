@@ -49,7 +49,7 @@ function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agent
     '',
     `## The step: ${job.step}`,
     ...(job.asks ? [job.asks] : []),
-    ...(plan ? [plan.ready ? 'Its plan is ready: it has all the move into Ready needs.' : `Its plan is not ready: it needs ${listed(plan.missing)}.`] : []),
+    ...(plan ? [plan.ready ? 'It is shaped: it has all the move into Ready needs.' : `It is not shaped yet: it needs ${listed(plan.missing)}.`] : []),
     ...(job.talks
       ? [`The move that ends it is the person's own press, on the item's page: whether the work is taken on or dropped is theirs alone. This step's work is a view and a pick, in a few lines, and no move out of ${job.step} unless the person then tells you to make it.`]
       : ends

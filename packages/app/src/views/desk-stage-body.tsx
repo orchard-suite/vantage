@@ -259,11 +259,11 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       return (
         <>
           {s.stale.length ? (
-            <Alert tone="warn">{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the plan as it is now, so approve it as it reads, or send it back.`}</Alert>
+            <Alert tone="warn">{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the roadmap as it is now, so approve it as it reads, or send it back.`}</Alert>
           ) : null}
           <section className="sg-board">
             <header>
-              <b>{s.item.key.slice(0, s.item.key.lastIndexOf('-'))} plan</b>
+              <b>{s.item.key.slice(0, s.item.key.lastIndexOf('-'))} roadmap</b>
               <span>{`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`}</span>
             </header>
             <div className="sg-changes">

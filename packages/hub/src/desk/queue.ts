@@ -264,7 +264,7 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
     // A step is a thing to do: it sits under Do, as a card of the work it blocks (VAN-3188).
     return { ...base, ...asked, id: `item:${r.key}`, lane: q?.step ? 'do' : 'answer', form: 'question', what: q?.step ? 'to do' : 'question', where: names(r.workspace) };
   }
-  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, needs your OK` };
+  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
   return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
 }

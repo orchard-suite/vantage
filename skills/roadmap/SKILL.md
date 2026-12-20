@@ -312,14 +312,14 @@ whether running the skill again would change anything.
 ## 9. Chart a foggy epic
 
 An epic nobody can break into parts yet is charted first, never
-built on a guess (VAN-0007). Its owner may hand it to you with Plan this
+built on a guess (VAN-0007). Its owner may hand it to you with Shape this
 on its page; the card then says so for the next run.
 
 1. Read the epic, its links, and `<ITEM>#frontier`.
 2. **Name the destination.** Make sure the body says what done looks
    like, as a `## Done when` list. When it does not, write the draft
    and say so.
-3. **Write what you can state.** Each question the plan cannot answer
+3. **Write what you can state.** Each question the design cannot answer
    yet goes into the body under `## Unknowns`, one line each: the
    question, and who must answer it. A space keeps no Unknowns list
    (VAN-3201): an unknown lives in the normal work or to-do of whoever
@@ -329,7 +329,7 @@ on its page; the card then says so for the next run.
 5. **Build nothing, and file no parts** the unknowns would change. A part
    that is clear now, and stays clear whatever the answers, may be filed,
    and so may the task or work each unknown becomes, with the epic
-   `waits-on` it (guide#unknowns). A run on its own, such as Plan this,
+   `waits-on` it (guide#unknowns). A run on its own, such as Shape this,
    proposes them instead.
 6. **Answer what is yours.** A question you can answer now in a few
    reads, answer in the body, with what you read.

@@ -104,7 +104,7 @@ const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',
   batch: 'drafted these records together for you to rule on',
   conflict: 'found two records that clash',
-  proposal: 'suggests a plan change',
+  proposal: 'suggests a roadmap change',
   insight: 'noticed something',
   move: 'needs you to act',
   task: 'needs you to do this',

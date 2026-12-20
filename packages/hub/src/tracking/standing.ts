@@ -238,7 +238,7 @@ export async function covering(db: Db, agentId: string, at: Reached, today = day
   return rows.map(fromRow);
 }
 
-/** Whether any delegation in force gives some agent the item, over its kind or its scope: what lets a background run approve its plan (VAN-3135). */
+/** Whether any delegation in force gives some agent the item, over its kind or its scope: what lets a background run approve its design (VAN-3135). */
 export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise<boolean> {
   const scope = at.scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [at.workspaceId]))?.scope ?? null;
   const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];

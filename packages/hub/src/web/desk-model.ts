@@ -100,7 +100,7 @@ function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; rea
     case 'gate':
       return { glyph: 'approve', tone: 'amber', word: r.what === 'connector' ? 'Connector waits' : 'Publication waits' };
     case 'proposal':
-      return { glyph: 'approve', tone: 'amber', word: 'Plan change' };
+      return { glyph: 'approve', tone: 'amber', word: 'Roadmap change' };
     case 'move':
       return r.lane === 'start' ? { glyph: 'freed', tone: 'slate', word: 'Yours to start' } : { glyph: 'approve', tone: 'amber', word: 'Your move' };
     case 'task':

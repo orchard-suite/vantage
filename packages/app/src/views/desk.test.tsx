@@ -162,7 +162,7 @@ describe('the stage', () => {
   test('a proposal keeps the ticked parts, and its act says how many', async () => {
     const { sent } = wire({});
     const accept: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/PROP-1/move', body: { to: 'accepted' }, ticks: 'accept', primary: true };
-    const s: StageView = { ask: 'Approve this plan change?', form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'Nobody is on PROP-1.' }, closed: [] };
+    const s: StageView = { ask: 'Approve this roadmap change?', form: 'proposal', row: row('item:PROP-1', { lane: 'approve', form: 'proposal' }), reason: 'Too large.', evidence: [], cards: [{ id: 'c1', kind: 'new', title: 'Warm the cache' }, { id: 'c2', kind: 'new', title: 'Expire the cache' }], stale: [], item: item({ key: 'PROP-1' }), acts: [accept], end: { where: 'nobody', line: 'Nobody is on PROP-1.' }, closed: [] };
     const { container, getByText } = drawIn(<DeskView view={desk({}, s)} />);
     expect(getByText('Approve all 2 parts')).toBeTruthy();
     fireEvent.click(container.querySelector('input[aria-label="Keep change c2"]')!);

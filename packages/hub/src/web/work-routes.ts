@@ -243,7 +243,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     // The page lists every part the reader may see, up to the most one page draws.
     const alignment = await alignmentOn(ctx.dbRead, f.item);
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS, { alignment });
-    // Plan this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
+    // Shape this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
     const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
@@ -387,9 +387,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` },
       ...related.chain.map((x) => ({ label: x.key, href: x.url })),
       { label: f.item.key, href: plan.self },
-      { label: 'Plan' },
+      { label: 'Parts' },
     ];
-    return sendPage(ctx, c, { title: `${f.item.key} plan`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...plan } });
+    return sendPage(ctx, c, { title: `${f.item.key} parts`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...plan } });
   });
 
   return app;
