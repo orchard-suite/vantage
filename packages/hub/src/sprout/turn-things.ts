@@ -5,7 +5,8 @@
  * resolver (VAN-0005), and the keys among them that wait on the person,
  * whose own question cards the chat draws under the answer (VAN-3142
  * point 4). Both engines call it once a turn ends: the hub's own and a
- * host's.
+ * host's. A turn that ended before the hub kept them has them kept once,
+ * after the migrations (`backfillTurnThings`).
  */
 import { splitKeys } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -13,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { linksFor } from '../text/links.ts';
+import { setOrgSetting } from '../org-settings.ts';
 import { waitingCard } from '../web/waiting-card.ts';
 import type { EventBody, TurnLink } from './contract.ts';
 import { turnSources } from './sources.ts';
@@ -26,17 +28,48 @@ export interface EndedTurn {
 
 /** The most keys one turn resolves: an answer that names more is a list, and its first ones are enough. */
 const KEYS_MAX = 60;
-/** The most cards one turn shows under its answer. */
-const ASKS_MAX = 3;
+/** The organization setting that says its turns from before the hub kept a turn's things have theirs. */
+const BACKFILLED = 'sprout-turn-things';
 
-/** Keeps a turn's things; a turn that named and read nothing keeps none. A failure is logged, never the turn's. */
-export async function keepTurnThings(ctx: AppContext, t: EndedTurn): Promise<void> {
+/** Keeps a turn's things; a turn that named and read nothing keeps none. A failure is logged, never the turn's. `late` keeps them long after the turn, so the conversation's own time stays where it was. */
+export async function keepTurnThings(ctx: AppContext, t: EndedTurn, late = false): Promise<boolean> {
   try {
     const body = await turnThings(ctx, t);
-    if (body) await append(ctx.db, t.conversationId, [body]);
+    if (body) await append(ctx.db, t.conversationId, [body], late ? { quiet: true } : {});
+    return body !== undefined;
   } catch (e) {
     ctx.log.warn('sprout.turn-things.failed', { conversationId: t.conversationId, turn: t.turn, error: e instanceof Error ? e.message : String(e) });
+    return false;
   }
+}
+
+/**
+ * Keeps the things of every turn that ended before the hub kept them, so
+ * an old answer shows what it read and titles the keys it names like a
+ * new one. Runs with the migrations, once for each organization: its
+ * setting says it is done, and a turn kept twice reads as its last.
+ */
+export async function backfillTurnThings(ctx: AppContext): Promise<number> {
+  const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where not (coalesce(settings, '{}'::jsonb) ? $1) order by id`, [BACKFILLED]);
+  let kept = 0;
+  for (const org of orgs) {
+    // One read of the organization's turn ends and kept things: what ended and kept none is what is owed.
+    const rows = await ctx.db.query<{ conversation_id: string; user_id: string; kind: string; turn: string }>(
+      `select c.id as conversation_id, c.user_id, e.body->>'kind' as kind, e.body->>'turn' as turn
+         from sprout_conversations c join sprout_events e on e.conversation_id = c.id
+        where c.org_id = $1 and e.body->>'kind' in ('turn.ended', 'turn.things')
+        order by c.id, e.seq`,
+      [org.id],
+    );
+    const has = new Set(rows.flatMap((r) => (r.kind === 'turn.things' ? [`${r.conversation_id}\n${r.turn}`] : [])));
+    for (const t of rows) {
+      if (t.kind !== 'turn.ended' || has.has(`${t.conversation_id}\n${t.turn}`)) continue;
+      if (await keepTurnThings(ctx, { userId: t.user_id, conversationId: t.conversation_id, turn: t.turn }, true)) kept++;
+    }
+    await setOrgSetting(ctx.db, org.id, BACKFILLED, true);
+  }
+  if (orgs.length) ctx.log.info('sprout.turn-things.backfilled', { orgs: orgs.length, kept });
+  return kept;
 }
 
 /** The `turn.things` event of one ended turn, or none when it holds nothing. */
@@ -65,10 +98,10 @@ export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract
   const resolved = keys.size ? await linksFor(ctx, person, [...keys].slice(0, KEYS_MAX)) : new Map();
   const links: Record<string, TurnLink> = {};
   for (const [key, l] of resolved) links[key] = { url: l.url, kind: l.kind, ...(l.title ? { title: l.title } : {}), ...(l.aside ? { aside: l.aside } : {}) };
-  // A thing the answer names that waits on the person: its card asks it, so the answer never has to.
+  // Each thing the answer names that waits on the person, in the order it names them: its card asks it, so the answer never has to.
   const asks: string[] = [];
   for (const [key, l] of Object.entries(links)) {
-    if (asks.length >= ASKS_MAX || l.kind === 'term' || !named.has(key)) continue;
+    if (l.kind === 'term' || !named.has(key)) continue;
     if (await waitingCard(ctx, person, key, l.kind)) asks.push(key);
   }
   // A source the hub knows by key reads with its title.

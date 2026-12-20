@@ -3,10 +3,12 @@
  * what the person sent, what Sprout answered, and the tools it used, in
  * order. It goes into a message as a text file, so its header says it is
  * reference material, not instructions, and that the files it names were not
- * copied. Thinking, held acts, and the conversation's settings stay out.
+ * copied. Each answer ends with what its turn read, as the hub kept it
+ * (turn.things), so a reader sees what the answer rests on. Thinking, held
+ * acts, and the conversation's settings stay out.
  */
 import type { Db } from '../db/db.ts';
-import type { ConversationEvent, ConversationSummary } from './contract.ts';
+import type { ConversationEvent, ConversationSummary, Source } from './contract.ts';
 import { renderQuotesAsText } from './quotes.ts';
 import { eventsAfter } from './store.ts';
 import { withPoints } from '../go/acts.ts';
@@ -21,7 +23,13 @@ export function transcriptHeader(summary: Pick<ConversationSummary, 'id' | 'titl
   ].join('\n');
 }
 
-type Part = { readonly who: 'you' | 'sprout'; text: string };
+type Part = { readonly who: 'you' | 'sprout'; readonly turn?: string; text: string };
+
+/** One thing a turn read, as a transcript names it: its key and title, linked to its page where the hub gave one. */
+function sourceName(s: Source): string {
+  const name = s.title && s.address && !s.title.includes(s.address) ? `${s.address} ${s.title}` : (s.title ?? s.address ?? '');
+  return s.link && name ? `[${name}](${s.link})` : name || (s.link ?? '');
+}
 
 /** Builds a transcript one event at a time, so a long conversation never sits whole in memory as events. */
 export class Transcript {
@@ -57,6 +65,15 @@ export class Transcript {
       const last = this.sprout(e.turn);
       this.block = -1;
       this.grow(last, `${last.text === '' ? '' : '\n\n'}_Used ${e.name}._`);
+      return;
+    }
+    if (e.kind === 'turn.things') {
+      const read = e.sources.filter((s) => s.how === 'read').map(sourceName).filter((name) => name !== '');
+      const found = e.sources.length - e.sources.filter((s) => s.how === 'read').length;
+      if (!read.length && !found) return;
+      // Kept once the turn ended, so it closes that turn's answer wherever the conversation has gone since.
+      const part = this.parts.findLast((p) => p.who === 'sprout' && p.turn === e.turn);
+      if (part) this.grow(part, `\n\n_${[...(read.length ? [`Read: ${read.join('; ')}`] : []), ...(found ? [`${read.length ? 'found' : 'Found'} ${found} more in searches`] : [])].join(', ')}._`);
     }
   }
 
@@ -71,7 +88,7 @@ export class Transcript {
     if (last && last.who === 'sprout' && this.turn === turn) return last;
     this.turn = turn;
     this.block = -1;
-    const part: Part = { who: 'sprout', text: '' };
+    const part: Part = { who: 'sprout', turn, text: '' };
     this.push(part);
     return part;
   }
