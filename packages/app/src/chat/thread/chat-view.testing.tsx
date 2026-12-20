@@ -20,6 +20,8 @@ import { ToastProvider } from "../ui/toast.tsx";
 import { LIST_KEY } from "../list/use-list.ts";
 import type { SideChat } from "../panel/side-chat.ts";
 import { ChatView, type ChatApi } from "./chat-view.tsx";
+import { FRAME_KEY, adopt } from "../../lib/frame.ts";
+import { testFrame } from "../../testing/frame.tsx";
 
 export const summary = (
   over: Partial<ConversationSummary> = {},
@@ -138,6 +140,8 @@ export function mount(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
+  // The app draws the chat inside its frame, which holds the reader's preferences.
+  client.setQueryData(FRAME_KEY, adopt(testFrame()));
   client.setQueryData(LIST_KEY, {
     configured: true,
     conversations: over.summary ? [over.summary] : [],

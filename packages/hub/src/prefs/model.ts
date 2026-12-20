@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
+import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
@@ -100,6 +101,10 @@ export const PREFS = {
   /** The model the person's new conversations start on (ORC-0080 point 6); empty follows what an admin set for them, else the agent template's or the hub's. Theirs alone. */
   'sprout.model': { schema: z.string().trim().max(100), fallback: '', personal: true },
   'sprout.persona': { schema: z.union([z.literal(''), z.string().regex(PERSONA_NAME)]), fallback: '', personal: true },
+  /** Which of Sprout's steps the chat draws (sprout/chat-view.ts). */
+  'sprout.tools': { schema: z.enum(CHAT_TOOLS), fallback: 'showAll' },
+  /** What a finished turn of Sprout's folds (sprout/chat-view.ts). */
+  'sprout.fold': { schema: z.enum(CHAT_FOLDS), fallback: 'notes' },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 
 export type PrefName = keyof typeof PREFS;

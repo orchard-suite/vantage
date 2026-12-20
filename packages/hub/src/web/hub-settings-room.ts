@@ -17,6 +17,7 @@ import type { ViewTab } from './view-tabs.ts';
 import type { Footprint } from './admin-data.ts';
 import { settingsOf, type HubPolicy, type HubSettings, type PolicyKey } from '../hub-settings.ts';
 import { LENS_WORD } from '../prefs/mine.ts';
+import { CHAT_FOLDS, CHAT_FOLDS_WORDS, CHAT_TOOLS, CHAT_TOOLS_WORDS } from '../sprout/chat-view.ts';
 import { APPROVAL_RULE } from './admin-work.ts';
 import { clockOf } from '../day.ts';
 import { nextFire } from '../worker/cron.ts';
@@ -99,8 +100,14 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['keys.hints', 'Keys beside each act', [{ value: true, label: 'Shown' }, { value: false, label: 'Hidden' }]],
 ];
 
-function defaultRows(org: Partial<Prefs>, hub: Prefs): DefaultRow[] {
-  return DEFAULTS.map(([name, label, choices]) => {
+/** The chat's, where the hub runs Sprout. */
+const CHAT_DEFAULTS: typeof DEFAULTS = [
+  ['sprout.tools', "Sprout's steps in the chat", CHAT_TOOLS.map((value) => ({ value, label: CHAT_TOOLS_WORDS[value] }))],
+  ['sprout.fold', 'What a finished turn folds', CHAT_FOLDS.map((value) => ({ value, label: CHAT_FOLDS_WORDS[value] }))],
+];
+
+function defaultRows(org: Partial<Prefs>, hub: Prefs, sprout: boolean): DefaultRow[] {
+  return [...DEFAULTS, ...(sprout ? CHAT_DEFAULTS : [])].map(([name, label, choices]) => {
     const set = org[name];
     const own = hub[name];
     return { name, label, choices, set: typeof set === 'string' || typeof set === 'boolean' ? set : null, fallback: choices.find((c) => c.value === own)?.label ?? String(own) };
@@ -135,6 +142,8 @@ export interface HubSettingsFacts {
   readonly notices: NoticesSetting;
   readonly orgPrefs: Partial<Prefs>;
   readonly hubPrefs: Prefs;
+  /** Whether this hub runs Sprout, whose chat has defaults of its own. */
+  readonly sprout: boolean;
   readonly writing: Writing;
   readonly custom: boolean;
   readonly empty: EmptyChanges;
@@ -151,7 +160,7 @@ export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubMo
       .sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal') || a.name.localeCompare(b.name))
       .map((w) => ({ slug: w.slug, name: w.name })),
     notices: f.notices,
-    defaults: defaultRows(f.orgPrefs, f.hubPrefs),
+    defaults: defaultRows(f.orgPrefs, f.hubPrefs, f.sprout),
     writing: f.writing,
     custom: f.custom,
     empty: f.empty,

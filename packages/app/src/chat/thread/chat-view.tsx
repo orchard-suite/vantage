@@ -69,6 +69,7 @@ import { useConversationActs } from './use-conversation-acts.ts';
 import { useThreadDetails } from '../details/use-thread-details.tsx';
 import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in/hand-in.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
+import { useFrame } from '../../lib/frame.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
@@ -194,6 +195,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sent = useRef<DraftFile[]>([]);
   useEffect(() => () => releaseDraftFiles(sent.current), []);
   const timeline = useRef<MessagesTimelineHandle>(null);
+  // How many steps show and what a finished turn folds: the reader's preferences, which follow them to every device.
+  const prefs = useFrame().shell.prefs;
+  const view = useMemo(() => ({ tools: prefs['sprout.tools'], fold: prefs['sprout.fold'] }), [prefs]);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
   // Cite puts the selected words in the message box; a box that cannot take them says why.
@@ -519,6 +523,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               {...(sideChat.available ? { onAskInSideChat: askInSideChat } : {})}
               rewind={rewind}
               find={find.timeline}
+              view={view}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}

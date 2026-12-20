@@ -75,9 +75,11 @@ export interface PrefsModel {
   readonly sprout?: { readonly max: number; /** Whether an admin turned the Desk's morning read on for the hub, so the person may turn it on for themselves (VAN-5042 point 13). */ readonly deskRead: boolean; /** The personas open to the person and the organization's default, for their own default (VAN-5046 point 7). */ readonly personas: { readonly open: readonly string[]; readonly org: string }; /** The model an admin set for the person, and whether they locked it (ORC-0080 point 6). */ readonly model: { readonly admin?: string; readonly locked: boolean } };
   /** What the reader holds, as the estate's Toolshed says, by pack (ORC-0080 point 3); absent where the hub reads none, or on the organization's tier. */
   readonly packs?: Holding;
+  /** Where this hub runs Sprout, on either tier: how its chat draws a conversation is a preference like any other. */
+  readonly chat?: true;
 }
 
-/** The page's sections: where the reader starts and the pages it opens on first, then the look; an organization's defaults stop at the keyboard, and Sprout shows only where the hub runs one. */
+/** The page's sections: where the reader starts and the pages it opens on first, then the look; an organization's defaults stop at the chat, and the chat and Sprout show only where the hub runs one. */
 export function prefsSections(o: { readonly org: boolean; readonly sprout: boolean; readonly packs?: boolean }): readonly SettingsSection[] {
   return [
     { label: 'Where you start', id: 'start' },
@@ -87,6 +89,7 @@ export function prefsSections(o: { readonly org: boolean; readonly sprout: boole
     { label: 'Appearance', id: 'appearance' },
     { label: 'Language and time', id: 'time' },
     { label: 'Keyboard', id: 'keys' },
+    ...(o.sprout ? [{ label: 'Chat', id: 'chat' }] : []),
     ...(o.org || !o.sprout ? [] : [{ label: 'Sprout', id: 'sprout' }]),
     ...(o.org || !o.packs ? [] : [{ label: 'Your tools', id: 'tools' }]),
     ...(o.org ? [] : [{ label: 'Saved views', id: 'views' }]),
@@ -145,6 +148,7 @@ export function prefsModel(o: {
     today: o.today,
     ...(o.desk && !o.org ? { desk: o.desk } : {}),
     ...(o.org ? {} : { views: (o.saved ?? []).map((q) => ({ name: q.name, where: q.space ? `Shared in ${spaceName(q.space)}` : 'Yours', href: `/queries/${encodeURIComponent(q.slug)}`, api: `/api/v1/queries/${encodeURIComponent(q.slug)}` })) }),
+    ...(o.sprout ? { chat: true as const } : {}),
     ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX, deskRead: o.deskRead, personas: o.personas, model: o.model ?? { locked: false } } } : {}),
     ...(o.packs && !o.org ? { packs: o.packs } : {}),
   };

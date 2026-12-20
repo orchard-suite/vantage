@@ -58,6 +58,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.work', 'What the agent is doing: its tool calls, grouped by turn and folded', ['TimelineWorkGroupRows*', 'TimelineWorkEntryRow*', 'TimelineToolActivityIcon*', 'WorkLog*', 'work-log/itemDetail*', 'work-log/presentation*', 'work-log/t3ToolSentences*', 'work-log/threadFeed*', 'work-log/toolPresentation*', 'McpServerIconsContext*']],
     ['timeline.status', 'A line at the end says what the thread is doing now', ['ThreadStatusLine*', 'ThreadNow*']],
     ['timeline.folds', 'Earlier turns and attempts fold away, and long messages fold', ['turnFoldReplies*', 'useTallEnoughToFold*']],
+    ['timeline.tool-visibility', "Pick how many of the agent's steps show: all, the failed ones, none, or only the answers", ['MessagesTimeline.logic.ts']],
     ['timeline.compaction', 'The conversation shows when its context was compacted', ['compaction.logic*']],
     ['timeline.events', 'Run events in the conversation, and an inspector for one item', ['TimelineV2EventRow*', 'V2LifecycleRow*', 'V2ItemInspector*']],
     ['timeline.rewind', 'Go back to an earlier message and carry on from there', ['useTimelineRewind*']],
