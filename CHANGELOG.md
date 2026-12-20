@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.118.2](https://github.com/orchard-suite/vantage/compare/v7.118.1...v7.118.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a Teams id is no card's addressee ([f109018](https://github.com/orchard-suite/vantage/commit/f109018e84f2102b48d7b2b804b60f6dca9644bb))
+
 ## [7.118.1](https://github.com/orchard-suite/vantage/compare/v7.118.0...v7.118.1) (2026-12-20)
 
 ### Bug Fixes
