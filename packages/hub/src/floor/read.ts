@@ -315,7 +315,8 @@ export type RunCount = 'day' | 'job' | 'state';
 const COUNT_BY: Readonly<Record<RunCount, (zone: string) => string>> = {
   day: (zone) => `to_char(date_trunc('day', r.started_at at time zone ${zone}), 'YYYY-MM-DD')`,
   job: () => "coalesce((select ji.template from job_installs ji where ji.org_id = r.org_id and ji.id = substr(r.background, 9) and r.background like 'routine:%'), (select a.name from agents a where a.id = r.agent_id), 'an agent')",
-  state: () => "case when r.ended is not null then r.ended when r.ended_at is null then 'working' else 'finished' end",
+  // Working as the Floor says it: it holds a claim, or its session still beats; a run that said no end and holds nothing finished its part.
+  state: () => `case when exists (select 1 from items c where c.org_id = r.org_id and c.claim_run = r.id and c.claim_until > now()) then 'working' when r.ended is not null then r.ended when r.beats and not ${RUN_GONE_SQL} then 'working' else 'finished' end`,
 };
 
 /** How many runs the reader may see started since then, split one way: the Floor's own reach, so a dashboard counts what the Floor would list. */
