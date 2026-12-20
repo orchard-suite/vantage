@@ -29,6 +29,8 @@ import { applyTrackerSetup } from './mirror-setup.ts';
 import { mirrorWiki } from './wiki-mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { keepTime } from '../time/system.ts';
+import { keepIntake, queueIntakePass } from '../jobs/intake-queue.ts';
+import { applyAnswers } from '../tracking/answers.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
 
 export interface IngestInput {
@@ -136,6 +138,17 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A time system's whole periods replace what the source held for them (VAN-3097).
     const kept = await keepTime(ctx.db, source, input.batch.time);
     log.info('ingest.time.kept', { system: input.batch.time.system, periods: input.batch.time.periods.length, ...kept });
+  }
+  if (input.batch.intake) {
+    // Requests filed on another hub for this space (VAN-3213): the hub keeps exactly this read, and a job on intake writes their work.
+    const kept = await keepIntake(ctx.db, source, input.batch.intake, new Date(input.batch.observed));
+    await queueIntakePass(ctx.db, source.org_id);
+    log.info('ingest.intake.kept', kept);
+  }
+  if (input.batch.answers?.length) {
+    // Work on another hub that came from requests here is their proof, and accepts each that needs nothing more (VAN-3213).
+    const answered = await applyAnswers(ctx, source, input.batch.answers);
+    log.info('ingest.answers', { answers: input.batch.answers.length, linked: answered.linked, accepted: answered.accepted, waiting: answered.waiting });
   }
   let batch: Batch = input.batch.source === source.slug ? input.batch : { ...input.batch, source: source.slug };
   if (input.batch.source !== source.slug) log.debug('ingest.source.renamed', { from: input.batch.source, to: source.slug });

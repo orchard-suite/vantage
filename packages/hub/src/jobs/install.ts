@@ -59,6 +59,8 @@ export type JobTrigger =
   | { readonly on: 'showcase' }
   /** The space's requests (VAN-3134): the install is the space's triage agent. It fires on each one sent to it; with itself, the hub sends it each one that reaches new. Workspace jobs only. */
   | { readonly on: 'triage'; readonly itself: boolean }
+  /** Requests filed on another hub for the space that no item here answers yet (VAN-3213), as its `vantage-hub` connectors' intake reads them: once for each, and again a day later while none answers it. Workspace jobs only. */
+  | { readonly on: 'intake' }
   /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
   | { readonly on: 'live' };
 

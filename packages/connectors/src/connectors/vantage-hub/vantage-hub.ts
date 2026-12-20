@@ -10,11 +10,15 @@
  * grade and how many lines of its Done when are met (VAN-3206). One dropped there is reported dropped, never closed, so no
  * request here is resolved by work nobody did; its owner is asked what
  * becomes of it. One the token cannot read is unreadable,
- * never closed. The connector reads nothing else and writes nothing.
+ * never closed. With `intake`, it also reads the open requests there meant
+ * for this space that no item here names yet; with `answers`, the items
+ * there that came from requests here (requests.ts). The connector reads
+ * nothing else and writes nothing.
  */
 import { z } from 'zod';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { readAnswers, readIntake } from './requests.ts';
 import { closedTicketItem, droppedTicketItem, ticketItem, unreadableTicketItem, type ClosedProof } from '../../tickets.ts';
 
 export const VantageHubConfigSchema = z
@@ -23,6 +27,8 @@ export const VantageHubConfigSchema = z
     token: z.string().min(1).describe('Secret reference for a token that reads the items there'),
     running: z.string().url().optional().describe('An address that answers { version } for the release that must carry the work, such as this hub\'s /healthz: an item done there is closed only once that release carries it'),
     repository: z.string().min(1).optional().describe('The repository whose releases running answers for, such as github.com/example/hub; an item a release of another repository carries is closed when it is done'),
+    intake: z.string().min(1).max(1000).optional().describe("An item query on the other hub naming the requests this space builds, such as kind: ops/requests label: offering=shop: each open one no item here names yet comes in with its text, for a job here on intake to write its work"),
+    answers: z.string().min(1).max(1000).optional().describe("An item query on the other hub naming the items that answer requests here, such as space: shop ref: OPS-*: each request one came from, by its ref or a came-from link, is accepted with that item as its proof"),
     tickets: z.array(z.string().min(1)).default([]).describe('Filled by the hub: the tickets items name'),
   })
   .strict();
@@ -68,14 +74,18 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
     const headers = { authorization: `Bearer ${await ctx.secrets(config.token)}`, accept: 'application/json' };
     const items: BatchItem[] = [];
     const count = { closed: 0, waiting: 0, dropped: 0, unreadable: 0 };
+    const hub = { base, headers };
+    const answers = config.answers ? await readAnswers(ctx, hub, config.answers) : undefined;
+    // An answer the hub has not named yet becomes a request's proof at this very ingest, so this run reads it as a ticket too, and the proof never reads as gone before its first read.
+    const tickets = [...new Set([...config.tickets, ...(answers ?? []).filter((a) => a.class !== 'parked').map((a) => a.key)])];
     let running: string | undefined;
-    if (config.tickets.length && config.running) {
+    if (tickets.length && config.running) {
       const res = await ctx.fetch(config.running, { headers: { accept: 'application/json' }, signal: ctx.signal });
       if (!res.ok) throw new HttpError(res.status, config.running, await res.text());
       running = ((await res.json()) as { version?: string }).version;
       if (!running) throw new Error(`${config.running} answered no version`);
     }
-    for (const key of config.tickets) {
+    for (const key of tickets) {
       const url = `${base}/api/v1/items/${encodeURIComponent(key)}?fields=key,kind,title,stateText,class,release,grade,criteria`;
       const res = await ctx.fetch(url, { headers, signal: ctx.signal });
       if (res.status === 404 || res.status === 403) {
@@ -105,7 +115,9 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       }
       items.push(ticketItem(key, card.title, page, card.stateText, undefined));
     }
-    log.info('vantage-hub tickets read', { tickets: config.tickets.length, open: items.length - count.closed - count.unreadable - count.waiting - count.dropped, ...count });
-    yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items };
+    log.info('vantage-hub tickets read', { tickets: tickets.length, open: items.length - count.closed - count.unreadable - count.waiting - count.dropped, ...count });
+    const intake = config.intake ? await readIntake(ctx, hub, config.intake, new Set(config.tickets)) : undefined;
+    if (intake || answers) log.info('vantage-hub requests read', { intake: intake?.length ?? null, answers: answers?.length ?? null });
+    yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items, ...(intake ? { intake } : {}), ...(answers ? { answers } : {}) };
   },
 };

@@ -21,6 +21,7 @@ import type { EventType } from '../tracking/state.ts';
 import { ACTS, OUTSIDE, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
+import { queueIntakePass } from './intake-queue.ts';
 import { turnsSaved } from './fire.ts';
 import { treeOf } from '../steering/rules.ts';
 import { visibleInstall } from './view.ts';
@@ -44,6 +45,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
+  z.object({ on: z.literal('intake') }).strict(),
   z.object({ on: z.literal('showcase') }).strict(),
   z.object({ on: z.literal('triage'), itself: z.boolean().optional() }).strict(),
 ]);
@@ -121,6 +123,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   }
   if (t.on === 'showcase') {
     if (mode !== 'workspace') throw badRequest('finished work starts only a space job: an item gets one showcase for the space, never one for each person');
+    return t;
+  }
+  if (t.on === 'intake') {
+    if (mode !== 'workspace') throw badRequest("requests from another hub start only a space job: each becomes the space's work once, never once for each person");
     return t;
   }
   if (t.on === 'released') {
@@ -344,6 +350,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
   if (!on) await leaves(ctx, found, 'was turned off', flipped);
   // Turned on, a job on finished work takes up what its workspace already owes, with no item write to wake it.
   if (on && flipped.trigger.on === 'showcase') await queueShowcasePass(ctx.db, p.orgId, new Date());
+  // Turned on, a job on intake takes up the requests already waiting, with no new read to wake it.
+  if (on && flipped.trigger.on === 'intake') await queueIntakePass(ctx.db, p.orgId);
   return flipped;
 }
 
