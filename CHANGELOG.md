@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.116.0](https://github.com/orchard-suite/vantage/compare/v7.115.2...v7.116.0) (2026-12-20)
+
+### Features
+
+* **vantage:** finished work closes on its proof ([f963c36](https://github.com/orchard-suite/vantage/commit/f963c36fdbbc0919cb51dfc85da8a74526dc4d54))
+
 ## [7.115.2](https://github.com/orchard-suite/vantage/compare/v7.115.1...v7.115.2) (2026-12-20)
 
 ### Bug Fixes
