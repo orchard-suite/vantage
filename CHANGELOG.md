@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.128.2](https://github.com/orchard-suite/vantage/compare/v7.128.1...v7.128.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** migrate exits once its work is done ([dc5ddeb](https://github.com/orchard-suite/vantage/commit/dc5ddeb33a5056cfc87bcb417b4e37337e1b639f))
+
 ## [7.128.1](https://github.com/orchard-suite/vantage/compare/v7.128.0...v7.128.1) (2026-12-20)
 
 ### Bug Fixes
