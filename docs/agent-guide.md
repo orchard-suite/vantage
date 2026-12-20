@@ -5776,6 +5776,7 @@ note you may change has Edit or retract under it.
   job needs in the first call, before you build, so the person acts
   once: up to 8 steps. Each says what it `needs`: `sign-in` (their own
   account or a passkey), `hands` (an act in the world, such as a call),
+  `secret` (a password, a token, or a key only they hold; see below),
   or `act`, an act the hub keeps from agents, named in `act` (`fold`,
   `status`, `undo-run`, `run`, `job`). An `act` step's row offers
   Let my agents do this: one press grants the act once (see Acts
@@ -5804,6 +5805,25 @@ note you may change has Edit or retract under it.
   same thing. When you tell the person, say where they act and what
   they press: do the steps and press I did it on the item. Never tell
   them to answer in the conversation what the item asks.
+- `{"item": "SW-12", "task": {"steps": [{"title": "Give the build host's deploy token", "needs": "secret", "body": "Make one on the build host's Tokens page, with deploy rights alone."}]}}`
+  asks a person for a secret (VAN-2044). Never ask for one in a
+  question, a note, or a conversation, and never hand a person a command
+  that carries one. The step says what the secret is and where they get
+  it, and holds no value. Its row has a box in place of I did it: they
+  type or paste the value and press Store it. The hub hands it once to
+  the store it names, which keeps it for a short time (an hour unless
+  the hub says otherwise) and lets one person read it as themselves: the
+  person you act for. No event, note, or log line holds the value. You
+  hear the step's answer as any answer: where the secret is, until when,
+  and the command that reads it. Read it only inside the command that
+  uses it, such as `--value "$(az keyvault secret show --id <address> --query value -o tsv)"`,
+  so it never shows in your output, and never print it, save it to a
+  file, or write it in a reply. A store may take a few minutes to let
+  the first read through: wait and try again. A secret that must last
+  goes from there to where it lives, in the same turn; the hub takes
+  its copy away when its time ends. A hub with no store refuses the
+  step and says so: hand the person a `sign-in` or `hands` step that
+  says where the secret goes.
 - No ask lives only in a conversation. A reply that ends "Keep this
   conversation open" while your run has no open card is sent back once
   at the stop: give every step a card with `task` first, then end with

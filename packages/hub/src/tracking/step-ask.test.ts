@@ -15,6 +15,8 @@ import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
 import { fileStep } from './step-ask.ts';
 import { fileRecordConflict } from '../conflicts/records.ts';
+import { memoryDrop } from '../drop/index.ts';
+import { storeSecret, sweepDrops } from './step-secret.ts';
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -90,6 +92,34 @@ describe('a step a person must do', () => {
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act' }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
     // A step of their own hands that only mentions the record is theirs to do.
     expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in' }] }, 's3')).status).not.toBe('unchanged');
+  });
+
+  test('a secret typed for a step goes to the store for the asker alone, and nothing the hub keeps holds its value', async () => {
+    const { t, ada, session, item } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    const step = { steps: [{ title: "Give the build host's deploy token", needs: 'secret' as const }] };
+    // A hub with no store asks for none.
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', step, 's1'))).status).toBe(409);
+    const drop = memoryDrop();
+    const ctx = { ...t.ctx, drop };
+    await fileStep(ctx, session, 'ADA-1', step, 's2');
+    const asked = (await item('ADA-1')).questions[0]!;
+    const value = 'tok-4f9a-never-kept';
+    // An agent never sends one; a person types it.
+    expect((await refusal(storeSecret(ctx, session, 'ADA-1', { question: asked.id, value }, 'v1'))).status).toBe(403);
+    expect(drop.held.size).toBe(0);
+    await storeSecret(ctx, ada.principal, 'ADA-1', { question: asked.id, value }, 'v2');
+    expect([...drop.held.values()].map((d) => [d.value, d.reader])).toEqual([[value, 'oid-ada']]);
+    expect((await item('ADA-1')).questions).toEqual([]);
+    const said = await t.ctx.db.query<{ text: string }>("select data ->> 'text' as text from item_events where type = 'answered'");
+    expect(said[0]!.text).toContain('memory://drop/drop-');
+    for (const table of ['item_events', 'audit', 'secret_drops', 'notifications']) expect(Number((await t.ctx.db.query<{ n: string }>(`select count(*) as n from ${table} t where t::text like $1`, [`%${value}%`]))[0]!.n)).toBe(0);
+    // When its time ends, the secret and its reader's access go.
+    expect(await sweepDrops(ctx, ada.principal.orgId)).toBe(0);
+    await t.ctx.db.query('update secret_drops set expires_at = now()');
+    expect(await sweepDrops(ctx, ada.principal.orgId)).toBe(1);
+    expect(drop.held.size).toBe(0);
   });
 
   test('the Inbox shows it under Do as a card of the work, and "I did it" with a note clears it', async () => {

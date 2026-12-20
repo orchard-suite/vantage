@@ -35,6 +35,7 @@ malformed value stops the process with the variable named.
 | `SESSION_SECRET` | At least 32 characters; seals the session cookie |
 | `SECRETS_KEY` | At least 32 characters; seals publication target secrets at rest |
 | `BLOB_DRIVER`, `BLOB_PATH`, `AZURE_BLOB_URL` | `fs` with a path, or `azure` with a container URL |
+| `SECRET_DROP_VAULT`, `SECRET_DROP_VAULT_ID`, `SECRET_DROP_MINUTES` | the Key Vault a secret typed on a step card goes to, by its address and its resource id, and how many minutes one is kept (60). The hub's identity holds a role there that sets, deletes, and purges secrets and reads none, and may assign Key Vault Secrets User to a person on one secret. Unset, no step asks for a secret |
 | `WORKER_EMBEDDED` | `true` runs the worker inside the web process. A render holds the process for as long as it takes, so only use it where nobody reads while it runs (local development) |
 | `PORT` | Default 4848 |
 | `LOG_LEVEL` | `debug`, `info`, `warn`, `error`; JSON lines on stdout |

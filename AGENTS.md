@@ -97,6 +97,11 @@ same pass.
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special
   case in the hub.
+- A secret a person types on a step card goes to a store outside the hub
+  (VAN-2044): `packages/hub/src/drop/drop.ts` is the interface, and a new
+  store is one file beside it. The hub writes a value in and can take it
+  away; it never reads one back, and no event, note, audit line, or log
+  line may carry one.
 - The top third of a page is its most important part (VAN-5067). Only
   what the page exists to show goes there: help, setup, and
   explanations go below it, in a menu, or in a popover. An alert, a

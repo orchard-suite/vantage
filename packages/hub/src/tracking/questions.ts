@@ -349,6 +349,13 @@ async function asksAs(tx: Db, orgId: string, before: ItemState, to: readonly Own
   return append(tx, { orgId, itemId: before.id, before, data: askedEvent(asker, text.slice(0, QUESTION_MAX), to, shape), actor: HUB, key: undefined, answer: `${before.key}: asked its person`, named });
 }
 
+
+/** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space. */
+export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+  const o = f.item.owner;
+  const owns = o ? (o.kind === 'user' ? o.id === p.userId : p.teamIds.includes(o.id)) : false;
+  return asks(q, p) || owns || f.caller.role === 'author';
+}
 /**
  * A person answers a question open on the item: with a choice it offers
  * (several, when it lets them), with words, or both. It clears the
@@ -371,8 +378,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
-    const owns = s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
-    if (!asks(q, p) && !owns && f.caller.role !== 'author') throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
+    if (!mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
     const labels = cardOf(q).choices.map((c) => c.label);
     if (picked.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
     if (picked.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);

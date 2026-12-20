@@ -40,6 +40,7 @@ import { Load } from './load/load.ts';
 import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
+import { openSecretDrop } from './drop/index.ts';
 import type { AppContext } from './context.ts';
 import { createHubApp, sproutParts, type Lifecycle } from './web/app.ts';
 import { createLive } from './live.ts';
@@ -79,6 +80,8 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool }), load) : db;
   const blob = measuredBlob(await openBlobStore(config, log), load);
   const fetchImpl = measuredFetch(globalThis.fetch, load);
+  // Only the web takes a typed secret, and only the worker takes an expired one away.
+  const drop = cmd === 'web' || cmd === 'worker' ? await openSecretDrop(config, log, fetchImpl) : undefined;
   const connectors = defaultRegistry();
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
@@ -96,7 +99,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;
-  return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
+  return { config, db, dbRead, blob, drop, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
 }
 
 /** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */

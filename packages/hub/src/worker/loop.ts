@@ -8,6 +8,7 @@
  * drawing's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
+import { sweepDrops } from '../tracking/step-secret.ts';
 import { switchNet } from '../live/switches.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
@@ -217,6 +218,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
     // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
+    if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     // The scheduled pass checks the day's round; one a person asked for checks everything.
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');
