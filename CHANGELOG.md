@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.114.0](https://github.com/orchard-suite/vantage/compare/v7.113.1...v7.114.0) (2026-12-20)
+
+### Features
+
+* **vantage:** mark a panel's own range and now ([7a9300f](https://github.com/orchard-suite/vantage/commit/7a9300ff5b7c413e4a093d062d5074462c0e2482))
+
 ## [7.113.1](https://github.com/orchard-suite/vantage/compare/v7.113.0...v7.113.1) (2026-12-20)
 
 ### Bug Fixes
