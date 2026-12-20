@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.119.0](https://github.com/orchard-suite/vantage/compare/v7.118.3...v7.119.0) (2026-12-20)
+
+### Features
+
+* **vantage:** a step card takes a typed secret ([4494d5b](https://github.com/orchard-suite/vantage/commit/4494d5b36e6eb63539054bdeb2e865f8a1fd7775))
+
 ## [7.118.3](https://github.com/orchard-suite/vantage/compare/v7.118.2...v7.118.3) (2026-12-20)
 
 ### Bug Fixes
