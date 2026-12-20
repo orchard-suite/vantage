@@ -6,6 +6,7 @@
  * types and is left out.
  */
 import type { Db } from '../db/db.ts';
+import { OLD_WORDS_OPEN } from './read-lines.ts';
 import type { Retire } from '../decisions/types.ts';
 
 export interface RetiredWord {
@@ -56,5 +57,5 @@ export function wordsUsed(text: string, words: readonly RetiredWord[], self?: st
 export function retiredLine(used: readonly RetiredWord[]): string {
   if (!used.length) return '';
   const each = used.map((w) => `${w.name}: say ${w.use} (${w.by})`).join('; ');
-  return `--- old words here, when they mean Vantage's idea: ${each}. Speak the new word, and patch the text unless it quotes a person or tells history (guide#vantages-words) ---`;
+  return `${OLD_WORDS_OPEN}when they mean Vantage's idea: ${each}. Speak the new word, and patch the text unless it quotes a person or tells history (guide#vantages-words) ---`;
 }

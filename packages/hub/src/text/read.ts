@@ -6,7 +6,7 @@
  */
 import { splitKeys } from '@vantage/model';
 import { linksFor, titledLink } from './links.ts';
-import { headLink } from './read-lines.ts';
+import { headLink, namesLine } from './read-lines.ts';
 import { glossaryWord } from '../glossary/text.ts';
 import { goalsPlaceText } from './goals-place-text.ts';
 import type { AppContext } from '../context.ts';
@@ -96,7 +96,7 @@ async function namedLine(ctx: AppContext, p: Principal, body: string, own: strin
     const l = links.get(k);
     return l?.title ? [titledLink(k, l.title, l.url)] : [];
   });
-  return named.length ? `--- names: ${named.join(', ')} ---` : '';
+  return namesLine(named);
 }
 
 export async function read(ctx: AppContext, p: Principal, addresses: readonly string[], held: Readonly<Record<string, string>> = {}, limit: number = BUDGET.readChars): Promise<ReadAnswer> {
