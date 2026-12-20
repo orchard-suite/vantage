@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.131.0](https://github.com/orchard-suite/vantage/compare/v7.130.2...v7.131.0) (2026-12-20)
+
+### Features
+
+* **vantage:** place rows show where work stands ([2833cb6](https://github.com/orchard-suite/vantage/commit/2833cb69b77dfff4ac9a5741f6be9dabe4a0fb17))
+
 ## [7.130.2](https://github.com/orchard-suite/vantage/compare/v7.130.1...v7.130.2) (2026-12-20)
 
 ### Bug Fixes
