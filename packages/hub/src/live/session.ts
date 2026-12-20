@@ -109,7 +109,7 @@ export interface LiveOpen {
 /** What a conversation got when it asked for its outside tools: a session, why there is none, or nothing to open. */
 export type LiveResult = { readonly open: LiveOpen } | { readonly failed: string } | undefined;
 
-const eventsAt = (runner: JobRunner, path: string): string => new URL(path, runner.events).toString();
+export const eventsAt = (runner: JobRunner, path: string): string => new URL(path, runner.events).toString();
 
 /**
  * Opens a person's live session, when the hub has a runtime with a gate

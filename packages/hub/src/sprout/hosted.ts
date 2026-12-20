@@ -25,6 +25,7 @@ import type { Answer, EventBody } from './contract.ts';
 import { HOST_AWAY_MS, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
 import { recordTurn } from './usage.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
+import { actsWaiting, untoldActs } from './act-store.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
@@ -156,10 +157,10 @@ export async function hostName(db: Db, at: Pick<Hosted, 'id' | 'title'>, text: s
   return `Vantage: ${at.title || titleFrom(wordsOf(text)) || 'a conversation'}`.slice(0, 200);
 }
 
-/** What the agent is handed for a message: what the conversation was sent from goes once, before the person's first words, as it goes to Sprout's own. */
+/** What the agent is handed for a message: what the conversation was sent from goes once, before the person's first words, and how each card it left ended since (GRF-2014), as they go to Sprout's own. */
 async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, text: string): Promise<string> {
-  const about = await untoldAbout(db, at.id);
-  return [about ? aboutText(about) : '', wordsOf(text)].filter((x) => x).join('\n\n');
+  const [about, told] = [await untoldAbout(db, at.id), await untoldActs(db, at.id)];
+  return [about ? aboutText(about) : '', told ?? '', wordsOf(text)].filter((x) => x).join('\n\n');
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one. One its person has no place for waits, closed, until one of theirs goes quiet. */
@@ -445,7 +446,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: e.model, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ...(message ? { message } : {}) });
           }
           // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
-          bodies.push({ kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}) }, { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : 'done' });
+          bodies.push({ kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}) }, { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' });
           await flush();
           await keep(tx, at, { n: place, turn: null });
           await step(tx, at);

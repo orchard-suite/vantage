@@ -15,7 +15,7 @@ import { HELD, type Hold } from '../live/held.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { templateOf } from '../live/check.ts';
 import { endLive, openLive, type LiveResult } from '../live/session.ts';
-import { keepAct, MAX_WAITING } from './acts.ts';
+import { keepAct, TOO_MANY } from './act-store.ts';
 import type { Door, Held } from './session.ts';
 import { sproutServer, SPROUT_SERVER } from './tool-asks.ts';
 import { conversationSkills } from './skills/session.ts';
@@ -27,8 +27,6 @@ import { overrides } from '../roles.ts';
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
 
-/** What Sprout reads when a conversation already holds as many cards as it may. */
-export const TOO_MANY = `This reaches other people, so it would wait for the person's own Send, but ${MAX_WAITING} acts already wait on them in this conversation. It was not kept and nothing has gone. Tell the person to send or cancel what waits first.`;
 
 /** The tools held, under the template each came from. */
 function byTemplate(tools: readonly { readonly id: string }[]): string {

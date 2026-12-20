@@ -18,6 +18,7 @@ import { HttpError } from '../http.ts';
 import { liveBack } from '../live/session.ts';
 import { sharedBack } from '../sprout/shared-back.ts';
 import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
+import { HeldSchema, holdHosted } from '../sprout/host-acts.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
 
 export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -56,6 +57,9 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!kept) throw new HttpError(404, 'no files kept');
     return new Response(kept.body, { headers: { 'content-type': 'application/zstd', 'content-length': String(kept.size) } });
   });
+
+  reg.add({ method: 'post', path: '/sprout/shared/{id}/acts', summary: "Hold an act of a person's own conversation on the shared host for their Send (GRF-2014): the runtime's gate holds a served tool's act by its shape and hands the hub its inputs, which show as a card. Send hands them back to the runtime to make once; Cancel tells it to forget. Only the runtime's own agent or an admin holds one", tag: 'jobs', body: { act: "the runtime's id for the act", tool: 'the served tool', description: 'what the tool says of itself', inputs: 'the call: method, path, query, and body' }, responses: { '409': "a job's conversation, one no longer on the shared host, or one that holds too many cards" } });
+  app.post('/sprout/shared/:id/acts', async (c) => c.json(await holdHosted(ctx, principal(c), c.req.param('id'), await body(c, HeldSchema))));
 
   return app;
 }

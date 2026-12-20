@@ -14,7 +14,7 @@ const DAY_MS = 86_400_000;
 export type ActCount = 'held' | 'sent' | 'cancelled' | 'failed';
 
 /** Keeps that an act was held for a person's Send, or how it ended, apart from its conversation. */
-export async function countAct(db: Db, a: { readonly orgId: string; readonly userId: string; readonly via: 'hub' | 'gate'; readonly outcome: ActCount }): Promise<void> {
+export async function countAct(db: Db, a: { readonly orgId: string; readonly userId: string; readonly via: 'hub' | 'gate' | 'host'; readonly outcome: ActCount }): Promise<void> {
   await db.query('insert into sprout_act_counts (id, org_id, user_id, via, outcome) values ($1, $2, $3, $4, $5)', [`act_${randomId()}`, a.orgId, a.userId, a.via, a.outcome]);
 }
 
