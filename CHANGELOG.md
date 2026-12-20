@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.129.0](https://github.com/orchard-suite/vantage/compare/v7.128.2...v7.129.0) (2026-12-20)
+
+### Features
+
+* **vantage:** roadmap items carry type and feature ([611f709](https://github.com/orchard-suite/vantage/commit/611f709467d7714c07b562e1012dc5d3dd215e2a))
+
 ## [7.128.2](https://github.com/orchard-suite/vantage/compare/v7.128.1...v7.128.2) (2026-12-20)
 
 ### Bug Fixes
