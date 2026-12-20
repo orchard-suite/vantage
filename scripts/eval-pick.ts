@@ -53,6 +53,26 @@ export const INPUTS = ['skills', 'hooks', RIG_HOOK, 'evals', 'scripts/eval-hub.t
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
 const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/, /^packages\/(?:hub|app)\/src\/.*\.test\.tsx?$/];
 
+/**
+ * The suites that judge the hub itself, never the plugin agents load:
+ * Sprout's cases and the cold reader's. The plugin carries none of what they
+ * read, so a case of theirs that stays low files its work and holds nothing
+ * agents load (VAN-5047, as its owner ruled on 2026-12-19).
+ */
+export const HUB_SUITES: readonly string[] = [SPROUT_DIR, COLD_DIR];
+
+/** Whether a case judges what the plugin carries, so a low score holds the version agents load. */
+export const judgesPlugin = (c: Pick<Case, 'dir'>): boolean => !HUB_SUITES.includes(c.dir);
+
+/** What only the hub's own suites read: the hub's code and the app's, Sprout's cases and their runner. */
+const HUB_READS = [...COLD_READS, 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
+
+/** Whether a changed path is read only by the hub's own suites, and so is no change to the plugin agents load. */
+export function hubOnly(path: string): boolean {
+  const under = (roots: readonly string[]): boolean => roots.some((r) => path === r || path.startsWith(`${r}/`));
+  return under(HUB_READS) && !under(INPUTS.filter((i) => !HUB_READS.includes(i as (typeof HUB_READS)[number])));
+}
+
 /** Whether a path is one the evals judge. */
 export function isInput(path: string): boolean {
   return INPUTS.some((i) => path === i || path.startsWith(`${i}/`)) && !NOT_INPUTS.some((r) => r.test(path));

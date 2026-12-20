@@ -13,14 +13,17 @@
  * for its turn (one judge works on a machine at a time), reads which eval
  * inputs changed since the last commit that passed, and picks the cases
  * that change touches (eval-pick.ts). Nothing picked passes with no model
- * call. A pass moves `passed`. A case that stays low holds it, and
+ * call. A pass moves `passed`. A case of the plugin that stays low holds
+ * it, and
  * proposes one work item to the roadmap vantage.yaml names: the run works
  * by itself, so the hub takes its work only as a proposal (VAN-3201). A fault of the machinery
  * changes nothing: the run exits 75, and the next run judges the same
- * change.
+ * change. A case of the hub's own (its pages, Sprout) that stays low holds
+ * nothing agents load, since the plugin carries none of it: it proposes
+ * one work item of its own, kept while it stays low, and `passed` moves.
  *
  * Agents load the branch `evaluated`. After a run it moves, forward only,
- * to the newest release whose eval inputs are the ones that passed. The
+ * to the newest release whose plugin inputs are the ones that passed. The
  * release that carries a landing is cut after the landing, so a run that
  * passed waits a while for it.
  *
@@ -34,7 +37,7 @@ import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, wri
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, Fault, FAULT_EXIT, historyOf, judged, keepReports, oneAtATime, ownScores, recorded, SCORES, suiteIn, table, treeCopy, type Baseline, type Judged, type Take, type Verdict } from './eval-gate.ts';
-import { casesIn, isInput, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
+import { casesIn, hubOnly, isInput, judgesPlugin, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
 
 /** What a run of main passes its tree, so a run an older checkout's landing starts is told apart and judges nothing (VAN-5061). */
 export const OF_MAIN = 'of-main';
@@ -77,6 +80,9 @@ export function changedInputs(repo: Repo, from: string, to: string): string[] {
   return names.filter((n) => n !== MANIFEST || unversioned(shown(repo, from, n)) !== unversioned(shown(repo, to, n)));
 }
 
+/** The eval inputs between two commits that the plugin carries: a change only the hub's own suites read is none of the plugin's. */
+export const pluginInputs = (repo: Repo, from: string, to: string): string[] => changedInputs(repo, from, to).filter((p) => !hubOnly(p));
+
 /** The eval inputs a checkout changed since a commit: what it committed, what it has not, and files git does not track yet. */
 export function changedInTree(root: string, base: string): string[] {
   const repo = { dir: root, remote: 'origin' };
@@ -92,10 +98,12 @@ export interface Held {
   readonly item?: string;
 }
 
-/** What a machine knows between runs: the newest commit whose eval inputs passed, and what holds. */
+/** What a machine knows between runs: the newest commit whose eval inputs passed, what holds, and the hub's own cases that stay low. */
 export interface State {
   readonly passed?: string;
   readonly held?: Held;
+  /** The hub's own cases that stayed low, and the item proposed for them: they hold nothing agents load. */
+  readonly hub?: Omit<Held, 'commit'> & { readonly commit: string };
 }
 
 /** One run's bill: what it judged, how each case scored, and what it took. */
@@ -160,6 +168,41 @@ export interface Deps {
  * scores are in its body: a title made of them is refused by the hub.
  */
 export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
+
+/** The title of the item the hub's own low cases file: what is true for people when it is done. */
+export const HUB_TITLE = 'Every page Vantage shows tells a person back from a month away what waits on them';
+
+/** The work item the hub's own low cases file: what fell, and what done looks like. It holds no plugin version. */
+export function hubItem(commit: string, failed: readonly Verdict[], reports: string): string {
+  return [
+    '---',
+    `title: "${HUB_TITLE}"`,
+    'labels:',
+    '  size: S',
+    `  short: Hub cases fell at ${short(commit)}`,
+    '  horizon: next',
+    '---',
+    `An eval run of main found ${failed.length === 1 ? 'a case' : `${failed.length} cases`} of the hub's own below ${failed.length === 1 ? 'its' : 'their'} bar. The plugin agents load carries none of what ${failed.length === 1 ? 'it reads' : 'they read'}, so ${failed.length === 1 ? 'it holds' : 'they hold'} no version: the hub's pages or Sprout fall short of VAN-0014 until this is fixed.`,
+    '',
+    '## Why',
+    '',
+    `The run judged commit \`${short(commit)}\`. Each case here stayed low after a second look:`,
+    '',
+    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
+    '',
+    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
+    '',
+    '## Done when',
+    '',
+    '- Each case named above scores at or over its bar on an eval run.',
+    '',
+    '## For the agent',
+    '',
+    '- VAN-0014 says what a page owes its reader; VAN-5047 says a hub case holds no plugin version.',
+    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
+    '',
+  ].join('\n');
+}
 
 /** The work item a held version files: what fell, at which change, and what done looks like. */
 export function heldItem(commit: string, base: string | undefined, changed: readonly string[], failed: readonly Verdict[], reports: string): string {
@@ -226,10 +269,12 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
     return kept;
   };
   // What held still holds while the inputs stand as they did when the case fell: no run judges the same change twice.
-  if (state.held && !changedInputs(repo, state.held.commit, commit).length) return record({ picked: [], verdicts: [], outcome: 'held', usd: 0 });
+  // Only a change to what the plugin carries can free it: a change the hub's own suites alone read waits until it is.
+  if (state.held && !pluginInputs(repo, state.held.commit, commit).length) return record({ picked: [], verdicts: [], outcome: 'held', usd: 0 });
   const picked = state.passed ? pick(changed, all) : all;
+  const hubKept = state.hub ? { hub: state.hub } : {};
   if (!picked.length) {
-    writeState(home, { passed: commit });
+    writeState(home, { passed: commit, ...hubKept });
     return record({ picked: [], verdicts: [], outcome: 'nothing', usd: 0 });
   }
   const names = picked.map((c) => c.name);
@@ -240,13 +285,20 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
     if (!(e instanceof Fault)) throw e;
     return record({ picked: names, verdicts: [], outcome: 'fault', faults: e.faults, usd: 0 });
   }
-  const failed = result.verdicts.filter((v) => !v.ok);
+  const ofHub = new Set(picked.filter((c) => !judgesPlugin(c)).map((c) => c.name));
+  const low = result.verdicts.filter((v) => !v.ok);
+  const failed = low.filter((v) => !ofHub.has(v.name));
+  const hubLow = low.filter((v) => ofHub.has(v.name));
+  // A hub case still low keeps its item; one judged again and passed leaves it; one not judged this time stays as it was.
+  const stillLow = [...new Set([...(state.hub?.cases ?? []).filter((n) => !ofHub.has(n)), ...hubLow.map((v) => v.name)])];
+  const hubItemAt = hubLow.length ? (state.hub?.item ?? (await deps.file(hubItem(commit, hubLow, reportsOf(home, started).replace(homedir(), '~'))))) : state.hub?.item;
+  const hub = stillLow.length ? { hub: { commit: hubLow.length ? commit : state.hub!.commit, cases: stillLow, ...(hubItemAt ? { item: hubItemAt } : {}) } } : {};
   if (!failed.length) {
-    writeState(home, { passed: commit });
+    writeState(home, { passed: commit, ...hub });
     return record({ picked: names, verdicts: result.verdicts, outcome: 'passed', usd: result.usd });
   }
   const item = state.held?.item ?? (await deps.file(heldItem(commit, state.passed, changed, failed, reportsOf(home, started).replace(homedir(), '~'))));
-  writeState(home, { ...(state.passed ? { passed: state.passed } : {}), held: { commit, cases: failed.map((v) => v.name), ...(item ? { item } : {}) } });
+  writeState(home, { ...(state.passed ? { passed: state.passed } : {}), held: { commit, cases: failed.map((v) => v.name), ...(item ? { item } : {}) }, ...hub });
   return record({ picked: names, verdicts: result.verdicts, outcome: 'held', usd: result.usd });
 }
 
@@ -256,14 +308,15 @@ function remoteBranch(repo: Repo, branch: string): string | undefined {
 }
 
 /**
- * Moves the branch agents load to the newest release whose eval inputs are
- * the ones that passed, forward only, and answers the release it moved to.
- * A release that changed no eval input since the pass moves it with no run.
+ * Moves the branch agents load to the newest release whose plugin inputs
+ * are the ones that passed, forward only, and answers the release it moved
+ * to. A release that changed no eval input of the plugin's since the pass
+ * moves it with no run: the hub's own code is no part of what agents load.
  */
 export function promote(repo: Repo, passed: string): string | undefined {
   const at = remoteBranch(repo, BRANCH);
   const newer = lines(git(repo, 'tag', '--list', 'v*', '--sort=-version:refname', '--merged', `refs/remotes/${repo.remote}/main`, ...(at ? ['--no-merged', at] : []))).slice(0, 30);
-  const tag = newer.find((t) => !changedInputs(repo, t, passed).length);
+  const tag = newer.find((t) => !pluginInputs(repo, t, passed).length);
   if (!tag) return undefined;
   git(repo, 'push', '--quiet', repo.remote, `${tag}^{commit}:refs/heads/${BRANCH}`);
   return tag;
@@ -303,9 +356,11 @@ function judgeTree(tree: string, picked: readonly Case[], reports: string): Judg
   try {
     const result = judged(tree, takesOf(picked, casesIn(tree)), baseline);
     console.log(`\n${table(result.verdicts)}\n`);
-    if (result.verdicts.every((v) => v.ok)) {
+    // The plugin passed when every case of its own did; a hub case that stayed low keeps no score, and holds nothing.
+    const ofHub = new Set(picked.filter((c) => !judgesPlugin(c)).map((c) => c.name));
+    if (result.verdicts.every((v) => v.ok || ofHub.has(v.name))) {
       mkdirSync(dirname(SCORES), { recursive: true });
-      writeFileSync(SCORES, `${JSON.stringify(recorded(baseline, result.verdicts), null, 2)}\n`);
+      writeFileSync(SCORES, `${JSON.stringify(recorded(baseline, result.verdicts.filter((v) => v.ok)), null, 2)}\n`);
     }
     return result;
   } finally {
@@ -351,7 +406,7 @@ async function fileItem(tree: string, text: string): Promise<string | undefined>
 const say = (record: RunRecord): string =>
   ({
     nothing: `no eval input a case reads changed; ${short(record.commit)} passes with no run`,
-    passed: `${record.picked.length} ${record.picked.length === 1 ? 'case' : 'cases'} passed at ${short(record.commit)} in ${record.seconds} s, for $${record.usd.toFixed(2)}`,
+    passed: `${record.picked.length} ${record.picked.length === 1 ? 'case' : 'cases'} judged at ${short(record.commit)} in ${record.seconds} s, for $${record.usd.toFixed(2)}; the plugin passed${record.verdicts.some((v) => !v.ok) ? `, and the hub's ${record.verdicts.filter((v) => !v.ok).map((v) => v.name).join(', ')} stayed low` : ''}`,
     held: record.picked.length ? `${record.verdicts.filter((v) => !v.ok).map((v) => v.name).join(', ')} stayed low at ${short(record.commit)}; the branch ${BRANCH} holds` : `the branch ${BRANCH} still holds: the eval inputs stand as they did when a case fell`,
     fault: `the machinery stopped the run, and nothing was judged: ${(record.faults ?? []).join('; ')}`,
   })[record.outcome];

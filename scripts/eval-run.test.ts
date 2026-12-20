@@ -6,14 +6,14 @@ import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
 import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
-import { changedInputs, changedInTree, heldItem, HELD_TITLE, proposalOf, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { changedInputs, changedInTree, heldItem, HELD_TITLE, HUB_TITLE, proposalOf, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
 let repo: Repo;
 
 const git = (...args: string[]): string => {
-  const run = Bun.spawnSync(['git', '-C', work, '-c', 'user.name=A User', '-c', 'user.email=user@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args]);
+  const run = Bun.spawnSync(['git', '-C', work, '-c', 'user.name=A User', '-c', 'user.email=user@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.excludesFile=/dev/null', ...args]);
   if (run.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr.toString()}${run.stdout.toString()}`);
   return run.stdout.toString().trim();
 };
@@ -198,6 +198,58 @@ describe('an eval run of main', () => {
     expect(run).toMatchObject({ outcome: 'fault', faults: ['the usage limit stopped a run'], verdicts: [] });
     expect(readState(m.deps.home)).toEqual({ passed: before });
     expect(m.filed).toEqual([]);
+  });
+
+  test("a hub page case that stays low files its own item and holds nothing agents load, and a hub change alone moves the branch", async () => {
+    const m = machine((name) => (name === 'goals-page' ? 0.25 : 1));
+    put('scripts/cold/cases/goals-page.ts', 'export default {};\n');
+    put('packages/hub/src/web/goals.ts', 'export const words = "Goals";\n');
+    const before = land('feat: a page the cold reader reads');
+    writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: before }));
+    // A skill and a page change together: the skill's case passes, the page's case stays low.
+    put('skills/roadmap/SKILL.md', '# Roadmap\n\nSize, order, and date every outcome.\n');
+    put('packages/hub/src/web/goals.ts', 'export const words = "Goals you may see";\n');
+    const commit = land('feat: date outcomes, and say more on goals');
+    const released = release('1.3.0');
+    const run = await runAfter(work, commit, m.deps);
+    expect(run).toMatchObject({ outcome: 'passed', picked: ['roadmap-plans', 'goals-page'] });
+    expect(readState(m.deps.home)).toEqual({ passed: commit, hub: { commit, cases: ['goals-page'], item: 'SHOPW-1' } });
+    expect(m.filed.length).toBe(1);
+    expect(m.filed[0]).toContain(`title: "${HUB_TITLE}"`);
+    expect(m.filed[0]).toContain('- `goals-page` scored 0.25 over 3 runs. Its bar is 0.70.');
+    expect(promote(repo, commit)).toBe('v1.3.0');
+    expect(evaluated()).toBe(released);
+
+    // The page changes again and still falls short: the same item stands, and nothing more is filed.
+    put('packages/hub/src/web/goals.ts', 'export const words = "Your goals";\n');
+    const again = land('fix: goals words');
+    expect(await runAfter(work, again, m.deps)).toMatchObject({ outcome: 'passed', picked: ['goals-page'] });
+    expect(m.filed.length).toBe(1);
+    expect(readState(m.deps.home).hub).toEqual({ commit: again, cases: ['goals-page'], item: 'SHOPW-1' });
+    // A release that changed only the hub's code is the plugin that passed: the branch moves to it.
+    const hubOnly = release('1.3.1');
+    expect(promote(repo, again)).toBe('v1.3.1');
+    expect(evaluated()).toBe(hubOnly);
+
+    // Fixed, the page passes and its item is let go.
+    const fixed = machine();
+    writeFileSync(join(fixed.deps.home, 'state.json'), JSON.stringify(readState(m.deps.home)));
+    put('packages/hub/src/web/goals.ts', 'export const words = "No goal waits on you";\n');
+    const fix = land('fix: goals say what waits');
+    expect(await runAfter(work, fix, fixed.deps)).toMatchObject({ outcome: 'passed', picked: ['goals-page'] });
+    expect(readState(fixed.deps.home)).toEqual({ passed: fix });
+  });
+
+  test('a plugin hold is freed only by a change to what the plugin carries', async () => {
+    const m = machine((name) => (name === 'decide-asks-who' ? 0.3 : 1));
+    const before = git('rev-parse', 'HEAD');
+    writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: before }));
+    put('skills/decide/SKILL.md', '# Decide\n\nGuess again who decided.\n');
+    const commit = land('feat: guess again');
+    expect(await runAfter(work, commit, m.deps)).toMatchObject({ outcome: 'held', picked: ['decide-asks-who'] });
+    put('packages/hub/src/web/goals.ts', 'export const words = "Nothing waits on you";\n');
+    expect(await runAfter(work, land('fix: goals words again'), m.deps)).toMatchObject({ outcome: 'held', picked: [], usd: 0 });
+    expect(m.filed.length).toBe(1);
   });
 
   test('the item of a held version has a title the hub takes, and names its cases in its body', () => {
