@@ -1484,7 +1484,7 @@ cache"). Fill it when you write the item.
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
     look: schedule    # where it opens: schedule (default), initiatives, ranked, timeline, path, or flow
-    toward: PLAN-30   # with look: path, the initiative to follow; else the first one with parts
+    toward: PLAN-30   # with look: path, the epic to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
 
@@ -1900,7 +1900,7 @@ What a person owns, holds, or asked for, and what is coming.
 #### Orchestrate {#word-orchestrate}
 
 The page with every program's roadmap, where a person runs the work:
-its initiatives in order with the orders in motion, its builders, and
+its epics in order with the orders in motion, its builders, and
 its timeline.
 
 - **In files:** `/orchestrate`, `#orchestrate`, `/map`
@@ -1943,8 +1943,7 @@ in one act from Create.
 
 #### Roadmap {#word-roadmap}
 
-A program's plan: its initiatives in the order they come, each in now,
-next, or later.
+A program's epics in the order they come, each in now, next, or later.
 
 #### Epic {#word-epic}
 
@@ -1959,10 +1958,24 @@ gives each epic a row, its lane; a lane is never a thing that holds work.
   code also `initiative`, `stream`, and `outcome`
 - **Replaces:** initiative, outcome, stream, workstream
 
+#### Plan {#word-plan}
+
+A set of work a person chose, in the order they gave. It has a name, an
+owner, and a goal in one line. Any item may be in it, a person's work
+and an agent's alike, and an item is in one plan at a time. A plan is a
+draft until its owner says it runs, and closed when it ends. An epic is
+never in a plan; its work is.
+
+- **In files:** `plan`, and a space's list `<space>/plans`
+
+#### Sprint {#word-sprint}
+
+A plan with a start and an end.
+
 #### Item {#word-item}
 
-Anything tracked, with a key people say (`SW-12`): an initiative, a part,
-a task, a risk, a goal.
+Anything tracked, with a key people say (`SW-12`): an epic, a part, a
+task, a risk, a goal.
 
 #### Part {#word-part}
 
@@ -1983,7 +1996,7 @@ one. In prose about any item, say type.
 
 #### Task {#word-task}
 
-A thing a person does, with no plan and no proof behind it.
+A thing a person does, with no design and no proof behind it.
 
 #### Goal {#word-goal}
 
@@ -1996,7 +2009,7 @@ A dated point that work gathers toward.
 
 #### Now, next, later {#word-now-next-later}
 
-When an initiative is planned to happen.
+When an epic is planned to happen.
 
 - **In files:** `horizon`
 
@@ -2023,7 +2036,7 @@ or run that takes it picks it up.
 
 #### Set aside {#word-set-aside}
 
-Taken out of its initiative's line by its owner, without finishing.
+Taken out of its epic's line by its owner, without finishing.
 
 ### Agents
 
@@ -4183,11 +4196,11 @@ its proof:
   what is reworked, what retires, the records it owes), then weigh the
   fix against the program's lines when it was asked from outside the
   team or trips one of the four wires, and write that with `align`.
-- The hub knows when a plan is ready (VAN-5043): its body has a Done
+- The hub knows when an item is shaped (VAN-5043): its body has a Done
   when list, it has a `size`, no unknown it waits on is open, and its
   fix goes against no line (weighed and it fits, where the ask came
   from outside the team). An
-  item read in `shaping` says `plan: ready`, or `plan: not ready: it
+  item read in `shaping` says `shape: ready`, or `shape: not ready: it
   needs ...` with what is missing and who wrote it, and the move into
   `ready` is refused, for people and agents alike, until it is. Nobody
   sets it: give the item what it lacks.
@@ -4939,6 +4952,7 @@ them makes alternatives, and parentheses group them:
 | `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
 | `epic` | an epic's key: the work in it, every item below it at any depth and never the epic itself; `*` for work in any epic; `none` for work in no epic, part of nothing and with no part of its own (VAN-3211) |
+| `plan` | a plan's key or its name (`plan: "Sprint 4"`): the work in it, in the order its person gave; `*` for work in any plan; `none` for work in no plan (VAN-3211, guide#plans) |
 | `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any space you may read (VAN-5011) |
 | `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the epic, its parts, and up to four waits each way from them, as you may read them |
@@ -4953,12 +4967,13 @@ them makes alternatives, and parentheses group them:
 
 The answer is shaped by four more: `sort:` (`rank`, the type's order and
 the default for one type; `updated`, newest first and the default across
-types; `created`; `age`, longest in its state first; `key`; `forecast`,
-soonest first; `lineup`, the order of the lineup of the scope `scope:`
+types; `plan`, the order a person gave the work of a plan and the
+default when the query names one; `created`; `age`, longest in its
+state first; `key`; `forecast`, soonest first; `lineup`, the order of the lineup of the scope `scope:`
 names, each lined-up item before its parts and the rest after, newest
 first (guide#steering-a-department); `-` before one turns it round),
 `columns:` (any of
-`parent`, `epic`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
+`parent`, `epic`, `plan`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `duplicates`,
 `came-from` (an item's key, or a ticket as `connector#KEY`), `proof`, `owner`, `scope`, `asker`, `ref`, `created`, `moved`, `forecast`),
 `limit:` (at
 most 100, 40 by default), and `page:`.
@@ -5006,7 +5021,7 @@ kind: SW state: open label: area=api sort: age
 
 A change is `move` (with `note`), `note`, `label: name=value` (`name=`
 clears it), `owner` (or `none`), `scope` (or `none`), `parent` (or
-`none`), `delegate` (`yes`, `no`, or an agent), `watch` (`yes` or `no`),
+`none`), `plan` (a plan's key or name, or `none`), `delegate` (`yes`, `no`, or an agent), `watch` (`yes` or `no`),
 `hold`, `release`, `discard` (with `note`), or `restore` (on a query
 with `is: discarded`). Each is its own event through the same gate as a
 single act, so it makes only what you could make by hand. It never
@@ -7634,6 +7649,45 @@ kind: { name: Agent watchlist, base: follow-up }
   `vantage_write` to the type's list, and link the journal day's line
   to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
+
+### Plans
+
+A plan is a set of work a person chose, in the order they gave
+(VAN-3211). It is an item of the type `plan`, in a space's Plans list
+(`<space>/plans`), which the first plan filed there makes: a name, an
+owner (the person who made it, unless it names another), a goal in one
+line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
+`draft`, `running`, and `closed`, and only a person runs or closes one.
+
+- Any item may be in a plan: a story, a bug, a task, a person's work
+  and an agent's alike, from any space its person writes. An item is in
+  one plan at a time. A plan is never in a plan. An epic is never in a
+  plan; its work is, and the refusal names the command that adds it.
+- Put work in a plan only when a person asks. An agent working by
+  itself (a run that holds an order, or one in the background) changes
+  no plan: the hub refuses it. Say what you would plan in a note or a
+  proposal.
+- A draft takes work from anyone who writes its space and the item's.
+  A running plan takes work only from its owner's own hand, never an
+  agent's: the owner said this work starts. A closed plan takes none.
+  Taking an item out, or moving it inside its plan, asks nobody.
+- One item: `{"actions": [{"item": "SW-12", "plan": "Sprint 4"}]}`. It
+  goes last. `place` says where instead: `first`, `last`, `{"before":
+  "SW-9"}`, or `{"after": "SW-9"}`, beside an item in the same plan.
+  The same call with a new `place` moves it. `"plan": "none"` takes it
+  out. A plan is named by its key or by its name among the open plans
+  you may see; a name two plans share is refused with their keys.
+- Many items: a command, `kind: SW state: open label: area=api | plan:
+  PLAN-4`. They join in key order, each last.
+- In an item's text, `plan:` is its plan's key, and yours to write.
+  `planned:` is the hub's: its place and the plan's state, `3 of 12 in
+  PLAN-4 (Sprint 4), draft`.
+- Read a plan's work with the query: `vantage_outline ?plan: PLAN-4`
+  answers it in the plan's order. `plan: none` is the work in no plan.
+  The Work list groups by Plan.
+- Joining a plan, leaving it, and moving in it are events on the item,
+  so its history says who planned it and when, and undoing a run puts
+  each item back.
 
 ### Orders
 
@@ -10636,7 +10690,7 @@ Asked what is next, what can run, or what is open, answer with facts
 from `program/<scope>#next` and `program/<scope>#asks`, never from this
 conversation:
 
-- **The initiatives:** each one running, its run, and its next item.
+- **The epics:** each one running, its run, and its next item.
 - **Side by side:** the items that may start beside them, which share no
   item with a running epic.
 - **Off the roadmap:** each item `#next` lists there. Sort or close it in

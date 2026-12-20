@@ -20,7 +20,6 @@ import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
 import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { partDaysOf, proofAtSql, spanFrom, spanOf, spanSql, type PartDays, type Span } from './dates.ts';
-import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
 import { clockOf, dayOf, whenText } from '../day.ts';
@@ -36,7 +35,6 @@ import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
 import { askerStanding, type AskerStanding } from '../filers.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
-import { forecastOf } from '../forecast/plan.ts';
 import { moneyOf, type MoneyView } from '../money/outcome.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
@@ -46,8 +44,7 @@ import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
 import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
-import { lineupPlaces, lineupSql } from '../steering/load.ts';
-import { lineupOf } from '../steering/rules.ts';
+import { orderOf } from './list-order.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
 import { actingText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
@@ -56,6 +53,7 @@ import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn, type Alignment } from './align.ts';
 import type { Criterion } from './criteria.ts';
 import { planOfItem, type PlanReady } from './plan-ready.ts';
+import { planPlace, type PlanPlace } from './plans.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 
@@ -117,6 +115,8 @@ export interface Card {
   readonly criteria?: readonly Criterion[];
   /** Where its plan is approved: whether the plan is ready, what it lacks, and who wrote it (VAN-5043). */
   readonly plan?: PlanReady;
+  /** The plan it is in (VAN-3211), a set of work in a person's order, and its place there. */
+  readonly inPlan?: PlanPlace;
   /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
   readonly stale?: StaleCard;
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064). */ readonly failed?: NonNullable<ItemState['failed']>;
@@ -220,6 +220,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const { turn, parts: said } = await itemTurn(ctx, item, def);
   const { owner, asker, holders, claim, criteria, talking } = said;
   const plan = await planOfItem(ctx, def, item);
+  const inPlan = await planPlace(ctx, p, item);
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
   const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
   return {
@@ -260,6 +261,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
     ...(plan ? { plan } : {}),
+    ...(inPlan ? { inPlan } : {}),
     ...(await staleOf(ctx, p, item)),
     ...(item.failed ? { failed: item.failed } : {}),
     ...claim, ...talking,
@@ -392,48 +394,6 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
     }),
     total,
   };
-}
-
-/**
- * How a list orders its rows. A list of one kind shows the kind's order: by
- * horizon in its choice order when it has one, then by rank, then newest
- * first, so an unranked kind of work reads newest first as it always has.
- * A list across kinds reads newest first. A query's sort names another
- * order (VAN-3042), and `-` turns it round; the key breaks every tie.
- */
-export async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, params: unknown[]): Promise<string> {
-  const by = q.sort?.by ?? (q.kinds?.length === 1 ? 'rank' : 'updated');
-  const turn = (col: string, natural: 'asc' | 'desc'): string => `${col} ${(natural === 'asc') !== !!q.sort?.desc ? 'asc nulls last' : 'desc nulls last'}`;
-  switch (by) {
-    case 'updated':
-      return `${turn('i.active_at', 'desc')}, i.key`;
-    case 'created':
-      return `${turn('i.created_at', 'desc')}, i.key`;
-    case 'age':
-      return `${turn('i.state_since', 'asc')}, i.key`;
-    case 'key':
-      return `${turn("split_part(i.key, '-', 1)", 'asc')}, ${turn('i.number', 'asc')}`;
-    case 'forecast': {
-      const fc = await forecastOf(ctx.db, p.orgId);
-      params.push(Object.entries(fc.items).sort((a, b) => a[1].p85.localeCompare(b[1].p85) || a[1].p50.localeCompare(b[1].p50)).map(([id]) => id));
-      return `${turn(`array_position($${params.length}::text[], i.id)`, 'asc')}, i.key`;
-    }
-    case 'lineup': {
-      // A scope's lineup (VAN-3086), spread down the parts of each lined-up item; the rest after it, newest first.
-      const scope = q.sort?.scope ?? q.scope;
-      if (!scope) throw badRequest('sort: lineup orders by one scope\'s lineup; name the scope with scope: <id> (guide#steering-a-department)');
-      const places = await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, scope));
-      return `${lineupSql(places, params, !!q.sort?.desc)}, i.updated_at desc, i.key`;
-    }
-    case 'rank': {
-      if (q.kinds?.length !== 1) return 'i.updated_at desc, i.key';
-      const kind = await kindNamed(ctx.db, p.orgId, q.kinds[0]!);
-      const choices = kind ? horizonOf(kind.definition) : undefined;
-      if (!choices) return orderSql(undefined);
-      params.push([...choices]);
-      return orderSql(params.length);
-    }
-  }
 }
 
 export interface Change {

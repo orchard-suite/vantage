@@ -3955,7 +3955,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Reporter on every surface for this base. A tracker import with no
   mapping lands here, each tracker state on the state that says the same.
 - **Each step shows whether its work is done (VAN-5043).** The hub works
-  out on each read whether a plan is ready, from the needs its approval
+  out on each read whether an item is shaped, from the needs its approval
   names, and says what is missing and who wrote it; the item's text, its
   page, and the gate's refusal read the same needs. A state whose work is
   a person's names its Sprout button and its guide topic (`sprout`,
@@ -4308,6 +4308,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   an order, an insight, a goal, an entry on the agent watchlist, and a
   task on its own person's to-do; and it stamps a copy of a plan a
   person made.
+- **Plans.** A plan is a set of work a person chose, in the order they
+  gave (VAN-3211). The hub ships the type `plan`, and a space keeps its
+  plans in one Plans list, made with its first plan: a name, an owner, a
+  goal in one line, and, for a sprint, a start and an end. A plan is a
+  draft, running, or closed, and only a person runs or closes one. Any
+  item may be in a plan, a person's work and an agent's alike, and an
+  item is in one plan at a time; a plan is never in a plan, and an epic
+  never is, its work is. Joining a plan, leaving it, and moving in it
+  are one event on the item, `planned`, so its history tells it and an
+  undo reverses it. A draft takes work from anyone who writes its space
+  and the item's; a running plan takes it only from its owner's own
+  hand; a closed plan takes none; an agent working by itself changes no
+  plan. An item is put in a plan through the put verb (`plan`, with
+  `place`), the item tool, its text (`plan:`), or a command (`| plan:`).
+  The query reads a plan's work in its order (`plan:`, `sort: plan`,
+  `columns: plan`), the Work list shows and groups by Plan, and an
+  item's text says its place (`planned:`). Whether an item is ready for
+  its approval reads `shape:` in its text, never `plan:`.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders

@@ -1,0 +1,27 @@
+vantage: 1
+title: Plan
+description: The kind of plan the hub ships (VAN-3211). A plan is a set of work a person filled by hand, in the order they gave. It has a name, an owner (a person or a team), a goal in one line, and its work. Any item may join, and an item is in one plan at a time. A plan with a start and an end is a sprint; one with neither stays open until its owner closes it. A draft takes work from anyone who writes its space; a running plan takes it only from its owner's own hand; a closed plan keeps its history. An epic is never in a plan, its work is. A space keeps one Plans list, made with its first plan.
+kind:
+  prefix: PLAN
+  name: Plan
+  labels:
+    - { name: goal, type: text, title: Goal }
+    - { name: start, type: date, title: Starts }
+    - { name: end, type: date, title: Ends }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a plan moves
+    question: When does a plan run, and who closes it?
+    direction: down
+    states:
+      - { id: draft, text: Draft, class: not-started, description: "Being filled; nothing in it starts" }
+      - { id: running, text: Running, class: in-progress, description: "Its owner said it runs; from here only its owner adds work to it" }
+      - { id: closed, text: Closed, class: done, description: "Its end came, or its owner closed it; its history stays" }
+    moves:
+      - { from: draft, to: running, label: run, who: [owner, people] }
+      - { from: running, to: draft, label: stop, who: [owner, people], needs: [note] }
+      - { from: running, to: closed, label: close, who: [owner, people] }
+      - { from: draft, to: closed, label: close, who: [owner, people] }
+      - { from: closed, to: draft, label: reopen, who: [owner, people], needs: [note] }

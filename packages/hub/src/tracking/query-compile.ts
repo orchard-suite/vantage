@@ -126,6 +126,9 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
     // The epic a piece of work sits in (VAN-3211) is the item at the top of what it is part of: one epic's work, work in any epic, or work in none.
     case 'epic':
       return { epic: v === '*' ? 'any' : v.toLowerCase() === 'none' ? 'none' : v.toUpperCase() };
+    // The plan a piece of work is in (VAN-3211), by its key or its name: one plan's work, work in any plan, or the backlog.
+    case 'plan':
+      return { plan: v === '*' ? 'any' : v.toLowerCase() === 'none' ? 'none' : v };
     case 'under':
       return { under: v.toUpperCase() };
     case 'rests-on':

@@ -30,7 +30,7 @@ const YES = 'yes';
 export const HELD = 'held';
 
 /** Kinds whose items are no builder's work: claiming one opens no order. */
-const NOT_BUILT = new Set(['order', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk']);
+const NOT_BUILT = new Set(['order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk']);
 
 /** An item (aliased `i`) is an item of an open or held order: itself, or an item above it. */
 const ORDERED = `with recursive up(id, parent_id) as (

@@ -307,6 +307,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'placed':
       case 'against':
         break;
+      case 'planned':
+        if (!d.moved) push(d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`);
+        break;
       case 'linked':
         push(linkedText(d.rel, e.target ?? d.target));
         break;

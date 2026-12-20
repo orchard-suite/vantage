@@ -6,7 +6,7 @@ import type { BaseKind } from '@vantage/model';
  * inboxes, by the shipped kind each builds on, with what the job reads as
  * inside its own space.
  */
-export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', 'follow-up': 'Agent watchlist', order: 'Orders' };
+export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', 'follow-up': 'Agent watchlist', order: 'Orders', plan: 'Plans' };
 
 /**
  * What a kind reads as to a person inside its own space: its job's word

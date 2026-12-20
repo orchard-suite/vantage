@@ -12,6 +12,7 @@ import { likeText, maybe } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { blended, findItem, visibleWhere, type Reach } from './access.ts';
+import { planNamed } from './plans.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
@@ -82,6 +83,8 @@ export interface FindQuery {
   readonly parent?: string;
   /** An epic's key, for every item below it at any depth and never the epic itself; `any` for work that is part of something; `none` for work in no epic: part of nothing, with no part of its own (VAN-3211). */
   readonly epic?: string;
+  /** A plan's key or name, for the work in it (VAN-3211); `any` for work in a plan; `none` for the backlog, work in no plan. */
+  readonly plan?: string;
   /** An item's key: the item and every item below it, at any depth (VAN-5011). */
   readonly under?: string;
   /** An item's key or a record's citation: the approved items whose footing names it (VAN-3111). */
@@ -209,6 +212,9 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     const top = await findItem(ctx, p, q.epic, reach);
     add((n) => `i.id in (with recursive t(id) as (select c.id from items c where c.parent_id = $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
   }
+  if (q.plan === 'any') where.push('i.plan_id is not null');
+  else if (q.plan === 'none') where.push('i.plan_id is null');
+  else if (q.plan) add((n) => `i.plan_id = $${n}`, (await planNamed(ctx, p, q.plan)).item.id);
   if (q.under) {
     const top = await findItem(ctx, p, q.under, reach);
     add((n) => `i.id in (with recursive t(id) as (select $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
@@ -275,7 +281,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
  */
 /** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */
 function namesPlace(q: FindQuery): boolean {
-  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || (q.epic && q.epic !== 'any' && q.epic !== 'none') || q.under || q.restsOn);
+  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || (q.epic && q.epic !== 'any' && q.epic !== 'none') || (q.plan && q.plan !== 'any' && q.plan !== 'none') || q.under || q.restsOn);
 }
 
 export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[] }> {

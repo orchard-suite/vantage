@@ -16,7 +16,7 @@ export const FATES = ['you', 'agent', 'someone', 'hub', 'unknown'] as const;
 export type Fate = (typeof FATES)[number];
 
 /** The events that can end a card: a move, an answer, a link, a new holder. A note or a run's progress ends none. */
-const ENDS = ['moved', 'answered', 'withdrawn', 'linked', 'unlinked', 'assigned', 'delegated', 'discarded', 'claimed', 'released', 'changed', 'scoped', 'placed', 'rekinded', 'relocated', 'merged', 'split', 'ticked', 'graded'];
+const ENDS = ['moved', 'answered', 'withdrawn', 'linked', 'unlinked', 'assigned', 'delegated', 'discarded', 'claimed', 'released', 'changed', 'scoped', 'placed', 'planned', 'rekinded', 'relocated', 'merged', 'split', 'ticked', 'graded'];
 
 interface Ending {
   readonly card: string;

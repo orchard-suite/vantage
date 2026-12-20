@@ -215,7 +215,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), sq ? workBehind(ctx, p, keys) : new Map()]);
+  const [cols, forecasts, work] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), sq ? workBehind(ctx, p, keys) : new Map()]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {
@@ -225,10 +225,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
       working.set(r.item.key, { ms: Math.max(0, Date.now() - Date.parse(r.started)), ...(step ? { step } : {}), ...(r.spend ? { spend: money(r.spend.amount, r.spend.currency) } : {}) });
     }
   }
-  // Each epic the rows sit in, with its title, for the groups of the Epic grouping; a top item with parts on the page is an epic too.
-  const epicKeys = [...new Set([...cols.values()].map((c) => c['epic']).filter((k): k is string => !!k && k !== 'none'))];
-  const epics = new Map([...(await titlesOf(ctx.dbRead, p.orgId, epicKeys))].map(([k, n]) => [k, n.title] as const));
-  for (const r of rows) if (!epics.has(r.key)) epics.set(r.key, r.title);
+  // Each epic and each plan the rows sit in, with its title, for the groups of the Epic and Plan groupings; a top item with parts on the page is an epic too.
+  const sitsIn = [...new Set([...cols.values()].flatMap((c) => [c['epic'], c['plan']]).filter((k): k is string => !!k && k !== 'none'))];
+  const titles = new Map([...(await titlesOf(ctx.dbRead, p.orgId, sitsIn))].map(([k, n]) => [k, n.title] as const));
+  for (const r of rows) if (!titles.has(r.key)) titles.set(r.key, r.title);
   const items: ItemRow[] = rows.map((r) => {
     const f = forecasts.get(r.key);
     const run = working.get(r.key);
@@ -256,7 +256,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(current ? { stateMore: (s: string) => at(withClause(filters.query, ['state', 'class'], `state: ${s}`), 'list') } : {}),
     ...(byState && display.view === 'board' ? { weekNote: doneQuery === DONE_WINDOW ? 'Finished this week' : `Holds ${doneQuery}` } : {}),
     days: folded.grouping,
-    epics,
+    titles,
     check,
   }).concat(sq ? [workGrouping] : []);
   const events = current ? await eventsOf(ctx, current) : undefined;

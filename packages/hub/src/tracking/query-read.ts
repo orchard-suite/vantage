@@ -44,16 +44,16 @@ const TICKET = /^ticket:([^:]+):(.+)$/;
 async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
   const out = new Map<string, Record<string, string>>(keys.map((k) => [k, {}]));
   if (!keys.length || !columns.length) return out;
-  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; scope: string | null; asker: string | null; ref: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
+  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; top: string | null; plan: string | null; scope: string | null; asker: string | null; ref: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
     `select i.id, i.key, coalesce((select jsonb_agg(jsonb_build_object('rel', l.rel, 'target', l.target)) from item_links l where l.item_id = i.id), '[]'::jsonb) as links,
-            i.parent_id as parent, ${columns.includes('epic') ? TOP_OF : 'null::text'} as top, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
+            i.parent_id as parent, i.plan_id as plan, ${columns.includes('epic') ? TOP_OF : 'null::text'} as top, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
             (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.ref, i.created_at, i.state_since,
             (select count(*)::int from items c where c.parent_id = i.id and c.class = 'done') as parts_done, (select count(*)::int from items c where c.parent_id = i.id) as parts
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, [...keys]],
   );
   // The other items a column names, kept to the ones this reader may see.
-  const named = [...new Set(items.flatMap((i) => [...(i.parent ? [i.parent] : []), ...(i.top ? [i.top] : []), ...i.links.filter((l) => Object.values(ITEM_COLUMNS).includes(l.rel as LinkRel)).map((l) => l.target)]))];
+  const named = [...new Set(items.flatMap((i) => [...(i.parent ? [i.parent] : []), ...(i.top ? [i.top] : []), ...(i.plan ? [i.plan] : []), ...i.links.filter((l) => Object.values(ITEM_COLUMNS).includes(l.rel as LinkRel)).map((l) => l.target)]))];
   const vis = visibleWhere(reach, 3);
   const seen = named.length ? new Map((await ctx.dbRead.query<{ id: string; key: string }>(`select i.id, i.key from items i where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [p.orgId, named, ...vis.params])).map((r) => [r.id, r.key])) : new Map<string, string>();
   // A came-from that names a ticket on another tracker reads as its connector and key: work-hub#OPS-12.
@@ -70,6 +70,7 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
       if (rel) c[col] = i.links.filter((l) => l.rel === rel).map((l) => seen.get(l.target) ?? (rel === 'came-from' ? ticketText(l.target) : undefined)).filter((k): k is string => !!k).join(', ') || 'none';
       else if (col === 'parent') c[col] = (i.parent && seen.get(i.parent)) || 'none';
       else if (col === 'epic') c[col] = (i.top && seen.get(i.top)) || 'none';
+      else if (col === 'plan') c[col] = (i.plan && seen.get(i.plan)) || 'none';
       else if (col === 'parts') c[col] = i.parts ? `${i.parts_done}/${i.parts} done` : 'none';
       else if (col === 'decision') c[col] = (await Promise.all(i.links.filter((l) => l.rel === 'decision').map((l) => linkText(ctx, 'decision', l.target)))).join(', ') || 'none';
       else if (col === 'proof') c[col] = await proofLine(ctx.dbRead, { id: i.id, links: i.links.map((l) => ({ rel: l.rel as LinkRel, target: l.target })) });

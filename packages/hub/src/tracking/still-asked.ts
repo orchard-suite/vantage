@@ -15,7 +15,7 @@ export function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Pri
 }
 
 /** The changes that can settle what a question asked: where the item sits, what it says, who holds it, and its state. Talk, claims, and the question's own events never do. */
-const SETTLING: ReadonlySet<EventData['type']> = new Set<EventData['type']>(['changed', 'moved', 'linked', 'unlinked', 'assigned', 'scoped', 'placed', 'rekinded', 'delegated', 'ticked', 'split', 'merged']);
+const SETTLING: ReadonlySet<EventData['type']> = new Set<EventData['type']>(['changed', 'moved', 'linked', 'unlinked', 'assigned', 'scoped', 'placed', 'planned', 'rekinded', 'delegated', 'ticked', 'split', 'merged']);
 
 /** How much of the question the reminder quotes. */
 const QUOTE_MAX = 80;

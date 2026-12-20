@@ -2,7 +2,7 @@
  * Kinds and items in the text space. A kind's prefix outlines its items as
  * rows; an item reads as its card and body, and its notes, history, links,
  * and files are parts read a page at a time. Write makes an item at a
- * kind's prefix; patch and write change its title, labels, parent, owner, scope, and body
+ * kind's prefix; patch and write change its title, labels, parent, plan, owner, scope, and body
  * through the same put every other door calls.
  */
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
@@ -412,7 +412,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindToFile(ctx, p, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}; ${await listsHere(ctx, p, target.prefix)}`);
-    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
@@ -442,6 +442,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       ...(next.title !== undefined && next.title !== before.title ? { title: next.title } : {}),
       labels,
       ...(next.parent !== undefined && next.parent !== before.parent ? { parent: next.parent } : {}),
+      ...(next.plan !== before.plan ? { plan: next.plan === undefined || next.plan === 'none' ? null : next.plan } : {}),
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),
       ...(next.scope !== before.scope ? { scope: next.scope ?? null } : {}),
       ...(!f.kind.definition.owner && next.body !== before.body ? { body: next.body } : {}),

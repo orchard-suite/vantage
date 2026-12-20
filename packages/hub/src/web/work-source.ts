@@ -78,6 +78,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'due', text: 'Due', track: 'minmax(90px,auto)' },
     { id: 'forecast', text: 'Forecast', track: 'minmax(96px,auto)' },
     { id: 'epic', text: 'Epic', track: 'minmax(90px,auto)' },
+    { id: 'plan', text: 'Plan', track: 'minmax(90px,auto)' },
     { id: 'parent', text: 'Parent', track: 'minmax(90px,auto)' },
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
     { id: 'waits', text: 'Blocked', track: 'minmax(110px,auto)' },
@@ -101,13 +102,15 @@ const labelText = (v: unknown): string => (v === undefined || v === null ? '' : 
 const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r.columns['parent'] !== 'none' ? r.columns['parent'] : undefined);
 /** The epic a row sits in, from the column the page read. A top item with parts is an epic itself, and groups with its own work. */
 const epicOf = (r: ItemRow): string | undefined => (r.columns?.['epic'] && r.columns['epic'] !== 'none' ? r.columns['epic'] : undefined);
+/** The plan a row is in (VAN-3211), from the column the page read. */
+const planOf = (r: ItemRow): string => (r.columns?.['plan'] && r.columns['plan'] !== 'none' ? r.columns['plan'] : '');
 const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.columns?.['parts'] && r.columns['parts'] !== 'none' ? r.key : '');
 
 /** Every choice label a drop can set. */
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's title by its key, for the groups of the Epic grouping. */ readonly epics?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'> }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
@@ -129,14 +132,16 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   // Across kinds a row may hold a value its own kind names and the shared list does not: it groups under that value, and no drop sets it.
   const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? cap(l.name), groups: [...l.choices!.map((v) => ({ id: v, text: cap(v), drop: { label: l.name, value: v } })), ...seen((r) => labelText(r.labels[l.name])).filter((g) => !l.choices!.includes(g.id)).map((g) => ({ ...g, text: cap(g.text) })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
   // An epic's group says its title where the page read it.
-  const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map((g) => ({ ...g, text: opts.epics?.get(g.id) ? `${g.id} ${opts.epics.get(g.id)}` : g.id })), { id: '', text: 'No epic' }] };
+  const titled = (g: Group): Group => ({ ...g, text: opts.titles?.get(g.id) ? `${g.id} ${opts.titles.get(g.id)}` : g.id });
+  const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map(titled), { id: '', text: 'No epic' }] };
+  const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).map(titled), { id: '', text: 'No plan' }] };
   // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it.
   const open: Grouping[] = labelsOf(k)
     .filter((l) => !(l.type === 'choice' && l.choices?.length) && l.name !== 'due')
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, epics, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, epics, plans, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */
@@ -164,6 +169,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(r.due ? { due: duePillOf(r) ?? text(shortDay(r.due.date)) } : {}),
     ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}` }) } : {}),
     ...(epicOf(r) ? { epic: { kind: 'key', key: epicOf(r)! } } : {}),
+    ...(planOf(r) ? { plan: { kind: 'key', key: planOf(r) } } : {}),
     ...(parent ? { parent: { kind: 'key', key: parent } } : {}),
     ...(cols['parts'] && cols['parts'] !== 'none' ? { parts: text(cols['parts']) } : {}),
     ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
@@ -187,6 +193,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   for (const l of labelsOf(k)) if (l.name !== 'due') groups[`l-${l.name}`] = labelText(r.labels[l.name]);
   groups['parent'] = parent ?? '';
   groups['epic'] = epicGroup(r);
+  groups['plan'] = planOf(r);
   groups['work'] = r.work?.cls ?? '';
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;

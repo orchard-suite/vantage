@@ -35,6 +35,7 @@ import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
+import { planned } from './plans.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels } from './labels.ts';
 import { afterWrite } from './write-after.ts';
@@ -202,8 +203,9 @@ export interface PutInput {
   readonly edits?: readonly { readonly old: string; readonly new: string }[] | undefined;
   /** The item this one is part of, by key. */
   readonly parent?: string | undefined;
-  /** Where it goes among the items of its kind in its horizon. */
+  /** Where it goes among the items of its kind in its horizon; with `plan`, where it goes in that plan. */
   readonly place?: Place | undefined;
+  /** The plan it is in (VAN-3211), by key or name; null takes it out, to the backlog. */ readonly plan?: string | null | undefined;
   /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward, then the person who asked for it, then its space's owner. */
   readonly owner?: string | null | undefined;
   /** The scope it serves, from the scope tree; null serves its workspace's. A new item with none serves its workspace's. */
@@ -239,9 +241,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line.
+  // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line. A plan's title is its name.
   const judged = async (k: KindRow): Promise<void> => {
-    if (input.title?.trim() && !input.copied && !input.byHub && input.title !== found?.item.title) {
+    if (input.title?.trim() && !input.copied && !input.byHub && input.title !== found?.item.title && rootOf(k.definition) !== 'plan') {
       const kept = await keepTitles(ctx, p, [input.title], shapeOfKind(k.definition), input.body ?? (found ? ((await bodyOf(ctx, found.item)) ?? '') : ''));
       heard.said = kept.said;
       input = { ...input, title: kept.titles[0] };
@@ -286,7 +288,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
-    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
+    const set = (['labels', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
     if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.address} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
@@ -313,7 +315,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
     const start = startState(def);
-    const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
+    const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
@@ -322,7 +324,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       ...(placed ? placedEvents(id, placed) : []),
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
-    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
+    const inPlan = await planned(tx, ctx, p, def, { id, key: itemKey, plan: null, workspaceId: kind.workspace_id, links: [] }, input, events);
+    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${inPlan.map((w) => `, ${w}`).join('')}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
   return afterWrite(ctx, p, made, input.labels, true);
 }
@@ -372,11 +375,12 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const after = mergeLabels(s.labels, set.labels ?? {});
     if (set.labels) checkDates(def, after);
     // A new horizon without a place puts the item after the ranked ones there, until it is placed.
-    const placed = input.place ? await placement(tx, f.kind, s, after, input.place) : undefined;
+    const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, after, input.place) : undefined;
     const moved = set.labels && 'horizon' in set.labels && s.rank !== null;
     if (placed) events.push(...placedEvents(s.id, placed));
     else if (moved) events.push({ id: s.id, data: { type: 'placed', rank: null } });
-    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : [])];
+    const inPlan = await planned(tx, ctx, p, def, s, input, events);
+    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

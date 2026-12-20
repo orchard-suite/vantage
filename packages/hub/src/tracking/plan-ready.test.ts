@@ -41,7 +41,7 @@ describe("an item's plan", () => {
     const bare = (await card()).plan!;
     expect(bare).toMatchObject({ ready: false, missing: ['a Done when list', 'a size'] });
     expect(bare.by).toBe('ada@example.com');
-    expect(itemText(await card(), '')).toContain('plan: "not ready: it needs a Done when list and a size (written by');
+    expect(itemText(await card(), '')).toContain('shape: "not ready: it needs a Done when list and a size (written by');
     await put(t.ctx, p, { item: 'ADA-1', labels: { size: 'small' }, body: SHAPED }, 'b1');
     await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me' }, 'u1');
     await link(t.ctx, p, 'ADA-1', { rel: 'waits-on', target: 'ADA-2' }, 'l1');

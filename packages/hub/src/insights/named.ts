@@ -21,6 +21,7 @@ const NOUNS: Readonly<Record<string, string>> = {
   'follow-up': 'a follow-up',
   request: 'a request',
   order: 'an order',
+  plan: 'a plan',
   proposal: 'a proposal',
   task: 'a task',
 };
