@@ -192,7 +192,12 @@ export interface BundleHub {
   readonly stories?: readonly BundleStory[];
   /** Views this document once held that another holds now, each with that document's path. */
   readonly moved?: Readonly<Record<string, string>>;
+  /** The kind this document defines, by its address: what a roadmap of its own kind draws. */
+  readonly own?: string;
 }
+
+/** What a roadmap's `of` names: a kind's address, or the document's own kind, which the model writes as a dot. */
+export const ofKind = (of: string, hub: Pick<BundleHub, 'own'> | undefined): string => (of === '.' ? (hub?.own ?? '') : of);
 
 /** A page of another document that walks a picture of this one. */
 export interface BundleStory {
