@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.11](https://github.com/orchard-suite/vantage/compare/v7.112.10...v7.112.11) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** draw a trend point on its own day ([7f08a31](https://github.com/orchard-suite/vantage/commit/7f08a31732eb10b8f289a6d333717333dfe09095))
+
 ## [7.112.10](https://github.com/orchard-suite/vantage/compare/v7.112.9...v7.112.10) (2026-12-20)
 
 ### Bug Fixes
