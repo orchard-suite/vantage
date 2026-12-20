@@ -5,9 +5,9 @@ import { join } from 'node:path';
 // these feed it the end of a turn the way the host does.
 const SCRIPT = join(import.meta.dir, 'key-titles.sh');
 
-function stop(message: string, active = false): string {
+function stop(message: string, active = false, env: Record<string, string> = {}): string {
   const input = { hook_event_name: 'Stop', session_id: 's', transcript_path: '/tmp/t.jsonl', stop_hook_active: active, last_assistant_message: message };
-  const r = Bun.spawnSync(['sh', SCRIPT], { stdin: Buffer.from(JSON.stringify(input, null, 2)) });
+  const r = Bun.spawnSync(['sh', SCRIPT], { stdin: Buffer.from(JSON.stringify(input, null, 2)), env: { PATH: process.env['PATH'] ?? '', ...env } });
   expect(r.exitCode).toBe(0);
   return r.stdout.toString();
 }
@@ -42,5 +42,9 @@ describe('key titles', () => {
 
   test('passes the second stop, so a reply is sent back at most once', () => {
     expect(stop('[SW-6](https://hub.example.com/w/shop/work/SW-6)', true)).toBe('');
+  });
+
+  test('never sends back a reply the hub\'s chat draws, which titles each key itself', () => {
+    expect(stop('[SW-6](https://hub.example.com/w/shop/work/SW-6) and SW-7 wait.', false, { VANTAGE_CHAT_DRAWN: '1' })).toBe('');
   });
 });
