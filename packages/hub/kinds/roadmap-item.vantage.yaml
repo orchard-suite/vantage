@@ -6,6 +6,10 @@ kind:
   name: Roadmap item
   labels:
     - { name: short, type: text, title: Short name }
+    # The common fields on all work (VAN-3211): what a piece of work is, and where it sits in the product, as the work-item base carries them.
+    - { name: type, type: choice, title: Type, choices: [story, bug, task] }
+    - { name: feature, type: text, title: Feature }
+    - { name: domain, type: text, title: Domain }
     - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
     - { name: promised, type: date, title: Promised by }
