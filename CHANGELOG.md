@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.125.0](https://github.com/orchard-suite/vantage/compare/v7.124.0...v7.125.0) (2026-12-20)
+
+### Features
+
+* **vantage:** retire start and now limits ([fc20989](https://github.com/orchard-suite/vantage/commit/fc20989fe780dfe3a6aec98229e901b3d6e10f17))
+
 ## [7.124.0](https://github.com/orchard-suite/vantage/compare/v7.123.2...v7.124.0) (2026-12-20)
 
 ### Features
