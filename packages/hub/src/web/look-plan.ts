@@ -1,6 +1,6 @@
 /**
- * A plan's page (the app's plan.tsx): its title in the display face with
- * its state, the fit line, then its rows beside the backlog, the two other
+ * A plan's page (the app's plan.tsx): the page's header with its state,
+ * the fit line, then its rows beside the backlog, the two other
  * ways in, and the plans beside it. A row is a grid of fixed columns, so
  * the order reads down one edge; a drop shows as an accent line. The narrow
  * rules come last, so they win over the wide ones they change.
@@ -9,15 +9,10 @@ export const PLAN_CSS = `
 .pl-page{display:flex;flex-direction:column;gap:0;padding-bottom:24px;container-type:inline-size}
 .pl-head{padding-bottom:14px;border-bottom:2px solid var(--mark)}
 .pl-hl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pl-head h1{margin:0;font:400 34px/1 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}
 .pl-acts{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pl-pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-s);font-size:var(--fs-s);font-weight:var(--w-medium);border:1px solid var(--line2);background:var(--raise);color:var(--ink2);white-space:nowrap}
 .pl-pill.draft{background:var(--sunken)}
 .pl-pill.running{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-ink)}
-.pl-sub{display:flex;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--muted);font-size:var(--fs-m)}
-.pl-sub>span{display:inline-flex;align-items:center;gap:5px;white-space:pre}
-.pl-sub a{color:var(--accent-ink);text-decoration:none}
-.pl-sub .avatar{width:16px;height:16px;font-size:8px}
 .pl-goal{margin-top:6px;color:var(--ink2);font-size:var(--fs-l)}
 .pl-fit{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;font-size:var(--fs-m);color:var(--ink2)}
 .pl-ok{display:inline-flex;align-items:center;gap:6px;color:var(--ok-ink);font-weight:var(--w-strong)}
