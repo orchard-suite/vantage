@@ -248,6 +248,8 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .item-more>.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:180px}
 .item-start>.menu{width:320px}
 .item-start>.menu>p{margin:6px 10px;white-space:normal}
+.item-ask{flex-basis:100%;order:9;height:auto}
+.item-ask>.pr-pop{position:static;width:auto;max-width:560px;box-shadow:none}
 .item-quiet>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--muted);font-size:var(--fs-s);cursor:pointer}
 .item-quiet>summary::-webkit-details-marker{display:none}
 .item-quiet>summary:hover{color:var(--ink)}

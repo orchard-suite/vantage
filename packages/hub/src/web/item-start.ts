@@ -42,7 +42,7 @@ export interface StartStep {
 }
 
 export interface StartView {
-  /** "Not ready to start: 2 things first", "Not approved yet", "Ready to start", or "Nothing stops it". */
+  /** "Waits on 2 things first", "Not approved yet", "Ready to start", or "Nothing stops it". */
   readonly head: string;
   /** No waiting decision touches the work: said every time, so a reader never wonders (VAN-0025). */
   readonly untouched: boolean;
@@ -99,7 +99,7 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
   const own = !!out && out.line.top?.key === f.item.key;
   const started = f.item.class === 'in-progress';
   const touched = person.some((s) => s.kind === 'record' && s.held);
-  const state = steps.length ? `${started ? 'Waits on' : 'Not ready to start:'} ${plural(steps.length, 'thing')} first` : atStep ? 'Not approved yet' : out ? 'Ready to start' : 'Nothing stops it';
+  const state = steps.length ? `Waits on ${plural(steps.length, 'thing')} first` : atStep ? 'Not approved yet' : out ? 'Ready to start' : 'Nothing stops it';
   return {
     head: state,
     untouched: !touched,

@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { send } from '../lib/api.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
+import { useStart } from './start-ask.tsx';
 import { dock, type DockStore } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -266,15 +267,18 @@ export function Runs({ p }: { readonly p: RunsShown }) {
 }
 
 /**
- * Start (ORC-0077 points 10 and 11): run the item as a conversation, on an
- * agent template on the shared host or a machine of the reader's own. One
- * press takes the default; the menu beside it picks another. The run opens
- * in Sprout, already at work. A run at work is joined here; one that ended
- * is read from the card's menu.
+ * Start (VAN-3211, ORC-0077 points 10 and 11). The one press is a person's
+ * start: a builder takes the item, under the two hard limits. It never
+ * waits for anything: with something to know first it opens the start ask,
+ * each warning with its fixes, and the person's start wins. The menu beside
+ * it runs the item as a conversation on a place the reader picks, which
+ * opens in Sprout already at work. Work no builder takes starts that way
+ * from the one press too. A run at work is joined from its card.
  */
-export function StartMenu({ api, start, wait = false, lead = false, running = false, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly wait?: boolean; readonly lead?: boolean; readonly running?: boolean; readonly from?: DockStore }) {
+export function StartMenu({ item, api, start, waits = false, lead = false, running = false, from = dock }: { readonly item: string; readonly api: string; readonly start: ItemModel['start']; readonly waits?: boolean; readonly lead?: boolean; readonly running?: boolean; readonly from?: DockStore }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const go = useStart(item, () => run(undefined));
   // Sprout works it for the reader already: its card's Continue in Sprout opens that conversation, and a second start would answer the same one.
   if (!start || running) return null;
   const run = (pick: StartPick | undefined): void => {
@@ -291,13 +295,14 @@ export function StartMenu({ api, start, wait = false, lead = false, running = fa
       });
   };
   const others = start.picks.filter((x) => x !== start.default && !(x.host === start.default?.host && x.template === start.default?.template));
+  const off = busy || go.busy;
   return (
     <>
       {start.says ? <p className="item-quiet">{start.says}</p> : null}
       {start.default ? (
-        <button type="button" className={lead ? 'btn primary' : 'btn sm'} disabled={busy || wait} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
+        <button type="button" className={lead ? 'btn primary' : 'btn sm'} disabled={off} aria-expanded={go.open ? true : undefined} title={waits ? 'Start it: it says what to know first, and you decide' : `Start it: a builder on ${start.default.title} works it to done`} onClick={() => void go.press()}>
           <Icon name="play" size={14} />
-          {`Start on ${start.default.title}`}
+          Start
         </button>
       ) : null}
       {others.length || (!start.default && start.picks.length) ? (
@@ -305,14 +310,15 @@ export function StartMenu({ api, start, wait = false, lead = false, running = fa
           <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start an agent'}</summary>
           <div className="menu" role="menu">
             {others.map((x) => (
-              <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={busy || wait} onClick={() => run(x)}>
+              <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={off} onClick={() => run(x)}>
                 {`Start on ${x.title}`}
               </button>
             ))}
           </div>
         </details>
       ) : null}
-      <WriteError text={error} />
+      <WriteError text={error ?? go.error} />
+      {go.ask}
     </>
   );
 }
