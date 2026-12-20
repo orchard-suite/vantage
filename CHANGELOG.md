@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.120.1](https://github.com/orchard-suite/vantage/compare/v7.120.0...v7.120.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** an item's design is shaped, not planned ([3f17f34](https://github.com/orchard-suite/vantage/commit/3f17f34546c47ba7e9c3f586bc57c625907ffbba))
+
 ## [7.120.0](https://github.com/orchard-suite/vantage/compare/v7.119.2...v7.120.0) (2026-12-20)
 
 ### Features
