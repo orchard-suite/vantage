@@ -25,13 +25,14 @@ const at = (p: Prefs, name: string): Record<string, unknown> => ({ ...((p[name] 
 /** What the display is now, the shape a preference keeps. */
 const nowOf = (pop: WorkPop) => ({ group: pop.display.group, lanes: pop.display.lanes, order: pop.display.order, props: pop.display.props, density: pop.display.density });
 
-/** Keeps a change to the reader's own display at this place, a view they picked, or both. */
+/** Keeps a change to the reader's own display at this place, a view they picked, or both. Only what the reader changed is kept: the rest still falls to the space's default and the list's own. */
 async function keep(pop: WorkPop, patch: Readonly<Record<string, unknown>> | null, view?: ViewId): Promise<void> {
   const p = await prefs();
   const body: Record<string, unknown> = {};
   if (patch) {
     const name = `display.${pop.display.view}`;
-    body[name] = { ...at(p, name), [pop.place]: { ...nowOf(pop), ...patch } };
+    const kept = at(p, name);
+    body[name] = { ...kept, [pop.place]: { ...((kept[pop.place] as Readonly<Record<string, unknown>> | undefined) ?? {}), ...patch } };
   }
   if (view) body['display.view'] = { ...at(p, 'display.view'), [pop.place]: view };
   await send('PUT', '/api/v1/me/prefs', body);
