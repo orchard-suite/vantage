@@ -25,6 +25,7 @@ import type { Prose } from './desk-stage-model.ts';
 import { acceptedText, commentsView, historyLines, type CommentsView, type HistoryLine, type RecordAround } from './record-page.ts';
 import type { RecordSteps } from './records-page.ts';
 import { itemUrl } from './work-views.ts';
+import type { Waits } from './waits.ts';
 
 /** What heads a row in the rail: a record's seal, an item's ring, or an icon. */
 export type RailMark = { readonly seal: DecisionStatus } | { readonly ring: RecordItem['class'] } | { readonly icon: 'diagram' | 'warn' };
@@ -88,6 +89,8 @@ export interface RecordView {
   readonly category: string;
   readonly day: string;
   readonly rulers?: string;
+  /** What waits on the reader, when it is nothing (VAN-0014 point 10); a record they rule asks it at the top. */
+  readonly waits?: Waits;
   readonly banner?: RecordBanner;
   readonly ruling?: RecordRuling;
   /** What it asks the person it waits on, while it waits (VAN-0024). */
@@ -189,6 +192,18 @@ function bareRuling(d: Decision, ruling: RulingAs): RecordRuling | undefined {
   return { bold: 'You decide this record.', what: `${changes ? `It ${changes}.` : ''}${many}`.trim(), forOwner: false };
 }
 
+/** Who follows a rule and how firmly, as a sentence: "People and agents must follow it." */
+function bindsWords(binds: readonly string[], binding: string, locked: boolean): string {
+  const who = binds.length > 1 ? `${binds.slice(0, -1).join(', ')} and ${binds.at(-1)}` : (binds[0] ?? 'everyone');
+  return `${who.charAt(0).toUpperCase()}${who.slice(1)} ${binding.toLowerCase()} follow it${locked ? ', with no exceptions' : ''}.`;
+}
+
+/** What waits on the reader here: nothing, unless they rule it, which the card or the ruling at the top asks. */
+function waitsHere(d: Decision, ruled: boolean): Waits | undefined {
+  if (ruled) return undefined;
+  return { ask: false, text: d.status === 'accepted' ? 'This is decided. Nothing here waits on you.' : 'Nothing here waits on you.' };
+}
+
 /** What the record changes in the standard: the line it adds when accepted, or the line it holds now, who it binds, and the work it drives. */
 function changesOf(d: Decision, standard: string, work: readonly RailRow[]): RecordView['changes'] {
   const x = d.position;
@@ -196,7 +211,7 @@ function changesOf(d: Decision, standard: string, work: readonly RailRow[]): Rec
   return {
     title: d.status === 'proposed' ? 'What changes if you accept' : 'What it changes',
     ...(x ? (d.status === 'proposed' || d.status === 'accepted' ? { said: 'Adds a rule to', standard } : { said: 'It added a rule to the standard.' }) : {}),
-    ...(x ? { line: { binding: x.binding, text: x.line, add: d.status === 'proposed', binds: `Applies to ${x.binds.join(', ')}${x.locked ? ', no exceptions' : ''}`, ...(d.reach ? { reach: `It ${d.reach}.` } : {}) } } : {}),
+    ...(x ? { line: { binding: x.binding, text: x.line, add: d.status === 'proposed', binds: bindsWords(x.binds, x.binding, !!x.locked), ...(d.reach ? { reach: `It ${d.reach}.` } : {}) } } : {}),
     work,
   };
 }
@@ -226,6 +241,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
   const r = ask?.answers ? undefined : rulingOf(d, ruling);
   const b = banner(d, ruling);
   const c = changesOf(d, `/w/${encodeURIComponent(ws.slug)}/standard`, work);
+  const waits = waitsHere(d, !!r || !!ask?.answers);
   return {
     ref: d.ref,
     href: recordUrl(d.workspace, d.ref),
@@ -236,6 +252,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     day: d.status === 'proposed' ? `Updated ${shortDay(d.updatedOn)}` : d.decidedOn ? `Decided ${calendarDay(d.decidedOn)}` : '',
     ...(d.status === 'proposed' && d.waitsOn ? { rulers: `Approvers: ${d.waitsOn.rulers.length ? d.waitsOn.rulers.map(named).join(', ') : 'nobody yet'}, ${d.waitsOn.approvals.length} of ${d.waitsOn.needs}` } : {}),
     ...(b ? { banner: b } : {}),
+    ...(waits ? { waits } : {}),
     ...(r ? { ruling: r } : {}),
     ...(ask ? { ask } : {}),
     // The lead heads the page, so the decision's text starts after it: the page says it once, and never cut short.

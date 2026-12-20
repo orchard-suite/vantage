@@ -18,7 +18,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
-import { Binding, Comments, Ruling } from '../kit/record.tsx';
+import { Comments, Ruling } from '../kit/record.tsx';
 import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
@@ -235,7 +235,6 @@ function Says({ m }: { readonly m: Rec }) {
             ) : (
               (c.said ?? 'Its rule')
             )}
-            <Binding word={c.line.binding} />
           </span>
           <p>{c.line.text}</p>
           <small>
@@ -292,7 +291,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
         </p>
       ) : null}
       <div className="case rec-case">
-        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
+        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
         <Decide m={m} />
         <Says m={m} />
@@ -305,12 +304,12 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
             {m.decision || m.said ? (
               <section id="rc-decision">
                 <h2>
-                  Decision <span>what its person decided; it alone binds</span>
+                  Decision <span>only this part must be followed</span>
                 </h2>
                 {m.decision ? <ProseBlock p={m.decision} className="cs-prose" /> : null}
                 {m.said ? (
                   <div className="dec-alt">
-                    <span className="caps">What its person said</span>
+                    <span className="caps">Their own words</span>
                     {m.said.map((s, i) => (
                       <p key={i}>{s}</p>
                     ))}

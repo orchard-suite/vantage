@@ -9,6 +9,7 @@ import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
 import type { Look } from '../../../hub/src/tracking/look.ts';
 import type { Who } from '../../../hub/src/auth/address.ts';
+import type { Waits } from '../../../hub/src/web/waits.ts';
 import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
 import { HelpPop } from './controls.tsx';
@@ -215,6 +216,7 @@ export function PageHeader({
   sub,
   help,
   actions,
+  waits,
 }: {
   readonly tile: Tile;
   readonly title: ReactNode;
@@ -227,6 +229,8 @@ export function PageHeader({
   /** What the page is for and how it works, opened on demand. */
   readonly help?: ReactNode;
   readonly actions?: ReactNode;
+  /** What on the page waits on the reader, or that nothing does (waits.ts). */
+  readonly waits?: Waits;
 }) {
   const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
   return (
@@ -245,9 +249,25 @@ export function PageHeader({
             ))}
           </div>
         ) : null}
+        {waits ? <WaitsLine w={waits} /> : null}
       </div>
       {actions ? <div className="pacts">{actions}</div> : null}
     </header>
+  );
+}
+
+/** What waits on the reader here, under the title: the first ask in a sentence and its one act, or that nothing does. It wraps, never cut. */
+export function WaitsLine({ w }: { readonly w: Waits }) {
+  return (
+    <p className={w.ask ? 'pwait ask' : 'pwait'} role="status">
+      {w.ask ? <Icon name="inbox" size={14} /> : null}
+      <span>{w.text}</span>
+      {w.act ? (
+        <a className="pwait-act" href={w.act.href}>
+          {w.act.label}
+        </a>
+      ) : null}
+    </p>
   );
 }
 
