@@ -97,10 +97,10 @@ export interface AccessSynced {
  * Brings each workspace's members group in the index in step with its
  * members, from the hub's own record of whom the group holds, and says
  * which workspaces' access lists changed since the index last took them.
- * A workspace out of service keeps nobody in its group. With `full`, every
- * member is sent again, so a group the index lost is mended.
+ * A workspace out of service keeps nobody in its group. A workspace in
+ * `whole` has every member sent again, so a group the index lost is mended.
  */
-export async function syncAccess(db: Db, orgId: string, target: IndexTarget, tctx: Parameters<IndexTarget['syncMembers']>[0], workspaceIds: readonly string[], cache: AccessCache, full = false): Promise<AccessSynced> {
+export async function syncAccess(db: Db, orgId: string, target: IndexTarget, tctx: Parameters<IndexTarget['syncMembers']>[0], workspaceIds: readonly string[], cache: AccessCache, whole: ReadonlySet<string> = new Set()): Promise<AccessSynced> {
   const changed = new Map<string, string>();
   const failed = new Map<string, string>();
   const plans: { change: MembersChange; want: readonly string[] }[] = [];
@@ -112,7 +112,7 @@ export async function syncAccess(db: Db, orgId: string, target: IndexTarget, tct
     if (held?.acl !== acl) changed.set(id, acl);
     const want = access.members ?? [];
     const had = new Set((await db.query<{ object_id: string }>('select object_id from index_members where workspace_id = $1', [id])).map((r) => r.object_id));
-    const add = want.filter((o) => full || !had.has(o));
+    const add = want.filter((o) => whole.has(id) || !had.has(o));
     const remove = [...had].filter((o) => !want.includes(o));
     plans.push({ change: { workspaceId: id, add, remove }, want });
   }

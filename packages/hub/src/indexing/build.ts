@@ -52,8 +52,8 @@ function item(ctx: AppContext, ws: IndexWorkspace, acl: readonly AccessEntry[], 
   return { id, collection: collectionOf(kind), properties: { ...p, iconUrl: iconOf(ctx), workspace: ws.slug, kind }, content, acl };
 }
 
-/** The workspace a thing sits in and who may find what it holds; none when it is out of service or nobody may. */
-async function placed(ctx: AppContext, workspaceId: string, access: AccessCache): Promise<{ ws: IndexWorkspace; acl: readonly AccessEntry[] } | undefined> {
+/** The workspace a thing sits in and who may find what it holds; none when it is out of service or nobody may. The nightly check asks the same (reconcile.ts). */
+export async function placed(ctx: AppContext, workspaceId: string, access: AccessCache): Promise<{ ws: IndexWorkspace; acl: readonly AccessEntry[] } | undefined> {
   const ws = await workspaceInService(ctx, workspaceId);
   const acl = ws ? (await access(ws)).acl : [];
   return ws && acl.length ? { ws, acl } : undefined;
@@ -62,17 +62,31 @@ async function placed(ctx: AppContext, workspaceId: string, access: AccessCache)
 /** A page's title: its first heading, else its document's name and its path. */
 const pageTitle = (doc: string, path: string, text: string): string => /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || `${doc}: ${path}`;
 
+/** A document's pages the index may hold, read as no one in particular; none when it is hidden or has no version. */
+async function shownToIndex(ctx: AppContext, doc: NonNullable<Awaited<ReturnType<typeof documentById>>>) {
+  const head = await headVersion(ctx.dbRead, doc);
+  // The index is shared by every reader of the workspace: what is restricted stays out of it (VAN-2012).
+  if (!head || (await documentHidden(ctx.dbRead, NO_ONE, doc.id))) return undefined;
+  const n = await readerNarrowing(ctx.dbRead, NO_ONE, doc);
+  return { head, n, paths: shownPages(n, pagePaths(head)) };
+}
+
+/** The index ids a document's pages take, by the same rule that builds them; the nightly check counts with it. */
+export async function documentIndexIds(ctx: AppContext, id: string): Promise<string[]> {
+  const doc = await documentById(ctx.dbRead, id);
+  const shown = doc ? await shownToIndex(ctx, doc) : undefined;
+  return shown ? shown.paths.map((path) => indexId('page', id, path)) : [];
+}
+
 async function documentItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
   const doc = await documentById(ctx.dbRead, id);
   const at = doc && (await placed(ctx, doc.workspace_id, access));
-  const head = doc && at ? await headVersion(ctx.dbRead, doc) : undefined;
-  if (!doc || !at || !head) return [];
+  const shown = doc && at ? await shownToIndex(ctx, doc) : undefined;
+  if (!doc || !at || !shown) return [];
   const { ws, acl } = at;
-  // The index is shared by every reader of the workspace: what is restricted stays out of it (VAN-2012).
-  if (await documentHidden(ctx.dbRead, NO_ONE, doc.id)) return [];
-  const n = await readerNarrowing(ctx.dbRead, NO_ONE, doc);
+  const { head, n } = shown;
   const out: Built[] = [];
-  for (const path of shownPages(n, pagePaths(head))) {
+  for (const path of shown.paths) {
     const text = narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '';
     const props = { title: pageTitle(doc.name, path, text), url: pageLink(ctx, ws.slug, doc.slug, head.yaml, path), state: '', date: new Date(doc.updated_at).toISOString(), owner: ws.kind === 'personal' ? ws.owner_email : '', source: 'vantage' };
     out.push({ item: item(ctx, ws, acl, 'page', indexId('page', doc.id, path), props, text), thing: 'document', thingId: doc.id, workspaceId: ws.id });

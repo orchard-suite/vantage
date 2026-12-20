@@ -7,29 +7,42 @@
  * is counted unknown and asked again next pass; it never ends the pass.
  * Before the access lists, it asks the index's identity provider for the
  * object id of each person who has none yet, by email (`fillObjectIds`).
- * It sends every members group whole again and pushes a workspace whose
+ * It brings every members group in step and pushes a workspace whose
  * access list changed. Each collection's three counts are kept for the
  * metrics.
+ *
+ * Asking the index costs one call an item, so the nightly pass asks one
+ * round of the ledger in seven, and sends one round of members groups
+ * whole: each item and group is checked once a week, and a night costs a
+ * seventh of the calls. A pass someone asks for checks everything.
  */
+import { createHash } from 'node:crypto';
 import type { WorkspaceKind } from '../authz.ts';
 import type { IndexCollection } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
-import { documentById, headVersion } from '../documents/repo.ts';
-import { pagePaths } from '../text/things.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { accessCache, fillObjectIds, syncAccess } from './access.ts';
-import { indexId, type Leaf, type Thing } from './build.ts';
+import { documentIndexIds, indexId, placed, type Leaf, type Thing } from './build.ts';
 import { keptIndex, presentIn } from './feed.ts';
 
 /** How many ledger ids one question to the index names. */
 export const HELD_BATCH = 500;
+
+/** The nightly pass checks one round in this many, so each item and group is checked once a week. */
+const ROUNDS = 7;
+
+/** Which round an id falls in: stable, so every id comes up once in ROUNDS days. */
+const roundOf = (id: string): number => parseInt(createHash('sha256').update(id).digest('hex').slice(0, 8), 16) % ROUNDS;
+
+/** What one pass asks the index about: everything, or the round of the day it runs. */
+export type Scope = 'whole' | 'round';
 
 export interface Parity {
   /** Items Vantage says the index should hold. */
   readonly vantage: number;
   /** Items the hub's ledger says it pushed. */
   readonly ledger: number;
-  /** Of the ledger's items, those the index says it holds. */
+  /** Of the ledger's items, those the index has not been found to lack or left unanswered; a nightly pass asks one round of them. */
   readonly held: number;
 }
 
@@ -50,7 +63,7 @@ export interface Reconciled {
 
 const ZERO: Parity = { vantage: 0, ledger: 0, held: 0 };
 
-/** The ids the index should hold of one thing, and their collection. */
+/** The ids the index should hold of one thing in a workspace the index serves, by the rule that builds them (build.ts). */
 async function expectedIds(ctx: AppContext, thing: Leaf, id: string): Promise<{ id: string; collection: IndexCollection }[]> {
   if (thing === 'record') return [{ id: indexId('record', id), collection: 'documents' }];
   if (thing === 'item') return [{ id: indexId('item', id), collection: 'work' }];
@@ -58,12 +71,10 @@ async function expectedIds(ctx: AppContext, thing: Leaf, id: string): Promise<{ 
     const [workspaceId, day] = id.split('/');
     return [{ id: indexId('journal', workspaceId!, day!), collection: 'documents' }];
   }
-  const doc = await documentById(ctx.dbRead, id);
-  const head = doc ? await headVersion(ctx.dbRead, doc) : undefined;
-  return head ? pagePaths(head).map((path) => ({ id: indexId('page', id, path), collection: 'documents' as const })) : [];
+  return (await documentIndexIds(ctx, id)).map((page) => ({ id: page, collection: 'documents' as const }));
 }
 
-export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Reconciled> {
+export async function reconcileIndex(ctx: AppContext, orgId: string, scope: Scope = 'whole', now: Date = new Date()): Promise<Reconciled> {
   const kept = keptIndex(ctx, orgId, 'index-reconcile');
   if (!kept) return { status: 'off', parity: { documents: ZERO, work: ZERO }, missing: 0, gone: 0, lost: 0, unknown: 0, found: 0, membersFailed: 0 };
   const { target, tctx, log } = kept;
@@ -73,15 +84,19 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
   const access = accessCache(ctx.dbRead);
   const live = await ctx.dbRead.query<{ id: string; org_id: string; kind: WorkspaceKind; owner_user_id: string | null }>('select id, org_id, kind, owner_user_id from workspaces where org_id = $1 and disabled_at is null', [orgId]);
 
-  // Every access list again, every members group sent whole; a list that changed pushes its workspace again.
+  const round = Math.floor(now.getTime() / 86_400_000) % ROUNDS;
+  const asked = (id: string): boolean => scope === 'whole' || roundOf(id) === round;
+  // Every access list again and every members group in step; the round's groups are sent whole, so one the index lost is mended within a week. A list that changed pushes its workspace again.
   const known = await ctx.dbRead.query<{ workspace_id: string }>('select workspace_id from index_access where org_id = $1 union select workspace_id from index_members where org_id = $1', [orgId]);
-  const synced = await syncAccess(ctx.db, orgId, target, tctx, [...live.map((w) => w.id), ...known.map((k) => k.workspace_id)], access, true);
+  const all = [...new Set([...live.map((w) => w.id), ...known.map((k) => k.workspace_id)])];
+  const synced = await syncAccess(ctx.db, orgId, target, tctx, all, access, new Set(all.filter(asked)));
   const queue: { thing: Thing; id: string }[] = [...synced.changed.keys()].map((id) => ({ thing: 'workspace' as const, id }));
 
   // What Vantage says the index should hold, by id, with the thing it comes from.
   const expected = new Map<string, { collection: IndexCollection; thing: Leaf; thingId: string }>();
+  // Only a workspace the index serves: a restricted one (VAN-2012), or one nobody may find, holds nothing there, so what the ledger has of it is gone.
   for (const ws of live) {
-    if (!(await access(ws)).acl.length) continue;
+    if (!(await placed(ctx, ws.id, access))) continue;
     for (const t of await presentIn(ctx, ws.id)) {
       for (const e of await expectedIds(ctx, t.thing, t.id)) expected.set(e.id, { collection: e.collection, thing: t.thing, thingId: t.id });
     }
@@ -103,16 +118,17 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
     gone++;
   }
 
-  // The index's own side: which of the ledger's items it holds.
+  // The index's own side: which of the round's ledger items it holds. An item not asked this pass counts as held until its round says otherwise.
   const parity: Record<IndexCollection, Parity> = { documents: { ...ZERO }, work: { ...ZERO } };
   for (const collection of ['documents', 'work'] as const) {
     const ids = ledger.filter((l) => l.collection === collection);
-    let held = 0;
-    for (let i = 0; i < ids.length; i += HELD_BATCH) {
-      const batch = ids.slice(i, i + HELD_BATCH);
+    const ask = ids.filter((l) => asked(l.id));
+    let held = ids.length;
+    for (let i = 0; i < ask.length; i += HELD_BATCH) {
+      const batch = ask.slice(i, i + HELD_BATCH);
       const has = await target.held(tctx, collection, batch.map((b) => b.id));
-      held += has.held.size;
       unknown += has.unknown.size;
+      held -= batch.length - has.held.size;
       for (const b of batch) {
         if (has.held.has(b.id) || has.unknown.has(b.id)) continue;
         queue.push({ thing: b.thing, id: b.thing_id });
@@ -129,7 +145,7 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
     await enqueue(ctx.db, { orgId, kind: 'index', payload: {}, dedupeKey: `index:${orgId}` });
   }
   if (unknown) log.warn('index.reconcile.unknown', { unknown });
-  log.info('index.reconcile.end', { parity, missing, gone, lost, unknown, found, queued: rows.length, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
+  log.info('index.reconcile.end', { scope, round, parity, missing, gone, lost, unknown, found, queued: rows.length, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
   return { status: 'checked', parity, missing, gone, lost, unknown, found, membersFailed: synced.failed.size };
 }
 
