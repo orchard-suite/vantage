@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.123.0](https://github.com/orchard-suite/vantage/compare/v7.122.4...v7.123.0) (2026-12-20)
+
+### Features
+
+* **vantage:** a plan opens on its work ([f37bffe](https://github.com/orchard-suite/vantage/commit/f37bffe5e056d151a387749a39be932f1839ec91))
+
+### Bug Fixes
+
+* **vantage:** the parts link and the search example ([978896c](https://github.com/orchard-suite/vantage/commit/978896c20aba779daba4f98b122b82a4b275633c))
+
 ## [7.122.4](https://github.com/orchard-suite/vantage/compare/v7.122.3...v7.122.4) (2026-12-20)
 
 ### Bug Fixes
