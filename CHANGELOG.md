@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.3](https://github.com/orchard-suite/vantage/compare/v7.112.2...v7.112.3) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a read written back keeps no notes ([8b2e917](https://github.com/orchard-suite/vantage/commit/8b2e9176cd8b2882170eccc8c5640136a9abdfb8))
+* **vantage:** record types load without the hub ([0d3cd77](https://github.com/orchard-suite/vantage/commit/0d3cd776a1855130a8cd2e492ce9db6500432ecb))
+
 ## [7.112.2](https://github.com/orchard-suite/vantage/compare/v7.112.1...v7.112.2) (2026-12-20)
 
 ### Bug Fixes
