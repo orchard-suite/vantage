@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.114.1](https://github.com/orchard-suite/vantage/compare/v7.114.0...v7.114.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** keep a trend day on its own day ([a2d1aef](https://github.com/orchard-suite/vantage/commit/a2d1aefb046c6cb4a453de940ef42af4e6a658c8))
+
 ## [7.114.0](https://github.com/orchard-suite/vantage/compare/v7.113.1...v7.114.0) (2026-12-20)
 
 ### Features
