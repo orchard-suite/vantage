@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.4](https://github.com/orchard-suite/vantage/compare/v7.112.3...v7.112.4) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** count a lease lost only when it was taken ([f3eab29](https://github.com/orchard-suite/vantage/commit/f3eab297197150b6f7bbec3a5c5c8d7d9b03514d))
+* **vantage:** index check counts by the indexer's rule ([a610776](https://github.com/orchard-suite/vantage/commit/a6107760dccd12f0133b0b5ef2cea858f2a371ab))
+* **vantage:** fold models from one read, skip idle passes ([36f9af7](https://github.com/orchard-suite/vantage/commit/36f9af7220a90ffdaea462d9add10130c484d1cf))
+* **vantage:** a beat reads only what was written since ([69bbd23](https://github.com/orchard-suite/vantage/commit/69bbd23a70a680e41a253696e990179072c9ab10))
+* **vantage:** say a job's own time beside overlapping calls ([11ab4f3](https://github.com/orchard-suite/vantage/commit/11ab4f3686d1441586b442652fe61fa1bc9a24f9))
+
 ## [7.112.3](https://github.com/orchard-suite/vantage/compare/v7.112.2...v7.112.3) (2026-12-20)
 
 ### Bug Fixes
