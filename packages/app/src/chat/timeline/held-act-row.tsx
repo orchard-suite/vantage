@@ -1,5 +1,5 @@
 /**
- * The Send card (ORC-0068): an act of Sprout's that reaches other people,
+ * The Send card (ORC-0068): an act of Sprout's that reaches other people or deletes,
  * held until the person sends it themself. It says what will go and to
  * whom, exactly as the hub will send it, with Send and Cancel. Once
  * settled it says how it ended and keeps what it showed. T3 Code has no
@@ -57,7 +57,7 @@ export function HeldActRow({ row }: { readonly row: TimelineRowOf<'act'> }) {
 
   return (
     <section className={cn('rounded-m border bg-raise px-3 py-2.5', waits ? 'border-line2' : 'border-line')} data-row="act" data-act-state={settled?.outcome ?? 'waiting'} aria-label={waits ? `Waits for your Send: ${body.title}` : `${ENDED[settled.outcome]}: ${body.title}`}>
-      <p className={cn('m-0 text-xs', waits ? 'text-muted' : TONE[settled.outcome])}>{waits ? 'This reaches other people, so it waits for your Send' : ENDED[settled.outcome]}</p>
+      <p className={cn('m-0 text-xs', waits ? 'text-muted' : TONE[settled.outcome])}>{waits ? 'This waits for your Send' : ENDED[settled.outcome]}</p>
       <p className="m-0 pt-0.5 font-medium text-ink text-m">{body.title}</p>
       {body.to.length > 0 ? (
         <p className="m-0 pt-1 text-muted text-s">
