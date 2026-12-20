@@ -20,6 +20,7 @@ import { startItem } from './start.ts';
 import { orderPageOf } from '../web/order-page.ts';
 import { planPageOf } from '../web/plan-page.ts';
 import { startingPlans } from './space-plans.ts';
+import { runAction } from '../mcp/item-tools.ts';
 
 /** Work builders take, in a list of its own. */
 const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
@@ -134,6 +135,21 @@ describe('a plan', () => {
     // A closed plan no longer answers to its name, so the next sprint may take it.
     expect(await w.refusal(put(w.t.ctx, w.p, { item: w.three, plan: 'Sprint 1' }, 'o3'))).toContain('no open plan is named Sprint 1');
     expect(await w.inPlan(w.plan)).toEqual([w.two, w.one]);
+  });
+
+  test("a planner's draft moves no plan until its person accepts it, then makes the plan and puts its work there in the order drafted", async () => {
+    const w = await seeded();
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    const draft = (changes: string): string => `Plan the prices.\n\n\`\`\`proposal\nreason: The goal names the prices.\nchanges:\n${changes}\n\`\`\`\n`;
+    const plans = `${w.own.slug}/plans`;
+    const filed = await put(w.t.ctx, alone, { kind: `${w.own.slug}/proposals`, title: 'Plan the prices', body: draft(`  - { id: p1, do: create, kind: ${plans}, title: Prices week, labels: { goal: Prices come from one cache } }\n  - { id: c1, do: plan, item: ${w.three}, plan: p1 }\n  - { id: c2, do: plan, item: ${w.one}, plan: p1 }\n  - { id: c3, do: plan, item: ${w.four}, plan: ${w.plan} }\n  - { id: c4, do: plan, item: ${w.two}, plan: ${w.plan} }`) }, 'd1');
+    expect(await w.inPlan(w.plan)).toEqual([]);
+    expect(await w.refusal(runAction(w.t.ctx, alone, { item: filed.key, accept: true }))).toContain('an agent never accepts a proposal');
+    await runAction(w.t.ctx, w.p, { item: filed.key, accept: true });
+    const made = (await runQuery(w.t.ctx, w.p, `kind: ${plans} Prices week`)).rows[0]!.key;
+    expect(await w.inPlan(made)).toEqual([w.three, w.one]);
+    expect(await w.inPlan(w.plan)).toEqual([w.four, w.two]);
+    expect((await findItem(w.t.ctx, w.p, made)).item.owner?.id).toBe(w.p.userId);
   });
 
   test('running a plan opens one order that starts its built work in the order given, skips people\'s work, takes what joins, and ends with the plan; closing hands on what is left', async () => {

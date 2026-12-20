@@ -229,6 +229,9 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   };
 }
 
+/** The groupings of the places every piece of work stands in, in the order the Group menu offers them. */
+const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owner', 'l-type'];
+
 /** What a list of items can show and what it opens on: the list by the day filed, for a kind and for all of a space's work alike (VAN-5073); the board and the plan are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {
   const def = k?.definition;
@@ -237,7 +240,8 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
   const base = (keep: readonly string[]): string[] => keep.filter(has);
   return {
     views,
-    groups: groupings.map((g) => ({ id: g.id, text: g.text })),
+    // The places every piece of work stands in lead the menu (VAN-3211): Domain › Feature, Epic, Plan, Owner, Type.
+    groups: [...PLACE_GROUPS.flatMap((id) => groupings.filter((g) => g.id === id)), ...groupings.filter((g) => !PLACE_GROUPS.includes(g.id))].map((g) => ({ id: g.id, text: g.text })),
     orders: itemOrders(def),
     props: props.map((p) => ({ id: p.id, text: p.text })),
     columns: def ? 'state' : 'class',

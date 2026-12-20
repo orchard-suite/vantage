@@ -1,6 +1,7 @@
 /**
- * The Work tab's facets (VAN-5073): Kind, Filed by, State, Working on it, and
- * Created, each a menu whose every choice writes one clause of the query and
+ * The Work tab's facets (VAN-5073): Type, Plan, Epic, and Owner, the places
+ * every piece of work stands in (VAN-3211), then Kind, Filed by, State,
+ * Working on it, and Created, each a menu whose every choice writes one clause of the query and
  * keeps the rest, so the query stays the one thing that says what the list
  * holds. A facet never makes a second row of chips: what it picked shows
  * in the query bar. Each choice says how many of the space's items it
@@ -30,6 +31,24 @@ export interface FacetCounts {
   readonly askers: Readonly<Record<string, number>>;
   /** By state id for one kind, else by state class. */
   readonly states: Readonly<Record<string, number>>;
+  /** By the places every piece of work stands in (VAN-3211), each by the value its clause names; `none` for work in none. */
+  readonly types?: Readonly<Record<string, number>>;
+  readonly plans?: Readonly<Record<string, number>>;
+  readonly epics?: Readonly<Record<string, number>>;
+  /** By the owner's address or `team:<slug>`. */
+  readonly owners?: Readonly<Record<string, number>>;
+  /** Each plan's and epic's title, by its key. */
+  readonly titles?: Readonly<Record<string, string>>;
+}
+
+/** A place's menu: any, then each value the space's work holds, the most first, work in none last. */
+function placeMenu(field: string, any: string, none: string, counts: Readonly<Record<string, number>> | undefined, q: string | undefined, to: (fields: readonly string[], put?: string) => string, name: (v: string) => string, clause: (v: string) => string = (v) => v): FilterMenu | undefined {
+  if (!counts) return undefined;
+  const on = valueOf(q, field);
+  const values = Object.entries(counts).sort((a, b) => (a[0] === 'none' ? 1 : b[0] === 'none' ? -1 : b[1] - a[1]));
+  // A place no piece of work stands in yet offers nothing to narrow by.
+  if (!values.some(([v]) => v !== 'none')) return undefined;
+  return [{ label: any, href: to([field]), checked: !on }, ...values.map(([v, n]) => ({ label: v === 'none' ? none : name(v), n, href: to([field], `${field}: ${clause(v)}`), checked: on?.toLowerCase() === clause(v).toLowerCase() }))];
 }
 
 const CLASS_TEXT: readonly [ItemState['class'], string][] = [
@@ -52,6 +71,11 @@ const pick = (items: FilterMenu): string | undefined => items.find((i, n) => n >
 export function facetsOf(o: { readonly kinds: readonly KindRow[]; readonly current?: KindRow | undefined; readonly query: string | undefined; readonly counts: FacetCounts; readonly who?: Who | undefined; readonly me: string; readonly href: (query: string) => string }): Facet[] {
   const q = o.query;
   const to = (fields: readonly string[], put?: string): string => o.href(withClause(q, fields, put));
+  const titled = (key: string): string => o.counts.titles?.[key] ?? key;
+  const types = placeMenu('type', 'Any type', 'No type', o.counts.types, q, to, (v) => v.charAt(0).toUpperCase() + v.slice(1));
+  const plans = placeMenu('plan', 'Any plan', 'In no plan', o.counts.plans, q, to, titled);
+  const epics = placeMenu('epic', 'Any epic', 'In no epic', o.counts.epics, q, to, titled);
+  const owners = placeMenu('owner', 'Anyone', 'No owner', o.counts.owners, q, to, (v) => (v === o.me ? 'You' : v.startsWith('team:') ? v.slice(5) : nameOf(v)), (v) => (v === o.me ? 'me' : v));
   const kinds: FilterMenu = [
     { label: 'Any kind', href: to(['kind']), checked: !o.current },
     ...o.kinds
@@ -81,5 +105,5 @@ export function facetsOf(o: { readonly kinds: readonly KindRow[]; readonly curre
     const on = pick(items);
     return [{ label, icon, ...(on ? { on } : {}), items }];
   };
-  return [...facet('Kind', 'layers', kinds), ...facet('Filed by', 'user', askers), ...facet('State', 'check', states), ...facet('Working on it', 'bot', holder), ...facet('Created', 'calendar', days)];
+  return [...facet('Type', 'type', types), ...facet('Plan', 'path', plans), ...facet('Epic', 'flag', epics), ...facet('Owner', 'user', owners), ...facet('Kind', 'layers', kinds), ...facet('Filed by', 'user', askers), ...facet('State', 'check', states), ...facet('Working on it', 'bot', holder), ...facet('Created', 'calendar', days)];
 }

@@ -30,6 +30,7 @@ import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
 import { isSetup, resolveSetup, type SetupResolved } from './setup-change.ts';
 import { ViewIdSchema } from '../prefs/board-views.ts';
+import { isPlan, planName, planNamed, planPlace, refuseUnplannable } from './plans.ts';
 import { changeCard, type ChangeCard } from './proposal-card.ts';
 
 export function isProposal(def: KindDef): boolean {
@@ -47,6 +48,8 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
   z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
+  // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
+  z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional() }).strict(),
   z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000, tooLongError('note', `a note is at most 4000 characters`)), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
@@ -100,6 +103,8 @@ export interface Resolved {
   readonly reshape?: Plan;
   /** A change of a space's setup, resolved (VAN-3179). */
   readonly setup?: SetupResolved;
+  /** A plan change, resolved: the plan the item is in now, and the one it goes to, by its key or, made by this proposal, its change's id. */
+  readonly planning?: { readonly from?: string; readonly to?: { readonly key?: string; readonly made?: string; readonly title: string } };
 }
 
 /** Whether a change closes the item it names: a drop, or a reshape that parks it. */
@@ -151,6 +156,7 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     };
     if (c.do === 'create') {
       const kind = (await kindNamed(ctx.db, p.orgId, c.kind)) ?? fail(`no kind ${c.kind}`);
+      if (c.parent && isPlan(kind.definition)) fail('a plan is part of nothing');
       checkLabels(kind.definition, c.labels ?? {});
       if (c.parent) await findItem(ctx, p, c.parent);
       out.push({ change: c, kind });
@@ -168,6 +174,7 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     const act = reshapeOf(c);
     if (act) out.push({ change: c, target, reshape: await planReshape(ctx, p, target, act).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err))) });
     else if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
+    else if (c.do === 'plan') out.push({ change: c, target, planning: await planningOf(ctx, p, block, c, target).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err))) });
     else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) });
     else if (c.do === 'report') {
       if (target.item.class === 'done') fail(`${target.item.key} is already done`);
@@ -178,6 +185,26 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     else out.push({ change: c, target });
   }
   return out;
+}
+
+/** Where a plan change moves its item: out of the plan it is in, into a plan that is open, or one an earlier change of the proposal makes. */
+async function planningOf(ctx: AppContext, p: Principal, block: Block, c: Extract<Change, { do: 'plan' }>, target: Found): Promise<NonNullable<Resolved['planning']>> {
+  const was = await planPlace(ctx, p, target.item);
+  const from = was ? planName(was) : undefined;
+  if (c.plan === null || c.plan.trim().toLowerCase() === 'none') return from ? { from } : {};
+  const made = block.changes.findIndex((x) => x.id === c.plan);
+  if (made >= 0) {
+    const m = block.changes[made]!;
+    if (m.do !== 'create' || made > block.changes.indexOf(c)) throw badRequest(`${c.plan} is not an earlier change that makes a plan; name a plan by its key, or make it first in this proposal: {"id": "${c.plan}", "do": "create", "kind": "<space>/plans", "title": "..."}`);
+    const kind = await kindNamed(ctx.db, p.orgId, m.kind);
+    if (!kind || !isPlan(kind.definition)) throw badRequest(`${c.plan} makes a ${m.kind} item, not a plan`);
+    await refuseUnplannable(ctx.dbRead, target.kind.definition, target.item, c.plan);
+    return { ...(from ? { from } : {}), to: { made: c.plan, title: m.title } };
+  }
+  const plan = await planNamed(ctx, p, c.plan, target.item.workspaceId);
+  if (plan.item.class === 'done' || plan.item.class === 'parked') throw badRequest(`${planName(plan.item)} is closed and takes no work`);
+  await refuseUnplannable(ctx.dbRead, target.kind.definition, target.item, plan.item.key);
+  return { ...(from ? { from } : {}), to: { key: plan.item.key, title: plan.item.title } };
 }
 
 /**
@@ -224,6 +251,11 @@ export function changeLine(r: Resolved): string {
       return `${c.id}  ${s.key} horizon: ${value(s.labels['horizon'])} → ${c.to}${same(s.labels['horizon'], c.to)}`;
     case 'order':
       return `${c.id}  ${s.key} placed ${placeText(c.place)}`;
+    case 'plan': {
+      const to = r.planning?.to;
+      const into = to ? `${to.key ?? `the plan ${to.made} makes`} (${to.title})` : 'no plan';
+      return `${c.id}  ${s.key} plan: ${r.planning?.from ?? 'none'} → ${into}${c.place ? `, ${typeof c.place === 'string' ? c.place : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}`}` : ''}`;
+    }
     case 'link':
       return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}`;
     case 'drop':
@@ -242,7 +274,7 @@ export function changeLine(r: Resolved): string {
 }
 
 /** The event types that change an item's place in the plan; only these can make a change stale. */
-const PLAN_EVENTS = ['changed', 'moved', 'placed', 'linked', 'unlinked', 'assigned', 'scoped', 'erased'];
+const PLAN_EVENTS = ['changed', 'moved', 'placed', 'planned', 'linked', 'unlinked', 'assigned', 'scoped', 'erased'];
 
 /** The plan a proposal was made against: its last `against` event. */
 export async function againstOf(db: Db, proposalId: string): Promise<Readonly<Record<string, number>>> {
@@ -265,6 +297,8 @@ function reads(r: Resolved, e: EventData): boolean {
       return label('horizon');
     case 'order':
       return e.type === 'placed' || label('horizon');
+    case 'plan':
+      return e.type === 'planned' || e.type === 'moved';
     case 'link':
       return (e.type === 'linked' || e.type === 'unlinked') && e.rel === c.rel && (sameTarget(e.target, c.target) || (!!r.linked && e.target === r.linked));
     default:

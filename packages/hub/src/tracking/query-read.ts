@@ -13,7 +13,7 @@ import { find, FIND_LIMIT, proofLine, type Row } from './read.ts';
 import { linkText } from './links.ts';
 import { compileQuery } from './query-compile.ts';
 import { queryText, type Column, type ParsedQuery } from './query.ts';
-import type { FindQuery } from './where.ts';
+import { TOP_OF, type FindQuery } from './where.ts';
 import type { LinkRel } from './state.ts';
 
 /** A query's page when it names none. */
@@ -32,8 +32,6 @@ export interface QueryAnswer {
   readonly counts?: Readonly<Record<string, number>>;
 }
 
-/** The epic an item (aliased `i`) sits in (VAN-3211): the item at the top of what it is part of, and none for a top item itself. */
-const TOP_OF = '(with recursive up(id, parent_id) as (select i.id, i.parent_id union all select u.id, u.parent_id from items u join up on u.id = up.parent_id) select up.id from up where up.parent_id is null and up.id <> i.id)';
 
 const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates', duplicates: 'duplicates', 'came-from': 'came-from' };
 
