@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.9](https://github.com/orchard-suite/vantage/compare/v7.112.8...v7.112.9) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a long deck's sheet no longer takes 1.4 GB ([c2cf91a](https://github.com/orchard-suite/vantage/commit/c2cf91a8d8794299e06a2a1428de074704581642))
+
 ## [7.112.8](https://github.com/orchard-suite/vantage/compare/v7.112.7...v7.112.8) (2026-12-20)
 
 ### Bug Fixes
