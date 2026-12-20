@@ -44,6 +44,11 @@ describe('a typed secret in a key vault', () => {
     expect(await vault((_m, url) => (url.includes('deletedsecrets') ? 409 : 200)).drop.remove('drop-1', access)).toBe(false);
     // Asked again after its secret went, every part answers that it is gone.
     expect(await vault(() => 404).drop.remove('drop-1', access)).toBe(true);
+    // Azure refuses to delete a grant that is already gone; the try that comes back still purges the copy.
+    const again = (grant: number) => vault((method, url) => (url.includes('roleAssignments') ? (method === 'DELETE' ? 403 : grant) : 404));
+    expect(await again(404).drop.remove('drop-1', access)).toBe(true);
+    // A grant that is still there and cannot be taken away keeps the secret's row open.
+    expect(await again(200).drop.remove('drop-1', access)).toBe(false);
   });
 
   test('settings that name no vault are refused when the hub starts', () => {
