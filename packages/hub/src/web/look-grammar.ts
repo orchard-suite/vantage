@@ -23,6 +23,10 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .ptile.face{background:none;box-shadow:none}
 .psub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--muted);font-size:var(--fs-s)}
 .psub>span{display:inline-flex;align-items:center;gap:6px}
+.pwait{margin:6px 0 0;color:var(--muted);font-size:var(--fs-s);line-height:1.45;text-wrap:pretty}
+.pwait>svg{display:inline-block;margin-right:6px;vertical-align:-2px;color:var(--accent-ink)}
+.pwait.ask{color:var(--ink)}
+.pwait-act{margin-left:8px;white-space:nowrap;color:var(--accent-ink);font-weight:var(--w-medium);text-decoration:underline 1px;text-underline-offset:3px}
 .pacts{grid-column:3;grid-row:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .phead.above>.pacts{margin-top:26px}
 .help-at{flex:none}
