@@ -301,7 +301,8 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
 function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string {
   const t = talking[0]!;
   const who = t.by === me ? 'you' : t.by;
-  if (t.works === 'start') return `Sprout works it for ${who} now.`;
+  // A run between turns is still the item's run: it says so, and never that nobody started it.
+  if (t.works === 'start') return t.state === 'working' ? `Sprout works it for ${who} now.` : t.state === 'waiting' ? `Its run waits on ${who === 'you' ? 'your' : `${who}'s`} reply.` : `${cap(who)} started it. Its run is open, between turns.`;
   const others = talking.length > 1 ? ` with ${talking.length - 1} more` : '';
   // Where the conversation stands is said only to its person: its words are theirs (VAN-5029).
   const stands = t.by === me ? ` ${TALK_STANDS[t.state]}` : '';

@@ -6,8 +6,9 @@
  * names the conversation. Whether one is on the item is worked out on
  * read, never stored, so nothing here goes stale: a step conversation is
  * on the item while its person has not settled or deleted it and the item
- * stands in the state it was opened in; a Start run is on it while it
- * works; any conversation is on it while its claim holds.
+ * stands in the state it was opened in; a Start run is on it, between its
+ * turns too, until its item closes, its person settles it, or it fails;
+ * any conversation is on it while its claim holds.
  */
 import type { Db } from '../db/db.ts';
 import { channelName } from '../db/db.ts';
@@ -33,8 +34,10 @@ export interface OnItem {
 /**
  * The conversations on these items now, newest first, in one statement. A
  * step's conversation was opened since the item entered its state; a Start
- * run's first message is not yet answered, or a turn of it works or waits;
- * a conversation that holds the item's claim works it to done.
+ * run stays its open item's run while its person has not settled it and it
+ * has not failed, so a turn that ended with work still running elsewhere
+ * never frees the item for a second start; a conversation that holds the
+ * item's claim works it to done.
  */
 export async function onItems(db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, OnItem[]>> {
   const out = new Map<string, OnItem[]>();
@@ -46,7 +49,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
          select c.id, c.item_id, c.works from sprout_conversations c join item_rows i on i.id = c.item_id
           where c.org_id = $1 and c.item_id = any($2::text[])
             and ((c.works = 'step' and c.settled_at is null and c.created_at >= i.state_since)
-              or (c.works = 'start' and (c.state in ('working', 'waiting') or exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.state <> 'done'))))
+              or (c.works = 'start' and c.settled_at is null and c.state <> 'failed' and i.class in ('not-started', 'in-progress')))
          union
          -- The claim names its conversation: Sprout's run is hubSession(sprout, conversation).
          select substr(i.claim_run, $4::int), i.id, 'start' from item_rows i left join runs r on r.org_id = i.org_id and r.id = i.claim_run
