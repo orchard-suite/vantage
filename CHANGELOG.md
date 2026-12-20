@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.123.2](https://github.com/orchard-suite/vantage/compare/v7.123.1...v7.123.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** plan page title in the page header ([63d02f0](https://github.com/orchard-suite/vantage/commit/63d02f08fc1419ab46916cf27c03253b0b1ab611))
+
 ## [7.123.1](https://github.com/orchard-suite/vantage/compare/v7.123.0...v7.123.1) (2026-12-20)
 
 ### Bug Fixes
