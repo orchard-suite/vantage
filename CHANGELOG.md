@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.122.0](https://github.com/orchard-suite/vantage/compare/v7.121.0...v7.122.0) (2026-12-20)
+
+### Features
+
+* **vantage:** running a plan starts its work ([33b9694](https://github.com/orchard-suite/vantage/commit/33b96949d41c65049dcfcc1d1b72e494a057a1c7))
+
 ## [7.121.0](https://github.com/orchard-suite/vantage/compare/v7.120.1...v7.121.0) (2026-12-20)
 
 ### Features
