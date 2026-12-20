@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.115.2](https://github.com/orchard-suite/vantage/compare/v7.115.1...v7.115.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a shared chat's card takes its press ([2d8844f](https://github.com/orchard-suite/vantage/commit/2d8844fc1a2da5bc7d86d8ca0332ff8c2fa1e7d0))
+
 ## [7.115.1](https://github.com/orchard-suite/vantage/compare/v7.115.0...v7.115.1) (2026-12-20)
 
 ### Bug Fixes
