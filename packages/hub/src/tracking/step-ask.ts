@@ -112,6 +112,6 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
     const to = named ?? askedOf(def, s, p.userId, 'yours');
     if (!to.length) throw badRequest(`${s.key} names nobody to do the steps; name them with to (an email, or team:<slug>)`);
     const titles = fresh.map((a) => a.line.title).join('; ');
-    return { events: fresh.map((a) => ({ id: s.id, data: askedEvent(p, a.text, to, a.shape) })), line: `${s.key} asks its person to do ${fresh.length === 1 ? 'a step' : `${fresh.length} steps`}: ${titles}; they are one card on ${s.key}, a button for each, with no item of their own. It stays in ${s.state} and waits until they press "${STEP_DONE}" on each`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: fresh.map((a) => ({ id: s.id, data: askedEvent(p, a.text, to, a.shape) })), line: `${s.key} asks its person to do ${fresh.length === 1 ? 'a step' : `${fresh.length} steps`}: ${titles}; they are one card on ${s.key}, a button for each, with no item of their own. It stays in ${s.state} and waits until they press "${STEP_DONE}" on each; withdraw takes one back by its title`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

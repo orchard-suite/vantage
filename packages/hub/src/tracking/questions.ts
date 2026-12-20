@@ -391,11 +391,16 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   });
 }
 
+/** What a question is called: a step's title, or a question's first line. */
+const headOf = (text: string): string => (/^\*\*(.+?)\*\*/.exec(text)?.[1] ?? text.split('\n')[0] ?? '').trim();
+
 /**
  * The side that asked withdraws an open question it no longer needs
  * (VAN-3137): the fact that settles it landed, or it was asked in error.
  * It answers nothing and picks no option; it clears the question, says
  * why, and tells the people it asked and the item's holder. Any state.
+ * It names one by its id or its title, else takes the newest; a name that
+ * matches nothing is refused with the list to pick from.
  */
 export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly note: string; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
@@ -410,11 +415,16 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const mine = [...s.questions].reverse().filter((q) => askingSide(q, s, p));
-    const q = input.question ? s.questions.find((x) => x.id === input.question) : mine[0];
-    if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question your side asked`);
+    const want = input.question?.trim();
+    // A step is named by its title, since the side that asked never saw its id; so is a question, by its first line.
+    const titled = want ? mine.filter((x) => headOf(x.text).toLowerCase() === want.toLowerCase()) : [];
+    const open = mine.length ? ` Your side's open ones, each by id and title: ${mine.map((x) => `${x.id} "${headOf(x.text)}"`).join('; ')}` : '';
+    if (titled.length > 1) throw new HttpError(409, `${s.key} has ${titled.length} open questions titled "${want}"; name one by its id.${open}`);
+    const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];
+    if (!q) throw new HttpError(409, want ? `${s.key} has no open question "${want}".${open}` : `${s.key} has no open question your side asked`);
     if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
     const data: EventData = { type: 'withdrawn', asked: q.id, note };
-    return { events: [{ id: s.id, data }], line: `${s.key} withdrew its question; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [{ id: s.id, data }], line: `${s.key} withdrew its ${q.step ? `step "${headOf(q.text)}"` : 'question'}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
