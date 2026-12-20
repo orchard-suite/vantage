@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.130.1](https://github.com/orchard-suite/vantage/compare/v7.130.0...v7.130.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** place groupings list the work ([743303e](https://github.com/orchard-suite/vantage/commit/743303e9b680d127b0fae0fd5ca4e517a723ab9e))
+
 ## [7.130.0](https://github.com/orchard-suite/vantage/compare/v7.129.0...v7.130.0) (2026-12-20)
 
 ### Features
