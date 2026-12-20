@@ -2602,7 +2602,10 @@ name. A dashboard may set the `range` its panels read over (`24h`, `7d`,
 `30d`, `90d`, `1y`) and up to six `vars`, each a choice at the top of
 the page of the resources of one blueprint. A panel may name its own
 `range`, read in place of the dashboard's whatever the reader picks, for a
-year of spend on a page of the last 30 days:
+year of spend on a page of the last 30 days. Each panel's head says which
+range it shows: the dashboard's in plain words, its own with an amber dot
+and a tip that the page's range does not move it, and `Now`, with the same
+tip, where no range cuts what it counts:
 
 ```yaml
 name: Service health
@@ -2719,7 +2722,9 @@ keyed by how it reads without them (`values: { Yes: Failed change,
 None: Unknown }`), in a slice, a series, or a cell. With none named, a panel picks
 from its columns. An `x` that is a date reads over the dashboard's range:
 a `list` asks Orrery only for the rows inside it, a chart along time
-draws only those, and a `stat` with a date `x` adds up only those, so
+draws only those across every day of the range (a day with none is empty,
+and a count there is 0; a trend's point sits on the day it holds the value
+for), and a `stat` with a date `x` adds up only those, so
 `{ show: stat, x: requested_at, total: count }` counts the range's rows.
 On a `list`, Orrery does the adding up: a number with a `total`, and a
 chart whose `x` is not a date, are worked out over every row the list
