@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.122.1](https://github.com/orchard-suite/vantage/compare/v7.122.0...v7.122.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** seed the frame in the office pane ([d5a7477](https://github.com/orchard-suite/vantage/commit/d5a7477d394e40ec58c713c99fa9627664320e11))
+
 ## [7.122.0](https://github.com/orchard-suite/vantage/compare/v7.121.0...v7.122.0) (2026-12-20)
 
 ### Features
