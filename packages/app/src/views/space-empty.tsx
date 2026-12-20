@@ -103,7 +103,7 @@ export function SpaceEmptyView({ view: m }: { readonly view: ViewOf<'space-empty
               {h.author ? <MakeRegistry slug={h.slug} /> : null}
             </Offer>
             {docs}
-            <Offer icon={<Icon name="board" size={14} />} title="Work" text="A project gives the space a task list, or a plan with epics and the tasks under them. A work type gives it a board with its own steps.">
+            <Offer icon={<Icon name="board" size={14} />} title="Work" text="A project gives the space a task list, or a roadmap with epics and the tasks under them. A work type gives it a board with its own steps.">
               {h.author ? (
                 <>
                   <button type="button" className="btn primary" onClick={() => act(`create:project:${h.slug}`)}>

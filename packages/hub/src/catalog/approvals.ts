@@ -60,7 +60,7 @@ async function waitsOf(db: Db, orgId: string, hub: string): Promise<Wait[]> {
     `select i.key, i.title, w.slug as ws, ${owner} as owner, ${asker} as asker, i.created_at from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.org_id = $1 and ${team} and ${ROOT} = 'proposal' and i.class = 'not-started' order by i.key`,
     [orgId],
   );
-  for (const r of proposals) out.push({ kind: 'vantage proposal', ref: r.key, title: `${r.key} ${r.title}`, reason: `Accept or decline the plan change ${r.key}: ${r.title}. Its diff is at ${r.key}#diff.`, by: email(r.asker), at: r.created_at, approvers: r.owner ? [r.owner] : [], url: itemUrl(r.ws, r.key) });
+  for (const r of proposals) out.push({ kind: 'vantage proposal', ref: r.key, title: `${r.key} ${r.title}`, reason: `Accept or decline the roadmap change ${r.key}: ${r.title}. Its diff is at ${r.key}#diff.`, by: email(r.asker), at: r.created_at, approvers: r.owner ? [r.owner] : [], url: itemUrl(r.ws, r.key) });
 
   const reviews = await db.query<{ key: string; title: string; ws: string; state: string; owner: string | null; asker: string | null; state_since: Date }>(
     `select i.key, i.title, w.slug as ws, i.state, ${owner} as owner, ${asker} as asker, i.state_since from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id

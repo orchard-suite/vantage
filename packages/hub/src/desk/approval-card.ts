@@ -70,10 +70,10 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
     does.set(label, { move: m.to });
     choices.push({
       label,
-      line: planned && m.to === plan?.to ? 'The plan is good to build as it reads.' : 'It has your yes as it stands.',
+      line: planned && m.to === plan?.to ? 'The design is good to build as it reads.' : 'It has your yes as it stands.',
       then: (await outcomeOf(ctx, f, { type: 'moved', to: m.to }, 'move')).before,
       ...(asksNote(m.needs) ? { note: m.needs.includes('note') ? ('needed' as const) : ('optional' as const) } : {}),
-      ...(i === 0 && sender ? { pick: true, because: planned ? `${sender} wrote the plan and asks for your yes.` : `${sender} sent it for your yes.` } : {}),
+      ...(i === 0 && sender ? { pick: true, because: planned ? `${sender} wrote the design and asks for your yes.` : `${sender} sent it for your yes.` } : {}),
     });
   }
   if (back) {
@@ -89,13 +89,13 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
   }
   const here = stateOf(def, s.state)?.text ?? s.state;
   const lead = leadOf(await bodyOf(ctx, s));
-  const ask = planned ? `Is the plan for ${s.key} good enough to build?` : `${cap(yes[0]!.label)} ${s.key}?`;
+  const ask = planned ? `Is the design for ${s.key} good enough to build?` : `${cap(yes[0]!.label)} ${s.key}?`;
   const card: AskCard = {
     kind: 'approval',
     id: `move:${s.state}`,
     api: api(s.key),
-    header: planned ? 'Approve the plan?' : `${cap(yes[0]!.label)}?`,
-    why: planned ? 'Nobody builds it until its plan has a yes.' : `It stays in ${here} until it has a yes.`,
+    header: planned ? 'Approve the design?' : `${cap(yes[0]!.label)}?`,
+    why: planned ? 'Nobody builds it until its design has a yes.' : `It stays in ${here} until it has a yes.`,
     text: `**${ask}**${lead ? `\n\n${lead}` : ''}`,
     choices,
     multi: false,

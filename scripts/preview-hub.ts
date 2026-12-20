@@ -214,7 +214,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/hold`, { claim: 60 });
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/move`, { to: 'doing' });
   await call(t, comets('run-held'), 'POST', '/runs/end', {});
-  // A plan change an agent proposes for Ada to accept in parts, and work of hers coming due.
+  // A roadmap change an agent proposes for Ada to accept in parts, and work of hers coming due.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon proposals kind', yaml: 'title: Beacon proposals\nkind: { prefix: BCNP, name: Beacon proposals, base: proposal }\nviews: []\n' });
   const plan = `Move the Desk work up and split it.\n\n\`\`\`proposal\nreason: ${keys[9]} is the next thing people meet, and it is too large for one pass.\nevidence: [${keys[9]}#history]\nchanges:\n  - { id: c1, do: horizon, item: ${keys[9]}, to: now }\n  - { id: c2, do: create, kind: BCN, title: The Desk groups what waits by what the reader must do, labels: { size: S, horizon: now } }\n  - { id: c3, do: create, kind: BCN, title: The review stage draws a proposal on what it changes, labels: { size: M, horizon: next } }\n  - { id: c4, do: label, item: ${keys[10]}, label: size, to: S }\n\`\`\`\n`;
   await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: `Move ${keys[9]} to now and split it into parts`, owner: ada.email, body: plan });

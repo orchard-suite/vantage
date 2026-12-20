@@ -47,12 +47,12 @@ const LOOKS = 'Epics orders a whole epic; Builders shows who builds what today; 
 const ABOUT: Record<'person' | 'space', Partial<Record<MapPageMode, string>>> = {
   person: {
     mine: `The work you own, hold, or asked for, and what waits on you. ${LOOKS}`,
-    ours: `The plan of every program you belong to, and what waits on you. ${LOOKS}`,
-    everything: `The plan of every program you may see. ${LOOKS}`,
+    ours: `The roadmap of every program you belong to, and what waits on you. ${LOOKS}`,
+    everything: `The roadmap of every program you may see. ${LOOKS}`,
   },
   space: {
     ours: `The work that serves this space, at every level. ${LOOKS}`,
-    everything: `The plan under this space's area. ${LOOKS}`,
+    everything: `The roadmap under this space's area. ${LOOKS}`,
   },
 };
 

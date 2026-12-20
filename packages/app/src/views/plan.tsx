@@ -12,7 +12,7 @@ export function PlanView({ view: m }: { readonly view: ViewOf<'plan'> }) {
     <div className="dec-page">
       <PageHeader
         tile={{ form: 'icon', icon: 'tree' }}
-        above={<span className="ref">{m.key} · plan</span>}
+        above={<span className="ref">{m.key} · parts</span>}
         title={m.title}
         help={`${m.key} and every part below it, at any depth. A card opens its page.`}
         actions={
@@ -22,7 +22,7 @@ export function PlanView({ view: m }: { readonly view: ViewOf<'plan'> }) {
             </a>
             {m.up ? (
               <a className="btn ghost sm" href={m.up.href}>
-                Up to {m.up.key}'s plan
+                Up to {m.up.key}'s parts
               </a>
             ) : null}
           </>

@@ -40,14 +40,14 @@ describe('an approval card', () => {
     await put(t.ctx, p, { item: 'ADA-1', labels: { size: 'small' }, body: SHAPED }, 'b1');
     const [card, ...more] = await cards();
     expect(more).toEqual([]);
-    expect(card).toMatchObject({ kind: 'approval', id: 'move:shaping', header: 'Approve the plan?', why: 'Nobody builds it until its plan has a yes.', multi: false });
-    expect(card!.text).toStartWith('**Is the plan for ADA-1 good enough to build?**');
+    expect(card).toMatchObject({ kind: 'approval', id: 'move:shaping', header: 'Approve the design?', why: 'Nobody builds it until its design has a yes.', multi: false });
+    expect(card!.text).toStartWith('**Is the design for ADA-1 good enough to build?**');
     // The hub's three lines: what led here, what each choice starts, and what stays stuck.
     expect(card!.before).toStartWith('You last acted on ADA-1 today: you ');
     expect(card!.silent).toBe('With no answer, nobody goes on with it, and ADA-1 stays in Shaping.');
     expect(card!.choices.map((c) => [c.label, c.note])).toEqual([['Approve', undefined], ['Decline', 'needed']]);
     for (const c of card!.choices) expect(c.then!.length).toBeGreaterThan(20);
-    expect(card!.choices[0]).toMatchObject({ line: 'The plan is good to build as it reads.', pick: true, because: 'ada@example.com wrote the plan and asks for your yes.' });
+    expect(card!.choices[0]).toMatchObject({ line: 'The design is good to build as it reads.', pick: true, because: 'ada@example.com wrote the design and asks for your yes.' });
     expect(card!.choices[0]!.then).toStartWith('ADA-1 goes to Ready.');
     // The page offers the card's moves on the card alone, and the card leads it.
     const runs = (await itemAgents(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'), true)).runs;

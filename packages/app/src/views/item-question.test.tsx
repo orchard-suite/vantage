@@ -20,7 +20,7 @@ describe('ItemQuestion', () => {
   });
 
   test('on an approval, words alone decide nothing: Send waits for a choice', () => {
-    const approval: AskCard = { kind: 'approval', id: 'move:shaping', header: 'Approve the plan?', why: 'Nobody builds it until its plan has a yes.', text: 'Is the plan good enough to build?', multi: false, api: '/api/v1/approvals/card/SW-1', choices: [{ label: 'Approve', line: 'SW-1 goes to Ready.', then: 'An agent starts on it.' }, { label: 'Send back', line: 'SW-1 goes back to Triage.', then: 'Its writer hears why.', note: 'needed' }] };
+    const approval: AskCard = { kind: 'approval', id: 'move:shaping', header: 'Approve the design?', why: 'Nobody builds it until its design has a yes.', text: 'Is the plan good enough to build?', multi: false, api: '/api/v1/approvals/card/SW-1', choices: [{ label: 'Approve', line: 'SW-1 goes to Ready.', then: 'An agent starts on it.' }, { label: 'Send back', line: 'SW-1 goes back to Triage.', then: 'Its writer hears why.', note: 'needed' }] };
     const { container } = drawIn(<ItemQuestion card={approval} />);
     const box = container.querySelector<HTMLTextAreaElement>('.iq-box textarea')!;
     expect(box.placeholder).toBe('A note to go with your choice');

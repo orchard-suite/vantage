@@ -138,7 +138,7 @@ function approverWords(t: TurnInput, roles: readonly string[]): string {
 
 /**
  * Whose turn a plan that waits on its approval is (VAN-3135): a person's
- * where the space has a person approve plans; else the agents acting for
+ * where the space has a person approve designs; else the agents acting for
  * its owner under a standing delegation; else its owner or their agent in
  * a session they start, saying that no delegation lets an agent approve it
  * alone, so it never waits in silence.
@@ -146,9 +146,9 @@ function approverWords(t: TurnInput, roles: readonly string[]): string {
 async function planTurn(r: TurnReads, t: TurnInput, owner: string): Promise<Whose_ | undefined> {
   const { item } = t;
   if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
-  if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner', who: item.owner }, plan: true };
-  if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation`, plan: true };
-  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true, guess: 'plan' };
+  if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its design: this space has a person approve designs`, person: { as: 'owner', who: item.owner }, plan: true };
+  if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its design under a standing delegation`, plan: true };
+  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its design: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true, guess: 'plan' };
 }
 
 /**

@@ -34,7 +34,7 @@ const FIRST = [
   '|---|---|',
   '| BCN-35 A key chip opens its hover card on focus | Your approval. Cy finished it. |',
   '| BCN-23 The Room groups a space by who holds what | Your approval. |',
-  '| BCN-10 Move to now and split into parts | A yes or a no on the plan change. |',
+  '| BCN-10 Move to now and split into parts | A yes or a no on the roadmap change. |',
   '',
   'Nothing else in Beacon is stopped on you.',
 ].join('\n');
@@ -42,7 +42,7 @@ const FIRST = [
 /** What the first turn says once it worked on after its answer: a thin sign-off that naming the record adds. */
 const signOff = (record: string): string => `${record} also waits on your ruling.`;
 
-const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The plan change on BCN-10 can wait until you have read its parts.';
+const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The roadmap change on BCN-10 can wait until you have read its parts.';
 
 /** What reading two of them answers: each head links its item, as a read does. */
 const READ = [

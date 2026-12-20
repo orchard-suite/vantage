@@ -83,14 +83,14 @@ describe('a release that changes the base', () => {
 });
 
 describe('a plan that waits on its approval', () => {
-  test('is approved by the agent that starts the work, never by a person, unless the space has a person approve plans', async () => {
+  test('is approved by the agent that starts the work, never by a person, unless the space has a person approve designs', async () => {
     const { t, ws, owner } = await seeded();
     const p = owner.principal;
     await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
     await move(t.ctx, p, 'AUTH-1', { to: 'shaping' }, 'm1');
     const turn = async (): Promise<string | undefined> => (await cardOf(t.ctx, p, await findItem(t.ctx, p, 'AUTH-1'))).turn;
-    expect(await turn()).toContain(', to start it or hand it to agents: the agent that starts it approves its plan');
+    expect(await turn()).toContain(', to start it or hand it to agents: the agent that starts it approves its design');
     expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { plan: 'person' } } }) })).status).toBe(200);
-    expect(await turn()).toContain('to approve its plan: this space has a person approve plans');
+    expect(await turn()).toContain('to approve its design: this space has a person approve designs');
   });
 });

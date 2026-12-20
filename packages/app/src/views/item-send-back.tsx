@@ -23,7 +23,7 @@ export function SendBackForm({ api, writer, close }: { readonly api: string; rea
       <label className="sr-only" htmlFor="send-back">
         What should change in the plan
       </label>
-      <input className="field" id="send-back" name="change" maxLength={4000} placeholder="What should change in the plan" required autoFocus />
+      <input className="field" id="send-back" name="change" maxLength={4000} placeholder="What should change in the design" required autoFocus />
       <button className="btn sm primary" disabled={w.busy}>
         Send back to {writer}
       </button>

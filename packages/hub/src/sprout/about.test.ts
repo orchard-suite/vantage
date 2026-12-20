@@ -99,7 +99,7 @@ describe('a conversation opened from a card', () => {
     expect([again.status, (again.body as unknown as ConversationSummary).id]).toEqual([200, id]);
     const text = (await untoldAbout(t.ctx.db, id))!.text;
     expect(text).toContain('## The step: Shaping');
-    expect(text).toContain('Its plan is not ready: it needs a Done when list and a size.');
+    expect(text).toContain('It is not shaped yet: it needs a Done when list and a size.');
     expect(text).toContain("The guide's topic on how the step is done: guide#the-base-for-agentic-work.");
     expect(text).toContain("The move that ends it: approve, to Ready (ready). At this step's level an agent may make it, as the person.");
     expect(text).toContain('The person pressed Shape it with Sprout on ANA-1');
@@ -107,7 +107,7 @@ describe('a conversation opened from a card', () => {
     // Sprout speaks first: the hub queued the turn's message itself, and the person wrote nothing.
     const queued = await t.ctx.db.query<{ text: string; scheduled: boolean }>('select text, scheduled from sprout_queue where conversation_id = $1', [id]);
     expect([...queued]).toEqual([{ text: STEP_OPENED, scheduled: true }]);
-    // Where the space has a person approve plans, the hub refuses the move to an agent, and the facts say so.
+    // Where the space has a person approve designs, the hub refuses the move to an agent, and the facts say so.
     const slug = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!.slug;
     expect((await call(`/api/v1/workspaces/${slug}`, 'PATCH', { settings: { steps: { plan: 'person' } } })).status).toBeLessThan(300);
     // Settled, it is off the step, and the next press starts a new one.

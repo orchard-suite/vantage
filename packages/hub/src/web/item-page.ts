@@ -79,9 +79,9 @@ export interface ItemPageModel {
   readonly orderPage?: OrderPage | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
   readonly questionKind?: QuestionKind | undefined;
-  /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
+  /** For its owner, an open item that takes parts: Shape this hands it to their agents to chart, stamped with its event count (VAN-0007). */
   readonly chart?: number | undefined;
-  /** Its owner handed it to their agents to chart, and no run has taken it since: the page says it waits, in place of Plan this. */
+  /** Its owner handed it to their agents to chart, and no run has taken it since: the page says it waits, in place of Shape this. */
   readonly charting?: true | undefined;
   /** The item is owed to the reader and its kind takes proof: they may find a message that proves it (VAN-3207). */
   readonly findsProof?: true | undefined;

@@ -300,12 +300,12 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       evidence = block.evidence;
       stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), resolved) : [];
     } catch {
-      reason = 'This plan change no longer fits the plan.';
+      reason = 'This roadmap change no longer fits the roadmap.';
     }
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
     const acts: Act[] = [
       // A stale one is approved as it reads now (VAN-3177): each card shows its change against the plan now.
-      ...(cards.length && doneMove(f, moves) ? [{ label: stale.length ? 'Approve as it reads now' : 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the plan changes' }] : []),
+      ...(cards.length && doneMove(f, moves) ? [{ label: stale.length ? 'Approve as it reads now' : 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the roadmap changes' }] : []),
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
       { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];
@@ -476,7 +476,7 @@ export function askOf(s: BareStage): string {
     case 'question':
       return s.card.step ? 'This step is yours to do.' : 'Can you answer this?';
     case 'proposal':
-      return 'Approve this plan change?';
+      return 'Approve this roadmap change?';
     case 'insight':
       return 'Vantage noticed this.';
     case 'move':

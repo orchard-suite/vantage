@@ -322,8 +322,8 @@ function StepsSec({ slug, s }: { readonly slug: string; readonly s: NonNullable<
       <Row label="New requests" small={s.triage === 'agent' ? 'An agent installed here sorts each new request.' : 'A person sorts each new request. Install the sorting job to hand it to an agent.'}>
         <span className="pill">{s.triage === 'agent' ? 'The agent' : 'A person'}</span>
       </Row>
-      <Row label="Plan approved by" small={`Your agent approves the plan when you tell it to work, or when it may work alone. Pick a person to make someone press approve.${only}`}>
-        {pick('plan', PLAN_LEVELS, 'Plan approved by')}
+      <Row label="Design approved by" small={`Your agent approves the design when you tell it to work, or when it may work alone. Pick a person to make someone press approve.${only}`}>
+        {pick('plan', PLAN_LEVELS, 'Design approved by')}
       </Row>
       <Row label="Built work checked by" small={`Proof passes work once every line is ticked with its evidence, the commits landed, and the pipeline is green. A second agent that never held it, or a person, adds a check.${only}`}>
         {pick('check', CHECK_LEVELS, 'Built work checked by')}

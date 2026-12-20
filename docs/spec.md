@@ -3966,7 +3966,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whether the work is taken on, only talks (VAN-5084): Sprout gives its
   view and its pick, and Accept and Decline stay the person's own press.
   A question a step cannot go on without is asked on the item, so its
-  page opens on it (VAN-3147). Shaping shows a ready plan's
+  page opens on it (VAN-3147). Shaping shows a shaped item's
   writer with Approve and Send back (a note to the writer), or what is
   missing with no Approve. Hand to agents shows only where a standing
   delegation in force covers the kind, and names the agent that starts.
@@ -4274,13 +4274,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is built (VAN-0007): its destination named, the unknowns that can be
   stated written into its body with who must answer each, the parts
   that are clear filed on its person's word or proposed by a run on its own, the rest written as not yet
-  known. An open outcome whose kind takes parts shows its owner Plan
+  known. An open outcome whose kind takes parts shows its owner Shape
   this: one batch that delegates it to the owner's agents
   and leaves a note to the next round. The queue card carries that note
   (`for the next run`), and the roadmap skill's chart mode answers it.
   While the item is delegated and that note is still the newest word
   for the next run, its page says it waits for an agent in place of
-  Plan this; a run's end or taking it back offers Plan this again.
+  Shape this; a run's end or taking it back offers Shape this again.
 - **Follow-ups.** The agent watchlist (VAN-3116): the hub ships a base
   kind `follow-up`, which a space keeps one kind of: open, done (done),
   and dropped (parked), with `way` (waiting), `who`, `due`, and `from`.
@@ -5481,7 +5481,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   there. It changes nothing on the item and stands until the item's
   title or body changes. The gate adds the need `aligned` to every move
   that accepts an ask (a request into a done state, an item out of
-  triage) or approves a plan, in any kind: an ask from outside the team
+  triage) or approves a design, in any kind: an ask from outside the team
   of its space (its asker is no member, read now, or it came from an
   item whose asker is none) passes only with an alignment that fits,
   inside work passes with none, and an alignment against holds the move

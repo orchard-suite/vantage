@@ -112,13 +112,13 @@ export const ASK_RULES: readonly AskRule[] = [
     id: 'plan-is-an-agents',
     record: 'VAN-3186',
     since: DEC_16,
-    why: 'A plan is approved by the agent that starts the work, never by you, unless the space has a person approve plans.',
+    why: 'A design is approved by the agent that starts the work, never by you, unless the space has a person approve designs.',
     back: 'Start it, or hand it to agents, from its page.',
     refuses: (t) => t.guess === 'plan',
     instead: (_t, i) =>
       started(i.item)
-        ? { whose: 'agents', text: `the agents acting for ${i.owner}, to approve its plan: the agent that works it approves it (VAN-3186)`, plan: true }
-        : { whose: 'owner', text: `${i.owner}, to start it or hand it to agents: the agent that starts it approves its plan (VAN-3186)`, person: { as: 'owner', who: i.item.owner } },
+        ? { whose: 'agents', text: `the agents acting for ${i.owner}, to approve its design: the agent that works it approves it (VAN-3186)`, plan: true }
+        : { whose: 'owner', text: `${i.owner}, to start it or hand it to agents: the agent that starts it approves its design (VAN-3186)`, person: { as: 'owner', who: i.item.owner } },
   },
   {
     id: 'agent-files-alone',
