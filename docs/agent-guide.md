@@ -8671,7 +8671,11 @@ body says:
 2. What changes.
 3. What is reworked.
 4. What retires.
-5. The records it owes.
+5. What it ties together: each state, store, or idea it shares with
+   another part, and why the two belong together. A fix that braids
+   two ideas in one place, so a change to one moves the other, splits
+   them or says why it cannot.
+6. The records it owes.
 
 Then check the fix against the program's lines. A fix that goes against
 a line is never built around it: write the alignment `against` with the
