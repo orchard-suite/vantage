@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.0](https://github.com/orchard-suite/vantage/compare/v7.111.0...v7.112.0) (2026-12-20)
+
+### Features
+
+* **vantage:** weigh triage requests by who asked ([54814b8](https://github.com/orchard-suite/vantage/commit/54814b836bdd2ebf69611a743a6e1148c11a3042))
+
 ## [7.111.0](https://github.com/orchard-suite/vantage/compare/v7.110.4...v7.111.0) (2026-12-19)
 
 ### Features
