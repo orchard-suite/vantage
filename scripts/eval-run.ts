@@ -170,7 +170,7 @@ export interface Deps {
 export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
 
 /** The title of the item the hub's own low cases file: what is true for people when it is done. */
-export const HUB_TITLE = 'Every page Vantage shows tells a person back from a month away what waits on them';
+export const HUB_TITLE = 'Every Vantage page tells a person back from a month away what waits on them';
 
 /** The work item the hub's own low cases file: what fell, and what done looks like. It holds no plugin version. */
 export function hubItem(commit: string, failed: readonly Verdict[], reports: string): string {
