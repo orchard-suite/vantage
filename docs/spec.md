@@ -2794,6 +2794,19 @@ export interface IndexTarget {
   failed, saying it may or may not have gone. Sprout learns how each
   card ended with the person's next message. A turn nobody is there for
   leaves its cards waiting in the conversation.
+- The Send card on the shared host (GRF-2014). In a person's own
+  conversation on the shared host, the runtime's gate holds an act of a
+  served tool that waits (a pack's Teams post or file delete) by its
+  shape, and hands the hub its inputs (`POST /sprout/shared/{id}/acts`,
+  the runtime's agent only). The hub keeps them as a card (`via: host`),
+  showing an MCP server's act as the tool it calls and what it hands it,
+  and the conversation reads `waiting` after the turn while one waits.
+  Send hands the runtime the person and exactly those inputs
+  (`/v1/conversations/{c}/acts/{act}/send` on its events port), which
+  checks them against the shape and makes the call once; Cancel tells it
+  to forget. A job's conversation, or one past 20 cards, holds none: the
+  hub answers 409 and the runtime drops the act. The agent hears how
+  each ended with the person's next message.
 - Sprout's engine (VAN-5033). Sessions run in the engine: the `engine`
   command, the hub's image, a deployment of its own. A web copy holds no
   session, so a page never waits on one (`SPROUT_EMBEDDED` puts the

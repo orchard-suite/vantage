@@ -17,7 +17,7 @@ type Args = Readonly<Record<string, unknown>>;
 
 /** A held call: the tool, its inputs exactly, and its card. */
 export interface Holding {
-  readonly via: 'hub' | 'gate';
+  readonly via: 'hub' | 'gate' | 'host';
   readonly tool: string;
   readonly args: Record<string, unknown>;
   /** The runtime's own id for the act it holds. */
@@ -104,8 +104,21 @@ export async function hubCard(ctx: Pick<AppContext, 'db'>, p: Principal, tool: s
 /** The card of a tool at the gate: what the tool says of itself, who the call names, and the call as its product gets it. */
 export function gateCard(tool: Pick<GateTool, 'id' | 'description'>, args: Args): HeldAct {
   const said = tool.description?.trim().replace(/\s*Each act of it waits for the person's own Send\.$/, '') || tool.id;
+  const rpc = toolsCall(args['body']);
+  // An MCP server's act shows as the tool it calls and what it hands it, never as the JSON-RPC that carries them.
+  if (rpc) return card(said, peopleIn(rpc.arguments), [`${rpc.name}:`, ...outline(rpc.arguments, 1)]);
   const { method, path, query, body, ...rest } = args;
   const call = typeof path === 'string' ? [`${typeof method === 'string' ? method.toUpperCase() : 'GET'} ${path}`] : [];
   const parts = [...(query !== undefined ? [['query:', query] as const] : []), ...(body !== undefined ? [['', body] as const] : []), ...(Object.keys(rest).length ? [['', rest] as const] : [])];
   return card(said, peopleIn(args), [...call, ...parts.flatMap(([name, v]) => [...(name ? [name] : []), ...outline(v, name ? 1 : 0)])]);
+}
+
+/** The tool a JSON-RPC tools/call names and the arguments it hands it, or nothing for any other body. */
+function toolsCall(body: unknown): { readonly name: string; readonly arguments: unknown } | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined;
+  const b = body as Record<string, unknown>;
+  const params = b['params'];
+  if (b['method'] !== 'tools/call' || params === null || typeof params !== 'object') return undefined;
+  const p = params as Record<string, unknown>;
+  return typeof p['name'] === 'string' ? { name: p['name'], arguments: p['arguments'] ?? {} } : undefined;
 }

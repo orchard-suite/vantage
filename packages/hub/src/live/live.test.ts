@@ -10,6 +10,7 @@ import { personPrincipal } from '../models/desk.ts';
 import { keepAct, settleAct, untoldActs } from '../sprout/acts.ts';
 import { SPROUT_AGENT } from '../sprout/principal.ts';
 import type { Held } from '../sprout/session.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
 import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { conversationTools } from '../sprout/tools.ts';
 import { checkTool } from './check.ts';
@@ -36,15 +37,21 @@ interface Runtime {
   sendStatus: number;
   readonly called: { tool: string; secret: string; inputs: unknown }[];
   answer: (tool: string) => { status?: number; body?: Record<string, unknown> };
+  /** Each act of a shared conversation the hub sent or cancelled (GRF-2014). */
+  readonly hostSent: unknown[];
+  readonly hostCancelled: string[];
 }
 
 function runtime(net: Net): Runtime {
-  const r: Runtime = { opened: { grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, status: 201, ended: [], cancelled: [], sent: [], sendStatus: 200, called: [], answer: () => ({ body: { state: 'succeeded', text: 'two messages' } }) };
+  const r: Runtime = { opened: { grant: true, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, status: 201, ended: [], cancelled: [], sent: [], sendStatus: 200, called: [], answer: () => ({ body: { state: 'succeeded', text: 'two messages' } }), hostSent: [], hostCancelled: [] };
   net.also = (c) => {
     if (c.url === LIVE && c.method === 'POST') {
       const { session } = JSON.parse(c.body ?? '{}') as { session: string };
       return r.status === 201 ? Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-07T00:00:00Z', ...r.opened }, { status: 201 }) : Response.json({ error: 'the session names no template Graft serves' }, { status: r.status });
     }
+    const host = /\/v1\/conversations\/[^/]+\/acts\/([^/?]+)(\/send)?/.exec(c.url);
+    if (host && c.method === 'POST') return (r.hostSent.push({ act: host[1], ...(JSON.parse(c.body ?? '{}') as object) }), Response.json({ state: 'succeeded', text: '200 OK' }));
+    if (host && c.method === 'DELETE') return (r.hostCancelled.push(host[1]!), Response.json({ state: 'cancelled' }));
     const send = /\/v1\/live\/([^/]+)\/acts\/([^/]+)\/send$/.exec(c.url);
     if (send && c.method === 'POST') {
       r.sent.push(send[2]!);
@@ -350,5 +357,26 @@ describe("a person's live session", () => {
     const hand = (await keepAct(t.ctx.db, o, { via: 'hub', tool: 'vantage_workspaces', args: { action: 'owner', slug: 'shop-floor', owner: 'bob@example.com' }, body })) as { id: string };
     expect(await settleAct(t.ctx, o, hand.id, true)).toMatchObject({ outcome: 'failed', text: expect.stringContaining('owner') });
     expect((await t.ctx.db.query<{ state: string }>('select state from sprout_acts order by created_at, id')).map((r) => r.state).sort()).toEqual(['cancelled', 'failed', 'failed', 'failed', 'sent', 'sent']);
+  });
+
+  test("a shared conversation's served act is held only by the runtime, shows what it hands its tool, and Send hands back exactly the inputs the card showed", async () => {
+    const { t, bob, rt, reader } = await liveWorld();
+    const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
+    const c = await createConversation(t.ctx.db, owner, '');
+    const off = await createConversation(t.ctx.db, owner, '');
+    await t.ctx.db.query('update sprout_conversation_rows set host = $2 where id = $1', [c.id, SHARED_HOST]);
+    const inputs = { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'send_chat_message', arguments: { chat: 'c-1', text: 'Shipped at noon', to: 'cy@example.com' } } } };
+    const hold = (id: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/sprout/shared/${id}/acts`, { method: 'POST', headers, body: JSON.stringify(body) });
+    expect((await hold(c.id, bob.headers, { act: 'g-1', tool: 'teams', inputs })).status).toBe(403);
+    expect((await hold(off.id, reader, { act: 'g-1', tool: 'teams', inputs })).status).toBe(409);
+    const act = (await hold(c.id, reader, { act: 'g-1', tool: 'teams', description: 'Posts in Teams as you.', inputs })).body['act'] as string;
+    const card = (await eventsAfter(t.ctx.db, c.id, 0, 100)).find((e) => e.kind === 'act.held');
+    expect(card).toMatchObject({ act, tool: 'teams', body: { title: 'Posts in Teams as you.', to: ['cy@example.com'], lines: ['send_chat_message:', '  chat: c-1', '  text: Shipped at noon', '  to: cy@example.com'] } });
+    const o = { conversationId: c.id, ...owner };
+    expect(await settleAct(t.ctx, o, act, true)).toEqual({ outcome: 'sent', text: '200 OK' });
+    expect(rt.hostSent).toEqual([{ act: 'g-1', person: 'bob@example.com', inputs }]);
+    const again = (await hold(c.id, reader, { act: 'g-2', tool: 'teams', inputs: { ...inputs, path: '/mcp/2' } })).body['act'] as string;
+    expect(await settleAct(t.ctx, o, again, false)).toEqual({ outcome: 'cancelled', text: '' });
+    expect([rt.hostSent.length, rt.hostCancelled]).toEqual([1, ['g-2']]);
   });
 });
