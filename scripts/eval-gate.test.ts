@@ -60,6 +60,18 @@ describe('the eval gate', () => {
     expect(settle([{ runs: [{ name: 'a', scores: [1] }], faults: [] }])).toEqual([{ name: 'a', scores: [1] }]);
   });
 
+  test("a fault of the hub's own case never stops the gate: it is judged on the runs it finished", () => {
+    const hub = (name: string): boolean => name === 'page';
+    const first: Outcome = { runs: [{ name: 'skill', scores: [1, 1, 1] }, { name: 'page', scores: [1] }], faults: [{ name: 'page', why: 'run 2: the judge call did not end within 300 s' }] };
+    const broke: Outcome = { runs: [{ name: 'page', scores: [] }], faults: [{ name: 'page', why: 'run 1: reading the page did not end within 120 s' }] };
+    expect(settle([first], () => broke, hub)).toEqual([{ name: 'skill', scores: [1, 1, 1] }, { name: 'page', scores: [1] }]);
+    // A case of the plugin that breaks again still stops it.
+    const plugin: Outcome = { runs: [], faults: [{ name: 'skill', why: 'run 1: overloaded' }] };
+    expect(() => settle([plugin], () => plugin, hub)).toThrow('skill run 1: overloaded');
+    // A hub case that never finished a run is judged on none, and so stays low.
+    expect(settle([{ runs: [], faults: [{ name: 'page', why: 'run 1: hung' }] }], () => ({ runs: [], faults: [{ name: 'page', why: 'run 1: hung' }] }), hub)).toEqual([{ name: 'page', scores: [] }]);
+  });
+
   test('noise near a fixed bar passes; a case far under its own scores fails; one with no finished run fails', () => {
     const baseline = { noisy: [0.87, 0.87, 0.8], broken: [1, 1, 0.95] };
     const verdicts = judge([{ name: 'noisy', scores: [0.8, 0.8, 0.8] }, { name: 'broken', scores: [0.4, 0.5, 0.3] }, { name: 'gone', scores: [] }], baseline);

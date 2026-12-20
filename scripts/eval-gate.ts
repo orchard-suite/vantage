@@ -143,16 +143,25 @@ export function cutShort(result: Aggregate): string | undefined {
 /**
  * Each case's finished runs. A case the machinery broke a run of runs again
  * through `again`, and its new runs join the ones that finished; with no
- * `again`, or a fault on that second look, the gate stops.
+ * `again`, or a fault on that second look, the gate stops. A case `spared`
+ * names, one of the hub's own that holds no plugin version (VAN-5047), never
+ * stops it: it is judged on the runs it finished, none when it finished
+ * none, and so stays low and files its own work.
  */
-export function settle(outcomes: readonly Outcome[], again?: (name: string) => Outcome): CaseRuns[] {
+export function settle(outcomes: readonly Outcome[], again?: (name: string) => Outcome, spared: (name: string) => boolean = () => false): CaseRuns[] {
   const runs = outcomes.flatMap((o) => o.runs);
   const faults = outcomes.flatMap((o) => o.faults);
   if (!faults.length) return runs;
-  if (!again) throw new Fault(faults.map((f) => `${f.name} ${f.why}`));
   const names = [...new Set(faults.map((f) => f.name))];
+  if (!again) {
+    const hard = faults.filter((f) => !spared(f.name));
+    if (hard.length) throw new Fault(hard.map((f) => `${f.name} ${f.why}`));
+    console.log(`\neval gate: the machinery broke a run of ${names.join(', ')} again; the hub's own cases hold nothing agents load, so ${names.length === 1 ? 'it is' : 'they are'} judged on the runs ${names.length === 1 ? 'it' : 'they'} finished\n`);
+    return [...runs, ...names.filter((n) => !runs.some((r) => r.name === n)).map((name) => ({ name, scores: [] }))];
+  }
   console.log(`\neval gate: the machinery broke a run of ${names.join(', ')}; it counts as none, and ${names.length === 1 ? 'that case runs' : 'those cases run'} ${RUNS} more times\n`);
-  return pooled(runs, settle(names.map(again)));
+  const later = settle(names.map(again), undefined, spared);
+  return [...pooled(runs, later), ...later.filter((l) => !runs.some((r) => r.name === l.name))];
 }
 
 /** The score a case must reach: its baseline less the margin, never under the floor; the floor alone for a case with no scores yet. */
@@ -409,10 +418,12 @@ export function judged(tree: string, takes: readonly Take[], baseline: Baseline)
     keepOnly(tree, take.suite, take.cases);
     return [run(take.suite)];
   });
-  const first = settle(outcomes, again);
+  // The hub's own cases (Sprout's, the cold reader's) hold no plugin version, so a fault of theirs never stops the run (VAN-5047).
+  const spared = (name: string): boolean => suiteOf(tree, name).runner !== 'harness';
+  const first = settle(outcomes, again, spared);
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
-  const verdicts = judge(low.length ? pooled(first, settle(low.map(again))) : first, baseline);
+  const verdicts = judge(low.length ? pooled(first, settle(low.map(again), undefined, spared)) : first, baseline);
   return { verdicts, usd };
 }
 
