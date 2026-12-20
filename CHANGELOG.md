@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.118.1](https://github.com/orchard-suite/vantage/compare/v7.118.0...v7.118.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** a started item keeps its run between turns ([dab38eb](https://github.com/orchard-suite/vantage/commit/dab38eb31e225e8fb0132f9f8aa6aba3fcb8765a))
+
 ## [7.118.0](https://github.com/orchard-suite/vantage/compare/v7.117.0...v7.118.0) (2026-12-20)
 
 ### Features
