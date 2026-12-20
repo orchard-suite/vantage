@@ -59,7 +59,7 @@ import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
 import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
 import { settleInFlight } from '../tracking/in-flight.ts';
-import { FOLD_MS, follow } from '../models/model.ts';
+import { FOLD_MS, foldPass } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { COPY_MS, refreshCopies } from '../day/refresh.ts';
 import { SCORE_MS, scorePass } from '../friction/days.ts';
@@ -102,12 +102,13 @@ export function createWorker(ctx: AppContext): Worker {
   let folding: ReturnType<typeof setInterval> | undefined;
   let folded: Promise<unknown> = Promise.resolve();
   let foldFree = true;
+  const foldOnce = foldPass(ctx.db, MODELS, log);
   const fold = (): void => {
     if (!foldFree) return;
     foldFree = false;
-    folded = (async () => {
-      for (const model of MODELS) await follow(ctx.db, model, log).catch((err: unknown) => log.warn('model.fold.failed', { model: model.name, error: err as Error }));
-    })().finally(() => (foldFree = true));
+    folded = foldOnce()
+      .catch((err: unknown) => log.warn('model.fold.pass_failed', { error: err as Error }))
+      .finally(() => (foldFree = true));
   };
   // The copy of each person's day is read again apart too, as each person through the gate (VAN-3192).
   let copying: ReturnType<typeof setInterval> | undefined;
@@ -216,7 +217,8 @@ export function createWorker(ctx: AppContext): Worker {
     // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
-    if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
+    // The scheduled pass checks the day's round; one a person asked for checks everything.
+    if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
@@ -263,6 +265,8 @@ export function createWorker(ctx: AppContext): Worker {
       log.info('job.start', { jobId: job.id, kind: job.kind, attempt: job.attempts, max: job.max_attempts });
       try {
         const outcome = await runKind(job, jlog);
+        // From here the job is being recorded, not run: a renewal that finds it gone is this finish, never a lost lease.
+        leased.delete(job.id);
         if (!(await finish(ctx.db, job, jlog.lines))) {
           log.warn('job.lease.lost', { jobId: job.id, kind: job.kind, note: 'finished after another worker took it back' });
           ctx.load.lease('lost', job.kind);
@@ -277,8 +281,13 @@ export function createWorker(ctx: AppContext): Worker {
         jlog.add('error', message);
         failed = true;
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'failed' });
+        leased.delete(job.id);
         try {
           const state = await fail(ctx.db, job, message, jlog.lines);
+          if (state === 'running') {
+            log.warn('job.lease.lost', { jobId: job.id, kind: job.kind, note: 'failed after another worker took it back' });
+            ctx.load.lease('lost', job.kind);
+          }
           log.error('job.end', { jobId: job.id, kind: job.kind, state, ms: Math.round(took()), error: err as Error });
         } catch (recordErr) {
           // The database is gone too; the lease lapses and a worker takes the job back.
@@ -339,7 +348,7 @@ export function createWorker(ctx: AppContext): Worker {
     const ids = [...leased];
     if (ids.length) {
       const renewed = await renewLeases(ctx.db, id, ids);
-      // A job recorded while the renewal ran is done, not lost.
+      // A job being recorded left the lease set before its finish ran, so only a job still running counts as lost.
       const lost = ids.filter((j) => !renewed.has(j) && leased.has(j));
       if (lost.length) log.warn('worker.lease.lost', { running: ids.length, lost });
       for (const j of lost) ctx.load.lease('lost', kinds.get(j) ?? 'unknown');
