@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix } from '@vantage/model';
 import { MARKS } from '../tracking/footing.ts';
-import { AskSchema, type RecordAsk } from './ask.ts';
+import { AskSchema, SAID_MAX, type RecordAsk } from './ask.ts';
 
 /** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
 export const STATUSES = ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] as const;
@@ -55,9 +55,6 @@ export const RegistryPatchSchema = z
   .object({ name: z.string().trim().min(1).max(120).optional(), description: z.string().max(2000).optional(), categories: CategoriesSchema.optional() })
   .strict();
 export type RegistryPatch = z.infer<typeof RegistryPatchSchema>;
-
-/** The longest one thing a person said may be, as a record keeps it. */
-export const SAID_MAX = 1000;
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as YYYY-MM-DD');
 const Markdown = z.string().max(100_000);

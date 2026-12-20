@@ -24,6 +24,29 @@ export function findHead(address: string, name: string | undefined, link: string
   return name ?? `${address}  ${link}`;
 }
 
+/** How a read opens the line that titles the keys its text names (VAN-0005). */
+const NAMES_OPEN = '--- names: ';
+/** How a read opens the line that names the retired words its text uses. */
+export const OLD_WORDS_OPEN = '--- old words here, ';
+const CUT_OPEN = '--- stopped at the size limit';
+
+/** The line under a read that titles the keys its text names, each a ready link. */
+export function namesLine(named: readonly string[]): string {
+  return named.length ? `${NAMES_OPEN}${named.join(', ')} ---` : '';
+}
+
+const READ_NOTE = new RegExp(`\\n*^(?:${[NAMES_OPEN, OLD_WORDS_OPEN, CUT_OPEN].map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}).*---$`, 'gm');
+
+/**
+ * A text written back as it was read, without the lines the read added
+ * under it: the names it titled, the retired words, the cut. They are the
+ * hub's notes to the reader, never the thing's own text, so an agent that
+ * reads a thing and writes it back changes nothing.
+ */
+export function withoutReadNotes(text: string): string {
+  return text.replace(READ_NOTE, '');
+}
+
 const URL_PART = 'https?:\\/\\/[^)\\s]+';
 const TITLED = `\\[(\\S+?)(?: \\((.*)\\))?\\]\\((${URL_PART})\\)`;
 /** A read's head: `=== <address>[#part]  version <v> ... link [KEY (Title)](url)` or `... url <url>`. */
