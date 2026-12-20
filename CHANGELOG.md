@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.115.1](https://github.com/orchard-suite/vantage/compare/v7.115.0...v7.115.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** keep title hook out of drawn chats ([350bc93](https://github.com/orchard-suite/vantage/commit/350bc93bc8c5ca8455c1ddd583bd9c0852f5c908))
+* **vantage:** count the cards that still wait ([036860c](https://github.com/orchard-suite/vantage/commit/036860c6370d55372caebcae7f870a50901e943e))
+* **vantage:** keep what old turns read and named ([7b13c06](https://github.com/orchard-suite/vantage/commit/7b13c06c44568ee8a6d7978af8af2cfdb4a145eb))
+
 ## [7.115.0](https://github.com/orchard-suite/vantage/compare/v7.114.1...v7.115.0) (2026-12-20)
 
 ### Features
