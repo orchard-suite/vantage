@@ -73,6 +73,7 @@ export const DECLARATIONS: Declarations = {
   request: page('request'),
   approval: page('approval'),
   plan: page('plan'),
+  parts: page('parts'),
   map: page('map'),
   goals: page('goals'),
   // The place by the cut and year it shows, then its first goals the reader may open.

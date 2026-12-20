@@ -45,7 +45,7 @@ import { escapeHtml } from './html.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
-import { CHART_NOTE, planHref, type QuestionKind } from './item-tree.ts';
+import { CHART_NOTE, partsHref, type QuestionKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
 import type { Alignment } from '../tracking/align.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
@@ -503,7 +503,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
     kind: c.kindName,
     ...(flow ? { flow } : {}),
-    ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
+    ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),

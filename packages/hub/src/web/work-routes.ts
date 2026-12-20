@@ -46,7 +46,9 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
 import { removableFiles } from '../tracking/detach.ts';
 import { relatedOf } from '../tracking/related.ts';
-import { CHART_NOTE, planModel } from './item-tree.ts';
+import { CHART_NOTE, partsModel } from './item-tree.ts';
+import { planPageOf } from './plan-page.ts';
+import { isPlan } from '../tracking/plans.ts';
 import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
@@ -240,6 +242,19 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [f.item.workspaceId]);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
     if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
+    // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
+    if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {
+      const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
+      if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
+      const name = spaceName(workspace, p.userId);
+      const view = await planPageOf(ctx, p, f, { slug: workspace.slug, name });
+      const crumbs = [
+        { label: name, href: `/w/${encodeURIComponent(workspace.slug)}` },
+        { label: f.kind.name === 'Plan' ? 'Plans' : f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` },
+        { label: f.item.title },
+      ];
+      return sendPage(ctx, c, { title: f.item.title, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...view } });
+    }
     // The page lists every part the reader may see, up to the most one page draws.
     const alignment = await alignmentOn(ctx.dbRead, f.item);
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS, { alignment });
@@ -368,28 +383,31 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendPage(ctx, c, { title: `Goals ${view.year}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, view: { kind: 'goals', ...goalsModel(view, name, { dropped: c.req.query('dropped') === '1' }) } });
   });
 
-  // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.
-  app.get('/w/:workspace/work/:key/plan', async (c) => {
+  // The old address of an item's parts, before a plan was a thing of its own (VAN-3211).
+  app.get('/w/:workspace/work/:key/plan', (c) => c.redirect(`/w/${encodeURIComponent(c.req.param('workspace'))}/work/${encodeURIComponent(c.req.param('key'))}/parts${new URL(c.req.url).search}`));
+
+  // An item's parts (VAN-5011): the roadmap surface over the item and every item below it.
+  app.get('/w/:workspace/work/:key/parts', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
     const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
-    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/plan`);
+    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts`);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
     const related = await relatedOf(ctx, p, f, 0);
     const asked = c.req.query('look') ?? '';
     // It opens on the timeline of everything under the item; `look=path` opens the item's own path (VAN-3125), and `look=flow` the flow of its waits.
     const look: RoadmapLook = asked === 'path' || asked === 'flow' ? asked : 'timeline';
-    const plan = planModel(workspace, f.item.key, f.item.title, related, look);
+    const parts = partsModel(workspace, f.item.key, f.item.title, related, look);
     const crumbs = [
       { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },
       { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` },
       ...related.chain.map((x) => ({ label: x.key, href: x.url })),
-      { label: f.item.key, href: plan.self },
+      { label: f.item.key, href: parts.self },
       { label: 'Parts' },
     ];
-    return sendPage(ctx, c, { title: `${f.item.key} parts`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...plan } });
+    return sendPage(ctx, c, { title: `${f.item.key} parts`, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'parts', ...parts } });
   });
 
   return app;

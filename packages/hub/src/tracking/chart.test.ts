@@ -1,4 +1,4 @@
-/** Charting a foggy outcome (VAN-0007): from its page, its owner hands it to their agents to plan, adds a question it waits on to the space's to-do, and answers one; the agent reads the hand-off in its queue. */
+/** Charting a foggy outcome (VAN-0007): from its page, its owner hands it to their agents to shape, adds a question it waits on to the space's to-do, and answers one; the agent reads the hand-off in its queue. */
 import { describe, expect, test } from 'bun:test';
 import { itemPage, world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -36,9 +36,9 @@ async function seeded() {
 }
 
 describe('a foggy initiative', () => {
-  test('Plan this hands it to its owner\'s agents with the chart note, which the queue carries to the next run', async () => {
+  test('Shape this hands it to its owner\'s agents with the chart note, which the queue carries to the next run', async () => {
     const { t, page, send, agent } = await seeded();
-    // Plan this sends its batch to the batch verb.
+    // Shape this sends its batch to the batch verb.
     const r = await send('/api/v1/items/batch', (await page()).chart, 'b1');
     expect(r.status).toBe(200);
     expect(JSON.stringify(r.body)).not.toContain('refused');
@@ -62,7 +62,7 @@ describe('a foggy initiative', () => {
     expect(answers(await page())).toEqual([]);
   });
 
-  test('a reader who does not own it sees no Plan this', async () => {
+  test('a reader who does not own it sees no Shape this', async () => {
     const { t, p, ada, page } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Nobody owns this initiative yet', owner: null }, 'o2');
     const slug = (await t.ctx.db.query<{ slug: string }>('select w.slug from workspaces w join items i on i.workspace_id = w.id where i.key = $1', ['ADA-2']))[0]!.slug;

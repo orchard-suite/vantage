@@ -25,6 +25,7 @@ import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
 import { ApprovalView } from './approval.tsx';
+import { PartsView } from './parts.tsx';
 import { PlanView } from './plan.tsx';
 import { MapView } from './map.tsx';
 import { GoalsView } from './goals.tsx';
@@ -98,6 +99,7 @@ const VIEWS: Views = {
   query: QueryView,
   request: RequestView,
   approval: ApprovalView,
+  parts: PartsView,
   plan: PlanView,
   map: MapView,
   goals: GoalsView,

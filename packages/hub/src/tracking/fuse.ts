@@ -109,3 +109,12 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
     },
   };
 }
+
+/** The most builders at once that work in a scope may take, the tightest seat over it; undefined when no seat sets one. */
+export async function buildersLimit(db: Db, orgId: string, scope: string | null): Promise<number | undefined> {
+  const steering = await steeringOf(db, orgId);
+  const tree = await treeOf(db, orgId);
+  const depts = scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(scope, tree, steering).map((s) => s.dept);
+  const limits = depts.flatMap((d) => (steering.get(d)?.rules.builders !== undefined ? [steering.get(d)!.rules.builders!] : []));
+  return limits.length ? Math.min(...limits) : undefined;
+}

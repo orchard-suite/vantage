@@ -73,6 +73,11 @@ export async function orderLeadOf(ctx: AppContext, p: Principal, f: Found): Prom
             : move === 'held'
               ? 'A limit holds its next item. The hub starts it once the limit lets go.'
             : 'It is about to start its first item.';
+  // A plan's order is known by its plan (VAN-3211): an item it carries leads with the plan.
+  const plan = self ? undefined : (await ctx.dbRead.query<{ key: string; title: string; slug: string }>(
+    `select p.key, p.title, w.slug from item_links l join items p on p.id = l.target join item_kinds k on k.id = p.kind_id and k.root = 'plan' join workspaces w on w.id = p.workspace_id
+      where l.item_id = $1 and l.rel = 'waits-on' order by l.ord limit 1`, [o.item.id]))[0];
+  if (plan) return { key: plan.key, title: plan.title, url: itemUrl(plan.slug, plan.key), self, says, ...(stuck ? { stuck } : {}) };
   const slug = (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [o.item.workspaceId]))[0]?.slug ?? '';
   return { key: o.item.key, title: o.item.title, url: itemUrl(slug, o.item.key), self, says, ...(stuck ? { stuck } : {}) };
 }

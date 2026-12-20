@@ -94,7 +94,7 @@ async function runPlan(ctx: AppContext, plan: ItemState, position: string): Prom
 /** The days a cadence spans, for a plan that has no dates of its own. */
 const CADENCE_DAYS: Readonly<Record<string, number>> = { weekly: 7, 'every two weeks': 14, monthly: 30 };
 
-const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The next plan's name: the number at its end one more, else the name with 2. */

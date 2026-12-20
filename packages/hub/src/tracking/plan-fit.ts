@@ -1,0 +1,117 @@
+/**
+ * Whether a plan fits (VAN-3211): the hours its open work needs against
+ * the hours left to do it, before its end. It warns and never stops
+ * anyone. Every figure is measured, never guessed:
+ *
+ * - An item needs the median agent time its kind's finished items of its
+ *   size took (sizes.ts), once enough of them were timed. An item with no
+ *   size, or a size not yet measured, adds nothing and is counted apart.
+ * - Builders give the agent hours a workday of the last month gave, over
+ *   the plan's workdays left. The builder limit is named beside them.
+ * - People give their workday hours (the time settings) less the time
+ *   already planned for them (the time system), over the same days, for
+ *   each person who owns people's work in the plan.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { expectedOn, timeSetting, type TimeSetting } from '../time/settings.ts';
+import { plannedOf } from '../time/planned.ts';
+import { kindById } from './kinds.ts';
+import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
+import { NOT_BUILDERS } from './order-items.ts';
+import { buildersLimit } from './fuse.ts';
+import { addDays } from './plan-run.ts';
+
+/** How many days back the builders' pace is read. */
+export const PACE_DAYS = 30;
+
+/** One open item of a plan, as the fit reads it. */
+export interface FitItem {
+  readonly kindId: string;
+  readonly root: string | null;
+  readonly size: string | null;
+  readonly ownerUser: string | null;
+}
+
+export interface Fit {
+  /** Hours the measured open work needs. */
+  readonly need: number;
+  /** Hours left to do it, when the plan has an end. */
+  readonly have?: number;
+  readonly people?: number;
+  readonly builders?: { readonly hours: number; readonly limit?: number };
+  readonly days?: number;
+  /** Open items with no size, and with a size not yet measured. */
+  readonly unsized: number;
+  readonly unmeasured: number;
+}
+
+/** Each item's need in hours, by its kind and size; undefined when its size is not measured yet. */
+export async function needsOf(ctx: AppContext, p: Principal, items: readonly FitItem[]): Promise<(number | null | undefined)[]> {
+  const sizes = new Map<string, SizeRow[]>();
+  for (const id of new Set(items.map((i) => i.kindId))) {
+    const k = await kindById(ctx.dbRead, id);
+    if (k) sizes.set(id, await sizesOf(ctx, p, { id, definition: k.definition }));
+  }
+  return items.map((i) => {
+    if (!i.size) return null;
+    const row = sizes.get(i.kindId)?.find((s) => s.size === i.size);
+    return row?.time && row.time.timed >= SIZE_SAMPLE ? row.time.median / 3600 : undefined;
+  });
+}
+
+/** The workdays in [from, to], by the organization's expected hours. */
+export function workdays(s: TimeSetting, from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) if (expectedOn(s, d) > 0) out.push(d);
+  return out;
+}
+
+const people = (root: string | null): boolean => (NOT_BUILDERS as readonly string[]).includes(root ?? '');
+
+/** The fit of a plan's open work, from today to its end. */
+export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scope: string | null; readonly start?: string; readonly end?: string }, items: readonly FitItem[], today: string, needs?: readonly (number | null | undefined)[]): Promise<Fit> {
+  const each = needs ?? (await needsOf(ctx, p, items));
+  const need = each.reduce<number>((t, n) => t + (n ?? 0), 0);
+  const counts = { unsized: each.filter((n) => n === null).length, unmeasured: each.filter((n) => n === undefined).length };
+  if (!plan.end || plan.end < today) return { need, ...counts };
+  const setting = await timeSetting(ctx.dbRead, p.orgId);
+  const from = plan.start && plan.start > today ? plan.start : today;
+  const days = workdays(setting, from, plan.end);
+  const paceFrom = addDays(today, -PACE_DAYS);
+  const [ran] = await ctx.dbRead.query<{ seconds: number | null }>(
+    `select sum((e.data -> 'run' ->> 'seconds')::float8) as seconds from item_events e join items i on i.id = e.item_id
+      where i.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'seconds' and e.at >= $2::date and e.at < $3::date`,
+    [p.orgId, paceFrom, addDays(today, 1)],
+  );
+  const paceDays = workdays(setting, paceFrom, today).length;
+  const perDay = paceDays ? Number(ran?.seconds ?? 0) / 3600 / paceDays : 0;
+  const limit = await buildersLimit(ctx.dbRead, p.orgId, plan.scope);
+  const builders = { hours: perDay * days.length, ...(limit !== undefined ? { limit } : {}) };
+  const owners = [...new Set(items.filter((i) => people(i.root) && i.ownerUser).map((i) => i.ownerUser!))];
+  let free = 0;
+  for (const u of owners) {
+    const planned = await plannedOf(ctx.dbRead, p.orgId, u, from, addDays(plan.end, 1));
+    for (const d of days) free += Math.max(0, expectedOn(setting, d) - planned.filter((x) => x.day === d).reduce((t, x) => t + x.hours, 0));
+  }
+  return { need, have: free + builders.hours, ...(owners.length ? { people: free } : {}), builders, days: days.length, ...counts };
+}
+
+/** Hours to the half hour, as a person says them: 25½, ½, 3. */
+export function hoursText(h: number): string {
+  const half = Math.round(h * 2) / 2;
+  const whole = Math.floor(half);
+  return half - whole ? `${whole || ''}½` : String(whole);
+}
+
+/** The fit as its line: whether it fits, its hours, and where they come from. */
+export function fitLine(f: Fit): { readonly fits?: boolean; readonly head: string; readonly hours: string; readonly from?: string } {
+  const apart = [f.unsized ? `${f.unsized} not sized` : '', f.unmeasured ? `${f.unmeasured} not measured yet` : ''].filter(Boolean).join(', ');
+  if (f.have === undefined) return { head: 'No end day', hours: `${hoursText(f.need)} hours of work`, ...(apart ? { from: apart } : {}) };
+  const fits = f.need <= f.have;
+  const days = `${f.days} day${f.days === 1 ? '' : 's'}`;
+  const builders = !f.builders?.hours ? 'builders not measured yet' : f.builders.limit !== undefined ? `${f.builders.limit} builder${f.builders.limit === 1 ? '' : 's'} for ${days}` : `builders for ${days}`;
+  const people = f.people !== undefined ? `people ${hoursText(f.people)} h free on their workdays, ` : '';
+  const from = [`${people}${builders}, less the sizes`, apart].filter(Boolean).join(' · ');
+  return { fits, head: fits ? 'Fits' : `Over by ${hoursText(f.need - f.have)} h`, hours: `${hoursText(f.need)} of ${hoursText(f.have)} hours`, from };
+}

@@ -24,7 +24,8 @@ import type { TextPageModel } from './text-page.ts';
 import type { QueryPage } from './query-page.ts';
 import type { RequestModel } from './request-model.ts';
 import type { ApprovalModel } from './approval-model.ts';
-import type { PlanModel } from './item-tree.ts';
+import type { PartsModel } from './item-tree.ts';
+import type { PlanPageModel } from './plan-page.ts';
 import type { MapModel } from './map-page.ts';
 import type { GoalsModel } from './goal-view.ts';
 import type { StyleBuilderModel } from './style-builder.ts';
@@ -93,7 +94,8 @@ export type View =
   | ({ readonly kind: 'query' } & QueryPage)
   | ({ readonly kind: 'request' } & RequestModel)
   | { readonly kind: 'approval'; readonly approval: ApprovalModel }
-  | ({ readonly kind: 'plan' } & PlanModel)
+  | ({ readonly kind: 'parts' } & PartsModel)
+  | ({ readonly kind: 'plan' } & PlanPageModel)
   | ({ readonly kind: 'map' } & MapModel)
   | ({ readonly kind: 'goals' } & GoalsModel)
   | ({ readonly kind: 'goal-pack' } & PackModel)
