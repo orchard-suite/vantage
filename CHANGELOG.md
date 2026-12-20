@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.13](https://github.com/orchard-suite/vantage/compare/v7.112.12...v7.112.13) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** the plugin zip writes the stack too ([4ff1412](https://github.com/orchard-suite/vantage/commit/4ff1412bda91128313a33860b85cc74a5d43756a))
+
 ## [7.112.12](https://github.com/orchard-suite/vantage/compare/v7.112.11...v7.112.12) (2026-12-20)
 
 ### Bug Fixes
