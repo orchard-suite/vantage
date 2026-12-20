@@ -62,6 +62,7 @@ import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
+import { CARRIES_TOUCHED, carriedPlan, endCarried, ORDER_GOALS, plansMoved } from './plan-run.ts';
 import type { Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
@@ -106,13 +107,13 @@ const OWN_WRITES = new Set<string>(['told', 'woke', 'changed']);
 export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read: number; orders: number }> {
   const mark = await maybe<{ position: string }>(ctx.db, 'select position from order_cursors where org_id = $1', [orgId]);
   const bound = await feedBound(ctx.db);
-  // The first pass starts just before the oldest open order's first event, so the order that queued it is carried; with none open, at the newest event.
+  // The first pass starts just before the oldest open order's or running plan's first event, so the one that queued it is carried; with none, at the newest event.
   const from =
     mark?.position ??
     (await maybe<{ p: string }>(
       ctx.db,
       `select coalesce(min(e.position) - 1, 0) as p from item_events e
-        where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} order by o.created_at limit 1)`,
+        where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and (${OPEN_ORDER} or (k.root = 'plan' and o.class = 'in-progress')) order by o.created_at limit 1)`,
       [orgId],
     ))?.p ??
     bound;
@@ -123,11 +124,18 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
     ? await ctx.db.query<{ id: string }>(
         `select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER}
            and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[]))
-                or exists (select 1 from item_links l join item_links pl on pl.target = l.target and pl.rel = 'part-of' where l.item_id = o.id and l.rel = 'waits-on' and pl.item_id = any($2::text[])))
+                or exists (select 1 from item_links l join item_links pl on pl.target = l.target and pl.rel = 'part-of' where l.item_id = o.id and l.rel = 'waits-on' and pl.item_id = any($2::text[]))
+                or ${CARRIES_TOUCHED})
          order by o.key`,
         [orgId, news],
       )
     : [];
+  // A plan that runs opens the order that carries it; one that closes hands its unfinished work on (VAN-3211).
+  try {
+    await plansMoved(ctx, orgId, events);
+  } catch (err) {
+    ctx.log.warn('plan.moved.failed', { error: err as Error });
+  }
   // An order a fuse holds looks again on every pass: a builder that let go, a raised cap, or a new month may let it start (VAN-3200).
   const held = await ctx.db.query<{ id: string }>(`select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} and o.labels ->> 'move' = 'held' and o.id <> all($2::text[]) order by o.created_at`, [orgId, touched.map((o) => o.id)]);
   for (const o of [...touched, ...held]) {
@@ -216,9 +224,9 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
 const STOPPED_CLAIM = new Set(['lapsed']);
 
-type GoalRow = Omit<Goal, 'doneStates' | 'full' | 'fused' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
+type GoalRow = Omit<Goal, 'doneStates' | 'full' | 'fused' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string; readonly planned: boolean };
 
-/** The order's items in the order they were linked, each with whether it rests, its kind's done states, whether its initiative is full, and who moves it next as told to the order's person. */
+/** The order's items in the order they were linked, a plan's in the order its person gave (with no lineup place, so that order holds), each with whether it rests, its kind's done states, whether its initiative is full, and who moves it next as told to the order's person. */
 async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string | null): Promise<Goal[]> {
   const rows = await db.query<GoalRow>(
     `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
@@ -234,16 +242,16 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
             (i.waiter is not null or ${WAKE_HELD}) as resumes,
             jsonb_array_length(i.questions) > 0 as asked,
             ${WAITS} as waits,
-            (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run
-       from item_links l join items i on i.id = l.target
+            (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run,
+            gl.r <> '' as planned
+       from ${ORDER_GOALS} gl join items i on i.id = gl.id
        left join lateral (select max(t.position) as at from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id) s on true
        -- The last time a run on the goal or a part of it let go.
        left join lateral (select r.position as at, r.at as time from item_events r
                            where (r.item_id = i.id or r.item_id in (select pl.item_id from item_links pl where pl.rel = 'part-of' and pl.target = i.id))
                              and r.type in ('released', 'run-ended')
                            order by r.position desc limit 1) g on true
-      where l.item_id = $1 and l.rel = 'waits-on'
-      order by l.ord`,
+      order by gl.o, gl.r collate "C", i.key`,
     [orderId],
   );
   const defs = new Map<string, KindDef | undefined>();
@@ -255,7 +263,7 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
     const def = defs.get(r.kind_id);
     const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
     const busy = r.held || r.parts.some((x) => x.held);
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, stands: stands.get(r.id) ?? [], ...(places.get(r.id) && !r.planned ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -290,7 +298,7 @@ interface Carried {
  * an order on its person's machine; with none, the conversation that wrote
  * it opens the worker.
  */
-export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set(), machine?: string, said: ReadonlySet<string> = new Set()): Carried {
+export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly carries?: string }, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set(), machine?: string, said: ReadonlySet<string> = new Set()): Carried {
   const byId = new Map(goals.map((g) => [g.id, g]));
   const partOf = new Map(goals.flatMap((g) => g.parts.map((x) => [x.id, { part: x, goal: g }] as const)));
   const news: string[] = [];
@@ -357,6 +365,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // An order is written before its items are linked: with none yet, it waits for them.
   if (!goals.length) return { log: [], parts, speaks: false, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'run', tries, done: false, none: true };
   const open = goals.filter((g) => !closed(g));
+  // An order that carries a running plan stays open while the plan runs: work that joins it starts (VAN-3211).
+  if (!open.length && order.carries) return { log: news, parts, speaks: news.length > 0, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'run', tries: 0, done: false };
   if (!open.length) {
     say('shipped', 'Every item of the order is done.');
     return { log: news, parts, speaks: true, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'person', tries: 0, done: true };
@@ -464,6 +474,9 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   if (!order || order.class !== 'in-progress') return;
   const kind = await kindById(ctx.db, order.kindId);
   if (!kind) return;
+  // An order that carries a plan ends with it: done when it closed, stopped when it went back to a draft.
+  const plan = await carriedPlan(ctx.db, orderId);
+  if (plan && plan.class !== 'in-progress') return endCarried(ctx, orgId, orderId, kind.definition, plan);
   const goals = await goalsOf(ctx, ctx.db, orderId, order.owner?.kind === 'user' ? order.owner.id : null);
   // A walk-in's items are its session's to work, never the check's to start; it finishes like any order once they close.
   const open = goals.filter((g) => !closed(g));
@@ -472,7 +485,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
   const seat = seatOf(order);
   const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
-  const c = workOut(order, await fused(ctx, orgId, order, goals), all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
+  const c = workOut(plan ? { ...order, carries: `${plan.key} (${plan.title})` } : order, await fused(ctx, orgId, order, goals), all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
   if (c.none) return;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT, session: hubSession(ORDER_AGENT.id, orderId) } : undefined;
   // A start acts as the order's person: it delegates the item to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that wrote the order opens the worker.

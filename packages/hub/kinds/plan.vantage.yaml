@@ -1,6 +1,6 @@
 vantage: 1
 title: Plan
-description: The kind of plan the hub ships (VAN-3211). A plan is a set of work a person filled by hand, in the order they gave. It has a name, an owner (a person or a team), a goal in one line, and its work. Any item may join, and an item is in one plan at a time. A plan with a start and an end is a sprint; one with neither stays open until its owner closes it. A draft takes work from anyone who writes its space; a running plan takes it only from its owner's own hand; a closed plan keeps its history. An epic is never in a plan, its work is. A space keeps one Plans list, made with its first plan.
+description: The kind of plan the hub ships (VAN-3211). A plan is a set of work a person filled by hand, in the order they gave. It has a name, an owner (a person or a team), a goal in one line, and its work. Any item may join, and an item is in one plan at a time. A plan with a start and an end is a sprint, and it closes itself the day after its end; one with neither stays open until its owner closes it. A plan with a cadence makes the next one as a draft when it closes. Running a plan opens one order that carries its work; closing it moves its unfinished work to the next plan, first, in its order. A draft takes work from anyone who writes its space; a running plan takes it only from its owner's own hand; a closed plan keeps its history. An epic is never in a plan, its work is. A space keeps one Plans list, made with its first plan.
 kind:
   prefix: PLAN
   name: Plan
@@ -8,6 +8,7 @@ kind:
     - { name: goal, type: text, title: Goal }
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
+    - { name: cadence, type: choice, title: Cadence, choices: [weekly, every two weeks, monthly] }
   lifecycle: lifecycle
 views:
   - id: lifecycle

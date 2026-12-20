@@ -11,13 +11,19 @@ import { listsFor } from './projects.ts';
 import { runQuery } from './query-read.ts';
 import { undoRun } from './undo.ts';
 import { move, put } from './write.ts';
+import { orderPass } from './order-check.ts';
+import { endPlans } from './plan-run.ts';
 
-/** A person with their space's lists, an agent of theirs in a conversation they opened, four tasks, and a draft plan. */
+/** Work builders take, in a list of its own. */
+const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
+
+/** A person with their space's lists, a list of built work, an agent of theirs in a conversation they opened, four tasks, and a draft plan. */
 const desk = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   await listsFor(t.ctx, own.id);
+  await t.json(`/api/v1/workspaces/${own.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: BUILT }) });
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   const tasks = `${own.slug}/tasks`;
@@ -100,5 +106,72 @@ describe('a plan', () => {
     // A closed plan no longer answers to its name, so the next sprint may take it.
     expect(await w.refusal(put(w.t.ctx, w.p, { item: w.three, plan: 'Sprint 1' }, 'o3'))).toContain('no open plan is named Sprint 1');
     expect(await w.inPlan(w.plan)).toEqual([w.two, w.one]);
+  });
+
+  test('running a plan opens one order that starts its built work in the order given, skips people\'s work, takes what joins, and ends with the plan; closing hands on what is left', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const built: string[] = [];
+    for (const title of ['Cache the prices', 'Show the prices', 'Price the shipping']) built.push((await put(ctx, w.p, { kind: 'BW', title, owner: 'me' }, `bw-${title}`)).key);
+    const [a, b, c] = built as [string, string, string];
+    for (const k of [b, w.one, a]) await put(ctx, w.p, { item: k, plan: w.plan }, `in-${k}`);
+    const pass = () => orderPass(ctx, w.p.orgId);
+    const ordersOf = async (plan: string) => ctx.db.query<{ key: string; state: string; labels: Record<string, string> }>("select o.key, o.state, o.labels from items o join item_links l on l.item_id = o.id join items p on p.id = l.target where p.key = $1 and l.rel = 'waits-on' order by o.key", [plan]);
+    const handed = async (keys: string[]) => Promise.all(keys.map(async (k) => Boolean((await findItem(ctx, w.p, k)).item.delegate)));
+    await pass();
+    expect(await ordersOf(w.plan)).toEqual([]);
+    await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
+    await pass();
+    await pass();
+    const [order, ...more] = await ordersOf(w.plan);
+    expect([more, order?.state, order?.labels['together']]).toEqual([[], 'open', 'together']);
+    // Built work starts, together, in the plan's order; a person's task waits for them.
+    expect(await handed([b, a, w.one])).toEqual([true, true, false]);
+    const started = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' and e.data ? 'started'", [order!.key])).flatMap((r) => r.started);
+    const ids = await Promise.all([b, a].map(async (k) => (await findItem(ctx, w.p, k)).item.id));
+    expect(started).toEqual(ids);
+    // Work that joins the running plan joins its order; with every item done, the order stays open while the plan runs.
+    await put(ctx, w.p, { item: c, plan: w.plan }, 'in-c');
+    await pass();
+    expect(await handed([c])).toEqual([true]);
+    for (const k of [a, b]) await move(ctx, w.p, k, { to: 'declined', note: 'Not needed now.' }, `drop-${k}`);
+    await pass();
+    expect((await ordersOf(w.plan))[0]?.state).toBe('open');
+    // Closing finishes the order and moves what is left, first, in its order, to the next draft.
+    const next = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Sprint 2' }, 'plan-2')).key;
+    await put(ctx, w.p, { item: w.four, plan: next }, 'in-four');
+    await move(ctx, w.p, w.plan, { to: 'closed' }, 'close');
+    await pass();
+    await pass();
+    expect((await ordersOf(w.plan))[0]?.state).toBe('done');
+    expect([await w.inPlan(w.plan), await w.inPlan(next)]).toEqual([[b, a], [w.one, c, w.four]]);
+    // A plan stopped back to a draft stops its order; running it again opens a new one.
+    await move(ctx, w.p, next, { to: 'running' }, 'run-2');
+    await pass();
+    await move(ctx, w.p, next, { to: 'draft', note: 'The prices move first.' }, 'stop-2');
+    await pass();
+    expect((await ordersOf(next)).map((o) => o.state)).toEqual(['stopped']);
+    await move(ctx, w.p, next, { to: 'running' }, 'run-3');
+    await pass();
+    expect((await ordersOf(next)).map((o) => o.state).sort()).toEqual(['open', 'stopped']);
+  });
+
+  test('a sprint closes itself the day after its end, and its cadence makes the next sprint, dated after it, with what was left', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    await put(ctx, w.p, { item: w.plan, labels: { start: '2026-03-02', end: '2026-03-15', cadence: 'every two weeks' } }, 'dates');
+    for (const k of [w.two, w.one]) await put(ctx, w.p, { item: k, plan: w.plan }, `in-${k}`);
+    await move(ctx, w.p, w.one, { to: 'done' }, 'done-one');
+    await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
+    expect(await endPlans(ctx, w.p.orgId, '2026-03-15')).toBe(0);
+    expect(await endPlans(ctx, w.p.orgId, '2026-03-16')).toBe(1);
+    const closed = (await findItem(ctx, w.p, w.plan)).item;
+    expect(closed.state).toBe('closed');
+    await orderPass(ctx, w.p.orgId);
+    const made = (await runQuery(ctx, w.p, `kind: ${w.own.slug}/plans state: draft`)).rows.map((r) => r.key);
+    expect(made).toHaveLength(1);
+    const next = (await findItem(ctx, w.p, made[0]!)).item;
+    expect([next.title, next.labels, next.owner]).toEqual(['Sprint 2', { start: '2026-03-16', end: '2026-03-29', cadence: 'every two weeks', goal: 'Prices come from one cache' }, { kind: 'user', id: w.p.userId }]);
+    expect(await w.inPlan(next.key)).toEqual([w.two]);
   });
 });

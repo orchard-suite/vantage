@@ -1970,7 +1970,15 @@ never in a plan; its work is.
 
 #### Sprint {#word-sprint}
 
-A plan with a start and an end.
+A plan with a start and an end. It closes itself the day after its end.
+
+#### Cadence {#word-cadence}
+
+How often a plan comes again: `weekly`, `every two weeks`, or
+`monthly`. When a plan with a cadence closes, the hub makes the next
+one as a draft, dated after it, and moves into it what was left.
+
+- **In files:** a plan's label `cadence`
 
 #### Item {#word-item}
 
@@ -7688,6 +7696,22 @@ line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
 - Joining a plan, leaving it, and moving in it are events on the item,
   so its history says who planned it and when, and undoing a run puts
   each item back.
+- Running a plan (its move `run`, from `draft` to `running`) opens one
+  order that waits on the plan, written as the person who ran it, with
+  `together: together`. The hub starts the plan's built work in the
+  plan's order, as many at once as the builder limit lets (VAN-3200).
+  People's own work in it (a task, people's work, a follow-up, a
+  request) waits for them: no builder takes it. Work that joins the
+  running plan joins the order; while the plan runs, the order stays
+  open even when all its work is done.
+- Stopping a plan (`stop`, back to `draft`, with a note) stops its
+  order. Closing it (`close`), by its owner or because its `end` day
+  passed, finishes its order and moves its unfinished work to the next
+  plan, first, in the order it had: the plan its `cadence` (`weekly`,
+  `every two weeks`, or `monthly`) makes, dated after it, with the same
+  goal; else the oldest draft in the same list; else out of every plan.
+  Each move is a `planned` event on the item, so its history says where
+  it went.
 
 ### Orders
 
@@ -7700,7 +7724,8 @@ it.
 - Write one when a person says to work one item or several: a
   `vantage_write` of a new item to `<space>/work/orders`, then a `waits-on`
   link to each item, in the order the person gave. Name only the items
-  they named, each a roadmap item.
+  they named, each a roadmap item. A plan that runs has its order
+  already: the hub wrote it (guide#plans), so never write a second.
 - `seat` says where an item runs: an agent template's name, or `machine`
   (the default) for a worker on the person's own machine. `together:
   together` starts every item that waits on nothing at once; one at a
