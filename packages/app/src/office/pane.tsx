@@ -5,9 +5,10 @@
  * own the first time (door-host.ts), and keeps the session after.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Refused } from '../lib/api.ts';
 import { carrySession } from '../lib/door.ts';
-import { fetchFrame } from '../lib/frame.ts';
+import { FRAME_KEY, fetchFrame } from '../lib/frame.ts';
 import { DockStore } from '../frame/dock-store.ts';
 import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
@@ -21,6 +22,7 @@ const paneDock = new DockStore(typeof localStorage === 'undefined' ? undefined :
 
 export function Pane({ door, origin, storage = localStorage }: { readonly door: DoorHost | undefined; readonly origin: string; readonly storage?: Storage }) {
   const [state, setState] = useState<PaneState>({ kind: 'checking' });
+  const client = useQueryClient();
 
   // Whether the hub takes the session the pane holds: it reads the frame as the person.
   const check = useCallback(async (): Promise<void> => {
@@ -29,6 +31,8 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
     carrySession(kept);
     try {
       const frame = await fetchFrame();
+      // The pane draws the hub's own chat, which reads the person's frame as every hub page does.
+      client.setQueryData(FRAME_KEY, frame);
       // The page knew no one when it was served, so it takes the person's look now, as the hub's pages do.
       if (frame.user.theme === 'light' || frame.user.theme === 'dark') document.documentElement.setAttribute('data-theme', frame.user.theme);
       paneDock.open();
@@ -39,7 +43,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
       carrySession(undefined);
       setState({ kind: 'out' });
     }
-  }, [storage]);
+  }, [storage, client]);
 
   useEffect(() => void check(), [check]);
 
