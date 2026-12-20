@@ -28,12 +28,13 @@ import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, periodsOf, timesOf, type Option, type Values } from './fit.ts';
 import { installRoom } from './room.ts';
+import { expectedOn, timeSetting } from '../time/settings.ts';
 import { feedBehind } from './feed.ts';
 import { feedBound } from '../tracking/feed.ts';
 import { stateById } from '../tracking/store.ts';
 import { weighedOf } from '../tracking/align-read.ts';
 import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
-import { clockIn, timeZone } from '../day.ts';
+import { clockIn, dayOf, timeZone } from '../day.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { RELEASED_READ, type Shipped } from './released-queue.ts';
 import type { Owed } from './showcase-queue.ts';
@@ -221,13 +222,23 @@ const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> 
 /** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
 const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
 
-/** Whether picks come due in the minute containing `at`: a clock time picked, or how often picked. */
-const picked = (options: readonly Option[], values: Values | undefined, at: Date): boolean => timesOf(options, values).some((c) => atClock(c, at)) || periodsOf(options, values).some((c) => cronMatches(c, at));
+/**
+ * Whether picks come due in the minute containing `at`: a clock time picked,
+ * on a workday only, or how often picked. A time picked serves people at
+ * work, so a day the organization expects no hours (a weekend, unless its
+ * time settings say otherwise) runs none.
+ */
+const picked = (options: readonly Option[], values: Values | undefined, at: Date, workday: boolean): boolean => (workday && timesOf(options, values).some((c) => atClock(c, at))) || periodsOf(options, values).some((c) => cronMatches(c, at));
 
-/** Who an install on picked times serves in the minute containing `at`: the workspace (null), or each person on whose picks include it (VAN-3112). */
-export function dueFor(i: Pick<Install, 'mode' | 'options' | 'values' | 'people' | 'onBy'>, at: Date): (string | null)[] {
-  if (i.mode === 'workspace') return i.onBy !== null && picked(i.options, i.values, at) ? [null] : [];
-  return i.people.filter((x) => x.on && picked(i.options, x.values, at)).map((x) => x.user);
+/** Whether the estate's day containing `at` is one the organization expects hours on (VAN-3095). */
+export async function workdayAt(db: Db, orgId: string, at: Date): Promise<boolean> {
+  return expectedOn(await timeSetting(db, orgId), dayOf(at)) > 0;
+}
+
+/** Who an install on picked times serves in the minute containing `at`, on a workday or not: the workspace (null), or each person on whose picks include it (VAN-3112). */
+export function dueFor(i: Pick<Install, 'mode' | 'options' | 'values' | 'people' | 'onBy'>, at: Date, workday: boolean): (string | null)[] {
+  if (i.mode === 'workspace') return i.onBy !== null && picked(i.options, i.values, at, workday) ? [null] : [];
+  return i.people.filter((x) => x.on && picked(i.options, x.values, at, workday)).map((x) => x.user);
 }
 
 /** A person's own time zone: the one they picked, else the estate's. */
@@ -254,10 +265,12 @@ export async function dueInstalls(db: Db, at: Date): Promise<{ id: string; orgId
   const nights = await db.query<{ id: string; org_id: string; trigger: Install['trigger']; people: Install['people'] }>("select id, org_id, trigger, people from job_installs where removed_at is null and trigger ->> 'on' = 'nightly'");
   const due: { id: string; orgId: string }[] = [];
   for (const r of nights) if ((await nightsDue(db, r, at)).length) due.push({ id: r.id, orgId: r.org_id });
+  const workdays = new Map<string, boolean>();
+  for (const org of new Set(times.map((r) => r.org_id))) workdays.set(org, await workdayAt(db, org, at));
   return [
     ...due,
     ...rows.filter((r) => cronMatches(r.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id })),
-    ...times.filter((r) => dueFor({ mode: r.mode, options: r.options, values: r.values, people: r.people, onBy: r.on_by }, at).length).map((r) => ({ id: r.id, orgId: r.org_id })),
+    ...times.filter((r) => dueFor({ mode: r.mode, options: r.options, values: r.values, people: r.people, onBy: r.on_by }, at, workdays.get(r.org_id)!).length).map((r) => ({ id: r.id, orgId: r.org_id })),
   ];
 }
 
@@ -268,7 +281,8 @@ export async function scheduleDue(ctx: AppContext, orgId: string, installId: str
   if (i.trigger.on === 'times') {
     const out: Fired[] = [];
     // A template that runs at each time picked fires there and then; any other checks for work first (VAN-3112).
-    for (const person of dueFor(i, new Date(`${minute}:00.000Z`))) out.push(i.trigger.each ? await fireInstall(ctx, i, person, { schedule: minute }, `times:${i.id}:${person ?? 'workspace'}:${minute}`) : await check(ctx, { install: i.id, person, schedule: minute }, orgId));
+    const at = new Date(`${minute}:00.000Z`);
+    for (const person of dueFor(i, at, await workdayAt(ctx.db, orgId, at))) out.push(i.trigger.each ? await fireInstall(ctx, i, person, { schedule: minute }, `times:${i.id}:${person ?? 'workspace'}:${minute}`) : await check(ctx, { install: i.id, person, schedule: minute }, orgId));
     return out;
   }
   // A night is each person's own: it checks for them at their clock time, for their day.

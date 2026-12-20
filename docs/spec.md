@@ -5393,7 +5393,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that also reaches each workspace made or changed to fit later; taking
   the rule away removes the installs it made. A template that offers
   `times` fires at the times each person picked, in the estate's time
-  zone. A personal job installed on `{on: nightly, at: HH:MM}` fires each
+  zone, on the organization's workdays only: the days its time settings
+  expect hours (Monday to Friday unless set). A personal job installed on `{on: nightly, at: HH:MM}` fires each
   night at that clock time in each person's own time zone (their
   `time.zone`, else the estate's), once a day, only when their journal
   changed since its last run; its trigger names the person's `day` there.
