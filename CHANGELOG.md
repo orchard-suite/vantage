@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.118.0](https://github.com/orchard-suite/vantage/compare/v7.117.0...v7.118.0) (2026-12-20)
+
+### Features
+
+* **vantage:** requests cross hubs by a job ([99047d4](https://github.com/orchard-suite/vantage/commit/99047d461232e40e9144a0119bc3f3a61fc42f11))
+
 ## [7.117.0](https://github.com/orchard-suite/vantage/compare/v7.116.0...v7.117.0) (2026-12-20)
 
 ### Features
