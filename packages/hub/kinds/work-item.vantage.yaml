@@ -5,6 +5,8 @@ kind:
   prefix: WORK
   name: Work item
   labels:
+    # What a piece of work is (VAN-3211): every kind built on this one carries it, and a kind may name its own list.
+    - { name: type, type: choice, title: Type, choices: [story, bug, task] }
     - { name: due, type: date, title: Due }
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }

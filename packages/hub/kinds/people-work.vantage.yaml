@@ -6,7 +6,6 @@ kind:
   name: People's work
   base: work-item
   labels:
-    - { name: type, type: choice, title: Type, choices: [task, bug, story] }
     - { name: tags, type: text, title: Tags }
     - { name: estimate, type: number, title: Estimate, min: 0 }
   lifecycle: lifecycle

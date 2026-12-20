@@ -103,6 +103,9 @@ describe('the item query', () => {
     expect(await keys('label: size=*')).toEqual(['AUTH-1']);
     expect(await keys('kind: SW label: size=')).toEqual(['AUTH-2', 'AUTH-3']);
     expect(await keys('-label: size=M kind: SW')).toEqual(['AUTH-2', 'AUTH-3']);
+    // Type is on the work item itself (VAN-3211), so a kind built on it carries it with no label of its own, and a clause names it.
+    await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'type' }, body: JSON.stringify({ item: 'AUTH-3', labels: { type: 'bug' } }) });
+    expect([await keys('kind: SW type: bug'), await keys('kind: SW type: Bug,task'), await keys('kind: SW type: none'), await keys('kind: SW -type: *')]).toEqual([['AUTH-3'], ['AUTH-3'], ['AUTH-1', 'AUTH-2'], ['AUTH-1', 'AUTH-2']]);
     expect(await keys('parent: AUTH-1')).toEqual(['AUTH-2']);
     expect(await keys('kind: SW parent: none')).toEqual(['AUTH-1', 'AUTH-3']);
     expect(await keys('link: waits-on=AUTH-1')).toEqual(['AUTH-3']);
