@@ -193,6 +193,8 @@ export interface AppendOptions {
   readonly runner?: string;
   /** More to change with the events, in their transaction: all of it is kept, or none. */
   readonly also?: (tx: Db) => Promise<void>;
+  /** The events tell of a turn long ended, kept after the fact: the conversation keeps its place in its person's list. */
+  readonly quiet?: true;
 }
 
 /** Appends events in order and answers them numbered. Listeners hear the last place after the commit. */
@@ -207,7 +209,7 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const change = summaryChange(bodies);
   // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
   const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
-  const row = await maybe<{ seq: string | number; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id, works`, [
+  const row = await maybe<{ seq: string | number; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2${o.quiet ? '' : ', updated_at = now()'}${change.sql} where id = $1${fence} returning seq, user_id, works`, [
     conversationId,
     bodies.length,
     ...change.params,

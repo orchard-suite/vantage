@@ -28,6 +28,7 @@ import {
 } from './store.ts';
 import type { Spent } from './meter.ts';
 import { transcriptStore } from './transcripts.ts';
+import { backfillTurnThings } from './turn-things.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
@@ -233,6 +234,30 @@ describe("a person's conversations", () => {
     await setOrgSetting(ctx.db, ana.orgId, RETENTION_KEY, 30);
     expect(await sweepConversations(ctx, ana.orgId)).toBe(1);
     expect((await listConversations(ctx.db, ana, 10)).map((r) => r.id).sort()).toEqual([working!.id, fresh!.id].sort());
+    await ctx.db.close();
+  });
+});
+
+describe('the things of a turn from before the hub kept them', () => {
+  test('are kept once with the migrations, and move the conversation in nobody\'s list or clean-up', async () => {
+    const { ctx } = await bare();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, 'claude-test');
+    await append(ctx.db, c.id, [
+      { kind: 'sent', id: 'm1', text: 'Where does SW-6 stand?' },
+      { kind: 'turn.started', turn: 't1', model: 'claude-test' },
+      { kind: 'text', turn: 't1', block: 0, delta: 'SW-6 waits on its review.' },
+      { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 },
+    ]);
+    await ctx.db.query("update sprout_conversations set updated_at = now() - interval '9 days' where id = $1", [c.id]);
+    const before = await ownConversation(ctx.db, ana, c.id);
+    expect(await backfillTurnThings(ctx)).toBe(1);
+    const after = await ownConversation(ctx.db, ana, c.id);
+    expect(after.updated_at).toEqual(before.updated_at);
+    expect((await eventsAfter(ctx.db, c.id, 4, 10)).map((e) => e.kind)).toEqual(['turn.things']);
+    // The organization is done: a second run reads nothing and keeps nothing.
+    expect(await backfillTurnThings(ctx)).toBe(0);
+    expect(Number((await ownConversation(ctx.db, ana, c.id)).seq)).toBe(5);
     await ctx.db.close();
   });
 });

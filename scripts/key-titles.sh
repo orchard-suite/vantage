@@ -8,8 +8,11 @@
 # a bare key of a kind the same reply links, so the key is surely a hub's
 # and not a look-alike such as UTF-8. A second stop passes, so a reply is
 # sent back at most once. It reads the hook's input on stdin only: no
-# network, no model, no jq.
+# network, no model, no jq. A session whose words the hub's chat draws
+# (its host says so in VANTAGE_CHAT_DRAWN) is never sent back: that chat
+# titles every key itself, so the line would only repeat the answer.
 set -u
+[ -z "${VANTAGE_CHAT_DRAWN:-}" ] || exit 0
 input="$(tr -d '\n\r')"
 case "$input" in
   *'"stop_hook_active": true'* | *'"stop_hook_active":true'*) exit 0 ;;

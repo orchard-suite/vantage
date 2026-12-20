@@ -33,6 +33,7 @@ import { closeReplacedAll } from './conflicts/replaced.ts';
 import { retireOwnerQuestions } from './tracking/mover-mend.ts';
 import { backfillCitations } from './decisions/citations.ts';
 import { backfillParts } from './identity/backfill.ts';
+import { backfillTurnThings } from './sprout/turn-things.ts';
 import { retireNarrowing } from './access/retire.ts';
 import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
@@ -105,6 +106,7 @@ async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise
   const refreshed = await refreshBindSources(ctx.db, log);
   const cited = await backfillCitations(ctx);
   const named = await backfillParts(ctx);
+  const read = await backfillTurnThings(ctx);
   const relaid = await relayKinds(ctx.db, log);
   const graded = await backfillGrades(ctx.db);
   const counted = await backfillLines(ctx.db);
@@ -118,7 +120,7 @@ async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise
   const narrowed = await retireNarrowing(ctx);
   await setHubDay(ctx.db, config.TIME_ZONE);
   await syncBroker(ctx.db, config);
-  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, brought every Inbox in line with what may wait on a person (${settledText(asks)}), settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
+  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, brought every Inbox in line with what may wait on a person (${settledText(asks)}), settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
   return out;
 }
 
