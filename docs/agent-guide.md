@@ -4872,7 +4872,10 @@ the item that replaced it.
   features; name one by patching the item's `feature` label.
   An epic names no domain: its domains are read from its work. The list
   groups by Domain › Feature, each feature's head opening a card of what
-  the catalog says of it.
+  the catalog says of it. A space's list shows its top items, each with
+  its parts; grouped by a place (Domain › Feature, Epic, Plan, Owner, or
+  Type) it shows the work itself, `(epic: * or epic: none)`, and an epic
+  is a group, never a row.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,

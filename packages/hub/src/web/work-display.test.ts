@@ -21,4 +21,22 @@ describe('the work display', () => {
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: grace.headers, body: JSON.stringify({ 'display.view': { [`${ws}/shop-kind`]: 'list' } }) });
     expect((await view())?.view).toBe('list');
   });
+
+  test("a space's list grouped by a place lists its work, never its epics, and its tops again without one", async () => {
+    const t = await bare();
+    const ada = await t.bearer('ada');
+    const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body['slug'] as string;
+    const kind = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
+    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop kind', yaml: kind }) })).status).toBe(201);
+    const file = async (title: string, parent?: string): Promise<string> => (await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': title }, body: JSON.stringify({ kind: 'SHOP', title, ...(parent ? { parent } : {}) }) })).body['key'] as string;
+    await file('Price the basket', await file('Checkout'));
+    await file('Fix the receipt');
+    const titles = async (group: string): Promise<string[]> => {
+      await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.list': { [`${ws}/*`]: { group } } }) });
+      return ((await workPage(t, `/w/${ws}?tab=work&view=list&query=`, ada.headers)).list?.source.rows ?? []).map((r) => r.title).sort();
+    };
+    expect(await titles('feature')).toEqual(['Fix the receipt', 'Price the basket']);
+    expect(await titles('epic')).toEqual(['Fix the receipt', 'Price the basket']);
+    expect(await titles('state')).toEqual(['Checkout', 'Fix the receipt']);
+  });
 });
