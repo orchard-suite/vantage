@@ -3731,7 +3731,7 @@ views: []
   space you can read.
   Build a program's work type on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
-  `due`, `size`, and `priority`, and adds `horizon`. Build work people do
+  `type`, `due`, `size`, and `priority`, and adds `horizon`. Build work people do
   by hand on `people-work`, a tracker's workflow (VAN-3154,
   guide#the-base-for-peoples-work). Build work agents and people share
   on `hybrid-work` (VAN-3063, guide#the-base-for-hybrid-work). `work-item` stays for the types
@@ -4258,8 +4258,8 @@ no repository, moved onto this base when it shipped.
   any state to any other with no note, by drag, by key, or through the
   API. At `agent` or `person`, `done` is reached only by `approve` from
   `review`, by someone who did not work it where self approval is off.
-- Its fields are a ticket's: `type` (task, bug, story), `tags` (text),
-  `estimate` (a number), and the root's `size`, `priority` (highest,
+- Its fields are a ticket's: `tags` (text), `estimate` (a number), and
+  the root's `type` (story, bug, task), `size`, `priority` (highest,
   high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
   epic is its parent.
 - The owner is the item's assignee and the asker its reporter, in those
@@ -4817,7 +4817,10 @@ the item that replaced it.
   remove a closed one (`discard`). The command bar offers the moves of the
   item in view and Rename. The shipped types `roadmap-item`, `task`, and
   `work-item` (so `agentic-work` and `people-work`) carry `priority`:
-  highest, high, medium, low, lowest.
+  highest, high, medium, low, lowest. Every type built on `work-item`
+  also carries `type`: story, bug, or task (VAN-3211). Work for agents
+  and work for people have it alike, and a type of your own may name
+  `type` again with its own list.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,
@@ -4916,6 +4919,7 @@ them makes alternatives, and parentheses group them:
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
+| `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
 | `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any space you may read (VAN-5011) |

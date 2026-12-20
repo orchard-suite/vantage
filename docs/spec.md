@@ -3942,9 +3942,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   stage reads.
 - **The base for people's work.** The hub ships `people-work`, built on
   the work item, for work people do and close by hand (VAN-3154):
-  backlog, to do, in progress, in review, done, canceled, with `type`,
-  `tags`, and `estimate` beside the root's `size`, `priority`, `start`,
-  and `due`. Its lifecycle is free: any card goes from any state to any
+  backlog, to do, in progress, in review, done, canceled, with `tags`
+  and `estimate` beside the root's `type`, `size`, `priority`, `start`,
+  and `due`. Type (story, bug, task) is on the work item itself, so
+  every type of work carries it (VAN-3211). Its lifecycle is free: any card goes from any state to any
   other, for anyone who writes the space, with no note, and a move it
   draws by name keeps its rule. Review is opt-in by the space's check:
   at proof, in review is not shown and a person moves a card to done on
