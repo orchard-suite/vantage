@@ -2,12 +2,14 @@
  * What Sprout made, as cards in the conversation (VAN-5042 point 11): each
  * thing a hub tool says it created or saved, read from the tool's answer,
  * once per thing in a run of steps (the last save wins). The card names the
- * thing and links to it; its text stays on the thing. Beside the cards,
- * one line links each thing the steps read, so an answer always shows what
- * it rests on (VANW-151).
+ * thing and links to it; its text stays on the thing. Under a turn's
+ * answer, one line links each thing the turn read or found, as the hub
+ * kept them when it ended (turn.things), so an answer always shows what it
+ * rests on (VANW-151).
  */
 import { madeThings, type MadeThing } from '../../../../hub/src/text/change-lines.ts';
-import { readThings, type ReadThing } from '../../../../hub/src/text/read-lines.ts';
+import type { Source } from '../../../../hub/src/sprout/contract.ts';
+import type { TurnThings } from '../state/conversation.ts';
 import { resolveToolCall } from '../work-log/entry.ts';
 import type { WorkSource } from './work-rows.ts';
 
@@ -20,16 +22,21 @@ export interface MadeRow {
   readonly href: string;
 }
 
-/** What the steps read, as one line of links under them (VANW-151): every thing a hub read or find answered, once each. */
+/** What a turn read or found, as one line of links under its answer (VANW-151). A thing with no page is its name alone. */
 export interface ReadRow {
   readonly kind: 'read';
   readonly id: string;
   readonly at: string;
-  readonly things: readonly (ReadThing & { readonly href: string })[];
+  readonly things: readonly (Source & { readonly href?: string })[];
 }
 
-/** The hub tools whose answers name what they read. */
-const READS = new Set(['vantage_read', 'vantage_find']);
+/** The things a turn's answer names that wait on the person: their own question cards, read live, under the answer. */
+export interface AsksRow {
+  readonly kind: 'turn-asks';
+  readonly id: string;
+  readonly turn: string;
+  readonly keys: readonly string[];
+}
 
 /** The page a link names, as this app routes it. */
 function pathOf(link: string): string {
@@ -57,16 +64,10 @@ export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
   return [...by.values()];
 }
 
-/** One line for what the steps read, or none when they read nothing of the hub's. */
-export function readRowOf(group: readonly WorkSource[]): ReadRow | undefined {
-  const by = new Map<string, ReadThing & { readonly href: string }>();
-  let first: WorkSource | undefined;
-  for (const entry of group) {
-    if (entry.kind !== 'tool' || !entry.ended || entry.ended.error) continue;
-    const call = resolveToolCall(entry.name, entry.input);
-    if (!call.hub || !READS.has(call.toolName)) continue;
-    first ??= entry;
-    for (const t of readThings(entry.ended.output)) if (!by.has(t.link)) by.set(t.link, { ...t, href: pathOf(t.link) });
-  }
-  return first && by.size ? { kind: 'read', id: `read:${first.id}`, at: first.at, things: [...by.values()] } : undefined;
+/** The rows a turn's things add under its answer: what it read or found, and the cards of what waits on the person. */
+export function thingsRowsOf(turn: string, at: string, things: TurnThings | undefined): (ReadRow | AsksRow)[] {
+  if (!things) return [];
+  const read: ReadRow | undefined = things.sources.length ? { kind: 'read', id: `read:${turn}`, at, things: things.sources.map((t) => ({ ...t, ...(t.link ? { href: pathOf(t.link) } : {}) })) } : undefined;
+  const asks: AsksRow | undefined = things.asks.length ? { kind: 'turn-asks', id: `turn-asks:${turn}`, turn, keys: things.asks } : undefined;
+  return [...(read ? [read] : []), ...(asks ? [asks] : [])];
 }

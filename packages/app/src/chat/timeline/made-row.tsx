@@ -148,33 +148,46 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
 /** How many things the line names before it folds the rest. */
 const READ_SHOWN = 5;
 
-/** What the steps read, as links: each opens beside the chat, the way a card does. */
+type Thing = TimelineRowOf<'read'>['things'][number];
+
+const nameOf = (t: Thing): string => (t.title && t.address && !t.title.includes(t.address) ? `${t.address} ${t.title}` : (t.title ?? t.address ?? t.link ?? ''));
+
+/** What a turn read, as links that open beside the chat the way a card does, and what it only found, folded to a count (VANW-151). */
 export function ReadRow({ row }: { readonly row: TimelineRowOf<'read'> }) {
   const open = use(OpenThingCtx);
   const [all, setAll] = useState(false);
-  const shown = all ? row.things : row.things.slice(0, READ_SHOWN);
+  const read = row.things.filter((t) => t.how === 'read');
+  const found = row.things.filter((t) => t.how === 'found');
+  const first = read.length ? read : found;
+  const shown = all ? row.things : first.slice(0, READ_SHOWN);
   const more = row.things.length - shown.length;
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted text-xs" data-row="read">
-      <span className="font-medium">Read</span>
-      {shown.map((t) => (
-        <a
-          key={t.link}
-          href={t.href}
-          className="max-w-full truncate text-ink hover:underline"
-          title={t.title ? `${t.address} ${t.title}` : t.address}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            open(t.href);
-          }}
-        >
-          {t.title ? `${t.address} ${t.title}` : t.address}
-        </a>
-      ))}
+      <span className="font-medium">{read.length ? 'Read' : 'Found'}</span>
+      {shown.map((t) =>
+        t.href ? (
+          <a
+            key={t.href}
+            href={t.href}
+            className="max-w-full truncate text-ink hover:underline"
+            title={nameOf(t)}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              open(t.href!);
+            }}
+          >
+            {nameOf(t)}
+          </a>
+        ) : (
+          <span key={nameOf(t)} className="max-w-full truncate text-ink">
+            {nameOf(t)}
+          </span>
+        ),
+      )}
       {more > 0 ? (
         <button type="button" className="text-muted hover:underline" onClick={() => setAll(true)}>
-          {`and ${more} more`}
+          {read.length && found.length && !all ? `and ${read.length - shown.length > 0 ? `${read.length - shown.length} more, ` : ''}${found.length} found` : `and ${more} more`}
         </button>
       ) : null}
     </p>

@@ -2,7 +2,9 @@
  * The preview hub's Sprout conversations: Ada's conversation for today, her
  * chief of staff, with two finished turns (thinking, calls to hub tools and their answers, and words),
  * so Sprout's conversation view has something to draw where no model is set
- * up. The turns go through the real run; a scripted session stands in for
+ * up. The first answers, then works on and signs off, and names a record
+ * that waits on Ada, so its answer, its sources, and the record's card all
+ * show under the fold. The turns go through the real run; a scripted session stands in for
  * Claude Code. Beside it, yesterday's in her history and a one-off.
  */
 import { clockIn } from '../packages/hub/src/day.ts';
@@ -37,6 +39,9 @@ const FIRST = [
   'Nothing else in Beacon is stopped on you.',
 ].join('\n');
 
+/** What the first turn says once it worked on after its answer: a thin sign-off that naming the record adds. */
+const signOff = (record: string): string => `${record} also waits on your ruling.`;
+
 const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The plan change on BCN-10 can wait until you have read its parts.';
 
 /** What reading two of them answers: each head links its item, as a read does. */
@@ -47,8 +52,8 @@ const READ = [
   'state: in review',
 ].join('\n');
 
-/** The script: the first ask reads the hub and answers with a table, the second answers in words. */
-const STEPS: Step[] = [
+/** The script: the first ask reads the hub, answers with a table, reads on, and signs off; the second answers in words. */
+const steps = (record: string): Step[] => [
   async ({ say }) => {
     say(messageStart());
     say(blockStart(0, 'thinking'));
@@ -60,6 +65,11 @@ const STEPS: Step[] = [
     say(messageStart());
     say(blockStart(0, 'text'));
     say(textDelta(0, FIRST));
+    say(toolCall('seed-3', 'mcp__vantage__vantage_find', { query: 'budget', in: 'BEA' }));
+    say(toolResult('seed-3', `[${record} (Spend is shown against the budget a person set)](http://localhost/w/beacon/decisions/${record})\n  12: Each run shows its spend beside its budget.`));
+    say(messageStart());
+    say(blockStart(1, 'text'));
+    say(textDelta(1, signOff(record)));
     say(done(0.04, 2100, 180));
   },
   async ({ say }) => {
@@ -70,7 +80,7 @@ const STEPS: Step[] = [
   },
 ];
 
-export async function seedSprout(t: TestApp, owner: Owner, name: string): Promise<void> {
+export async function seedSprout(t: TestApp, owner: Owner, name: string, record: string): Promise<void> {
   const { ctx } = t;
   // Today's and yesterday's, in the estate's zone (VAN-5042 points 4 and 5), and a one-off.
   const [today, yesterday] = [Date.now(), Date.now() - 86_400_000].map((at) => clockIn(ctx.config.TIME_ZONE, at).day) as [string, string];
@@ -86,7 +96,7 @@ export async function seedSprout(t: TestApp, owner: Owner, name: string): Promis
       door: async () => ({ servers: {}, close: async () => undefined }),
       person: async () => ({ name, admin: true, standing: '', layers: NO_LAYERS }),
       words: (text, from) => withPage(text, from.page),
-      start: new FakeClaude(STEPS).start,
+      start: new FakeClaude(steps(record)).start,
       runner: RUNNER,
       idleMs: 600_000,
       allow: async () => ({ steps: 40, usd: 2, from: 'cost' }),

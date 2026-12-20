@@ -257,7 +257,14 @@ async function seed(t: TestApp): Promise<void> {
   const base = { category: 3, decidedOn: '2026-11-20', context: 'Why it was needed.', consequences: 'What follows.' };
   const record = async (who: Headers, prefix: string, extra: Record<string, unknown>): Promise<string> => ((await call(t, who, 'POST', `/registries/${prefix}/decisions`, { ...base, ...extra })) as { decision: { ref: string } }).decision.ref;
   await record(ada.headers, 'BEA', { title: 'Every release is signed', decision: 'A release carries a signed landing proof.', deciders: [ada.email], position: { line: 'Every release carries a signed landing proof', binding: 'must', binds: ['agents', 'systems'] } });
-  await record(sam.headers, 'BEA', { title: 'Spend is shown against the budget a person set', status: 'proposed', decision: 'Each run shows its spend beside its budget.', owner: ada.email });
+  const spend = await record(sam.headers, 'BEA', {
+    title: 'Spend is shown against the budget a person set',
+    status: 'proposed',
+    decision: 'Each run shows its spend beside its budget.',
+    owner: ada.email,
+    deciders: [ada.email],
+    ask: { question: 'A run spends money, and today no one sees it against the budget they set until the month ends. Should each run show its spend beside its budget?', choices: [{ label: 'Yes, show it', line: 'Every run shows spend beside budget: one more line on each run.', decides: true, pick: true, because: 'Two budgets ran over last month unseen.' }, { label: 'No, monthly is enough', line: 'Nothing changes; spend shows at month end.' }] },
+  });
   await record(bob.headers, 'CMT', { title: 'Comet keeps its own release train', status: 'proposed', decision: 'Comet releases on its own schedule.', owner: ada.email });
   await record(ada.headers, 'CMT', { title: 'Comet reads scopes from the hub', decision: 'Comet asks the hub for the scope tree.', deciders: [ada.email] });
   await seedConflicts((h, m, path, b) => call(t, h, m, path, b), ada);
@@ -296,7 +303,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
-  await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
+  await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example', spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');

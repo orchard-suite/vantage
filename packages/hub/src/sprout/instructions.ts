@@ -12,6 +12,7 @@
  * them. What changes from message to message, the day and the page, goes
  * with each message instead, so a session open for days still knows the day.
  */
+import { CHAT_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PageRef, PersonaFell } from './contract.ts';
@@ -98,6 +99,8 @@ function kernel(person: Person, outside: string | undefined): string {
     "- An act that reaches other people (a publish, a change to who reads a thing, a message or an invite sent) waits for the person's own Send, on a card in the conversation. Making it again makes a second card. How each ended comes with their next message.",
     "- What the hub refuses you, it refuses with the reason and who it waits on: a move only a person makes, a ruling only a person gives.",
     `- You do not have these powers: ${LACKS.filter((l) => !(person.web && l === WEB_LACK)).join('; ')}.`,
+    '',
+    CHAT_FACTS,
     ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
   ].join('\n');
 }

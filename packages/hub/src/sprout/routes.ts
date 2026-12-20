@@ -6,6 +6,7 @@
  * The stream sends every event after the last one the reader holds (the
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
+import { turnCards } from './turn-things.ts';
 import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -298,6 +299,13 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       return c.json(kept, 201);
     },
   );
+
+  // The question cards of the things a turn named that wait on the person, as they stand now (VAN-3142 point 4): an answered one is gone.
+  app.get(`${SPROUT_API}/:id/cards`, async (c) => {
+    const p = person(c);
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    return c.json({ cards: await turnCards(ctx, p, row.id, c.req.query('turn') ?? '') });
+  });
 
   // A file sent on the conversation, for its thumbnail and its preview. Served only as the kind it was kept as, never sniffed.
   app.get(`${SPROUT_API}/:id/attachments/:file`, async (c) => {

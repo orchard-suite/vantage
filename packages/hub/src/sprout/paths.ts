@@ -1,0 +1,18 @@
+/** Where a conversation's parts live on the hub, for the chat and the routes alike. */
+
+/** Where a conversation's parts live, from the hub's root. */
+export const SPROUT_API = '/api/sprout/conversations';
+
+/** Where a conversation's file is read from. */
+export const attachmentPath = (conversationId: string, id: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(id)}`;
+
+/** Where a page Sprout drew is read from: the call that drew it. */
+export const pagePath = (conversationId: string, call: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/pages/${encodeURIComponent(call)}`;
+
+/** Where a conversation is forked after one of its turns: a POST makes the copy, or a side chat beside it. */
+export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
+/** Where a conversation is read whole as Markdown, for another conversation to take in. */
+export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
+
+/** Where the cards a turn's things hold for the person are read, as they stand now (turn-things.ts). */
+export const cardsPath = (conversationId: string, turn: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/cards?turn=${encodeURIComponent(turn)}`;

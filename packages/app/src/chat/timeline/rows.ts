@@ -18,7 +18,8 @@ import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
-import { madeRowsOf, readRowOf, type MadeRow, type ReadRow } from './made.ts';
+import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
+import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -64,8 +65,10 @@ export type TimelineRow =
   | ShownRow
   /** A thing Sprout made or changed, as a card under the steps that made it. */
   | MadeRow
-  /** The things the steps read, linked, under them. */
+  /** The things a turn read or found, linked, under its answer. */
   | ReadRow
+  /** The cards of the things a turn's answer names that wait on the person. */
+  | AsksRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -169,7 +172,10 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           // A reply that ended with nothing in it says nothing.
           if (ended && entry.text.trim() === '') return null;
           const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
-          return { kind: 'message', role: 'assistant', id: entry.id, text: entry.text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
+          // Each key the reply names reads as its title and opens its page, as the hub resolved it when the turn ended (VAN-0005).
+          const links = turns.get(entry.turn)?.things?.links;
+          const text = links ? linkEveryKey(entry.text, { get: (key) => links[key] }) : entry.text;
+          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
         }
         case 'ask': {
           const { body } = entry;
@@ -238,14 +244,12 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         const group = groupFrom(index, entry);
         index += group.length - 1;
         // What the steps made is the turn's result, not a step: its card stays when a settled turn folds its steps away (VAN-5042 point 11).
-        // So is what they read, which the answer rests on (VANW-151).
-        const read = readRowOf(group);
         if (hidden) {
-          if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...(read ? [read] : []), ...madeRowsOf(group));
+          if (!(attempt !== undefined && !expandedTurns?.has(attempt))) rows.push(...madeRowsOf(group));
           continue;
         }
         const work = workGroupRows(group, active?.id, last, expandedWorkGroups);
-        rows.push(...work.rows, ...(read ? [read] : []), ...madeRowsOf(group));
+        rows.push(...work.rows, ...madeRowsOf(group));
         showsActivity ||= work.showsActivity;
         continue;
       }
@@ -265,7 +269,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files, send.points));
 
-  const laid = metaAfterTrailingWork(rows);
+  const laid = thingsUnderAnswers(metaAfterTrailingWork(rows), conversation);
   return laid.map((row, index) => {
     if (!isOwnUserMessage(row)) return row;
     const groupedWithNext = isOwnUserMessage(laid[index + 1]);
@@ -322,6 +326,37 @@ function metaAfterTrailingWork(rows: readonly TimelineRow[]): TimelineRow[] {
     const meta = metaAfter.get(index);
     return meta ? [here, meta] : [here];
   });
+}
+
+/** Where a turn's rows end: the next row that is the person's, a fold, a line of the conversation's own, or Sprout at work. */
+const endsTurn = (row: TimelineRow): boolean => row.kind === 'message' ? row.role === 'user' : row.kind === 'turn-fold' || row.kind === 'working' || row.kind === 'thinking' || row.kind === 'failure' || (row.kind === 'event' && row.event.type !== 'subagent');
+
+/**
+ * What each ended turn read or found, and the cards of what waits on the
+ * person, under the turn's last reply and whatever followed it in the
+ * turn, so they read as the answer's own (VANW-151).
+ */
+function thingsUnderAnswers(rows: readonly TimelineRow[], conversation: Conversation | undefined): TimelineRow[] {
+  const things = new Map<string, TimelineRow[]>();
+  for (const turn of conversation?.turns ?? []) if (turn.ended && turn.things) things.set(turn.id, thingsRowsOf(turn.id, turn.ended.at, turn.things));
+  if (!things.size) return [...rows];
+  const replyTurn = new Map<string, string>();
+  for (const e of conversation?.entries ?? []) if (e.kind === 'text') replyTurn.set(e.id, e.turn);
+  const out: TimelineRow[] = [];
+  let owed: TimelineRow[] = [];
+  for (const row of rows) {
+    if (owed.length && endsTurn(row)) {
+      out.push(...owed);
+      owed = [];
+    }
+    out.push(row);
+    if (row.kind === 'message' && row.role === 'assistant' && row.showMeta) owed = things.get(replyTurn.get(row.id) ?? '') ?? [];
+    if (row.kind === 'assistant-meta') {
+      const turn = replyTurn.get(row.id.slice('assistant-meta:'.length));
+      if (turn && !owed.length) owed = things.get(turn) ?? [];
+    }
+  }
+  return [...out, ...owed];
 }
 
 /** Whether the turn's newest row already shows Sprout at work, apart from its steps: a reply arriving, a question waiting. */

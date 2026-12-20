@@ -34,6 +34,7 @@ import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } fr
 import { joinText, TurnReader } from './translate.ts';
 import { keepTurn } from './usage.ts';
 import { journalSproutTurn } from './journal-turn.ts';
+import { keepTurnThings } from './turn-things.ts';
 import { ToolTally } from './tool-tally.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 import { withPoints } from '../go/acts.ts';
@@ -498,12 +499,11 @@ export class ConversationRun {
       ],
       (tx) => finishMessage(tx, message),
     );
-    if (!kept) {
-      this.busy = false;
-      return;
+    if (kept) {
+      await keepTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ms, ...(limit ? { limit } : {}), ...(this.person?.layers.persona ? { persona: this.person.layers.persona } : {}), ...(metered !== undefined ? { metered } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
+      if (end.outcome === 'done') void journalSproutTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, turn: reader.turn, message });
+      await keepTurnThings(ctx, { userId: this.row.user_id, conversationId: this.id, turn: reader.turn });
     }
-    await keepTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ms, ...(limit ? { limit } : {}), ...(this.person?.layers.persona ? { persona: this.person.layers.persona } : {}), ...(metered !== undefined ? { metered } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
-    if (end.outcome === 'done') void journalSproutTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, turn: reader.turn, message });
     this.busy = false;
   }
 

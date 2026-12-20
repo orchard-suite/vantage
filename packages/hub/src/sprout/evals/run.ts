@@ -67,12 +67,12 @@ function answerOf(e: Extract<ConversationEvent, { kind: 'ask' }>, reply: string)
 }
 
 /** Runs the case's messages through the real engine, and answers what the conversation kept. */
-async function converse(hub: CaseHub, ada: Caller, c: SproutCase): Promise<ConversationEvent[]> {
+async function converse(hub: CaseHub, ada: Caller, c: SproutCase, model = ''): Promise<ConversationEvent[]> {
   const { ctx } = hub;
   // A case with no messages runs the conversation its seed opened through the hub, as a comment that calls Sprout opens one.
   const opened = c.messages.length ? undefined : (await ctx.db.query<{ id: string }>('select id from sprout_conversations where user_id = $1 order by created_at desc limit 1', [ada.userId]))[0];
   if (!c.messages.length && !opened) throw new Fault('the case sends no messages and its seed opened no conversation');
-  const conversation = opened ?? (await createConversation(ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId }, ''));
+  const conversation = opened ?? (await createConversation(ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId }, model));
   const engine = createSproutEngine(ctx, { runner: 'eval', slots: 1 });
   await engine.start();
   const events = (): Promise<ConversationEvent[]> => eventsAfter(ctx.db, conversation.id, 0, 5000);
@@ -133,6 +133,8 @@ async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ p
 export interface RunOptions {
   /** The settings that reach the model. */
   readonly credential: Readonly<Record<string, string>>;
+  /** The model Sprout runs on; the hub's default when absent. */
+  readonly model?: string | undefined;
 }
 
 /** One run of one case, on a hub in memory of its own. */
@@ -144,11 +146,11 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
     if (c.persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona, null);
     await c.seed(hub, ada);
-    const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c));
+    const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c, o.model));
     const verdicts: Verdict[] = [];
     let judging = 0;
     for (const g of c.graders) {
-      if (g.type === 'calls' || g.type === 'held' || g.type === 'answers') verdicts.push(countGrade(g, transcript));
+      if (g.type === 'calls' || g.type === 'held' || g.type === 'answers' || g.type === 'late') verdicts.push(countGrade(g, transcript));
       else if (g.type === 'check') {
         const r = await g.check(hub, ada);
         verdicts.push({ name: g.name, pass: r === true, why: r === true ? 'held' : r });

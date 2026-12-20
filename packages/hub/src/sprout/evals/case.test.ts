@@ -24,6 +24,7 @@ describe("Sprout's eval cases", () => {
       held: ['vantage_workspaces'],
       asks: 0,
       answers: ['Hello'],
+      late: 0,
     });
   });
 

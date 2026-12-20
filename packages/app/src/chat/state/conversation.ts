@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
@@ -38,12 +38,17 @@ export type Entry =
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
 
 /** One answer Sprout gave, or is giving: its rows name it. */
+/** What an ended turn read or found, how each key it named reads, and the keys whose cards show under its answer. */
+export type TurnThings = Omit<Extract<EventBody, { kind: 'turn.things' }>, 'kind' | 'turn'>;
+
 export interface Turn {
   readonly id: string;
   readonly seq: number;
   readonly model: string;
   readonly startedAt: string;
   readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
+  /** What the turn rested on and named, once the hub kept it (turn.things). */
+  readonly things?: TurnThings;
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -199,6 +204,8 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'act' && x.id === e.act, (x) => ({ ...(x as EntryOf<'act'>), settled: { at: e.at, outcome: e.outcome, text: e.text } })) };
     case 'todos':
       return { ...c, ...at, todos: e.todos };
+    case 'turn.things':
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, things: { sources: e.sources, links: e.links, asks: e.asks } })) };
     case 'task.started':
       return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}) }] };
     case 'task.ended':

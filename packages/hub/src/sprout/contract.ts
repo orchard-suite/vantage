@@ -6,6 +6,10 @@
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
+import { isTurnThings, type Source, type TurnLink } from './turn-things-shape.ts';
+
+export type { Source, TurnLink } from './turn-things-shape.ts';
+export { attachmentPath, cardsPath, forkPath, pagePath, SPROUT_API, transcriptPath } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
@@ -183,6 +187,8 @@ export type EventBody =
   | { readonly kind: 'act.held'; readonly act: string; readonly turn: string; readonly tool: string; readonly body: HeldAct }
   | { readonly kind: 'act.settled'; readonly act: string; readonly outcome: ActOutcome; readonly text: string }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
+  /** What an ended turn rests on and names, kept by the hub once it ends (VANW-151): the things it read or found, each key its words name with its title and page, and the keys among them that wait on the person, whose own cards show under the answer. */
+  | { readonly kind: 'turn.things'; readonly turn: string; readonly sources: readonly Source[]; readonly links: Readonly<Record<string, TurnLink>>; readonly asks: readonly string[] }
   /** A subagent or background task, and its end. */
   | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
   | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
@@ -341,18 +347,8 @@ export const SHOW_TOOLS = { message: 'mcp__sprout__send_to_user', page: 'mcp__sp
 /** The most a sent message, a page, and a page's title may hold, in characters. */
 export const SHOW_LIMITS = { message: 4000, page: 200_000, title: 200 } as const;
 
-/** Where a conversation's file is read from. */
-export const attachmentPath = (conversationId: string, id: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(id)}`;
-
-/** Where a page Sprout drew is read from: the call that drew it. */
-export const pagePath = (conversationId: string, call: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/pages/${encodeURIComponent(call)}`;
-
-/** Where a conversation is forked after one of its turns: a POST makes the copy, or a side chat beside it. */
-export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
 /** A side chat's title: it shows beside its conversation, never in the list. */
 export const SIDE_CHAT_TITLE = 'Side chat';
-/** Where a conversation is read whole as Markdown, for another conversation to take in. */
-export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
 /** The longest message a person may send, in characters; the chat says so before the hub refuses one. */
 export const MESSAGE_MAX_CHARS = 20_000;
@@ -373,8 +369,6 @@ export function trimMessageText(text: string): string {
 /** The stream's SSE event name; the event's `seq` is its SSE id. */
 export const STREAM_EVENT = 'sprout';
 
-/** Where a conversation's parts live, from the hub's root. */
-export const SPROUT_API = '/api/sprout/conversations';
 /** Where a person finds their conversations by what was said in them: `?q=` the words. */
 export const SPROUT_SEARCH_API = '/api/sprout/search';
 
@@ -442,6 +436,7 @@ export interface SproutView {
 }
 
 const KINDS: ReadonlySet<string> = new Set<EventKind>([
+  'turn.things',
   'sent',
   'queued',
   'queue.edited',
@@ -546,6 +541,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'turn.things':
+      return isTurnThings(o);
     case 'todos':
       return str(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every((t: unknown) => isObject(t) && str(t, 'content') && str(t, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(t['status'])));
     case 'task.started':

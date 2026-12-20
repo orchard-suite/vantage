@@ -21,6 +21,8 @@ import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
 import { personStack } from './stack.ts';
+import { chatText } from './chat-facts.ts';
+import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
 
 /** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
@@ -56,6 +58,8 @@ export interface SharedBack {
   readonly job?: SharedJob;
   /** The model it runs on; empty is its agent template's own. */
   readonly model: string;
+  /** What the chat that draws its words is, and its role in its person's conversation for the day (chat-facts.ts); Graft adds it after its template's words, before the stack. None for a job, which no chat draws. */
+  readonly chat?: string;
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
   readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
 }
@@ -66,13 +70,14 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; persona: string | null }>(ctx.db, 'select user_id, host, job_run, model, persona from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
   const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
+  const chat = person ? chatText(r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person ? (await pickModel(ctx, person, { pick: r.model, template: true })).model : r.model;
   return {
@@ -82,6 +87,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     budget_usd: usd,
     model,
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
+    ...(chat ? { chat } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
   };
 }

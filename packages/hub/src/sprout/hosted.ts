@@ -13,6 +13,7 @@
  * machine that drops, or a machine that sleeps, loses nothing: the
  * commands wait, and the host sends again what the hub missed.
  */
+import { keepTurnThings, type EndedTurn } from './turn-things.ts';
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
@@ -378,7 +379,9 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
 
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */
 async function happened(ctx: AppContext, key: Line, conversationId: string, frames: readonly EventFrame[]): Promise<void> {
+  const ended: EndedTurn[] = [];
   await ctx.db.transaction(async (tx) => {
+    ended.length = 0;
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || !onLine(key, at)) return;
     let bodies: EventBody[] = [];
@@ -434,6 +437,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
         case 'turn.ended':
           at.turn = null;
           done.push(e.turn);
+          ended.push({ userId: at.user_id, conversationId: at.id, turn: e.turn });
           await untime(tx, at);
           // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in, and a job's its install's budget, which the runtime meters in the catalog.
           if (key.userId === undefined && at.job_run === null) {
@@ -460,6 +464,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
     await flush();
     if (at.state === 'open') await keep(tx, at, { n: place, turn: at.turn });
   });
+  // What each ended turn rests on is kept once its end is: outside the host's transaction, so a slow resolve never holds the line.
+  for (const t of ended) await keepTurnThings(ctx, t);
 }
 
 /**

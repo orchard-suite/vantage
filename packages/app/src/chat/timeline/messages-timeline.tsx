@@ -8,6 +8,7 @@
  * the end, frames a turn they just sent near the top, and opens a
  * conversation where they left it, with what they had opened.
  */
+import { TurnAsksRow } from './turn-asks-row.tsx';
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { useQuoteRequest } from '../quote/quote-link.ts';
@@ -112,7 +113,7 @@ function spacing(row: TimelineRow): string {
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
   if (row.kind === 'viewed-images') return 'pt-1 pb-4';
-  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read') return 'pb-2';
+  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read' || row.kind === 'turn-asks') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
@@ -135,6 +136,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <MadeRow row={row} />;
     case 'read':
       return <ReadRow row={row} />;
+    case 'turn-asks':
+      return <TurnAsksRow row={row} conversationId={conversationId} />;
     case 'work':
       return (
         <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>

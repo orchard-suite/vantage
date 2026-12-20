@@ -1,0 +1,91 @@
+/**
+ * What an ended turn rests on and names, kept as one `turn.things` event
+ * (VANW-151): the things its tools read or found (sources.ts), each key
+ * its words or its sources name, resolved for the person through the one
+ * resolver (VAN-0005), and the keys among them that wait on the person,
+ * whose own question cards the chat draws under the answer (VAN-3142
+ * point 4). Both engines call it once a turn ends: the hub's own and a
+ * host's.
+ */
+import { splitKeys } from '@vantage/model';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { AskCard } from '../tracking/questions.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { linksFor } from '../text/links.ts';
+import { waitingCard } from '../web/waiting-card.ts';
+import type { EventBody, TurnLink } from './contract.ts';
+import { turnSources } from './sources.ts';
+import { append } from './store.ts';
+
+export interface EndedTurn {
+  readonly userId: string;
+  readonly conversationId: string;
+  readonly turn: string;
+}
+
+/** The most keys one turn resolves: an answer that names more is a list, and its first ones are enough. */
+const KEYS_MAX = 60;
+/** The most cards one turn shows under its answer. */
+const ASKS_MAX = 3;
+
+/** Keeps a turn's things; a turn that named and read nothing keeps none. A failure is logged, never the turn's. */
+export async function keepTurnThings(ctx: AppContext, t: EndedTurn): Promise<void> {
+  try {
+    const body = await turnThings(ctx, t);
+    if (body) await append(ctx.db, t.conversationId, [body]);
+  } catch (e) {
+    ctx.log.warn('sprout.turn-things.failed', { conversationId: t.conversationId, turn: t.turn, error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** The `turn.things` event of one ended turn, or none when it holds nothing. */
+export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract<EventBody, { kind: 'turn.things' }> | undefined> {
+  const turn = await ctx.db.query<{ body: EventBody }>(
+    `select body from sprout_events where conversation_id = $1 and body->>'turn' = $2 and body->>'kind' in ('text', 'tool.started') order by seq`,
+    [t.conversationId, t.turn],
+  );
+  const started = turn.flatMap((r) => (r.body.kind === 'tool.started' && r.body.parent === undefined ? [r.body] : []));
+  const ended = started.length
+    ? await ctx.db.query<{ body: EventBody }>(`select body from sprout_events where conversation_id = $1 and body->>'kind' = 'tool.ended' and body->>'call' = any($2::text[])`, [t.conversationId, started.map((s) => s.call)])
+    : [];
+  const outputs = new Map(ended.flatMap((r) => (r.body.kind === 'tool.ended' && !r.body.error ? [[r.body.call, r.body.output] as const] : [])));
+  const sources = turnSources(started.flatMap((s) => (outputs.has(s.call) ? [{ name: s.name, output: outputs.get(s.call)! }] : [])));
+  // Each reply is its own text: joined bare, a key that opens one would read as the tail of the last.
+  const replies = new Map<number, string>();
+  for (const r of turn) if (r.body.kind === 'text') replies.set(r.body.block, (replies.get(r.body.block) ?? '') + r.body.delta);
+  const words = [...replies.values()].join('\n');
+  const keysIn = (text: string): string[] => splitKeys(text).flatMap((p) => ('key' in p ? [p.key] : []));
+  // What may wait on the person: a thing the answer names, or one the turn opened.
+  const named = new Set([...keysIn(words), ...sources.flatMap((s) => (s.how === 'read' && s.address ? keysIn(s.address) : []))]);
+  const keys = new Set([...named, ...sources.flatMap((s) => (s.address ? keysIn(s.address) : []))]);
+  if (!sources.length && !keys.size) return undefined;
+  const person = await personPrincipal(ctx.db, t.userId);
+  if (!person) return undefined;
+  const resolved = keys.size ? await linksFor(ctx, person, [...keys].slice(0, KEYS_MAX)) : new Map();
+  const links: Record<string, TurnLink> = {};
+  for (const [key, l] of resolved) links[key] = { url: l.url, kind: l.kind, ...(l.title ? { title: l.title } : {}), ...(l.aside ? { aside: l.aside } : {}) };
+  // A thing the answer names that waits on the person: its card asks it, so the answer never has to.
+  const asks: string[] = [];
+  for (const [key, l] of Object.entries(links)) {
+    if (asks.length >= ASKS_MAX || l.kind === 'term' || !named.has(key)) continue;
+    if (await waitingCard(ctx, person, key, l.kind)) asks.push(key);
+  }
+  // A source the hub knows by key reads with its title.
+  const titled = sources.map((s) => (s.address && !s.title && links[s.address]?.title ? { ...s, title: links[s.address]!.title! } : s));
+  return { kind: 'turn.things', turn: t.turn, sources: titled, links, asks };
+}
+
+/** The cards a turn's things hold for the person now, in the order the turn named them. */
+export async function turnCards(ctx: AppContext, p: Principal, conversationId: string, turn: string): Promise<AskCard[]> {
+  const row = await ctx.db.query<{ body: EventBody }>(`select body from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.things' and body->>'turn' = $2 order by seq desc limit 1`, [conversationId, turn]);
+  const things = row[0]?.body;
+  if (things?.kind !== 'turn.things') return [];
+  const cards: AskCard[] = [];
+  for (const key of things.asks) {
+    const kind = things.links[key]?.kind;
+    const card = kind === 'item' || kind === 'record' ? await waitingCard(ctx, p, key, kind) : undefined;
+    if (card) cards.push(card);
+  }
+  return cards;
+}
