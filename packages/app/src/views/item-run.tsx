@@ -90,7 +90,7 @@ export function RunSheet({ r }: { readonly r: Sheet }) {
               </li>
             ))}
             {r.more ? <li className="run-quiet">{r.more} more</li> : null}
-            {!r.next.length ? <li className="run-quiet">Nothing left to run</li> : null}
+            {!r.next.length && !r.more ? <li className="run-quiet">Nothing left to run</li> : null}
           </ol>
         </div>
         <div>

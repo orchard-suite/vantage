@@ -205,7 +205,8 @@ export function pathOf(input: PathInput): Path {
   };
   /** An item that must be done: itself, or each of its open leaves, with what stands before each in its line. */
   const resolve = (id: string, w: StepWhy, waiter?: string): void => {
-    if (resolved.has(id)) return;
+    // Reached before as what another step waits on: the target's own part is its work, never something that stands before it.
+    if (resolved.has(id)) return why.has(id) ? step(id, w) : undefined;
     resolved.add(id);
     const it = items.get(id);
     if (!it || !it.open) return;

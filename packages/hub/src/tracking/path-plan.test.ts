@@ -57,6 +57,9 @@ describe('the path to an item', () => {
     const top = pathOf({ target: 'top', items: map(item('top', { leaves: ['p2', 'p1'] }), item('p1'), item('p2')), lines: [line('top', ['p1', 'p2'])] });
     expect(top.lanes[0]!.steps.map((s) => [s.id, s.why])).toEqual([['p1', 'part'], ['p2', 'part']]);
     expect(top.fast).toEqual([]);
+    // A part another part waits on is still the target's own work: it never stands before the target's start.
+    const tied = pathOf({ target: 'top', items: map(item('top', { leaves: ['p2', 'p1'] }), item('p1'), item('p2', { waits: [{ kind: 'item', id: 'p1' }] })), lines: [] });
+    expect(tied.lanes.flatMap((l) => l.steps.map((s) => [s.id, s.why])).sort()).toEqual([['p1', 'part'], ['p2', 'part']]);
     expect(pathOf({ target: 'p1', items: map(item('p1', { open: false })), lines: [] }).done).toBe(true);
   });
 
