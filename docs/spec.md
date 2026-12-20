@@ -4325,7 +4325,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   The query reads a plan's work in its order (`plan:`, `sort: plan`,
   `columns: plan`), the Work list shows and groups by Plan, and an
   item's text says its place (`planned:`). Whether an item is ready for
-  its approval reads `shape:` in its text, never `plan:`.
+  its approval reads `shape:` in its text, never `plan:`. Running a plan
+  opens one order that waits on it and carries its work builders take
+  in the plan's order, together, under the builder limit; people's own
+  work in it is theirs. Work that joins a running plan joins its order,
+  which stays open while the plan runs. Stopping the plan stops the
+  order; closing it, by its owner or the day after its end, finishes
+  the order and moves its unfinished work, first and in its order, to
+  the plan its cadence makes (`weekly`, `every two weeks`, `monthly`),
+  else the oldest draft in the same list, else out of every plan.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders

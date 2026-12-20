@@ -8,6 +8,7 @@
  * drawing's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
+import { endPlans } from '../tracking/plan-run.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
 import { switchNet } from '../live/switches.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
@@ -184,6 +185,8 @@ export function createWorker(ctx: AppContext): Worker {
   const dayPass = async (ctx: AppContext, orgId: string, day: string): Promise<number> => {
     const found = await duePass(ctx, orgId, await lastDuePass(ctx.db, orgId, day), day);
     await fileAsks(ctx, orgId, day);
+    // A running plan whose end day passed closes (VAN-3211).
+    await endPlans(ctx, orgId, day);
     return found;
   };
 
