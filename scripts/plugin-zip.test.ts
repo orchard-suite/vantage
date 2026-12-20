@@ -12,7 +12,7 @@ const BUILD = join(ROOT, '.github', 'workflows', 'build.yml');
 
 interface Step {
   uses?: string;
-  with?: { files?: string };
+  with?: { files?: string; build?: string };
 }
 interface Workflow {
   jobs: Record<string, { steps?: Step[] }>;
@@ -29,7 +29,9 @@ function zipFiles(): Map<string, string> {
   for (const line of step.with.files.split('\n').map((l) => l.trim()).filter(Boolean)) {
     const [source, target] = line.split(/\s+/);
     if (!source || !target) throw new Error(`plugin file line needs a source and a target: ${line}`);
-    expand(join(ROOT, source), target, files);
+    // A file the step's build makes is not in the repository; the build names it.
+    if (!existsSync(join(ROOT, source)) && step.with.build?.includes(source)) files.set(target, join(ROOT, source));
+    else expand(join(ROOT, source), target, files);
   }
   // The plugin action adds the manifest itself.
   files.set('.claude-plugin/plugin.json', join(ROOT, '.claude-plugin', 'plugin.json'));
@@ -54,7 +56,7 @@ const SIBLING = /"\$here\/([\w-]+\.\w+)"/g;
 function references(files: Map<string, string>): Array<{ from: string; path: string }> {
   const found: Array<{ from: string; path: string }> = [];
   for (const [target, source] of files) {
-    if (!/\.(json|md|sh)$/.test(target)) continue;
+    if (!/\.(json|md|sh)$/.test(target) || !existsSync(source)) continue;
     const text = readFileSync(source, 'utf8');
     for (const m of text.matchAll(PLUGIN_ROOT)) if (m[1]) found.push({ from: target, path: m[1] });
     for (const m of text.matchAll(SIBLING)) if (m[1]) found.push({ from: target, path: posix.join(dirname(target), m[1]) });
@@ -67,6 +69,10 @@ describe('plugin zip', () => {
 
   test('carries the hooks, the MCP config, and the manifest', () => {
     expect([...files.keys()]).toEqual(expect.arrayContaining(['hooks/hooks.json', '.mcp.json', '.claude-plugin/plugin.json']));
+  });
+
+  test('carries the commands its session hooks run, bundled, since it carries no checkout', () => {
+    expect(files.has('scripts/vantage-hooks.js')).toBe(true);
   });
 
   test('carries every path its shipped files name', () => {

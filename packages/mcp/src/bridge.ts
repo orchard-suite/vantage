@@ -32,6 +32,7 @@ import { staleCopies } from './standard-copy.ts';
 import { priceActions, sessionRun, type CostOf } from './run-cost.ts';
 import { gitFacts, type GitFacts } from './session-facts.ts';
 import { seatOf, type Seat } from './seat.ts';
+import { RUN_HEADER } from './run-header.ts';
 
 export interface BridgeOptions {
   /** Where bridge events go; stdout belongs to the protocol, so the CLI passes stderr. */
@@ -95,8 +96,7 @@ export function beatNews(a: { back?: readonly string[]; taken?: readonly { item:
   ];
   return lines.length ? lines.join('\n') : undefined;
 }
-/** The header that names this session's run on every call (VAN-2009), so a claim belongs to this run alone. */
-export const RUN_HEADER = 'x-vantage-run';
+export { RUN_HEADER };
 /** The header a session's own key rides in on its signed-in connection (VAN-3167), where the hub keeps it for the run. */
 export const RUN_KEY_HEADER = 'x-vantage-run-key';
 /** What a run key starts with as a bearer: on a session route the key is the call's `Authorization: Bearer`, so it passes a front door as any bearer does. */
