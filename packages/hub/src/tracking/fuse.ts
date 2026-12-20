@@ -17,6 +17,7 @@ import type { Db } from '../db/db.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
 import { NUDGE_MINUTES } from './order-check.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
 export interface AtWork {
@@ -37,8 +38,8 @@ export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
     `select distinct on (g.id) g.key, g.title, coalesce(g.scope, w.scope) as scope
        from items o join item_kinds k on k.id = o.kind_id and k.root = 'order'
-       join item_links l on l.item_id = o.id and l.rel = 'waits-on'
-       join items g on g.id = l.target
+       join ${ORDER_ITEMS} l on l.order_id = o.id
+       join items g on g.id = l.item_id
        join workspaces w on w.id = g.workspace_id
       where o.org_id = $1 and o.class = 'in-progress' and g.class not in ('done', 'parked') and jsonb_array_length(g.questions) = 0
         and ((g.claim_until > now() and g.claim_agent is not null)

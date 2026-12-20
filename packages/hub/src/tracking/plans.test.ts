@@ -13,6 +13,8 @@ import { undoRun } from './undo.ts';
 import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
+import { buildersAtWork } from './fuse.ts';
+import { orderPageOf } from '../web/order-page.ts';
 
 /** Work builders take, in a list of its own. */
 const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
@@ -130,6 +132,9 @@ describe('a plan', () => {
     const started = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' and e.data ? 'started'", [order!.key])).flatMap((r) => r.started);
     const ids = await Promise.all([b, a].map(async (k) => (await findItem(ctx, w.p, k)).item.id));
     expect(started).toEqual(ids);
+    // Its builders count against the limit, and its work is the order's own where an order's items are read.
+    expect((await buildersAtWork(ctx.db, w.p.orgId)).map((g) => g.key)).toEqual(expect.arrayContaining([b, a]));
+    expect((await orderPageOf(ctx, w.p, await findItem(ctx, w.p, order!.key))).goals.map((g) => g.key)).toEqual([b, a]);
     // Work that joins the running plan joins its order; with every item done, the order stays open while the plan runs.
     await put(ctx, w.p, { item: c, plan: w.plan }, 'in-c');
     await pass();

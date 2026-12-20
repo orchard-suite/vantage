@@ -16,6 +16,7 @@ import { OPEN_ORDER } from './order-measures.ts';
 import { fileOrder } from './order-file.ts';
 import { runQuery } from './query-read.ts';
 import type { HandOut } from './handout.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 
 /** The most items the order written from a `handout` takes, as many as a `handout` names. */
 export const HANDOUT_GOALS = 50;
@@ -41,7 +42,7 @@ async function keysOf(ctx: AppContext, p: Principal, h: Pick<HandOut, 'items' | 
 async function inOrders(db: Db, orgId: string, keys: readonly string[]): Promise<Map<string, { key: string; owner: string | null }>> {
   const rows = await db.query<{ goal: string; key: string; owner: string | null }>(
     `select t.key as goal, o.key, case when o.owner_kind = 'user' then o.owner_id end as owner
-       from items t join item_links l on l.target = t.id and l.rel = 'waits-on' join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id
+       from items t join ${ORDER_ITEMS} l on l.item_id = t.id join items o on o.id = l.order_id join item_kinds k on k.id = o.kind_id
       where t.org_id = $1 and t.key = any($2::text[]) and ${OPEN_ORDER}
       order by o.created_at`,
     [orgId, keys],

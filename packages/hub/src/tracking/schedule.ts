@@ -29,6 +29,7 @@ import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun
 import { START_IT, waitingOnMe } from './mine.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 
 /** A program or a space the schedule draws, and the spaces whose items fall in it. */
 export interface SchedulePlace {
@@ -150,7 +151,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       [p.orgId, spaces, ...vis.params, today],
     ),
     ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[] }>(
-      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in, array(select t.key from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'waits-on' order by l.ord) as goals
+      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in, array(select t.key from ${ORDER_ITEMS} l join items t on t.id = l.item_id where l.order_id = i.id order by l.ord, l.rank collate "C", t.key) as goals
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.class = 'in-progress' and k.root = 'order' and ${visOrders.sql}`,
       [p.orgId, ...visOrders.params],

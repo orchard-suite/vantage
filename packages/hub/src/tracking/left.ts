@@ -27,6 +27,7 @@ import type { ItemState, Owner } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
 import { runOrder } from './run-order.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 
 /** The most items one order's closure reads: its seed with the parts and waits it brings. */
 export const LEFT_MAX = 60;
@@ -71,7 +72,7 @@ const theirs = (owner: Owner | null, by: string): boolean => !owner || (owner.ki
 async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): Promise<string[]> {
   const order = await runOrder(ctx.dbRead, p.orgId, run, h);
   const goals = order
-    ? (await ctx.dbRead.query<{ key: string }>(`select t.key from items o join item_links l on l.item_id = o.id and l.rel = 'waits-on' join items t on t.id = l.target where o.org_id = $1 and o.key = $2 order by l.ord`, [p.orgId, order])).map((r) => r.key)
+    ? (await ctx.dbRead.query<{ key: string }>(`select t.key from items o join ${ORDER_ITEMS} l on l.order_id = o.id join items t on t.id = l.item_id where o.org_id = $1 and o.key = $2 order by l.ord, l.rank collate "C", t.key`, [p.orgId, order])).map((r) => r.key)
     : [];
   const keys = [...goals, ...(h.items ?? [])];
   if (h.query) keys.push(...(await runQuery(ctx, p, h.query, { limit: LEFT_MAX })).rows.map((r) => r.key));

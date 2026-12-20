@@ -62,7 +62,8 @@ import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
-import { CARRIES_TOUCHED, carriedPlan, endCarried, ORDER_GOALS, plansMoved } from './plan-run.ts';
+import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
+import { ORDER_ITEMS } from './order-items.ts';
 import type { Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
@@ -123,9 +124,7 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   const touched = news.length
     ? await ctx.db.query<{ id: string }>(
         `select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER}
-           and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[]))
-                or exists (select 1 from item_links l join item_links pl on pl.target = l.target and pl.rel = 'part-of' where l.item_id = o.id and l.rel = 'waits-on' and pl.item_id = any($2::text[]))
-                or ${CARRIES_TOUCHED})
+           and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[])) or ${CARRIES_TOUCHED})
          order by o.key`,
         [orgId, news],
       )
@@ -243,15 +242,16 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string, person: string 
             jsonb_array_length(i.questions) > 0 as asked,
             ${WAITS} as waits,
             (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run,
-            gl.r <> '' as planned
-       from ${ORDER_GOALS} gl join items i on i.id = gl.id
+            gl.rank <> '' as planned
+       from ${ORDER_ITEMS} gl join items i on i.id = gl.item_id
        left join lateral (select max(t.position) as at from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id) s on true
        -- The last time a run on the goal or a part of it let go.
        left join lateral (select r.position as at, r.at as time from item_events r
                            where (r.item_id = i.id or r.item_id in (select pl.item_id from item_links pl where pl.rel = 'part-of' and pl.target = i.id))
                              and r.type in ('released', 'run-ended')
                            order by r.position desc limit 1) g on true
-      order by gl.o, gl.r collate "C", i.key`,
+      where gl.order_id = $1
+      order by gl.ord, gl.rank collate "C", i.key`,
     [orderId],
   );
   const defs = new Map<string, KindDef | undefined>();
