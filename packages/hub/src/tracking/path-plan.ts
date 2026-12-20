@@ -51,8 +51,6 @@ export interface PathLine {
   /** For work under no initiative: the name of the kind whose line it is. */
   readonly kind?: string;
   readonly running: boolean;
-  /** How many it starts at a time; 0 for no limit. */
-  readonly limit: number;
   /** Its items with no open part, in the lineup. */
   readonly leaves: readonly string[];
 }
@@ -61,6 +59,8 @@ export interface PathInput {
   readonly target: string;
   readonly items: ReadonlyMap<string, PathItem>;
   readonly lines: readonly PathLine[];
+  /** Builders at once over the work, when a limit is set: the most a line runs at a time (VAN-3211). */
+  readonly builders?: number;
 }
 
 /** Why a step is on the path: the item itself, one of its parts, ahead of a step in its line, started in a step's line, or waited on. */
@@ -121,15 +121,13 @@ export interface Path {
   readonly unsized: readonly string[];
 }
 
-/** Started items fill a line when they take every slot of its limit, so nothing else in it starts until one ends. */
-const full = (l: PathLine, items: ReadonlyMap<string, PathItem>): boolean => l.limit > 0 && l.leaves.filter((id) => items.get(id)?.started).length >= l.limit;
-
 /**
  * What the target cannot finish without: its open leaves, everything they
- * wait on, and the started items of a full line one of those runs in, with
- * what those wait on. An item only ahead in a line is not here.
+ * wait on, and, when started work takes every builder, that work and what
+ * it waits on. An item only ahead in a line is not here: no line holds a
+ * start, and only builders at once and spend do (VAN-3211).
  */
-export function neededOf(target: string, items: ReadonlyMap<string, PathItem>, lineOf: ReadonlyMap<string, PathLine>): Set<string> {
+export function neededOf(target: string, items: ReadonlyMap<string, PathItem>, builders?: number): Set<string> {
   const need = new Set<string>();
   const seen = new Set<string>();
   const walk = (id: string): void => {
@@ -140,10 +138,10 @@ export function neededOf(target: string, items: ReadonlyMap<string, PathItem>, l
     if (it.leaves.length) return it.leaves.forEach(walk);
     need.add(id);
     for (const w of it.waits) if (w.kind === 'item') walk(w.id);
-    const line = lineOf.get(id);
-    if (line && full(line, items)) for (const other of line.leaves) if (other !== id && items.get(other)?.started) walk(other);
   };
   walk(target);
+  const started = [...items].filter(([, it]) => it.open && it.started && !it.leaves.length).map(([id]) => id);
+  if (builders !== undefined && started.length >= builders && [...need].some((id) => !items.get(id)!.started)) started.forEach(walk);
   return need;
 }
 
@@ -164,7 +162,7 @@ export function pathOf(input: PathInput): Path {
   if (!target || !target.open) return none;
   const lineOf = new Map<string, PathLine>();
   for (const l of input.lines) for (const id of l.leaves) lineOf.set(id, l);
-  const need = neededOf(input.target, items, lineOf);
+  const need = neededOf(input.target, items, input.builders);
 
   const why = new Map<string, StepWhy>();
   const by = new Map<string, string>();
@@ -275,7 +273,7 @@ export function pathOf(input: PathInput): Path {
   for (let r = 0; r < rounds; r++) {
     let moved = false;
     for (const g of byLine.values()) {
-      const width = g.line && g.line.limit > 0 ? g.line.limit : g.ids.length;
+      const width = input.builders ?? g.ids.length;
       const slots: { likely: number; late: number; last?: string }[] = Array.from({ length: Math.max(1, width) }, () => ({ likely: 0, late: 0 }));
       const left = [...g.ids];
       const ran: string[] = [];

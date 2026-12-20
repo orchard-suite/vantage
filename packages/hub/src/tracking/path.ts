@@ -14,6 +14,7 @@ import { itemLink, titledLink } from '../text/links.ts';
 import { reachOf, visibleWhere, type Found } from './access.ts';
 import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
 import { kindById } from './kinds.ts';
+import { buildersLimit } from './fuse.ts';
 import { laidOut, streamKinds } from './next.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
@@ -140,10 +141,11 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       id: s.top?.id ?? `loose:${s.kindId}`,
       ...(s.top ? { top: { key: s.top.key, title: s.top.title, workspace: s.top.workspace } } : { kind: defs.get(s.kindId)?.name ?? 'its kind' }),
       running: s.leaves.some((n) => n.class === 'in-progress' || n.holders.length > 0),
-      limit: defs.get(s.kindId)?.startLimit ?? 0,
       leaves: s.leaves.map((n) => n.id),
     }));
-  return { path: pathOf({ target: f.item.id, items, lines }), items, capped };
+  // A line runs as many at once as builders over the item's scope allow (VAN-3211); with no line and nothing started, the limit changes nothing, so it is not read.
+  const builders = lines.length || [...items.values()].some((x) => x.started) ? await buildersLimit(ctx.dbRead, p.orgId, f.item.scope ?? (await ctx.dbRead.query<{ scope: string | null }>('select scope from workspaces where id = $1', [f.item.workspaceId]))[0]?.scope ?? null) : undefined;
+  return { path: pathOf({ target: f.item.id, items, lines, ...(builders !== undefined ? { builders } : {}) }), items, capped };
 }
 
 /** The `#path` part of an item. */
@@ -164,9 +166,9 @@ export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise
   );
   if (path.unsized.length) out.push(`no size, drawn at a default time: ${path.unsized.map(name).join(', ')}`);
   if (path.person.length) out.push('person steps first, each one this item cannot finish without; no lane they hold moves until each is done:', ...path.person.map((s) => `  ${personLine(s, name, lineName)}`));
-  out.push('lanes, side by side; each takes its steps in the lineup, as many at once as its limit (guide#the-one-order):');
+  out.push('lanes, side by side; each takes its steps in the lineup, as many at once as builders allow (guide#the-one-order):');
   for (const [i, l] of path.lanes.slice(0, PATH_LANES).entries()) {
-    out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no epic's line`}`);
+    out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}` : `${name(l.steps[0]!.id)}, in no epic's line`}`);
     // A line the item only crosses names the steps it needs; what runs ahead of them there is a count, never a list.
     const own = l.steps.some((s) => s.why === 'target' || s.why === 'part');
     const shown = own ? l.steps : l.steps.filter((s) => s.need);

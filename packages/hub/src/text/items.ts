@@ -20,7 +20,7 @@ import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { headingOutline } from '@vantage/mcp';
-import { kindNamed, takesPart, type KindDef } from '../tracking/kinds.ts';
+import { kindNamed, takesPart, type KindDef, linesUp } from '../tracking/kinds.ts';
 import { kindToFile } from '../tracking/projects.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { partDaysText, spanText } from '../tracking/dates.ts';
@@ -272,7 +272,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
       : []),
   ];
   // Started work comes first, by initiative, where the kind counts it (VAN-3164).
-  if (part === undefined && (def.startLimit || restOf(def))) {
+  if (part === undefined && (linesUp(def) || restOf(def))) {
     lines.push('', ...(await inFlightLines(ctx.dbRead, ctx, p.orgId, [kind.id])));
     // What is next comes from the lineup every reader asks (VAN-3164, VAN-3165).
     lines.push(`next, by running epic (the lineup; ${at}#next-up reads it alone):`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now'));

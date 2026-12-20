@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
-import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
-import { hold, move, put, release } from './write.ts';
+import { hold, put, release } from './write.ts';
 import { kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 
@@ -23,19 +22,10 @@ async function seeded() {
   const t = await base();
   const { me, p } = t.made;
   const state = async (key: string): Promise<string> => (await findItem(t.ctx, p, key)).item.state;
-  const refused = async (key: string): Promise<string> => {
-    try {
-      await hold(t.ctx, p, key, 'me', `h-${key}`);
-    } catch (e) {
-      if (e instanceof HttpError && e.status === 409) return e.message;
-      throw e;
-    }
-    throw new Error(`${key} started`);
-  };
-  return { t, p, state, refused };
+  return { t, p, state };
 }
 
-describe('started work rests, and an epic starts one item (VAN-3164, VAN-3165)', () => {
+describe('started work rests, and an epic holds no start (VAN-3164, VAN-3211)', () => {
   test('work started and let go reads as started, paused, and keeps its start', async () => {
     const { t, p, state } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
@@ -49,42 +39,14 @@ describe('started work rests, and an epic starts one item (VAN-3164, VAN-3165)',
     await t.ctx.db.close();
   });
 
-  test('an epic starts one item; a second waits and says why, an item paused still counts, and setting it aside frees the epic', async () => {
-    const { t, p, state, refused } = await seeded();
+  test('an epic holds no start: a second item in the same epic starts while the first builds (VAN-3211)', async () => {
+    const { t, p, state } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'o1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Cache the price list', parent: 'AUTH-1' }, 'a');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Read prices through the cache', parent: 'AUTH-1' }, 'b');
     await hold(t.ctx, p, 'AUTH-2', 'me', 'h2');
-    const why = await refused('AUTH-3');
-    expect(why).toContain('AUTH-3 waits: the epic of [AUTH-1 (Prices answer from a cache)]');
-    expect(why).toContain('starts 1 item at a time');
-    expect(why).toContain('[AUTH-2 (Cache the price list)]');
-    expect(why).toContain('held by');
-    expect(await state('AUTH-3')).toBe('planned');
-
-    // Let go, it rests and still counts: the refusal says nobody holds it.
-    await release(t.ctx, p, 'AUTH-2', 'me', 'x2');
-    expect(await state('AUTH-2')).toBe('resting');
-    expect(await refused('AUTH-3')).toContain('[AUTH-2 (Cache the price list)](http://hub.test/w/author/work/AUTH-2) (nobody holds it)');
-
-    // Its owner sets it aside, and the stream may start the next.
-    await move(t.ctx, p, 'AUTH-2', { to: 'aside', note: 'The cache waits on the vendor.' }, 'm2');
-    expect(await state('AUTH-2')).toBe('aside');
     await hold(t.ctx, p, 'AUTH-3', 'me', 'h3');
-    expect(await state('AUTH-3')).toBe('building');
-    await t.ctx.db.close();
-  });
-
-  test('two epics each start an item, and neither waits', async () => {
-    const { t, p, state } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'o1');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Cache the price list', parent: 'AUTH-1' }, 'a');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Orders ship the same day' }, 'o2');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Pick orders by aisle', parent: 'AUTH-3' }, 'c');
-    await hold(t.ctx, p, 'AUTH-2', 'me', 'h2');
-    await hold(t.ctx, p, 'AUTH-4', 'me', 'h4');
-    expect(await state('AUTH-2')).toBe('building');
-    expect(await state('AUTH-4')).toBe('building');
+    expect([await state('AUTH-2'), await state('AUTH-3')]).toEqual(['building', 'building']);
     await t.ctx.db.close();
   });
 

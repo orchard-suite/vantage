@@ -43,12 +43,12 @@ describe('forecasts', () => {
     expect(measured.items['c']).toMatchObject({ p50: '2026-12-06', lane: 5, basis: { group: 'owner', name: 'user:ada', n: 5 } });
   });
 
-  test("an item in a line of the lineup queues only in its line, as many at once as its start limit, so one owner's lines run side by side (VAN-3182)", () => {
-    const run = { id: 'L1', key: 'SW-1', width: 1, running: true };
-    const idle = { id: 'L2', key: 'SW-2', width: 1, running: false };
+  test("a line of the lineup holds no work back: one owner's lines share the owner's lane, so no epic runs faster than its owner works (VAN-3211)", () => {
+    const run = { id: 'L1', key: 'SW-1', running: true };
+    const idle = { id: 'L2', key: 'SW-2', running: false };
     const items = [item('a', { owner: 'user:ada', line: run }), item('b', { owner: 'user:ada', line: run }), item('c', { owner: 'user:ada', line: idle })];
     const f = simulate({ today: TODAY, items, milestones: [] }, FIVE, { capacity: new Map([['user:ada', 1]]) });
-    expect(['a', 'b', 'c'].map((id) => f.items[id]!.p50)).toEqual(['2026-12-06', '2026-12-11', '2026-12-06']);
+    expect(['a', 'b', 'c'].map((id) => f.items[id]!.p50)).toEqual(['2026-12-06', '2026-12-11', '2026-12-16']);
     expect(f.items['c']).toMatchObject({ lane: 1, line: { key: 'SW-2', running: false } });
   });
 

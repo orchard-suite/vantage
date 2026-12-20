@@ -4312,8 +4312,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   gave (VAN-3211). The hub ships the type `plan`, and a space keeps its
   plans in one Plans list, made with its first plan: a name, an owner, a
   goal in one line, and, for a sprint, a start and an end. A plan is a
-  draft, running, or closed, and only a person runs or closes one. Any
-  item may be in a plan, a person's work and an agent's alike, and an
+  draft, running, or closed, and only a person runs or closes one. A new
+  personal or team space starts with two undated drafts, Now and Next,
+  its owner's, made by the job that gives it its lists
+  (`tracking/space-plans.ts`); a space that holds work or plans gets
+  none. Any item may be in a plan, a person's work and an agent's alike, and an
   item is in one plan at a time; a plan is never in a plan, and an epic
   never is, its work is. Joining a plan, leaving it, and moving in it
   are one event on the item, `planned`, so its history tells it and an
@@ -5165,23 +5168,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Whoever starts or reopens an item holds it, or its run claims it. The
   worker's start pass and the end of each claim move started work nobody
   is on to rest (VAN-3164): it stays started, in progress, until it
-  ships, drops, or its owner sets it aside. A kind's `start_limit` caps
-  the started items of each stream, a top level outcome and its parts,
-  or work under no outcome (VAN-3165); a hold or claim past it is
-  refused with the stream and who holds what, and every board lists
+  ships, drops, or its owner sets it aside. A stream, a top level
+  outcome and its parts, or work under no outcome (VAN-3165), orders
+  work and holds none back: `start_limit` is retired, and only builders
+  at once and spend hold a start (VAN-3211). Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
   ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
   5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
   is appended so no door skips it: a new roadmap item with no `Seen in
   use` section lands in `later`; a move into `now` is made only by a
-  person who owns the item, with a cost seen in use, under the kind's
-  `now_limit` of top level outcomes for its program; anyone else's move,
+  person who owns the item, with a cost seen in use, with no cap
+  (`now_limit` is retired, VAN-3211); anyone else's move,
   an agent's always, lands as a proposal for the owner, one card on
   their Desk that one press accepts; a move out asks nobody. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
-  an item with open parts never next, and an item held, blocked, asked,
-  or past its stream's limit skipped with why; for a program, the next
+  an item with open parts never next, and an item held, blocked, or
+  asked skipped with why; for a program, the next
   item of each running stream, and the program read adds the next goal
   to hand out: the first stream that runs nothing yet and has a next
   item. The board, the queue, the program read (`#next`), the Desk's

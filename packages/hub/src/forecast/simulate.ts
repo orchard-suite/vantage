@@ -52,12 +52,11 @@ export interface PlanItem {
   readonly line?: PlanLine | undefined;
 }
 
-/** A line of the lineup, as the forecast runs it: one lane, as wide as its start limit. */
+/** A line of the lineup, as the forecast reads it: the order of its work, and whether it runs (VAN-3182, VAN-3211). */
 export interface PlanLine {
   readonly id: string;
   /** Its initiative's key; none for work under no initiative. */
   readonly key?: string;
-  readonly width: number;
   /** Whether it runs anything now; one that does not is forecast as if handed out today. */
   readonly running: boolean;
 }
@@ -94,7 +93,7 @@ export interface ItemForecast {
   readonly p50: string;
   readonly p85: string;
   readonly basis: Basis;
-  /** How many items its lane works at once: its line's start limit, or its owner's measured width in its kind. */
+  /** How many items its lane works at once: its owner's measured width in its kind. */
   readonly lane: number;
   /** Its line in the lineup, when it has one; its key is hidden from a reader who may not see it. */
   readonly line?: { readonly key?: string; readonly running: boolean };
@@ -318,16 +317,16 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
     .filter((x) => !unforecast.has(x.id))
     .map((x) => {
       const b = bases.get(x.id)!;
-      // A line of the lineup is a lane of its own, as wide as its start limit (VAN-3182). Other work queues in its owner's
-      // lane for its kind, so one owner's work in two programs never shares one lane.
-      const lane = x.line ? `line:${x.line.id}` : `${x.owner ?? ''}|${x.kind}`;
+      // Work queues in its owner's lane for its kind, so one owner's work in two programs never shares one lane. A line of the
+      // lineup orders the work and holds none back (VAN-3211): only builders at once and spend hold a start.
+      const lane = `${x.owner ?? ''}|${x.kind}`;
       // An item older than every measured cycle is drawn as if it starts again.
       const age = x.class === 'in-progress' && x.started ? Math.max(0, (today - Date.parse(x.started)) / DAY) : 0;
       const longer = x.class === 'in-progress' ? b.samples.filter((v) => v >= age) : [];
-      const floor = x.line ? 0 : (floors.get(lane) ?? floors.set(lane, floorOf(x.owner)).get(lane)!);
+      const floor = floors.get(lane) ?? floors.set(lane, floorOf(x.owner)).get(lane)!;
       // An item waits on the day it starts as on anything else it waits on (VAN-3140).
       const opens = x.starts && x.class === 'not-started' ? Math.max(0, (Date.parse(x.starts) - today) / DAY) : 0;
-      return { x, opens, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane, width: x.line ? x.line.width : laneOf(x.owner), floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
+      return { x, opens, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane, width: laneOf(x.owner), floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
     });
   // A trial runs over plain arrays: each item, its waits, and its lane by number.
   const at = new Map(steps.map((st, i) => [st.x.id, i]));
@@ -389,7 +388,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
   for (const x of plan.items) {
     const f = finishes.get(x.id);
     if (!f) continue;
-    items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: x.line ? x.line.width : laneOf(x.owner), ...(x.line ? { line: { ...(x.line.key ? { key: x.line.key } : {}), running: x.line.running } } : {}), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), outside: x.outside };
+    items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: laneOf(x.owner), ...(x.line ? { line: { ...(x.line.key ? { key: x.line.key } : {}), running: x.line.running } } : {}), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), outside: x.outside };
   }
   const median = (id: string): number => percentile(sortedOf(durations.get(id) ?? [0]), 50);
   const milestones: Record<string, MilestoneForecast> = {};

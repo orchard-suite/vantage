@@ -44,10 +44,6 @@ export interface KindDef {
   readonly free?: true;
   /** An open item with no activity for this many days is quiet (VAN-3071): for a mirrored item, none in its tracker. */
   readonly staleDays?: number;
-  /** Items one initiative starts at a time (VAN-3165); absent or 0, no limit. */
-  readonly startLimit?: number;
-  /** Initiatives a program holds in now at a time (VAN-3164 point 5); absent or 0, no cap. */
-  readonly nowLimit?: number;
   /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
@@ -153,6 +149,12 @@ export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefine
   return def.root ?? (def.base !== undefined && isShipped(def.base) ? def.base : undefined);
 }
 
+/** Whether a kind's items line up as epics and their parts: the program's order of its epics (VAN-3211). */
+export const linesUp = (def: Pick<KindDef, 'base' | 'root'>): boolean => rootOf(def) === 'roadmap-item';
+
+/** The same, in SQL, for a kind row `k`. */
+export const LINES_UP = "k.root = 'roadmap-item'";
+
 /** The job a kind does, when a space keeps one kind for it. */
 export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
   const root = rootOf(def);
@@ -209,8 +211,6 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
         ? base!.drawnIn
         : { view: base!.drawnIn.view, kind: k.base! };
   const staleDays = k.stale_days ?? base?.staleDays;
-  const startLimit = k.start_limit ?? base?.startLimit;
-  const nowLimit = k.now_limit ?? base?.nowLimit;
   const template = k.template ?? base?.template;
   const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
@@ -237,8 +237,6 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
-    ...(startLimit ? { startLimit } : {}),
-    ...(nowLimit ? { nowLimit } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
     ...(goals ? { goals } : {}),

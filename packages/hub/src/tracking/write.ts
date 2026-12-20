@@ -50,7 +50,6 @@ import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
-import { startWait } from './streams.ts';
 import { holderLabel, releaseHow } from './liveness.ts';
 import { claimedBy, fence } from './fence.ts';
 import { withFreed } from './freed.ts';
@@ -517,8 +516,6 @@ export async function hold(ctx: AppContext, p: Principal, ref: string, person: s
     const s = before!;
     const name = userId === p.userId ? 'you' : person!;
     if (s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} already hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
-    const wait = s.holders.length ? undefined : await startWait(tx, ctx, f.kind.definition, s);
-    if (wait) throw new HttpError(409, wait);
     return { events: [{ id: s.id, data: { type: 'held', userId } }], line: `${s.key} is held by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

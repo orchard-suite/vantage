@@ -155,14 +155,17 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     const apply = (c: string, by: string) => ({ id: `apply-${c}`, repository: SHOP, environment: 'prod', tier: 'production', sha: sha(c), at: done(c), approvals: [{ by, at: '2026-11-03T08:00:00Z' }] });
     const carried = (c: string) => ({ deployed: [{ environment: 'test', at: '2026-11-02T09:00:00Z', revision: sha(c) }, { environment: 'production', at: done(c), revision: sha(c) }] });
     await batch({ deployments: [apply('a', 'bea@example.com'), apply('b', 'Author@Example.com')] });
-    for (const [key, c] of [['AUTH-1', 'a'], ['AUTH-2', 'b']] as const) {
-      await put(t.ctx, me.principal, { kind: 'CHK', title: `Checkout change ${c}` }, `r-${c}`);
+    // The batch found a new space, which starts with its Now and Next plans (VAN-3211), so each change takes the key its write answers.
+    const keys: string[] = [];
+    for (const c of ['a', 'b']) {
+      const key = (await put(t.ctx, me.principal, { kind: 'CHK', title: `Checkout change ${c}` }, `r-${c}`)).key;
+      keys.push(key);
       await push(SHOP, [commit(c, '2026-11-01T10:00:00Z', [key])]);
       await move(t.ctx, me.principal, key, { to: 'delivery', note: 'done' }, `m-${c}`);
       await push(SHOP, [commit(c, '2026-11-01T10:00:00Z', [key], [], carried(c))]);
     }
-    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('test');
-    const item = (await findItem(t.ctx, me.principal, 'AUTH-2')).item;
+    expect((await findItem(t.ctx, me.principal, keys[0]!)).item.state).toBe('test');
+    const item = (await findItem(t.ctx, me.principal, keys[1]!)).item;
     expect(item.state).toBe('shipped');
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'validated'", [item.id]);
     expect(notes.map((n) => n.note.split(';')[0])).toEqual(['approved in the pipeline by author@example.com']);
@@ -228,12 +231,13 @@ describe('work live in production is done, whatever steps it skipped (VAN-3184)'
     const { t, me, push, batch } = await seeded([TEAM]);
     // The catalog shows the shop deploys, so a release alone is not live.
     await batch({ deployments: [{ id: 'd1', repository: SHOP, environment: 'Production', sha: sha('a'), at: '2026-11-02T09:00:00Z' }] });
-    await put(t.ctx, me.principal, { kind: 'TW', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
-    const meets = ['AUTH-1#1'];
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' } })]);
-    expect((await findItem(t.ctx, me.principal, 'AUTH-1')).item.state).toBe('triage');
-    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
-    const item = (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
+    // The batch found a new space, which starts with its Now and Next plans (VAN-3211), so the item takes the key its write answers.
+    const key = (await put(t.ctx, me.principal, { kind: 'TW', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1')).key;
+    const meets = [`${key}#1`];
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', [key], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' } })]);
+    expect((await findItem(t.ctx, me.principal, key)).item.state).toBe('triage');
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', [key], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
+    const item = (await findItem(t.ctx, me.principal, key)).item;
     expect(item).toMatchObject({ state: 'done', stateSince: '2026-11-02T09:00:00.000Z' });
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'done'", [item.id]);
     expect(notes[0]?.note).toStartWith('live in production before anyone made accept, approve, pass;');

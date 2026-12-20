@@ -45,12 +45,11 @@ export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): str
   return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
 }
 
-/** Where an item's lane comes from, in words: its line in the lineup, and whether anyone has handed it out. */
+/** Where an item's lane comes from, in words: its owner's width, and whether anyone has handed its line out. */
 export function laneText(f: Pick<ItemForecast, 'lane' | 'line'>): string {
   const n = `${f.lane} item${f.lane === 1 ? '' : 's'}`;
-  if (!f.line) return `its owner works ${n} at once in its kind`;
-  const which = f.line.key ? `its line, ${f.line.key},` : 'its line of work under no epic';
-  return `${which} starts ${n} at a time${f.line.running ? '' : '; nobody has handed it out, so this counts as if it were handed out today'}`;
+  const which = f.line?.key ? `its line, ${f.line.key},` : 'its line of work under no epic';
+  return `its owner works ${n} at once in its kind${f.line && !f.line.running ? `; ${which} runs nothing yet, so this counts as if it were handed out today` : ''}`;
 }
 
 /** An item's forecast in one line. */

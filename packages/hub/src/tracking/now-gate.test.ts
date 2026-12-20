@@ -1,4 +1,4 @@
-/** The gate into now (VAN-3164 point 5, ORC-0072): a new item lands in later, a move into now is its owner's yes, an agent proposes it, now holds a cap of outcomes, and a move out asks nobody. */
+/** The gate into now (VAN-3164 point 5, ORC-0072): a new item lands in later, a move into now is its owner's yes, an agent proposes it, and a move out asks nobody. Its old cap of outcomes is retired (VAN-3211). */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -103,22 +103,14 @@ describe('the gate into now', () => {
     expect(no.message).toContain('names no cost seen in use');
   });
 
-  test("now holds at most the kind's number of epics, and a move past it waits and says why; a part never counts", async () => {
+  test('a retired now limit holds nothing back: now takes every epic its owner moves in, and a move out asks nobody (VAN-3211)', async () => {
     const w = await seeded();
-    const one = (await w.file(w.p, 'Cache the prices', { horizon: 'now' })).key;
-    const two = (await w.file(w.p, 'Show the prices', { horizon: 'now' })).key;
+    for (const title of ['Cache the prices', 'Show the prices']) await w.file(w.p, title, { horizon: 'now' });
     const three = (await w.file(w.p, 'Sell gift cards', { horizon: 'next' })).key;
-    const full = await refusal(put(w.t.ctx, w.p, { item: three, labels: { horizon: 'now' } }, 'past'));
-    expect(full.status).toBe(409);
-    expect(full.message).toContain(`${three} waits: now holds 2 epics`);
-    expect(full.message).toContain(`${one} (Cache the prices)`);
-    // A part of an outcome in now goes in beside it.
-    const part = (await put(w.t.ctx, w.p, { kind: w.kind, title: 'Warm the cache', owner: 'me', parent: one, labels: { horizon: 'now' }, body: COST }, 'part')).key;
-    expect(await w.horizon(part)).toBe('now');
-    // A move out asks nobody, even an agent's, and frees a place.
-    await put(w.t.ctx, w.session, { item: two, labels: { horizon: 'next' } }, 'out');
-    expect(await w.horizon(two)).toBe('next');
-    await put(w.t.ctx, w.p, { item: three, labels: { horizon: 'now' } }, 'in');
+    await put(w.t.ctx, w.p, { item: three, labels: { horizon: 'now' } }, 'past');
     expect(await w.horizon(three)).toBe('now');
+    // A move out asks nobody, even an agent's.
+    await put(w.t.ctx, w.session, { item: three, labels: { horizon: 'next' } }, 'out');
+    expect(await w.horizon(three)).toBe('next');
   });
 });
