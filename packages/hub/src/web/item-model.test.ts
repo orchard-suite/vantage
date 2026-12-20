@@ -248,8 +248,8 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect(m.forecast?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. The last to finish is <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a> (Run the kit in the cluster), so it sets the date.');
   });
 
-  test('an item with parts opens its own plan; one with no parts and no links has neither', () => {
-    expect(page(card({ related: TREE }), WS).plan).toBe('/w/shop/work/SHOP-50/plan');
+  test('an item with parts opens its parts; one with no parts and no links has neither', () => {
+    expect(page(card({ related: TREE }), WS).plan).toBe('/w/shop/work/SHOP-50/parts');
     const bare = page(card(), WS);
     expect([bare.plan, bare.links]).toEqual([undefined, undefined]);
   });

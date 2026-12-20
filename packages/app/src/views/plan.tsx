@@ -265,7 +265,7 @@ function Ways({ m }: { readonly m: Plan }) {
       <div className="pl-way">
         <div className="pl-lbl">End a search with a plan</div>
         <form className="pl-q" onSubmit={run}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="feature: Desk › Inbox state: open" aria-label="A search whose items join the plan" disabled={!m.fills} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="type: bug state: open" aria-label="A search whose items join the plan" disabled={!m.fills} />
           <span className="pl-pipe">|</span>
           <span>plan: {m.title}</span>
         </form>
