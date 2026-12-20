@@ -41,17 +41,22 @@ export async function openWrite(tx: Db): Promise<void> {
  * open, and no further than any position drawn so far. Read it from the
  * primary, before the events, in its own statements.
  */
-export async function feedBound(db: Db): Promise<number> {
-  const drawn = await db.query<{ n: string }>(`select (case when is_called then last_value else last_value - 1 end)::text as n from ${SEQUENCE}`);
+export async function feedBound(db: Db, drawnAlready?: number): Promise<number> {
+  const last = drawnAlready ?? (await lastDrawn(db));
   const open = await db.query<{ n: string | null }>(
     `select (min(((classid::text::bigint << 32) | objid::text::bigint) - $1::bigint) - 1)::text as n from pg_locks
        where locktype = 'advisory' and objsubid = 1 and database = (select oid from pg_database where datname = current_database())
          and classid::text::bigint >= $2 and classid::text::bigint < $3`,
     [TAG.toString(), TAG_HIGH, MARK_HIGH_END],
   );
-  const last = Number(drawn[0]?.n ?? 0);
   const before = open[0]?.n;
   return before === null || before === undefined ? last : Math.min(last, Number(before));
+}
+
+/** The last feed position drawn, committed or not: it moves with every event written, so a reader that saw it stand still knows nothing new was written. */
+export async function lastDrawn(db: Db): Promise<number> {
+  const drawn = await db.query<{ n: string }>(`select (case when is_called then last_value else last_value - 1 end)::text as n from ${SEQUENCE}`);
+  return Number(drawn[0]?.n ?? 0);
 }
 
 /**

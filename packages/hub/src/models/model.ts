@@ -9,7 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
-import { feedBound } from '../tracking/feed.ts';
+import { feedBound, lastDrawn } from '../tracking/feed.ts';
 
 export interface Model {
   readonly name: string;
@@ -47,11 +47,17 @@ async function rebuildIfMoved(db: Db, model: Model, mark: Mark | undefined, log?
   return true;
 }
 
+/** One model's bookmark and the feed's bound, read once for a whole pass. */
+interface Seen {
+  readonly mark: Mark | undefined;
+  readonly bound: number;
+}
+
 /** One pass of one model: answers how many positions it folded, 0 when another worker folded that stretch or none was new. */
-export async function follow(db: Db, model: Model, log?: Logger): Promise<number> {
-  const mark = (await db.query<Mark>('select position, version from feed_bookmarks where name = $1', [model.name]))[0];
+export async function follow(db: Db, model: Model, log?: Logger, seen?: Seen): Promise<number> {
+  const mark = seen ? seen.mark : (await db.query<Mark>('select position, version from feed_bookmarks where name = $1', [model.name]))[0];
   if (await rebuildIfMoved(db, model, mark, log)) return 0;
-  const bound = await feedBound(db);
+  const bound = seen?.bound ?? (await feedBound(db));
   const from = Number(mark!.position);
   const to = Math.min(bound, from + STRETCH);
   if (to <= from) return 0;
@@ -63,6 +69,39 @@ export async function follow(db: Db, model: Model, log?: Logger): Promise<number
     log?.debug('model.folded', { model: model.name, from, to });
     return to - from;
   });
+}
+
+/**
+ * A worker's fold pass over every model: the feed's bound and every
+ * bookmark read once, and only a model behind it folded. When the last
+ * pass left every model at the last position drawn, and none was drawn
+ * since, nothing can be new, and the pass reads one number and ends.
+ */
+export function foldPass(db: Db, models: readonly Model[], log?: Logger): () => Promise<number> {
+  let quietAt: number | undefined;
+  return async () => {
+    const drawn = await lastDrawn(db);
+    if (drawn === quietAt) return 0;
+    const bound = await feedBound(db, drawn);
+    const marks = new Map((await db.query<Mark & { name: string }>('select name, position, version from feed_bookmarks where name = any($1::text[])', [models.map((m) => m.name)])).map((m) => [m.name, m]));
+    let moved = 0;
+    let caughtUp = bound === drawn;
+    for (const model of models) {
+      const mark = marks.get(model.name);
+      if (mark && mark.version === model.version && Number(mark.position) >= bound) continue;
+      try {
+        const n = await follow(db, model, log, { mark, bound });
+        moved += n;
+        // Caught up only when this pass took it to the bound itself; a rebuild or another worker's stretch is read again next pass.
+        if (!mark || mark.version !== model.version || Number(mark.position) + n < bound) caughtUp = false;
+      } catch (err) {
+        caughtUp = false;
+        log?.warn('model.fold.failed', { model: model.name, error: err as Error });
+      }
+    }
+    quietAt = caughtUp ? drawn : undefined;
+    return moved;
+  };
 }
 
 /**
