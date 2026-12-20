@@ -5,7 +5,8 @@
  * and an audit entry. Numbers come from numbering.ts under a per-registry
  * lock.
  */
-import { refuseHardTitles } from '../writing/title.ts';
+import { keepTitles } from '../writing/title.ts';
+import { RECORD_TITLE_MAX } from './types.ts';
 import { overrides } from '../roles.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { z } from 'zod';
@@ -186,7 +187,10 @@ interface Prepared {
 }
 
 async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, workspace: string, input: unknown, supersedes: string | null): Promise<Prepared> {
-  const v = parse(DecisionCreateSchema, input);
+  const given = parse(DecisionCreateSchema, input);
+  // An agent's title a newcomer would not follow is reworded by the hub, and the history keeps what it said (VAN-0023).
+  const titled = await keepTitles(ctx, p, [given.title], 'record', given.context, RECORD_TITLE_MAX);
+  const v = { ...given, title: titled.titles[0] ?? given.title };
   await checkPosition(ctx, p, v.position, registry.workspace_id);
   if (categoryName(registry.categories, v.category) === undefined) throw badRequest(`category ${v.category} is not in ${registry.prefix}'s scheme (${schemeText(registry.categories)})`);
   const scope = await bindingOf(ctx.db, p.orgId, registry.workspace_id);
@@ -206,10 +210,9 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   checkAsk(p, ref, v.status, v.ask ?? null);
   await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
-  await refuseHardTitles(ctx, p, [v.title], 'record');
   const built = await checkBuilds(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds);
   return {
-    note: `${note}${built}`,
+    note: `${note}${built}${titled.said}`,
     row: {
       org_id: p.orgId,
       registry_id: registry.id,
@@ -280,7 +283,9 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
  */
 export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: UpdateOptions = {}): Promise<Decision> {
   const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
-  const v = parse(DecisionPatchSchema, patch);
+  const parsed = parse(DecisionPatchSchema, patch);
+  const titled = parsed.title !== undefined && parsed.title !== row.title ? await keepTitles(ctx, p, [parsed.title], 'record', parsed.context ?? row.context, RECORD_TITLE_MAX) : undefined;
+  const v = titled ? { ...parsed, title: titled.titles[0] ?? parsed.title } : parsed;
   await checkPosition(ctx, p, v.position, row.workspace_id);
   // A record marked superseded with no successor was marked so by mistake, and may be set right.
   if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id) throw badRequest(`${refOf(row)} is superseded; its status stays as it is`);
@@ -333,7 +338,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     inherits,
     retires: v.retires ?? row.retires,
   };
-  if (v.title !== undefined && v.title !== row.title) await refuseHardTitles(ctx, p, [v.title], 'record');
+
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
   // A change to what a record decides names the records on its seams it changes, or says it changes none (VAN-3072).
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
@@ -378,7 +383,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
-    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}`, 'decision.update');
+    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}`, 'decision.update');
     // A clash over a record that no longer stands closes by itself: its person ruled by replacing it (VAN-0015).
     closed = await closeReplaced(tx, p.orgId, [row.id, ...(replaces ? [replaces.id] : []), ...(link ? [link.old.id] : [])]);
   });

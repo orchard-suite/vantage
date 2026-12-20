@@ -99,6 +99,13 @@ describe('items through the doors', () => {
     expect(refusal).toContain('draws no move from done to review');
     expect(refusal).toContain('reopen → doing (needs note)');
     expect(await hub.call('vantage_read', { addresses: ['AUTH-1#history'] })).toContain('marked it done');
+    // Its fields change in an action of their own, as put changes them; a label it does not name stays.
+    await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', title: 'The price list answers from one cache', owner: 'me' }, { item: 'AUTH-1', label: { area: 'web' } }] } });
+    const card = await hub.call('vantage_read', { addresses: ['AUTH-1#card'] });
+    expect(card).toContain('title: The price list answers from one cache');
+    expect(card).toContain('area: web');
+    expect(card).not.toContain('owner: none');
+    expect((await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', owner: 'me', move: 'doing' }] } })).text).toContain('goes in its own action, apart from move');
   });
 
   test('over HTTP a write needs a key, a put by the owner\'s own key lands once, and the feed carries on from a bookmark', async () => {

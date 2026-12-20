@@ -2120,10 +2120,12 @@ A call with an argument the tool does not take is taken as the one call
 it meant, where only one fits: a word for the argument (`q` for `query`),
 its singular or plural, one entry of a list sent bare
 (`{address, old, new}` for a patch), or an act named in a field of an
-entry (`{item, action: note, text}` for `{item, note}`). The answer ends
-with the shape it was taken as; send that shape next time. A call that
-could mean two is refused, naming the argument or the entry's field it
-does not take, then the ones it does.
+entry (`{item, action: note, text}` for `{item, note}`), or a part of
+the one object field an entry sets (`{item, tick: 2, sha}` for
+`{item, tick: {criterion: 2, commit}}`, `{item, steps}` for
+`{item, task: {steps}}`). The answer ends with the shape it was taken
+as. A call that could mean two is refused, naming the argument or the
+entry's field it does not take, then the ones it does.
 
 A space's outline lists its documents as far as its size limit lets
 it, then says how many it showed and the call for the next page:
@@ -4457,6 +4459,10 @@ the item that replaced it.
 
 ### Working with items
 
+- `vantage_item` sets an item's `title`, `labels`, and `owner` in one
+  action of their own: `{"item": "SW-12", "labels": {"size": "M"},
+  "owner": "me"}`. A label it does not name stays; `none` clears one.
+  The body changes by `vantage_patch`.
 - `vantage_outline SW` lists the type: its states with a live count, its
   moves, its labels, and its items in the type's order (`SW#doing` for one
   state, `SW#done` for one class). Every list, board, and outline of a
@@ -5114,16 +5120,21 @@ Bad:  Investigate SHOP-12 price cache misses
 Good: Checkout shows yesterday's price after a price changes
 ```
 
-**What the hub does.** A new or changed title from an agent is refused
-when it holds a key, code or a path, a tag such as `[infra]` or `feat:`,
-an opening that names the work ("Investigate", "Refactor"), or one of the
-organization's inside words (`guide#writing-an-item`). Then the
-organization's title judge reads it as a newcomer would, by the line for
-what it is: a change, a fault, a finding, a risk, a question, a
-follow-up, or a record, which says what was decided and never what work
-is done. A title that fails is refused with what the judge took it to
-mean and the words that stopped it. Write the title again, once, past
-what the refusal says. A title a person types is never judged, and
+**What the hub does.** A new or changed title from an agent fails when
+it runs past its length, holds a key, code or a path, a tag such as
+`[infra]` or `feat:`, an opening that names the work ("Investigate",
+"Refactor"), or one of the organization's inside words
+(`guide#writing-an-item`). Then the organization's title judge reads it
+as a newcomer would, by the line for what it is: a change, a fault, a
+finding, a risk, a question, a follow-up, or a record, which says what
+was decided and never what work is done. Where the judge is on, a title
+that fails is reworded by the hub from the lines under it and kept: the
+write goes in, and its answer says the title it kept and why
+(`Its title is "...": the hub reworded "..."`). Name the item by that
+title from then on. Only a title the hub cannot mend, or one on a hub
+with no judge, is refused, with what was wrong and the words that
+stopped a newcomer; write it again, once, past what the refusal says. A
+title a person types is never judged, and
 nothing in a space that mirrors another tracker is. Every day the cold
 reader reads each title agents wrote that week as a newcomer would. A
 title it cannot read is a miss against its writer, and the hub takes the
@@ -8946,7 +8957,7 @@ the run has:
 | Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
 | Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
-| Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
+| Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
 | Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |

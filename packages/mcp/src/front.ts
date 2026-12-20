@@ -143,7 +143,7 @@ export async function asMeant(t: Tool, args: Record<string, unknown>, call: (arg
   const meant = meantArguments(t, args);
   if (!meant || unknownArguments(t, meant)) return refused;
   const result = await call(meant);
-  const note = { type: 'text' as const, text: `(taken as ${t.name} ${JSON.stringify(meant).slice(0, 300)}; send that shape next time)` };
+  const note = { type: 'text' as const, text: `(taken as ${t.name} ${JSON.stringify(meant).slice(0, 300)})` };
   return { ...result, content: [...(result.content ?? []), note] };
 }
 

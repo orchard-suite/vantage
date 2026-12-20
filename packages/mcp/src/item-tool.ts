@@ -65,6 +65,9 @@ const action = {
     .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: shop/work/bugs state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   kind: z.string().min(1).optional().describe("Make the item another kind of its space, by the kind's address (shop/work/bugs): its key stands, and it stands in the same state there, or the first of its class"),
+  title: z.string().min(1).max(400).optional().describe("A new title. One a newcomer would not follow is reworded by the hub, and the answer says how"),
+  labels: z.record(z.string(), z.string()).optional().describe('Labels to set, by name: {"size": "M"}; none clears one. Labels it does not name stay'),
+  owner: z.string().optional().describe('Who answers for it: me, a person by email, or team:<slug>; none leaves it with nobody'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries. On a decision record, a note alone is a comment on it'),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
@@ -230,7 +233,7 @@ const action = {
         .array(
           z
             .object({
-              title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)),
+              title: z.string().min(1).max(400),
               body: z.string().optional().describe('What this piece is, with its own Done when'),
               labels: z.record(z.string(), z.union([z.string().min(1), z.number()])).optional(),
               links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).optional().describe('The links of the item this piece keeps: its decisions, boxes, and waits, as #links names them'),
@@ -256,7 +259,7 @@ const action = {
     .object({
       start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The new plan's first date: the plan's earliest date moves here, and every date with it"),
       end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Or its last date: the plan's latest date moves here, and every date with it"),
-      title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)).optional().describe("The new plan's title, in place of the item's"),
+      title: z.string().min(1).max(400).optional().describe("The new plan's title, in place of the item's"),
     })
     .strict()
     .optional()

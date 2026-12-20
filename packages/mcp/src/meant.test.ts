@@ -9,7 +9,9 @@ const find: Tool = { name: 'vantage_find', inputSchema: schema({ query: { type: 
 const patch: Tool = { name: 'vantage_patch', inputSchema: schema({ edits: { type: 'array', items: { type: 'object', properties: { address: { type: 'string' }, old: { type: 'string' }, new: { type: 'string' } } } }, message: { type: 'string' }, minor: { type: 'boolean' } }) };
 const write: Tool = { name: 'vantage_write', inputSchema: schema({ writes: { type: 'array', items: { type: 'object', properties: { address: { type: 'string' }, text: { type: 'string' }, file: { type: 'string' } } } }, message: { type: 'string' } }) };
 const tick = { type: 'object', properties: { criterion: { type: 'number' }, commit: { type: 'string' }, note: { type: 'string' } }, required: ['criterion'] };
-const item: Tool = { name: 'vantage_item', inputSchema: schema({ actions: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, claim: { type: 'boolean' }, note: { type: 'string' }, move: { type: 'string' }, ask: { type: 'string' }, tick } } } }) };
+const task = { type: 'object', properties: { steps: { type: 'array', items: { type: 'object' } }, to: { type: 'string' } }, required: ['steps'] };
+const link = { type: 'object', properties: { rel: { type: 'string' }, target: { type: 'string' } }, required: ['rel', 'target'] };
+const item: Tool = { name: 'vantage_item', inputSchema: schema({ actions: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, claim: { type: 'boolean' }, note: { type: 'string' }, move: { type: 'string' }, ask: { type: 'string' }, tick, task, link } } } }) };
 const door: Tool = { name: 'vantage_tool', inputSchema: { type: 'object', properties: { group: { type: 'string' }, tool: { type: 'string' }, arguments: { type: 'object' } } } };
 
 test('the call an agent meant is worked out from its words, and no call is made up where the words are unclear', () => {
@@ -39,6 +41,13 @@ test('the call an agent meant is worked out from its words, and no call is made 
     expect(meantArguments(item, { actions: [{ item: 'SW-12', action: 'claim' }, { item: 'SW-13', state: 'doing' }] })).toEqual({ actions: [{ item: 'SW-12', claim: true }, { item: 'SW-13', move: 'doing' }] });
     expect(meantArguments(item, { actions: [{ item: 'SW-12', meet: 2 }, { item: 'SW-12', question: 'Ship it?' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2 } }, { item: 'SW-12', ask: 'Ship it?' }] });
     expect(meantArguments(item, { actions: [{ item: 'SW-12', action: 'tick', criterion: 2, commit: 'abc' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2, commit: 'abc' } }] });
+    // a word that is a part of the one object field an entry sets goes inside it
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', criterion: 2, proof: 'shipped in 7.1' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2, note: 'shipped in 7.1' } }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', tick: 2, sha: 'abc' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2, commit: 'abc' } }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', steps: [{ title: 'Sign in' }] }] })).toEqual({ actions: [{ item: 'SW-12', task: { steps: [{ title: 'Sign in' }] } }] });
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', verb: 'link', type: 'waits-on', target: 'SW-9' }] })).toEqual({ actions: [{ item: 'SW-12', link: { rel: 'waits-on', target: 'SW-9' } }] });
+    // a word sent as a field of its own stays one, even beside an object field it could belong to
+    expect(meantArguments(item, { actions: [{ item: 'SW-12', tick: 2, note: 'met' }] })).toEqual({ actions: [{ item: 'SW-12', tick: { criterion: 2 }, note: 'met' }] });
     expect(meantArguments(find, { pattern: 'cart|basket', workspace: 'shop' })).toEqual({ query: 'cart|basket', in: 'shop', regex: true });
     expect(meantArguments(item, { actions: [{ item: 'SW-12', began: '2026-12-01' }] })).toBeUndefined();
   }

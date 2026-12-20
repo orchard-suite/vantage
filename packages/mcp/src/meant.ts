@@ -47,10 +47,16 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   meet: ['tick'],
   criterion: ['tick'],
   criteria: ['tick'],
+  steps: ['task'],
+  evidence: ['note'],
+  proof: ['note'],
+  sha: ['commit'],
+  type: ['rel'],
+  relation: ['rel'],
 };
 
 /** Fields an agent names its act in, with the act as the value: `{action: "note", text: "..."}` for `{note: "..."}`. */
-const VERBS = ['action', 'op', 'do', 'act'] as const;
+const VERBS = ['action', 'op', 'do', 'act', 'verb'] as const;
 
 /** The argument a word means among those a schema takes: itself, its singular or plural, or another word for it. */
 function home(word: string, takes: readonly string[]): string | undefined {
@@ -64,7 +70,7 @@ export function shaped(prop: Prop | undefined, value: unknown): unknown {
   const type = prop?.type;
   if (type === 'string') return typeof value === 'string' ? value : Array.isArray(value) && value.length === 1 && typeof value[0] === 'string' ? value[0] : undefined;
   if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
-  if (type === 'object' && (value === null || typeof value !== 'object')) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
+  if (type === 'object' && (value === null || typeof value !== 'object' || Array.isArray(value))) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
   return value;
 }
 
@@ -75,7 +81,8 @@ function renamed(fields: Record<string, unknown>, props: Record<string, unknown>
   for (const [k, v] of Object.entries(fields)) {
     const to = home(k, takes);
     if (!to || to in out) return undefined;
-    const value = to === k ? v : shaped(props[to] as Prop | undefined, v);
+    const fit = shaped(props[to] as Prop | undefined, v);
+    const value = to === k ? (fit ?? v) : fit;
     if (value === undefined) return undefined;
     out[to] = value;
   }
@@ -83,27 +90,60 @@ function renamed(fields: Record<string, unknown>, props: Record<string, unknown>
 }
 
 /**
- * An entry as its schema takes it: its fields renamed, and an act named in
- * a verb field (`{action: "note", text: "..."}`) made the field it names,
+ * An entry as its schema takes it: its fields renamed; an act named in a
+ * verb field (`{action: "note", text: "..."}`) made the field it names,
  * with the one field that is its value, or true for an act that takes no
- * value. Undefined when no one entry fits.
+ * value; and a word that is no field of the entry but a part of the one
+ * object field it sets put inside it (`{tick: 2, sha: "abc"}` is
+ * `{tick: {criterion: 2, commit: "abc"}}`). Undefined when no one entry fits.
  */
 function entryMeant(entry: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> | undefined {
   const takes = Object.keys(props);
   const verb = VERBS.find((v) => !takes.includes(v) && typeof entry[v] === 'string');
-  if (!verb) return renamed(entry, props);
-  const to = home(String(entry[verb]), takes);
-  if (!to) return undefined;
+  const act = verb ? home(String(entry[verb]), takes) : undefined;
+  if (verb && !act) return undefined;
   const rest = Object.entries(entry).filter(([k]) => k !== verb);
-  const value = rest.filter(([k]) => { const h = home(k, takes); return !h || h === to; });
-  const others = renamed(Object.fromEntries(rest.filter(([k]) => !value.some(([v]) => v === k))), props);
-  if (!others || to in others) return undefined;
-  const prop = props[to] as Prop | undefined;
-  const given = prop?.type === 'object' && prop.properties && value.length ? renamed(Object.fromEntries(value), prop.properties)
-    : value.length === 1 ? shaped(prop, value[0]![1])
-    : value.length === 0 && prop?.type === 'boolean' ? true
-    : undefined;
-  return given === undefined ? undefined : { ...others, [to]: given };
+  const partsOf = (f: string): string[] | undefined => {
+    const p = props[f] as Prop | undefined;
+    return p?.type === 'object' && p.properties ? Object.keys(p.properties) : undefined;
+  };
+  // The object fields the entry sets: its act, and each field it names whose home has parts.
+  const set = [...new Set([act, ...rest.map(([k]) => home(k, takes))])].filter((h): h is string => !!h && !!partsOf(h));
+  const into = (k: string): string | undefined => {
+    const hits = takes.includes(k) ? [] : set.filter((o) => home(k, partsOf(o)!));
+    return hits.length === 1 ? hits[0] : undefined;
+  };
+  const loose: Record<string, unknown> = {};
+  const inner = new Map<string, Record<string, unknown>>();
+  const value: [string, unknown][] = [];
+  for (const [k, v] of rest) {
+    const o = into(k);
+    const h = home(k, takes);
+    if (o) inner.set(o, { ...inner.get(o), [k]: v });
+    else if (act && (!h || h === act)) value.push([k, v]);
+    else loose[k] = v;
+  }
+  const out = renamed(loose, props);
+  if (!out) return undefined;
+  if (act) {
+    if (act in out) return undefined;
+    const prop = props[act] as Prop | undefined;
+    const given = prop?.type === 'object' && prop.properties && value.length ? renamed(Object.fromEntries(value), prop.properties)
+      : value.length === 1 ? shaped(prop, value[0]![1])
+      : value.length === 0 && prop?.type === 'boolean' ? true
+      : value.length === 0 && inner.has(act) ? {}
+      : undefined;
+    if (given === undefined) return undefined;
+    out[act] = given;
+  }
+  for (const [o, parts] of inner) {
+    const base = out[o];
+    if (base !== undefined && !isEntry(base)) return undefined;
+    const more = renamed(parts, (props[o] as Prop).properties!);
+    if (!more || Object.keys(more).some((k) => base && k in base)) return undefined;
+    out[o] = { ...base, ...more };
+  }
+  return out;
 }
 
 const isEntry = (e: unknown): e is Record<string, unknown> => !!e && typeof e === 'object' && !Array.isArray(e);

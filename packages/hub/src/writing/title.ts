@@ -4,7 +4,8 @@
  * that names the work in place of its result, and the hub's inside words.
  * Whether the rest means something to a newcomer takes judgment, which the
  * title judge gives at the door, and the daily cold reader after. Only an
- * agent's title is held to them: one with a fault is refused with its fix.
+ * agent's title is held to them: one with a fault is reworded by the hub,
+ * or refused with its fix when it cannot be.
  * A title a person types is never judged.
  */
 import type { AppContext } from '../context.ts';
@@ -12,7 +13,9 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { insideWords } from './lint.ts';
 import { writingSetting, type Writing } from './settings.ts';
-import { judgeAtDoor, type TitleShape } from './title-judge.ts';
+import { WRITTEN_TITLE_MAX } from '@vantage/model/too-long';
+import { judgeAtDoor, judgedRefusal, type TitleShape } from './title-judge.ts';
+import { mendRounds } from './title-mend.ts';
 
 /** A key such as SHOP-2001, with or without its title after it. */
 const KEY = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/g;
@@ -50,20 +53,47 @@ export function titleRefusal(faults: readonly string[]): string | undefined {
   return faults.length ? `this title would stop a person new to the program: ${faults.map((f, i) => `${i + 1}) ${f}`).join('; ')}. Then ${TITLE_WAY} (VAN-0023)` : undefined;
 }
 
+/** Titles as the door keeps them, and the line the answer adds for each one the hub reworded. */
+export interface KeptTitles {
+  readonly titles: (string | undefined)[];
+  readonly said: string;
+}
+
+/** Rounds the writer gets at the door: the agent's write waits on them. */
+const DOOR_ROUNDS = 2;
+
 /**
- * Refuses an agent's new or changed titles that hold a fault, with the fix,
- * and then those the title judge reads as unclear, by what they are, with
- * what it took them to mean. A person's title, and words copied from
- * another system, pass.
+ * An agent's new or changed titles as the hub keeps them (VAN-0023). A
+ * title too long, with a fault, or one the title judge reads as unclear is
+ * reworded by the hub's writer from the lines under it, and the answer
+ * says what it was taken as; only a title the writer cannot mend, or one
+ * on a hub with no judge, is refused with its fix. A person's title, and
+ * words copied from another system, pass as they are.
  */
-export async function refuseHardTitles(ctx: AppContext, p: Principal, titles: readonly (string | undefined)[], shape: TitleShape): Promise<void> {
-  const given = titles.filter((t): t is string => !!t?.trim());
-  if (!given.length || !isAgent(p) || p.mirror || p.module) return;
+export async function keepTitles(ctx: AppContext, p: Principal, titles: readonly (string | undefined)[], shape: TitleShape, opening = '', max = WRITTEN_TITLE_MAX): Promise<KeptTitles> {
+  const out = [...titles];
+  const given = titles.flatMap((t, i) => (t?.trim() ? [{ t: t.trim(), i }] : []));
+  if (!given.length || !isAgent(p) || p.mirror || p.module) return { titles: out, said: '' };
   const w = await writingSetting(ctx.db, p.orgId);
-  for (const t of given) {
-    const refusal = titleRefusal(titleFaults(w, t));
-    if (refusal) throw badRequest(given.length > 1 ? `"${t}": ${refusal}` : refusal);
+  const faults = given.map(({ t }) => [...(t.length > max ? [`it is ${t.length} characters; a title is at most ${max}`] : []), ...titleFaults(w, t)]);
+  const door = await judgeAtDoor(ctx, p.orgId, given.map((g) => g.t), shape);
+  const failed = given.flatMap((g, k) => {
+    const j = door?.judged?.[k];
+    return faults[k]!.length || (j && !j.pass) ? [{ k, g, j: j ?? { means: g.t, pass: false, unclear: [] }, why: faults[k]!.length ? titleRefusal(faults[k]!)! : `this title would stop a person new to the program: ${judgedRefusal(j!)}. Then ${TITLE_WAY} (VAN-0023)` }] : [];
+  });
+  if (!failed.length) return { titles: out, said: '' };
+  const mended = door
+    ? await mendRounds(door.ask, door.model, door.known, w, failed.map((f) => ({ w: { title: f.g.t, shape, opening }, j: f.j, refused: faults[f.k]!.join('; ') || undefined })), DOOR_ROUNDS, (error) => ctx.log.warn('title.door.rejudge', { error })).catch((err: unknown) => {
+        ctx.log.warn('title.door.rewrite', { error: (err as Error).message });
+        return undefined;
+      })
+    : undefined;
+  const said: string[] = [];
+  for (const [n, f] of failed.entries()) {
+    const taken = mended?.taken.get(n);
+    if (!taken) throw badRequest(given.length > 1 ? `"${f.g.t}": ${f.why}` : f.why);
+    out[f.g.i] = taken;
+    said.push(` Its title is "${taken}": the hub reworded "${f.g.t}" (${faults[f.k]!.length ? faults[f.k]!.join('; ') : `a newcomer read it as "${f.j.means.replace(/[.\s]+$/, '')}"`}).`);
   }
-  const judged = await judgeAtDoor(ctx, p.orgId, given, shape);
-  if (judged) throw badRequest(`this title would stop a person new to the program: ${judged}. Then ${TITLE_WAY} (VAN-0023)`);
+  return { titles: out, said: said.join('') };
 }

@@ -232,7 +232,7 @@ describe('queries in the text space', () => {
     const r = await hub.attempt('vantage_outline', { query: '?kind: SW limit: 3' });
     expect(r.isError).toBeFalsy();
     expect(r.text).toContain('3 items');
-    expect(r.text).toContain('(taken as vantage_outline {"address":"?kind: SW limit: 3"}; send that shape next time)');
+    expect(r.text).toContain('(taken as vantage_outline {"address":"?kind: SW limit: 3"})');
     const through = await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', note: 'x' }], where: 'SW' } });
     expect(through.isError).toBe(true);
     expect(through.text).toContain('vantage_item has no argument where');
