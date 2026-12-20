@@ -129,6 +129,9 @@ describe('the widgets that point at one thing', () => {
     const got = await READS.panel(envOf(t, ada), 'm', '', { kind: 'panel', size: 'm', panel });
     expect('chart' in got && got.chart?.series.map((s) => [s.name, s.values.filter((v) => v !== null)])).toEqual([['Orders API', [1, 2]], ['Billing API', [3, 4]]]);
     expect(net.calls.every((c) => c.url.includes('for=ada%40example.com'))).toBe(true);
+    // A panel that keeps its own range says so, so a reader never takes it for the page's.
+    const kept = await READS.panel(envOf(t, ada), 'm', '', { kind: 'panel', size: 'm', panel: { ...panel, range: '7d' as const } });
+    expect(['ranged' in got && [got.ranged, got.own], 'ranged' in kept && [kept.ranged, kept.own, kept.range]]).toEqual([[true, undefined], [true, true, '7d']]);
     await t.ctx.db.close();
   });
 });

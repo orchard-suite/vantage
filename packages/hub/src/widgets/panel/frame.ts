@@ -97,6 +97,8 @@ export interface PanelData {
   readonly range: Range;
   /** The range cut what it shows, so its head says which range. */
   readonly ranged?: boolean;
+  /** The range that cut it is the panel's own, so the page's range never moves it. */
+  readonly own?: boolean;
   readonly frame?: Frame;
   readonly chart?: ChartData;
   readonly stat?: PanelStat;
