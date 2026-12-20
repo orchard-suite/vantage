@@ -12,7 +12,7 @@ import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 
 /** The fields a clause may name, each to one column or link of an item. */
-export const QUERY_FIELDS = ['kind', 'base', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'ref', 'watcher', 'working', 'agent', 'scope', 'delegated', 'label', 'type', 'priority', 'parent', 'epic', 'under', 'around', 'rests-on', 'link', 'proof', 'showcase', 'due', 'is', 'created', 'updated', 'moved', 'forecast', 'saved', 'workspace'] as const;
+export const QUERY_FIELDS = ['kind', 'base', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'ref', 'watcher', 'working', 'agent', 'scope', 'delegated', 'label', 'type', 'priority', 'parent', 'epic', 'plan', 'under', 'around', 'rests-on', 'link', 'proof', 'showcase', 'due', 'is', 'created', 'updated', 'moved', 'forecast', 'saved', 'workspace'] as const;
 export type QueryField = (typeof QUERY_FIELDS)[number];
 
 /** The words that shape the answer, not the set. */
@@ -20,14 +20,14 @@ export const ANSWER_FIELDS = ['sort', 'columns', 'limit', 'page', 'after'] as co
 type AnswerField = (typeof ANSWER_FIELDS)[number];
 
 /** What a command may change on each item it found. */
-export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'delegate', 'watch', 'hold', 'release', 'discard', 'restore'] as const;
+export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'plan', 'delegate', 'watch', 'hold', 'release', 'discard', 'restore'] as const;
 export type ChangeField = (typeof CHANGE_FIELDS)[number];
 
-export const SORTS = ['rank', 'updated', 'created', 'age', 'key', 'forecast', 'lineup'] as const;
+export const SORTS = ['rank', 'plan', 'updated', 'created', 'age', 'key', 'forecast', 'lineup'] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The columns a query may ask for beside each row's own fields. */
-export const COLUMNS = ['parent', 'epic', 'parts', 'waits-on', 'toward', 'decision', 'relates', 'duplicates', 'came-from', 'proof', 'owner', 'scope', 'asker', 'ref', 'created', 'moved', 'forecast'] as const;
+export const COLUMNS = ['parent', 'epic', 'plan', 'parts', 'waits-on', 'toward', 'decision', 'relates', 'duplicates', 'came-from', 'proof', 'owner', 'scope', 'asker', 'ref', 'created', 'moved', 'forecast'] as const;
 export type Column = (typeof COLUMNS)[number];
 
 export interface Clause {

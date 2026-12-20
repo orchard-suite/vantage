@@ -243,7 +243,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
   // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An order is the hub's to carry, and its items are listed. The agent watchlist is the agents' own, never the person's work (VAN-3201).
-  const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order', 'follow-up'] }], ...page }));
+  const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order', 'plan', 'follow-up'] }], ...page }));
   const running = await list(await find(ctx, p, { working: 'me', ...page }));
   const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
   const machine = await list(await find(ctx, p, { owner: 'me', open: true, bases: ['order'], labels: { move: 'machine' }, ...page }));

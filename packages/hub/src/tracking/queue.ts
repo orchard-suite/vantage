@@ -145,7 +145,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   // An answer goes back to whoever asked (VAN-3146): the agent that asked, any agent of its person, or, when the hub asked, the owner's agents.
   const ANSWERED = `(i.answer is not null and ((i.answer ->> 'agentId') = $2 or (i.answer ->> 'userId') = $3 or ((i.answer ->> 'userId') is null and ${OWNED})))`;
   // An order is the hub's to carry (VAN-5049): its items are offered, never the order.
-  const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and coalesce(k.root, '') <> 'order' and ${within.sql} and ${inService('i.workspace_id')}
+  const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and coalesce(k.root, '') not in ('order', 'plan') and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (case when i.resume_woke then not ${WAKE_HELD} else (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2) end) and i.waiter is null
       and not ${ASKED}

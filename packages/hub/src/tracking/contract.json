@@ -159,6 +159,7 @@
       "touches",
       "parent",
       "place",
+      "plan",
       "owner",
       "scope",
       "delegate",

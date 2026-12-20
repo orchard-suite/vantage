@@ -71,6 +71,8 @@ interface Action {
   readonly link?: { rel: string; target: string } | undefined;
   readonly unlink?: { rel: string; target: string } | undefined;
   readonly place?: Place | undefined;
+  /** The plan to put the item in, by key or name, or none to take it out (VAN-3211); place says where in it. */
+  readonly plan?: string | undefined;
   readonly attach?: { name: string; data: string; contentType?: string | undefined; shot?: ShotInput | undefined } | undefined;
   readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
@@ -173,6 +175,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command, an undo, or a stand');
   const item = a.item;
+  if (a.plan !== undefined) {
+    if (Object.entries(a).some(([k, v]) => v !== undefined && !['item', 'plan', 'place', 'key'].includes(k))) throw badRequest('a plan goes in its own action, with place when it says where: {"item": "SW-12", "plan": "SW-40", "place": "first"}');
+    return put(ctx, p, { item, plan: a.plan.trim().toLowerCase() === 'none' ? null : a.plan, place: a.place }, key);
+  }
   const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
   const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined;

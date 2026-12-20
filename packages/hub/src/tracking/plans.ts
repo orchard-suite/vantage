@@ -1,0 +1,147 @@
+/**
+ * A plan and the work in it (VAN-3211). A plan is an item of the shipped
+ * kind `plan`: a name, an owner, a goal in a line, and, when it is a
+ * sprint, a start and an end. Its work is every item whose `planned`
+ * event names it, in the order a person gave.
+ *
+ * Who fills one. A draft takes work from anyone who writes both the
+ * item's space and the plan's. A running plan is its owner's word that
+ * the work starts, so only its owner adds to it, by their own hand, never
+ * an agent. A closed plan keeps its history and takes nothing. Leaving a
+ * plan asks nobody. An agent working by itself changes no plan (the
+ * store refuses its `planned` event, `refuseAgentPlanning`).
+ *
+ * An epic is never in a plan; its work is. A plan is never in a plan.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
+import { findItem, ITEM_KEY, reachOf, requireAuthor, visibleWhere, type Found } from './access.ts';
+import { rootOf, type KindDef } from './kinds.ts';
+import { isOwner, ownerLabels } from './owner.ts';
+import { rankBetween, type Place } from './rank.ts';
+import type { EventData, ItemState } from './state.ts';
+import { stateById } from './store.ts';
+
+export function isPlan(def: Pick<KindDef, 'base' | 'root'>): boolean {
+  return rootOf(def) === 'plan';
+}
+
+/** A plan as an event and a line name it: its key and its title, as it stands. */
+export const planName = (s: Pick<ItemState, 'key' | 'title'>): string => `${s.key} (${s.title})`;
+
+/**
+ * The plan a write names: by its key, or by its name among the plans the
+ * caller may see that are not closed, those of `workspaceId` first. A name
+ * two plans share is refused with their keys.
+ */
+export async function planNamed(ctx: AppContext, p: Principal, text: string, workspaceId?: string): Promise<Found> {
+  const ref = text.trim();
+  if (ITEM_KEY.test(ref.toUpperCase())) {
+    const f = await findItem(ctx, p, ref.toUpperCase());
+    if (!isPlan(f.kind.definition)) throw badRequest(`${f.item.key} is a ${f.kind.definition.name} item, not a plan; a space's plans are in its Plans list (kind: <space>/plans)`);
+    return f;
+  }
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.db.query<{ key: string; workspace_id: string }>(
+    `select i.key, i.workspace_id from items i join item_kinds k on k.id = i.kind_id
+      where i.org_id = $1 and k.root = 'plan' and i.class <> 'done' and lower(i.title) = lower($2) and ${vis.sql} order by i.key`,
+    [p.orgId, ref, ...vis.params],
+  );
+  const here = rows.filter((r) => r.workspace_id === workspaceId);
+  const named = here.length ? here : rows;
+  if (!named.length) throw new HttpError(404, `no open plan is named ${ref}; name one by its key, or make it: {"kind": "<space>/plans", "title": ${JSON.stringify(ref)}}`);
+  if (named.length > 1) throw badRequest(`${named.length} plans are named ${ref}: ${named.map((r) => r.key).join(', ')}; name the one you mean by its key`);
+  return findItem(ctx, p, named[0]!.key);
+}
+
+/** The item a plan change is about: the one it changes, or the one a put is making. */
+export type Planning = Pick<ItemState, 'id' | 'key' | 'plan' | 'workspaceId' | 'links'>;
+
+/** What a put's `plan` asks: the plan and a place in it, or null to take the item out. */
+export interface PlanInput {
+  readonly plan?: string | null | undefined;
+  readonly place?: Place | undefined;
+}
+
+/**
+ * Puts the item in the plan a put names, at its place there (last, when it
+ * names none), or takes it out. It pushes the event it makes onto
+ * `events` and answers the words the write's line adds; none when the
+ * put names no plan or nothing would change.
+ */
+export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDef, s: Planning, input: PlanInput, events: { id: string; data: EventData }[]): Promise<string[]> {
+  if (input.plan === undefined) return [];
+  if (input.plan === null || input.plan.trim().toLowerCase() === 'none') {
+    if (!s.plan) return [];
+    const left = await stateById(tx, s.plan.id);
+    const named = left ? planName(left) : 'its plan';
+    events.push({ id: s.id, data: { type: 'planned', plan: null, named } });
+    return [`out of ${named}`];
+  }
+  // Read through the write's own transaction: it holds the item's row, and a second connection would wait on it.
+  const found = await planNamed({ ...ctx, db: tx, dbRead: tx }, p, input.plan, s.workspaceId);
+  requireAuthor(found);
+  if (isPlan(def)) throw badRequest(`${s.key} is a plan; a plan holds work, never another plan`);
+  if (!s.links.some((l) => l.rel === 'part-of') && (await maybe(tx, 'select 1 as x from items where parent_id = $1 limit 1', [s.id]))) {
+    throw badRequest(`${s.key} is an epic, and an epic is never in a plan: its work is (VAN-3211). Add its work: {"command": "parent: ${s.key} state: open | plan: ${found.item.key}"}`);
+  }
+  // One writer places in a plan at a time, so two adds never take the same rank.
+  await tx.query('select 1 from item_rows where id = $1 for update', [found.item.id]);
+  const plan = (await stateById(tx, found.item.id)) ?? found.item;
+  const named = planName(plan);
+  if (plan.class === 'done' || plan.class === 'parked') throw badRequest(`${named} is closed; a closed plan keeps its history and takes no work. Name a plan that is a draft or running`);
+  const joins = s.plan?.id !== plan.id;
+  if (joins && plan.class === 'in-progress' && !(!p.module && !isAgent(p) && isOwner(plan.owner, p))) {
+    const owner = plan.owner ? ((await ownerLabels(tx, [plan.owner])).get(`${plan.owner.kind}:${plan.owner.id}`) ?? 'its owner') : 'nobody';
+    throw forbidden(`${named} is running, and a running plan takes work only from its owner's own hand (VAN-3211): ${owner} adds ${s.key} on the plan's page. A draft plan takes it from you`);
+  }
+  if (!joins && !input.place) return [];
+  const peers = await tx.query<{ key: string; rank: string }>('select key, plan_rank as rank from items where plan_id = $1 and id <> $2 order by plan_rank, key', [plan.id, s.id]);
+  const place = input.place ?? 'last';
+  let at: number;
+  if (place === 'first') at = 0;
+  else if (place === 'last') at = peers.length;
+  else {
+    const ref = ('before' in place ? place.before : place.after).trim().toUpperCase();
+    const i = peers.findIndex((x) => x.key === ref);
+    if (i < 0) throw badRequest(ref === s.key ? `${s.key} cannot be placed beside itself` : `${ref} is not in ${named}; an item is placed beside one in the same plan`);
+    at = 'before' in place ? i : i + 1;
+  }
+  // Already there: the items before it are the ones before the place.
+  if (!joins && peers.filter((x) => x.rank < s.plan!.rank).length === at) return [];
+  const rank = rankBetween(at > 0 ? peers[at - 1]!.rank : '', peers[at]?.rank ?? null);
+  const was = joins && s.plan ? await stateById(tx, s.plan.id) : undefined;
+  events.push({ id: s.id, data: { type: 'planned', plan: { id: plan.id, rank }, named, ...(was ? { was: planName(was) } : {}), ...(joins ? {} : { moved: true as const }) } });
+  const where = typeof place === 'string' ? place : 'before' in place ? `before ${place.before.trim().toUpperCase()}` : `after ${place.after.trim().toUpperCase()}`;
+  return [`${joins ? 'in' : 'moved in'} ${named}, ${where} of ${peers.length + 1}`];
+}
+
+/** Where an item stands in its plan, as its card says it. */
+export interface PlanPlace {
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  /** Its place in the plan's order, from 1, and how many items the plan holds. */
+  readonly place: number;
+  readonly of: number;
+}
+
+/** The plan an item is in and its place there, when the reader may see the plan. */
+export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemState, 'key' | 'plan'>): Promise<PlanPlace | undefined> {
+  if (!item.plan) return undefined;
+  const row = await maybe<{ key: string; of: number; place: number }>(
+    ctx.dbRead,
+    `select pl.key, (select count(*)::int from items x where x.plan_id = pl.id) as of,
+            (select count(*)::int from items x where x.plan_id = pl.id and (x.plan_rank, x.key) <= ($2::text collate "C", $3::text)) as place
+       from items pl where pl.id = $1`,
+    [item.plan.id, item.plan.rank, item.key],
+  );
+  const found = row ? await findItem(ctx, p, row.key).catch(() => undefined) : undefined;
+  return row && found ? { key: row.key, title: found.item.title, state: found.item.state, place: row.place, of: row.of } : undefined;
+}
+
+/** A plan place as one line of an item's text. */
+export const planPlaceLine = (x: PlanPlace): string => `${x.place} of ${x.of} in ${x.key} (${x.title}), ${x.state}`;

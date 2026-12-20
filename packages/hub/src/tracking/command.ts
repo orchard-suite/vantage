@@ -94,6 +94,8 @@ async function apply(ctx: AppContext, p: Principal, key: string, c: ChangeClause
       if (!parent) return { status: 'unchanged', line: `unchanged: ${key} is part of nothing`, key };
       return link(ctx, p, key, { rel: 'part-of', target: await linkText(ctx, 'part-of', parent.target), remove: true }, idem);
     }
+    case 'plan':
+      return put(ctx, p, { item: key, plan: c.value === 'none' ? null : c.value }, idem);
     case 'delegate':
       return put(ctx, p, { item: key, delegate: ['yes', 'true'].includes(c.value) ? true : ['no', 'false'].includes(c.value) ? false : c.value }, idem);
     case 'watch':

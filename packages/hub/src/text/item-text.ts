@@ -19,6 +19,7 @@ import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
 import { planLine } from '../tracking/plan-ready.ts';
+import { planPlaceLine } from '../tracking/plans.ts';
 import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -27,6 +28,8 @@ export interface ItemFields {
   readonly title: string | undefined;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly parent: string | undefined;
+  /** The plan it is in, by key or name (VAN-3211); `none` and an absent field leave it in the backlog. */
+  readonly plan: string | undefined;
   /** Who answers for it, and the scope it serves; `none` and an absent field leave it with none. */
   readonly owner: string | undefined;
   readonly scope: string | undefined;
@@ -74,7 +77,8 @@ const FIXED: Readonly<Record<string, string>> = {
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
   criteria: 'criteria are the bullets under the body\'s ## Done when; change them in the body, and tick one with vantage_item {"actions":[{"item":"<key>","tick":{"criterion":2,"commit":"<sha>"}}]}',
-  plan: "the hub's: a plan is ready when the move that approves it finds every need it names met, on the agentic base a Done when list, a size, and no open unknown it waits on (VAN-5043); give the item what it lacks, and the approval is refused until then",
+  shape: "the hub's: an item is shaped when the move that approves it finds every need it names met, on the agentic base a Done when list, a size, and no open unknown it waits on (VAN-5043); give the item what it lacks, and the approval is refused until then",
+  planned: 'its place in its plan is the hub\'s reading (VAN-3211); move it with vantage_item {"actions":[{"item":"<key>","plan":"<plan>","place":"first"}]}',
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   money: "an epic's money is the hub's: its budget is a line of budgets (- epic <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
@@ -110,6 +114,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.aligned ? { alignment: c.aligned } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
+    ...(c.inPlan ? { plan: c.inPlan.key, planned: planPlaceLine(c.inPlan) } : {}),
     ...relatedFields(c.key, c.related),
     ...(c.ref ? { ref: c.ref } : {}),
     ...(c.source ? { source: `${c.source.tracker} ${c.source.ticket}` } : {}),
@@ -126,7 +131,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
     ...(c.criteria ? { criteria: `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met (${c.key}#criteria)` } : {}),
-    ...(c.plan ? { plan: `${planLine(c.plan)}${c.plan.by ? ` (written by ${c.plan.by})` : ''}` } : {}),
+    ...(c.plan ? { shape: `${planLine(c.plan)}${c.plan.by ? ` (written by ${c.plan.by})` : ''}` } : {}),
     ...(c.stale ? { stale: movedLines(c.stale, c.key) } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
     ...(c.money ? { money: moneyLine(c.money) } : {}),
@@ -163,9 +168,9 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
-  const known = new Set(['title', 'labels', 'parent', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'parent', 'plan', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner (assignee), scope`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, plan, owner (assignee), scope`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
@@ -176,6 +181,7 @@ export function parseItemText(text: string): ItemFields {
     title: typeof head['title'] === 'string' ? head['title'] : head['title'] === undefined ? undefined : String(head['title']),
     labels: labels as Record<string, LabelValue>,
     parent: typeof head['parent'] === 'string' ? head['parent'] : undefined,
+    plan: typeof head['plan'] === 'string' ? head['plan'] : undefined,
     owner: typeof owner === 'string' ? owner : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
@@ -186,7 +192,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'mover', 'suggested', 'alignment']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'mover', 'suggested', 'alignment', 'shape', 'planned']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

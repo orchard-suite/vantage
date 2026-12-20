@@ -16,7 +16,7 @@ import { timeZone } from '../../day.ts';
 import { reachOf, visibleWhere } from '../../tracking/access.ts';
 import { compileQuery } from '../../tracking/query-compile.ts';
 import { itemWhere } from '../../tracking/where.ts';
-import { orderOf } from '../../tracking/read.ts';
+import { orderOf } from '../../tracking/list-order.ts';
 import { factWhere } from '../../tracking/facts.ts';
 import { kindIsNamed, kindNames } from '../../tracking/kinds.ts';
 import { people } from '../../tracking/item-turn.ts';

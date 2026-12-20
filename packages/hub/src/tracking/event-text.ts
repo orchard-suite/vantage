@@ -143,6 +143,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.verdict === 'made' ? `made its showcase: ${line(d.sentence)}` : d.removed ? 'removed its showcase' : `gave it no showcase: ${line(d.reason)}`;
     case 'placed':
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
+    case 'planned':
+      return d.moved ? `moved it in ${d.named}` : d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`;
     case 'linked':
       return `linked ${relWords(d.rel)}`;
     case 'asked':

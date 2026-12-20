@@ -63,9 +63,9 @@ export function orderLabels(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Princip
   delete labels['tries'];
 }
 
-/** An order is its person's own: with no owner named, the person who gave it owns it, never its scope's steward. A module that files one names its owner. */
+/** An order and a plan (VAN-3211) are their person's own: with no owner named, the person who made it owns it, never its scope's steward. A module that files one names its owner. */
 export function orderOwner(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Principal, 'userId' | 'module'>): Owner | undefined {
-  return isOrder(def) && !p.module ? { kind: 'user', id: p.userId } : undefined;
+  return (isOrder(def) || rootOf(def) === 'plan') && !p.module ? { kind: 'user', id: p.userId } : undefined;
 }
 
 /**

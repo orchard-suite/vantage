@@ -40,13 +40,14 @@ function pick<T>(base: T, current: T, next: T): { value: T } | undefined {
 /** What the writer changed since `base`, laid over the item as it is now. */
 export function mergeItem(base: ItemFields, current: ItemFields, next: ItemFields): ItemMerge {
   const conflicts: string[] = [];
-  const one = <K extends 'title' | 'parent' | 'owner' | 'scope'>(k: K): ItemFields[K] => {
+  const one = <K extends 'title' | 'parent' | 'plan' | 'owner' | 'scope'>(k: K): ItemFields[K] => {
     const r = pick(base[k], current[k], next[k]);
     if (!r) conflicts.push(k);
     return r ? r.value : current[k];
   };
   const title = one('title');
   const parent = one('parent');
+  const plan = one('plan');
   const owner = one('owner');
   const scope = one('scope');
   const labels: Record<string, LabelValue> = {};
@@ -59,7 +60,7 @@ export function mergeItem(base: ItemFields, current: ItemFields, next: ItemField
   const body = mergeText(base.body, current.body, next.body);
   if (!body.ok) return { ok: false, conflicts: [...conflicts, 'body'], preview: body.preview };
   if (conflicts.length) return { ok: false, conflicts };
-  return { ok: true, fields: { title, parent, owner, scope, labels, body: body.text, fixed: next.fixed } };
+  return { ok: true, fields: { title, parent, plan, owner, scope, labels, body: body.text, fixed: next.fixed } };
 }
 
 /** The merge of a rewrite read at `version` with the item as it is now. */

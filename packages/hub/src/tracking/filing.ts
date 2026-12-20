@@ -12,7 +12,9 @@
  * on its own person's to-do in their own space, and a stamped copy of a
  * plan a person made (Start one like this).
  * The store calls this for every agent's `created` event, so no path
- * around it makes an item.
+ * around it makes an item. A plan is filled the same way (VAN-3211): an
+ * agent working by itself changes no item's plan, and the store refuses
+ * its `planned` event.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -43,4 +45,12 @@ export async function refuseAgentFiling(tx: Db, kindId: string, actor: Actor): P
   if (k.root === 'task' && k.space === 'personal' && actor.userId !== null && k.owner === actor.userId) return;
   if (await inPersonsConversation(tx, k.org_id, actor)) return;
   throw new HttpError(403, AGENT_FILES_NO_WORK);
+}
+
+/** What an agent working by itself is told when it tries to change what a plan holds. */
+export const AGENT_FILLS_NO_PLAN = 'an agent working by itself changes no plan (VAN-3211): this run holds an order or runs in the background, and a plan is filled by a person, or by an agent a person asked in their own conversation. Say what you would plan in a note on the item you serve';
+
+/** Refuses a change to what a plan holds from an agent working by itself. */
+export async function refuseAgentPlanning(tx: Db, orgId: string, actor: Actor): Promise<void> {
+  if (!(await inPersonsConversation(tx, orgId, actor))) throw new HttpError(403, AGENT_FILLS_NO_PLAN);
 }

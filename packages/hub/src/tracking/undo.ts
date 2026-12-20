@@ -107,6 +107,8 @@ function fields(d: EventData): string[] {
       return ['scope'];
     case 'placed':
       return ['rank'];
+    case 'planned':
+      return ['plan'];
     case 'mirrored':
     case 'erased':
       return ['*'];
@@ -173,6 +175,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
       return { type: 'scoped', scope: before.scope };
     case 'placed':
       return { type: 'placed', rank: before.rank };
+    case 'planned':
+      return { type: 'planned', plan: before.plan, named: d.was ?? d.named, ...(d.was ? { was: d.named } : {}), ...(d.moved ? { moved: true as const } : {}) };
     case 'ticked':
       return { type: 'unticked', text: d.text, note };
     case 'watched':

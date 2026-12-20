@@ -546,6 +546,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'answered':
       return ['people'];
     case 'placed':
+    case 'planned':
       return ['order'];
     case 'delegated':
       return ['delegate'];

@@ -40,6 +40,8 @@ export function workKindIn(kinds: readonly KindRow[]): KindRow | undefined {
 export const WORK_LIST = 'Work';
 /** The list of orders a space gets with its first order (VAN-5049): what its people asked to have done, carried by the hub. */
 export const ORDER_LIST = 'Orders';
+/** The name of the list a space keeps its plans in (VAN-3211), made with its first plan. */
+export const PLAN_LIST = 'Plans';
 /** The list of proposals a space gets with the first one the hub files for it (VAN-3164): a move into now that waits for its owner's yes. */
 export const PROPOSAL_LIST = 'Proposals';
 /** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
@@ -219,17 +221,17 @@ export async function bringOver(ctx: AppContext): Promise<number> {
 
 /**
  * The kind a new item is filed to: the kind the name names, or, for
- * `<space>/orders` or `<space>/proposals` in a personal or team space the
- * caller authors in, the space's list of that job: the one it keeps under
- * whatever name, or its Orders (VAN-5049) or Proposals (VAN-3164) list,
- * made now. The hub files those itself, so a space keeps no empty list of
+ * `<space>/orders`, `<space>/proposals`, or `<space>/plans` in a personal
+ * or team space the caller authors in, the space's list of that job: the
+ * one it keeps under whatever name, or its Orders (VAN-5049), Proposals
+ * (VAN-3164), or Plans (VAN-3211) list, made now. The hub files those itself, so a space keeps no empty list of
  * them, and an agent's proposal always has a list to go to (VAN-3201).
  */
 export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
   const named = await kindNamed(ctx.db, p.orgId, name);
-  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?(orders|proposals)$/.exec(name.trim());
+  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?(orders|proposals|plans)$/.exec(name.trim());
   if (!m) return named;
-  const [base, title] = m[2] === 'orders' ? (['order', ORDER_LIST] as const) : (['proposal', PROPOSAL_LIST] as const);
+  const [base, title] = m[2] === 'orders' ? (['order', ORDER_LIST] as const) : m[2] === 'plans' ? (['plan', PLAN_LIST] as const) : (['proposal', PROPOSAL_LIST] as const);
   const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === m[1] && w.role === 'author');
   if (!space) return undefined;
   return ctx.db.transaction(async (tx) => {
