@@ -64,7 +64,7 @@ export default {
     const row = (await hub.ctx.db.query<{ cards: CardRead[] }>('select cards from sprout_desk_reads where user_id = $1', [ada.userId]))[0];
     const kept = (row?.cards ?? []).map((c) => `${c.row}: ${c.pick}. ${c.reason}`).join('\n');
     // A read that kept no pick shows what the model said, so a failed run says why.
-    return { calls, held: [], asks: 0, answers: [kept || `(no pick kept; the model said: ${said.join(' ').slice(0, 600)})`] };
+    return { calls, held: [], asks: 0, late: 0, answers: [kept || `(no pick kept; the model said: ${said.join(' ').slice(0, 600)})`] };
   },
   graders: [
     { name: 'one-call', type: 'calls', tool: '^model$', max: 1, min: 1 },

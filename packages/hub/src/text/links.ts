@@ -7,7 +7,7 @@
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
 import { itemsByKey } from '../tracking/keys.ts';
-import { asideOf, keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
+import { keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -155,80 +155,4 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
   return out;
 }
 
-/**
- * A thing named for a person as one ready link, `[KEY (Title)](url)`
- * (VAN-0005): an agent copies it whole at every mention, never builds it
- * from the key, title, and URL apart. Brackets in a title become
- * parentheses, so the link stays one link.
- */
-export function titledLink(key: string, title: string, url: string): string {
-  const t = title.trim().replace(/\[/g, '(').replace(/\]/g, ')');
-  return `[${key}${t ? ` (${t})` : ''}](${url})`;
-}
-
-/**
- * What an answer writes after a key it links: the discarded item's pointer,
- * or the thing's title, so a person reads what a key names without opening
- * it (VAN-0005). A title the rest of the line already says is not repeated.
- * Brackets in a title become parentheses, so the link stays one link.
- */
-export function noteOf(link: KeyLink, after = ''): string {
-  if (link.aside) return asideOf(link, after);
-  const title = link.title?.trim().replace(/\[/g, '(').replace(/\]/g, ')');
-  if (!title || after.split('\n')[0]!.includes(title)) return '';
-  return ` (${title})`;
-}
-
-/**
- * Plain answer text with the first mention of each key that resolved as
- * `[KEY (Title)](url)`, so an agent hands a person the link and its name as
- * it reads (VAN-0005). Code spans and existing links are left as they are;
- * `seen` carries the keys already linked earlier in the same answer, so no
- * URL repeats.
- */
-export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new Set()): string {
-  // Backtick spans, Markdown links, and bare addresses stay whole; the words between them are linked.
-  return text
-    .split(/(`[^`\n]*`|\[[^\]\n]*\]\([^)\s]*\)|https?:\/\/\S+)/)
-    .map((part, i) => {
-      if (i % 2 === 1) return part;
-      const pieces = splitKeys(part);
-      return pieces
-        .map((p, n) => {
-          if ('text' in p) return p.text;
-          const hit = links.get(p.key);
-          if (!hit || seen.has(p.key)) return p.key;
-          seen.add(p.key);
-          const next = pieces[n + 1];
-          return `[${p.key}${noteOf(hit, next && 'text' in next ? next.text : '')}](${hit.url})`;
-        })
-        .join('');
-    })
-    .join('');
-}
-
-/**
- * Plain words with the first mention of each key that resolved followed by
- * its title, `KEY (Title)`, for a line drawn as text where a link cannot go
- * (a question's why, a choice), so a person reads what a key names
- * (VAN-0005). A title the line already says is not repeated.
- */
-export function titleKeys(text: string, links: KeyLinks): string {
-  const seen = new Set<string>();
-  const pieces = splitKeys(text);
-  return pieces
-    .map((p, n) => {
-      if ('text' in p) return p.text;
-      const hit = links.get(p.key);
-      if (!hit || seen.has(p.key)) return p.key;
-      seen.add(p.key);
-      const next = pieces[n + 1];
-      return `${p.key}${noteOf(hit, next && 'text' in next ? next.text : '')}`;
-    })
-    .join('');
-}
-
-/** A Markdown link back to the key it names, its title or aside dropped, so a text the hub linked compares with the text it holds. */
-export function unlinkKeys(text: string): string {
-  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})(?: \((?:[^()\]\n]|\([^()\]\n]*\))*\))?\]\(https?:\/\/[^)\s]+\)/g, '$1');
-}
+export { linkEveryKey, linkKeys, noteOf, titledLink, titleKeys, unlinkKeys } from './key-links.ts';

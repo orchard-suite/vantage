@@ -2288,7 +2288,10 @@ its URL on the hub once: a read in its header (`url`) or, for an item or
 a record, as `url:` in its fields; a find above each thing's lines; a
 write or a move at the end of its line; a queue, an item action, a
 program, and a status edition's facts as `[KEY (Title)](url)` at the
-first mention, with no title where the line already says it. Name a thing
+first mention, with no title where the line already says it. A read whose
+text names other keys ends with a `--- names: ---` line that gives each
+one you may open as its titled link, so you name them without reading
+each. Name a thing
 to a person only as a link, `[KEY (Title)](url)` or `[Name](url)`, with
 the URL the answer gave, at every mention. A key always carries its
 title, so a person knows what it names without opening it: `[DEV-12

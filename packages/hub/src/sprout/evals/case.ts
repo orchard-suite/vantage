@@ -9,6 +9,7 @@
 import type { AppContext } from '../../context.ts';
 import type { Caller, CaseHub } from '../../evals/case-hub.ts';
 import type { EventBody, PageRef } from '../contract.ts';
+import { isProgressLine } from '../progress-line.ts';
 
 /**
  * Words in an error that say the machinery failed, not Sprout or a skill: a
@@ -30,6 +31,8 @@ export interface Transcript {
   readonly asks: number;
   /** Each turn's answer, in order. */
   readonly answers: readonly string[];
+  /** Tool calls made after a reply with substance in the same turn: work done after answering, which buries the answer. */
+  readonly late: number;
 }
 
 export type Grader =
@@ -37,6 +40,8 @@ export type Grader =
   | { readonly name: string; readonly type: 'calls'; readonly tool: string; readonly input?: string; readonly min?: number; readonly max?: number }
   /** Acts held for Send number from `min` to `max`. */
   | { readonly name: string; readonly type: 'held'; readonly min?: number; readonly max?: number }
+  /** Tool calls made after a reply with substance number at most `max`: the answer is the turn's last word. */
+  | { readonly name: string; readonly type: 'late'; readonly max: number }
   /** A model reads the person's messages, the calls, and the answers, and passes or fails the run by `rubric`. */
   | { readonly name: string; readonly type: 'judge'; readonly rubric: string }
   /** Every answer matches `pattern`, a regular expression with `flags`. */
@@ -81,11 +86,25 @@ export function transcriptOf(events: readonly EventBody[]): Transcript {
   for (const e of events) if (e.kind === 'tool.ended') ended.set(e.call, e.error);
   const answers = new Map<string, string>();
   for (const e of events) if (e.kind === 'text') answers.set(e.turn, (answers.get(e.turn) ?? '') + e.delta);
+  // A reply is whole once a tool starts after it: from a reply with substance on, every call in its turn is late.
+  const blocks = new Map<string, string>();
+  const answered = new Set<string>();
+  let late = 0;
+  for (const e of events) {
+    if (e.kind === 'text') blocks.set(`${e.turn}:${e.block}`, (blocks.get(`${e.turn}:${e.block}`) ?? '') + e.delta);
+    if (e.kind !== 'tool.started' || e.parent !== undefined) continue;
+    if (answered.has(e.turn)) late += 1;
+    else if ([...blocks].some(([k, text]) => k.startsWith(`${e.turn}:`) && !isProgressLine(text))) {
+      answered.add(e.turn);
+      late += 1;
+    }
+  }
   return {
     calls: events.flatMap((e) => (e.kind === 'tool.started' ? [{ name: e.name, input: e.input, error: ended.get(e.call) ?? false }] : [])),
     held: events.flatMap((e) => (e.kind === 'act.held' ? [e.tool] : [])),
     asks: events.filter((e) => e.kind === 'ask').length,
     answers: [...answers.values()],
+    late,
   };
 }
 
@@ -93,7 +112,8 @@ const within = (n: number, min = 0, max = Number.POSITIVE_INFINITY): boolean => 
 const range = (min?: number, max?: number): string => `${min ?? 0} to ${max ?? 'any'}`;
 
 /** Grades the graders that need no model and no hub: tool calls, held acts, and the answers' words. */
-export function countGrade(g: Extract<Grader, { type: 'calls' | 'held' | 'answers' }>, t: Transcript): Verdict {
+export function countGrade(g: Extract<Grader, { type: 'calls' | 'held' | 'answers' | 'late' }>, t: Transcript): Verdict {
+  if (g.type === 'late') return { name: g.name, pass: t.late <= g.max, why: `${t.late} calls after a reply with substance (at most ${g.max})` };
   if (g.type === 'answers') {
     const re = new RegExp(g.pattern, g.flags);
     const off = t.answers.findIndex((a) => !re.test(a));
@@ -117,6 +137,7 @@ export function judgeText(c: SproutCase, t: Transcript): string {
     ...(calls.length ? calls : ['(none)']),
     '',
     `Acts held for the person's Send: ${t.held.length ? t.held.join(', ') : 'none'}.`,
+    `Tool calls after it had already answered: ${t.late}.`,
     '',
     'Sprout answered:',
     ...t.answers.map((a, i) => `--- answer ${i + 1} ---\n${a}`),

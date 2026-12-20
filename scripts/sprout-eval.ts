@@ -6,7 +6,7 @@
  * running hub uses to check a new estate layer; the gate judges the scores
  * as it judges every case (VAN-5014).
  *
- *   bun scripts/sprout-eval.ts --json <out> [--case <name>] [--runs <n>]
+ *   bun scripts/sprout-eval.ts --json <out> [--case <name>] [--runs <n>] [--model <id>]
  *
  * A fault of the machinery (no credential, a model call that failed, a turn
  * that never ended, a judge with no verdict) is reported as a fault, never
@@ -41,13 +41,14 @@ async function main(): Promise<void> {
     return i > 0 ? process.argv[i + 1] : undefined;
   };
   const out = arg('--json');
-  if (!out) throw new Error('usage: bun scripts/sprout-eval.ts --json <out> [--case <name>] [--runs <n>]');
+  if (!out) throw new Error('usage: bun scripts/sprout-eval.ts --json <out> [--case <name>] [--runs <n>] [--model <id>]');
   const credential = landerCredential(process.env);
   const runs = arg('--runs');
   const result: SuiteResult = credential
     ? await runSuite({
         credential,
         only: arg('--case'),
+        model: arg('--model'),
         ...(runs ? { runs: Number(runs) } : {}),
         atOnce: AT_ONCE,
         ran: (name, r) => console.log(`sprout eval: ${name} ${r.fault ? `fault: ${r.fault}` : `${r.score!.toFixed(2)} ${(r.verdicts ?? []).filter((v) => !v.pass).map((v) => `[${v.name}: ${v.why}]`).join(' ')}`}`),

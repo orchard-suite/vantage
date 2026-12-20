@@ -4,6 +4,8 @@
  * on. A thing whose version the caller already holds answers one line.
  * Every thing with a page on the hub names its URL once (VAN-0005).
  */
+import { splitKeys } from '@vantage/model';
+import { linksFor, titledLink } from './links.ts';
 import { headLink } from './read-lines.ts';
 import { glossaryWord } from '../glossary/text.ts';
 import { goalsPlaceText } from './goals-place-text.ts';
@@ -76,6 +78,27 @@ export interface ReadAnswer {
   readonly isError: boolean;
 }
 
+/** The most keys one read titles: a text that names more is a list, and its first ones are enough. */
+const NAMED_MAX = 20;
+
+/**
+ * The keys a text names, each as its ready link with its title, so the
+ * agent that read it names them to a person without a read of each
+ * (VAN-0005). A key the text links already, one the reader may not open,
+ * and the thing's own stay out.
+ */
+async function namedLine(ctx: AppContext, p: Principal, body: string, own: string): Promise<string> {
+  const bare = body.replace(/\[[^\]\n]*\]\([^)\s]*\)/g, ' ');
+  const keys = [...new Set(splitKeys(bare).flatMap((k) => ('key' in k && k.key !== own ? [k.key] : [])))].slice(0, NAMED_MAX);
+  if (!keys.length) return '';
+  const links = await linksFor(ctx, p, keys);
+  const named = keys.flatMap((k) => {
+    const l = links.get(k);
+    return l?.title ? [titledLink(k, l.title, l.url)] : [];
+  });
+  return named.length ? `--- names: ${named.join(', ')} ---` : '';
+}
+
 export async function read(ctx: AppContext, p: Principal, addresses: readonly string[], held: Readonly<Record<string, string>> = {}, limit: number = BUDGET.readChars): Promise<ReadAnswer> {
   const out: string[] = [];
   let room = limit;
@@ -136,6 +159,11 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;
+      const named = await namedLine(ctx, p, body, thing.address);
+      if (named) {
+        out.push(named);
+        room -= named.length;
+      }
       if (WORDED.has(a.kind)) {
         retired ??= await retiredWords(ctx.db, p.orgId);
         const note = retiredLine(wordsUsed(body, retired, a.kind === 'record' ? thing.address : undefined));

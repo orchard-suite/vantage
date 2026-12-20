@@ -18,9 +18,8 @@ import { isOwner } from '../tracking/owner.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
 import { HIDDEN, looseName, pathFor } from '../tracking/path.ts';
 import type { PathItem, PathLine, PersonStep } from '../tracking/path-plan.ts';
-import { questionFor, type AskCard } from '../tracking/questions.ts';
-import { questionOf } from '../desk/stage.ts';
-import { askCard } from '../decisions/ask.ts';
+import type { AskCard } from '../tracking/questions.ts';
+import { itemCard, recordCard } from './waiting-card.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
 import { conflictOf } from '../standards/repo.ts';
@@ -180,14 +179,10 @@ async function recordStep(ctx: AppContext, p: Principal, ref: string, why: strin
   const title = `<a href="${escapeHtml(href)}">${escapeHtml(d!.title)}</a>`;
   const rules = waits(found.row) && (await mayRule(ctx.dbRead, p, found.row));
   if (!rules) return { id: `r:${ref}`, html: `${title} waits on ${escapeHtml(d!.waitsOn?.rulers.join(', ') || 'its decider')} to decide. ${why}`, open: { href, label: 'Read it' } };
-  if (d!.ask && d!.status === 'proposed') return { id: `r:${ref}`, html: `Decide ${title}. ${why}`, card: askCard({ ref: d!.ref, ask: d!.ask }), ...YOURS };
+  const card = await recordCard(ctx, p, ref);
+  if (card) return { id: `r:${ref}`, html: `Decide ${title}. ${why}`, card, ...YOURS };
   return { id: `r:${ref}`, html: `Decide ${title}. ${why}`, open: { href, label: 'Decide it' }, ...YOURS };
 }
 
 /** An item's open question as its card, when the reader is the one it asks. */
-async function questionCard(ctx: AppContext, p: Principal, it: PathItem): Promise<AskCard | undefined> {
-  const part = await findItem(ctx, p, it.key).catch(() => undefined);
-  if (!part || !questionFor(part.item, p)) return undefined;
-  const q = await questionOf(ctx, p, part);
-  return { ...q.card, id: q.card.id || null, api: `/api/v1/items/${encodeURIComponent(it.key)}/answer` };
-}
+const questionCard = (ctx: AppContext, p: Principal, it: PathItem): Promise<AskCard | undefined> => itemCard(ctx, p, it.key);
