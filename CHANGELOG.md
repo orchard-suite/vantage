@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.12](https://github.com/orchard-suite/vantage/compare/v7.112.11...v7.112.12) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** the hub cases' item title fits the hub's limit ([609b64d](https://github.com/orchard-suite/vantage/commit/609b64d8514cb02cc5ec08356efc6a278f48de65))
+
 ## [7.112.11](https://github.com/orchard-suite/vantage/compare/v7.112.10...v7.112.11) (2026-12-20)
 
 ### Bug Fixes
