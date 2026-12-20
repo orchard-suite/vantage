@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.117.0](https://github.com/orchard-suite/vantage/compare/v7.116.0...v7.117.0) (2026-12-20)
+
+### Features
+
+* **vantage:** an initiative is an epic ([1c717d0](https://github.com/orchard-suite/vantage/commit/1c717d0a08655259ac61792da5ca78223cf871c8))
+
 ## [7.116.0](https://github.com/orchard-suite/vantage/compare/v7.115.2...v7.116.0) (2026-12-20)
 
 ### Features
