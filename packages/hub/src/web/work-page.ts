@@ -10,6 +10,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { itemUrl } from './work-views.ts';
+import { plural } from './library.ts';
 import { jobOf } from '../tracking/kinds.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { bulkBar, filterBar, SHARED_ACTS, type BulkBar, type FilterBar, type WorkFilters } from './work-bulk.ts';
@@ -31,6 +32,8 @@ import { boardBar, type BoardBar, type BoardViews } from './work-board-views.ts'
 export { itemUrl };
 
 export interface WorkTabModel {
+  /** How many domains and features the rows name that the catalog answered, read live (VAN-3211); absent where none. */
+  readonly sited?: { readonly domains: number; readonly features: number };
   /** The kinds the list reads: every kind of the space but the agents' watchlist. */
   readonly kinds: readonly KindRow[];
   /** The kind the query names, when it names one. */
@@ -164,7 +167,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const view = d?.view;
   const word = cur ? kindWords(cur.name, jobOf(cur.definition)).many : undefined;
   const today = m.viewCounts?.['today'];
-  const words = [ws.name, `${m.all_items.toLocaleString('en-US')} ${word ? (cur && kindWords(cur.name, jobOf(cur.definition)).common ? word.toLowerCase() : word) : m.all_items === 1 ? 'item' : 'items'}`].join(' · ');
+  const words = [ws.name, `${m.all_items.toLocaleString('en-US')} ${word ? (cur && kindWords(cur.name, jobOf(cur.definition)).common ? word.toLowerCase() : word) : m.all_items === 1 ? 'item' : 'items'}`, ...(m.sited ? [`${plural(m.sited.domains, 'domain')}, ${plural(m.sited.features, 'feature')}, read live from the catalog`] : [])].join(' · ');
   const at = (query: string | undefined): string => viewHref(ws, undefined, view, { query });
   const tabs = workTabList(ws, undefined, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.defaulted ? undefined : m.filters.query } });
   const head = { ...workHeadModel({ spaceName: ws.name, words, tabs }), ...(today ? { today: { text: `${today} filed today`, href: viewHref(ws, undefined, 'list', { query: 'created: today' }) } } : {}) };

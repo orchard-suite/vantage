@@ -1,8 +1,8 @@
 /**
  * The rail beside an item's work: when it should be done first, and the
  * path to its done, then its
- * facts as one list a reader scans (who owns it, who works on it, who
- * asked, its size, and its days), every link it has by relation with each
+ * facts as one list a reader scans (who owns it, who works on it, where
+ * it sits in the product, who asked, its size, and its days), every link it has by relation with each
  * target's state, and the rest of its record. Nothing
  * here folds: a fact the reader needs is never one press away.
  */
@@ -17,6 +17,7 @@ import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
 import { Fact, Forecast } from './item-lead.tsx';
+import { FeatureFact } from './item-feature.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** How many targets of one relation the rail lists before it offers the rest. */
@@ -249,6 +250,7 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />
+        <FeatureFact m={m} />
         {m.choices.some((c) => c.name === 'size') ? null : <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>}
         {m.horizon && !m.choices.some((c) => c.name === 'horizon') ? (
           <Fact label="Planned for">

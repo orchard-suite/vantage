@@ -4859,6 +4859,19 @@ the item that replaced it.
   also carries `type`: story, bug, or task (VAN-3211). Work for agents
   and work for people have it alike, and a type of your own may name
   `type` again with its own list.
+- Where a piece of work sits in the product is the catalog's (VAN-3211,
+  ORC-1030): a program's domains, and in each the features its
+  repositories declare in `orrery.yaml`. Every type built on `work-item`
+  carries `feature`, the keys of the features it changes joined by
+  commas (`feature: github/acme/shop/checkout/cart`), and `domain`, a
+  domain's key (`shop/checkout`) for work no feature fits yet. Vantage
+  keeps no list of them: the list, the item's page, and its Feature fact
+  read their names and status live. `GET /api/v1/items/<KEY>/features?q=`
+  lists what the item may name, its space's program's domains and
+  features; name one by patching the item's `feature` label.
+  An epic names no domain: its domains are read from its work. The list
+  groups by Domain › Feature, each feature's head opening a card of what
+  the catalog says of it.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,

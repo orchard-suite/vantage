@@ -17,10 +17,6 @@ import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Waited } from '../forecast/read.ts';
-import { partDaysText, spanText } from '../tracking/dates.ts';
-import { rollupText } from '../tracking/milestone.ts';
-import { dueText } from '../tracking/due.ts';
-import { moneyLine } from '../money/outcome.ts';
 import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
 
 /** A tick's picture, to draw beside its line. */
@@ -56,6 +52,8 @@ import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { OrderLead } from './item-order.ts';
 import type { OrderPage } from './order-page.ts';
+import { sideOf } from './item-side.ts';
+import type { Sited } from '../catalog/features.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -161,6 +159,8 @@ export interface ItemModel {
   readonly holders: readonly string[];
   readonly horizon?: string;
   readonly size?: string;
+  /** Where it sits in the product (VAN-3211): the features and the domain it names, by name, and whether the reader may change them; absent where its kind names none. */
+  readonly place?: { readonly sited?: Sited; readonly edit: boolean };
   /** Its kind's choice labels the reader may set from the page, each with its value now. */
   readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[] }[];
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
@@ -231,8 +231,6 @@ const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Depl
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
 const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
-/** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
-const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
 
 /** The runs as the page draws them: each round with what it brought; the question goes to the chat's question card as it was asked (VAN-3142). */
 function runsShown(r: RunsPanel, m: ItemPageModel, api: string): RunsShown {
@@ -336,56 +334,6 @@ function droppedOf(c: Card): NonNullable<ItemModel['dropped']> {
 
 /** The near days a sentence says bare: "since today", not "since on today". */
 const AT_DAY: Readonly<Record<string, true>> = { today: true, yesterday: true, tomorrow: true };
-
-/** The side column's properties: who answers for it and works it, its plan, and where it comes from. */
-function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whence'> {
-  const c = m.card;
-  const row = (label: string, value: PropValue): Prop => ({ label, value });
-  const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
-  const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Working on it'] : []), ...(c.asker && c.asker === c.owner ? [c.trackerWords ? 'Reporter' : 'Asker'] : [])];
-  const who = [
-    row(c.trackerWords ? 'Assignee' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
-    row('Working on it', people(c.holders)),
-    // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
-    ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
-    ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'agent', who: 'Sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
-    ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
-    // The Delegation section says it whole where the page has one; the row is for an item with none.
-    ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
-    ...(c.asker && c.asker !== c.owner ? [row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] })] : []),
-    ...(c.askedBy ? [row(`${c.askedBy.length} ${c.askedBy.length === 1 ? 'person' : 'people'} asked`, { kind: 'people', who: c.askedBy })] : []),
-    ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),
-  ];
-  // A label the reader sets from the page is said there, with its control.
-  const set = new Set((m.choices ?? []).map((l) => l.name));
-  // A goal's Goal section says its owner's confidence, with its day.
-  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)) && !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(k)) && !set.has(k));
-  const keyed = (text: string): PropValue => ({ kind: 'keyed', html: keyedHtml(text, m.keys) });
-  const plan = [
-    row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
-    ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
-    ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
-    ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
-    ...(c.partDays ? [row('Parts', { kind: 'text', text: partDaysText(c.partDays) })] : []),
-    ...(c.milestone ? [row('Milestone', { kind: 'text', text: rollupText(c.milestone) })] : []),
-    ...(c.exposure ? [row('Risk', { kind: 'text', text: c.exposure })] : []),
-    // A milestone's forecast has no outlook yet: its line stays here.
-    ...(c.forecast && !c.outlook ? [row('Forecast', keyed(c.forecast))] : []),
-    ...(c.money ? [row('Budget', { kind: 'text', text: moneyLine(c.money), ...(c.money.over ? { bad: 'Over budget' } : {}) })] : []),
-    ...(c.proof ? [row('Shipped in', keyed(c.proof))] : []),
-  ];
-  const whence = [
-    ...(c.scope ? [row('Area', { kind: 'text', text: m.scopeText ?? scopeWords(c.scope) })] : []),
-    ...(c.unreadable ? [row('Cannot read', { kind: 'text', text: c.unreadable.join('; ') })] : []),
-    // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
-    ...(c.mirrored && c.source
-      ? [row('Source', { kind: 'code', before: trackerName(c.source.tracker), text: c.source.ticket }), row('Read only in Vantage', { kind: 'text', text: 'Yes' }), row('Edit at', { kind: 'link', href: c.mirrored.editAt, text: `Change it in ${trackerName(c.source.tracker)}` })]
-      : c.ref ? [row('Their ID', { kind: 'code', text: c.ref })] : []),
-    ...(c.revision ? [row('Version', { kind: 'code', text: c.revision })] : []),
-    ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Steps', { kind: 'text', text: 'Standard' })]),
-  ];
-  return { who, plan, whence };
-}
 
 /** Whether agents can work it for the reader: it is handed to agents, or the reader may start a run of it. */
 const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.start?.default || !!m.start?.picks.length;
@@ -519,6 +467,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
     // A goal's confidence is its owner's word, said in its Goal section; a field cannot set it.
+    ...(m.placed ? { place: { ...(c.sited ? { sited: c.sited } : {}), edit: m.placed.edit } } : {}),
     choices: (m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(label(l.name) ? { value: label(l.name)! } : {}) })),
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },

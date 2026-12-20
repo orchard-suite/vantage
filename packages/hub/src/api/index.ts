@@ -61,6 +61,7 @@ import { installRoutes } from './installs.ts';
 import { liveRoutes } from './live.ts';
 import { fileRoutes } from './files.ts';
 import { templateRoutes } from './templates.ts';
+import { featureRoutes } from './features.ts';
 import { policyRoutes } from './policies.ts';
 import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
@@ -150,6 +151,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', feedRoutes(ctx, reg));
   app.route('/', intakeRoutes(ctx, reg));
   app.route('/', templateRoutes(ctx, reg));
+  app.route('/', featureRoutes(ctx, reg));
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', steeringRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));

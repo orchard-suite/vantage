@@ -7,10 +7,11 @@
  * its widest value. At sizes M and L, and in a narrow list, a row's
  * properties fold under its title; L adds the labels on a third line.
  */
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
-import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import type { Group, GroupCard, GroupChip, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { useDismiss } from '../../kit/controls.tsx';
 import { dock } from '../../frame/dock-store.ts';
 import { rowKeyAct, useList } from './acts.tsx';
 import { CellView, MarkView, RowKey, RowMark, SubLine } from './cells.tsx';
@@ -122,6 +123,80 @@ function GroupPick({ g, keys }: { readonly g: Group; readonly keys: readonly str
   );
 }
 
+const Chip = ({ c }: { readonly c: GroupChip }) => <span className={`pill${c.tone ? ` ${c.tone}` : ''}`}>{c.text}</span>;
+
+/** The card a group's head opens: what the catalog says of the thing the group stands for, beside what the list holds of it (VAN-3211). */
+function CardBody({ c, id }: { readonly c: GroupCard; readonly id: string }) {
+  return (
+    <span className="pop ls-card open" id={id} role="dialog" aria-label={c.title}>
+      <span className="ls-card-t">
+        {c.label ? <span className="ls-lbl">{c.label}</span> : null}
+        <b>{c.title}</b>
+        {c.chip ? <Chip c={c.chip} /> : null}
+        {c.aside ? <span className="ls-ga muted">{c.aside}</span> : null}
+      </span>
+      <span className="ls-kv">
+        {c.facts.map((f) => (
+          <span key={f.k} className="ls-kv-r">
+            <span className="muted">{f.k}</span>
+            <span className={f.mono ? 'mono' : undefined}>
+              {f.chips?.length ? (
+                <span className="ls-srf">
+                  {f.chips.map((x) => (
+                    <i key={x}>{x}</i>
+                  ))}
+                  {f.v ? <span className="muted">{f.v}</span> : null}
+                </span>
+              ) : (
+                f.v
+              )}
+            </span>
+          </span>
+        ))}
+      </span>
+      {c.source || c.href ? (
+        <span className="ls-src">
+          {c.source ? <span>{c.source}</span> : null}
+          {c.href ? (
+            <a className="btn sm" href={c.href} target="_blank" rel="noreferrer">
+              {c.hrefText ?? 'Open'}
+              <Icon name="open" size={12} />
+            </a>
+          ) : null}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A group's name; where the group carries a card, the name opens it. */
+function GroupName({ g }: { readonly g: Group }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  if (!g.card) return <b>{g.text}</b>;
+  return (
+    <span className="pop-at ls-gn" ref={at}>
+      <button type="button" className="ls-gb" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
+        <b>{g.text}</b>
+      </button>
+      {open ? <CardBody c={g.card} id={id} /> : null}
+    </span>
+  );
+}
+
+/** The heading a run of groups sits under, drawn once above the first of them: a domain over its features. */
+function UnderHead({ u }: { readonly u: NonNullable<Group['under']> }) {
+  return (
+    <div className="ls-gu">
+      {u.label ? <span className="ls-lbl leaf">{u.label}</span> : null}
+      <b>{u.text}</b>
+      {u.note ? <span className="muted">{u.note}</span> : null}
+    </div>
+  );
+}
+
 /** A group's head: its name, how many, a note, and, where the group says one, its sentence, each name in it a link. Where rows can be picked, a box picks the whole group. */
 export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; readonly shown: number; readonly inline?: boolean; readonly keys?: readonly string[] }) {
   const l = useList();
@@ -130,8 +205,10 @@ export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; reado
     <>
       {keys?.length && l.src.pick ? <GroupPick g={g} keys={keys} /> : null}
       {g.mark ? <MarkView m={g.mark} /> : null}
-      <b>{g.text}</b>
-      {g.say ? null : <span className="n">{n}</span>}
+      {g.label ? <span className="ls-lbl">{g.label}</span> : null}
+      <GroupName g={g} />
+      {g.chip ? <Chip c={g.chip} /> : null}
+      {g.say || g.bare ? null : <span className="n">{n}</span>}
       {n > shown ? <span className="muted">{shown} shown</span> : null}
       {g.note ? <span className="muted">{g.note}</span> : null}
       {g.aside ? <span className="ls-ga">{g.aside}</span> : null}
@@ -139,7 +216,7 @@ export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; reado
   );
   if (inline) return <span className="ls-gh">{body}</span>;
   return (
-    <div className={`ls-gh${g.say ? ' said' : ''}`}>
+    <div className={`ls-gh${g.say ? ' said' : ''}${g.under ? ' sub' : ''}`}>
       <span className="ls-gt">{body}</span>
       {g.say ? (
         <p className="ls-say-d">
@@ -197,10 +274,12 @@ export function ListRows() {
           } as CSSProperties
         }
       >
-        {parts.map((p) => {
+        {parts.map((p, i) => {
           const { className, ...drop } = l.group(p.group.id, p.group.drop);
+          const u = p.group.under;
           return (
-            <section key={p.group.id} className={`ls-group${className}`} {...drop}>
+            <section key={p.group.id} className={`ls-group${u ? ' sub' : ''}${className}`} {...drop}>
+              {u && parts[i - 1]?.group.under?.id !== u.id ? <UnderHead u={u} /> : null}
               {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.map((r) => r.key)} /> : null}
               <div className="ls-rows" role="list">
                 {p.rows.map((r) => (

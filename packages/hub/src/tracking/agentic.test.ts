@@ -43,7 +43,7 @@ describe('the shipped base for agentic engineering', () => {
     expect(base.binding).toBe(true);
     expect(base.staleDays).toBe(14);
     expect(base.root).toBe('work-item');
-    expect(base.labels.map((l) => l.name)).toEqual(['type', 'due', 'size', 'priority', 'start', 'horizon']);
+    expect(base.labels.map((l) => l.name)).toEqual(['type', 'feature', 'domain', 'due', 'size', 'priority', 'start', 'horizon']);
     expect(isInbox(base, 'triage')).toBe(true);
   });
 

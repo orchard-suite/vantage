@@ -5,6 +5,7 @@
 # place it in an estate's platform pillars (plat_pillar); an API key is the
 # providing service's key and its id.
 service: github/orchard-suite/vantage/packages/server
+program: vantage
 icon:
   name: vantage
   file: logo.svg
@@ -17,13 +18,13 @@ relations:
   - platform/interfaces
 consumes:
 - github/orchard-suite/orrery/catalog
-# What Vantage lets people and agents do (Orchard decision 1011): product
-# areas, and in each the features a person would name as one capability.
+# What Vantage lets people and agents do (Orchard decisions 1011 and 1030):
+# domains, and in each the features a person would name as one capability.
 # A feature lists every door to it: its API operations, its pages, the
 # agent tools (the core and those reached through vantage_tool), its
 # commands, and its worker's jobs. A change that adds, removes, or renames
 # one of them changes this list in the same commit.
-areas:
+domains:
 - id: diagrams
   title: Diagrams and pages
 - id: decks
@@ -58,7 +59,7 @@ features:
 # Diagrams and pages
 - id: documents
   title: Documents
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -73,7 +74,7 @@ features:
     tools: [vantage_delete, vantage_move]
 - id: pages
   title: Pages
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -81,7 +82,7 @@ features:
     - PUT /api/v1/workspaces/:workspace/documents/:doc/pages
 - id: editor
   title: Diagram editor
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -92,7 +93,7 @@ features:
     - POST /api/v1/documents/:id/steer
 - id: checks
   title: Checks and layout
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -103,7 +104,7 @@ features:
     commands: [vantage lint, vantage explore, vantage schema]
 - id: new-diagram
   title: New diagrams and generation
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -115,7 +116,7 @@ features:
     jobs: [generate]
 - id: viewer
   title: Viewer
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -137,7 +138,7 @@ features:
     commands: [vantage serve]
 - id: versions
   title: Version history
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -150,7 +151,7 @@ features:
     tools: [vantage_history, vantage_diff]
 - id: export
   title: Rendering and export
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -162,7 +163,7 @@ features:
     jobs: [render, redraw, release-redraw]
 - id: import
   title: Import and transfer
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -174,7 +175,7 @@ features:
     commands: [vantage import]
 - id: icons
   title: Icons
-  area: diagrams
+  domain: diagrams
   status: released
   surfaces:
     api:
@@ -187,14 +188,14 @@ features:
 # Decks
 - id: decks
   title: Decks
-  area: decks
+  domain: decks
   status: released
   surfaces:
     api: [GET /api/v1/documents/:id/styles]
     tools: [vantage_deck_from]
 - id: styles
   title: Style builder
-  area: decks
+  domain: decks
   status: released
   surfaces:
     api:
@@ -207,7 +208,7 @@ features:
 # Review
 - id: comments
   title: Comments
-  area: review
+  domain: review
   status: released
   surfaces:
     api:
@@ -227,7 +228,7 @@ features:
     tools: [vantage_comments, vantage_comment, vantage_resolve_comment]
 - id: mentions
   title: Mentions
-  area: review
+  domain: review
   status: released
   surfaces:
     api:
@@ -239,7 +240,7 @@ features:
     tools: [vantage_mentions, vantage_people]
 - id: reactions
   title: Reactions
-  area: review
+  domain: review
   status: released
   surfaces:
     api:
@@ -252,7 +253,7 @@ features:
     tools: [vantage_reactions]
 - id: walkthroughs
   title: Voice walkthroughs
-  area: review
+  domain: review
   status: released
   surfaces:
     api:
@@ -265,7 +266,7 @@ features:
     tools: [vantage_recordings]
 - id: revise
   title: Revise from comments
-  area: review
+  domain: review
   status: released
   surfaces:
     api:
@@ -278,7 +279,7 @@ features:
     jobs: [revise]
 - id: nightly-review
   title: Nightly review
-  area: review
+  domain: review
   status: released
   surfaces:
     api: [GET /api/v1/workspaces/:workspace/reviews]
@@ -286,7 +287,7 @@ features:
 # Decision records
 - id: records
   title: Records
-  area: decisions
+  domain: decisions
   status: released
   surfaces:
     api:
@@ -305,7 +306,7 @@ features:
     tools: [vantage_decision_next, vantage_decision_supersede, vantage_decision_move, vantage_decision_discard]
 - id: registries
   title: Registries and imports
-  area: decisions
+  domain: decisions
   status: released
   surfaces:
     api:
@@ -316,7 +317,7 @@ features:
     tools: [vantage_registries, vantage_decision_import]
 - id: ruling
   title: Ruling and policies
-  area: decisions
+  domain: decisions
   status: released
   surfaces:
     api:
@@ -333,7 +334,7 @@ features:
 # Standards
 - id: standards
   title: Standards
-  area: standards
+  domain: standards
   status: released
   surfaces:
     api:
@@ -345,7 +346,7 @@ features:
     commands: [vantage standard]
 - id: exceptions
   title: Exceptions
-  area: standards
+  domain: standards
   status: released
   surfaces:
     api: [GET /api/v1/exceptions, GET /api/v1/exceptions/:number]
@@ -354,7 +355,7 @@ features:
 # Tracked work
 - id: items
   title: Items
-  area: work
+  domain: work
   status: released
   surfaces:
     api:
@@ -378,7 +379,7 @@ features:
     tools: [vantage_item, vantage_lease]
 - id: inbox
   title: Inbox and my work
-  area: work
+  domain: work
   status: released
   surfaces:
     api: [POST /api/v1/approvals/act]
@@ -386,7 +387,7 @@ features:
     tools: [vantage_queue]
 - id: kinds
   title: Kinds and flows
-  area: work
+  domain: work
   status: released
   surfaces:
     api:
@@ -399,21 +400,21 @@ features:
     pages: [/w/:workspace/flow/:prefix, /w/:workspace/flow/new]
 - id: queries
   title: Saved queries
-  area: work
+  domain: work
   status: released
   surfaces:
     api: [GET /api/v1/queries, GET /api/v1/queries/:slug, PUT /api/v1/queries/:slug]
     pages: [/queries/:slug]
 - id: work-imports
   title: Roadmap and tracker imports
-  area: work
+  domain: work
   status: released
   surfaces:
     api: [PUT /api/v1/items/import, PUT /api/v1/items/roadmap]
     tools: [vantage_work_import]
 - id: tracker-mirror
   title: Tracker mirror
-  area: work
+  domain: work
   status: released
   surfaces:
     api:
@@ -424,21 +425,21 @@ features:
     jobs: [mirror-once]
 - id: runs
   title: Agent runs
-  area: work
+  domain: work
   status: released
   surfaces:
     api: [GET /api/v1/runs/:id, POST /api/v1/runs/beat, POST /api/v1/runs/end]
     pages: [/runs/:id, '/w/:workspace?tab=runs']
 - id: module-apps
   title: Module apps
-  area: work
+  domain: work
   status: released
   surfaces:
     api: [GET /api/v1/apps, POST /api/v1/apps, POST /api/v1/events]
 # Programs and roadmaps
 - id: roadmaps
   title: Roadmaps and plans
-  area: programs
+  domain: programs
   status: released
   surfaces:
     api:
@@ -448,7 +449,7 @@ features:
     pages: [/w/:workspace/work/:key/plan]
 - id: goals
   title: Goals
-  area: programs
+  domain: programs
   status: released
   surfaces:
     api:
@@ -458,7 +459,7 @@ features:
     pages: [/w/:workspace/goals]
 - id: scopes
   title: Scopes and steering
-  area: programs
+  domain: programs
   status: released
   surfaces:
     api:
@@ -470,20 +471,20 @@ features:
     - POST /api/v1/steering/:scope/lineup
 - id: program-pages
   title: Program status and requests
-  area: programs
+  domain: programs
   status: released
   surfaces:
     pages: [/program/:scope, /status/:scope, /request/:prefix]
 - id: insights
   title: Insights
-  area: programs
+  domain: programs
   status: released
   surfaces:
     api: [POST /api/v1/insights/:item/settle, POST /api/v1/admin/insights/run]
     jobs: [insights]
 - id: analytics
   title: Analytics
-  area: programs
+  domain: programs
   status: released
   surfaces:
     api:
@@ -494,7 +495,7 @@ features:
 # Journals
 - id: journal
   title: Journal
-  area: journals
+  domain: journals
   status: released
   surfaces:
     api:
@@ -507,14 +508,14 @@ features:
     tools: [estate, read_journal, write_journal]
 - id: journal-pages
   title: Journal pages
-  area: journals
+  domain: journals
   status: released
   surfaces:
     tools: [list_pages, read_page, write_page]
 # Connectors and live docs
 - id: connectors
   title: Connectors
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api:
@@ -535,7 +536,7 @@ features:
     jobs: [connector-run]
 - id: mappings
   title: Mappings
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api:
@@ -546,7 +547,7 @@ features:
     - DELETE /api/v1/workspaces/:workspace/connectors/:connector/mappings/:mapping
 - id: push
   title: Push API
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api:
@@ -561,7 +562,7 @@ features:
     jobs: [ingest, overlay]
 - id: connector-pool
   title: Connector pool
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api:
@@ -572,21 +573,21 @@ features:
     commands: [vantage connector run, vantage connector pool]
 - id: drift
   title: Drift
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api: [GET /api/v1/documents/:document/drift]
     tools: [vantage_drift]
 - id: secrets
   title: Secrets
-  area: connectors
+  domain: connectors
   status: released
   surfaces:
     api: [GET /api/v1/secrets, PUT /api/v1/secrets/:name, DELETE /api/v1/secrets/:name]
 # Publishing and sharing
 - id: publications
   title: Publications
-  area: publishing
+  domain: publishing
   status: released
   surfaces:
     api:
@@ -607,7 +608,7 @@ features:
     jobs: [publication-run]
 - id: guest-links
   title: Guest links and embeds
-  area: publishing
+  domain: publishing
   status: released
   surfaces:
     api:
@@ -622,7 +623,7 @@ features:
 # Workspaces
 - id: library
   title: Library and search
-  area: workspaces
+  domain: workspaces
   status: released
   surfaces:
     api:
@@ -637,13 +638,13 @@ features:
     pages: ['/?show=all', '/?show=shared', '/?show=starred', '/w/:workspace?tab=documents']
 - id: favorites
   title: Favorites
-  area: workspaces
+  domain: workspaces
   status: released
   surfaces:
     api: [GET /api/v1/favorites, PUT /api/v1/favorites, GET /api/v1/me/favorites, PUT /api/v1/me/favorites]
 - id: workspaces
   title: Workspaces
-  area: workspaces
+  domain: workspaces
   status: released
   surfaces:
     api:
@@ -657,7 +658,7 @@ features:
     tools: [vantage_workspaces]
 - id: members
   title: Members and invites
-  area: workspaces
+  domain: workspaces
   status: released
   surfaces:
     api:
@@ -671,28 +672,28 @@ features:
 # Estate integrations
 - id: catalog-feed
   title: Catalog feed
-  area: integrations
+  domain: integrations
   status: released
   surfaces:
     api: [POST /api/v1/approvals/decide]
     jobs: [catalog]
 - id: event-feed
   title: Events and change feed
-  area: integrations
+  domain: integrations
   status: released
   surfaces:
     api: [GET /api/v1/changes]
     jobs: [broker]
 - id: search-index
   title: Search index feed
-  area: integrations
+  domain: integrations
   status: released
   surfaces:
     jobs: [index, index-reconcile]
 # Agent access
 - id: addresses
   title: Read and edit by address
-  area: agents
+  domain: agents
   status: released
   surfaces:
     api:
@@ -704,7 +705,7 @@ features:
     tools: [vantage_outline, vantage_find, vantage_read, vantage_patch, vantage_write, vantage_tool, vantage_checkout, vantage_sync]
 - id: agent-sign-in
   title: Agent sign-in
-  area: agents
+  domain: agents
   status: released
   surfaces:
     api:
@@ -726,7 +727,7 @@ features:
     commands: [vantage mcp, vantage login, vantage logout]
 - id: delegations
   title: Standing delegations
-  area: agents
+  domain: agents
   status: released
   surfaces:
     api:
@@ -738,20 +739,20 @@ features:
 # Account
 - id: sign-in
   title: Sign-in
-  area: account
+  domain: account
   status: released
   surfaces:
     pages: [/signin, /auth/login, /auth/logout, /auth/callback]
 - id: profile
   title: Profile and look
-  area: account
+  domain: account
   status: released
   surfaces:
     api: [GET /api/v1/me, PUT /api/v1/me/theme]
     pages: [/account]
 - id: notifications
   title: Notifications
-  area: account
+  domain: account
   status: released
   surfaces:
     api:
@@ -762,7 +763,7 @@ features:
     jobs: [due-notices]
 - id: tokens
   title: API and tokens
-  area: account
+  domain: account
   status: released
   surfaces:
     api: [GET /api/v1/tokens, POST /api/v1/tokens, DELETE /api/v1/tokens/:token, GET /api/v1/openapi.json]
@@ -770,7 +771,7 @@ features:
 # Administration
 - id: people
   title: People and teams
-  area: administration
+  domain: administration
   status: released
   surfaces:
     api:
@@ -784,13 +785,13 @@ features:
     pages: [/admin, /admin/people/:user, /admin/access]
 - id: view-as
   title: View as
-  area: administration
+  domain: administration
   status: released
   surfaces:
     api: [POST /view-as, POST /view-as/exit]
 - id: retention
   title: Retention and restore
-  area: administration
+  domain: administration
   status: released
   surfaces:
     api:
@@ -803,7 +804,7 @@ features:
     jobs: [gc, purge, drop-files]
 - id: ai-limits
   title: AI limits and usage
-  area: administration
+  domain: administration
   status: released
   surfaces:
     api:
@@ -816,7 +817,7 @@ features:
     pages: [/admin/revisions]
 - id: audit
   title: Audit and jobs
-  area: administration
+  domain: administration
   status: released
   surfaces:
     api: [GET /api/v1/audit, GET /api/v1/admin/jobs]

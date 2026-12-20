@@ -772,5 +772,16 @@
       "kinds"
     ],
     "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/features",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "q"
+    ],
+    "body": []
   }
 ]

@@ -37,6 +37,29 @@ export const LIST_CSS = `
 .ls-gh .ring,.bd-h .ring{width:14px;height:14px}
 .ls-say-d{margin:0;color:var(--muted);line-height:1.45;text-wrap:pretty}
 .ls-ga{margin-left:auto;color:var(--accent-ink);font-size:var(--fs-s)}
+.ls-lbl{font:var(--w-strong) var(--fs-xs) var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.ls-lbl.leaf{color:var(--leaf)}
+.ls-gu{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:10px 14px;background:var(--sunken);border-bottom:1px solid var(--line)}
+.ls-gu b{font-weight:var(--w-strong);color:var(--ink)}
+.ls-gu .muted{font-size:var(--fs-s)}
+.ls-group.sub+.ls-group.sub{border-top:0}
+.ls-gh.sub{padding-left:30px;background:color-mix(in srgb,var(--sunken) 40%,var(--panel))}
+.ls-group.sub .ls-row{padding-left:30px}
+.ls-gb{all:unset;cursor:pointer;border-radius:var(--r-xs)}
+.ls-gb:hover b,.ls-gb[aria-expanded=true] b{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.ls-gb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ls-card{left:0;right:auto;width:400px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-weight:normal}
+.ls-card-t{display:flex;align-items:center;gap:8px}
+.ls-card-t b{font-size:var(--fs-l)}
+.ls-kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px}
+.ls-kv-r{display:contents}
+.ls-kv-r>.mono{color:var(--ink2)}
+.ls-srf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ls-srf i{font:normal var(--fs-xs) var(--mono);background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-xs);padding:1px 6px}
+.ls-src{display:flex;align-items:center;gap:8px;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-xs)}
+.ls-src .btn{margin-left:auto;flex:none}
+.ls-gh:has(.ls-card){z-index:3}
+.ls-list:has(.ls-card){overflow:visible}
 .who-a{color:inherit;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 .who-a:hover{color:var(--ink);text-decoration-color:var(--accent)}
 .ls-list:is(.comfortable,.roomy) .ls-p[data-p=holder]:not(:empty)::after{content:"is on it";margin-left:4px;color:var(--muted)}

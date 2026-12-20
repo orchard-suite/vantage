@@ -1,4 +1,4 @@
-/** The hub's catalog settings, checked when the hub starts: where it pushes its inventory, approvals, and each person's load (CATALOG_PUSH, VAN-3021, VAN-3088), and where it reads and decides a person's approvals from other systems (CATALOG_ASK, VAN-5013). */
+/** The hub's catalog settings, checked when the hub starts: where it pushes its inventory, approvals, each person's load, and each item's features (CATALOG_PUSH, VAN-3021, VAN-3088, VAN-3211), and where it reads and decides a person's approvals from other systems (CATALOG_ASK, VAN-5013). */
 import { z } from 'zod';
 
 export const CatalogPushSchema = z
@@ -17,6 +17,13 @@ export const CatalogPushSchema = z
       .object({
         blueprint: z.string().regex(/^[a-z][a-z0-9_]*$/).describe("The estate's kind for people, such as person: each vantage_person relates to it, linked by the estate's relation rule on email (VAN-3088)"),
         members: z.literal(true).optional().describe("Set once the estate's catalog keeps vantage_workspace and vantage_team to their members (ORC-1001 point 4): only then does a space's or a team's row name who belongs"),
+      })
+      .strict()
+      .optional(),
+    features: z
+      .object({
+        feature: z.string().regex(/^[a-z][a-z0-9_]*$/).default('sw_feature').describe("The estate's kind for a feature of its software, such as sw_feature: each vantage_item relates to the features its feature label names (VAN-3211, ORC-1011 point 8)"),
+        domain: z.string().regex(/^[a-z][a-z0-9_]*$/).default('sw_domain').describe("The estate's kind for a domain of a program, such as sw_domain: each vantage_item relates to the domain its domain label names (ORC-1030)"),
       })
       .strict()
       .optional(),
