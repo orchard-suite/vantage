@@ -107,7 +107,7 @@ function HowItActs({ r }: { readonly r: JobRow }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string): string => String(f.get(k) ?? '');
-    void w.run('PATCH', install(r.id), { acts: text('acts'), model: text('model') || null, budget: text('budget') === '' ? null : { amount: Number(text('budget')), per: text('per') || '30d' }, guidance: text('guidance') }).then((ok) => ok || say('That did not save.'));
+    void w.run('PATCH', install(r.id), { acts: text('acts'), model: text('model') || null, budget: text('budget') === '' ? null : { amount: Number(text('budget')), per: text('per') || '30d' }, guidance: text('guidance'), ...(s.outside ? { outside: text('outside') } : {}) }).then((ok) => ok || say('That did not save.'));
   };
   return (
     <details className="st-jm">
@@ -140,6 +140,15 @@ function HowItActs({ r }: { readonly r: JobRow }) {
           <span>Per</span>
           <input className="field" name="per" defaultValue={s.per} pattern="[1-9][0-9]{0,3}[dh]" title="Whole days or hours, such as 7d or 36h" />
         </label>
+        {s.outside ? (
+          <label>
+            <span>Requests from outside the team</span>
+            <select className="field" name="outside" defaultValue={s.outside}>
+              <option value="strict">Checked strictly</option>
+              <option value="open">Checked by the usual questions</option>
+            </select>
+          </label>
+        ) : null}
         <label>
           <span>Guidance</span>
           <textarea className="field" name="guidance" rows={3} maxLength={4000} defaultValue={s.guidance} />

@@ -371,7 +371,11 @@ export function AdminJobsView({
                         <b>{r.template}</b>
                         <small>Into {r.fit}, now and as each is made.</small>
                         <small>Since {r.since}.</small>
+                        {r.differs.map((d) => (
+                          <small key={d}>{d}, apart from this rule.</small>
+                        ))}
                       </span>
+                      <RuleChange r={r} />
                     </div>
                     <div className="st-td end">
                       <AdminAct
@@ -396,6 +400,59 @@ export function AdminJobsView({
   );
 }
 
+/** A rule's settings, changed once for every space it installed into: a space that set its own keeps it. */
+function RuleChange({
+  r,
+}: {
+  readonly r: NonNullable<ViewOf<"admin-jobs">["add"]>["rules"][number];
+}) {
+  return (
+    <details className="st-jm">
+      <summary>Change for every space</summary>
+      <JobForm
+        button="Save"
+        build={(f) => [
+          "PATCH",
+          `/api/v1/jobs/rules/${encodeURIComponent(r.id)}`,
+          {
+            acts: text(f, "acts"),
+            guidance: text(f, "guidance"),
+            ...(r.outside ? { outside: text(f, "outside") } : {}),
+          },
+        ]}
+      >
+        <small>Each space that still holds the old value takes the new one.</small>
+        <label>
+          <span>Acts</span>
+          <select className="field" name="acts" defaultValue={r.acts}>
+            <option value="suggest">Suggests changes</option>
+            <option value="do">Makes changes</option>
+          </select>
+        </label>
+        {r.outside ? (
+          <label>
+            <span>Requests from outside the team</span>
+            <select className="field" name="outside" defaultValue={r.outside}>
+              <option value="strict">Checked strictly</option>
+              <option value="open">Checked by the usual questions</option>
+            </select>
+          </label>
+        ) : null}
+        <label>
+          <span>Guidance</span>
+          <textarea
+            className="field"
+            name="guidance"
+            rows={3}
+            maxLength={4000}
+            defaultValue={r.guidance}
+          />
+        </label>
+      </JobForm>
+    </details>
+  );
+}
+
 function Spend({
   s,
 }: {
@@ -416,6 +473,21 @@ function Spend({
           </div>
         ) : (
           <Note>Nothing spent yet.</Note>
+        )}
+      </Sec>
+      <Sec
+        id="judging"
+        title="How the sorting agents judged"
+        lead="Each sorting agent's calls this month, across every space it works in. A call a person overruled is the one to learn from: a line the program has not written down yet, or a case to test it on."
+      >
+        {s.judging.length ? (
+          <div className="st-tbl" style={cols("minmax(0,1.6fr) minmax(0,1fr)")}>
+            {s.judging.map((a) => (
+              <ShareRow key={a.name} s={a} label="Overruled" line={a.line} />
+            ))}
+          </div>
+        ) : (
+          <Note>No sorting agent has weighed a request this month.</Note>
         )}
       </Sec>
       <Sec

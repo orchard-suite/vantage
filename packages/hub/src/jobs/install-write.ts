@@ -18,7 +18,7 @@ import { findItem } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
-import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
+import { ACTS, OUTSIDE, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
 import { turnsSaved } from './fire.ts';
@@ -55,8 +55,15 @@ export const SettingsSchema = z
     budget: BudgetSchema.nullable().optional(),
     guidance: z.string().max(GUIDANCE_MAX).optional(),
     trigger: TriggerSchema.optional(),
+    /** How a triage install weighs a request from outside its space's team (VAN-3210). */
+    outside: z.enum(OUTSIDE).optional(),
   })
   .strict();
+
+/** Refuses `outside` on a job that is no triage agent: only triage weighs who asked. */
+export function outsideFits(outside: unknown, trigger: JobTrigger, name: string): void {
+  if (outside !== undefined && trigger.on !== 'triage') throw badRequest(`${name} is no triage agent, so it takes no outside: only triage weighs a request from outside the space's team (VAN-3210)`);
+}
 export type SettingsInput = z.output<typeof SettingsSchema>;
 
 export const InstallSchema = SettingsSchema.extend({
@@ -230,7 +237,8 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   const people = mode === 'personal' ? await peopleOf(ctx, ws, input.people?.length ? input.people : ws.kind === 'personal' ? [await addressOf(ctx, ws.owner_user_id)] : []) : [];
   if (mode === 'personal' && !people.length) throw badRequest(`${template.name} is a personal job: name the people it serves (people), each of whom turns it on for themselves`);
   // A template that names the strongest model runs on whichever one the estate names at each run.
-  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model ?? (template.model === STRONGEST ? STRONGEST : undefined))) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template) };
+  const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model ?? (template.model === STRONGEST ? STRONGEST : undefined))) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template), outside: input.outside ?? 'strict' };
+  outsideFits(input.outside, settings.trigger, template.name);
   const request = made.request ?? null;
   const id = newInstallId();
   const installed = await ctx.db.transaction(async (tx) => {
@@ -274,7 +282,8 @@ async function leaves(ctx: AppContext, before: Install, why: string, after?: Ins
 
 /**
  * Changes how an install acts. Its workspace's owner, or an admin, sets
- * how it acts, its model, its budget, and its guidance; only an admin
+ * how it acts, its model, its budget, its guidance, and how a triage agent
+ * weighs an outside request; only an admin
  * changes what fires it and whom it serves.
  */
 export async function changeInstall(ctx: AppContext, p: Principal, id: string, input: SettingsInput & { readonly people?: readonly string[] | undefined }): Promise<Install> {
@@ -293,7 +302,9 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
       ...(input.budget !== undefined && JSON.stringify(input.budget) !== JSON.stringify(at.budget) ? { budget: input.budget } : {}),
       ...(input.guidance !== undefined && input.guidance !== at.guidance ? { guidance: input.guidance } : {}),
       ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, { name: at.template, mode: at.mode, options: at.options, each: false }) } : {}),
+      ...(input.outside !== undefined && input.outside !== at.outside ? { outside: input.outside } : {}),
     };
+    outsideFits(input.outside, terms.trigger ?? at.trigger, at.template);
     if (Object.keys(terms).length) at = await appendInstall(tx, p.orgId, id, at, { type: 'changed', ...terms }, p);
     if (input.people !== undefined) {
       if (at.mode !== 'personal') throw badRequest('a space job names no people');

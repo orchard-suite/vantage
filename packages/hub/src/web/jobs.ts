@@ -22,6 +22,7 @@ import { lastKey } from '../jobs/last-run.ts';
 import { pickable } from '../jobs/install.ts';
 import { personalRow, toolRow, usd, workspaceRow, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
 import type { MeteredInstall } from '../jobs/view.ts';
+import { sumTriage, triageLines } from '../jobs/triage-meter.ts';
 
 export interface JobsPage {
   readonly error?: string;
@@ -124,9 +125,11 @@ export interface AdminJobsPage {
   readonly installs?: { readonly groups: readonly JobsGroup[] };
   readonly add?: {
     readonly offer: JobOffer;
-    readonly rules: readonly { readonly id: string; readonly template: string; readonly fit: string; readonly since: string }[];
+    readonly rules: readonly JobsRule[];
   };
   readonly spend?: {
+    /** How each triage template judged across every space this month, the most overruled first (VAN-3210). */
+    readonly judging: readonly (Share & { readonly line: string })[];
     /** Each template's moves for people, the most undone first (VAN-5022). */
     readonly acts: readonly (Share & { readonly line: string })[];
     readonly byWorkspace: readonly Share[];
@@ -135,6 +138,20 @@ export interface AdminJobsPage {
     readonly strongest: string;
     readonly cap: number | null;
   };
+}
+
+/** A rule as the admin reads and changes it: what it gives each install it made, and how many spaces set their own (VAN-3210). */
+export interface JobsRule {
+  readonly id: string;
+  readonly template: string;
+  readonly fit: string;
+  readonly since: string;
+  readonly acts: 'suggest' | 'do';
+  readonly guidance: string;
+  /** For a triage template: how its installs weigh a request from outside the space's team. */
+  readonly outside?: 'strict' | 'open';
+  /** The spaces that set their own value of a setting, and which. */
+  readonly differs: readonly string[];
 }
 
 /** A kind of space, in words. */
@@ -184,13 +201,18 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
       ? {
           add: {
             offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.filter((x) => x.mode !== 'live').map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
-            rules: d.rules.map((r) => ({ id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10) })),
+            rules: d.rules.map((r) => {
+              const made = d.installs.filter((i) => i.rule === r.id);
+              const triage = (r.settings.trigger?.on ?? made[0]?.trigger.on) === 'triage';
+              return { id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10), acts: r.settings.acts ?? 'suggest', guidance: r.settings.guidance ?? '', ...(triage ? { outside: r.settings.outside ?? 'strict' } : {}), differs: made.filter((i) => i.differs.length).map((i) => `${names.get(i.workspace) ?? i.workspace}: its own ${i.differs.join(', ')}`) };
+            }),
           },
         }
       : {}),
     ...(tab === 'spend'
       ? {
           spend: {
+            judging: judgingOf(d.installs),
             acts: [...d.acts]
               .sort((a, b) => b[1].undone / Math.max(1, b[1].moved) - a[1].undone / Math.max(1, a[1].moved))
               .map(([template, c]) => ({ name: template, line: `${plural(c.moved, 'move')} for people: ${c.undone} undone (${Math.round(pctOf(c.undone, c.moved))}%), ${c.dismissed} dismissed, ${c.moved - c.undone - c.dismissed} left as they are.`, text: `${Math.round(pctOf(c.undone, c.moved))}%`, pct: pctOf(c.undone, c.moved) })),
@@ -202,4 +224,16 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
         }
       : {}),
   };
+}
+
+/** Each triage template's counts added up across every space, the most overruled first: the share of its verdicts a person overruled is how well it judges. */
+function judgingOf(installs: readonly MeteredInstall[]): (Share & { readonly line: string })[] {
+  const by = new Map<string, MeteredInstall[]>();
+  for (const i of installs) if (i.triage) by.set(i.template, [...(by.get(i.template) ?? []), i]);
+  return [...by]
+    .map(([template, all]) => {
+      const t = sumTriage(all.map((i) => i.triage!));
+      return { name: template, line: [`In ${plural(all.length, 'space')}.`, ...triageLines(t).map((l) => `${l}.`)].join(' '), text: `${Math.round(pctOf(t.overruled, t.weighed))}%`, pct: pctOf(t.overruled, t.weighed) };
+    })
+    .sort((a, b) => b.pct - a.pct);
 }

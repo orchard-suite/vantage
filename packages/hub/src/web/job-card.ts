@@ -11,6 +11,7 @@ import { whenText } from '../day.ts';
 import { plural } from './library.ts';
 import { money } from './spend-words.ts';
 import { itemUrl } from './work-views.ts';
+import { triageLines } from '../jobs/triage-meter.ts';
 
 export const usd = (amount: number): string => money({ currency: 'USD', amount });
 
@@ -34,6 +35,13 @@ const often = (i: Pick<MeteredInstall, 'options'>): boolean => i.options.some((o
 
 const actsWords = (a: MeteredInstall['acts']): string => (a === 'do' ? 'makes changes where the policy allows' : 'suggests changes for a person to accept');
 
+/** How a triage agent weighs an outside request, and what its space holds apart from its rule, in words. */
+function standLine(i: MeteredInstall): string {
+  const outside = i.trigger.on === 'triage' ? (i.outside === 'strict' ? 'It checks requests from outside the team strictly.' : 'It checks requests from outside the team by the usual questions alone.') : '';
+  const differs = i.differs.length ? `This space set its own ${i.differs.join(', ')}, apart from the rule that installed it.` : '';
+  return [outside, differs].filter(Boolean).join(' ');
+}
+
 /** A job's meter: what it spent against its budget or this month, as a bar, then what its runs did. */
 export interface JobMeter {
   /** `This month`, or `Last 30d` for a budget's window. */
@@ -53,6 +61,7 @@ export function meterOf(i: MeteredInstall, catalog: boolean, scale: number): Job
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${i.counts.holds[0]?.why ?? ''}` : '',
     i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused${i.counts.refusals[0] ? `: ${i.counts.refusals[0].why}` : ''}` : '',
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
+    ...(i.triage ? triageLines(i.triage) : []),
     i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that out of date work still holds, ${i.counts.overturned} overturned by a person` : '',
     ...i.counts.people.map((r) => `Last run for ${r.address}, ${whenText(r.at)}: ${r.moved} moved, ${r.made} made; ${r.undone} undone, ${r.dismissed} dismissed`),
   ].filter(Boolean);
@@ -98,6 +107,8 @@ export interface JobSettings {
   readonly budget: number | null;
   readonly per: string;
   readonly guidance: string;
+  /** How a triage agent weighs a request from outside its space's team; none for any other job. */
+  readonly outside?: MeteredInstall['outside'];
   /** Who else a change reaches: a personal job that serves more than one person keeps one budget for all of them. */
   readonly shared?: string;
 }
@@ -109,6 +120,7 @@ const settingsOf = (i: MeteredInstall, models: readonly string[]): JobSettings =
   budget: i.budget?.amount ?? null,
   per: i.budget?.per ?? '30d',
   guidance: i.guidance,
+  ...(i.trigger.on === 'triage' ? { outside: i.outside } : {}),
   ...(i.mode === 'personal' && i.people.length > 1 ? { shared: `These settings and the budget are shared by all ${i.people.length} people it serves.` } : {}),
 });
 
@@ -161,7 +173,7 @@ export function workspaceRow(i: MeteredInstall, opts: { readonly holds: boolean;
   return {
     id: i.id,
     template: i.template,
-    lines: [`Works on ${i.workspace}; ${triggerWords(i.trigger, true, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`],
+    lines: [`Works on ${i.workspace}; ${triggerWords(i.trigger, true, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; stopped with every job here' : ''}.`, standLine(i)].filter(Boolean),
     last: lastRunOf(opts.last),
     pills: opts.holds ? pillsOf(i, i.values) : [],
     ...(opts.holds ? { settings: settingsOf(i, opts.models) } : {}),

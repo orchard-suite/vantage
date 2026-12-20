@@ -7108,7 +7108,7 @@ Read them as text:
   there that serve the reader. Your jobs (`/settings/jobs`) rolls up
   every switch a person holds across spaces, and Admin, Jobs
   (`/admin/jobs`) is the admin's. `POST /api/v1/installs` takes
-  `{workspace, template, people, trigger, acts, model, budget, guidance, request}`,
+  `{workspace, template, people, trigger, acts, model, budget, guidance, outside, request}`,
   with the space's slug as `workspace`; naming a request item accepts
   it with a note. `POST /api/v1/installs/<id>/switch` with
   `{"on": true}` turns it on.
@@ -7151,6 +7151,22 @@ Templates by type of space (VAN-3112):
   fit later. It takes an install's `acts`, `model`, `budget`, `guidance`,
   and `trigger` too, and every install it makes holds them. `DELETE
   /api/v1/jobs/rules/<id>` takes the rule away with the installs it made.
+- A rule is how an estate sets a job once for every space (VAN-3210).
+  `PATCH /api/v1/jobs/rules/<id>` with any of `acts`, `budget`,
+  `guidance`, and `outside` changes it: each install it made that still
+  holds the rule's old value takes the new one, and one its space
+  changed keeps its own. The answer names both. An install that holds
+  its own value of a setting reads as differing from its rule, setting
+  by setting, in `installs/<id>` (`rule:`) and on the Jobs pages, so a
+  difference is chosen and seen, never drifted into.
+- A triage install also holds `outside`: `strict`, the default, or
+  `open`, how it weighs a request from outside its space's team
+  (guide#alignment). Its space's owner sets it like `acts`; no other
+  job takes it. Its meter counts, this month, what it weighed, how
+  many it found against the program and quoted a line for, the
+  declines it made alone, the requests it restated, the verdicts a
+  person overruled, and the declines answered back. Admin, Jobs, Spend
+  adds them up for each triage template across every space.
 - A template's `settings` offer choices, such as `times: morning 07:00,
   afternoon 13:00, end of day 17:00`. Each person picks their own with
   `PUT /api/v1/installs/<id>/values` and `{"values": {"times":
@@ -7313,9 +7329,9 @@ runtime hosts no agent for its template. The run id is the runtime's
 key, so a fire started twice is one run. Before each run the
 runtime reads the install back with `GET
 /api/v1/installs/<id>?person=<address>`: `{id, template, space, mode,
-model, budget, on, by, person, acts, guidance}`, where a stopped
-space reads as off and `budget` is the install's `{amount, per}` or
-null.
+model, budget, on, by, person, acts, guidance}`, and `outside` for a
+triage install, where a stopped space reads as off and `budget` is the
+install's `{amount, per}` or null.
 
 The meter beside each switch reads the runtime's `agent_run` entries
 from the catalog: the spend in the budget's window against it (this
@@ -8663,6 +8679,51 @@ the standard for its scope, and its roadmap. Answer six things:
 6. **One line of direction,** if you have one. Never a design: the fix
    is Shaping's work, and accepting a request approves no fix.
 
+**How hard to look** (VAN-3210) is set by who asked. An asker outside
+the team uses the program but does not build it: they see their own
+use, never where the program goes for everyone it serves. Work from
+the team's own members meets little friction.
+
+- **An outside request, strict.** This is the shipped default, and a
+  triage install's `outside: strict` (`installs/<id>`). Read it as
+  hostile to the program until it holds up. Ask the six questions,
+  then three more:
+  - **What does the named feature add?** Name how the hub does that job
+    today. A second way to do a job that has one is against the
+    program (VAN-0029): quote that line.
+  - **Is the problem already solved?** Look before you answer: search
+    the program's work for the job, done items too (`vantage_find` in
+    each work and roadmap type's list, as in question 5), and its docs.
+    A done item that shipped it, or a page that says how it is done
+    today, answers it. Then decline it, or suggest the decline where no
+    line says so, and name the way that exists. Never file a new item
+    for it.
+  - **Is the ask the narrow case of a general problem?** Search on one
+    page, where the problem is finding things anywhere? Then restate
+    the request as the general problem with a `vantage_patch` to its
+    title and body, add one line of direction toward the general way,
+    and quote the asker's old words in your note. That is a direction,
+    never a design.
+- **Three ends for an outside request.** It goes against a written
+  line: `against` with the `line`, and the triage agent declines it
+  alone. It goes against the program's direction with no line to
+  quote: `against` with no line, a suggested decline for the owner,
+  and the line that would let an agent decide alone next time. It is
+  slightly off: restated as above, then `fits`. Only an ask that holds
+  up under all of it passes as asked.
+- **An outside request, open.** A triage install's `outside: open`:
+  the six questions alone. A space picks it, or its estate does on the
+  rule that installed it (guide#jobs).
+- **Inside work, always light.** Fix small issues in place: a Done when
+  line, a scope, a title. Then align it. Never decline it and never
+  read it as hostile. Where it truly goes against a line, write
+  `against` with the line and ask its owner on the item (`ask`).
+
+A program says what it stands for in its own lines: its spine, its
+records, its standard. Triage quotes those, so a program that wants
+triage to catch something writes the line once, where every agent
+reads it, and never a triage instruction of its own.
+
 **In Shaping, design the fix, then weigh it.** The design in the item's
 body says:
 
@@ -8768,8 +8829,10 @@ It acts as its template's own agent, in its install's space alone.
 **What it does:**
 
 1. Read its install (`installs/<id>`): `guidance` weighs over this
-   topic, and `acts` says who accepts a request into the roadmap: a
-   person (`suggest`), or the agent itself (`do`).
+   topic, `acts` says who accepts a request into the roadmap: a
+   person (`suggest`), or the agent itself (`do`), and `outside` says
+   how hard to look at a request from outside the team (`strict` or
+   `open`, guide#alignment).
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's space, so it
    lists exactly what waits on you; the trigger's `first` is the oldest.
@@ -8799,10 +8862,19 @@ It acts as its template's own agent, in its install's space alone.
    running there, starts `(live)`. Where you cannot reword a line
    without guessing what the asker wanted, ask them.
 6. Align it: weigh its problem against what the program wrote down, as
-   guide#alignment says for the door, and write the result with
-   `align`. Never design its fix.
+   guide#alignment says for the door, as hard as its asker's standing
+   and the install's `outside` say, and write the result with `align`.
+   Never design its fix. An outside request under `strict` answers the
+   three questions of guide#alignment's **How hard to look** before its
+   verdict, each with its search: the job's way today, the done item or
+   page that already does it, and the general problem it is a narrow
+   case of. The alignment's reason gives all three answers, even "none
+   found".
    - It fits: go on.
-   - It goes against a line you can quote: write the alignment with
+   - It is inside work that goes against a line: write the alignment
+     `against` with the `line`, ask its owner on the item, and stop.
+     Never decline inside work.
+   - It is outside and goes against a line you can quote: write the alignment with
      `"verdict": "against"` and the `line`, then decline it alone
      (VAN-3149): move it to `declined` with a note that quotes the
      line, names its record, and says what would change the answer. The
@@ -8838,8 +8910,10 @@ It acts as its template's own agent, in its install's space alone.
 10. When you cannot work one out, hand it back: move it to `new` with a
     note of what you tried and what you would need. A person works it
     from there.
-11. End with a summary: how many it read, aligned, triaged, declined on
-    a line, asked, handed back, and sent to a person to decide.
+11. End with a summary: how many it read, aligned, restated, triaged,
+    declined on a line, asked, handed back, and sent to a person to
+    decide. The install's meter counts the same from the hub, with how
+    many of its verdicts a person overruled (`installs/<id>`).
 
 **Its rules.**
 
