@@ -194,7 +194,7 @@ describe('an item on the base, end to end', () => {
     expect((await t.json('/api/v1/items?fact=late', { headers: owner.headers })).status).toBe(400);
     // Its page never says nothing stops it: the work it waits on is a step before its start, its owner's to take (VAN-0024).
     const start = await startView(t.ctx, owner.principal, await findItem(t.ctx, owner.principal, 'AUTH-3'));
-    expect(start).toMatchObject({ head: 'Not ready to start: 1 thing first', ready: false, steps: [{ yours: true, open: { label: 'Open it to start' } }] });
+    expect(start).toMatchObject({ head: 'Waits on 1 thing first', ready: false, steps: [{ yours: true, open: { label: 'Open it to start' } }] });
   });
 });
 

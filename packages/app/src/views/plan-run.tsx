@@ -9,9 +9,9 @@
 import { Fragment, useState } from 'react';
 import type { PlanRunRow, PlanRunView, RunStage } from '../../../hub/src/web/orchestrate-plan.ts';
 import type { OrdersView } from '../../../hub/src/web/orders-model.ts';
-import type { StartAnswer, StartFix } from '../../../hub/src/tracking/start.ts';
-import { get } from '../lib/api.ts';
-import { useWrite, type Write } from '../lib/write.ts';
+import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
+import { useWrite } from '../lib/write.ts';
+import { readStart, runFix, StartAsk } from './start-ask.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { Feature, Type } from './plan.tsx';
 import { InMotion } from './orders.tsx';
@@ -28,64 +28,6 @@ const STAGE: Record<RunStage, { readonly text: string; readonly tone: string }> 
 
 /** Who has a row, each address as the name its person goes by; the reader's own by their first name. */
 const whoText = (who: string): string => (who.startsWith('Yours: ') ? `Yours: ${named(who.slice(7)).split(' ')[0]}` : named(who));
-
-/** Runs one fix: its call, or its page. */
-async function fix(w: Write, f: StartFix): Promise<boolean> {
-  if (f.href) {
-    location.assign(f.href);
-    return true;
-  }
-  return f.call ? w.run(f.call.method, f.call.url, f.call.body) : false;
-}
-
-/** The start ask: each thing to know first with its fixes, the two hard limits, and the start. */
-function StartAsk({ a, close }: { readonly a: StartAnswer; readonly close: () => void }) {
-  const w = useWrite();
-  const act = async (f: StartFix): Promise<void> => {
-    if (await fix(w, f)) close();
-  };
-  const n = a.warnings.length + (a.queue ? 1 : 0);
-  const things = n === 1 ? 'One thing' : `${['Two', 'Three', 'Four'][n - 2] ?? n} things`;
-  const rows = [...a.warnings.map((x) => ({ id: x.id, why: x.why, fixes: x.fixes })), ...(a.queue ? [{ id: 'queue', ...a.queue }] : [])];
-  return (
-    <div className="pr-pop" role="dialog" aria-label={`Start ${a.item}`}>
-      <h4>Start {a.item} now?</h4>
-      <div className="pr-pops">You can. {things} to know first, each with its fix.</div>
-      {rows.map((x) => (
-        <div className="pr-w" key={x.id + x.why}>
-          <span className="pr-i">!</span>
-          <div>
-            <p>{x.why}</p>
-            <div className="pr-acts">
-              {x.fixes.map((f) => (
-                <button key={f.label} type="button" className={`btn sm${f.label === 'Start anyway' ? ' ghost' : ''}`} disabled={w.busy} onClick={() => void act(f)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ))}
-      <div className="pr-wall">
-        <b>The two hard limits</b>
-        <span>
-          Builders at once: {a.limits.builders.at}
-          {a.limits.builders.of !== undefined ? ` of ${a.limits.builders.of}` : ''}
-        </span>
-        {a.limits.spend ? <span>Spend: {a.limits.spend.line}</span> : null}
-      </div>
-      <WriteError text={w.error} />
-      <div className="pr-foot">
-        <button type="button" className="btn sm ghost" onClick={close}>
-          Cancel
-        </button>
-        <button type="button" className="btn sm primary" disabled={w.busy} onClick={() => void act(a.go)}>
-          {a.go.label}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function Row({ r, asking, ask }: { readonly r: PlanRunRow; readonly asking: boolean; readonly ask: (key: string) => void }) {
   const w = useWrite();
@@ -132,11 +74,10 @@ export function PlanRun({ v, orders }: { readonly v: PlanRunView | undefined; re
   // Nothing to know first starts at once; anything else asks.
   const ask = async (key: string): Promise<void> => {
     try {
-      const d = await get<{ start?: StartAnswer }>(`/api/v1/items/${encodeURIComponent(key)}/moves`);
-      const a = d.start;
+      const a = await readStart(key);
       if (!a) return;
       if (!a.can) return w.fail(a.not ?? `${key} cannot start now.`);
-      if (!a.warnings.length && !a.queue) return void (await fix(w, a.go));
+      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go));
       setAsked(a);
     } catch (e) {
       w.fail(e instanceof Error ? e.message : 'The start could not be read.');

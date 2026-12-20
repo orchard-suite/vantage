@@ -313,7 +313,7 @@ function Band({ m }: { readonly m: ItemModel }) {
     m.findProof && !away && (hero?.look === 'word' || proving) ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} go={proving} /> : null,
   ].filter(Boolean);
   // Start shows once the step's own ask is behind it; it leads when nothing stops it, and waits when something does.
-  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu api={m.api} start={m.start} wait={starts && !ready} lead={ready && !lead} running={m.sprout?.open?.works === 'start'} /> : null;
+  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu item={m.key} api={m.api} start={m.start} waits={starts && !ready} lead={ready && !lead} running={m.sprout?.open?.works === 'start'} /> : null;
   const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;
   return (
     <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">
@@ -346,7 +346,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           <>
             <h2 className="ic-ask">{ready && (order || m.start) ? 'Ready to start. Nothing stops it.' : `${sb.head}.`}</h2>
             {m.dropped ? <Dropped d={m.dropped} shaping={false} aside={drop?.button} /> : null}
-            <p className="ic-said">{`${sb.untouched ? 'No waiting decision touches it. ' : ''}${ready ? startTime(sb) : m.state.says}`}</p>
+            <p className="ic-said">{`${sb.untouched ? 'No waiting decision touches it. ' : ''}${ready ? startTime(sb, !!(order?.order || m.start?.default)) : m.state.says}`}</p>
           </>
         ) : (
           <>
@@ -357,7 +357,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         {sb && (sb.steps.length || sb.handout) ? <StartSteps s={sb} /> : null}
         {order && starts ? (
           <div className="blk-go">
-            <Go run={order} ready={sb.ready} left={sb.steps.length} />
+            <Go item={m.key} run={order} ready={sb.ready} left={sb.steps.length} />
           </div>
         ) : null}
         {up ? <ParentAsk up={up} /> : null}
@@ -384,7 +384,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           {hint ? <span className="ic-end">{hint}</span> : null}
         </div>
       ) : null}
-      {m.dropped ? <p className="ic-time">No finish date while what it waits on is dropped.</p> : starts && !ready ? <p className="ic-time">{startTime(sb)}</p> : null}
+      {m.dropped ? <p className="ic-time">No finish date while what it waits on is dropped.</p> : starts && !ready ? <p className="ic-time">{startTime(sb, !!(order?.order || m.start?.default))}</p> : null}
     </section>
   );
 }
