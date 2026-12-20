@@ -6,7 +6,7 @@
  * scroll, and its open shelves. A roadmap on show also hears its reader's
  * own stream and reads again each minute, for its builders (VAN-3166).
  */
-import type { BundleHub, BundleView } from './bundle.ts';
+import { ofKind, type BundleHub, type BundleView } from './bundle.ts';
 import { h } from './dom.ts';
 import { GoalsSurface } from './goals-surface.ts';
 import { keepLive } from './roadmap/live.ts';
@@ -31,8 +31,8 @@ export class LiveViewPane {
   }
 
   /** The prefixes the bundle's roadmaps draw, for the live stream to watch. */
-  static kinds(views: readonly BundleView[]): string[] {
-    return [...new Set(views.flatMap((v) => (v.roadmap ? [v.roadmap.of] : [])))];
+  static kinds(views: readonly BundleView[], hub: BundleHub | undefined): string[] {
+    return [...new Set(views.flatMap((v) => (v.roadmap ? [ofKind(v.roadmap.of, hub)] : [])))].filter(Boolean);
   }
 
   /** Shows the view when the hub fills it; any other view gives the area back to the canvas. */
@@ -65,7 +65,7 @@ export class LiveViewPane {
   private surface(view: BundleView, hub: BundleHub): Surface {
     const r = view.roadmap;
     if (!r) return new GoalsSurface(hub.apiBase, view.title, view.goals ?? {});
-    return new RoadmapSurface(hubSource(hub.apiBase, r.of, { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, look: r.look === 'lanes' ? 'schedule' : r.look, ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
+    return new RoadmapSurface(hubSource(hub.apiBase, ofKind(r.of, hub), { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, look: r.look === 'lanes' ? 'schedule' : r.look, ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
   }
 
   leave(): void {

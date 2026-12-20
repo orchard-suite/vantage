@@ -195,7 +195,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
   wired(app);
   if (bundle.live) {
     // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
-    const kinds = LiveViewPane.kinds(bundle.views);
+    const kinds = LiveViewPane.kinds(bundle.views, bundle.hub);
     const query = new URLSearchParams({ ...(file ? { file } : {}), ...(kinds.length ? { kinds: kinds.join(',') } : {}) }).toString();
     const es = new EventSource(`/api/events${query ? `?${query}` : ''}`);
     atEnd(() => es.close());

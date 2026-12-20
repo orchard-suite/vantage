@@ -33,7 +33,7 @@ async function seeded() {
 }
 
 describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
-  test('a document that defines a kind draws its items as a roadmap, opening on its schedule', async () => {
+  test('a document that defines a kind draws its items as a roadmap of that kind, opening on its schedule', async () => {
     const { t, me, ws } = await seeded();
     await createWorker(t.ctx).drain();
     const bundle = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle`, { headers: me.headers });
@@ -41,6 +41,11 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     expect(listed.map((v) => v.id)).toEqual(['roadmap']);
     const entry = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle/view?view=roadmap&d=${listed[0]!.digest}`, { headers: me.headers });
     expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: '.', look: 'schedule' }]);
+    // The dot names the kind the document defines: the page carries its address, and its roadmap and schedule read there.
+    const own = (bundle.body['hub'] as { own?: string } | undefined)?.own ?? '';
+    expect(own).toBe(`${ws.slug}/platform-roadmap`);
+    expect((await t.json(`/api/v1/kinds/${encodeURIComponent(own)}/roadmap`, { headers: me.headers })).status).toBe(200);
+    expect((await t.json(`/api/v1/schedule?kind=${encodeURIComponent(own)}`, { headers: me.headers })).status).toBe(200);
   });
 
   test('the items come by horizon in place order, with parts, waits, proof, and where their dates come from', async () => {

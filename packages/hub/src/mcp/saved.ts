@@ -38,7 +38,7 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
       const observed = await observedForDocument(ctx, doc, head);
       const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
       // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).
-      const live = 'view' in what ? await liveFor(ctx, head.yaml, p, () => undefined) : {};
+      const live = 'view' in what ? await liveFor(ctx, head.yaml, p, () => undefined, doc.id) : {};
       const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, observed: observed.model, thresholdDays, live, draw: what });
       return out.drawn ? { drawn: out.drawn } : { refused: text(out.diagnostics.map(formatDiagnostic).join('\n') || `${address} drew nothing`, true) };
     } catch (err) {

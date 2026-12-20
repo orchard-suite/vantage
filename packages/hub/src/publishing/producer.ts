@@ -16,13 +16,13 @@ import { bundleUrl, freshnessDays, observedForDocument } from '../worker/artifac
 import { storedArtifact } from '../documents/derived.ts';
 import { dayOf } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
-import { LIVE_VIEW_KINDS, isLiveView, loadModelFromText, type ResolvedGoalsView, type ResolvedRoadmapView } from '@vantage/model';
+import { LIVE_VIEW_KINDS, OWN_KIND, isLiveView, loadModelFromText, type ResolvedGoalsView, type ResolvedRoadmapView } from '@vantage/model';
 import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import type { LiveItems } from '@vantage/mcp';
 import { queryRoadmap, roadmapOf } from '../tracking/roadmap-view.ts';
 import { scheduleOf } from '../tracking/schedule.ts';
 import { kindPlace } from '../tracking/scope-map.ts';
-import { kindNamed } from '../tracking/kinds.ts';
+import { kindNamed, kindOfDocument } from '../tracking/kinds.ts';
 import { goalTreeFor } from '../tracking/goals-tree.ts';
 import { keysIn, termKeysIn, type KeyLink } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
@@ -37,7 +37,7 @@ export interface ProducerInput {
 }
 
 /** What each roadmap and goals view draws, as the reader may see it, read here because the render pool reaches no database. */
-export async function liveFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void): Promise<LiveItems> {
+export async function liveFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void, documentId?: string): Promise<LiveItems> {
   const views = (loadModelFromText(yaml).model?.views ?? []).filter((v): v is ResolvedRoadmapView | ResolvedGoalsView => isLiveView(v.kind));
   if (!views.length) return {};
   if (!reader) {
@@ -50,7 +50,14 @@ export async function liveFor(ctx: AppContext, yaml: string, reader: Principal |
   const roadmaps: Record<string, RoadmapData> = {};
   const schedules: Record<string, ScheduleData> = {};
   const goals: Record<string, GoalTreeData> = {};
-  for (const v of views) {
+  // A roadmap of the document's own kind names it with a dot: the kind this document defines.
+  const own = documentId && views.some((v) => v.kind === 'roadmap' && v.of === OWN_KIND) ? (await kindOfDocument(ctx.dbRead, documentId))?.address : undefined;
+  for (const view of views) {
+    const v = view.kind === 'roadmap' && view.of === OWN_KIND ? (own ? { ...view, of: own } : undefined) : view;
+    if (!v) {
+      warn(`roadmap ${view.id} left out: it draws the kind this document defines, and the hub holds no kind of it`);
+      continue;
+    }
     if (v.kind === 'goals') {
       goals[v.id] = (await goalTreeFor(ctx, reader, { cut: v.cut, year: v.year })).data;
       continue;
@@ -102,7 +109,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
         }
       }
     }
-    const live = await liveFor(ctx, yaml, input.reader, input.onWarning);
+    const live = await liveFor(ctx, yaml, input.reader, input.onWarning, document.id);
     const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
     log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {

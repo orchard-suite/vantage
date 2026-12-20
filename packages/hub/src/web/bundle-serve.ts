@@ -38,6 +38,7 @@ import { enqueueDraw } from '../worker/jobs.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { readerTheme } from '../theme.ts';
 import { spaceName } from './library.ts';
+import { kindOfDocument } from '../tracking/kinds.ts';
 import { documentFile } from '../documents/files.ts';
 
 function pending(resolved: ResolvedDocument, message: string, extra: Record<string, unknown>): Record<string, unknown> {
@@ -57,7 +58,9 @@ export async function bundleResponse(ctx: AppContext, c: Context<HubEnv>, resolv
   const moved = ws && p ? await movedViews(ctx.dbRead, p.orgId, resolved.document.id) : {};
   // A reader from whom part of the document is kept reads a copy drawn for them (VAN-2012); a guest is named by no restriction.
   const narrowing = await readerNarrowing(ctx.dbRead, p ?? NO_ONE, resolved.document);
-  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}), ...(stories.length ? { stories } : {}), ...(Object.keys(moved).length ? { moved } : {}) } } : {};
+  // A document that defines a kind draws it by default as a roadmap of its own kind, which the viewer reads at the kind's address.
+  const own = ws && p ? (await kindOfDocument(ctx.dbRead, resolved.document.id))?.address : undefined;
+  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}), ...(stories.length ? { stories } : {}), ...(Object.keys(moved).length ? { moved } : {}), ...(own ? { own } : {}) } } : {};
   if (narrowing) {
     const json = await narrowedBundle(ctx, resolved.document, head, narrowing);
     if (json === undefined) return c.json(pending(resolved, 'this document does not draw as you may read it', { ...hub }));
