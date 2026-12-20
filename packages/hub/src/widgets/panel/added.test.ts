@@ -47,7 +47,8 @@ test('a count and a chart of names show what Orrery added up over every row, nev
   // Days along time are the reader's days: a month that starts at midnight UTC is still its own month west of UTC, and an evening deploy is that evening's day.
   const central = { ...O, zone: 'America/Chicago' };
   const days = { columns: [{ id: 'deployed_at', title: 'Deployed', kind: 'datetime' }], rows: ['2026-01-01T00:00:00Z', '2026-02-15T03:00:00Z'].map((at, i) => ({ key: `d${i}`, values: [at] })), kept: 2 };
-  expect(shapeFrame(days, { show: 'bars', x: 'deployed_at', total: 'count' }, central).chart?.labels).toEqual(['Jan 1', 'Feb 14']);
+  const byDay = shapeFrame(days, { show: 'bars', x: 'deployed_at', total: 'count' }, central).chart!;
+  expect(byDay.labels.filter((_, i) => byDay.series[0]!.values[i])).toEqual(['Jan 1', 'Feb 14']);
 
   // A column the view names reads by that name, in place of a title its blueprint never gave it.
   const split = { columns: [{ id: 'month', title: 'month', kind: 'datetime' }, { id: 'ai_cents', title: 'ai_cents', kind: 'number' }], rows: [{ key: 'm', values: ['2026-01-01T00:00:00Z', 5] }], kept: 1 };
@@ -95,7 +96,9 @@ test('a list asks Orrery in its own words: every condition value as text, and ev
   };
   const view = { show: 'bars', x: 'month', y: 'cost_cents', total: 'sum' } as const;
   const spend = await listQuery(plain, { blueprints: ['spend'] }, 6, { field: 'month', range: '1y' }, view);
-  expect('frame' in spend && shapeFrame(spend.frame, view, O).chart).toMatchObject({ prefix: '$', series: [{ values: [7910.89] }] });
+  const monthly = 'frame' in spend ? shapeFrame(spend.frame, view, O).chart : undefined;
+  expect(monthly?.prefix).toBe('$');
+  expect(monthly?.series[0]!.values.filter((v) => v !== null)).toEqual([7910.89]);
   // The range cut it, so its head says which range; a list counted whole says none.
   expect(spend.ranged).toBe(true);
   expect(got.ranged).toBeUndefined();
@@ -150,4 +153,23 @@ test("a panel's own columns say its caption, its change, its light, and its targ
   expect(refused({ show: 'stacked-bars', colors: { web: 'green' } })).toContain('a color is a hex color');
   expect(refused({ show: 'stat', light: 'pace' })).toContain('light reads its column by tones');
   expect(refused({ show: 'table', delta: 'change' })).toBe('delta draws on stat, gauge, headline, not on table');
+});
+
+test('a chart along time spans every day of the range it says it shows, empty where nothing fell but a count, and a trend point at midnight UTC keeps its own day', () => {
+  const at = { range: '7d' as const, zone: 'America/Chicago', now: Date.parse('2026-03-01T18:00:00Z') };
+  const rows = [
+    { key: 'a', values: ['2026-02-25T15:00:00Z', 2] },
+    { key: 'b', values: ['2026-02-27T15:00:00Z', null] },
+  ];
+  const f = { columns: [{ id: 'at', title: 'At', kind: 'datetime' }, { id: 'cost', title: 'Cost', kind: 'number' }], rows, kept: 2 };
+  const chart = shapeFrame(f, ViewSchema.parse({ show: 'bars', x: 'at', y: 'cost', total: 'sum' }), at).chart!;
+  expect(chart.labels).toEqual(['Feb 22', 'Feb 23', 'Feb 24', 'Feb 25', 'Feb 26', 'Feb 27', 'Feb 28', 'Mar 1']);
+  expect(chart.series[0]!.values).toEqual([null, null, null, 2, null, null, null, null]);
+  const dates = { columns: [f.columns[0]!], rows: rows.map((r) => ({ key: r.key, values: [r.values[0]] })), kept: 2 };
+  const counted = shapeFrame(dates, ViewSchema.parse({ show: 'bars', x: 'at', total: 'count' }), at).chart!;
+  expect(counted.series[0]!.values).toEqual([0, 0, 0, 1, 0, 1, 0, 0]);
+  const trend = { columns: [{ id: 'title', title: 'Title' }, { id: 'calls', title: 'Calls', kind: 'trend' }], rows: [{ key: 'api', values: ['Orders', { points: [{ at: '2026-02-28T00:00:00.000Z', value: 5 }, { at: '2026-03-01T00:00:00.000Z', value: 7 }] }] }], kept: 1 };
+  const drawn = shapeFrame(trend, ViewSchema.parse({ show: 'line', y: 'calls' }), at).chart!;
+  expect(drawn.labels.slice(-2)).toEqual(['Feb 28', 'Mar 1']);
+  expect(drawn.series[0]!.values).toEqual([null, null, null, null, null, null, 5, 7]);
 });

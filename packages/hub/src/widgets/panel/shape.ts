@@ -57,24 +57,52 @@ function timeLabel(iso: string, span: number, zone: string): string {
   return span <= 2 * 86_400_000 ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone });
 }
 
-/** Each row a series along time, from its trend cells (`at`), cut to the range. */
+/** Whether a range is short enough that its chart stops at each hour; a longer one stops at each day. */
+const byHour = (range: Range): boolean => RANGE_MS[range] <= 2 * 86_400_000;
+
+/** A time's day stop: a time at midnight UTC is a date with no time, and keeps its own day; any other time is its day where the reader is. */
+function dayStopper(zone: string): (iso: string) => string {
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  return (iso) => (MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
+}
+
+/** Every stop of the range, oldest first, so a chart along time spans the whole range it says it shows: each hour of a short range, else each day where the reader is. */
+function rangeStops(o: ShapeOptions): string[] {
+  const from = o.now - RANGE_MS[o.range];
+  if (byHour(o.range)) {
+    const out: string[] = [];
+    for (let t = Math.floor(from / 3_600_000) * 3_600_000; t <= o.now; t += 3_600_000) out.push(`${new Date(t).toISOString().slice(0, 13)}:00:00Z`);
+    return out;
+  }
+  const day = dayStopper(o.zone);
+  const out = new Set<string>();
+  // Half a day at a time, so a day a clock change makes short is never stepped over.
+  for (let t = from; t <= o.now; t += 43_200_000) out.add(day(new Date(t).toISOString()));
+  out.add(day(new Date(o.now).toISOString()));
+  return [...out];
+}
+
+/** Each row a series along time, from its trend cells (`at`), cut to the range. A long range draws each day's last point, and every day of the range, empty where the trend holds none. */
 function trendChart(f: Frame, at: number, o: ShapeOptions, unit: string | undefined): ChartData {
   const from = o.now - RANGE_MS[o.range];
+  const hourly = byHour(o.range);
+  const day = dayStopper(o.zone);
   const byTime = new Map<string, Map<number, number>>();
   const name = index(f, 'title');
   f.rows.slice(0, MOST_SERIES).forEach((r, k) => {
     const t = r.values[at];
     if (!isTrend(t)) return;
-    for (const p of t.points) {
+    for (const p of [...t.points].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
       if (new Date(p.at).getTime() < from) continue;
-      (byTime.get(p.at) ?? byTime.set(p.at, new Map()).get(p.at)!).set(k, p.value);
+      const stop = hourly ? p.at : day(p.at);
+      (byTime.get(stop) ?? byTime.set(stop, new Map()).get(stop)!).set(k, p.value);
     }
   });
-  const times = [...byTime.keys()].sort();
+  const times = [...new Set([...(hourly ? [] : rangeStops(o)), ...byTime.keys()])].sort();
   const span = times.length ? new Date(times[times.length - 1]!).getTime() - new Date(times[0]!).getTime() : 0;
   const unitOf = f.rows.map((r) => r.values[at]).find(isTrend)?.unit;
   return {
-    labels: times.map((t) => timeLabel(t, span, o.zone)),
+    labels: times.map((t) => timeLabel(t, hourly ? span : Math.max(span, 3 * 86_400_000), o.zone)),
     series: f.rows.slice(0, MOST_SERIES).map((r, k) => ({ name: cellText(r.values[name >= 0 ? name : 0]) || r.key, values: times.map((t) => byTime.get(t)?.get(k) ?? null) })),
     ...((unit ?? unitOf) !== undefined ? { unit: (unit ?? unitOf)! } : {}),
   };
@@ -105,13 +133,11 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
   const timeX = alongTime(f, xi);
   // Along time, only the rows inside the range draw.
   const rows = timeX ? inRange(f.rows, xi, o) : f.rows;
-  const xs = rows.map((r) => r.values[xi]);
   // Times across a day or two stop at each hour, and longer ones at each day.
-  const times = timeX ? xs.map((x) => new Date(String(x)).getTime()).filter(Number.isFinite) : [];
-  const hourly = times.length > 0 && Math.max(...times) - Math.min(...times) <= 2 * 86_400_000;
-  // A day stop is the reader's day; a time at midnight UTC is a date with no time, and keeps its own day.
-  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: o.zone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  const stopOf = (iso: string): string => (hourly ? `${iso.slice(0, 13)}:00:00Z` : MIDNIGHT.test(iso) ? iso.slice(0, 10) : dayOf.format(new Date(iso)));
+  // A short range stops at each hour, and a longer one at each day.
+  const hourly = timeX && byHour(o.range);
+  const day = dayStopper(o.zone);
+  const stopOf = (iso: string): string => (hourly ? `${new Date(iso).toISOString().slice(0, 13)}:00:00Z` : day(iso));
   const bucket = new Map<string, Map<string, number[]>>();
   // Each y's budget at each stop, where Orrery holds it to one and nothing splits it: the bound read as the number is.
   const held = si < 0 ? yIdx.flatMap((i) => (f.columns[i]?.budget?.max !== undefined ? [{ name: f.columns[i]!.title, bound: f.columns[i]!.budget!.max! }] : [])) : [];
@@ -145,7 +171,8 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
   const sumAt = (x: string): number => [...(bucket.get(x)?.values() ?? [])].flat().reduce((a, b) => a + b, 0);
   // A source that orders its stops itself draws every one, in its order, those with nothing at zero.
   const ordered = !timeX && f.order !== undefined;
-  let stops = ordered ? [...f.order!] : [...bucket.keys()];
+  // Along time, every stop of the range draws, so the chart spans the range it says it shows: a count where no row fell is zero, and any other total is empty there.
+  let stops = ordered ? [...f.order!] : timeX ? [...new Set([...rangeStops(o), ...bucket.keys()])] : [...bucket.keys()];
   if (timeX) stops.sort();
   else if (!ordered) stops.sort((a, b) => sumAt(b) - sumAt(a));
   const keep = v.rows ?? (ordered ? stops.length : (KEEP[v.show] ?? KEEP_ANY));
