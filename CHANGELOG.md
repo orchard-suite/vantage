@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.121.0](https://github.com/orchard-suite/vantage/compare/v7.120.1...v7.121.0) (2026-12-20)
+
+### Features
+
+* **vantage:** pick sprout's steps and folds ([f2e25f2](https://github.com/orchard-suite/vantage/commit/f2e25f2c0217e139980ea96946fcf5cbb808a589))
+
 ## [7.120.1](https://github.com/orchard-suite/vantage/compare/v7.120.0...v7.120.1) (2026-12-20)
 
 ### Bug Fixes
