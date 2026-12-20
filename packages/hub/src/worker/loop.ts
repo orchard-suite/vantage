@@ -56,6 +56,7 @@ import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { reconcileIndex } from '../indexing/reconcile.ts';
+import { startingPlans } from '../tracking/space-plans.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
@@ -250,7 +251,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'job-grant') return askGrant(ctx, job.org_id, String(job.payload['user']));
     if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'bundle-notices') return runBundleNotices(ctx, job);
-    if (job.kind === 'space-lists') return listsFor(ctx, String(job.payload['workspace']));
+    // A new space keeps its lists, and starts with its Now and Next plans (VAN-3211).
+    if (job.kind === 'space-lists') return listsFor(ctx, String(job.payload['workspace'])).then(async (made) => [...made, ...(await startingPlans(ctx, String(job.payload['workspace'])))]);
     if (job.kind === 'rekey') return rekeySpace(ctx, String(job.payload['workspace']));
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));

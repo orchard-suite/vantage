@@ -4025,9 +4025,9 @@ views:
   item's holder lets go. `aside: true` marks the one `not-started`
   state where work its owner set aside waits: it keeps its progress,
   and no roadmap finding asks anything of it.
-  `start_limit: 1` on a type caps how many items
-  each epic starts at a time (VAN-3165). `now_limit: 4` caps the top
-  level epics a program holds in `now` (VAN-3164); `0` turns it off.
+  `start_limit` and `now_limit` are retired (VAN-3211): a type that
+  still has them is read, and neither holds anything back. Only builders
+  at once and spend hold a start.
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
   it, every board that shows the state marks it, counting every item of
   the type whatever a board narrows to; a person's move still lands. The
@@ -7673,6 +7673,9 @@ A plan is a set of work a person chose, in the order they gave
 owner (the person who made it, unless it names another), a goal in one
 line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
 `draft`, `running`, and `closed`, and only a person runs or closes one.
+A new personal or team space starts with two drafts with no dates, `Now`
+and `Next`, its owner's; work in neither is the backlog. A space that
+holds work or plans already gets none.
 
 - Any item may be in a plan: a story, a bug, a task, a person's work
   and an agent's alike, from any space its person writes. An item is in
@@ -9462,9 +9465,10 @@ the Inbox's free to start, and an order's check (VAN-5055).
   one go the same way, at every depth: horizon first, then place, as every
   list shows them. A place is only written against its own horizon.
 - An item with open parts is never next; its first open part is.
-- An item held, blocked, waiting on its question's answer, or past its
-  epic's start limit is skipped, and the answer says why. A started
-  item paused is next in its turn: it resumes.
+- An item held, blocked, or waiting on its question's answer is
+  skipped, and the answer says why. A part started beside it holds
+  nothing back (VAN-3211). A started item paused is next in its turn:
+  it resumes.
 - Asked for a program, the answer is the next item of each running
   epic (one with an item started), in the epics' order. With none
   running, it is the first epic that has a next item.
@@ -9475,14 +9479,15 @@ the Inbox's free to start, and an order's check (VAN-5055).
   what a chief of staff hands out.
 - The program read names, after the epics, each open item in the
   program that no epic reaches: under no open roadmap item and in no
-  kind with a start limit, such as a person's task left under an epic
+  kind that lines up as epics, such as a person's task left under an epic
   that shipped. No next answer would name it, so it is listed `off the
   roadmap` with what it sits under. Sort each under an epic, or close
   it. An order that closes says the same in its wake: the roadmap's next
   goal and each item off the roadmap, or that the program holds none.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
-  for one roadmap. The queue gives a program's items in this lineup and
-  holds back what is skipped. An order starts its items in this lineup,
+  for one roadmap. The queue gives a running plan's work first, in the
+  plan's order, then a program's items in this lineup, and holds back
+  what is skipped. An order starts its items in this lineup,
   so a move on the roadmap changes what it starts next.
 
 #### The path to an item {#the-path}
@@ -9496,13 +9501,13 @@ the lineup above across every program on the hub:
   owner to hand it out. A question waits on its answer, a proposed record on
   its ruling, an item at an approval on that approval, and a held item on
   the person who holds it. Only a step the item cannot finish without is
-  one: a person step on its own parts, on what they wait on, or on a
-  started item that fills its line's start limit. An item only ahead of it
+  one: a person step on its own parts, on what they wait on, or, when
+  started work takes every builder, on that work. An item only ahead of it
   in a line delays it and blocks nothing, so its question or its gate is
   never a person step here; the path counts such items in one line.
 - **Lanes, side by side.** Each lane is one line of the lineup: an
   epic and its parts, or work under no epic. A lane takes its
-  steps in the lineup, as many at once as its start limit, its started
+  steps in the lineup, as many at once as builders allow, its started
   items first. An item ahead that the lineup passes over now (held,
   blocked, or asked) does not stand before it, and is named.
 - **Waits followed to their end.** Every open item it waits on is a step,
@@ -9581,15 +9586,11 @@ document.
   every part is done the moment it has one ships at once, and proof never
   takes it back.
 - An epic and every part under it are one line of work; work under
-  no epic is one line of its own, per type (VAN-3165). An epic
-  starts at most its type's `start_limit` items at a time (1 on the
-  roadmap item; `start_limit: 0` turns it off). A started item is one
-  building or paused with no open part; an item paused counts until it
-  ships, drops, or is set aside. A hold or a claim that would start one
-  more is refused with 409, naming the epic, each started item, and
-  who holds it or that nobody does: finish one, or have its owner set it
-  aside. A claim on an epic with open parts, or a commit, is never
-  refused. The type's outline and its roadmap list what is in flight
+  no epic is one line of its own, per type (VAN-3165). A line orders
+  the work and holds none back: an epic starts as many parts as a
+  person starts, and only builders at once and spend hold a start
+  (VAN-3211). A started item is one building or paused with no open
+  part. The type's outline and its roadmap list what is in flight
   first, by epic, each item with who holds it or that nobody does.
   Both then say how fast the type fills and empties (`filed and closed:`,
   VAN-3186): the items filed in each of the last four weeks, and how long
@@ -9838,10 +9839,8 @@ document.
     accepts. The answer names it. Asked again, it names the one that
     waits. A new item you file into `now` lands in `next` and asks the
     same way. You never make the move, and never accept it.
-  - `now` holds at most the type's `now_limit` epics for a
-    program (4 on the roadmap item). A yes past it is refused with 409,
-    naming each epic now holds: the owner moves one out first. A part
-    goes into `now` beside its epic and never counts.
+  - `now` holds every epic its owner moves in; its old cap is retired
+    (VAN-3211). A part goes into `now` beside its epic.
   - A move out of `now` asks nobody.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
@@ -10273,11 +10272,10 @@ anyone for an estimate.
   of work like it: its owner's when they have five or more, else its
   type's, else all work. It starts once everything it `waits-on` has
   finished and a slot in its lane is free. An item in a line of the
-  lineup (guide#the-one-order) queues in that line, in the lineup's
-  order, as many at once as its kind's start limit, exactly as its
-  `#path` lays it out. A line nobody has handed out yet counts as if it
-  were handed out today, and the forecast says so. Work in no line
-  queues in its owner's lane in its kind, which works as many items at
+  lineup (guide#the-one-order) takes its place in the lineup's order,
+  and holds nothing back (VAN-3211). A line nobody has handed out yet
+  counts as if it were handed out today, and the forecast says so. All
+  work queues in its owner's lane in its kind, which works as many items at
   once as the estate states, or as its flow measures (finished per day
   times the mean cycle time, at least one). A measured lane never
   finishes work faster than it did: each item holds its slot for at

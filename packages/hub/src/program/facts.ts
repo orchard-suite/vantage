@@ -25,7 +25,7 @@ import { clip } from '../tracking/notices.ts';
 import { questionLine } from '../tracking/question-shape.ts';
 import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
-import type { KindDef } from '../tracking/kinds.ts';
+import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
 import { goalOf, programOf, streamsNext } from '../tracking/next.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
@@ -324,7 +324,7 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 
 /** The lineup's answer for the scope's roadmaps: each running initiative's next item. Items the reader may not see are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'next' | 'goal'>> {
-  const kinds = (await ctx.dbRead.query<{ id: string }>(`select distinct i.kind_id as id from ${ITEMS} where ${w.sql} and coalesce((k.definition ->> 'startLimit')::int, 0) > 0`, w.params)).map((r) => r.id);
+  const kinds = (await ctx.dbRead.query<{ id: string }>(`select distinct i.kind_id as id from ${ITEMS} where ${w.sql} and ${LINES_UP}`, w.params)).map((r) => r.id);
   const all = await streamsNext(ctx.dbRead, w.params[0] as string, kinds);
   const streams = programOf(all);
   const goal = goalOf(all);
@@ -342,9 +342,9 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'ne
   return { next, ...shown };
 }
 
-/** Every open item in an initiative of the organization: each open top of a kind with a start limit, and every open part under one, as `next.ts` lays them out. `$1` is the organization. */
+/** Every open item in an initiative of the organization: each open top of a kind that lines up as epics, and every open part under one, as `next.ts` lays them out. `$1` is the organization. */
 const IN_STREAM = `with recursive t(id) as (
-    select x.id from items x join item_kinds xk on xk.id = x.kind_id where x.org_id = $1 and coalesce((xk.definition ->> 'startLimit')::int, 0) > 0 and x.parent_id is null and x.class in ('not-started', 'in-progress')
+    select x.id from items x join item_kinds xk on xk.id = x.kind_id where x.org_id = $1 and xk.root = 'roadmap-item' and x.parent_id is null and x.class in ('not-started', 'in-progress')
     union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
   select id from t`;
 

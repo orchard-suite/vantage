@@ -17,7 +17,7 @@ import { notFound } from '../http.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { kindNamed, type KindDef, type KindRow } from './kinds.ts';
+import { kindNamed, type KindDef, type KindRow, linesUp } from './kinds.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import { compileQuery } from './query-compile.ts';
 import { ownerLabels } from './owner.ts';
@@ -206,7 +206,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   const milestone = milestones[0];
   // Started work comes first, by stream, where a kind drawn counts it (VAN-3164).
-  const counting = kinds.filter((k) => k.definition.startLimit || restOf(k.definition));
+  const counting = kinds.filter((k) => linesUp(k.definition) || restOf(k.definition));
   const flying = counting.length ? await inFlight(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
   const link = (x: { workspace: string; key: string }): string => itemUrl(x.workspace, x.key);
   const inFlightData = flying?.map((g) => ({ ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}), items: g.items.map((x) => ({ key: x.key, title: x.title, stateText: stateTextOf(defs.get(x.kindId) ?? counting[0]!.definition, x.state), url: link(x), ...(x.holder ? { holder: x.holder } : {}) })) }));

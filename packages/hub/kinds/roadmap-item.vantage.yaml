@@ -12,8 +12,6 @@ kind:
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
   lifecycle: lifecycle
-  start_limit: 1
-  now_limit: 4
 views:
   - id: lifecycle
     kind: lifecycle

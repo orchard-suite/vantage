@@ -8,9 +8,10 @@
  * initiative shares one line of its own, last. Inside an initiative, place orders
  * the parts, at every depth, and a place is horizon, then rank, as every
  * list shows it. An item with open parts is never next; its
- * first open part is. An item that is held, blocked, asks a question, or
- * would start one past its initiative's limit is skipped, and the answer says
- * why. Asked for a program, the answer is the next item of each running
+ * first open part is. An item that is held, blocked, or asks a question
+ * is skipped, and the answer says why. An epic starts as many of its parts
+ * as builders are free: only builders at once and spend hold a start
+ * (VAN-3211). Asked for a program, the answer is the next item of each running
  * initiative (one with an item started or held), in the initiatives' order; with
  * none running, the first initiative that has a next item. The next goal to
  * hand out is the first initiative not running that has a next item: its
@@ -20,7 +21,7 @@ import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { kindById, type KindDef } from './kinds.ts';
+import { kindById, LINES_UP, type KindDef } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, WAITS } from './facts.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -150,7 +151,7 @@ const item = (n: Node): NextItem => ({ id: n.id, key: n.key, title: n.title, sta
 
 /** Each initiative of these kinds and its next item, in the lineup. */
 export async function streamsNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
-  const { streams, defs, nodes } = await laidOut(db, orgId, kindIds);
+  const { streams, nodes } = await laidOut(db, orgId, kindIds);
   const people = await personLabels(db, nodes.flatMap((n) => n.holders));
   const agents = await agentLabels(db, nodes.map((n) => n.claim_agent));
   const holder = (n: Node): string | undefined => (n.holders.length ? n.holders.map((id) => people.get(id) ?? id).join(', ') : n.claim_agent ? (agents.get(n.claim_agent) ?? 'an agent') : undefined);
@@ -161,16 +162,7 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
     let next: NextItem | undefined;
     for (const n of s.leaves) {
       const by = holder(n);
-      const limit = defs.get(n.kind_id)?.startLimit ?? 0;
-      const why = by
-        ? `held by ${by}`
-        : n.blocked
-          ? `waits on ${n.waits.length ? n.waits.join(', ') : 'a ticket or a run'}`
-          : n.asked
-            ? 'waits on the answer to its question'
-            : n.class === 'not-started' && limit && started.length >= limit
-              ? `its epic starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${started.map((x) => x.key).join(', ')} ${started.length === 1 ? 'is' : 'are'} started`
-              : undefined;
+      const why = by ? `held by ${by}` : n.blocked ? `waits on ${n.waits.length ? n.waits.join(', ') : 'a ticket or a run'}` : n.asked ? 'waits on the answer to its question' : undefined;
       if (!why) {
         next = item(n);
         break;
@@ -207,15 +199,13 @@ export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextIt
  * item in no roadmap tree of these kinds is left out.
  */
 export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]): Promise<Map<string, Place>> {
-  const { streams, defs } = await laidOut(db, orgId, kindIds);
+  const { streams } = await laidOut(db, orgId, kindIds);
   const out = new Map<string, Place>();
   let at = 0;
   for (const s of streams) {
-    const started = s.leaves.filter((n) => n.class === 'in-progress').length;
     const leaves = new Set(s.leaves.map((n) => n.id));
     for (const n of s.all) {
-      const limit = defs.get(n.kind_id)?.startLimit ?? 0;
-      const skip = !leaves.has(n.id) ? 'its open parts are the work' : n.class === 'not-started' && limit && started >= limit ? `its epic starts ${limit} at a time, and ${started} ${started === 1 ? 'is' : 'are'} started` : undefined;
+      const skip = leaves.has(n.id) ? undefined : 'its open parts are the work';
       out.set(n.id, { key: n.key, program: s.kindId, at: at++, ...(skip ? { skip } : {}) });
     }
   }
@@ -230,9 +220,9 @@ export interface Place {
   readonly skip?: string;
 }
 
-/** The kinds of an organization whose items count in initiatives: each kind with a start limit (VAN-3165). */
+/** The kinds of an organization whose items line up as epics and their parts (VAN-3211). */
 export async function streamKinds(db: Db, orgId: string): Promise<string[]> {
-  return (await db.query<{ id: string }>("select id from item_kinds where org_id = $1 and coalesce((definition ->> 'startLimit')::int, 0) > 0 order by address", [orgId])).map((r) => r.id);
+  return (await db.query<{ id: string }>(`select k.id from item_kinds k where k.org_id = $1 and ${LINES_UP} order by k.address`, [orgId])).map((r) => r.id);
 }
 
 /**

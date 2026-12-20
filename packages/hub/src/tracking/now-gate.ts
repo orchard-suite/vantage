@@ -3,9 +3,9 @@
  * new item lands in `later` unless its body says the cost seen in use
  * that pulls it. A move into `now` is its owner's yes: a person who owns
  * the item makes it, and anyone else's move (an agent's always) waits as
- * a proposal on the owner's Desk, which one press accepts. `now` holds at
- * most the kind's `now_limit` initiatives for a program, and a yes
- * past it waits and says why. A move out of `now` asks nobody.
+ * a proposal on the owner's Desk, which one press accepts. Now has no cap
+ * (VAN-3211): only builders at once and spend hold a start. A move out of
+ * `now` asks nobody.
  *
  * Every write passes `judgeNow` as it appends, so no door skips the gate;
  * `throughNow` turns a move the writer may not make into its proposal.
@@ -55,25 +55,11 @@ export function landsIn(def: KindDef, labels: Record<string, LabelValue>, body: 
 /** An item named in a title the hub writes, by its own title (VAN-0023). */
 const quoteTitle = (title: string): string => `"${title.length > 50 ? `${title.slice(0, 47).trimEnd()}...` : title}"`;
 
-/** Why a move of the item into now waits on the program's cap, if it does: the initiatives now holds, by key and title. Parts never count. */
-export async function nowFull(db: Db, def: KindDef, s: { readonly id: string; readonly key: string; readonly orgId: string; readonly kindId: string; readonly scope: string | null }): Promise<string | undefined> {
-  const limit = def.nowLimit ?? 0;
-  if (!limit) return undefined;
-  const held = await db.query<{ key: string; title: string }>(
-    `select i.key, i.title from items i where i.org_id = $1 and i.kind_id = $2 and i.id <> $3 and i.parent_id is null and i.class in ('not-started', 'in-progress')
-        and i.labels ->> 'horizon' = 'now' and i.scope is not distinct from $4 order by i.rank nulls last, i.key`,
-    [s.orgId, s.kindId, s.id, s.scope],
-  );
-  if (held.length < limit) return undefined;
-  const program = s.scope ?? 'its program';
-  return `${s.key} waits: now holds ${held.length} epic${held.length === 1 ? '' : 's'} for ${program} and its cap is ${limit} (VAN-3164): ${held.map((h) => `${h.key} (${h.title})`).join(', ')}. Move one out of now, and ${s.key} may go in`;
-}
-
 /**
  * The gate, as each event of a write is appended: an event that puts an
  * item of a gated kind into now passes only as its owner's yes. An
- * initiative needs a cost seen in use and a place under the cap; a part
- * carries its initiative's cost and holds no place. An import or a mirror
+ * initiative needs a cost seen in use; a part carries its initiative's
+ * cost. An import or a mirror
  * brings what already happened, and passes.
  */
 export async function judgeNow(tx: Db, p: Principal, prior: ItemState | undefined, e: { readonly id: string; readonly data: EventData }, all: readonly { readonly id: string; readonly data: EventData }[], quiet: boolean | undefined): Promise<void> {
@@ -88,8 +74,6 @@ export async function judgeNow(tx: Db, p: Principal, prior: ItemState | undefine
   if (s.parent || all.some((x) => x.id === e.id && x.data.type === 'linked' && x.data.rel === 'part-of')) return;
   const text = s.bodyId ? ((await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
   if (!seenInUse(text)) throw badRequest(`${s.key} names no cost seen in use, so it may not be in now (ORC-0072); write its Seen in use section first: time a person lost, work that waited, something that broke, or something nobody was told`);
-  const full = await nowFull(tx, def, s);
-  if (full) throw new HttpError(409, full);
 }
 
 /**
@@ -146,10 +130,9 @@ export async function askNow(ctx: AppContext, p: Principal, f: Found, key: strin
   const already = await asking(ctx, f);
   if (already) return { status: 'unchanged', key: s.key, line: `${s.key} already waits for its owner's yes to go into now: ${already} asks them` };
   const owner = (await ownerLabels(ctx.db, [s.owner])).get(`${s.owner.kind}:${s.owner.id}`)!;
-  const full = outcome ? undefined : await nowFull(ctx.db, f.kind.definition, s);
   const reason = cost.replace(/\s+/g, ' ').slice(0, 1_000);
   const body = [
-    `${s.title}: it names a cost seen in use, so it asks to be worked now.${full ? `\n\n${full}.` : ''}`,
+    `${s.title}: it names a cost seen in use, so it asks to be worked now.`,
     '```proposal',
     `reason: ${JSON.stringify(reason)}`,
     `evidence: [${JSON.stringify(s.key)}]`,
@@ -161,8 +144,8 @@ export async function askNow(ctx: AppContext, p: Principal, f: Found, key: strin
   for (const kind of await proposalKinds(ctx, p, f)) {
     try {
       const made = await put(ctx, p, { kind, title: `Start work on ${quoteTitle(s.title)} now`, byHub: true, owner, scope: s.scope, body }, key && `${key}:now`);
-      ctx.log.info('roadmap.now-asked', { item: s.key, proposal: made.key, full: !!full });
-      return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them in their Inbox (VAN-3164)${full ? `; ${full}` : ''}` };
+      ctx.log.info('roadmap.now-asked', { item: s.key, proposal: made.key });
+      return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them in their Inbox (VAN-3164)` };
     } catch (err) {
       last = err;
     }

@@ -19,6 +19,7 @@ import { abort } from './abort.ts';
 import { startItem } from './start.ts';
 import { orderPageOf } from '../web/order-page.ts';
 import { planPageOf } from '../web/plan-page.ts';
+import { startingPlans } from './space-plans.ts';
 
 /** Work builders take, in a list of its own. */
 const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
@@ -48,7 +49,28 @@ async function seeded() {
   return { t, ...t.made, one, two, three, four, inPlan, refusal };
 }
 
+/** A person whose space nothing was written to yet. */
+const fresh = world(async (t) => {
+  const bo = await t.bearer('bo');
+  const own = ((await t.json('/api/v1/workspaces', { headers: bo.headers })).body['workspaces'] as { id: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+  return { p: bo.principal, own };
+});
+
 describe('a plan', () => {
+  test('a new space starts with Now and Next, drafts its owner holds, once; a space that holds work gets none', async () => {
+    const t = await fresh();
+    const { p, own } = t.made;
+    const made = await startingPlans(t.ctx, own.id);
+    const plans = await Promise.all(made.map(async (k) => (await findItem(t.ctx, p, k)).item));
+    expect(plans.map((x) => [x.title, x.class, x.owner?.id])).toEqual([
+      ['Now', 'not-started', p.userId],
+      ['Next', 'not-started', p.userId],
+    ]);
+    expect(await startingPlans(t.ctx, own.id)).toEqual([]);
+    const d = await desk();
+    expect(await startingPlans(d.ctx, d.made.own.id)).toEqual([]);
+  });
+
   test("work joins a plan by its name at the place a person gave, a query reads it back in that order, and leaving takes it out", async () => {
     const w = await seeded();
     expect((await findItem(w.t.ctx, w.p, w.plan)).item.owner).toEqual({ kind: 'user', id: w.p.userId });

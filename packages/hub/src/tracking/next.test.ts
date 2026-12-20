@@ -93,7 +93,7 @@ describe('the one order', () => {
     expect(await w.answer()).toEqual([`${now}:${cache}`]);
   });
 
-  test('an item held, blocked, or past its epic\'s limit is skipped, and the answer says why', async () => {
+  test('an item held or blocked is skipped and the answer says why; a part started beside it holds nothing back (VAN-3211)', async () => {
     const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const held = await w.plan('Cache the price list', { parent: outcome });
@@ -103,15 +103,14 @@ describe('the one order', () => {
     await link(w.t.ctx, w.p, blocked, { rel: 'waits-on', target: other }, 'w1');
     await hold(w.t.ctx, w.p, held, 'me', 'h1');
     const [s] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
-    expect(s?.next).toBeUndefined();
+    expect(s?.next?.key).toBe(waiting);
     expect(s?.skipped.map((x) => [x.key, x.why])).toEqual([
       [held, expect.stringMatching(/^held by /)],
       [blocked, `waits on ${other}`],
-      [waiting, `its epic starts 1 item at a time, and ${held} is started`],
     ]);
   });
 
-  test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each', async () => {
+  test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each, and no epic holds a part back', async () => {
     const w = await seeded();
     const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const list = await w.plan('Cache the price list', { parent: cache });
@@ -136,11 +135,9 @@ describe('the one order', () => {
     expect(board.indexOf(`[${list} (Cache the price list)]`, nextAt)).toBeGreaterThan(nextAt);
     expect(board.indexOf(`[${pick} (Pick orders by aisle)]`, nextAt)).toBeGreaterThan(nextAt);
     expect((await roadmapOf(w.t.ctx, w.p, 'PLAN')).next?.map((s) => `${s.stream?.key}:${s.item?.key}`)).toEqual(expected);
-    // The queue: each epic's next item, in the lineup; the rest wait on their epic.
+    // The queue: every part handed out, in the lineup; no epic holds one back.
     const q = await queue(w.t.ctx, w.session, { kinds: ['PLAN'] });
-    expect(q.cards.map((c) => c.key).slice(0, 2)).toEqual([list, pick]);
-    expect(q.cards.map((c) => c.key)).not.toContain(read);
-    expect(q.cards.map((c) => c.key)).not.toContain(labels);
+    expect(q.cards.map((c) => c.key)).toEqual([list, read, pick, labels]);
     // The program read the chief of staff and the roadmap skill read.
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
     expect(program).toContain(`Prices answer from a cache: [${list}]`);
@@ -151,13 +148,11 @@ describe('the one order', () => {
     // The Desk's free to start.
     const desk = (await deskParts(w.t.ctx, w.p)).parts.freed.map((r) => r.key);
     expect(desk).toEqual(expect.arrayContaining([list, pick]));
-    expect(desk).not.toContain(read);
-    expect(desk).not.toContain(labels);
     // An item's path (VAN-3182): its own line first, then each wait in the line that holds it.
     await link(w.t.ctx, w.p, read, { rel: 'waits-on', target: labels }, 'read-labels');
     const path = (await itemPart(w.t.ctx, w.p, read, 'path'))!;
-    expect(path).toMatch(new RegExp(`lane 1: \\[${cache} .*running, 1 at a time\\n    1\\. \\[${list} .*started\\n    2\\. \\[${read} .*<- this item`));
-    expect(path).toMatch(new RegExp(`lane 2: \\[${ship} .*\\n    1\\. \\[${pick} .*started\\n    2\\. \\[${labels} .*${read} waits on it`));
+    expect(path).toMatch(new RegExp(`lane 1: \\[${cache} .*running\\n    1\\. \\[${list} .*started\\n    2\\. \\[${read} .*<- this item`));
+    expect(path).toMatch(new RegExp(`lane 2: \\[${ship} .*running\\n    1\\. \\[${labels} .*${read} waits on it`));
     expect(path).not.toContain('hand out');
   });
 

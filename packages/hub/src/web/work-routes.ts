@@ -49,7 +49,7 @@ import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, partsModel } from './item-tree.ts';
 import { planPageOf } from './plan-page.ts';
 import { isPlan } from '../tracking/plans.ts';
-import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
+import { classOf, jobKindOf, kindNamed, kindSlug, kindsIn, rootOf, type KindRow, linesUp } from '../tracking/kinds.ts';
 import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -284,7 +284,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       // says so every time, as its card's headline. Work under way with no parts, no parent, no wait, and no line
       // limit has nothing before it, so the page reads nothing for it.
       blockers:
-        !card.goal && (f.item.class === 'not-started' || (f.item.class === 'in-progress' && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))))
+        !card.goal && (f.item.class === 'not-started' || (f.item.class === 'in-progress' && (card.related.partsTotal || linesUp(f.kind.definition) || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))))
           ? await startView(ctx, p, f)
           : undefined,
       keys,

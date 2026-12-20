@@ -81,7 +81,7 @@ describe('forecasts in the hub', () => {
     await link(t.ctx, a, 'ADA-9', { rel: 'waits-on', target: 'ADA-8' }, 'w1');
     await kept(t, a.orgId);
     const [c] = await get(t.ctx, a, ['ADA-9']);
-    expect(c && 'card' in c && c.card.forecast).toBe(`50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}; from 6 cycle times of all work; after ADA-8`);
+    expect(c && 'card' in c && c.card.forecast).toBe(`50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}; from 6 cycle times of all work; as if its line were handed out today; after ADA-8`);
     expect(await itemPart(t.ctx, a, 'ADA-9', 'forecast')).toContain('waits on: ADA-8');
     // Every item ends on or before the milestone's date, so only the forecast puts it at risk.
     const [m] = await get(t.ctx, a, ['ADA-7']);

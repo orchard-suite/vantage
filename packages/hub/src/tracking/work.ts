@@ -31,7 +31,6 @@ import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
-import { startWait } from './streams.ts';
 import { keepOrder, orderHandout } from './handout-order.ts';
 import { fileWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
@@ -83,9 +82,6 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
       const moved = movedLines(staleCard(await movedUnder({ ...ctx, db: tx }, s, new Set((await accessibleWorkspaces(tx, p)).map((x) => x.id)))), s.key);
       throw new HttpError(409, `${s.key} is stale: what it was approved against moved since. ${moved.join('; ')}. Its owner says it still holds or sends it back to be shaped; vantage_queue offers it again then`);
     }
-    // A stream starts one item at a time (VAN-3165): a start past its limit waits and says why.
-    const wait = s.claim && claimedBy(s.claim, p) ? undefined : await startWait(tx, ctx, f.kind.definition, s);
-    if (wait) throw new HttpError(409, wait);
     const run = runOf(p);
     if (began !== undefined && s.claim && holds && claimedBy(s.claim, p)) throw badRequest(`${s.key} is yours already: began goes with the claim that takes an item, for work done before it`);
     const since = await beganOf(tx, p.orgId, actor.run ?? undefined, began);

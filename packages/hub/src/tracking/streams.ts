@@ -94,25 +94,6 @@ export async function startedIn(db: Db, orgId: string, top: StreamTop | null, ki
   return withHolders(db, rows);
 }
 
-/**
- * Why taking this item would start one past its initiative's limit, or
- * undefined when it may start: it is not yet started, it is no initiative
- * with open parts, its kind sets a limit, and its initiative already has that
- * many started items.
- */
-export async function startWait(db: Db, ctx: Pick<AppContext, 'config'>, def: Pick<KindDef, 'startLimit'>, s: Pick<ItemState, 'id' | 'orgId' | 'kindId' | 'key' | 'class'>): Promise<string | undefined> {
-  const limit = def.startLimit ?? 0;
-  if (!limit || s.class !== 'not-started') return undefined;
-  if (await maybe(db, "select 1 as x from items where parent_id = $1 and class in ('not-started', 'in-progress')", [s.id])) return undefined;
-  const link = (x: Pick<Started, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));
-  const top = await streamTop(db, s.id);
-  const started = await startedIn(db, s.orgId, top, s.kindId, s.id);
-  if (started.length < limit) return undefined;
-  const stream = top ? `the epic of ${link(top)}` : 'the epic of work under no epic';
-  const items = started.map((x) => `${link(x)} (${x.holder ? `held by ${x.holder}` : 'nobody holds it'})`).join(', ');
-  return `${s.key} waits: ${stream} starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${items} ${started.length === 1 ? 'is' : 'are'} started (VAN-3165). Finish ${started.length === 1 ? 'it' : 'one'}, or its owner sets it aside, and ${s.key} may start`;
-}
-
 /** Every started item of these kinds' initiatives, by initiative: each initiative in key order, then work under no initiative. */
 export async function inFlight(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly top: StreamTop | null; readonly items: readonly Started[] }[]> {
   if (!kindIds.length) return [];
