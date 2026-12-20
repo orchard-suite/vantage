@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.5](https://github.com/orchard-suite/vantage/compare/v7.112.4...v7.112.5) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** take item calls in the shapes agents send ([ad3f820](https://github.com/orchard-suite/vantage/commit/ad3f820f20da3a3f00d42be58c3de7505b1a25eb))
+
 ## [7.112.4](https://github.com/orchard-suite/vantage/compare/v7.112.3...v7.112.4) (2026-12-20)
 
 ### Bug Fixes
