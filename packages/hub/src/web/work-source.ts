@@ -230,7 +230,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
 }
 
 /** The groupings of the places every piece of work stands in, in the order the Group menu offers them. */
-const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owner', 'l-type'];
+export const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owner', 'l-type'];
 
 /** What a list of items can show and what it opens on: the list by the day filed, for a kind and for all of a space's work alike (VAN-5073); the board and the plan are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {

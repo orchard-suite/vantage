@@ -3656,7 +3656,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the
-  query `workspace: <slug> parent: none` (VAN-3068). Any query reads as a
+  query `workspace: <slug> parent: none` (VAN-3068). Grouped by a place
+  (Domain › Feature, Epic, Plan, Owner, or Type), hierarchy is the
+  grouping (VAN-3211): it reads the work, `workspace: <slug> (epic: * or
+  epic: none)`, and an epic is a group, never a row. Any query reads as a
   roadmap across kinds (`GET /roadmap?query=`), its lanes the outcomes the
   items sit under; a saved query shows as a board, and a roadmap view takes
   a query with or without a kind. A kind's definition is setup: listed under the workspace's

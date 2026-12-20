@@ -48,7 +48,7 @@ import { OFF_THE_LIST } from './off-the-list.ts';
 import type { WorkTabModel } from './work-page.ts';
 import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
-import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { PLACE_GROUPS, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { namedKeys } from './work-features.ts';
 import { factsOf } from '../catalog/features.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
@@ -132,9 +132,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const lineupLook = Boolean(ws) && !current && (dept !== undefined || steer !== undefined) && q['look'] === 'lineup';
   const lineup = lineupLook && steer !== undefined;
   const lineupBase = namesScope(given.query) ? 'state: open sort: lineup' : `scope: ${steer} state: open sort: lineup`;
-  const base = current || !ws ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : dept ? `scope: ${dept} parent: none` : `workspace: ${ws.slug} parent: none`;
-  // What the facets count, and what a query that will not compile falls back to: the space's work, or the saved query itself.
-  const pool = sq ? sq.text : base;
 
   const views = sq ? [...QUERY_VIEWS] : [...viewsOf(current)];
   // A saved query, or a list of requests, reads the work behind each row: a request that waits on it reads its stage (VAN-3211).
@@ -152,6 +149,11 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
   const boardViews = ws && settled.view === 'board' && !lineup ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
   const display = withView(settled, options, boardViews?.active, mine.views?.board?.density);
+  // A space's list reads its top items, each with its parts; grouped by a place, hierarchy is the grouping (VAN-3211), so it reads the work, and an epic is a group, never a row.
+  const spaceBase = `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${PLACE_GROUPS.includes(display.group) ? '(epic: * or epic: none)' : 'parent: none'}`;
+  const base = current || !ws ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : spaceBase;
+  // What the facets count, and what a query that will not compile falls back to: the space's work, or the saved query itself.
+  const pool = sq ? sq.text : base;
   const everyone = resolveDisplay(options, { shared });
   const groupText = (d: Display): string => options.groups.find((g) => g.id === d.group)?.text.toLowerCase() ?? d.group;
   const sharedWords = `${VIEW_TEXT[everyone.view]}${everyone.view === 'board' || everyone.view === 'list' ? `, by ${groupText(everyone)}` : ''}`;
@@ -191,7 +193,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const matched = tallied.total;
   // How many each view the hub keeps holds, across the space's work.
   const viewCounts: Record<string, number> = {};
-  const spaceBase = dept ? `scope: ${dept} parent: none` : `workspace: ${ws?.slug} parent: none`;
   const counted = ws ? [...BUILT_VIEWS.filter((b) => b.count).map((b) => [b.id, b.query] as const), ['today', 'created: today'] as const] : [];
   await Promise.all(counted.map(async ([id, query]) => (viewCounts[id] = (await runQuery(ctx, p, allOf(spaceBase, query), { within: notWork, limit: 1 }).catch(() => ({ total: 0 }))).total)));
 
