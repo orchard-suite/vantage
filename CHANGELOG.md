@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.113.0](https://github.com/orchard-suite/vantage/compare/v7.112.13...v7.113.0) (2026-12-20)
+
+### Features
+
+* **vantage:** a shared chat's act waits for Send ([f7c6bce](https://github.com/orchard-suite/vantage/commit/f7c6bce3fb5b903064c0178fd1b63783b5462e7b))
+
+### Bug Fixes
+
+* **vantage:** a part never blocks its parent's start ([813c7e4](https://github.com/orchard-suite/vantage/commit/813c7e4b9f1bf3ac5b5c91aecdfbacc331628dcd))
+
 ## [7.112.13](https://github.com/orchard-suite/vantage/compare/v7.112.12...v7.112.13) (2026-12-20)
 
 ### Bug Fixes
