@@ -19,6 +19,7 @@ import { Head } from './frame.tsx';
 import { Chart, SceneView } from './chart.tsx';
 import { PanelGrid } from './panel-grid.tsx';
 import { Cell, PanelTable, Spark } from './panel-table.tsx';
+import { Tooltip, TooltipPopup, TooltipTrigger } from '../chat/ui/tooltip.tsx';
 
 /** How tall a chart draws in a panel. */
 export const CHART_HEIGHT = 220;
@@ -134,6 +135,21 @@ function Body({ d }: { readonly d: PanelData }) {
   return d.show === 'list' ? <PanelList frame={d.frame} /> : <PanelTable frame={d.frame} wide={d.show === 'grid'} />;
 }
 
+/** The range a panel's head names, so a reader can trust it: the page's, the panel's own, or none, because it counts what holds now. */
+function RangeMark({ data }: { readonly data: PanelData }) {
+  if (data.hint) return <span className="wg-hint">{data.hint}</span>;
+  if (data.note !== undefined) return null;
+  if (data.ranged && !data.own) return <span className="wg-hint">{RANGE_WORD[data.range]}</span>;
+  const own = data.ranged === true;
+  const tip = own ? `This card keeps its own range, the ${RANGE_WORD[data.range].toLowerCase()}. The page range does not change it.` : 'Counts what is true right now. The page range does not change it.';
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className={`wg-hint pn-range${own ? ' own' : ''}`} tabIndex={0} aria-label={`${own ? RANGE_WORD[data.range] : 'Now'}. ${tip}`} />}>{own ? RANGE_WORD[data.range] : 'Now'}</TooltipTrigger>
+      <TooltipPopup side="bottom">{tip}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
 export function PanelWidget({ data, size }: { readonly data: PanelData | Unread; readonly size: WidgetSize }) {
   if (isUnread(data))
     return (
@@ -143,10 +159,11 @@ export function PanelWidget({ data, size }: { readonly data: PanelData | Unread;
       </section>
     );
   const more = data.href ? { href: data.href, text: data.href.startsWith('/') ? 'Open' : 'Open in Orrery' } : undefined;
-  const ranged = data.ranged === true;
   return (
     <section className={`wg pn pn-as-${data.show}`} aria-label={data.name}>
-      <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} hint={data.hint ?? (ranged ? RANGE_WORD[data.range] : undefined)} more={more} />
+      <Head kind="panel" size={size} icon={iconOf(data.show)} title={data.name} more={more}>
+        <RangeMark data={data} />
+      </Head>
       {data.empty && !data.stat && !data.headline?.length && data.note === undefined ? <EmptyState spot="panel" size={size} /> : <Body d={data} />}
       {data.caption ? <p className="pn-foot">{data.caption}</p> : null}
     </section>

@@ -85,7 +85,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFil
       name: got.title,
       show: view.show,
       range: f.range,
-      ...(got.ranged || shaped.ranged ? { ranged: true } : {}),
+      ...(got.ranged || shaped.ranged ? { ranged: true, ...(spec.range ? { own: true } : {}) } : {}),
       ...(got.href ? { href: got.href } : {}),
       ...shaped,
       ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: view.caption !== undefined ? answerWithout(got.answer, view.caption) : got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),

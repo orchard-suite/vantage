@@ -17,6 +17,9 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pn .wg-h{margin:-4px -4px 0 0}
 .db-cell .pn .wg-h{flex-wrap:wrap}
 .pn .wg-hint{white-space:nowrap}
+.pn-range{cursor:default}
+.pn-range.own{display:inline-flex;align-items:center;gap:5px;color:var(--health-risk)}
+.pn-range.own::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .wg-h.sub{row-gap:2px}
 .wg-sub{flex-basis:100%;order:9;margin:0;font-size:var(--fs-s);line-height:1.4;color:var(--muted);text-transform:none;letter-spacing:0}
 .pn-why{margin:0;font-size:var(--fs-m);color:var(--muted)}
