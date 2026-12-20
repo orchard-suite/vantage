@@ -40,10 +40,8 @@ function Acts({ a, open, quiet, answer }: { readonly a: TodayAsk; readonly open:
         say(`${r.key}: ${act.outcome ? act.outcome.after : `${act.label}, done.`}`);
         return refresh();
       })
-      .catch((e: Error) => {
-        setBusy(false);
-        say(e.message || 'That did not work.');
-      });
+      .catch((e: Error) => say(e.message || 'That did not work.'))
+      .finally(() => setBusy(false));
   };
   return (
     <div className="ak-acts" role="group" aria-label="Your answer">
@@ -169,7 +167,8 @@ export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; 
       <Head kind="asks" size={size} icon="inbox" count={data.total} more={{ href: deskHref('needs'), text: more ? `All ${data.total} in the Inbox` : 'Inbox' }} />
       {next ? (
         <>
-          <Next a={next} total={data.total} />
+          {/* Keyed by the ask, so the one that takes the lead after a press starts with its own acts, never the last one's busy press. */}
+          <Next key={next.row.id} a={next} total={data.total} />
           {rest.length ? (
             <div className="ak-queue">
               <div className="ak-lanes" role="group" aria-label="Show one lane">
