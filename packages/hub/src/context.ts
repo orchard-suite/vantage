@@ -4,6 +4,7 @@ import type { ConnectorRegistry } from '@vantage/connectors';
 import type { IndexTargetRegistry, TargetRegistry } from '@vantage/publish';
 import type { Config } from './config.ts';
 import type { Db } from './db/db.ts';
+import type { SecretDrop } from './drop/index.ts';
 import type { BlobStore } from './blob/blob.ts';
 import type { Logger } from './log.ts';
 import type { HubMetrics } from './metrics.ts';
@@ -23,6 +24,8 @@ export interface AppContext {
    */
   readonly dbRead: Db;
   readonly blob: BlobStore;
+  /** Where a secret a person types on a step card goes, when the hub names a store (VAN-2044). */
+  readonly drop?: SecretDrop | undefined;
   readonly log: Logger;
   readonly tracer: Tracer;
   readonly metrics: HubMetrics;

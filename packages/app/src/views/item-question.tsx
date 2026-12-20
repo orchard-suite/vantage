@@ -25,7 +25,7 @@
  * else: hands the item to Sprout's conversation, where the reader says what
  * they want in their own words; the question stays open there too.
  */
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AskCard, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
@@ -47,7 +47,38 @@ const LOOKS = 90;
 const PICK = ' (Recommended)';
 
 /** Why only the person can do a step, as its row says it. */
-const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-in': 'Needs your sign-in', act: 'The hub keeps this act for people', hands: 'Only your hands can do it' };
+const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-in': 'Needs your sign-in', act: 'The hub keeps this act for people', secret: 'A secret only you hold', hands: 'Only your hands can do it' };
+
+/** Where a step's typed secret is sent: beside where its answer goes. */
+const secretApi = (api: string): string => api.replace(/\/answer$/, '/secret');
+
+/**
+ * The box a step that asks for a secret takes it in (VAN-2044). The value
+ * is read from the box only as it is sent and is cleared after; it goes to
+ * a store outside the item, and nothing the page keeps holds it.
+ */
+function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onStore: (value: string) => Promise<boolean> }) {
+  const box = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(false);
+  const store = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault();
+    const el = box.current;
+    if (!el?.value) return;
+    if (!(await onStore(el.value))) return;
+    el.value = '';
+    setTyped(false);
+  };
+  return (
+    <form className="iq-secret" onSubmit={(e) => void store(e)}>
+      <input ref={box} className="field" type="password" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
+      <button className="btn primary sm" disabled={busy || !typed}>
+        <Icon name="lock" size={14} />
+        Store it
+      </button>
+      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. Only the person whose agent asked can read it there, for a short time.</span>
+    </form>
+  );
+}
 
 /**
  * Every step a job needs from its person, as one card (VAN-3188): a row
@@ -65,13 +96,13 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
   const did = card.choices[0]?.label ?? 'I did it';
   const open = card.steps.filter((s) => !gone.includes(s.id));
   // A step that is not the last goes from the card; the last ends the card as any answer does.
-  const answer = (s: StepCard, body: Record<string, unknown>, said: string): Promise<boolean> => {
+  const answer = (s: StepCard, body: Record<string, unknown>, said: string, api: string = card.api): Promise<boolean> => {
     const last = open.every((x) => x.id === s.id);
     const after = last ? (onDone ? () => onDone(`${said}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined) : () => {
       setNote('');
       setGone((g) => [...g, s.id]);
     };
-    return w.run('POST', card.api, { question: s.id, ...body }, after);
+    return w.run('POST', api, { question: s.id, ...body }, after);
   };
   const grant = async (s: StepCard): Promise<void> => {
     if (!s.act) return;
@@ -90,6 +121,7 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
                 {s.late ? `${s.needs ? '. ' : ''}New since your last steps: ${s.late}` : null}
               </p>
             ) : null}
+            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
             <span className="iq-acts">
               {s.act ? (
                 <button type="button" className="btn sm" disabled={w.busy} title={`Your agents may ${s.act.words} from now on, and each time is written down. Revoke it in Settings.`} onClick={() => void grant(s)}>
@@ -99,9 +131,11 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
               <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
                 I cannot
               </button>
-              <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
-                {did}
-              </button>
+              {s.needs === 'secret' ? null : (
+                <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
+                  {did}
+                </button>
+              )}
             </span>
           </li>
         ))}

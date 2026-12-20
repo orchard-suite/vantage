@@ -13,6 +13,7 @@
  * the workers that watch the clock take each minute in turn.
  */
 import type { AppContext } from '../context.ts';
+import { dueDropOrgs } from '../tracking/step-secret.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
 import { enqueue } from './jobs.ts';
 import { blockedReason, scheduledPublications } from '../publishing/repo.ts';
@@ -106,6 +107,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
   // Each minute, the version the catalog offers of every switch that is on, so a newer one that serves nobody reaches the admins at once (ORC-0067).
   if (ctx.config.CATALOG_ASK) for (const orgId of await switchedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'tool-switches', payload: {}, dedupeKey: `tool-switches:${orgId}` });
+  // A typed secret whose time has ended is taken away within the minute (VAN-2044).
+  if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });

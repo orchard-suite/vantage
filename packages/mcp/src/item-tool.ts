@@ -27,7 +27,7 @@ const TASK_FIELDS = z
             .object({
                 title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
                 body: z.string().optional().describe('How to do it, when the title is not enough'),
-                needs: z.enum(STEP_NEEDS).describe('Why only the person can do it: sign-in (their own sign-in, passkey, or account in another system), act (an act the hub keeps for people, such as a fold or publishing a status edition), or hands (anything else only they can do)'),
+                needs: z.enum(STEP_NEEDS).describe('Why only the person can do it: sign-in (their own sign-in, passkey, or account in another system), act (an act the hub keeps for people, such as a fold or publishing a status edition), secret (a password, token, or key only they hold: they type it on the card, the hub keeps it outside the item for a short time, and the answer names where you read it as them; never put a value or a command that carries one in the step), or hands (anything else only they can do)'),
                 act: z.enum(GRANT_ACTS).optional().describe('With needs act, when the hub refused you an act a person may grant their agents (the refusal names it): its card then offers "Let my agents do this", and once granted you take it yourself'),
               })
             .strict(),

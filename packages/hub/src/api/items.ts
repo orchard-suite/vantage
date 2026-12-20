@@ -25,6 +25,7 @@ import { attach, hold, link, move, note, put, release, watch, type WriteAnswer }
 import { abort } from '../tracking/abort.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { answerQuestion, ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
+import { SECRET_MAX, storeSecret } from '../tracking/step-secret.ts';
 import { actOnRun, reportRun, RunReportSchema } from '../tracking/live-run.ts';
 import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
@@ -84,6 +85,7 @@ const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional() }).strict();
 const AlignBody = z.object({ verdict: z.string(), brief: z.string(), line: z.object({ record: z.string(), quote: z.string() }).strict().optional() }).strict();
 const AnswerBody = z.object({ option: z.string().max(200).optional(), options: z.array(z.string().max(200)).min(1).max(8).optional(), text: z.string().optional(), question: z.string().max(64).optional() }).strict();
+const SecretBody = z.object({ question: z.string().min(1).max(64), value: z.string().min(1).max(SECRET_MAX) }).strict();
 const WithdrawBody = z.object({ note: z.string(), question: z.string().max(64).optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
@@ -290,6 +292,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: a question open on the item, with a choice it offers (option; options for a question that takes several), words (text), or both; it clears the question, moves nothing, and tells who asked and who holds it. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: a choice offered, by its label', options: 'optional: several choices, for a question that takes several', text: 'optional: words', question: 'optional: which open question, by id; else the newest that asks you' }, auth: 'viewer' });
   app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/secret', summary: "secret: the value a step of needs secret asks its person for (VAN-2044). The hub hands it once to the store it names, which keeps it for a short time and lets only the person whose agent asked read it, as themselves; the step ends with where it is, and nothing the hub keeps carries the value. A person types it; an agent never sends one", tag: 'items', params: ['item'], body: { question: 'the open step, by id', value: 'the secret' }, auth: 'viewer', responses: { '409': 'the hub names no store, the step is not open, or the hub does not hold the reader\'s id at the sign-in provider' } });
+  app.post('/items/:item/secret', async (c) => answer(c, await storeSecret(ctx, principal(c), item(c), await body(c, SecretBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/withdraw', summary: "withdraw: the side that asked takes back an open question it no longer needs (VAN-3137), with a note that says why: the fact that settled it, or that it was asked in error. It answers nothing; it clears the question and tells the people it asked and the item's holder. The one who asked, an agent acting for the same person, or for a question the hub asked, the item's owner and their agents", tag: 'items', params: ['item'], body: { note: 'why it is withdrawn', question: 'optional: which open question, by id; else the newest your side asked' }, auth: 'viewer' });
   app.post('/items/:item/withdraw', async (c) => answer(c, await withdrawQuestion(ctx, principal(c), item(c), await body(c, WithdrawBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/runs/act', summary: "act on a run that ended asking for a person: retry it, refine it (text: what the next round should do differently, a note to it, then retry), or withdraw it. Each is an event on the broker for the runtime", tag: 'items', params: ['item'], body: { act: 'retry|refine|withdraw', text: 'with refine: what to do differently' }, auth: 'author' });

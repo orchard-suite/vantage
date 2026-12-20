@@ -11,6 +11,7 @@ import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
 import { LanesSchema } from './worker/lanes.ts';
+import { vaultProblem } from './drop/azure.ts';
 import { PricesSchema } from './revise/prices.ts';
 import { CommandChecksSchema } from '@vantage/publish';
 
@@ -105,6 +106,12 @@ export const ConfigSchema = z
     BLOB_DRIVER: z.enum(['fs', 'azure']).default('fs'),
     BLOB_PATH: z.string().min(1).default('./data/blobs'),
     AZURE_BLOB_URL: z.url().optional(),
+    /** The vault a secret typed on a step card goes to, such as https://example.vault.azure.net (VAN-2044). Unset, no step asks for a secret. */
+    SECRET_DROP_VAULT: z.url().optional(),
+    /** That vault's resource id, which names where one person is given the read of one secret. */
+    SECRET_DROP_VAULT_ID: z.string().min(1).optional(),
+    /** How long a typed secret is kept before the hub takes it away, in minutes. */
+    SECRET_DROP_MINUTES: int(5, 60),
     WORKER_EMBEDDED: bool.default(false),
     PORT: int(1, 4848),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
@@ -289,6 +296,11 @@ export const ConfigSchema = z
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });
     if (cronProblem(c.INDEX_RECONCILE_CRON)) ctx.addIssue({ code: 'custom', path: ['INDEX_RECONCILE_CRON'], message: `INDEX_RECONCILE_CRON: ${cronProblem(c.INDEX_RECONCILE_CRON)}` });
     if (cronProblem(c.DUE_NOTICE_CRON)) ctx.addIssue({ code: 'custom', path: ['DUE_NOTICE_CRON'], message: `DUE_NOTICE_CRON: ${cronProblem(c.DUE_NOTICE_CRON)}` });
+    if (Boolean(c.SECRET_DROP_VAULT) !== Boolean(c.SECRET_DROP_VAULT_ID)) ctx.addIssue({ code: 'custom', path: ['SECRET_DROP_VAULT'], message: 'SECRET_DROP_VAULT and SECRET_DROP_VAULT_ID are set together' });
+    if (c.SECRET_DROP_VAULT && c.SECRET_DROP_VAULT_ID) {
+      const problem = vaultProblem({ url: c.SECRET_DROP_VAULT, id: c.SECRET_DROP_VAULT_ID });
+      if (problem) ctx.addIssue({ code: 'custom', path: ['SECRET_DROP_VAULT'], message: problem });
+    }
     if (c.BLOB_DRIVER === 'azure' && !c.AZURE_BLOB_URL) {
       ctx.addIssue({ code: 'custom', path: ['AZURE_BLOB_URL'], message: 'AZURE_BLOB_URL is required when BLOB_DRIVER=azure' });
     }
