@@ -55,7 +55,11 @@ export function azureDrop(o: AzureDropOptions): SecretDrop {
   const remove = async (name: string, access: string | undefined): Promise<boolean> => {
     if (access) {
       const res = await call(`${ARM}/.default`, `${ARM}${access}?api-version=${ROLE_API}`, 'DELETE');
-      if (!gone(res)) {
+      // Azure refuses the delete of a grant that is already gone, when the hub's right to delete is held to
+      // one role: it has no grant to check the role of. A try that took the grant away and then waited on
+      // the purge comes back here, so a refusal is read against whether the grant is still there.
+      const left = gone(res) || (res.status === 403 && (await call(`${ARM}/.default`, `${ARM}${access}?api-version=${ROLE_API}`, 'GET')).status === 404);
+      if (!left) {
         o.log.warn('drop.access.kept', { vault: host, name, status: res.status, code: await code(res) });
         return false;
       }
