@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.1](https://github.com/orchard-suite/vantage/compare/v7.112.0...v7.112.1) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** keep a chat answer as the last word ([f4aedd0](https://github.com/orchard-suite/vantage/commit/f4aedd097e740ae09bda6e4378cf50aab2e75613))
+
 ## [7.112.0](https://github.com/orchard-suite/vantage/compare/v7.111.0...v7.112.0) (2026-12-20)
 
 ### Features
