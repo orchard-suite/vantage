@@ -26,6 +26,7 @@ import { dayNames } from '../journal/goal-notes.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
+import { isProofClose } from './proof-close.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireNotManaged, type Found } from './access.ts';
@@ -472,7 +473,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';

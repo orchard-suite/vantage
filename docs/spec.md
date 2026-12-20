@@ -5982,6 +5982,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   VAN-3059); a closing word reports the item done. Work its commits
   show live in production, with every Done when line met, is done from
   wherever it stands, and the move names the steps it skipped (VAN-3184).
+  Finished work closes on its proof the same way by its holder's, its
+  owner's, or an author's move (VAN-3212): every Done when line ticked,
+  its proof linked, and a note, from any open state of a work kind where
+  proof is the check; the move is attested and names the steps it skipped.
   Where a kind names a pipeline's tests as evidence and the forge keeps
   test runs (Azure DevOps), the run reads the project's test runs by when
   they changed, joins each to its build, and links the first version per

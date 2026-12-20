@@ -4122,7 +4122,7 @@ on:
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
-| `done` | done | reached by proof; a later commit links as proof and never reopens it |
+| `done` | done | reached by proof, or closed on its proof from any open state (below); a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
 
 ```yaml
@@ -4159,6 +4159,20 @@ its proof:
   their agent in a session they start.
 - A person judges after it ships: the Inbox shows what shipped lately,
   each line with its evidence.
+- Finished work closes on its proof from any open state (VAN-3212).
+  Work done before anyone moved the item, or done while it sat in
+  `triage`, `shaping`, `ready`, `building`, or `verifying`, does not walk
+  the steps: tick every line of its Done when with its evidence, make
+  sure its proof is linked (the commits that name it, or a proof link),
+  and move it to `done` with a note that says what proves it:
+  `{"item": "SW-12", "move": "done", "note": "..."}`, or `"finish":
+  {"move": "done", ...}` to end a run with it. Its holder, its owner, or
+  an author makes it; a job never does. It is open where proof is the
+  check, the default; a space that set a second agent or a person to
+  check built work keeps that check. The move is graded attested, its
+  history says it closed on its proof and names the steps nobody took
+  (accept, approve, pass), and the hub raises it to proven once a
+  release carries every commit.
 - The two moves ask two things (VAN-3151, guide#alignment). Accepting
   out of `triage` says the problem is the program's and worth solving;
   it approves no fix. The move into `ready` says this is the right fix.

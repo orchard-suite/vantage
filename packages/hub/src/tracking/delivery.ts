@@ -17,6 +17,7 @@ import { attests } from './gate.ts';
 import { classOf, stateOf, takesBack, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import type { CommitProof } from './commit-target.ts';
+import { skippedOnTheWay } from './proof-close.ts';
 import { stageReached, type CarrierProof, type EvidenceContext } from './evidence.ts';
 
 /** Whether the kind draws a delivery path: a state of it names evidence. */
@@ -155,24 +156,4 @@ export function liveStep(def: KindDef, from: string, commits: readonly CommitPro
     if (at) return { to: s.id, at, skipped: skippedOnTheWay(def, from, s.id) };
   }
   return undefined;
-}
-
-/** The labels of the moves on the shortest way forward from one state to another that a person makes: an owner's, an approval, or a step. */
-function skippedOnTheWay(def: KindDef, from: string, to: string): string[] {
-  const forward = def.moves.filter((m) => !takesBack(def, m) && classOf(def, m.to) !== 'parked');
-  const seen = new Set([from]);
-  let frontier: { at: string; via: KindDef['moves'][number][] }[] = [{ at: from, via: [] }];
-  while (frontier.length) {
-    const next: typeof frontier = [];
-    for (const f of frontier) {
-      for (const m of forward.filter((x) => x.from === f.at && !seen.has(x.to))) {
-        const via = [...f.via, m];
-        if (m.to === to) return via.filter((x) => !(x.who ?? []).includes('proof') && (x.approval || x.step || x.independent || (x.who ?? []).includes('owner'))).map((x) => x.label ?? `to ${x.to}`);
-        seen.add(m.to);
-        next.push({ at: m.to, via });
-      }
-    }
-    frontier = next;
-  }
-  return [];
 }

@@ -69,6 +69,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
       if (d.answer !== undefined) return `answered${note}`;
       const open = d.open?.length ? `, with ${d.open.length === 1 ? 'a criterion' : `${d.open.length} criteria`} open` : '';
+      if (d.onProof) return `closed it on its proof${d.onProof.skipped.length ? `, before anyone made ${d.onProof.skipped.join(', ')}` : ''}${note}`;
       if (d.grade) return `${DONE[d.grade]}${open}${note}`;
       return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${d.pin ? ', and kept what it rests on' : ''}${open}${note}`;
     }
