@@ -172,4 +172,7 @@ test('a chart along time spans every day of the range it says it shows, empty wh
   const drawn = shapeFrame(trend, ViewSchema.parse({ show: 'line', y: 'calls' }), at).chart!;
   expect(drawn.labels.slice(-2)).toEqual(['Feb 28', 'Mar 1']);
   expect(drawn.series[0]!.values).toEqual([null, null, null, null, null, null, 5, 7]);
+  // A point dated as a day is that day's own count, never the day before.
+  const daily = { ...trend, rows: [{ key: 'api', values: ['Orders', { points: [{ at: '2026-02-28', value: 5 }, { at: '2026-03-01', value: 7 }] }] }] };
+  expect(shapeFrame(daily, ViewSchema.parse({ show: 'line', y: 'calls' }), at).chart!.series[0]!.values).toEqual([null, null, null, null, null, null, 5, 7]);
 });
