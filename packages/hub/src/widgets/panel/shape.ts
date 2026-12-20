@@ -67,13 +67,16 @@ function dayStopper(zone: string): (iso: string) => string {
 }
 
 /**
- * A trend point's day stop. Orrery dates each point at the end of the span it
- * holds the value for (its `trendOf`), so a daily point at midnight UTC is the
- * UTC day that just ended, and the newest, dated at the end of today, is today.
+ * A trend point's day stop. A point dated as a day (`2026-03-01`) is that
+ * day's own value. A point at an instant is one Orrery's history drew: it
+ * dates each at the end of the span it holds the value for (its `trendOf`),
+ * so one at midnight UTC is the UTC day that just ended, and the newest,
+ * dated at the end of today, is today.
  */
 function spanStopper(zone: string): (iso: string) => string {
   const day = dayStopper(zone);
   return (iso) => {
+    if (DAY.test(iso)) return iso;
     const ended = new Date(Date.parse(iso) - 1).toISOString();
     return MIDNIGHT.test(iso) ? ended.slice(0, 10) : day(ended);
   };
