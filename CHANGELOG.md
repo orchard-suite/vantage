@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.112.2](https://github.com/orchard-suite/vantage/compare/v7.112.1...v7.112.2) (2026-12-20)
+
+### Bug Fixes
+
+* **vantage:** hub page cases hold no plugin version ([10cc9c5](https://github.com/orchard-suite/vantage/commit/10cc9c57f928ae7a8f60b41097f52a23a13ad1d4))
+
 ## [7.112.1](https://github.com/orchard-suite/vantage/compare/v7.112.0...v7.112.1) (2026-12-20)
 
 ### Bug Fixes
