@@ -6,13 +6,15 @@
  * beside a gateway only what runs paid by the token sent, since a
  * subscription's work passes no gateway. The
  * gap is what the gateway counted on the days a person reported nothing;
- * the two are never subtracted, because their counts differ. A hub that
- * reads no gateway shows what was reported, and who ran agents without
- * sending a cost.
+ * the two are never subtracted, because their counts differ. Beside them,
+ * what each person's machines sent Tally (VAN-5091): three counts, never
+ * added; a Tally read that fails leaves the machines out and says so,
+ * never a count of nothing. A hub that reads no gateway shows what was
+ * reported, and who ran agents without sending a cost.
  */
 import type { MoneyFacts } from './money-data.ts';
 import { addMonths, monthKey, monthStart, timeZone } from '../day.ts';
-import { chartOf, coveredOf, fullMonth, linesOf, monthDays, ranGrid, repOf, usedGrid, usedOf, whole, wholes, type Chart, type Grid, type Line } from './money-days.ts';
+import { chartOf, coveredOf, fullMonth, linesOf, machOf, monthDays, ranGrid, repOf, threeGrid, usedGrid, usedOf, whole, wholes, type Chart, type Grid, type Line } from './money-days.ts';
 
 /** Where a person connects the agent that reports what it spends. */
 const CONNECT = '/tokens#connect';
@@ -58,10 +60,16 @@ export interface MoneyHead {
   readonly csv: string;
 }
 
+/** A line under the total: its bold part, then the rest. */
+export interface HeroLine {
+  readonly bold?: string;
+  readonly rest?: string;
+}
+
 export interface MoneyModel extends MoneyHead {
-  /** The gateway could not be read lately. */
-  readonly warn?: Notice & { readonly why: string };
-  readonly hero: { readonly big: string; readonly lede: string; readonly lede2: string };
+  /** What Tally could not read lately: the gateway, the machines, or both. */
+  readonly warns: readonly (Notice & { readonly why: string })[];
+  readonly hero: { readonly big: string; readonly lede: string; readonly lines: readonly HeroLine[] };
   readonly chart: Chart;
   readonly grid: Grid;
   readonly notice?: Notice;
@@ -169,26 +177,27 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
   const now = f.today.startsWith(f.month);
   const g = f.gateway;
   const keys = g.state === 'read' ? g.keys : [];
-  const lines = linesOf(f, keys);
+  const mc = f.machines;
+  const three = g.state === 'read' && mc.state === 'read';
+  const lines = linesOf(f, keys, three ? mc.value : []);
   const head = moneyHead(f.month, f.now, `/admin/money.csv?month=${f.month}`);
   const limits = limitsOf(f);
   const age = g.state === 'read' ? f.now.getTime() - g.read.getTime() : 0;
-  const warn: MoneyModel['warn'] =
-    g.state === 'failed'
-      ? { bold: 'The gateway could not be read.', line: 'This page shows only what agents reported until it is.', why: g.error }
-      : g.state === 'read' && age >= STALE_MS
-        ? { bold: `The gateway could not be read for ${span(age)}.`, line: `Used is as of ${clock(g.read, f.now)}.`, why: g.error ?? `Tally answers, but it last read the gateway ${span(age)} ago.` }
-        : undefined;
+  const warns: MoneyModel['warns'][number][] = [];
+  if (g.state === 'failed') warns.push({ bold: 'The gateway could not be read.', line: 'This page shows only what agents reported until it is.', why: g.error });
+  else if (g.state === 'read' && age >= STALE_MS) warns.push({ bold: `The gateway could not be read for ${span(age)}.`, line: `Used is as of ${clock(g.read, f.now)}.`, why: g.error ?? `Tally answers, but it last read the gateway ${span(age)} ago.` });
+  // Without the machines' count, the room shows the two it has, and never a machines count of nothing.
+  if (g.state === 'read' && mc.state === 'failed') warns.push({ bold: "Tally's machine counts could not be read.", line: 'This page leaves out what machines sent until they are.', why: mc.error });
   if (g.state !== 'read') {
     const seen = lines.reduce((s, l) => s + repOf(l), 0);
     const notice = ranNotice(lines);
     return {
       ...head,
-      ...(warn ? { warn } : {}),
+      warns,
       hero: {
         big: whole(seen),
         lede: `reported by agents in ${name}.`,
-        lede2: keepLast(g.state === 'off' ? `This hub reads no AI gateway, so it shows only what agents reported. ${capLine(f)}` : `Until the gateway is read, this shows only what agents reported. ${capLine(f)}`),
+        lines: [{ rest: keepLast(g.state === 'off' ? `This hub reads no AI gateway, so it shows only what agents reported. ${capLine(f)}` : `Until the gateway is read, this shows only what agents reported. ${capLine(f)}`) }],
       },
       chart: chartOf(lines, all, shown, false, now),
       grid: ranGrid(lines, shown),
@@ -197,25 +206,50 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
       foot: 'Reported is what agents sent the hub.',
     };
   }
-  const seen = lines.filter((l) => usedOf(l) > 0 || repOf(l) > 0);
+  const seen = lines.filter((l) => usedOf(l) > 0 || machOf(l) > 0 || repOf(l) > 0);
   const used = seen.map(usedOf);
   const total = Math.round(used.reduce((s, v) => s + v, 0));
   const gap = total - Math.round(seen.reduce((s, l) => s + coveredOf(l), 0));
   const pace = now ? (total / shown.length) * all.length : 0;
   const notice = gapNotice(seen);
+  const foot = `Used comes from the gateway, read ${age < 60_000 ? 'just now' : `${span(age)} ago`}.${three ? ' Machines is what their machines sent Tally.' : ''} Reported is what agents sent the hub.`;
+  if (three) {
+    // Three counts, each the truth for one thing (ORC-4016), never added.
+    const blind = seen.filter((l) => !l.app && usedOf(l) > 0 && machOf(l) === 0);
+    const blindUsd = blind.reduce((s, l) => s + usedOf(l), 0);
+    return {
+      ...head,
+      warns,
+      hero: {
+        big: whole(total),
+        lede: now ? `used so far in ${name}, as the gateway counted it. About ${whole(pace)} by ${name.slice(0, 3)} ${all.length} at this pace.` : `used in ${name}, as the gateway counted it.`,
+        lines: [
+          { bold: `Machines sent Tally ${whole(seen.reduce((s, l) => s + machOf(l), 0))} of agent work. Agents reported ${whole(seen.reduce((s, l) => s + repOf(l), 0))} to the hub.` },
+          blind.length
+            ? { bold: `${whole(blindUsd)} was used by ${count(blind.length, true)} ${people(blind.length)} whose machines send Tally nothing.`, rest: keepLast(` ${capLine(f)}`) }
+            : { bold: 'Every person who used it has a machine that sends Tally.', rest: keepLast(` ${capLine(f)}`) },
+        ],
+      },
+      chart: chartOf(seen, all, shown, true, now, true),
+      grid: threeGrid(seen, shown, wholes(used)),
+      ...(notice ? { notice } : {}),
+      limits,
+      foot,
+    };
+  }
   return {
     ...head,
-    ...(warn ? { warn } : {}),
+    warns,
     hero: {
       big: whole(total),
       lede: now ? `used so far in ${name}. About ${whole(pace)} by ${name.slice(0, 3)} ${all.length} at this pace.` : `used in ${name}.`,
-      lede2: keepLast(`${gap > 0 ? `${whole(gap)} of it was never reported to the hub.` : 'All of it was reported to the hub.'} ${capLine(f)}`),
+      lines: [{ rest: keepLast(`${gap > 0 ? `${whole(gap)} of it was never reported to the hub.` : 'All of it was reported to the hub.'} ${capLine(f)}`) }],
     },
     chart: chartOf(seen, all, shown, true, now),
     grid: usedGrid(seen, shown, wholes(used)),
     ...(notice ? { notice } : {}),
     limits,
-    foot: `Used comes from the gateway, read ${age < 60_000 ? 'just now' : `${span(age)} ago`}. Reported is what agents sent the hub.`,
+    foot,
   };
 }
 
@@ -225,19 +259,25 @@ export const cell = (s: string): string => {
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 
-/** Each person's and app's days as CSV: what the gateway counted (empty with no gateway), what was reported, and their runs. */
+/**
+ * Each person's and app's days as CSV: what the gateway counted (empty with
+ * no gateway), what their machines sent Tally (empty when Tally's machine
+ * counts are not read, and for an app), what was reported, and their runs.
+ */
 export function moneyCsv(f: MoneyFacts): string {
   const { shown } = monthDays(f.month, f.today);
   const g = f.gateway;
-  const lines = linesOf(f, g.state === 'read' ? g.keys : []);
-  const out = ['who,kind,day,used_usd,reported_usd,runs,runs_with_cost'];
+  const mc = f.machines;
+  const lines = linesOf(f, g.state === 'read' ? g.keys : [], mc.state === 'read' ? mc.value : []);
+  const out = ['who,kind,day,used_usd,machines_usd,reported_usd,runs,runs_with_cost'];
   for (const l of lines)
     for (const d of shown) {
       const used = l.used.get(d) ?? 0;
+      const mach = l.mach.get(d) ?? 0;
       const rep = l.rep.get(d) ?? 0;
       const r = l.runs.get(d);
-      if (!used && !rep && !r) continue;
-      out.push([cell(l.name), l.app ? 'app' : 'person', d, g.state === 'read' ? used.toFixed(2) : '', rep.toFixed(2), String(r?.runs ?? 0), String(r?.priced ?? 0)].join(','));
+      if (!used && !mach && !rep && !r) continue;
+      out.push([cell(l.name), l.app ? 'app' : 'person', d, g.state === 'read' ? used.toFixed(2) : '', mc.state === 'read' && !l.app ? mach.toFixed(2) : '', rep.toFixed(2), String(r?.runs ?? 0), String(r?.priced ?? 0)].join(','));
     }
   return `${out.join('\n')}\n`;
 }

@@ -18,11 +18,13 @@ export const MONEY_CSS = `
 .mn-hero{margin:0 0 4px}
 .mn-big{font-size:40px;font-weight:var(--w-strong);margin:0;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .mn-lede{margin:6px 0 0;color:var(--ink2);font-size:15px}
-.mn-lede2{margin:2px 0 14px;color:var(--ink);font-size:15px;font-weight:var(--w-medium)}
+.mn-lede2{margin:2px 0 0;color:var(--ink);font-size:15px;font-weight:var(--w-medium)}
 .mn-chart{margin:4px 0 28px}
 .mn-chart svg{display:block;width:100%;height:150px}
 .mn-b-used{fill:var(--bar)}
 .mn-b-rep{fill:var(--accent)}
+.mn-b-mach{fill:var(--path-violet)}
+.mn-b-hub{fill:var(--path-blue)}
 .mn-b-pace{fill:none;stroke:var(--muted);stroke-width:.3;stroke-dasharray:1 1;vector-effect:non-scaling-stroke}
 .mn-mk{stroke:var(--warn-line);stroke-width:1;vector-effect:non-scaling-stroke}
 .mn-mk.today{stroke:var(--line2)}
@@ -35,6 +37,8 @@ export const MONEY_CSS = `
 .mn-k{display:inline-block;width:12px;height:12px;border-radius:var(--r-xs)}
 .mn-k.seen,.mn-k.mn-kc.rep{background:var(--accent)}
 .mn-k.used{background:var(--bar)}
+.mn-k.mach,.mn-k.mn-kc.mach{background:var(--path-violet)}
+.mn-k.seen.three,.mn-k.mn-kc.hub{background:var(--path-blue)}
 .mn-k.pace{border:1px dashed var(--muted)}
 .mn-k.mn-kc{background:var(--raise);border:1px solid var(--line)}
 .mn-k.mn-kc.rep{border-color:var(--accent)}
@@ -51,6 +55,17 @@ export const MONEY_CSS = `
 .mn-gh.mark{color:var(--warn-ink);font-weight:var(--w-strong)}
 .mn-c{aspect-ratio:1;border-radius:var(--r-xs);background:var(--raise);border:1px solid var(--line)}
 .mn-c.rep{background:var(--accent);border-color:var(--accent)}
+.mn-c.hub{background:var(--path-blue);border-color:var(--path-blue)}
+.mn-c.mach{background:var(--path-violet);border-color:var(--path-violet)}
+.mn-lede2:last-child{margin-bottom:14px}
+.mn-lede2 b{font-weight:var(--w-strong)}
+.mn-lede2 b + span{font-weight:400}
+.mn-gc{font-size:var(--fs-xs);color:var(--muted)}
+.mn-gt.mach{color:var(--path-violet)}
+.mn-gt.hub{color:var(--path-blue)}
+.mn-gapps{margin:0;padding:10px 0 2px;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
+.mn-gr.app .mn-gn{color:var(--muted)}
+.mn-gkey{display:block;color:var(--muted);font-size:12.5px}
 .mn-notice{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:9px 12px;border-radius:var(--r-m);margin:0 0 28px;font-size:13.5px}
 .mn-notice b{font-weight:var(--w-strong)}
 .mn-notice.bad{background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line)}
