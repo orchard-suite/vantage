@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.141.0](https://github.com/orchard-suite/vantage/compare/v7.140.1...v7.141.0) (2026-12-21)
+
+### Features
+
+* **vantage:** restore a record superseded by mistake ([8b012b4](https://github.com/orchard-suite/vantage/commit/8b012b43c2bdebf1d099bf18ba040a4f61030209))
+
 ## [7.140.1](https://github.com/orchard-suite/vantage/compare/v7.140.0...v7.140.1) (2026-12-21)
 
 ### Bug Fixes
