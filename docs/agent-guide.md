@@ -3353,6 +3353,15 @@ way changes it.
   it, the agent owes the words. A Decision that was in force before
   (a deprecated or superseded record made accepted again, as it stood)
   owes none.
+- A change that carries in another record's Decision, one that was in
+  force (accepted, or superseded after it was), owes no new words either:
+  a record's old amendment written into the record it changed, or the
+  standing part of a successor written back. Name each record it carries
+  from in `carries: [VAN-2030]`, read for that write only. Their
+  Decisions back the change as the record's own does: every figure it
+  states must be in one of them, its own Decision, or `said:`. What you
+  take from a record's Design or Context is not a Decision, and goes
+  under `## Design`. The history names the records carried (VAN-0015).
 - An agent that rules a record (a policy with `agents: true`) sends what
   its person said as the ruling's `note`, and the hub keeps it in
   `said:`. A record an agent wrote and no person spoke for is never

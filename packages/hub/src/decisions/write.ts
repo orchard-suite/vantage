@@ -32,6 +32,7 @@ import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, 
 import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { wordsFor } from './said-words.ts';
 import { checkBuilds, checkDesignReason, checkLine, checkSaid, ownWords } from './parts.ts';
+import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
 import { indexRecord, resolvePending } from './citations.ts';
@@ -367,7 +368,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
   const own = isAgent(p) && status === 'accepted' && row.status !== 'accepted' && fields.decision === row.decision && (await ownWords(ctx.db, row));
-  checkSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled });
+  const carried = fields.decision !== row.decision ? await carriedBy(ctx.db, p.orgId, row, v.carries) : undefined;
+  checkSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled, carried: carried?.decisions });
   checkDesignReason(p, row, fields.design, v.message);
   const stood = row.status === 'accepted';
   const built = await checkBuilds(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds);
@@ -404,7 +406,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     }
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
-    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}`, 'decision.update');
+    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}${carried ? `; carries the Decision of ${carried.refs.join(', ')}` : ''}`, 'decision.update');
     // A clash over a record that no longer stands closes by itself: its person ruled by replacing it (VAN-0015).
     closed = await closeReplaced(tx, p.orgId, [row.id, ...(replaces ? [replaces.id] : []), ...(link ? [link.old.id] : [])]);
   });
