@@ -22,7 +22,8 @@ export const ITEM_CSS = `
 .ic-src{display:inline-flex;align-items:center;gap:6px}
 .ic-label{margin:0;font:var(--w-strong) var(--fs-m)/1.3 var(--font);color:var(--ink)}
 .ic-label span{margin-left:4px;color:var(--muted);font-weight:400}
-.ic-move{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel);overflow:hidden}
+.ic-move{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel)}
+.ic-move>:last-child{border-radius:0 0 calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px)}
 .ic-now{display:flex;flex-direction:column;gap:10px;min-width:0;padding:16px 20px 18px}
 .ic-whose{display:inline-flex;white-space:nowrap;align-items:center;gap:7px;margin:0;font:var(--w-strong) var(--fs-s)/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .ic-whose::before{content:"";width:7px;height:7px;transform:rotate(45deg);background:currentColor}
