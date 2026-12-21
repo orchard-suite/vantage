@@ -166,12 +166,12 @@ function actingFor(a: Authority, p: Principal, rulerLabel: string | null): strin
 }
 
 /** The ruling a choice of the record's ask makes, and the words it keeps as said; a record with no ask, or a label it does not offer, is refused. */
-function choiceRuling(at: string, ask: RecordAsk | null, a: AskAnswer): { readonly ruling: Ruling; readonly said: string } {
+function choiceRuling(at: string, ask: RecordAsk | null, a: AskAnswer): { readonly ruling: Ruling; readonly said: string; readonly label: string } {
   if (!ask) throw badRequest(`${at} asks no question; send accept: true, or decline: why`);
   try {
     const r = rulingFromAsk(ask, a);
     const forOwner = a.forOwner ? { forOwner: true as const } : {};
-    return { ruling: r.accept ? { accept: true, note: r.note, ...forOwner } : { decline: r.note, ...forOwner }, said: r.said };
+    return { ruling: r.accept ? { accept: true, note: r.note, ...forOwner } : { decline: r.note, ...forOwner }, said: r.said, label: r.label };
   } catch (err) {
     if (err instanceof AskError) throw badRequest(err.message);
     throw err;
@@ -228,10 +228,12 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
       return (await present(ctx, p, [row]))[0]!;
     }
   }
-  const message = `${accept ? `accepted${ruling.note ? `: ${ruling.note}` : ''}` : `declined: ${ruling.decline}`}${helped}`;
   // The gate passed above; the write needs only to read the record, and keeps who acted.
   // An agent that rules sends what its person said as its note; it stays on the record as the words the Decision rests on (VAN-0015).
   const said = accept && asked ? { said: [...row.said, asked] } : accept && isAgent(p) && ruling.note ? { said: [...row.said, ruling.note] } : {};
+  // Words kept in said are its deciders' alone, so the history every reader sees names the choice, never the words (VAN-0030).
+  const noted = !accept ? '' : asked ? `: ${fromAsk!.label}` : said.said ? ", on its person's word" : ruling.note ? `: ${ruling.note}` : '';
+  const message = `${accept ? `accepted${noted}` : `declined: ${ruling.decline}`}${helped}`;
   const d = await updateDecision(ctx, p, at, { status: accept ? 'accepted' : 'declined', message, ...said }, 'viewer', { ruled: true });
   ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'accepted' : 'declined', via });
   ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'accepted' : 'declined', via });
@@ -258,8 +260,8 @@ async function ruleRevision(ctx: AppContext, p: Principal, row: PlacedRow, rulin
   }
   const [inForce] = await present(ctx, p, [row]);
   if (isStale(r, inForce!)) throw new HttpError(409, `${at} changed since ${by} proposed this revision at ${r.at}, so it cannot be accepted as it stands; decline it, and its proposer writes it again against the record as it is`);
-  const message = `revision by ${by} accepted${ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
   const said = isAgent(p) && ruling.note ? { said: [...((r.patch as DecisionPatch).said ?? row.said), ruling.note] } : {};
+  const message = `revision by ${by} accepted${said.said ? ", on its person's word" : ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
   return updateDecision(ctx, p, at, { ...r.patch, ...said, message: message.slice(0, 500) } as DecisionPatch, 'viewer', { ruled: true, accepting: true });
 }
 

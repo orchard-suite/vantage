@@ -28,7 +28,8 @@ import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
-import { present, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
+import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
+import { wordsFor } from './said-words.ts';
 import { checkBuilds, checkDesignReason, checkLine, checkSaid, ownWords } from './parts.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
@@ -153,7 +154,7 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   await stampAcceptance(tx, rowId, { userId: p.userId, via: p.agent?.label ?? null });
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
-  const snapshot = (await present({ ...ctx, db: tx }, p, [row]))[0]!;
+  const snapshot = (await present({ ...ctx, db: tx }, p, [row], undefined, true))[0]!;
   await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null });
   await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what, surface: p.surface, target: `decision:${rowId}`, details: { ref: refOf(row), message, ...details } });
   // An acceptance and the edition it changes land together (VAN-3018).
@@ -229,6 +230,8 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decision: v.decision,
       design: v.design,
       said: v.said,
+      // Every other reader reads what its person said as the hub reworded it (VAN-0030).
+      words: await wordsFor(ctx, { said: [], words: [] }, v.said, v),
       batch: v.batch ?? null,
       ask: v.ask ?? null,
       consequences: v.consequences,
@@ -314,6 +317,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     }
   }
   const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
+  // A writer who does not read its person's words adds to them, and never drops what it cannot see (VAN-0030).
+  const said = v.said === undefined ? row.said : row.said.length && !(await readsSaid(ctx.db, p, row)) ? [...row.said, ...v.said.filter((s) => !row.said.includes(s))] : v.said;
   const fields: DecisionFields = {
     title: v.title ?? row.title,
     status,
@@ -325,7 +330,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     context: v.context ?? row.context,
     decision: v.decision ?? row.decision,
     design: v.design ?? row.design,
-    said: v.said ?? row.said,
+    said,
+    words: said === row.said ? row.words : await wordsFor(ctx, row, said, { title: v.title ?? row.title, decision: v.decision ?? row.decision }),
     batch: v.batch === undefined ? row.batch : v.batch,
     ask: v.ask === undefined ? row.ask : v.ask,
     consequences: v.consequences ?? row.consequences,
@@ -545,6 +551,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     decision: row.decision,
     design: row.design,
     said: row.said,
+    words: row.words,
     batch: row.batch,
     ask: row.ask,
     consequences: row.consequences,

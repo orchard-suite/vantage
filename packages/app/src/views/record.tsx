@@ -309,10 +309,18 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                 {m.decision ? <ProseBlock p={m.decision} className="cs-prose" /> : null}
                 {m.said ? (
                   <div className="dec-alt">
-                    <span className="caps">Their own words</span>
-                    {m.said.map((s, i) => (
+                    <span className="caps">What they said</span>
+                    {(m.said.words.length ? m.said.words : (m.said.exact ?? [])).map((s, i) => (
                       <p key={i}>{s}</p>
                     ))}
+                    {m.said.exact && m.said.words.length ? (
+                      <details className="dec-exact">
+                        <summary>Exact words. Only the people who decided this see them.</summary>
+                        {m.said.exact.map((s, i) => (
+                          <p key={i}>{s}</p>
+                        ))}
+                      </details>
+                    ) : null}
                   </div>
                 ) : null}
               </section>

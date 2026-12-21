@@ -16,7 +16,7 @@ import { notifyHearers } from '../notify/notify.ts';
 import { authorityOf } from './authority.ts';
 import { placedById, refOf, setRevision, type DecisionFields, type LinkRow, type PendingRevisionRow, type PlacedRow } from './repo.ts';
 import { present, recordUrl } from './read.ts';
-import { contentText } from './revision-text.ts';
+import { contentOf, contentText } from './revision-text.ts';
 import type { Decision, DecisionPatch, Governs, Position } from './types.ts';
 
 /** A patch's fields in the text form's words, for the answer and the record's header. */
@@ -113,4 +113,4 @@ async function tellRulers(ctx: AppContext, p: Principal, row: PlacedRow, r: Pend
 }
 
 /** Whether a field the revision changes moved since it was proposed: the record's content is no longer what it was made against. */
-export const isStale = (r: PendingRevisionRow, inForce: Decision): boolean => contentText(inForce) !== r.base;
+export const isStale = (r: PendingRevisionRow, inForce: Decision): boolean => contentText(inForce) !== contentOf(r.base);

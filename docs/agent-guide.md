@@ -3303,8 +3303,15 @@ way changes it.
   it work goes under `## Design`.
 - `said:` lists the words of its person the Decision rests on: what they
   said, as they said it, or the choice they picked as it was put to them.
-  Its page shows them under the Decision. Never write words they did not
-  say.
+  Never write words they did not say.
+- Only the people who decided a record, and the person who accepted it,
+  read `said:`. The hub rewords each line for everyone else and keeps it
+  in `words:`: the same meaning, cleaned up as its person would have
+  written it by hand. Its page shows `words:` under the Decision. Never
+  write `words:`; the hub keeps it, and rewords a line again when its
+  `said:` line changes. A record you read with `words:` and no `said:`
+  quotes its person: it binds like one with `said:`. A `said:` you send
+  to such a record adds to the words you cannot see and never drops them.
 - The hub holds an agent to this. A write by an agent that leaves a
   record accepted, and that made it, accepted it, or changed its
   Decision, is refused when `said:` is empty, and when the Decision

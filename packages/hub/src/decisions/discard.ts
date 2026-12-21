@@ -153,7 +153,7 @@ export async function discardDecision(ctx: AppContext, p: Principal, ref: string
     const found = await pointersTo(ctx, tx, p, row);
     if (found.pointers.length || found.hidden) throw refusal(base.ref, found);
     const fresh = (await placedById(tx, p.orgId, row.id))!;
-    const record = (await present({ ...ctx, db: tx }, p, [fresh]))[0]!;
+    const record = (await present({ ...ctx, db: tx }, p, [fresh], undefined, true))[0]!;
     // Its governs links, its revisions, and its own citations go with it.
     const line = await linesAmong(tx, p.orgId, [row.id]);
     await tx.query('delete from decisions where id = $1', [row.id]);

@@ -78,6 +78,21 @@ describe('the text form', () => {
     const made = (await s.t.ctx.db.query<{ decision: string; design: string; said: string[] }>("select decision, design, said from decisions where title = 'Stock is cached'"))[0]!;
     expect(made).toEqual({ decision: 'Stock is cached for an hour.', design: 'One key per shelf, 16 shards.', said: ['cache stock, an hour is fine'] });
   });
+
+  test("a person's words leak to nobody who did not decide the record, in its text, its history, or a write, and its decider still reads them (VAN-0030)", async () => {
+    const s = await hub();
+    const email = (await s.t.ctx.db.query<{ email: string }>('select lower(email) as email from users where id = $1', [s.me.principal.userId]))[0]!.email;
+    const d = await s.create({ deciders: [email], decision: 'Prices are cached.', said: ['meh, just cache the prices lol'] });
+    await s.t.ctx.db.query('update decisions set words = $2 where id = $1', [d.id, JSON.stringify(['Cache the prices.'])]);
+    const theirs = await readDecision(s.t.ctx, s.bob.principal, d.ref);
+    expect(theirs.said).toEqual([]);
+    expect(recordText(theirs)).toContain('words:\n  - Cache the prices.\n');
+    expect(JSON.stringify(await decisionHistory(s.t.ctx, s.bob.principal, d.ref))).not.toContain('lol');
+    // Bob changes the record as he reads it: the words he cannot see stay.
+    expect((await patch(s.t.ctx, s.bob.principal, [{ address: d.ref, old: 'Two apps wrote to the orders store.', new: 'Two apps wrote to the orders store, and drifted.' }], { surface: 'mcp' }))[0]).toMatchObject({ status: 'saved' });
+    expect((await readDecision(s.t.ctx, s.me.principal, d.ref)).said).toEqual(['meh, just cache the prices lol']);
+    expect((await readDecision(s.t.ctx, s.bob.principal, d.ref)).said).toEqual([]);
+  });
 });
 
 describe("an agent's Decision", () => {
