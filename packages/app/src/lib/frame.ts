@@ -5,7 +5,7 @@
  */
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { FrameModel } from '../../../hub/src/web/frame-model.ts';
-import { get, setCsrf } from './api.ts';
+import { builtFor, get, setCsrf } from './api.ts';
 import { setPeople } from './people.ts';
 import { setTimeZone } from '../../../hub/src/day.ts';
 import { FRAME_PATH } from '../../../hub/src/web/app-paths.ts';
@@ -22,8 +22,9 @@ export function readerZoneOf(f: FrameModel): string {
   return z === 'device' ? Intl.DateTimeFormat().resolvedOptions().timeZone : z;
 }
 
-/** Takes in a frame: its token for writes, its names and faces, and the reader's time zone, which every time the app draws reads in. */
+/** Takes in a frame: its token for writes, its names and faces, the reader's time zone, which every time the app draws reads in, and the first frame's release. */
 export function adopt(f: FrameModel): FrameModel {
+  builtFor(f.version);
   setCsrf(f.csrf);
   setPeople(f.people, f.shell.prefs['names.show'], f.faces, f.accounts);
   setTimeZone(readerZoneOf(f));

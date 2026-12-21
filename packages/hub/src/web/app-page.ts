@@ -16,7 +16,8 @@ import { frameModel } from './frame-model.ts';
 import { readerTheme } from '../theme.ts';
 import { appShellHtml } from './app-shell.ts';
 import { unauthorized } from '../http.ts';
-import { PAGE_HEADER } from './app-paths.ts';
+import { PAGE_HEADER, RELEASE_HEADER } from './app-paths.ts';
+import { HUB_VERSION } from '../version.ts';
 import { noteVisit } from './recent.ts';
 import type { RecentThing } from './recent-model.ts';
 
@@ -81,7 +82,7 @@ export function wantsModel(c: Context<HubEnv>): boolean {
 
 /** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's counts when the page read it already. */
 export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
-  const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
+  const headers = { [PAGE_HEADER]: '1', [RELEASE_HEADER]: HUB_VERSION, vary: PAGE_HEADER, 'cache-control': 'no-store' };
   const p = c.get('principal');
   // An admin viewing as someone only reads: their look leaves that person's Recent as it was.
   if (p && model.recent && !p.viewAs) await noteVisit(ctx, p.orgId, p.userId, model.recent.kind, model.recent.id);

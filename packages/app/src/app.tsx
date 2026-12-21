@@ -2,8 +2,10 @@
  * The hub's pages as one app (VAN-5026): the frame stays mounted, and the
  * page under it is drawn from the model its address answers. Moving to
  * another page asks the hub for that model; the page shown stays until it
- * comes. An address the app cannot draw opens in full. The reader's own
- * stream reads the page and the frame again when something of theirs moves.
+ * comes. An address the app cannot draw opens in full, and so does a page
+ * a newer hub release answered, since this app's code may not know its
+ * model. The reader's own stream reads the page and the frame again when
+ * something of theirs moves.
  */
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -142,7 +144,6 @@ export function App() {
   const client = useQueryClient();
   const href = useHere();
   const { fetched, settled, loading } = usePage(href);
-  const born = useRef(frame.version);
   const first = useRef(true);
   /** The page last reported, so a live refresh of the same page is no route change. */
   const reported = useRef<string | null>(null);
@@ -173,11 +174,6 @@ export function App() {
       settle(settled.href);
     }
   }, [settled, href, client]);
-
-  // A hub that moved on to a new release is opened in full at the next page, so the app is never older than the hub.
-  useEffect(() => {
-    if (frame.version !== born.current) location.assign(href);
-  }, [href]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const model: PageModel | undefined = fetched?.kind === 'page' ? fetched.model : undefined;
   const drawn = fetched?.kind === 'page' ? fetched.href : fetched?.href;

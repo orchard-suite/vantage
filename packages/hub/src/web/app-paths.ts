@@ -3,6 +3,9 @@
 /** The header the app sends to ask a page for its model, and the page answers with. */
 export const PAGE_HEADER = 'x-vantage-page';
 
+/** The header a page's model answers with: the hub's release, so an app older than the hub opens the page in full rather than draw a model it does not know. */
+export const RELEASE_HEADER = 'x-vantage-release';
+
 /** The header a move in the Inbox sends with the page header, to read only the card it opens. */
 export const CARD_HEADER = 'x-vantage-card';
 
