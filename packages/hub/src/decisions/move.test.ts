@@ -157,6 +157,8 @@ describe('folding a record into another (VAN-3087)', () => {
     const key = (await t.ctx.db.query<{ key: string }>("select key from items where title = 'Route the refunds'"))[0]!.key;
     await link(t.ctx, me.principal, key, { rel: 'decision', target: 'SHOP-2002' }, 'l1');
 
+    // What the folded record governs joins the one that stays.
+    await t.ctx.db.query("insert into decision_links (decision_id, org_id, document_id, target_kind, target_id) select $1, d.org_id, d.id, 'view', 'context' from documents d where d.slug = $2", [gone.id, slug]);
     const dry = await fold({ into: 'SHOP-2001', dryRun: true });
     expect(dry).toMatchObject({ dryRun: true, from: 'SHOP-2002', into: 'SHOP-2001', items: [key], cannot: [] });
     expect(dry.rewritten.map((x) => `${x.kind} ${x.source}`).sort()).toEqual([`document ${ws.slug}/${slug}`, 'record SHOP-2003']);
@@ -168,6 +170,7 @@ describe('folding a record into another (VAN-3087)', () => {
     expect(dec((await t.json('/api/v1/decisions/SHOP-2003', { headers: me.headers })).body)).toMatchObject({ context: 'Builds on SHOP-2001.', related: [expect.objectContaining({ ref: 'SHOP-2001' })] });
     const yaml = (await t.ctx.db.query<{ yaml: string }>('select v.yaml from versions v join documents d on d.head_version_id = v.id where d.slug = $1', [slug]))[0]!.yaml;
     expect(yaml).toContain('decisions: [SHOP-2001]');
+    expect((await t.ctx.db.query('select 1 from decision_links where decision_id = $1', [stays.id])).length).toBe(1);
     expect((await t.ctx.db.query<{ target: string }>("select l.target from item_links l join items i on i.id = l.item_id where i.key = $1 and l.rel = 'decision'", [key])).map((x) => x.target)).toEqual([stays.id]);
     // The folded number is spent: the next record in its category takes a new one.
     expect((await create({ title: 'Returns too' })).ref).toBe('SHOP-2004');
