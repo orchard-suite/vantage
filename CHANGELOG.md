@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.140.1](https://github.com/orchard-suite/vantage/compare/v7.140.0...v7.140.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** seam refusal points at in-place changes ([6677817](https://github.com/orchard-suite/vantage/commit/6677817a5c38e90e27135b34104b7f4e0d11d1f9))
+
 ## [7.140.0](https://github.com/orchard-suite/vantage/compare/v7.139.0...v7.140.0) (2026-12-21)
 
 ### Features
