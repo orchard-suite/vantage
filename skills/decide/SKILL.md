@@ -200,7 +200,10 @@ a record each.
   the Decision rests on: what they said, as they said it, or the choice
   they picked as you put it to them. Never write words they did not say.
   The hub refuses an accepted Decision of yours with no `said:`, or with
-  a figure `said:` does not state.
+  a figure `said:` does not state. A change that only carries in the
+  Decision of a record that was in force (an old amendment written into
+  the record it changed) names it in `carries:` instead, and owes no new
+  words (VAN-0015).
 - **Design**: under `## Design`, everything you worked out to make the
   Decision work: the mechanism, the names, the numbers, the order of the
   work. It is yours, it binds nobody, and a later agent that finds a

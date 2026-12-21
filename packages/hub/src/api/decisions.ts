@@ -56,6 +56,7 @@ const PATCH_FIELDS: Record<string, string> = {
   retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
   changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
   reverses: "optional: with a supersede link, the words of the old record's Decision the successor abandons, as they stand; read for this write only (VAN-3087)",
+  carries: "optional: the records whose Decision, accepted or once in force, a changed Decision carries in; their words back it as the record's own do, and every figure it states must be theirs or its own; read for this write only (VAN-0015)",
   builds: "optional: {REF: 'decision'} for each record it leans on whose Design nobody has run, when it builds on that Decision alone; read for this write only (VAN-0015)",
   touches: "optional: {ITEM-KEY: holds | reshape}, a mark for each approved item the change would make stale that the writer writes: holds when it still holds as approved, reshape to send it back to be shaped; a change that leaves one unmarked is refused with the items (VAN-3111); read for this write only",
 };

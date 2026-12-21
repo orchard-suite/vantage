@@ -48,6 +48,8 @@ export interface RecordFields {
   readonly changes: 'none' | undefined;
   /** Write only: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
   readonly reverses: string | undefined;
+  /** Write only: the records whose Decision, in force, this change carries in (VAN-0015). */
+  readonly carries: readonly string[];
   /** Write only: the writer's mark on each approved item the write would make stale (VAN-3111). */
   readonly touches: Marks | undefined;
   /** Write only: each record it leans on whose Design nobody has run, built on for its Decision alone (VAN-0015). */
@@ -331,6 +333,7 @@ export function parseRecordText(text: string): RecordFields {
     retires: retiresOf(header['retires']),
     changes: changesOf(header['changes']),
     reverses: typeof header['reverses'] === 'string' && header['reverses'].trim() ? header['reverses'].trim() : undefined,
+    carries: strings(header['carries'], 'carries'),
     touches: touchesOf(header['touches']),
     builds: buildsOf(header['builds']),
     amendedBy: strings(header['amended_by'], 'amended_by'),
@@ -375,6 +378,8 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
   // reverses answers the reversal check of a supersede link set by this write only (VAN-3087).
   if (next.reverses && (patch['supersededBy'] !== undefined || patch['supersedes'] !== undefined)) patch['reverses'] = next.reverses;
+  // carries backs a changed Decision with Decisions already in force, for this write only (VAN-0015).
+  if (next.carries.length && patch['decision'] !== undefined) patch['carries'] = next.carries;
   // touches answers the footing check of this write only, the same way (VAN-3111).
   if (next.touches && Object.keys(patch).length) patch['touches'] = next.touches;
   // builds answers the unproven check of this write only, the same way (VAN-0015).
