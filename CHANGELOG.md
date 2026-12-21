@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.142.1](https://github.com/orchard-suite/vantage/compare/v7.142.0...v7.142.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** a fold keeps what the record governs ([35b37ab](https://github.com/orchard-suite/vantage/commit/35b37abec60bc4a414fc33d41e9fe1e2c4431bde))
+
 ## [7.142.0](https://github.com/orchard-suite/vantage/compare/v7.141.3...v7.142.0) (2026-12-21)
 
 ### Features
