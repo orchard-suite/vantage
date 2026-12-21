@@ -130,9 +130,10 @@ does, naming the related records and why they do not.
   **fold** the newer into the older with `vantage_decision_fold`, a dry
   run first. The folded record's number becomes an alias of the one
   that stays and is never used again; every record, document, and item
-  that named it now names the one that stays. Then patch the one that
-  stays so its Decision holds what both decided, and its `said:` both
-  sets of words.
+  that named it now names the one that stays, which keeps both records'
+  `said:`. A successor folded into the record it superseded gives it its
+  body and status. Then patch the one that stays so its Decision reads as
+  one decision that holds what both decided.
 - Nothing covers it: **create** it with a `vantage_write` to the registry
   (`SHOP`), in the record's text form. It takes the next number in its
   category; `vantage_decision_next` shows which.

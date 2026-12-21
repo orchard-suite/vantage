@@ -148,7 +148,7 @@ describe('folding a record into another (VAN-3087)', () => {
     const { t, me, ws, create, save } = await seeded();
     const fold = async (body: Record<string, unknown>) => (await t.json('/api/v1/decisions/SHOP-2002/fold', { method: 'POST', headers: me.headers, body: JSON.stringify(body) })).body as unknown as FoldReport;
     const stays = await create();
-    const gone = await create({ title: 'Refunds go through the Shop API', decision: 'Refunds go through the Shop API too.' });
+    const gone = await create({ title: 'Refunds go through the Shop API', decision: 'Refunds go through the Shop API too.', said: ['refunds too'] });
     await t.ctx.db.query('update decisions set amends = $2::jsonb where id = $1', [gone.id, JSON.stringify([stays.id])]);
     await create({ title: 'Refunds are logged', context: 'Builds on SHOP-2002.', related: ['SHOP-2002'] });
     const slug = ((await save('SHOP-2002')).body['document'] as { slug: string }).slug;
@@ -164,7 +164,7 @@ describe('folding a record into another (VAN-3087)', () => {
 
     await fold({ into: 'SHOP-2001' });
     expect((await t.ctx.db.query('select 1 from decisions where id = $1', [gone.id])).length).toBe(0);
-    expect(dec((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).body)).toMatchObject({ id: stays.id, ref: 'SHOP-2001', aliases: ['SHOP-2002'] });
+    expect(dec((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).body)).toMatchObject({ id: stays.id, ref: 'SHOP-2001', aliases: ['SHOP-2002'], said: [...stays.said, 'refunds too'] });
     expect(dec((await t.json('/api/v1/decisions/SHOP-2003', { headers: me.headers })).body)).toMatchObject({ context: 'Builds on SHOP-2001.', related: [expect.objectContaining({ ref: 'SHOP-2001' })] });
     const yaml = (await t.ctx.db.query<{ yaml: string }>('select v.yaml from versions v join documents d on d.head_version_id = v.id where d.slug = $1', [slug]))[0]!.yaml;
     expect(yaml).toContain('decisions: [SHOP-2001]');

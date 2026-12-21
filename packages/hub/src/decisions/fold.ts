@@ -7,7 +7,7 @@
  * still resolves. Every document and record that cites the folded record
  * is rewritten to cite the one that stays, and each item that rests on it
  * is linked to the one that stays. Its revisions, comments, and governed
- * boxes join the one that stays. The words the one that stays says are
+ * boxes join the one that stays, and so do the words its people said. The words the one that stays says are
  * the caller's to write, with a patch before or after the fold: the fold
  * moves no prose of its own, but one. A successor that should have been an
  * edit folds into the record it superseded, which takes the successor's
@@ -29,6 +29,7 @@ import { aliasesOf, lockRegistry, placedById, refOf, updateDecisionRow, type Pla
 import { recordUrl, requireDecision } from './read.ts';
 import { rewriteRecordText, type Move } from './rewrite.ts';
 import { fieldsOf, remember, whoOf } from './write.ts';
+import { wordsFor } from './said-words.ts';
 import { qualifiedRef } from '@vantage/model';
 
 export const FoldSchema = z
@@ -84,6 +85,10 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
   const base = { dryRun: v.dryRun ?? false, from, into, url: recordUrl(workspace, into), aliases, hidden: planned.hidden, takes };
   if (base.dryRun) return { ...base, rewritten: [...planned.docs, ...records].map((x) => x.place), cannot: planned.cannot, items: items.map((i) => i.key), itemsCannot: [] };
   const message = v.message ?? `${from} folded into ${into}`;
+  // The one that stays holds what its people said for both records (VAN-0017), each line reworded as before (VAN-0030).
+  const said = [...new Set([...stays.said, ...gone.said])];
+  const body = takes ? gone : stays;
+  const words = await wordsFor(ctx, { said: [...stays.said, ...gone.said], words: [...stays.words, ...gone.words] }, said, { title: body.title, decision: body.decision });
 
   // Items move first, by their own events (VAN-3006): an item that links both for a moment loses nothing.
   const moved: string[] = [];
@@ -111,9 +116,9 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
       // The decision in force is the successor's: the record keeps its number, its first day, and its own predecessor.
       const next = (await placedById(tx, p.orgId, gone.id))!;
       const related = swap([...self.related, ...next.related], gone.id, stays.id, stays.id);
-      await updateDecisionRow(tx, stays.id, { ...fieldsOf(next), decided_on: self.decided_on, related, amends: swap(next.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id, superseded_by_id: next.superseded_by_id }, false);
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(next), said, words, decided_on: self.decided_on, related, amends: swap(next.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id, superseded_by_id: next.superseded_by_id }, false);
     } else {
-      await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), related: swap(self.related, gone.id, stays.id, stays.id), amends: swap(self.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), said, words, related: swap(self.related, gone.id, stays.id, stays.id), amends: swap(self.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
     }
     await takeOver(tx, p.orgId, gone, stays);
     await remember(ctx, tx, p, stays.id, `${message}: ${from} (${gone.title}) is now this record, and ${aliases.join(', ')} ${aliases.length === 1 ? 'resolves' : 'resolve'} here`, 'decision.fold', { folded: { id: gone.id, ref: from, title: gone.title, status: gone.status, decision: gone.decision, said: gone.said } });

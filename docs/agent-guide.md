@@ -3204,11 +3204,12 @@ names the link changes it.
   no record ever takes it again. Every record and document that cites it
   is rewritten to the one that stays, every item linked to it is linked
   to the one that stays, and its comments, revisions, and citations move
-  across. A successor written for less than a 180 folds back into the
-  record it superseded, which takes its body and status as the decision
-  in force, under its own number. Otherwise it moves no prose. Either
-  way, patch the one that stays after, so its Decision says what both
-  decided as one decision, and its `said:` holds both sets of words. You rule both records. Run `dryRun: true` first: it answers
+  across, and the one that stays keeps both records' `said:`. A
+  successor written for less than a 180 folds back into the record it
+  superseded, which takes its body and status as the decision in force,
+  under its own number. Otherwise it moves no prose. Either way, patch
+  the one that stays after, so its Decision says what both decided as
+  one decision. You rule both records. Run `dryRun: true` first: it answers
   what it would rewrite, what it cannot, and the items it would relink.
 - The record tools that are not text (`vantage_decision_supersede`,
   `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_import`,
