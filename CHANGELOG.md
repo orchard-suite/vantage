@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.134.1](https://github.com/orchard-suite/vantage/compare/v7.134.0...v7.134.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** let the start menu open past its card ([0930831](https://github.com/orchard-suite/vantage/commit/0930831f70158e737c4ad0830bad59dd3a84680f))
+
 ## [7.134.0](https://github.com/orchard-suite/vantage/compare/v7.133.1...v7.134.0) (2026-12-21)
 
 ### Features
