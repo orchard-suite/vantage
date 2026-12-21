@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.143.0](https://github.com/orchard-suite/vantage/compare/v7.142.1...v7.143.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a record never amends another ([544271e](https://github.com/orchard-suite/vantage/commit/544271e401bac294724cb316015a002d6b0a9047))
+
 ## [7.142.1](https://github.com/orchard-suite/vantage/compare/v7.142.0...v7.142.1) (2026-12-21)
 
 ### Bug Fixes
