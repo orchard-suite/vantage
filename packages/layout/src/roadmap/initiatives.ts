@@ -124,8 +124,11 @@ export function partsOf(s: ScheduleStream, run: readonly ScheduleCard[]): { read
   return { done: s.shipped, total: s.shipped + Math.max(s.open, run.length) };
 }
 
-/** An order's title, cut to fit a written title. */
-const titled = (t: string): string => (t.length > WRITTEN_TITLE_MAX ? `${t.slice(0, WRITTEN_TITLE_MAX - 1).trimEnd()}…` : t);
+/** An order's title, cut to fit a written title: `Build <name>`, or up to the part it stops at. Every start that opens an order names it this way. */
+export const orderTitle = (name: string, upTo?: string): string => {
+  const t = upTo ? `Build ${name} up to ${upTo}` : `Build ${name}`;
+  return t.length > WRITTEN_TITLE_MAX ? `${t.slice(0, WRITTEN_TITLE_MAX - 1).trimEnd()}…` : t;
+};
 
 /** The order a sheet would open: its kind, its title, and its items in the order they run. */
 export interface OrderAsk {
@@ -178,5 +181,5 @@ export function orderPlan(d: ScheduleData, p: ScheduleProgram, stream: string, u
   if (why) return { ...base, why };
   const goals = to ? parts.filter((c) => !holder.has(c.key)).map((c) => c.key) : [stream];
   if (!goals.length) return { ...base, why: 'Other orders already hold every part up to it.' };
-  return { ...base, ask: { orders: p.orders!, title: titled(to ? `Build ${name} up to ${to.key}` : `Build ${name}`), goals } };
+  return { ...base, ask: { orders: p.orders!, title: orderTitle(name, to?.key), goals } };
 }

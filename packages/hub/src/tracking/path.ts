@@ -202,7 +202,7 @@ export const looseName = (l: PathLine): string => `the ${l.kind ?? 'items'} item
 export function personLine(s: PersonStep, name: (id: string) => string, lineName: (l: PathLine) => string, text: (v: string) => string = (v) => v): string {
   switch (s.kind) {
     case 'handout':
-      return `hand out ${lineName(s.line)}: its line runs nothing yet, and only its owner starts it (VAN-3165)`;
+      return `hand out ${lineName(s.line)}: its line runs nothing yet, and anyone who may hand it to agents starts it (VAN-3211)`;
     case 'question':
       return `answer the open question on ${name(s.id)}`;
     case 'record':
