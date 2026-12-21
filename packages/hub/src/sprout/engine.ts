@@ -35,6 +35,7 @@ import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sessionLayers } from './layers-text.ts';
 import { COMPACT, compactQuiet } from './quiet.ts';
 import { tidyConversations } from './tidy.ts';
+import { pickModel } from './model-pick.ts';
 import { forgetAttachments } from './attachments.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { WEB_TOOLS } from './web.ts';
@@ -188,7 +189,8 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         closed,
         ended,
       },
-      row,
+      // One begun before the hub named a model for it takes the hub's model now, not Claude Code's own default.
+      row.model || row.template ? row : { ...row, model: (await pickModel(ctx, { orgId: row.org_id, userId: row.user_id })).model },
     );
     runs.set(id, run);
     log.info('sprout.run.open', { conversationId: id, userId: row.user_id, sessions: runs.size, slots });

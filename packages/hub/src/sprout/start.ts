@@ -32,12 +32,6 @@ export interface Opening {
   readonly zone?: string;
 }
 
-/** The model a conversation in the hub runs on when its person names none: the hub's own, where it is Claude. */
-export function defaultModel(ctx: AppContext): string {
-  const m = ctx.config.AI_MODEL;
-  return m && /^claude/i.test(m) ? m : '';
-}
-
 /** A conversation just started, and where it came from, for the count of conversations opened. */
 export interface Started {
   readonly row: ConversationRow;

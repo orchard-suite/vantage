@@ -7,6 +7,7 @@
  * an agent wrote never calls Sprout, so an answer cannot call it again.
  */
 import type { AppContext } from '../context.ts';
+import { pickModel } from './model-pick.ts';
 import type { CommentRow } from '../comments.ts';
 import type { About } from './contract.ts';
 import { sproutConfigured } from './credential.ts';
@@ -47,8 +48,8 @@ export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'v
  */
 export async function askSproutFromComment(ctx: Pick<AppContext, 'db' | 'config' | 'log'>, author: { readonly orgId: string; readonly userId: string; readonly agent?: string | undefined }, c: CommentRow, at: CommentPlace): Promise<string | undefined> {
   if (author.agent || !CALLS_SPROUT.test(c.text) || !sproutConfigured(ctx.config)) return undefined;
-  const model = ctx.config.AI_MODEL ?? '';
-  const row = await createConversation(ctx.db, { orgId: author.orgId, userId: author.userId }, /^claude/i.test(model) ? model : '');
+  const owner = { orgId: author.orgId, userId: author.userId };
+  const row = await createConversation(ctx.db, owner, (await pickModel(ctx, owner)).model);
   await append(ctx.db, row.id, [{ kind: 'about', about: commentAbout(c, at) }]);
   await enqueue(ctx.db, row.id, c.text);
   ctx.log.info('sprout.comment.asked', { conversationId: row.id, commentId: c.id });

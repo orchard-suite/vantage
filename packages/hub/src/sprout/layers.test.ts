@@ -91,7 +91,7 @@ describe("Sprout's instruction layers", () => {
     expect((await personStack(t.ctx, eveP, { space: 'shop' })).version).not.toBe(stack.version);
   });
 
-  test("an admin's lock on a person's model beats their pick and their own default; unlocked, the pick wins, then theirs, then the admin's", async () => {
+  test("an admin's lock on a person's model beats their pick and their own default; unlocked, the pick wins, then theirs, then the admin's, then the hub's", async () => {
     const withPeople = (lock: boolean): string => `people:\n  - person: Eve@Example.com\n    model: admin-model\n    lock: ${lock}\n`;
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withPeople(true) }] });
     await writePrefs(t.ctx.db, eveId, { 'sprout.model': 'own-model' });
@@ -102,5 +102,10 @@ describe("Sprout's instruction layers", () => {
     expect(await pickModel(t.ctx, eveP)).toEqual({ model: 'own-model', locked: false });
     await writePrefs(t.ctx.db, eveId, { 'sprout.model': '' });
     expect(await pickModel(t.ctx, eveP)).toEqual({ model: 'admin-model', locked: false });
+    // Nobody named one for them: the hub's model, Opus until an admin sets another, and kept through a save.
+    const cal = (await t.bearer('cal')).principal;
+    expect(await pickModel(t.ctx, cal)).toEqual({ model: 'opus', locked: false });
+    await admin.call('vantage_write', { writes: [{ address: 'sprout', text: `model: sonnet\n${withPeople(false)}` }] });
+    expect(await pickModel(t.ctx, cal)).toEqual({ model: 'sonnet', locked: false });
   });
 });
