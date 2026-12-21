@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.135.0](https://github.com/orchard-suite/vantage/compare/v7.134.5...v7.135.0) (2026-12-21)
+
+### Features
+
+* **vantage:** run on your own machine first ([9d7c83b](https://github.com/orchard-suite/vantage/commit/9d7c83b54266a82988836eeb04ba45ecf0faa81b))
+
 ## [7.134.5](https://github.com/orchard-suite/vantage/compare/v7.134.4...v7.134.5) (2026-12-21)
 
 ### Bug Fixes
