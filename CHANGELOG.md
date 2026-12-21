@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.0](https://github.com/orchard-suite/vantage/compare/v7.136.0...v7.137.0) (2026-12-21)
+
+### Features
+
+* **vantage:** show a person's words reworded ([6652288](https://github.com/orchard-suite/vantage/commit/665228856a2c331f7e0fd7ce5efb28f3e4c2d3aa))
+
 ## [7.136.0](https://github.com/orchard-suite/vantage/compare/v7.135.2...v7.136.0) (2026-12-21)
 
 ### Features
