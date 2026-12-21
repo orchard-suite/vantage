@@ -56,6 +56,11 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
   const pinned = useRef(false);
   pinned.current = noting === 'comment';
   const bar = useRef<HTMLDivElement>(null);
+  const note = useRef<HTMLTextAreaElement>(null);
+  // Ask Sprout's note takes focus as it opens, so typing goes into it.
+  useEffect(() => {
+    if (noting === 'ask') note.current?.focus();
+  }, [noting]);
   const at = useRef(page);
   at.current = page;
 
@@ -151,7 +156,7 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     >
       {noting === 'ask' ? (
         <div className="p-1">
-          <QuoteCommentEditor quote={held.quote} onSubmit={add} onCancel={done} />
+          <QuoteCommentEditor quote={held.quote} inputRef={note} onSubmit={add} onCancel={done} />
         </div>
       ) : noting === 'comment' ? (
         <CommentCard quote={q.text} onSave={(w) => keep(w.body, w.pictures)} onCancel={done} />

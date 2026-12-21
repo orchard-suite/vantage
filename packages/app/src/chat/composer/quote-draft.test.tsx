@@ -57,6 +57,23 @@ async function openComment(): Promise<void> {
 }
 
 describe('a quote with its comment editor open', () => {
+  test('keeps typing in the comment box once Cite opens it, not in the message box', async () => {
+    const paint = globalThis.requestAnimationFrame;
+    // The test DOM never paints, so frames run as timers: the message box's own focus frame must not win.
+    globalThis.requestAnimationFrame = (run) => {
+      setTimeout(() => run(performance.now()), 16);
+      return 0;
+    };
+    try {
+      const { ref, anchor } = renderBox([]);
+      await act(async () => void ref.current?.citeQuote(quote, anchor));
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+      expect(document.activeElement).toBe(comment());
+    } finally {
+      globalThis.requestAnimationFrame = paint;
+    }
+  });
+
   test('clears the sent prompt when an empty comment sends it', async () => {
     const sent: string[] = [];
     const { ref, anchor } = renderBox(sent);
