@@ -2,8 +2,12 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { drawHtml } from './chrome.ts';
-import { slideOf } from './server.ts';
+import { inflateSync } from 'node:zlib';
+import { SlideBrowser } from './browser.ts';
+import { findChrome } from './chrome.ts';
+import { sharedDraws, slideOf } from './server.ts';
+
+const slide = (html: string, files: Record<string, Uint8Array> = {}) => ({ html, path: 'a.html', files, width: 40, height: 20, scale: 1 });
 
 test('a request is held to the largest slide, whatever size it asks for', () => {
   expect(slideOf({})).toBe('html is required');
@@ -16,6 +20,56 @@ test('a browser that dies with a helper still holding its pipe fails the draw at
   const fake = join(mkdtempSync(join(tmpdir(), 'fake-chrome-')), 'chrome');
   writeFileSync(fake, '#!/bin/sh\necho no display >&2\nsleep 30 >&2 &\nexit 3\n');
   chmodSync(fake, 0o755);
-  const draw = drawHtml({ html: '<p>x</p>', path: 'a.html', files: {}, width: 10, height: 10, scale: 1 }, fake);
-  await expect(draw).rejects.toThrow(/^chromium exited 3: .*no display/);
+  const b = new SlideBrowser(fake);
+  await expect(b.draw(slide('<p>x</p>'))).rejects.toThrow(/^chromium exited 3: .*no display/);
 });
+
+test('callers that ask for one slide at once share one draw, and a draw every caller left is stopped', async () => {
+  let draws = 0;
+  let stopped = false;
+  const draw = sharedDraws((_s, signal) => {
+    draws++;
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => resolve(new Uint8Array([draws])), 20);
+      signal.addEventListener('abort', () => (clearTimeout(t), (stopped = true), reject(signal.reason)));
+    });
+  });
+  const s = slide('<p>x</p>');
+  const [a, b] = await Promise.all([draw('k', s, new AbortController().signal), draw('k', s, new AbortController().signal)]);
+  expect([draws, a.shared, b.shared, b.png[0]]).toEqual([1, false, true, 1]);
+  const one = new AbortController();
+  const two = new AbortController();
+  const left = [draw('j', s, one.signal), draw('j', s, two.signal)].map((p) => p.catch((e: Error) => e.message));
+  one.abort();
+  expect(stopped).toBe(false);
+  two.abort();
+  expect(await Promise.all(left)).toEqual(['every caller left', 'every caller left']);
+  expect(stopped).toBe(true);
+});
+
+const chrome = findChrome();
+test.skipIf(!chrome)('the kept browser draws slide after slide, each from its own files and with no script of its own', async () => {
+  const b = new SlideBrowser(chrome!);
+  try {
+    const css = new TextEncoder().encode('body{margin:0;background:#00ff00}');
+    // Its script would paint the page red; the policy at its head stops it.
+    const first = await b.draw(slide('<!doctype html><link rel="stylesheet" href="a.css"><body><script>document.body.style.background="red"</script>', { 'a.css': css }));
+    const second = await b.draw(slide('<!doctype html><body style="margin:0">'));
+    expect([pixel(first), pixel(second)]).toEqual(['00ff00', 'ffffff']);
+  } finally {
+    b.close();
+  }
+});
+
+/** The color of a PNG's first pixel, as hex. */
+function pixel(png: Uint8Array): string {
+  const parts: Buffer[] = [];
+  for (let at = 8; at < png.length; ) {
+    const len = new DataView(png.buffer, png.byteOffset + at).getUint32(0);
+    const type = new TextDecoder().decode(png.subarray(at + 4, at + 8));
+    if (type === 'IDAT') parts.push(Buffer.from(png.subarray(at + 8, at + 8 + len)));
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(parts));
+  return Buffer.from(raw.subarray(1, 4)).toString('hex');
+}

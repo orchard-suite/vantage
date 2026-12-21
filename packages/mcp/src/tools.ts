@@ -32,9 +32,10 @@ export type SavedDrawing = { readonly drawn: Drawn } | { readonly refused: ToolA
 /** How the tools that draw and check reach a saved document: the hub draws its own copy, with its imports, pictures, and workspace icons. */
 export interface SavedDocuments {
   validate(address: string): Promise<ToolAnswer>;
-  drawView(address: string, args: ViewArgs): Promise<SavedDrawing>;
-  drawDocument(address: string, args: DocumentArgs): Promise<SavedDrawing>;
-  drawExplore(address: string, args: ExploreArgs): Promise<SavedDrawing>;
+  /** `signal` ends when the call gives up, so the hub draws nothing more for it. */
+  drawView(address: string, args: ViewArgs, signal?: AbortSignal): Promise<SavedDrawing>;
+  drawDocument(address: string, args: DocumentArgs, signal?: AbortSignal): Promise<SavedDrawing>;
+  drawExplore(address: string, args: ExploreArgs, signal?: AbortSignal): Promise<SavedDrawing>;
 }
 
 /** Where a deck goes to be shared: the hub saves it in the person's own file store and answers a link for their organization. */
@@ -153,9 +154,9 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
         ...out,
       },
     },
-    async (args) => {
+    async (args, extra) => {
       const req: ViewArgs = { view: args.view, format: args.format, theme: args.theme, scale: args.scale, titleBlock: compactBlock(args.titleBlock), transparent: args.transparent };
-      if (saved && args.address) return present(await saved.drawView(args.address, req), args.out);
+      if (saved && args.address) return present(await saved.drawView(args.address, req, extra.signal), args.out);
       return present(await engine.drawView({ ...sourceOf(args), ...req }), args.out);
     },
   );
@@ -172,9 +173,9 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
         ...out,
       },
     },
-    async (args) => {
+    async (args, extra) => {
       const req: ExploreArgs = { view: args.view, theme: args.theme, limit: args.limit };
-      if (saved && args.address) return present(await saved.drawExplore(args.address, req), args.out);
+      if (saved && args.address) return present(await saved.drawExplore(args.address, req, extra.signal), args.out);
       return present(await engine.drawExplore({ ...sourceOf(args), ...req }), args.out);
     },
   );
@@ -196,9 +197,9 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
         orientation: z.enum(['auto', 'portrait', 'landscape']).optional().describe('PDF orientation; default auto'),
       },
     },
-    async (args) => {
+    async (args, extra) => {
       const req: DocumentArgs = { format: args.format, views: args.views, theme: args.theme, titleBlock: args.titleBlock === true ? true : compactBlock(args.titleBlock), page: args.page, orientation: args.orientation };
-      if (saved && args.address) return present(await saved.drawDocument(args.address, req), args.out);
+      if (saved && args.address) return present(await saved.drawDocument(args.address, req, extra.signal), args.out);
       return present(await engine.drawDocument({ ...sourceOf(args), ...req }), args.out);
     },
   );

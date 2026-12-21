@@ -4,9 +4,10 @@
  * from disk, with every host name unresolvable and a policy at its head
  * that lets it load only its own files and run no script, so a slide draws
  * only what it carries: its markup, its styles, its fonts, its pictures.
- * One Chromium a draw, killed when it overruns.
+ * The renderer draws in one browser it keeps open (`browser.ts`); a command
+ * line starts one Chromium a draw.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
@@ -49,8 +50,33 @@ export function withPolicy(html: string): string {
   return m ? `${m[0]}${meta}${html.slice(m[0].length)}` : `${meta}${html}`;
 }
 
-/** The slide and its files in a fresh folder, and the Chromium arguments that draw it to `out` there. */
-function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; env: NodeJS.ProcessEnv } {
+/** How Chromium runs, for a draw of its own or as the renderer's one open browser. */
+export const BROWSER_ARGS: readonly string[] = [
+  '--headless=new',
+  '--no-sandbox',
+  '--disable-gpu',
+  '--disable-dev-shm-usage',
+  '--disable-extensions',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--hide-scrollbars',
+  '--mute-audio',
+  // Its log on stderr, so a draw that fails says what Chromium was doing.
+  '--enable-logging=stderr',
+  // No keychain or password store: a draw keeps no secrets, and on a Mac its own HOME has no keychain to find.
+  '--use-mock-keychain',
+  '--password-store=basic',
+  // Nothing outside the folder: no host resolves; the page's policy stops scripts and any other load.
+  '--host-resolver-rules=MAP * ~NOTFOUND',
+  '--disable-background-networking',
+  // In a locked-down pod: no zygote to fork from, and no crash reporter, which needs a socket pair the runtime may refuse.
+  '--no-zygote',
+  '--disable-crash-reporter',
+  '--disable-breakpad',
+];
+
+/** The slide and its files written to a fresh folder, and the address that opens it there. */
+export function slideFolder(slide: HtmlSlide): { dir: string; url: string } {
   const dir = mkdtempSync(join(tmpdir(), 'vantage-slide-'));
   const page = join(dir, 'page');
   mkdirSync(page);
@@ -63,41 +89,7 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; 
   const at = safePath(slide.path) ?? 'slide.html';
   mkdirSync(dirname(join(page, at)), { recursive: true });
   writeFileSync(join(page, at), withPolicy(slide.html));
-  const out = join(dir, 'slide.png');
-  const args = [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-    '--disable-extensions',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--hide-scrollbars',
-    '--mute-audio',
-    // Its log on stderr, so a draw that fails says what Chromium was doing.
-    '--enable-logging=stderr',
-    '--v=1',
-    // No keychain or password store: a draw keeps no secrets, and on a Mac its own HOME has no keychain to find.
-    '--use-mock-keychain',
-    '--password-store=basic',
-    // Nothing outside the folder: no host resolves; the page's policy stops scripts and any other load.
-    '--host-resolver-rules=MAP * ~NOTFOUND',
-    '--disable-background-networking',
-    // In a locked-down pod: no zygote to fork from, and no crash reporter, which needs a socket pair the runtime may refuse.
-    '--no-zygote',
-    '--disable-crash-reporter',
-    '--disable-breakpad',
-    `--user-data-dir=${join(dir, 'profile')}`,
-    // Its crash folder named outright: without one Chromium's crash handler starts with no database and takes the browser down.
-    `--crash-dumps-dir=${join(dir, 'crash')}`,
-    `--window-size=${slide.width},${slide.height}`,
-    `--force-device-scale-factor=${slide.scale}`,
-    `--screenshot=${out}`,
-    `file://${join(page, at)}`,
-  ];
-  // Everything Chromium writes goes in the draw's own folder: a pod's home may be read-only or not a folder at all.
-  const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache') };
-  return { dir, out, args, env };
+  return { dir, url: `file://${join(page, at)}` };
 }
 
 /** The picture Chromium left, or why there is none: how it ended, and the last of what it said. */
@@ -109,45 +101,15 @@ function result(out: string, timedOut: boolean, code: number | null, signal: str
   throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${said}`);
 }
 
-/** How long after Chromium exits its last lines may still arrive. */
-const STDERR_GRACE_MS = 1000;
-
 /** How many of Chromium's first lines, and of its last, a failure carries. */
-const ERR_LINES = 12;
+export const ERR_LINES = 12;
 
-/** Draws one slide to a PNG. */
-export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8Array<ArrayBuffer>> {
-  const { dir, out, args, env } = prepare(slide);
-  try {
-    const { code, signal, timedOut, err } = await new Promise<{ code: number | null; signal: string | null; timedOut: boolean; err: string }>((resolve, reject) => {
-      const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], env });
-      // Each line Chromium says carries the time since it started, so a slow draw shows where it waited.
-      const start = Date.now();
-      const lines: string[] = [];
-      let timedOut = false;
-      child.stderr.on('data', (d: Buffer) => {
-        for (const line of d.toString().split('\n')) if (line.trim()) lines.push(`+${Date.now() - start}ms ${line.slice(0, 300)}`);
-        if (lines.length > 4 * ERR_LINES) lines.splice(ERR_LINES, lines.length - 3 * ERR_LINES, '...');
-      });
-      const timer = setTimeout(() => ((timedOut = true), child.kill('SIGKILL')), DRAW_TIMEOUT_MS);
-      child.on('error', (e) => (clearTimeout(timer), reject(e)));
-      // Its last lines can still be in the pipe when it exits; 'close' comes once they are read. A helper it
-      // left running may hold the pipe open, so reading stops a moment after the exit.
-      child.on('exit', () => {
-        clearTimeout(timer);
-        setTimeout(() => child.stderr.destroy(), STDERR_GRACE_MS).unref();
-      });
-      child.on('close', (c, s) => resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') }));
-    });
-    return result(out, timedOut, code, signal, err);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-/** Draws one slide to a PNG and waits for it: for a command line that draws as it goes. */
+/** Draws one slide to a PNG in a Chromium of its own and waits for it: for a command line that draws as it goes. */
 export function drawHtmlSync(slide: HtmlSlide, chrome: string): Uint8Array<ArrayBuffer> {
-  const { dir, out, args, env } = prepare(slide);
+  const { dir, url } = slideFolder(slide);
+  const out = join(dir, 'slide.png');
+  const args = [...BROWSER_ARGS, `--user-data-dir=${join(dir, 'profile')}`, `--crash-dumps-dir=${join(dir, 'crash')}`, `--window-size=${slide.width},${slide.height}`, `--force-device-scale-factor=${slide.scale}`, `--screenshot=${out}`, url];
+  const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache') };
   try {
     const r = spawnSync(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], env, timeout: DRAW_TIMEOUT_MS, killSignal: 'SIGKILL' });
     return result(out, r.signal === 'SIGKILL', r.status, r.signal, r.stderr?.toString() ?? '');

@@ -7,7 +7,7 @@
  */
 import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
-import { htmlSlidesFor } from './html-slides.ts';
+import { htmlSlidesFor, type OneSlide } from './html-slides.ts';
 import { awayInputs, readerSlugs, type AwayData } from './away.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
@@ -175,8 +175,8 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
   return modelResources(model, new LayeredIconSource([pack, defaultIcons()]), new MapAssetSource(files));
 }
 
-/** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in and the rows their blocks read, now or as kept. */
-export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead; self?: string | undefined; files?: Readonly<Record<string, Uint8Array>>; together?: Readonly<Record<string, AwayData>> | undefined }): Promise<ResourceData> {
+/** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in and the rows their blocks read, now or as kept. Given `slide`, only that slide's HTML picture is drawn now. */
+export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead; self?: string | undefined; files?: Readonly<Record<string, Uint8Array>>; together?: Readonly<Record<string, AwayData>> | undefined; slide?: OneSlide | undefined; signal?: AbortSignal | undefined }): Promise<ResourceData> {
   const files = { ...(await filesToDraw(ctx, scope.orgId, scope.attachments)), ...(scope.files ?? {}) };
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
   // A page belongs to its own doc view, so it stays out of the key every picture shares: a page edit redraws no picture.
@@ -193,6 +193,6 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
   // A deck's rows change its own slides only; the view's digest reads them, not the key every picture shares.
   const data = await deckDataFor(ctx, scope, scope.yaml!, scope.read ?? 'kept');
-  const slides = await htmlSlidesFor(ctx, scope.yaml!, files, scope.read ?? 'kept');
+  const slides = await htmlSlidesFor(ctx, scope.yaml!, files, scope.read ?? 'kept', { only: scope.slide, signal: scope.signal });
   return { files, icons: pack.icons, key: `${key}|${styles.key}`, ...away, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}), ...(Object.keys(slides).length ? { slides } : {}) };
 }
