@@ -401,12 +401,12 @@ renderer:
   # Defaults to renderer-v<appVersion>, from the same repository as the hub.
   tag: ""
   # Draws at once in the one browser the pod keeps open. A draw at 2x
-  # keeps about two cores busy, so the CPU limit is what lets two run at once.
-  concurrency: 2
+  # keeps about two cores busy, so the CPU limit is what lets three run at once.
+  concurrency: 3
   scratch: 512Mi
   resources:
     requests: { cpu: 250m, memory: 512Mi }
-    limits: { cpu: "4", memory: 1536Mi }
+    limits: { cpu: "6", memory: 1536Mi }
   nodeSelector: {}
   tolerations: []
 

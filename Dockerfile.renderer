@@ -10,7 +10,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY packages/renderer ./packages/renderer
-ENV CHROME_PATH=/usr/bin/chromium PORT=8080 CONCURRENCY=2
+ENV CHROME_PATH=/usr/bin/chromium PORT=8080 CONCURRENCY=3
 USER bun
 EXPOSE 8080
 # tini reaps what Chromium leaves when it ends, which bun as the first process would not.

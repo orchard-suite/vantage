@@ -92,6 +92,7 @@ export function sharedDraws(draw: (slide: HtmlSlide, signal: AbortSignal) => Pro
 export function serve(opts: { port: number; chrome: string; concurrency: number }): ReturnType<typeof Bun.serve> {
   const run = limiter(opts.concurrency);
   const browser = new SlideBrowser(opts.chrome);
+  browser.warm();
   const draw = sharedDraws((slide, signal) =>
     run(() => {
       if (signal.aborted) throw signal.reason as Error;
@@ -132,6 +133,6 @@ export function serve(opts: { port: number; chrome: string; concurrency: number 
 if (import.meta.main) {
   const chrome = findChrome();
   if (!chrome) throw new Error('no Chromium: set CHROME_PATH');
-  const s = serve({ port: Number(process.env['PORT'] ?? 8080), chrome, concurrency: Number(process.env['CONCURRENCY'] ?? 2) });
+  const s = serve({ port: Number(process.env['PORT'] ?? 8080), chrome, concurrency: Number(process.env['CONCURRENCY'] ?? 3) });
   console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), message: 'renderer.listening', port: s.port, chrome }));
 }
