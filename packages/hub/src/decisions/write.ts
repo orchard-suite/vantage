@@ -293,8 +293,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const titled = parsed.title !== undefined && parsed.title !== row.title ? await keepTitles(ctx, p, [parsed.title], 'record', parsed.context ?? row.context, RECORD_TITLE_MAX) : undefined;
   const v = titled ? { ...parsed, title: titled.titles[0] ?? parsed.title } : parsed;
   await checkPosition(ctx, p, v.position, row.workspace_id);
-  // A record marked superseded with no successor was marked so by mistake, and may be set right.
-  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id) throw badRequest(`${refOf(row)} is superseded; its status stays as it is`);
+  // A record marked superseded with no successor was marked so by mistake, and may be set right; one whose successor never replaced it is deprecated, and the link comes off (VAN-3087).
+  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id && v.status !== 'deprecated') throw badRequest(`${refOf(row)} is superseded; its status stays as it is, or deprecated when nothing took its place`);
+  const unlinks = row.status === 'superseded' && v.status === 'deprecated' ? row.superseded_by_id : null;
   const link = await successionOf(ctx.db, p.orgId, row, v);
   const old = link?.old.id === row.id;
   // A successor reverses the record it replaces; anything less changes that record in place (VAN-3087). A conflict its person settled was ruled already.
@@ -348,7 +349,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     related: v.related ? await relatedIds(ctx.db, p.orgId, registry, v.related) : row.related,
     position,
     supersedes_id: link && !old ? link.old.id : row.supersedes_id,
-    superseded_by_id: link && old ? link.next.id : row.superseded_by_id,
+    superseded_by_id: link && old ? link.next.id : unlinks ? null : row.superseded_by_id,
     amends: v.amends ? await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends') : row.amends,
     inherits,
     retires: v.retires ?? row.retires,
@@ -396,6 +397,11 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
       await remember(ctx, tx, p, other.id, old ? `supersedes ${refOf(row)}` : `superseded by ${refOf(row)}`, 'decision.supersede');
     }
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
+    const was = unlinks ? await placedById(tx, p.orgId, unlinks) : undefined;
+    if (was?.supersedes_id === row.id) {
+      await updateDecisionRow(tx, was.id, { ...fieldsOf(was), supersedes_id: null }, true);
+      await remember(ctx, tx, p, was.id, `no longer supersedes ${refOf(row)}, which was deprecated: nothing took its place`, 'decision.update');
+    }
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
     await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}`, 'decision.update');

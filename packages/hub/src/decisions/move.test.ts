@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { grant, seeded, workspaceOf } from './test-kit.ts';
+import { grant, RECORD, seeded, workspaceOf } from './test-kit.ts';
 import type { MoveReport } from './move.ts';
 import type { FoldReport } from './fold.ts';
 import { link, put } from '../tracking/write.ts';
@@ -171,5 +171,14 @@ describe('folding a record into another (VAN-3087)', () => {
     expect((await t.ctx.db.query<{ target: string }>("select l.target from item_links l join items i on i.id = l.item_id where i.key = $1 and l.rel = 'decision'", [key])).map((x) => x.target)).toEqual([stays.id]);
     // The folded number is spent: the next record in its category takes a new one.
     expect((await create({ title: 'Returns too' })).ref).toBe('SHOP-2004');
+  });
+  test('a successor written for less than a 180 folds back into the record it superseded, which takes its body and status under its own number', async () => {
+    const { t, me, create } = await seeded();
+    const first = await create();
+    const r = await t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Orders go through a queue', decision: 'Orders go through a queue to the Shop API.', reverses: RECORD.decision }) });
+    expect(r.status).toBe(201);
+    const report = (await t.json('/api/v1/decisions/SHOP-2002/fold', { method: 'POST', headers: me.headers, body: JSON.stringify({ into: 'SHOP-2001' }) })).body as unknown as FoldReport;
+    expect(report.takes).toBe(true);
+    expect(dec((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).body)).toMatchObject({ id: first.id, ref: 'SHOP-2001', status: 'accepted', title: 'Orders go through a queue', decision: 'Orders go through a queue to the Shop API.', decidedOn: first.decidedOn, supersedes: null, supersededBy: null });
   });
 });

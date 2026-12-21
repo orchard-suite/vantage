@@ -124,7 +124,8 @@ does, naming the related records and why they do not.
   record's header instead: `status: superseded`, `superseded_by:
   SHOP-2002`, and `reverses:`.
 - The thing it governs is gone and nothing takes its place:
-  **deprecate** it.
+  **deprecate** it. A record superseded by one that never took its place
+  is deprecated the same way, and the hub takes the link off.
 - Two records hold one decision (one amends or restates the other):
   **fold** the newer into the older with `vantage_decision_fold`, a dry
   run first. The folded record's number becomes an alias of the one
