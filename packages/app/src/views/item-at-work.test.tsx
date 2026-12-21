@@ -70,24 +70,32 @@ describe('an item agents work', () => {
     expect(c.querySelector('.ic-move .btn.primary')!.textContent).toBe('Submit');
   });
 
-  test('what stops it sits in the one card in order, a record is decided in place, and Order it is never locked', async () => {
+  test('what stops it sits in the one card in order, a record is decided in place, and one Start orders an initiative whole', async () => {
     const sent = wire();
     const card = { id: null, header: 'Your decision', text: 'Prices change twice a day. Should the shop cache the price list for an hour?', choices: [{ label: 'Yes, cache it', line: 'Pages load faster; a price can be an hour old.', pick: true as const, because: 'Speed matters more here.' }, { label: 'No', line: 'Every page reads live prices.' }], multi: false, api: '/api/v1/decisions/SHOP-2001/rule', kind: 'approval' as const };
     const blockers = { head: 'Waits on 2 things first', ready: false, go: true, untouched: true, span: 'an hour', steps: [{ id: 'r:SHOP-2001', html: 'Decide <a href="/w/shop/decisions/SHOP-2001">Prices are cached</a>. This work waits on it.', card }, { id: 'd:x', html: 'SW-6 starts on Friday.', wait: true as const }] };
     const run = { word: 'Not started' as const, tone: 'quiet' as const, done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5', 'SW-6', 'SW-7'] } };
-    const c = draw(worked({ blockers, run }));
+    const idle = { runs: { api, rounds: [], total: 0, live: null, author: true as const } };
+    const c = draw(worked({ blockers, run, builds: true, agents: idle }));
+    const main = (e: Element): HTMLButtonElement => [...e.querySelectorAll<HTMLButtonElement>('.ic-move > .it-moves > button')].find((b) => b.textContent === 'Start')!;
     const box = c.querySelector('.ic-front > section.ic-move')!;
     expect(box.querySelector('.ic-ask')!.textContent).toBe('Waits on 2 things first.');
     expect([...box.querySelectorAll('.blk-n')].map((n) => n.textContent)).toEqual(['1', '2']);
-    expect(box.querySelector<HTMLButtonElement>('.blk-go button')!.disabled).toBe(false);
+    expect(main(c).disabled).toBe(false);
+    expect(c.querySelector('.blk-go')).toBeNull();
     fireEvent.click([...box.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Yes, cache it'))!);
     fireEvent.submit(box.querySelector('form.iq-box')!);
     await settle();
     expect(sent.filter((x) => x.method === 'POST')[0]).toMatchObject({ url: '/api/v1/decisions/SHOP-2001/rule', body: { option: 'Yes, cache it' } });
-    const ready = draw(worked({ blockers: { ...blockers, head: 'Ready to start', ready: true, steps: [] }, run }));
-    fireEvent.click(ready.querySelector<HTMLButtonElement>('.blk-go button')!);
+    // Ready, the one Start says what it runs and starts it through the start answer: no second button orders it.
+    const m = worked({ blockers: { ...blockers, head: 'Ready to start', ready: true, steps: [] }, run, builds: true, agents: idle });
+    const go = { method: 'PUT', url: '/api/v1/items', body: { item: m.key, start: true } };
+    const put = wire((url) => (url.endsWith('/moves') ? { start: { item: m.key, can: true, warnings: [], limits: { builders: { at: 0, of: 2 } }, go: { label: 'Start', call: go } } } : {}));
+    const ready = draw(m);
+    expect(ready.querySelector('.ic-move .blk-said')!.textContent).toBe('Start runs its 3 open parts one at a time, in the order below.');
+    fireEvent.click(main(ready));
     await settle();
-    expect(sent.filter((x) => x.method === 'PUT')).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'shop/orders', title: 'Cache the price list', waits: ['SW-5', 'SW-6', 'SW-7'] } }]);
+    expect(put.filter((x) => x.method === 'PUT')).toEqual([{ ...go }]);
   });
 
   test('Start is never locked by what the item waits on: it asks, and Start anyway starts it', async () => {

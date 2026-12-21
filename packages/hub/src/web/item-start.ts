@@ -113,9 +113,9 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
 }
 
 function handoutOf(l: PathLine): NonNullable<StartView['handout']> {
-  if (!l.top) return { html: `Then ${escapeHtml(looseName(l))} is handed out: only its owner starts it.` };
+  if (!l.top) return { html: `It starts by itself once ${escapeHtml(looseName(l))} is handed out.` };
   const href = itemUrl(l.top.workspace, l.top.key);
-  return { html: `Then <a href="${escapeHtml(href)}">${escapeHtml(l.top.title)}</a> is handed out: only its owner starts it.`, href };
+  return { html: `It starts by itself once <a href="${escapeHtml(href)}">${escapeHtml(l.top.title)}</a> is handed out.`, href };
 }
 
 const YOURS = { yours: true as const };

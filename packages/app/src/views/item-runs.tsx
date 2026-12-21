@@ -267,20 +267,18 @@ export function Runs({ p }: { readonly p: RunsShown }) {
 }
 
 /**
- * Start (VAN-3211, ORC-0077 points 10 and 11). The one press is a person's
- * start: a builder takes the item, under the two hard limits. It never
- * waits for anything: with something to know first it opens the start ask,
- * each warning with its fixes, and the person's start wins. The menu beside
- * it runs the item as a conversation on a place the reader picks, which
- * opens in Sprout already at work. Work no builder takes starts that way
- * from the one press too. A run at work is joined from its card.
+ * Start (VAN-3211, ORC-0077 points 10 and 11), drawn whenever the hub's
+ * answer offers it (item-acts.ts). The one press is a person's start: a
+ * builder takes the item, under the two hard limits. It never waits for
+ * anything: with something to know first it opens the start ask, each
+ * warning with its fixes, and the person's start wins. The menu beside it
+ * runs the item as a conversation on a place the reader picks, which opens
+ * in Sprout already at work. Work no builder takes starts that way from
+ * the one press too.
  */
-export function StartMenu({ item, api, start, waits = false, lead = false, running = false, from = dock }: { readonly item: string; readonly api: string; readonly start: ItemModel['start']; readonly waits?: boolean; readonly lead?: boolean; readonly running?: boolean; readonly from?: DockStore }) {
+export function StartMenu({ item, api, start, builds, waits = false, lead = false, from = dock }: { readonly item: string; readonly api: string; readonly start: ItemModel['start']; /** A builder takes it: the press needs no place of the reader's own. */ readonly builds: boolean; readonly waits?: boolean; readonly lead?: boolean; readonly from?: DockStore }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const go = useStart(item, () => run(undefined));
-  // Sprout works it for the reader already: its card's Continue in Sprout opens that conversation, and a second start would answer the same one.
-  if (!start || running) return null;
   const run = (pick: StartPick | undefined): void => {
     setBusy(true);
     setError(null);
@@ -294,20 +292,24 @@ export function StartMenu({ item, api, start, waits = false, lead = false, runni
         setError(e.message);
       });
   };
-  const others = start.picks.filter((x) => x !== start.default && !(x.host === start.default?.host && x.template === start.default?.template));
+  const go = useStart(item, () => run(undefined));
+  const picks = start?.picks ?? [];
+  const others = picks.filter((x) => x !== start?.default && !(x.host === start?.default?.host && x.template === start?.default?.template));
+  const press = builds || !!start?.default;
   const off = busy || go.busy;
   return (
     <>
-      {start.says ? <p className="item-quiet">{start.says}</p> : null}
-      {start.default ? (
-        <button type="button" className={lead ? 'btn primary' : 'btn sm'} disabled={off} aria-expanded={go.open ? true : undefined} title={waits ? 'Start it: it says what to know first, and you decide' : `Start it: a builder on ${start.default.title} works it to done`} onClick={() => void go.press()}>
+      {/* Why the reader has no place of their own to run it matters only where no builder takes it. */}
+      {start?.says && !builds ? <p className="item-quiet">{start.says}</p> : null}
+      {press ? (
+        <button type="button" className={lead ? 'btn primary' : 'btn sm'} disabled={off} aria-expanded={go.open ? true : undefined} title={waits ? 'Start it: it says what to know first, and you decide' : builds ? 'Start it: a builder works it to done' : `Start it: a conversation on ${start!.default!.title} works it to done`} onClick={() => void go.press()}>
           <Icon name="play" size={14} />
           Start
         </button>
       ) : null}
-      {others.length || (!start.default && start.picks.length) ? (
+      {others.length || (!press && picks.length) ? (
         <details className="item-more item-hand item-start">
-          <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start an agent'}</summary>
+          <summary className="btn sm">{press ? 'Start elsewhere' : 'Start an agent'}</summary>
           <div className="menu" role="menu">
             {others.map((x) => (
               <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={off} onClick={() => run(x)}>

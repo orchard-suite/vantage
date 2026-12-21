@@ -3,8 +3,8 @@
  * with open parts. It says how the initiative stands in a word, its parts
  * done of the total, the part at work and its builder, the agent time it
  * likely still takes, what shipped and when, the parts still to run in the
- * order they run, and what it waits on and what waits on it. It holds
- * Order it, or names the order that carries it, and each part after the
+ * order they run, and what it waits on and what waits on it. The
+ * card's Start orders it whole, or it names the order that carries it, and each part after the
  * first offers start from the top (VAN-5063). It reads the same plan the
  * schedule draws, so the order is the one Orchestrate shows.
  */
@@ -53,7 +53,7 @@ export interface RunSheet {
   readonly more: number;
   readonly waits: readonly RunCrossing[];
   readonly waitedBy: readonly RunCrossing[];
-  /** Order it: the order whose item is the initiative. */
+  /** The order whose item is the initiative, when one can be opened. */
   readonly order?: OrderAsk;
   /** The order that carries it, when one does. */
   readonly carried?: RunRef;

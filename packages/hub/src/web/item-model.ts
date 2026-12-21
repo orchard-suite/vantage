@@ -53,6 +53,7 @@ import type { RunSheet } from './item-run.ts';
 import type { OrderLead } from './item-order.ts';
 import type { OrderPage } from './order-page.ts';
 import { sideOf } from './item-side.ts';
+import { cardActs, type CardActs } from './item-acts.ts';
 import type { Sited } from '../catalog/features.ts';
 
 export interface KeyRef {
@@ -84,6 +85,8 @@ export interface MoveModel {
   readonly way: 'on' | 'back' | 'aside';
   /** It starts the work by hand, for a reader whose agents can start it: the last choice, in the menu (VANW-2145). */
   readonly byHand?: true;
+  /** It ends the work: it takes it to a done state. */
+  readonly done?: true;
 }
 
 /** One state of the track across the page's head: passed, the one it stands in, or still ahead. */
@@ -171,6 +174,10 @@ export interface ItemModel {
   readonly stops?: string;
   /** Start: every place a run of it may go, the one a press takes, and why there is none (ORC-0077 point 10). */
   readonly start?: StartOffer;
+  /** A builder takes this work, and the reader may start one on it (VAN-3211). */
+  readonly builds?: true;
+  /** Every act its card offers the reader, and how it leads: the one answer the page draws (item-acts.ts). */
+  readonly acts: CardActs;
   readonly author: boolean;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
@@ -336,7 +343,7 @@ function droppedOf(c: Card): NonNullable<ItemModel['dropped']> {
 const AT_DAY: Readonly<Record<string, true>> = { today: true, yesterday: true, tomorrow: true };
 
 /** Whether agents can work it for the reader: it is handed to agents, or the reader may start a run of it. */
-const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.start?.default || !!m.start?.picks.length;
+const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.builds || !!m.start?.default || !!m.start?.picks.length;
 
 /**
  * The moves open to the reader, each with where it leads: an insight with
@@ -350,7 +357,7 @@ function movesOf(m: ItemPageModel): MoveModel[] {
   const starts = (to: string): boolean => m.card.class === 'not-started' && m.lifecycle.states[at(to)]?.class === 'in-progress' && !m.task && agentsCan(m);
   return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}) }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
 }
 
 /**
@@ -443,7 +450,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const hero = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
-  return {
+  const facts: Omit<ItemModel, 'acts'> = {
     key: c.key,
     title: c.title,
     cls: c.class,
@@ -476,6 +483,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.blockers ? { blockers: m.blockers } : {}),
     // Nobody works a proposal: its owner answers it, so no run starts from it.
     ...(m.start && !c.proposal ? { start: m.start } : {}),
+    ...(m.builds && !c.proposal ? { builds: true as const } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,
@@ -546,4 +554,5 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.blockers ? { blockers: m.blockers } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
+  return { ...facts, acts: cardActs(facts) };
 }
