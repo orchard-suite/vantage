@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.134.0](https://github.com/orchard-suite/vantage/compare/v7.133.1...v7.134.0) (2026-12-21)
+
+### Features
+
+* **vantage:** sprout defaults to opus ([f196207](https://github.com/orchard-suite/vantage/commit/f19620795b2cd18006255c9c0c707b7dea750df9))
+
 ## [7.133.1](https://github.com/orchard-suite/vantage/compare/v7.133.0...v7.133.1) (2026-12-21)
 
 ### Bug Fixes
