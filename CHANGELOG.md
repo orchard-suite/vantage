@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.141.3](https://github.com/orchard-suite/vantage/compare/v7.141.2...v7.141.3) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** tests act as a person, not at /mcp ([15d36f3](https://github.com/orchard-suite/vantage/commit/15d36f32b59db62888255bea9cc696ba2eb7f097))
+
 ## [7.141.2](https://github.com/orchard-suite/vantage/compare/v7.141.1...v7.141.2) (2026-12-21)
 
 ### Bug Fixes
