@@ -51,7 +51,11 @@ const hashOf = (key: string): string => createHash('sha256').update(key).digest(
  * makes does not beat: a session whose loop never starts keeps the timer.
  */
 export async function registerRunKey(ctx: AppContext, p: Principal, key: string): Promise<void> {
-  if (!p.agent || !p.run) return;
+  // A key that is not kept leaves every report its session makes refused, so the reason is logged.
+  if (!p.agent || !p.run) {
+    ctx.log.info('run.key.dropped', { reason: p.agent ? 'no run' : 'the connection signed in as no agent', userId: p.userId, via: p.via, client: p.client ?? null });
+    return;
+  }
   const kept = await ctx.db.query<{ id: string }>(
     `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
        on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
@@ -59,6 +63,7 @@ export async function registerRunKey(ctx: AppContext, p: Principal, key: string)
     [p.orgId, p.run, p.userId, p.agent.id, hashOf(key), backgroundOf(p)],
   );
   if (kept.length) ctx.log.info('run.key', { run: p.run, agentId: p.agent.id });
+  else ctx.log.info('run.key.held', { run: p.run, agentId: p.agent.id, reason: 'the run holds this key already, or another person holds the run' });
 }
 
 /**
