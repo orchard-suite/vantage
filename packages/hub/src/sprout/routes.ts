@@ -156,7 +156,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const p = c.get('principal')!;
     const [{ models: list, reach }, place] = await Promise.all([models(c.req.query('fresh') === '1'), defaultPlace(ctx, p, o)]);
-    const picked = await pickModel(ctx, p, { template: place.template !== undefined });
+    const picked = await pickModel(ctx, p, { template: place.template?.name });
     return c.json({ models: list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
   });
 
@@ -188,7 +188,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (input.today) {
       // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).
       const place = await defaultPlace(ctx, c.get('principal')!, o);
-      const { model } = await pickModel(ctx, c.get('principal')!, { pick: input.model, template: place.template !== undefined });
+      const { model } = await pickModel(ctx, c.get('principal')!, { pick: input.model, template: place.template?.name });
       const { row, made } = await today(ctx, o, model, input.zone, { ...(place.host ? { host: place.host } : {}), ...(place.template ? { template: place.template.name } : {}) });
       if (made) {
         ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, day: row.day });

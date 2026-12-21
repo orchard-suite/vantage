@@ -101,7 +101,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     if (held) return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
   }
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
-  const { model } = await pickModel(ctx, p, { pick: open.model, template: template !== undefined });
+  const { model } = await pickModel(ctx, p, { pick: open.model, template: template?.name });
   const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
   // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);

@@ -6299,8 +6299,9 @@ hand.
 A conversation's model follows one order: the model an admin locked for
 the person, else the one picked in the conversation, else the person's
 default (their `sprout.model` preference), else the one an admin set for
-them, else the agent template's, else the hub's Sprout model, which is
-Opus until an admin sets another (`model` at `sprout`). A locked model hides
+them, else the agent template's when the person picked one, else the
+hub's Sprout model, which is Opus until an admin sets another (`model`
+at `sprout`). A locked model hides
 the composer's pick.
 
 #### Its skills
