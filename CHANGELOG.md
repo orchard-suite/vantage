@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.3](https://github.com/orchard-suite/vantage/compare/v7.137.2...v7.137.3) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** test page release against the app's own ([a6ca6f6](https://github.com/orchard-suite/vantage/commit/a6ca6f6ce2c792fc03d7810c36c671bdbc2ba2ce))
+
 ## [7.137.2](https://github.com/orchard-suite/vantage/compare/v7.137.1...v7.137.2) (2026-12-21)
 
 ### Bug Fixes
