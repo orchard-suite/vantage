@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.142.0](https://github.com/orchard-suite/vantage/compare/v7.141.3...v7.142.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a change carries accepted decisions ([04463b4](https://github.com/orchard-suite/vantage/commit/04463b4a32187f426a64999398620f8de5cfaf83))
+
 ## [7.141.3](https://github.com/orchard-suite/vantage/compare/v7.141.2...v7.141.3) (2026-12-21)
 
 ### Bug Fixes
