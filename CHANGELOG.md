@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.135.2](https://github.com/orchard-suite/vantage/compare/v7.135.1...v7.135.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** send outlook mail to sprout ([317d349](https://github.com/orchard-suite/vantage/commit/317d3499c235f4012800a2dd27d250f1921224fe))
+
 ## [7.135.1](https://github.com/orchard-suite/vantage/compare/v7.135.0...v7.135.1) (2026-12-21)
 
 ### Bug Fixes
