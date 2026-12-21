@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.2](https://github.com/orchard-suite/vantage/compare/v7.137.1...v7.137.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** open pages from a newer hub in full ([e249adf](https://github.com/orchard-suite/vantage/commit/e249adf1927e7957cadeee157899b710501a801d))
+
 ## [7.137.1](https://github.com/orchard-suite/vantage/compare/v7.137.0...v7.137.1) (2026-12-21)
 
 ### Bug Fixes
