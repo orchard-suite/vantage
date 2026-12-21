@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.139.0](https://github.com/orchard-suite/vantage/compare/v7.138.0...v7.139.0) (2026-12-21)
+
+### Features
+
+* **vantage:** fold a successor back; deprecate a misfit ([1d28423](https://github.com/orchard-suite/vantage/commit/1d28423d453f85f18e941f182a23614c767d0099))
+
 ## [7.138.0](https://github.com/orchard-suite/vantage/compare/v7.137.5...v7.138.0) (2026-12-21)
 
 ### Features
