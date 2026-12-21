@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.140.0](https://github.com/orchard-suite/vantage/compare/v7.139.0...v7.140.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a fold keeps both records' words ([d887aca](https://github.com/orchard-suite/vantage/commit/d887aca580c0539f15f19074abb290725d807bf9))
+
 ## [7.139.0](https://github.com/orchard-suite/vantage/compare/v7.138.0...v7.139.0) (2026-12-21)
 
 ### Features
