@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.134.2](https://github.com/orchard-suite/vantage/compare/v7.134.1...v7.134.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** the seat template takes sprout's model ([a4cdac1](https://github.com/orchard-suite/vantage/commit/a4cdac10294d65b2accc253ecbc2971bd6d0dbf0))
+
 ## [7.134.1](https://github.com/orchard-suite/vantage/compare/v7.134.0...v7.134.1) (2026-12-21)
 
 ### Bug Fixes
