@@ -22,9 +22,13 @@ const FIXES = `title: Fixes
 kind: { prefix: FX, name: Fix, base: work-item, template: code-fixer }
 views: []
 `;
+const NOTES = `title: Notes
+kind: { prefix: NT, name: Note, base: work-item }
+views: []
+`;
 const entity = (key: string, extra: Record<string, unknown> = {}) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 3, owner: 'lead@example.com', discipline: 'work', model: 'a-model', tested: 'passed', ...extra } });
-/** The catalog's templates: two any reader may use, one held from everyone outside its vetting audience, and one whose tools the hub's own agent calls. */
-const TEMPLATES = [entity('brief-writer'), entity('new-writer', { version: 1, tested: 'not yet passed' }), entity('code-fixer', { discipline: 'change' }), entity('mail', { runs: 'live' })];
+/** The catalog's templates: two any reader may use, one held from everyone outside its vetting audience, one whose tools the hub's own agent calls, and two jobs' templates, which the hub fires and no person's conversation runs on. The jobs' titles sort first. */
+const TEMPLATES = [entity('brief-writer'), entity('new-writer', { version: 1, tested: 'not yet passed' }), entity('code-fixer', { discipline: 'change' }), entity('mail', { runs: 'live' }), { ...entity('briefing', { runs: 'personal' }), title: 'A briefing' }, { ...entity('digest', { runs: 'workspace' }), title: 'A digest' }];
 /** Who the catalog keeps the held template from. */
 const HELD = new Set(['agent_template:new-writer']);
 const VETTING = 'vera@example.com';
@@ -57,7 +61,7 @@ const customers = world(async (t) => {
   const cy = await t.bearer('cy@example.com');
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  for (const yaml of [WORK, FIXES]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  for (const yaml of [WORK, FIXES, NOTES]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   for (const [n, who] of [bob, vera, cy].entries()) await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, 'author', 'user', $4)", [`g${n}`, ada.principal.orgId, wsId, who.principal.userId]);
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('customers', undefined, 'ada@example.com')]);
@@ -72,6 +76,7 @@ const customers = world(async (t) => {
   await put(t.ctx, bob.principal, { kind: 'CR', title: 'A brief for Example Ltd', owner: 'me' }, 'p1');
   await put(t.ctx, vera.principal, { kind: 'CR', title: 'A brief for Acme', owner: 'me' }, 'p2');
   await put(t.ctx, bob.principal, { kind: 'FX', title: 'Fix the order form', owner: 'me' }, 'p3');
+  await put(t.ctx, bob.principal, { kind: 'NT', title: 'A note on the order form', owner: 'me' }, 'p4');
   return { ada, bob, vera, cy, ws, agents };
 }, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
 
@@ -101,12 +106,33 @@ describe('agent templates on an item', () => {
     expect(part).toContain('code-fixer  code-fixer');
     expect(part).not.toContain('new-writer');
     expect(part).not.toContain('mail');
+    expect(part).not.toContain('briefing');
+    expect(part).not.toContain('digest');
     expect(part).toContain(`{"item": "${brief}", "delegate": "<name>"}`);
     const api = (await (await s.t.app.request(`/api/v1/items/${brief}/templates`, { headers: s.browser('bob@example.com') })).json()) as { picks: { template?: string }[]; default?: { template?: string } };
     expect(api.picks.map((x) => x.template)).toEqual(['brief-writer', 'code-fixer']);
     expect(api.default?.template).toBe('brief-writer');
     // A reader who does not own it starts nothing.
     expect(await itemPart(s.t.ctx, s.cy.principal, brief, 'templates')).toContain(`only ${brief}'s owner starts it`);
+  });
+
+  test('an item whose kind names no template runs on the estate\'s template for a conversation, never on the first one listed', async () => {
+    const s = await seeded();
+    await shared(s);
+    const note = await keyOf(s, 'A note on the order form');
+    const offer = async () => (await (await s.t.app.request(`/api/v1/items/${note}/templates`, { headers: s.browser('bob@example.com') })).json()) as { picks: { template?: string }[]; default?: { template?: string }; says?: string };
+    // With no template named anywhere, Start asks where it runs rather than take the first in the list.
+    const none = await offer();
+    expect(none.picks.map((x) => x.template)).toEqual(['brief-writer', 'code-fixer']);
+    expect(none.default).toBeUndefined();
+    expect(none.says).toContain('Pick where it runs');
+    expect((await s.t.app.request(`/api/v1/items/${note}/start`, { method: 'POST', headers: s.browser('bob@example.com'), body: '{}' })).status).toBe(400);
+    // The estate's template for a conversation that names none is the default.
+    const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
+    expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('shared: true', 'shared: true\n  template: code-fixer') }] }) })).status).toBe(200);
+    expect((await offer()).default?.template).toBe('code-fixer');
+    // A job's template is no place a person's conversation goes, even named.
+    expect((await s.t.app.request(`/api/v1/items/${note}/start`, { method: 'POST', headers: s.browser('bob@example.com'), body: JSON.stringify({ template: 'briefing' }) })).status).toBe(400);
   });
 
   test('an agent hands an item to a template by name, which starts a run of it there, once', async () => {

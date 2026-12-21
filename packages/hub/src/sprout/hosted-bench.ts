@@ -111,14 +111,14 @@ async function naming(t: TestApp): Promise<Made> {
   return made;
 }
 const named = world(naming);
-/** The catalog's agent templates: everyone holds all but `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` and `UNHOSTED` are personal jobs, and only `JOB` runs on the shared host. */
+/** The catalog's agent templates: everyone holds all but `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` and `UNHOSTED` are personal jobs, which the hub fires and no person's conversation runs on, and only `JOB` runs on the shared host. */
 export const CODER = 'code-helper';
 export const HELD = 'repo-writer';
 export const JOB = 'day-writer';
 export const UNHOSTED = 'week-writer';
 const LIVE = 'shop-lookup';
 const TEMPLATES = [
-  ...[CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed', runs: 'item' } })),
+  ...[CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed' } })),
   { blueprint: 'agent_template', key: JOB, title: JOB, fields: { version: 1, discipline: 'work', tested: 'passed', runs: 'personal', hosted: true } },
   { blueprint: 'agent_template', key: UNHOSTED, title: UNHOSTED, fields: { version: 1, discipline: 'work', tested: 'passed', runs: 'personal' } },
   { blueprint: 'agent_template', key: LIVE, title: LIVE, fields: { version: 1, runs: 'live' } },

@@ -3,7 +3,8 @@
  * item is a conversation whose first message is its item. Its person picks
  * the agent and where it runs, as on their own machine: an agent template
  * they may use, on the shared host, or a machine of their own. With no
- * pick, the item's kind names the program's default template. The run acts
+ * pick, the item's kind names the program's default template, else the
+ * estate's template for a conversation that names none. The run acts
  * from go: the hub sends its first message, and nothing waits on the
  * person.
  */
@@ -18,6 +19,7 @@ import { isOrder } from '../tracking/order.ts';
 import { onItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { startConversation } from './start.ts';
+import { sproutSettings } from './settings.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
 
@@ -58,7 +60,7 @@ function barred(p: Principal, f: Found): string | undefined {
   return undefined;
 }
 
-/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the first machine of theirs. While the catalog does not answer, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each template they hold, as the catalog said. */
+/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the estate's template for a conversation that names none, else the first machine of theirs; never a template only because it comes first. While the catalog does not answer, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each template they hold, as the catalog said. */
 async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer & { readonly held: readonly Usable[] }> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const shared = await sharedHost(ctx.db, p.orgId);
@@ -67,7 +69,8 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
   const machines: StartPick[] = (await hostsOf(ctx.db, o)).map((h) => ({ host: h.machine, title: `Your machine, ${h.machine}${h.agent ? ` (${h.agent})` : ''}` }));
   const picks = [...templates, ...machines];
   const named = f.kind.definition.template;
-  const preferred = named && usable?.error ? undefined : ((named ? templates.find((t) => t.template === named) : undefined) ?? machines[0] ?? templates[0]);
+  const estate = shared ? (await sproutSettings(ctx.db, p.orgId)).hostTemplate : undefined;
+  const preferred = named && usable?.error ? undefined : ((named ? templates.find((t) => t.template === named) : undefined) ?? (estate ? templates.find((t) => t.template === estate) : undefined) ?? machines[0]);
   const says = usable?.error
     ? `The catalog did not answer for the agent templates: ${usable.error}`
     : !picks.length
@@ -76,7 +79,9 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
         : 'This hub runs no shared host, and you named no machine of your own as a host.'
       : named && !templates.some((t) => t.template === named)
         ? `This kind of item runs on ${named} by default, which is not yours to use here.`
-        : undefined;
+        : !preferred
+          ? 'Pick where it runs: its kind names no agent template, and the estate names none for a conversation.'
+          : undefined;
   return { picks, held: usable?.templates ?? [], ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
 }
 
