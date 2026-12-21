@@ -105,6 +105,11 @@ export class SlideBrowser {
 
   constructor(private readonly chrome: string) {}
 
+  /** Starts the browser now, so the first draw does not wait for it. */
+  warm(): void {
+    this.browser();
+  }
+
   /** The open browser, started when there is none or the last one ended. */
   private browser(): Live {
     if (!this.live || this.live.ended) this.live = open(this.chrome);

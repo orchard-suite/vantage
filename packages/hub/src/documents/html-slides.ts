@@ -78,9 +78,11 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
   const next = (): { path: string; key: string } | undefined => (opts.signal?.aborted ? undefined : todo.shift());
   const drawEach = async (): Promise<void> => {
     for (let s = next(); s; s = next()) {
-      const png = await drawOne(ctx, renderer, s.path, files, opts.signal);
+      // Another caller, such as an agent's ask for this slide, may have kept it since the list was made.
+      const kept = await ctx.blob.get(s.key);
+      const png = kept ?? (await drawOne(ctx, renderer, s.path, files, opts.signal));
       if (!png) continue;
-      await ctx.blob.put(s.key, png, 'image/png');
+      if (!kept) await ctx.blob.put(s.key, png, 'image/png');
       out[s.path] = png;
     }
   };
