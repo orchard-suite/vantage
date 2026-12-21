@@ -17,7 +17,7 @@ import { isOwner } from '../tracking/owner.ts';
 import { isOrder } from '../tracking/order.ts';
 import { onItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
-import { defaultModel, startConversation } from './start.ts';
+import { startConversation } from './start.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
 

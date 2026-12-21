@@ -189,7 +189,7 @@ describe("Sprout's routes", () => {
     });
     const first = await h.call(ADA, SPROUT_MODELS_API);
     expect(first.status).toBe(200);
-    expect(first.body).toMatchObject({ models: [HARBOR], default: '', reach: { state: 'ready' } });
+    expect(first.body).toMatchObject({ models: [HARBOR], default: 'opus', reach: { state: 'ready' } });
     await h.call(GRACE, SPROUT_MODELS_API);
     expect(asked).toBe(1);
     await h.call(GRACE, `${SPROUT_MODELS_API}?fresh=1`);
@@ -197,7 +197,7 @@ describe("Sprout's routes", () => {
     const down = await hub(true, async () => {
       throw new Error('no answer');
     });
-    expect((await down.call(ADA, SPROUT_MODELS_API)).body).toMatchObject({ models: [], default: '', reach: { state: 'error', message: 'no answer' } });
+    expect((await down.call(ADA, SPROUT_MODELS_API)).body).toMatchObject({ models: [], default: 'opus', reach: { state: 'error', message: 'no answer' } });
   });
 
   test('a secret Sprout waits on goes from its card to the sealed store, only from a Platform admin signed in, and Sprout hears only that it was saved', async () => {

@@ -19,7 +19,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { dayOfPerson, today } from '../sprout/day.ts';
-import { defaultModel } from '../sprout/start.ts';
+import { pickModel } from '../sprout/model-pick.ts';
 import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
 import type { namedBy } from './gate.ts';
 import { fromOf, MACHINE, seatOf, wakeWords, type OrderNews } from './order.ts';
@@ -45,7 +45,8 @@ async function hubConversation(ctx: AppContext, s: ItemState): Promise<string | 
     return rolled ? (await today(ctx, { orgId: row.org_id, userId: row.user_id }, row.model, undefined)).row.id : row.id;
   }
   if (from || isWalkIn(s.labels) || s.owner?.kind !== 'user' || (await standingOf(ctx.db, s))) return undefined;
-  return (await today(ctx, { orgId: s.orgId, userId: s.owner.id }, defaultModel(ctx), undefined)).row.id;
+  const owner = { orgId: s.orgId, userId: s.owner.id };
+  return (await today(ctx, owner, (await pickModel(ctx, owner)).model, undefined)).row.id;
 }
 
 /** Wakes the order's chief of staff in the hub, where that is who hears it: the news goes to the conversation as a message from the hub. */
