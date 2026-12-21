@@ -156,7 +156,7 @@ describe('an item page in plain words', () => {
     const states = [{ id: 'open', text: 'open', class: 'not-started' as const }, { id: 'doing', text: 'doing', class: 'in-progress' as const }, { id: 'shipped', text: 'shipped', class: 'done' as const }, { id: 'dropped', text: 'dropped', class: 'parked' as const }];
     const m = itemModel(WS, base(card(), { moves, lifecycle: { states, at: 'doing' } }));
     expect(m.state.moves).toEqual([
-      { to: 'shipped', label: 'Ship it, to Shipped', button: 'Ship it', note: 'none', way: 'on' },
+      { to: 'shipped', label: 'Ship it, to Shipped', button: 'Ship it', note: 'none', way: 'on', done: true },
       { to: 'open', label: 'Reopen, to Open', button: 'Reopen', note: 'none', way: 'back' },
       { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required', way: 'aside' },
     ]);

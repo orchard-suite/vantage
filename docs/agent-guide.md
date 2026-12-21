@@ -1508,8 +1508,9 @@ that item as an epic of its own, even a part of a larger one.
 An open item with parts opens its page with its run sheet (VAN-3181),
 read that way: how it stands in a word, its parts done of the total, the
 part at work and its builder, the agent time left, what shipped and
-when, the parts still to run in order, and the work it crosses. It holds
-Order it, or names the order that carries it, and each part after the
+when, the parts still to run in order, and the work it crosses. Start on
+its card opens one order for it whole, or the card names the order that
+carries it, and each part after the
 first offers Start here, which starts the epic from the top up to
 that part. Its Parts list offers the same start on each part that is
 ready: Start on the first orders the epic whole, and on a later
@@ -9596,9 +9597,14 @@ The item page opens with the same answer for a person: ready to start
 or not, then each person step in the order to clear it (records to
 decide, then questions, then approvals, then what only waits), each with
 its act beside it. A record or a question that waits on the reader is
-answered right there, with the one question card. The start comes last
-in the same box: Order it, for an epic nobody has handed out
-yet, ready once the steps above it clear.
+answered right there, with the one question card. Start is on the card's
+bar whenever a builder takes the work and no run works it, whatever the
+card asks and whatever it waits on: a press says what to know first, and
+the person decides (VAN-3211). On an epic nobody has handed out yet, the
+one Start opens one order that runs its open parts in order. A move that
+ends the work is always on the card too: on its bar, or in its menu
+while an answer is owed. Every act the card offers is one answer of the
+hub's (`acts` on the item's page model), and the page decides none.
 
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its

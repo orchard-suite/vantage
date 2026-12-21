@@ -29,6 +29,7 @@ import { whoName } from '../lib/people.ts';
 import { RunSheet } from './item-run.tsx';
 import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import type { Tone } from '../../../hub/src/web/item-acts.ts';
 import { ActButton, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Failed, Frontier, Parts, Question, Stale, Stamp, Standing, Steps, Waits } from './item-sections.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
@@ -42,9 +43,12 @@ import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
 import { FindProof } from './item-proof.tsx';
 import { AtWork, atWork } from './item-at-work.tsx';
-import { Go, StartSteps, startTime } from './item-start.tsx';
+import { Carries, StartSteps, startTime } from './item-start.tsx';
 import { dock, useDock } from '../frame/dock-store.ts';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
+
+/** How each tone of a move's button is drawn. */
+const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn', ghost: 'btn ghost', 'ghost-sm': 'btn ghost sm' };
 
 /** What the Sprout button says it does once the reader has a conversation on the item (VAN-5085). */
 const OPEN_SAYS = 'Opens your Sprout conversation on this item, where it stands now.';
@@ -226,57 +230,34 @@ function Band({ m }: { readonly m: ItemModel }) {
   const [opened, setOpen] = useState<string | null>(null);
   const [proving, setProving] = useState(false);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  // Which acts the card offers, and how each leads, is the hub's one answer (item-acts.ts): this draws it and decides none of it.
+  const a = m.acts;
   const moves = m.state.moves;
-  // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
+  const moveTo = (to: string): MoveModel | undefined => moves.find((o) => o.to === to);
+  const named = (tos: readonly string[]): MoveModel[] => tos.flatMap((to) => moveTo(to) ?? []);
   const asking = !!m.agents?.runs?.question;
-  // A move an approval card offers is made on the card alone (VAN-0014 point 11); an open proposal is accepted on its own cards.
-  const proposal = m.proposal?.open ? m.proposal : undefined;
+  const proposal = a.proposal ? m.proposal : undefined;
   const carded = m.agents?.runs?.decides ?? [];
-  const shown = (asking || proposal ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
-  // When its parent waits on the reader, that is the move: the parent's ask leads, and this item's own moves follow, quiet.
-  const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
-  // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
-  const leadSprout = !asking && !up && !!m.sprout?.lead;
-  // An order its person moves sends them to the steps its items wait on: the move is there.
-  const steps = !asking && !up ? m.state.steps : undefined;
-  // A move that takes it by hand, where agents can work it, is the last choice, in the menu (VANW-2145).
-  const hand = shown.filter((o) => o.byHand);
-  // Whether to take the work on has two answers, and so does work whose ground was set aside: the first move aside sits beside the lead.
-  const drop = !proposal && (m.track?.[0]?.at === 'now' || !!m.dropped) ? shown.find((o) => !o.byHand && o.way === 'aside') : undefined;
-  const onCard = shown.filter((o) => !o.byHand);
-  const first = asking || leadSprout || up || steps || proposal ? undefined : ((m.state.lead ? onCard.find((o) => o.to === m.state.lead) : undefined) ?? onCard.find((o) => o.way === 'on'));
+  const up = a.up ? m.partOf?.parent : undefined;
+  const steps = a.steps ? m.state.steps : undefined;
+  const drop = a.drop ? moveTo(a.drop) : undefined;
   const note = moves.find((o) => o.to === opened);
   const press = (o: MoveModel): void => {
     if (o.note !== 'none') return setOpen(o.to);
     setOpen(null);
     void w.run('POST', `${m.api}/move`, { to: o.to });
   };
-  // A parent whose move is someone else's may still hold the reader's own open part: the reader's move is there.
-  const mine = !m.state.yours && !asking && !up && !steps ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
-  const yours = m.state.yours || asking || !!up || !!mine;
-  // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
-  const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
-  // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
-  const lead = whose === 'Not your move' ? undefined : first;
+  const mine = a.mine ? m.parts?.rows.find((x) => x.key === a.mine) : undefined;
+  const { whose, yours, away, starts, ready, quiet, ask } = a;
   // The one way to the reader's conversation on the item, whatever opened it: the step's button, Start, or a chat that claimed it (VAN-5085).
   // The conversation already open in the dock beside the page needs no button (VAN-5087) to reach it: one only shows when the dock is closed or shows another.
   const docked = useDock();
   const beside = !!m.sprout?.open && docked.open && docked.conversation === m.sprout.open.id;
-  const step = m.sprout && !beside ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
-  // When the move is on another item, this item's own state and tools follow it on one line.
-  const away = !!up || !!mine || !!steps;
-  // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
-  const hero = !away && !asking ? m.hero : undefined;
-  const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'word' || hero?.look === 'dropped';
-  // The card's headline is what it asks, when it asks; where it stands follows it, or a proposal's reason does.
-  const ask = !away && !asking && !carded.length ? m.state.ask : undefined;
-  // What stops its start, and the start itself, once the step's own ask is behind it (VAN-0024).
+  const step = m.sprout && !beside ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={a.sproutLead && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
+  const hero = a.hero ? m.hero : undefined;
+  // What stops its start, once the card's own ask is behind it (VAN-0024).
   const sb = !asking && !up && !steps ? m.blockers : undefined;
-  const order = sb?.go && m.run ? m.run : undefined;
-  const starts = !!sb && !ask && !proposal && (sb.steps.length > 0 || !!order || !!sb.handout || !!m.start);
-  const ready = starts && sb.ready;
-  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
-  const quiet = !hero && !yours && !lead && !leadSprout && !proposal && !starts && !m.dropped;
+  const sheet = starts && sb?.go ? m.run : undefined;
   // Beside the point of the step, in the menu: what Sprout said before, charting it, and proof for work done elsewhere.
   const more = [
     ...(m.start?.runs ?? []).filter((r) => r.id !== m.sprout?.open?.id).map((r) => ({ label: `Open ${r.title || 'the Sprout conversation'}`, title: r.state === 'working' ? 'It works now: open it to talk to it as it does' : 'Read what Sprout said about it', act: () => dock.open(r.id) })),
@@ -287,25 +268,28 @@ function Band({ m }: { readonly m: ItemModel }) {
     <div className="ic-tools">
       {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
       <PinMenu what={{ kind: 'item', ref: m.key }} />
-      <MoreMenu m={m} aside={proposal ? [] : onCard.filter((o) => (o.way === 'aside' && o !== drop) || (starts && o.way === 'back'))} hand={hand} press={press} more={more} />
+      <MoreMenu m={m} aside={named(a.menu)} hand={named(a.hand)} press={press} more={more} />
     </div>
   );
   const acts = [
-    leadSprout ? step : null,
+    a.sproutLead ? step : null,
     proposal ? <AcceptChanges key="accept" api={m.api} p={proposal} off={off} /> : null,
-    // A proposal's answers are all on its card: accept, and declining it beside.
-    // A card about the start holds the start alone: a move back is in the menu, beside the moves aside.
-    ...onCard.filter((o) => (o.way !== 'aside' || proposal || o === drop) && !(starts && o.way === 'back')).map((o) => (
-      <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : o.way === 'aside' ? 'btn ghost' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
-        {o.button}
-      </button>
-    )),
+    ...a.bar.flatMap((b) => {
+      const o = moveTo(b.to);
+      return o
+        ? [
+            <button key={o.to} type="button" className={TONES[b.tone]} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
+              {o.button}
+            </button>,
+          ]
+        : [];
+    }),
     m.sendBack && !carded.length ? (
       <button key="send" type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the design`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
         Send back
       </button>
     ) : null,
-    leadSprout ? null : step,
+    a.sproutLead ? null : step,
     m.stops && !atWork(m) ? (
       <ActButton key="stop" url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
         <Icon name="close" size={14} />
@@ -315,8 +299,8 @@ function Band({ m }: { readonly m: ItemModel }) {
     // Done on a word leads with Find proof; an open item finds it from the menu.
     m.findProof && !away && (hero?.look === 'word' || proving) ? <FindProof key="proof" url={m.findProof} api={m.api} lead={hero?.look === 'word'} go={proving} /> : null,
   ].filter(Boolean);
-  // Start shows once the step's own ask is behind it; it leads when nothing stops it, and waits when something does.
-  const start = (starts || !m.blockers) && !order && !ask ? <StartMenu item={m.key} api={m.api} start={m.start} waits={starts && !ready} lead={ready && !lead} running={m.sprout?.open?.works === 'start'} /> : null;
+  // Start is on the bar whenever the hub offers it; a press says what to know first (VAN-3211).
+  const start = a.start ? <StartMenu item={m.key} api={m.api} start={m.start} builds={!!m.builds} waits={a.start.waits} lead={a.start.lead} /> : null;
   const hint = proposal && proposal.cards.length > 1 ? <span className="ic-hint">Untick a card to accept only some.</span> : null;
   return (
     <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">
@@ -347,9 +331,9 @@ function Band({ m }: { readonly m: ItemModel }) {
           </>
         ) : starts ? (
           <>
-            <h2 className="ic-ask">{ready && (order || m.start) ? 'Ready to start. Nothing stops it.' : `${sb.head}.`}</h2>
+            <h2 className="ic-ask">{ready && a.start ? 'Ready to start. Nothing stops it.' : `${sb!.head}.`}</h2>
             {m.dropped ? <Dropped d={m.dropped} shaping={false} aside={drop?.button} /> : null}
-            <p className="ic-said">{`${sb.untouched ? 'No waiting decision touches it. ' : ''}${ready ? startTime(sb, !!(order?.order || m.start?.default)) : m.state.says}`}</p>
+            <p className="ic-said">{`${sb!.untouched ? 'No waiting decision touches it. ' : ''}${ready ? startTime(sb!, !!a.start) : m.state.says}`}</p>
           </>
         ) : (
           <>
@@ -358,11 +342,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           </>
         )}
         {sb && (sb.steps.length || sb.handout) ? <StartSteps s={sb} /> : null}
-        {order && starts ? (
-          <div className="blk-go">
-            <Go item={m.key} run={order} ready={sb.ready} left={sb.steps.length} />
-          </div>
-        ) : null}
+        {sheet ? <Carries run={sheet} /> : null}
         {up ? <ParentAsk up={up} /> : null}
         {steps ? <YourSteps rows={steps} /> : null}
         {mine ? <MyPart x={mine} /> : null}
@@ -387,7 +367,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           {hint ? <span className="ic-end">{hint}</span> : null}
         </div>
       ) : null}
-      {m.dropped ? <p className="ic-time">No finish date while what it waits on is dropped.</p> : starts && !ready ? <p className="ic-time">{startTime(sb, !!(order?.order || m.start?.default))}</p> : null}
+      {m.dropped ? <p className="ic-time">No finish date while what it waits on is dropped.</p> : starts && !ready ? <p className="ic-time">{startTime(sb!, !!a.start)}</p> : null}
     </section>
   );
 }

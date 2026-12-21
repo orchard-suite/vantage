@@ -6,6 +6,7 @@
  */
 import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
+import { startsWork } from '../tracking/start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
@@ -328,6 +329,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       insight,
       agents: working,
       start: await startOffer(ctx, p, f),
+      builds: (startsWork(f) && !p.module && f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked') || undefined,
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
       reader: p.userId,

@@ -160,10 +160,8 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .blk-b>p{margin:0;color:var(--ink);font-size:var(--fs-m);line-height:1.5;overflow-wrap:anywhere}
 .blk-steps>li.wait .blk-b>p{color:var(--ink2)}
 .blk-b a{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:2px}
-.blk-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:12px;border-top:1px solid var(--line)}
-.blk-said{margin:0;flex:1 1 280px;color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.blk-said{margin:0;color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
 .blk-said a{color:inherit}
-.blk-go>.alert{flex-basis:100%;margin:0}
 .blk-time{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .ic-time{margin:0;padding:0 20px 14px;background:var(--sunken);color:var(--muted);font-size:var(--fs-s)}
 .ic-stop{margin:0;padding:10px 12px 10px 30px;position:relative;border-radius:var(--r-m);background:var(--warn-bg);color:var(--ink);font-size:var(--fs-m);line-height:1.5}

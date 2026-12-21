@@ -1,10 +1,11 @@
 /** An item's page model for the app's tests, from the fixture world; `o` changes any part. */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import { cardActs, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
 
 export const api = '/api/v1/items/SW-4';
 
-export function item(o: Partial<ItemModel> = {}): ItemModel {
-  return {
+export function item(o: Partial<ItemFacts> = {}): ItemModel {
+  const facts: ItemFacts = {
     key: 'SW-4',
     title: 'Cache the price list',
     cls: 'in-progress',
@@ -50,4 +51,6 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     },
     ...o,
   };
+  // The card's acts are the hub's one answer for these facts, as a page gets them.
+  return { ...facts, acts: cardActs(facts) };
 }

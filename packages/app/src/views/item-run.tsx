@@ -2,8 +2,8 @@
  * An initiative's run sheet (VAN-3181), the head of its page: how it
  * stands, its parts done of the total, the part at work and its builder,
  * the agent time left, what shipped and when, the parts still to run in
- * order, and what crosses other work. Order it, one order for the whole
- * initiative, is the start in the box above the sheet (item-start.tsx); a
+ * order, and what crosses other work. Start, on the card above the sheet, opens one order for the whole
+ * initiative; a
  * part after the first starts from the top here, with every part before
  * it (VAN-5063).
  */

@@ -103,6 +103,8 @@ export interface ItemPageModel {
   readonly agents?: ItemAgents | undefined;
   /** Start, for the owner, who may run it on an agent template or a machine of theirs (ORC-0077). */
   readonly start?: StartOffer | undefined;
+  /** A builder takes this work, and the reader may start one on it (VAN-3211): anyone who may change an open item, never a module's own app. */
+  readonly builds?: true | undefined;
   /** The reader's user id, to say a run's question waits on them. */
   readonly reader?: string | undefined;
   /** A move open to the reader, needing no note, that takes it to a done state: Mark done on the reader's move. */
