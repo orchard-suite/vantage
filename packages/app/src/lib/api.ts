@@ -6,7 +6,7 @@
  * that never came back.
  */
 import type { PageModel } from '../../../hub/src/web/app-page.ts';
-import { PAGE_HEADER } from '../../../hub/src/web/app-paths.ts';
+import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 import { hubFetch } from './door.ts';
 import { writeStarted } from './telemetry.ts';
 
@@ -99,11 +99,24 @@ export type Fetched =
   | { readonly kind: 'error'; readonly href: string; readonly status: number; readonly message?: string }
   | { readonly kind: 'elsewhere'; readonly href: string };
 
-/** A page's model. A page that sends the reader on is followed, and the address it settled on comes back with it. */
+/** The hub release this app came with: the first frame's. */
+let built: string | undefined;
+
+/** Takes in the release of a frame; only the first one counts, since the app's code is the code that came with it. */
+export function builtFor(release: string): void {
+  built ??= release;
+}
+
+/**
+ * A page's model. A page that sends the reader on is followed, and the address it settled on comes back with it.
+ * A model from a hub release newer than this app's is never drawn: the page opens in full, on the hub's own code.
+ */
 export async function fetchPage(href: string, signal?: AbortSignal): Promise<Fetched> {
   const r = await hubFetch(href, { headers: { [PAGE_HEADER]: '1', accept: 'application/json' }, ...(signal ? { signal } : {}) });
   const at = new URL(r.url || href, location.origin);
   const settled = at.origin === location.origin ? `${at.pathname}${at.search}` : at.href;
+  const release = r.headers.get(RELEASE_HEADER);
+  if (r.ok && built && release && release !== built) return { kind: 'elsewhere', href: settled };
   if (r.ok && r.headers.get(PAGE_HEADER) === '1') return { kind: 'page', href: settled, model: (await r.json()) as PageModel };
   if (r.ok || at.origin !== location.origin) return { kind: 'elsewhere', href: settled };
   const body = (await r.json().catch(() => ({}))) as { error?: string; details?: { exists?: boolean } };
