@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.134.5](https://github.com/orchard-suite/vantage/compare/v7.134.4...v7.134.5) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** draw three slides at once, warm ([00a72be](https://github.com/orchard-suite/vantage/commit/00a72be5b1d3d9389448400ee40c2230fe94880a))
+
 ## [7.134.4](https://github.com/orchard-suite/vantage/compare/v7.134.3...v7.134.4) (2026-12-21)
 
 ### Bug Fixes
