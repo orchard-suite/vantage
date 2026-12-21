@@ -110,8 +110,8 @@ describe('the gate on a write', () => {
     await s.policy({ rulers: ['team:leads'] });
     const base = await s.create({ status: 'proposed' });
     await updateDecision(s.t.ctx, s.cara.principal, base.ref, { status: 'accepted' });
-    await expect(supersedeDecision(s.t.ctx, s.bob.principal, base.ref, { ...RECORD, status: 'accepted' })).rejects.toThrow(/and only they rule on it/);
-    const { old } = await supersedeDecision(s.t.ctx, s.dan.principal, base.ref, { ...RECORD, status: 'accepted' });
+    await expect(supersedeDecision(s.t.ctx, s.bob.principal, base.ref, { ...RECORD, status: 'accepted', reverses: RECORD.decision })).rejects.toThrow(/and only they rule on it/);
+    const { old } = await supersedeDecision(s.t.ctx, s.dan.principal, base.ref, { ...RECORD, status: 'accepted', reverses: RECORD.decision });
     expect(old.status).toBe('superseded');
   });
 });

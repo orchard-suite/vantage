@@ -85,8 +85,8 @@ export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o
 
 /** A pinned item whose body changed. */
 const ITEM_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'items') f(id text, v text) join item_rows u on u.id = f.id where u.body_id is distinct from f.v";
-/** A pinned record whose substance changed: a write not marked minor. */
-const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join decisions d on d.id = f.id where d.substance is distinct from f.v";
+/** A pinned record whose substance changed (a write not marked minor), or that is gone, folded into another (VAN-3087). */
+const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) left join decisions d on d.id = f.id where d.id is null or d.substance is distinct from f.v";
 /** A pinned box whose words changed, or that is gone. */
 const BOX_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join things t on t.id = f.id where t.deleted_at is not null or t.hash is distinct from f.v";
 /** A later edition of the pinned standard that changed a line. */

@@ -1,7 +1,8 @@
 /**
- * Writing decision records. A refinement is an edit in place that moves
- * Last updated; a pivot is a new record that supersedes the old one, which
- * keeps its body under the Superseded status. Every write keeps a revision
+ * Writing decision records. A change is an edit in place that moves Last
+ * updated; only a decision whose direction is abandoned outright, a 180,
+ * gets a new record that supersedes the old one, which keeps its body under
+ * the Superseded status (VAN-3087). Every write keeps a revision
  * and an audit entry. Numbers come from numbering.ts under a per-registry
  * lock.
  */
@@ -41,6 +42,7 @@ import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
 import { proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
+import { checkReversal, refuseAmends } from './reversal.ts';
 import { applyMarks, requireMarks } from '../tracking/shaken.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
@@ -202,7 +204,8 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const owner = people.owner?.[0] ?? (await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id)));
   const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders, position: v.position ?? null, named: v.owner !== undefined });
   const related = await relatedIds(ctx.db, p.orgId, registry, v.related);
-  const amends = await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends');
+  refuseAmends(v.amends);
+  const amends: string[] = [];
   // A new record names each record on its seams of the spine that it changes, or says it changes none (VAN-3072).
   await checkSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...amends, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes);
   // Its Decision holds only what its person decided, and its line only what its Decision says (VAN-0015).
@@ -294,6 +297,12 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id) throw badRequest(`${refOf(row)} is superseded; its status stays as it is`);
   const link = await successionOf(ctx.db, p.orgId, row, v);
   const old = link?.old.id === row.id;
+  // A successor reverses the record it replaces; anything less changes that record in place (VAN-3087). A conflict its person settled was ruled already.
+  if (link && !opts.ruled) checkReversal(link.old, old ? link.next.decision : (v.decision ?? row.decision), v.reverses);
+  if (v.amends) {
+    const ids = await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends');
+    refuseAmends(v.amends.filter((_, i) => !row.amends.includes(ids[i] ?? '')));
+  }
   const position = v.position === undefined ? row.position : v.position;
   const scope = await bindingOf(ctx.db, p.orgId, row.workspace_id);
   // A changed position is checked again against the lines it refines.
@@ -488,11 +497,12 @@ async function successionOf(db: Db, orgId: string, row: PlacedRow, v: z.output<t
   return { old, next };
 }
 
-/** A pivot: a new record in the same registry supersedes the old one, which keeps its body. The category and the links default to the old record's. */
+/** A reversal, a 180: a new record in the same registry supersedes the old one, which keeps its body (VAN-3087). The category and the links default to the old record's. */
 export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, given: Omit<DecisionCreate, 'category'> & { category?: number | undefined; touches?: Marks | undefined }): Promise<{ old: Decision; new: Decision }> {
   const { touches, ...input } = given;
   const { row: old, registry, workspace } = await requireDecision(ctx, p, ref, 'author');
   if (old.status === 'superseded') throw badRequest(`${refOf(old)} is already superseded${old.superseded_by_id ? `; supersede its successor instead` : ''}`);
+  checkReversal(old, input.decision, input.reverses);
   const prepared = await prepare(ctx, p, registry, workspace, { ...input, category: input.category ?? old.category }, old.id);
   // An accepted successor moves what approved work on the old record rests on; its writer marks each item (VAN-3111).
   const grounds = prepared.row.status === 'accepted' ? [{ kind: 'record' as const, id: old.id, ref: refOf(old), changes: true, accepts: false }] : [];

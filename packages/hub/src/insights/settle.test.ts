@@ -30,7 +30,7 @@ const cited = world(async (t) => {
   await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
   await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-10-02');
   await write('Queues are short', 'ARC-3001 keeps its queue short.', '2026-10-03');
-  expect((await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', decidedOn: '2026-11-01' }) })).status).toBe(201);
+  expect((await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', reverses: 'An agent picks up what a role may hold.', decidedOn: '2026-11-01' }) })).status).toBe(201);
   return { ws };
 });
 

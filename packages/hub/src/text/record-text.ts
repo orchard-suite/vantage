@@ -46,6 +46,8 @@ export interface RecordFields {
   readonly retires: readonly Retire[];
   /** Write only: the writer changes none of the records on its seams it does not name (VAN-3072). */
   readonly changes: 'none' | undefined;
+  /** Write only: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
+  readonly reverses: string | undefined;
   /** Write only: the writer's mark on each approved item the write would make stale (VAN-3111). */
   readonly touches: Marks | undefined;
   /** Write only: each record it leans on whose Design nobody has run, built on for its Decision alone (VAN-0015). */
@@ -328,6 +330,7 @@ export function parseRecordText(text: string): RecordFields {
     inherits: inheritsOf(header['inherits']),
     retires: retiresOf(header['retires']),
     changes: changesOf(header['changes']),
+    reverses: typeof header['reverses'] === 'string' && header['reverses'].trim() ? header['reverses'].trim() : undefined,
     touches: touchesOf(header['touches']),
     builds: buildsOf(header['builds']),
     amendedBy: strings(header['amended_by'], 'amended_by'),
@@ -370,6 +373,8 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.alternatives, current.alternatives)) patch['alternatives'] = next.alternatives;
   // changes: none answers the seam check of this write only; it is never kept, so it alone changes nothing.
   if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
+  // reverses answers the reversal check of a supersede link set by this write only (VAN-3087).
+  if (next.reverses && (patch['supersededBy'] !== undefined || patch['supersedes'] !== undefined)) patch['reverses'] = next.reverses;
   // touches answers the footing check of this write only, the same way (VAN-3111).
   if (next.touches && Object.keys(patch).length) patch['touches'] = next.touches;
   // builds answers the unproven check of this write only, the same way (VAN-0015).

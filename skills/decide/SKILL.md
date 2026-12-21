@@ -52,7 +52,7 @@ department only when you are sure the decision is for it.
 Before shaping a program's decision, read what is in flight there: the
 session hook names each claimed item and the records it follows
 (VAN-5023). A new record that touches the same ground names those
-records in `related` or `amends`.
+records in `related`, or changes them in place.
 
 A decision is written once, in the registry of the narrowest scope it is
 true for, and it stays there unless it needs a higher scope's authority:
@@ -92,10 +92,13 @@ question is better with what the registry already holds. Then say what
 you found: the record that already makes this decision, or that none
 does, naming the related records and why they do not.
 
-- The decision stands and only gets sharper (more examples, a clearer
-  rule, new links): **refine** it with `vantage_patch`, sending only the
-  sentences that change. Last updated moves. Send `minor: true` only for
-  a date or wording fix.
+- **A decision changes in place unless its direction is abandoned
+  outright, a 180 (VAN-3087).** Sharper, narrower, wider, a new tool, a
+  new host, a part reversed while the rest stands: each is a
+  `vantage_patch` to the record itself, under its own number, with its
+  person's new words added to `said:`. Never write a new record that
+  amends or supersedes it for less. Last updated moves. Send
+  `minor: true` only for a date or wording fix.
 - The decision stands and you found a better way to carry it out:
   change its **Design** with `vantage_patch` and a `message` that says
   why the new way is better. That needs no ruling. Leave the Decision
@@ -111,12 +114,24 @@ does, naming the related records and why they do not.
   same patch with a `message` that says why. The hub keeps it as a
   **proposed revision** under the same number, and its rulers accept it
   in place or decline it. Tell your person it waits, with its link. A
-  change to a position's line, binding, binds, or locked is a new
-  decision: supersede it.
-- The decision is reversed or replaced: **supersede** it with
-  `vantage_decision_supersede`. The old record keeps its body. When the
-  record that replaced it already exists, patch the old record's header
-  instead: `status: superseded` with `superseded_by: SHOP-2002`.
+  change to a position's line waits the same way.
+- The direction is abandoned outright, a 180: **supersede** it with
+  `vantage_decision_supersede`, and quote in `reverses:` the words of
+  the old Decision the new record abandons. The hub refuses a successor
+  with no `reverses:`, and one whose Decision mostly restates the old
+  one: that is the old record changed. The old record keeps its body.
+  When the record that replaced it already exists, patch the old
+  record's header instead: `status: superseded`, `superseded_by:
+  SHOP-2002`, and `reverses:`.
+- The thing it governs is gone and nothing takes its place:
+  **deprecate** it.
+- Two records hold one decision (one amends or restates the other):
+  **fold** the newer into the older with `vantage_decision_fold`, a dry
+  run first. The folded record's number becomes an alias of the one
+  that stays and is never used again; every record, document, and item
+  that named it now names the one that stays. Then patch the one that
+  stays so its Decision holds what both decided, and its `said:` both
+  sets of words.
 - Nothing covers it: **create** it with a `vantage_write` to the registry
   (`SHOP`), in the record's text form. It takes the next number in its
   category; `vantage_decision_next` shows which.
@@ -218,9 +233,10 @@ a record each.
   (`checkout@4`). A record that departs stays `proposed` until the line's
   steward grants an exception. Two lines that cannot both hold are a
   conflict: write it to `conflicts` (`guide#standards`).
-- **What it changes**: a record that changes what another says names it,
-  in `amends:` (it changes part of it), as a supersede (it replaces it),
-  or in `related:`. Where the registry keeps a spine, the hub hands you
+- **What it changes**: a record never amends another. A change to what
+  another record says is a patch to that record (the hub refuses a new
+  `amends:`); a 180 is a supersede; a record it only touches goes in
+  `related:`. Where the registry keeps a spine, the hub hands you
   the accepted records on the record's seams that it does not name, and
   refuses the write until you name those it changes. Read each one's
   Decision. Name the ones it changes, and add `changes: none` to the
@@ -229,8 +245,8 @@ a record each.
   says so in `retires:` (`guide#decision-records-in-a-hub`).
 - **What it shakes.** A change to what a record decides, or its
   acceptance, can make work that rests on it wrong: approved work, and
-  planned work when an accepted record amends or supersedes the record
-  it rests on. The hub refuses the write with those items, each with its
+  planned work when an accepted record supersedes the record it rests
+  on. The hub refuses the write with those items, each with its
   link, and the read that lists every one (`?rests-on: SHOP-2001 state:
   open`). Read each one's card and body. Mark it in the header of the
   same write: `touches: { SW-12: holds }` when it still holds, or
@@ -486,16 +502,18 @@ commit.
   supersede link, an item links it, an old citation of it resolves, or
   anyone else has changed it. Then it is real.
 - A real record is never deleted and its number is never reused, not
-  even after a move. To retire a decision that was made, set its status
-  to `deprecated`; to replace it, supersede it.
+  even after a move or a fold. To retire a decision that was made, set
+  its status to `deprecated`; to reverse it outright, supersede it; to
+  join a record that restates another, fold it.
 - Who rules a record is its registry's ruling policy, which the hub
   holds (`vantage_outline policies`; a record's `waits_on:` names its
   rulers). Where your person rules it and decided it with you, write it
   `accepted` at once, in a session whatever delegation you hold: that
-  records their decision, and a later record amends or supersedes it.
+  records their decision, and a later change of mind changes it in place.
   A change of mind is ruled where it is made: put the change to them in
-  plain words with your pick, then write it accepted with their words,
-  `amends` or `supersedes`, and `touches`. Never write it proposed and
+  plain words with your pick, then patch the record with their words in
+  `said:` and `touches`, or, for a 180 only, supersede it with
+  `reverses:`. Never write it proposed and
   send them to the hub to rule it again.
   Write only what your person decided in the conversation; never a
   decision they did not make. Where they do not rule it, or

@@ -300,10 +300,11 @@ features:
     - GET /api/v1/decisions/:ref/citations
     - POST /api/v1/decisions/:ref/supersede
     - POST /api/v1/decisions/:ref/move
+    - POST /api/v1/decisions/:ref/fold
     - POST /api/v1/decisions/:ref/discard
     - GET /api/v1/documents/:id/decisions
     pages: [/w/:workspace/decisions/:ref, '/w/:workspace?tab=decisions']
-    tools: [vantage_decision_next, vantage_decision_supersede, vantage_decision_move, vantage_decision_discard]
+    tools: [vantage_decision_next, vantage_decision_supersede, vantage_decision_move, vantage_decision_fold, vantage_decision_discard]
 - id: registries
   title: Registries and imports
   domain: decisions
