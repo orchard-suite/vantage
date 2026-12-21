@@ -13,7 +13,8 @@ import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import type { AboutRef } from './contract.ts';
 import { advance } from './hosted.ts';
-import { heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
+import { firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
+import { readPrefs } from '../prefs/repo.ts';
 import { heldTemplate } from '../catalog/templates.ts';
 import { pickModel } from './model-pick.ts';
 import { sproutSettings } from './settings.ts';
@@ -47,20 +48,24 @@ export interface Place {
 }
 
 /**
- * Where a conversation its person names no template for runs: on the shared
- * host, on the estate's template for it, where the estate names one
- * (ORC-0080); else in the hub, the assistant every person has.
+ * Where a conversation its person names no place for runs: on the machine
+ * of theirs they picked to run first, while the hub reaches it; else on the
+ * shared host, on the estate's template for it, where the estate names one
+ * (ORC-0080); else in the hub, the assistant every person has. `shared`
+ * is a person who asked for the shared host, so no machine of theirs.
  */
-export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner): Promise<Place> {
-  const s = await sproutSettings(ctx.db, o.orgId);
+export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shared = false): Promise<Place> {
+  const [s, prefs] = await Promise.all([sproutSettings(ctx.db, o.orgId), readPrefs(ctx.db, o.userId)]);
+  const own = shared ? undefined : await firstMachine(ctx.db, o, prefs['sprout.host']);
+  if (own) return { host: own };
   return s.hostTemplate ? { host: SHARED_HOST, template: await heldTemplate(ctx, p, s.hostTemplate) } : {};
 }
 
 /**
  * Where a new conversation runs: the machine named, which must be one its
  * person named; else the shared host, for a template its person holds,
- * where the estate runs one; else the estate's own template for a
- * conversation that names none; else the hub. The shared host runs Claude
+ * where the estate runs one; else the place a conversation that names none
+ * takes (`defaultPlace`). The shared host runs Claude
  * Code with a shell and files, so it runs only what a template its person
  * holds says (ORC-0077 point 13).
  */
@@ -71,7 +76,7 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
     return { host: machine };
   }
   if (!template) {
-    const place = await defaultPlace(ctx, p, o);
+    const place = await defaultPlace(ctx, p, o, machine === SHARED_HOST);
     if (machine === SHARED_HOST && !place.template) throw badRequest('the shared host runs an agent template you hold: name one');
     return place;
   }

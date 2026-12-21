@@ -427,6 +427,29 @@ describe('the shared host', () => {
     await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
     expect((await files(h.runtime!, 'GET')).status).toBe(404);
   });
+  test("a person's conversations run on the machine they picked first while the hub reaches it, and on the shared host while it is away (ORC-0077 point 4)", async () => {
+    const h = await hub({ shared: true });
+    const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
+    await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
+    const [ana] = await h.t.ctx.db.query<{ id: string }>("select id from users where email = 'ana@example.com'");
+    const seen = (here: boolean) => h.t.ctx.db.query(`update sprout_hosts set seen_at = ${here ? 'now()' : 'null'} where user_id = $1 and machine = $2`, [ana!.id, MACHINE]);
+    const chat = async () => (await h.call(ANA, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
+    const offer = async () => (await h.call(ANA, `/api/v1/items/${ITEM.key}/templates`)).body as { default?: { host: string; template?: string } };
+    // Picked nowhere, the estate's template on the shared host takes them, here or not.
+    await seen(true);
+    expect(await chat()).toMatchObject({ host: 'sandbox', template: CODER });
+    await writePrefs(h.t.ctx.db, ana!.id, { 'sprout.host': MACHINE });
+    // Picked and here: a new chat and an item's Start go to the machine.
+    expect((await chat()).host).toBe(MACHINE);
+    expect((await offer()).default).toMatchObject({ host: MACHINE });
+    // Away: both go where the hub runs them.
+    await seen(false);
+    expect(await chat()).toMatchObject({ host: 'sandbox', template: CODER });
+    expect((await offer()).default).toMatchObject({ host: 'sandbox', template: CODER });
+    // A person who asks for the shared host gets it, here or not.
+    await seen(true);
+    expect((await h.call(ANA, SPROUT_API, 'POST', { host: 'sandbox' })).body).toMatchObject({ host: 'sandbox', template: CODER });
+  });
   test('a shared host that starts again keeps each conversation its hello holds, with its turn and its commands, and closes the rest (GRF-1005)', async () => {
     const h = await hub({ shared: true });
     const line = h.connect(SHARED);

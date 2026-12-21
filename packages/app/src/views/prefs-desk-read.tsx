@@ -24,6 +24,23 @@ export function PersonaRow({ open, org, mine, onPick }: { readonly open: readonl
   );
 }
 
+/** The machine of the person's own their conversations run on first, while the hub reaches it (ORC-0077 point 4). It shows once they named one. */
+export function HostRow({ machines, mine, onPick }: { readonly machines: readonly string[]; readonly mine: string; readonly onPick: (machine: string) => void }) {
+  if (!machines.length && !mine) return null;
+  return (
+    <Row label="Where your conversations run" small="A new conversation, and an item you start, runs on this machine while it is on and connected. When it is away, it runs where the hub would run it.">
+      <select className="field" aria-label="Where your conversations run" value={mine} onChange={(e) => onPick(e.target.value)}>
+        <option value="">Where the hub runs them</option>
+        {[...machines, ...(mine && !machines.includes(mine) ? [mine] : [])].map((name) => (
+          <option key={name} value={name}>
+            {`Your machine, ${name}`}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
 export function DeskReadRow({ allowed, on, onFlip }: { readonly allowed: boolean; readonly on: boolean; readonly onFlip: (on: boolean) => void }) {
   if (!allowed) return null;
   return (

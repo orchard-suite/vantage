@@ -71,6 +71,12 @@ export async function unnameHost(db: Db, key: HostKey): Promise<boolean> {
   });
 }
 
+/** The machine the person picked to run their conversations first (`sprout.host`), when it is one of theirs and the hub reaches it now; else none, and the hub's own place takes them. */
+export async function firstMachine(db: Db, owner: Owner, machine: string): Promise<string | undefined> {
+  if (!machine) return undefined;
+  return (await hostsOf(db, owner)).find((h) => h.machine === machine && h.here)?.machine;
+}
+
 /** The machines a person named, and whether the hub reaches each now. None where the estate turned hosts off. */
 export async function hostsOf(db: Db, owner: Owner): Promise<SproutHost[]> {
   if (!(await ownMachines(db, owner.orgId))) return [];
