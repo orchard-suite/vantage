@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.133.0](https://github.com/orchard-suite/vantage/compare/v7.132.0...v7.133.0) (2026-12-21)
+
+### Features
+
+* **vantage:** one answer for an item's acts ([37d4b45](https://github.com/orchard-suite/vantage/commit/37d4b455a199b4b90036b79495bb6de3a98c04ab))
+
 ## [7.132.0](https://github.com/orchard-suite/vantage/compare/v7.131.1...v7.132.0) (2026-12-21)
 
 ### Features
