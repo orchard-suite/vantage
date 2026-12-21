@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.4](https://github.com/orchard-suite/vantage/compare/v7.137.3...v7.137.4) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** drop a person's words from history ([e038ac7](https://github.com/orchard-suite/vantage/commit/e038ac7ee3bc872ef724777286a90f9a348384f4))
+
 ## [7.137.3](https://github.com/orchard-suite/vantage/compare/v7.137.2...v7.137.3) (2026-12-21)
 
 ### Bug Fixes
