@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.5](https://github.com/orchard-suite/vantage/compare/v7.137.4...v7.137.5) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** keep focus in the quote comment box ([e2d389b](https://github.com/orchard-suite/vantage/commit/e2d389b90150b5eb892e783127762092d0127cbf))
+
 ## [7.137.4](https://github.com/orchard-suite/vantage/compare/v7.137.3...v7.137.4) (2026-12-21)
 
 ### Bug Fixes
