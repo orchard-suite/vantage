@@ -31,10 +31,13 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
       return text(refusalText(err), true);
     }
   };
-  const draw = async (address: string, what: SavedDrawInput['draw']): Promise<SavedDrawing> => {
+  const draw = async (address: string, what: SavedDrawInput['draw'], signal: AbortSignal | undefined): Promise<SavedDrawing> => {
     try {
       const { doc, head } = await at(address);
-      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live' });
+      // `deck#slide` draws one slide, so only that slide's picture is drawn now.
+      const [view, slide] = 'view' in what ? (what.view.view ?? '').split('#') : [];
+      const one = view && slide ? { view, slide } : undefined;
+      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, signal });
       const observed = await observedForDocument(ctx, doc, head);
       const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
       // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).
@@ -66,8 +69,8 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
         ];
         return text(lines.join('\n'), out.errors.length > 0);
       }),
-    drawView: (address, view) => draw(address, { view }),
-    drawExplore: (address, explore) => draw(address, { explore }),
-    drawDocument: (address, document) => draw(address, { document }),
+    drawView: (address, view, signal) => draw(address, { view }, signal),
+    drawExplore: (address, explore, signal) => draw(address, { explore }, signal),
+    drawDocument: (address, document, signal) => draw(address, { document }, signal),
   };
 }

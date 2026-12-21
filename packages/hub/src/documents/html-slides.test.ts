@@ -35,6 +35,11 @@ describe('HTML slides', () => {
     // A changed stylesheet is a new picture.
     await htmlSlidesFor(ctx, DECK, { ...FILES, 'style/deck.css': enc('h1{color:blue}') }, 'live');
     expect(r.calls).toHaveLength(2);
+    // An ask for one slide draws that slide alone, and a caller that gave up asks for none.
+    const two = { ...FILES, 'pages/talk.md': enc(`${SLIDES}\n## The seed\n\nlayout: drawn\n\n![The seed](slides/seed.html)\n`), 'slides/seed.html': enc('<h1>A seed</h1>'), 'style/deck.css': enc('h1{color:green}') };
+    expect(await htmlSlidesFor(ctx, DECK, two, 'live', { signal: AbortSignal.abort() })).toEqual({});
+    expect(Object.keys(await htmlSlidesFor(ctx, DECK, two, 'live', { only: { view: 'talk', slide: '2' } }))).toEqual(['slides/seed.html']);
+    expect(r.calls.slice(2).map((c) => c.path)).toEqual(['slides/seed.html']);
   });
 
   test('a deck saves with an HTML slide, the markup and every file it names kept as plain text where they are text, and an agent patches it at its address', async () => {

@@ -60,7 +60,7 @@ spec:
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
       volumes:
-        # Each draw writes its slide and Chromium's profile here, and removes them after.
+        # The open browser's profile, and each draw's slide, which is removed after.
         - name: tmp
           emptyDir: { medium: Memory, sizeLimit: {{ .Values.renderer.scratch }} }
 ---

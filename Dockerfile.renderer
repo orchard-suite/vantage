@@ -6,11 +6,13 @@
 FROM --platform=linux/amd64 oven/bun:1.4.4
 # The faces a slide may lean on without shipping its own: metric twins of Arial, Times, and Courier, DejaVu, and Noto for most scripts and emoji.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends chromium fonts-liberation2 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
+ && apt-get install -y --no-install-recommends tini chromium fonts-liberation2 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY packages/renderer ./packages/renderer
 ENV CHROME_PATH=/usr/bin/chromium PORT=8080 CONCURRENCY=2
 USER bun
 EXPOSE 8080
+# tini reaps what Chromium leaves when it ends, which bun as the first process would not.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["bun", "packages/renderer/src/server.ts"]
