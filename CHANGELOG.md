@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.133.1](https://github.com/orchard-suite/vantage/compare/v7.133.0...v7.133.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** one start, one order title, one rule ([c8f2a41](https://github.com/orchard-suite/vantage/commit/c8f2a414780e9591e03dda595ec0cf2e86ba514a))
+
 ## [7.133.0](https://github.com/orchard-suite/vantage/compare/v7.132.0...v7.133.0) (2026-12-21)
 
 ### Features
