@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.134.3](https://github.com/orchard-suite/vantage/compare/v7.134.2...v7.134.3) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** run items on a conversation's template ([d131c5b](https://github.com/orchard-suite/vantage/commit/d131c5b1ba98cec0156df5a826401eca42f6afda))
+
 ## [7.134.2](https://github.com/orchard-suite/vantage/compare/v7.134.1...v7.134.2) (2026-12-21)
 
 ### Bug Fixes
