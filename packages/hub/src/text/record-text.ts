@@ -244,7 +244,7 @@ function buildsOf(value: unknown): Record<string, 'decision'> | undefined {
 
 function changesOf(value: unknown): 'none' | undefined {
   if (value === undefined || value === null) return undefined;
-  if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; name those it changes in amends, supersedes, or related');
+  if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; change those it changes in place and name them in related, or supersede one it reverses');
   return 'none';
 }
 
