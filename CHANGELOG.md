@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.141.1](https://github.com/orchard-suite/vantage/compare/v7.141.0...v7.141.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** name the outlook button vantage ([e75a31e](https://github.com/orchard-suite/vantage/commit/e75a31e3086b2c6ae66184f0728c6a9b15648722))
+
 ## [7.141.0](https://github.com/orchard-suite/vantage/compare/v7.140.1...v7.141.0) (2026-12-21)
 
 ### Features
