@@ -125,7 +125,9 @@ does, naming the related records and why they do not.
   SHOP-2002`, and `reverses:`.
 - The thing it governs is gone and nothing takes its place:
   **deprecate** it. A record superseded by one that never took its place
-  is deprecated the same way, and the hub takes the link off.
+  is deprecated the same way, and the hub takes the link off. One that
+  still holds, superseded by mistake, is set back to `status: accepted`,
+  and the link comes off the same way.
 - Two records hold one decision (one amends or restates the other):
   **fold** the newer into the older with `vantage_decision_fold`, a dry
   run first. The folded record's number becomes an alias of the one

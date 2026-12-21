@@ -293,9 +293,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const titled = parsed.title !== undefined && parsed.title !== row.title ? await keepTitles(ctx, p, [parsed.title], 'record', parsed.context ?? row.context, RECORD_TITLE_MAX) : undefined;
   const v = titled ? { ...parsed, title: titled.titles[0] ?? parsed.title } : parsed;
   await checkPosition(ctx, p, v.position, row.workspace_id);
-  // A record marked superseded with no successor was marked so by mistake, and may be set right; one whose successor never replaced it is deprecated, and the link comes off (VAN-3087).
-  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id && v.status !== 'deprecated') throw badRequest(`${refOf(row)} is superseded; its status stays as it is, or deprecated when nothing took its place`);
-  const unlinks = row.status === 'superseded' && v.status === 'deprecated' ? row.superseded_by_id : null;
+  // A record whose successor never replaced it comes off that link: deprecated when nothing took its place, accepted again when it still holds (VAN-3087).
+  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id && v.status !== 'deprecated' && v.status !== 'accepted') throw badRequest(`${refOf(row)} is superseded; its status stays as it is, deprecated when nothing took its place, or accepted when it still holds`);
+  const unlinks = row.status === 'superseded' && (v.status === 'deprecated' || v.status === 'accepted') ? row.superseded_by_id : null;
   const link = await successionOf(ctx.db, p.orgId, row, v);
   const old = link?.old.id === row.id;
   // A successor reverses the record it replaces; anything less changes that record in place (VAN-3087). A conflict its person settled was ruled already.
@@ -400,7 +400,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     const was = unlinks ? await placedById(tx, p.orgId, unlinks) : undefined;
     if (was?.supersedes_id === row.id) {
       await updateDecisionRow(tx, was.id, { ...fieldsOf(was), supersedes_id: null }, true);
-      await remember(ctx, tx, p, was.id, `no longer supersedes ${refOf(row)}, which was deprecated: nothing took its place`, 'decision.update');
+      await remember(ctx, tx, p, was.id, `no longer supersedes ${refOf(row)}, which ${fields.status === 'accepted' ? 'holds again: it never replaced it' : 'was deprecated: nothing took its place'}`, 'decision.update');
     }
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';

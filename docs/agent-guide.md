@@ -3180,10 +3180,11 @@ names the link changes it.
   same patch marks it: `status: superseded` with `superseded_by:`. The
   patch carries `reverses:` as a supersede does. The
   hub sets both ends and keeps a revision of each. A link once set never
-  changes, and the refusal names the record it keeps. It comes off one
-  way: a superseded record whose successor never took its place, because
-  what it governed is gone, is set to `status: deprecated`, and the hub
-  takes the link off both ends (VAN-3087).
+  changes, and the refusal names the record it keeps. It comes off when
+  the successor never took the record's place: set `status: deprecated`
+  when what it governed is gone, or `status: accepted` when it still
+  holds and was superseded by mistake, and the hub takes the link off
+  both ends (VAN-3087).
 - `vantage_decision_discard` takes back a record you wrote by mistake.
   It removes the record and frees its number, so the next record in its
   category takes it when it was the highest there. It works only while

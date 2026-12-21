@@ -191,7 +191,7 @@ describe('decision tools', () => {
     const stray = { path: 'docs/decisions/2005-left-alone.md', text: '# ADR-2005: Left alone\n\n## Status\n\nSuperseded\n\n## Context\n\nA.\n\n## Decision\n\nB.\n' };
     await door('vantage_decision_import', { registry: 'OLDER', files: [stray] });
     expect(await a.call('vantage_patch', { edits: [{ address: 'OLDER-2005', old: 'status: superseded', new: 'status: accepted' }], minor: true })).toContain('saved OLDER-2005 (status)');
-    expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2001', old: 'status: superseded', new: 'status: accepted' }] })).text).toContain('its status stays as it is');
+    expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2001', old: 'status: superseded', new: 'status: proposed' }] })).text).toContain('its status stays as it is');
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2005', old: 'status: accepted', new: 'status: superseded' }] })).text).toContain('vantage_decision_supersede');
   });
 });

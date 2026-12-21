@@ -77,6 +77,13 @@ describe('a superseded record names its successor', () => {
     expect((await record('LEGACY-2004')).supersedes).toBeNull();
   });
 
+  test('a record superseded by mistake is accepted again, and the link comes off both ends', async () => {
+    const { a, record } = await hub();
+    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2003', old: 'status: superseded', new: 'status: accepted' }] });
+    expect(await record('LEGACY-2003')).toMatchObject({ status: 'accepted', supersededBy: null });
+    expect((await record('LEGACY-2004')).supersedes).toBeNull();
+  });
+
   test('the successor is a record of the same registry, not the record itself, and no loop forms', async () => {
     const { t, me, a } = await hub();
     const patch = (ref: string, body: Record<string, unknown>) => t.json(`/api/v1/decisions/${ref}`, { method: 'PATCH', headers: me.headers, body: JSON.stringify(body) });
