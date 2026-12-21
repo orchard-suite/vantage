@@ -58,7 +58,7 @@ export async function hubWrite(ctx: AppContext, orgId: string, row: { readonly i
     await reindex(tx, row.id);
     await indexRecord(tx, orgId, row.id);
     const fresh = (await placedById(tx, orgId, row.id))!;
-    const snapshot = (await present({ ...ctx, db: tx }, hub, [fresh], await wholeReach({ ...ctx, db: tx }, orgId)))[0]!;
+    const snapshot = (await present({ ...ctx, db: tx }, hub, [fresh], await wholeReach({ ...ctx, db: tx }, orgId), true))[0]!;
     await addRevision(tx, { orgId, decisionId: row.id, snapshot, message: line, authorUserId: null, surface: 'system', agent: null });
     await audit(tx, ctx.log, { orgId, who: 'the hub', what: 'decision.update', surface: 'system', target: `decision:${row.id}`, details: { ref, message: line } });
   });

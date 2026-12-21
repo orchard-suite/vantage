@@ -101,8 +101,8 @@ export interface RecordView {
   readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
   readonly context: Prose;
   readonly decision?: Prose;
-  /** The words of its person the Decision rests on (VAN-0015). */
-  readonly said?: readonly string[];
+  /** What its person said, which the Decision rests on (VAN-0015): as the hub reworded it for every reader, and word for word only for those who decided it (VAN-0030). */
+  readonly said?: { readonly words: readonly string[]; readonly exact?: readonly string[] };
   /** The open challenges to its Decision (VAN-0015): each a better way an agent found, waiting on its rulers. */
   readonly challenges?: readonly { readonly href: string; readonly name: string; readonly passage: string; readonly better: string; readonly reason: string; readonly note: string }[];
   /** What the writing agent worked out, which binds nobody, and why nobody has run it yet. */
@@ -260,7 +260,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     connects: { leans: buildsOn(d), used: governs },
     context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
     ...(lead && rest.trim() ? { decision: prose(bodyHtml(`${d.id}-d`, rest, links)) } : {}),
-    ...(d.said.length ? { said: d.said } : {}),
+    ...(d.words.some((w) => w) || d.said.length ? { said: { words: d.words.filter((w) => w), ...(d.said.length ? { exact: d.said } : {}) } } : {}),
     ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.changes ? `It changes ${c.changes} passages of this record, this one first. ` : ''}${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
     ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `Unproven: ${d.unproven}. No record builds on it until then.` } : {}) } } : {}),
     consequences: prose(bodyHtml(`${d.id}-q`, d.consequences, links)),

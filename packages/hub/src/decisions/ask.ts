@@ -102,10 +102,10 @@ export const AskAnswerSchema = z
 export type AskAnswer = z.infer<typeof AskAnswerSchema>;
 
 /** The ruling a choice makes, and what its person said in words the record keeps (VAN-0017); a label the ask does not offer is refused. */
-export function rulingFromAsk(ask: RecordAsk, a: AskAnswer): { readonly accept: boolean; readonly note: string; readonly said: string } {
+export function rulingFromAsk(ask: RecordAsk, a: AskAnswer): { readonly accept: boolean; readonly note: string; readonly said: string; readonly label: string } {
   const c = ask.choices.find((x) => x.label.toLowerCase() === a.option.toLowerCase());
   if (!c) throw new AskError(`"${a.option}" is not one of its choices: ${ask.choices.map((x) => `"${x.label}"`).join(', ')}`);
   const words = a.text ? ` ${a.text}` : '';
   const said = `Asked: ${ask.question} Answered: ${c.label}.${words}`.slice(0, SAID_MAX);
-  return c.decides ? { accept: true, note: `${c.label}.${words}`.slice(0, 500), said } : { accept: false, note: `Answered: ${c.label}: ${c.line}${words}`.slice(0, 500), said };
+  return c.decides ? { accept: true, note: `${c.label}.${words}`.slice(0, 500), said, label: c.label } : { accept: false, note: `Answered: ${c.label}: ${c.line}${words}`.slice(0, 500), said, label: c.label };
 }

@@ -115,8 +115,10 @@ export function recordText(d: Decision, url?: string): string {
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),
-    // What its person said, which its Decision rests on (VAN-0015).
+    // What its person said, which its Decision rests on (VAN-0015), word for word to its deciders alone (VAN-0030).
     ...(d.said.length ? { said: [...d.said] } : {}),
+    // The same lines as the hub reworded them, for every reader (VAN-0030); kept by the hub, and a write ignores it.
+    ...(d.words.some((w) => w) ? { words: d.words.filter((w) => w) } : {}),
     // Worked out by the hub from the work that follows the record; a write ignores it.
     ...(d.unproven ? { unproven: d.unproven } : {}),
     // The better ways agents found, waiting on its rulers (VAN-0015); kept by the hub, and a write ignores it.

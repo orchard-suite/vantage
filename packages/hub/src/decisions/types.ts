@@ -333,8 +333,10 @@ export interface Decision {
   readonly decision: string;
   /** What the writing agent worked out: advice any agent betters, with a reason. */
   readonly design: string;
-  /** The words of its person the Decision rests on, as its writer heard them. */
+  /** The words of its person the Decision rests on, as its writer heard them; empty to every reader but its deciders (VAN-0030). */
   readonly said: readonly string[];
+  /** Each line of `said` as the hub reworded it, for every reader; an empty line waits on the hub's writer (VAN-0030). */
+  readonly words: readonly string[];
   /** The batch it was drafted in with like records; null for a record drafted alone. */
   readonly batch: string | null;
   /** What it asks the person it waits on (VAN-0024); null on a record that asks nothing. */
