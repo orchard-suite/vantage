@@ -167,7 +167,7 @@ async function citingNext(ctx: AppContext, tx: Db, p: Principal, row: PlacedRow,
 
 /** The one that stays takes over everything that hung on the folded record, and the folded record goes; its numbers become aliases of the one that stays. */
 async function takeOver(tx: Db, orgId: string, gone: PlacedRow, stays: PlacedRow): Promise<void> {
-  await tx.query('insert into decision_links (decision_id, document_id, target_kind, target_id) select $2, document_id, target_kind, target_id from decision_links where decision_id = $1 on conflict do nothing', [gone.id, stays.id]);
+  await tx.query('insert into decision_links (decision_id, org_id, document_id, target_kind, target_id) select $2, org_id, document_id, target_kind, target_id from decision_links where decision_id = $1 on conflict do nothing', [gone.id, stays.id]);
   await tx.query('update decision_revisions set decision_id = $2 where decision_id = $1', [gone.id, stays.id]);
   await tx.query('update comments set decision_id = $2 where decision_id = $1', [gone.id, stays.id]);
   await tx.query('update comment_mentions set decision_id = $2 where decision_id = $1', [gone.id, stays.id]);
