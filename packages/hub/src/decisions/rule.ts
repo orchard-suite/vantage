@@ -51,7 +51,6 @@ export interface WaitingRecord {
   readonly url: string;
   /** When it was last written, so its row ages from then. */
   readonly updated: string;
-  readonly amends: readonly string[];
   readonly supersedes: string | null;
   /** The registry a pending promotion moves it to; null when it waits as a proposal. */
   readonly promotion: string | null;
@@ -94,7 +93,6 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     workspace: d.workspace,
     url: recordUrl(d.workspace, d.ref),
     updated: touched.get(d.id) ?? d.updatedOn,
-    amends: d.amends.map((a) => a.ref),
     supersedes: d.supersedes?.ref ?? null,
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
     revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields } : null,
@@ -107,9 +105,9 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
   return { rows, total: mine.length };
 }
 
-/** What a record changes, in a few words: `amends ORC-0048, supersedes ORC-0012`. */
-export function changesOf(r: Pick<WaitingRecord, 'amends' | 'supersedes' | 'promotion' | 'revision'>): string {
-  return [...(r.revision ? [`revision of ${r.revision.fields.join(', ')}: ${r.revision.why}`] : []), ...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.amends.length ? [`amends ${r.amends.join(', ')}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
+/** What a record changes, in a few words: `supersedes ORC-0012`. */
+export function changesOf(r: Pick<WaitingRecord, 'supersedes' | 'promotion' | 'revision'>): string {
+  return [...(r.revision ? [`revision of ${r.revision.fields.join(', ')}: ${r.revision.why}`] : []), ...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
 }
 
 /** `forOwner`: an admin rules for the person the record waits on, who cannot or needs help; the history says so (VAN-3073). */

@@ -11,7 +11,7 @@ import type { Decision } from './types.ts';
 
 /** Header keys the hub keeps or works out, which no revision changes. */
 /** A person's words are no revision's content: the hub keeps them whole for its deciders alone, and rewords them itself (VAN-0030). */
-const KEPT = ['said', 'words', 'record', 'id', 'url', 'status', 'updated', 'promotion', 'revision', 'waits_on', 'accepted', 'unproven', 'challenges', 'amended_by', 'refined_by', 'departed_by', 'supersedes', 'superseded_by'];
+const KEPT = ['said', 'words', 'record', 'id', 'url', 'status', 'updated', 'promotion', 'revision', 'waits_on', 'accepted', 'unproven', 'challenges', 'refined_by', 'departed_by', 'supersedes', 'superseded_by'];
 
 /** The record's content as a revision sees it. */
 export function contentText(d: Decision): string {

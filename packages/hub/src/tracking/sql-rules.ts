@@ -56,11 +56,11 @@ export const ITEM_GROUND = `(select g.item_id, g.record_id from (select l.item_i
 
 /**
  * SQL rows (org_id, target, record_id): each decision that waits on a person, and the records its ruling would
- * change (VAN-0025). A proposed record changes what it amends and what it supersedes; a revision waiting on an
+ * change (VAN-0025). A proposed record changes what it supersedes; a revision waiting on an
  * accepted record changes that record; an open clash changes the record its pick amends, or every record it names.
  */
-export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, x.id as record_id from decisions d
-    cross join lateral (select jsonb_array_elements_text(d.amends) as id union select d.supersedes_id where d.supersedes_id is not null) x where d.status = 'proposed'
+export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, d.supersedes_id as record_id from decisions d
+    where d.status = 'proposed' and d.supersedes_id is not null
   union all select d.org_id, 'record:' || d.id, d.id from decisions d where d.status = 'accepted' and d.revision is not null
   union all select c.org_id, 'conflict:' || c.number, x.id from standard_conflicts c
     cross join lateral jsonb_array_elements_text(case when c.pick ->> 'way' = 'amend' and c.pick ? 'amend' then jsonb_build_array(c.pick ->> 'amend') else c.lines end) x(id)

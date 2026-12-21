@@ -1,5 +1,5 @@
 /**
- * A dashboard (VAN-5058 as VAN-5059 point 5 amends it): a tab beside
+ * A dashboard (VAN-5058, with VAN-5059 point 5): a tab beside
  * Today that its person lays out, a name and widgets in order, each with
  * its size and, for a kind that points at one thing, what it points at.
  * Its text form is the same list as YAML, so an agent reads and changes it

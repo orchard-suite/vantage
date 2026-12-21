@@ -3067,14 +3067,14 @@ how many comments are open on it. Its page shows the same: who accepted
 it in its header, then its roadmap items, its history, and its comments
 with their replies.
 
-Relations have types. `related:` is a list of citations, and so is
-`amends:` on a record written before a record stopped amending another
-(VAN-3087): the hub refuses a new entry in it;
+Relations have types. `related:` is a list of citations;
 `inherits:` says how the record stands against the lines that reach its
 scope (guide#standards); `supersedes:` and `superseded_by:` link a
-replacement. The other record shows each one back as `amended_by:`,
-`refined_by:`, `departed_by:`, or `superseded_by:`; only the record that
-names the link changes it.
+replacement. The other record shows each one back as `refined_by:`,
+`departed_by:`, or `superseded_by:`; only the record that names the link
+changes it. A record never amends another (VAN-3087): the hub refuses
+`amends:`, and a change to what another record says is a patch to that
+record.
 
 - Search first: `vantage_find` with `in: SHOP`, or `vantage_outline SHOP`
   for every record in a line each (`SHOP#3` for one category,
@@ -3449,8 +3449,7 @@ citing record took its shape (VAN-3087). The last has no edit to make:
 read the cited record as it stands and bring the citing one in line, or
 set the insight aside when it still holds; it comes back if the cited
 record changes again. It never flags the record that did the replacing, or a record
-that names the old one on purpose in `supersedes`, `amends`, or
-`related`; a card it no longer finds ends by itself on the next run. Its
+that names the old one on purpose in `supersedes` or `related`; a card it no longer finds ends by itself on the next run. Its
 body ends with `## Acts`, the two ways to end it: update the link (the
 one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
 the insight ends by itself once the record no longer says it), or keep
@@ -3464,8 +3463,8 @@ them one by one.
 many pages the order holds, the open conflicts, and the pairs ruled not
 a conflict, which are never raised again. `vantage_read <PREFIX>#sweep`
 hands every accepted record, oldest first, each with its Decision (up to
-what it means for the code) and the records it amends, is amended by,
-supersedes, and names as related. Each page fits one read and ends with
+what it means for the code) and the records it supersedes and names as
+related. Each page fits one read and ends with
 the read that goes on (`<PREFIX>#sweep.2`). No grouping by seam, category,
 or shared words keeps the two sides of every clash together, so read every
 page before you compare, and keep it all in view. Then fold it one page
@@ -4647,7 +4646,7 @@ the item that replaced it.
 - `vantage_outline @me` is your person's own work across every
   space: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
-  accept or decline, with what it amends or supersedes and its link), what their agents work now
+  accept or decline, with what it supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
   Its second line is their load (see Load), a fact to read, never an
@@ -5722,8 +5721,9 @@ note you may change has Edit or retract under it.
   An agent asks one of three things and names which with `asks`
   (VAN-3186): `"ruling"`, where the work clashes with a decision record
   or an item, named by its key in the question, beside every accepted
-  record on the same ground: the records it amends, relates to, or
-  supersedes, and theirs. The hub refuses a ruling that leaves one out,
+  record on the same ground: the records it relates to or supersedes,
+  the records that name it as related, refine it, or depart from it, and
+  theirs. The hub refuses a ruling that leaves one out,
   and names it, so read them all before you pick; `"choice"`, between two
   answers that are each the best, sent as choices; `"yours"`, a fact
   only the person holds, answered in words. A step only the person can
@@ -10117,8 +10117,8 @@ asks them, and the work goes on by itself.
 A decision that waits on a person holds the work on its own ground, and
 only that work (VAN-0025). Nobody links it: the hub finds it.
 
-- Its ground is what its ruling would change: the records a proposed
-  record amends or supersedes, an accepted record with a revision
+- Its ground is what its ruling would change: the record a proposed
+  record supersedes, an accepted record with a revision
   waiting, and the record an open clash's pick would amend, or every
   record the clash names.
 - The work on that ground is each open item that rests on one of those

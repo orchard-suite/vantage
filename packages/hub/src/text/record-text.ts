@@ -41,6 +41,7 @@ export interface RecordFields {
   readonly alternatives: readonly Alternative[];
   readonly supersedes: string | undefined;
   readonly supersededBy: string | undefined;
+  /** Write only, always refused: a record never amends another (VAN-3087). */
   readonly amends: readonly string[];
   readonly inherits: readonly InheritInput[];
   readonly retires: readonly Retire[];
@@ -55,14 +56,12 @@ export interface RecordFields {
   /** Write only: each record it leans on whose Design nobody has run, built on for its Decision alone (VAN-0015). */
   readonly builds: Readonly<Record<string, 'decision'>> | undefined;
   /** Kept by the records that name this one; a write never changes them. */
-  readonly amendedBy: readonly string[];
   readonly refinedBy: readonly string[];
   readonly departedBy: readonly string[];
 }
 
 /** The other ends of typed relations: header keys a record shows but only the naming record changes. */
 const BACK = [
-  ['amendedBy', 'amended_by', 'amends'],
   ['refinedBy', 'refined_by', 'inherits (stance: refines)'],
   ['departedBy', 'departed_by', 'inherits (stance: departs)'],
 ] as const;
@@ -128,13 +127,11 @@ export function recordText(d: Decision, url?: string): string {
     // The better ways agents found, waiting on its rulers (VAN-0015); kept by the hub, and a write ignores it.
     ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ at: `conflicts/${c.number}`, passage: c.passage, ...(c.by ? { replaced_by: c.by.ref } : { better: c.better ?? '' }), ...(c.changes ? { changes: c.changes } : {}) })) } : {}),
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
-    ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),
     ...(d.retires.length ? { retires: d.retires.map((r) => ({ name: r.name, use: r.use })) } : {}),
     ...(d.governs.length ? { governs: d.governs.map(governsText) } : {}),
     ...(d.supersedes ? { supersedes: d.supersedes.ref } : {}),
     ...(d.supersededBy ? { superseded_by: d.supersededBy.ref } : {}),
-    ...(d.amendedBy.length ? { amended_by: d.amendedBy.map((r) => r.ref) } : {}),
     ...(d.refinedBy.length ? { refined_by: d.refinedBy.map((r) => r.ref) } : {}),
     ...(d.departedBy.length ? { departed_by: d.departedBy.map((r) => r.ref) } : {}),
   };
@@ -336,7 +333,6 @@ export function parseRecordText(text: string): RecordFields {
     carries: strings(header['carries'], 'carries'),
     touches: touchesOf(header['touches']),
     builds: buildsOf(header['builds']),
-    amendedBy: strings(header['amended_by'], 'amended_by'),
     refinedBy: strings(header['refined_by'], 'refined_by'),
     departedBy: strings(header['departed_by'], 'departed_by'),
   };
@@ -414,7 +410,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     related: [...f.related],
     ...(f.position ? { position: f.position } : {}),
     governs: [...f.governs],
-    amends: [...f.amends],
+    ...(f.amends.length ? { amends: [...f.amends] } : {}),
     inherits: [...f.inherits],
     retires: [...f.retires],
     ...(f.changes ? { changes: f.changes } : {}),

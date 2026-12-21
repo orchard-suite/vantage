@@ -141,7 +141,7 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
     for (const g of await ctx.db.query<RegistryRow>('select * from decision_registries where id = any($1::text[])', [outside])) own.set(g.id, g);
     for (const w of await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...own.values()].map((g) => g.workspace_id)])) ownSlugs.set(w.id, w.slug);
   }
-  const otherIds = [...new Set(rows.flatMap((row) => [...row.related, ...row.amends, ...row.inherits.map((i) => i.line), row.supersedes_id, row.superseded_by_id].filter((x): x is string => !!x)))];
+  const otherIds = [...new Set(rows.flatMap((row) => [...row.related, ...row.inherits.map((i) => i.line), row.supersedes_id, row.superseded_by_id].filter((x): x is string => !!x)))];
   const others = new Map((await placedByIds(ctx.db, p.orgId, otherIds)).map((o) => [o.id, o]));
   const pointing = await relatedTo(ctx.db, p.orgId, rows.map((x) => x.id));
   for (const o of pointing) others.set(o.id, o);
@@ -214,13 +214,11 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
       position: row.position,
       supersedes: stub(row.supersedes_id),
       supersededBy: stub(row.superseded_by_id),
-      amends: stubs(row.amends),
       inherits: row.inherits.flatMap((i) => {
         const line = stub(i.line);
         return line ? [{ line, stance: i.stance, edition: `${scopeName(i.scope)}@${i.version}` }] : [];
       }),
       retires: row.retires ?? [],
-      amendedBy: stubs(pointing.filter((o) => o.amends.includes(row.id)).map((o) => o.id)),
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,

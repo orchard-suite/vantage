@@ -43,7 +43,7 @@ describe('the Inbox queue', () => {
       stopped: { rows: [row('SW-9', '2026-11-29T08:00:00Z', { agent: 'vantage on laptop-1', resume: 'held for vantage on laptop-1 to resume until 9:00' })], total: 1 },
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
-    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3', finder: { agent: 'vantage on laptop-1' } }], total: 1 } } };
+    const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3', finder: { agent: 'vantage on laptop-1' } }], total: 1 } } };
     const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
       // SW-2 is under way, so its approval comes before a plan change that starts nothing yet.
@@ -98,7 +98,7 @@ describe('the Inbox queue', () => {
   });
 
   test('a ruling that holds work leads the approvals, and still does from the stored row (VAN-0025)', () => {
-    const record: WaitingRecord = { id: 'r1', ref: 'SHOP-2002', title: 'Orders go through a queue', workspace: 'shop', url: '/w/shop/decisions/SHOP-2002', updated: '2026-12-01T10:00:00Z', amends: ['SHOP-2001'], supersedes: null, promotion: null, revision: null, lead: 'Orders go through a queue.', by: null, registry: 'SHOP', batch: null, deciders: [] };
+    const record: WaitingRecord = { id: 'r1', ref: 'SHOP-2002', title: 'Orders go through a queue', workspace: 'shop', url: '/w/shop/decisions/SHOP-2002', updated: '2026-12-01T10:00:00Z', supersedes: null, promotion: null, revision: null, lead: 'Orders go through a queue.', by: null, registry: 'SHOP', batch: null, deciders: [] };
     const base = mine({ waitRows: [row('SW-4', '2026-11-30T10:00:00Z', { class: 'not-started' })], why: { 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const m: Mine = { ...base, waiting: { ...base.waiting, records: { rows: [record], total: 1 } } };
     const parts = { proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], freed: [], holds: new Map([['SHOP-2002', ['SW-9']]]) };
@@ -137,7 +137,7 @@ describe('the Inbox queue', () => {
       waitRows: [row('SW-5', '2026-11-30T10:00:00Z', { state: 'ready', class: 'not-started' }), row('SW-6', '2026-11-30T10:00:00Z')],
       why: { 'SW-5': ['start it'], 'SW-6': ['decide'] },
     });
-    const withRecord: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 } } };
+    const withRecord: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com', registry: 'SHOP', batch: null, deciders: [] }], total: 1 } } };
     const d = deskQueue({ mine: withRecord, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], freed: [], names: (s) => s, weights: new Map([['SW-5', heavy]]) });
     expect(d.rows.filter((r) => r.lane === 'decide').map((r) => r.id)).toEqual(['item:SW-6', 'record:SHOP-2001', 'item:SW-5']);
   });

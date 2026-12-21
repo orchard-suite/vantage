@@ -106,9 +106,7 @@ describe('conflicts between records', () => {
   });
 
   test("the sweep's order names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
-    const size = await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', changes: 'none' });
-    // It amends ARC-3003, as a record written before amending stopped (VAN-3087) still does.
-    await t.ctx.db.query("update decisions set amends = jsonb_build_array((select d.id from decisions d join decision_registries r on r.id = d.registry_id where r.prefix = 'ARC' and d.number = 3003)) where id = $1", [size.id]);
+    await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', changes: 'none', related: ['ARC-3003'] });
     const head = await bot.call('vantage_outline', { address: 'ARC#sweep' });
     expect(head).toMatch(/^ARC sweep: \d+ accepted records, oldest first, .* in 1 page: vantage_read ARC#sweep\./);
     expect(head).toContain('Open conflicts: none');
@@ -116,8 +114,7 @@ describe('conflicts between records', () => {
     expect(page.indexOf('### ARC-3001 Only the feed leaves the hub')).toBeLessThan(page.indexOf('### ARC-3002 Item events go to the broker'));
     expect(page.indexOf('### ARC-3004')).toBeLessThan(page.indexOf('Size is a field'));
     expect(page).toContain('Every item event goes onto the broker through an outbox.');
-    expect(page).toMatch(/### ARC-3003 No rule reads a label\ndecided 2026-11-01; amended by: ARC-\d{4}/);
-    expect(page).toMatch(/decided 2026-11-20; amends: ARC-3003\n\nSize is a field the forecast reads\./);
+    expect(page).toMatch(/decided 2026-11-20; related: ARC-3003\n\nSize is a field the forecast reads\./);
     // What a record means for the code, and its Context, stay out: the code is checked afterwards.
     expect(page).not.toContain('The forecast reads the size field.');
     expect(page).not.toContain('Why it was needed.');

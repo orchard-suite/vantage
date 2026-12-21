@@ -60,9 +60,7 @@ describe('stale references', () => {
     const { t, ada, write } = await seeded();
     const orgId = ada.principal.orgId;
     const roles = await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
-    const short = await write('Roles are kept short', 'ARC-3001 offers roles; this keeps their list short.', '2026-10-02');
-    // It amends ARC-3001, as a record written before amending stopped (VAN-3087) still does.
-    await t.ctx.db.query('update decisions set amends = $2::jsonb where id = $1', [short.id, JSON.stringify([roles.id])]);
+    await write('Roles are kept short', 'ARC-3001 offers roles; this keeps their list short.', '2026-10-02', { related: ['ARC-3001'] });
     await write('Queues are read whole', 'The queue of ARC-3001 is read whole.', '2026-10-03', { related: ['ARC-3001'] });
     await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-10-04');
     const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work, where ARC-3001 offered roles.', reverses: 'An agent picks up what a role may hold.', decidedOn: '2026-11-01' }) });

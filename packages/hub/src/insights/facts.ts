@@ -92,8 +92,8 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
   return [...out.values()];
 }
 
-/** Whether record `s` names a record on purpose: in supersedes, amends, or related. */
-const NAMES_ON_PURPOSE = (id: string): string => `(s.related ? ${id} or s.amends ? ${id} or coalesce(s.supersedes_id = ${id}, false))`;
+/** Whether record `s` names a record on purpose: in supersedes or related. */
+const NAMES_ON_PURPOSE = (id: string): string => `(s.related ? ${id} or coalesce(s.supersedes_id = ${id}, false))`;
 
 /** A field as a retired name is looked for in it: for a word of prose, with each span in code font taken out, since a name a file types keeps its old word; for a typed name, whole. */
 const prose = (field: string, word: boolean): string => !word ? field : `regexp_replace(${field}, '\`[^\`]*\`', '', 'g')`;
@@ -106,7 +106,7 @@ const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces
  * declined or deprecated, and a name a later accepted record retired, in a
  * record decided before it. A record that names the old one on purpose is
  * not stale: the record that replaced it, and one that names it in
- * supersedes, amends, or related. A record that cites one that changed in
+ * supersedes or related. A record that cites one that changed in
  * place after it was written is stale too, until someone reads it against
  * the record as it stands (VAN-3087). `recordId` narrows it to one record.
  */

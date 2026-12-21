@@ -20,15 +20,12 @@ async function hub() {
 const waitingRefs = async (s: Awaited<ReturnType<typeof hub>>, p: Principal): Promise<string[]> => (await mine(s.t.ctx, p)).waiting.records.rows.map((r) => r.ref);
 
 describe('proposed records in the Inbox', () => {
-  test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend; else on the space owner', async () => {
+  test('wait on each decision maker who is a person on the hub, matched by name or email; else on the space owner', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['bob example'] });
-    // It amends another, as a record written before amending stopped (VAN-3087) still does.
-    await s.t.ctx.db.query('update decisions set amends = $2::jsonb where id = $1', [proposed.id, JSON.stringify([s.base.id])]);
     expect(await waitingRefs(s, s.bob.principal)).toEqual([proposed.ref]);
     // A decision maker matched, so the workspace's owner is not asked.
     expect(await waitingRefs(s, s.me.principal)).toEqual([]);
-    expect((await mine(s.t.ctx, s.bob.principal)).waiting.records.rows[0]!.amends).toEqual([s.base.ref]);
     // Agents and the CLI read the same rows over HTTP.
     const r = await s.t.json('/api/v1/items?list=mine', { headers: s.bob.headers });
     expect(((r.body['waiting'] as { records: { rows: { ref: string }[] } }).records.rows).map((x) => x.ref)).toEqual([proposed.ref]);

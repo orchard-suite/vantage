@@ -123,16 +123,16 @@ const stubRow = (ws: string, s: DecisionStub, note?: string): RailRow => ({ href
 /** How a record stands toward a rule it inherits, in words. */
 const STANCE_WORDS: Record<Decision['inherits'][number]['stance'], string> = { builds: 'builds on this rule', refines: 'makes this rule stricter', departs: 'an exception to this rule' };
 
-/** What the record stands on: what it supersedes and amends, the lines it inherits, and the records it names as related. */
+/** What the record stands on: what it supersedes, the lines it inherits, and the records it names as related. */
 function buildsOn(d: Decision): RailRow[] {
-  const rows = [...(d.supersedes ? [stubRow(d.workspace, d.supersedes, 'supersedes')] : []), ...d.amends.map((s) => stubRow(d.workspace, s, 'amends')), ...d.inherits.map((x) => stubRow(d.workspace, x.line, STANCE_WORDS[x.stance])), ...d.related.map((s) => stubRow(d.workspace, s))];
+  const rows = [...(d.supersedes ? [stubRow(d.workspace, d.supersedes, 'supersedes')] : []), ...d.inherits.map((x) => stubRow(d.workspace, x.line, STANCE_WORDS[x.stance])), ...d.related.map((s) => stubRow(d.workspace, s))];
   const seen = new Set<string>([d.ref]);
   return rows.filter((r) => !seen.has(r.key) && seen.add(r.key));
 }
 
-/** Who cites it: records that amend, refine, depart from, or name it, then the documents whose boxes and pages cite it. */
+/** Who cites it: records that refine, depart from, or name it, then the documents whose boxes and pages cite it. */
 function citedBy(d: Decision, b: Backlinks): RailRow[] {
-  const typed = [...d.amendedBy.map((s) => stubRow(d.workspace, s, 'amends it')), ...d.refinedBy.map((s) => stubRow(d.workspace, s, 'refines it')), ...d.departedBy.map((s) => stubRow(d.workspace, s, 'an exception to it'))];
+  const typed = [...d.refinedBy.map((s) => stubRow(d.workspace, s, 'refines it')), ...d.departedBy.map((s) => stubRow(d.workspace, s, 'an exception to it'))];
   const records = b.records.map((r): RailRow => ({ href: r.url, mark: { seal: r.status }, key: r.ref, title: r.title }));
   const docs = b.documents.map((x): RailRow => ({ href: x.url, mark: { icon: 'diagram' }, key: x.workspace, title: x.documentName, note: `${x.places.length} ${x.places.length === 1 ? 'place' : 'places'}` }));
   const seen = new Set<string>();
@@ -187,7 +187,7 @@ function bareRuling(d: Decision, ruling: RulingAs): RecordRuling | undefined {
   if (d.status === 'accepted' && d.revision) return { bold: 'You decide this revision.', what: `${revisionSaid(d)} Accept to apply it. Decline to keep the record as it is.${ruling === 'admin' ? ' As an admin, you decide for them. The history will show an admin did.' : ''}`, forOwner: ruling === 'admin', diff: diffOf(d) };
   if (ruling === 'admin') return { what: `Waiting for ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin, you can ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them. The history will show an admin did.`, forOwner: true };
   if (d.status === 'accepted' && d.promotion) return { what: `This record asks to move to ${d.promotion.to}. Accept to make it apply to your whole area.`, forOwner: false };
-  const changes = [...d.amends.map((a) => `amends ${a.ref}`), ...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
+  const changes = [...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
   const many = d.waitsOn && d.waitsOn.needs > 1 ? ` It needs ${d.waitsOn.needs} approvals and has ${d.waitsOn.approvals.length}.` : '';
   return { bold: 'You decide this record.', what: `${changes ? `It ${changes}.` : ''}${many}`.trim(), forOwner: false };
 }

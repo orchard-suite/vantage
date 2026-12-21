@@ -97,7 +97,7 @@ does, naming the related records and why they do not.
   new host, a part reversed while the rest stands: each is a
   `vantage_patch` to the record itself, under its own number, with its
   person's new words added to `said:`. Never write a new record that
-  amends or supersedes it for less. Last updated moves. Send
+  supersedes it for less. Last updated moves. Send
   `minor: true` only for a date or wording fix.
 - The decision stands and you found a better way to carry it out:
   change its **Design** with `vantage_patch` and a `message` that says
@@ -241,7 +241,7 @@ a record each.
   steward grants an exception. Two lines that cannot both hold are a
   conflict: write it to `conflicts` (`guide#standards`).
 - **What it changes**: a record never amends another. A change to what
-  another record says is a patch to that record (the hub refuses a new
+  another record says is a patch to that record (the hub refuses
   `amends:`); a 180 is a supersede; a record it only touches goes in
   `related:`. Where the registry keeps a spine, the hub hands you
   the accepted records on the record's seams that it does not name, and
@@ -333,8 +333,8 @@ delegation job says to:
    says cannot exist. Count it even when the newer record names the
    older one, if the older one's own words still say the old thing.
    Look through every lens for each record:
-   - **Amendments.** A record it amends: do the older one's own words
-     still say what the amendment changed?
+   - **Changes in place.** A record it changed: do the older one's own
+     words still say what the change replaced?
    - **Absolute words.** An earlier "never", "only", "no", "nothing",
      "always", "every", "first", "by default": does this record break
      it?
