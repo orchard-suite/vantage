@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.141.2](https://github.com/orchard-suite/vantage/compare/v7.141.1...v7.141.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** a hand-made token at /mcp is an agent ([9ce90bc](https://github.com/orchard-suite/vantage/commit/9ce90bc99d511306222b4f285f58de0a7ee940c1))
+
 ## [7.141.1](https://github.com/orchard-suite/vantage/compare/v7.141.0...v7.141.1) (2026-12-21)
 
 ### Bug Fixes
