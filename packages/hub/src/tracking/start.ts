@@ -21,6 +21,7 @@
  * said (order-lists.ts): started past its wait, or no longer paused. A
  * person's abort pauses it in every open order that carries it.
  */
+import { orderTitle } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -209,7 +210,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
       }
     });
   } else {
-    await fileOrder(ctx, p, s.workspaceId, { title: s.title, scope: s.scope, labels: { together: TOGETHER, ...(past ? { past: s.key } : {}) }, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
+    await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: { together: TOGETHER, ...(past ? { past: s.key } : {}) }, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
   }
   const where = plan ? ` in ${plan.title}` : '';
   const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
