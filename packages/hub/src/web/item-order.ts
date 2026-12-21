@@ -8,14 +8,10 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOrder, orderMoveOf } from '../tracking/order.ts';
-import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { orderReach, type Unreached } from '../tracking/order-reach.ts';
 import { people } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
-import { ORDER_ITEMS } from '../tracking/order-items.ts';
-
-/** How far up an item's parents the order is looked for. */
-const DEPTH = 6;
+import { ordersHolding } from '../tracking/order-items.ts';
 
 export interface OrderLead {
   readonly key: string;
@@ -32,14 +28,7 @@ export interface OrderLead {
 /** The open order the reader may see that holds this item, newest first; none when no order does. */
 async function holding(ctx: AppContext, p: Principal, f: Found): Promise<Found | undefined> {
   const rows = await ctx.dbRead.query<{ key: string }>(
-    `with recursive up(id, depth) as (
-       select $2::text, 0
-       union select l.target, up.depth + 1 from item_links l join up on l.item_id = up.id where l.rel = 'part-of' and up.depth < ${DEPTH}
-     )
-     select o.key from items o join item_kinds k on k.id = o.kind_id
-      where o.org_id = $1 and ${OPEN_ORDER}
-        and exists (select 1 from ${ORDER_ITEMS} l where l.order_id = o.id and l.item_id in (select id from up))
-      order by o.created_at desc limit 3`,
+    `select o.key from items o where o.org_id = $1 and o.id in ${ordersHolding('$2')} order by o.created_at desc limit 3`,
     [p.orgId, f.item.id],
   );
   for (const r of rows) {

@@ -45,6 +45,11 @@ export type Cell =
   | { readonly kind: 'waits'; readonly keys: readonly string[] }
   /** The work behind it (tracking/work-behind.ts): the ring of where that work stands, the piece it names first, and its state in words. */
   | { readonly kind: 'work'; readonly cls: RowClass; readonly key?: string; readonly href?: string; readonly text: string; readonly title: string }
+  /**
+   * What a person does next about a row of work (VAN-5090): start it, with how many it frees; what it comes after,
+   * each an item by its key or words; who is on it, with the way into their conversation; or the order it is in line in.
+   */
+  | { readonly kind: 'next'; readonly start?: { readonly key: string; readonly api: string }; readonly frees?: number; readonly after?: readonly { readonly text: string; readonly href?: string; readonly title?: string }[]; readonly day?: string; readonly on?: Mark; readonly talk?: string; /** It is in line in an open order: the order's page. */ readonly line?: { readonly href: string; readonly title: string } }
   /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` is its measure, when it has gone past its target: the share it reached, over 1, and in words. */
   | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past };
 
@@ -131,8 +136,12 @@ export interface Group {
   readonly aside?: string;
   /** Dropping a row here changes the row: the call the page makes, or the calls, for a cell of a column and a lane. */
   readonly drop?: Drop | readonly Drop[];
-  /** A set-aside group: a board folds it to a narrow strip. */
+  /** A set-aside group: a board folds it to a narrow strip, and a list shows its head alone until a press opens it. */
   readonly folded?: boolean;
+  /** Its name is a pill in one of the item card's looks (VAN-5090): where the work in it stands. */
+  readonly pill?: 'ready' | 'blocked' | 'work' | 'ask' | 'plain' | 'done';
+  /** Its head shows with no rows: an empty group that still answers a question, such as nothing is in progress. */
+  readonly kept?: true;
   /** Where the rest of it is, when the list shows only part of it. */
   readonly more?: { readonly text: string; readonly href: string };
   /** What the group holds, in one sentence a head reads out, its names links that narrow the list (VAN-5073). */

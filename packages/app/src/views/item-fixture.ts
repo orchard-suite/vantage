@@ -1,6 +1,6 @@
 /** An item's page model for the app's tests, from the fixture world; `o` changes any part. */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
-import { cardActs, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
+import { oneCard, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
 
 export const api = '/api/v1/items/SW-4';
 
@@ -13,6 +13,9 @@ export function item(o: Partial<ItemFacts> = {}): ItemModel {
     href: '/w/shop/work/SW-4',
     kind: 'Shop work',
     filed: 'yesterday',
+    since: 'today',
+    folds: {},
+    when: { label: 'Due', text: 'Dec 1' },
     flow: { href: '/w/shop/flow/SW', text: 'How Shop work flows' },
     partOf: { above: [{ key: 'SW-1', url: '/w/shop/work/SW-1', title: 'Checkout', state: { text: 'Doing', cls: 'in-progress' } }], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices', state: { text: 'Triage', cls: 'not-started' }, parts: { done: 1, total: 3 } } },
     state: {
@@ -51,6 +54,6 @@ export function item(o: Partial<ItemFacts> = {}): ItemModel {
     },
     ...o,
   };
-  // The card's acts are the hub's one answer for these facts, as a page gets them.
-  return { ...facts, acts: cardActs(facts) };
+  // The card is the hub's one answer for these facts, as a page gets it.
+  return { ...facts, card: oneCard(facts) };
 }

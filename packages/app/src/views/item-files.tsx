@@ -16,8 +16,7 @@ export function Files({ files }: { readonly files: ItemModel['files'] }) {
     if (why) void w.run('DELETE', url, { note: why });
   };
   return (
-    <section className="cs-files">
-      <h2>Files</h2>
+    <>
       <ul className="dec-links">
         {files.map((f) => (
           <li key={f.href}>
@@ -31,6 +30,6 @@ export function Files({ files }: { readonly files: ItemModel['files'] }) {
         ))}
       </ul>
       <WriteError text={w.error} />
-    </section>
+    </>
   );
 }

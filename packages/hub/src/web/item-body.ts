@@ -1,9 +1,10 @@
 /**
- * What the work is, cut where a person reads it (VAN-5017): its opening
- * words, the sections before its Done when, the sections after, and the
- * notes written for the agent that works it, which a person opens only
- * when they want them. A proposal's block of changes is never prose: the
- * page draws its changes as cards.
+ * What the work is, cut where a person reads it (VAN-5017, VAN-5090): its
+ * opening words, which the page shows; then each section under its own
+ * heading, which the page folds to one line; and the notes written for the
+ * agent that works it. Its Done when section is the page's own list. A
+ * proposal's block of changes is never prose: the page draws its changes
+ * as cards.
  */
 import type { KeyLinks } from '@vantage/model';
 import type { ProposalView } from '../tracking/proposal.ts';
@@ -14,8 +15,8 @@ import { bodyHtml, keyedHtml } from './decisions-page.ts';
 /** The parts of a body, each still Markdown. */
 export interface BodyParts {
   readonly lead: string;
-  readonly before: string;
-  readonly after: string;
+  /** Each section under a heading, in the order written, without its Done when and its notes for the agent. */
+  readonly sections: readonly { readonly title: string; readonly text: string }[];
   readonly agent: string;
 }
 
@@ -28,35 +29,57 @@ export const withoutProposal = (body: string): string => body.replace(/```propos
 
 /**
  * A body in its parts. Its Done when section is left out (the page draws
- * the list itself, where the section stood), as is the agent's section,
- * which comes back on its own.
+ * the list itself), as is the agent's section, which comes back on its own.
  */
 export function bodyParts(body: string): BodyParts {
-  const lines = body.split('\n');
   const sections: { head: string; lines: string[] }[] = [{ head: '', lines: [] }];
   let fence = false;
-  for (const l of lines) {
+  for (const l of body.split('\n')) {
     if (/^\s*(```|~~~)/.test(l)) fence = !fence;
-    if (!fence && HEADING.test(l)) sections.push({ head: l, lines: [l] });
+    if (!fence && HEADING.test(l)) sections.push({ head: l, lines: [] });
     else sections[sections.length - 1]!.lines.push(l);
   }
-  const text = (s: readonly { lines: string[] }[]): string => s.map((x) => x.lines.join('\n')).join('\n').trim();
+  const text = (s: { readonly lines: readonly string[] }): string => s.lines.join('\n').trim();
   const [first, ...rest] = sections;
-  const done = rest.findIndex((s) => DONE_WHEN.test(s.head));
-  const agentOf = (s: { head: string }): boolean => FOR_AGENT.test(s.head);
-  const before = (done < 0 ? rest : rest.slice(0, done)).filter((s) => !agentOf(s));
-  const after = (done < 0 ? [] : rest.slice(done + 1)).filter((s) => !agentOf(s));
-  const agent = rest.filter(agentOf).map((s) => ({ head: s.head, lines: s.lines.slice(1) }));
-  return { lead: text([first!]), before: text(before), after: text(after), agent: text(agent) };
+  const agentOf = (s: { readonly head: string }): boolean => FOR_AGENT.test(s.head);
+  return {
+    lead: text(first!),
+    sections: rest.filter((s) => !DONE_WHEN.test(s.head) && !agentOf(s)).map((s) => ({ title: s.head.replace(/^#{1,2}\s+/, '').replace(/[\s:#]+$/, ''), text: text(s) })),
+    agent: rest.filter(agentOf).map(text).join('\n\n').trim(),
+  };
 }
 
-/** The page's own drawing of a body and a proposal: Markdown made HTML, with each key a link. */
+/** One section of what the work is, as the page folds it: its heading, how many things it lists or how it opens, and its words. */
+export interface BodySection {
+  readonly id: string;
+  readonly title: string;
+  /** How many things it lists, when it is a list. */
+  readonly n?: number;
+  /** How it opens, when it is prose: its first sentence. */
+  readonly first?: string;
+  readonly html: string;
+}
+
+/** The page's own drawing of a body: Markdown made HTML, with each key a link. */
 export interface WorkBody {
   readonly kind: 'work';
   readonly lead?: Prose;
-  readonly before?: Prose;
-  readonly after?: Prose;
+  readonly sections: readonly BodySection[];
   readonly agent?: Prose;
+}
+
+/** The longest opening a fold line says before it cuts it. */
+const FIRST_MAX = 80;
+
+/** How a section reads on its fold line: the count of what it lists, or its first sentence in plain words. */
+function glance(text: string): { n?: number; first?: string } {
+  const lines = text.split('\n').filter((l) => l.trim());
+  const items = lines.filter((l) => /^([-*+]|\d+[.)])\s/.test(l)).length;
+  if (items && /^([-*+]|\d+[.)])\s/.test(lines[0]!)) return { n: items };
+  const plain = (lines[0] ?? '').replace(/[`*_>#]|\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+  const sentence = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
+  const first = sentence.length > FIRST_MAX ? `${sentence.slice(0, FIRST_MAX - 1).replace(/\s+\S*$/, '')}\u2026` : sentence.replace(/[.\s]+$/, '');
+  return first ? { first } : {};
 }
 
 /** A change card as the page draws it: a new item's words as HTML. */
@@ -76,7 +99,14 @@ export interface ProposalModel {
 export function workBody(key: string, body: string, links: KeyLinks): WorkBody {
   const p = bodyParts(withoutProposal(body));
   const html = (part: string, md: string): { readonly html: string } => ({ html: bodyHtml(`${key}-${part}`, md, links) });
-  return { kind: 'work', ...(p.lead ? { lead: html('b', p.lead) } : {}), ...(p.before ? { before: html('bb', p.before) } : {}), ...(p.after ? { after: html('ba', p.after) } : {}), ...(p.agent ? { agent: html('bg', p.agent) } : {}) };
+  // A section's fold is remembered by its heading, so one a person opened stays open on every item that has it.
+  const id = (title: string): string => `body:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
+  return {
+    kind: 'work',
+    ...(p.lead ? { lead: html('b', p.lead) } : {}),
+    sections: p.sections.filter((x) => x.text).map((x, i) => ({ id: id(x.title), title: x.title, ...glance(x.text), html: html(`s${i}`, x.text).html })),
+    ...(p.agent ? { agent: html('bg', p.agent) } : {}),
+  };
 }
 
 /** A proposal as its page draws it. */

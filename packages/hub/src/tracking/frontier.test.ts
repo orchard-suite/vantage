@@ -21,7 +21,6 @@ const plan = world(async (t) => {
   const titles = ['Orders are safe', 'Queue the orders', 'Write the order worker', 'Retry a lost order', 'Drain the old writer', 'Pick the retry limit', 'Alert on a lost order', 'Load test the queue'];
   for (const [i, title] of titles.entries()) await put(t.ctx, p, { kind: 'TW', title, owner: 'me', ...(i ? { parent: 'ADA-1', labels: { size: 'small' }, body: SHAPED } : {}) }, `w${i}`);
   await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me' }, 'u1');
-  for (const key of ['ADA-2', 'ADA-3', 'ADA-4', 'ADA-5', 'ADA-6', 'ADA-8']) await move(t.ctx, p, key, { to: 'shaping' }, `s-${key}`);
   for (const key of ['ADA-2', 'ADA-3', 'ADA-4', 'ADA-5', 'ADA-8']) await move(t.ctx, p, key, { to: 'ready' }, `r-${key}`);
   const waits: [string, string][] = [['ADA-2', 'ADA-9'], ['ADA-4', 'ADA-3'], ['ADA-4', 'ADA-9'], ['ADA-5', 'ADA-9']];
   for (const [from, to] of waits) await link(t.ctx, p, from, { rel: 'waits-on', target: to }, `l-${from}-${to}`);
@@ -43,7 +42,7 @@ describe('the frontier', () => {
     expect(now.indexOf('ADA-9 Which queue do orders use')).toBeLessThan(now.indexOf('ADA-3 Write the order worker'));
     expect(now).toContain('; frees 2');
     expect(text).toMatch(/ADA-4 Retry a lost order.*; waits on ADA-3, ADA-9/);
-    expect(text.split('Not shaped yet:')[1]).toMatch(/ADA-6 Pick the retry limit; shaping[\s\S]*ADA-7 Alert on a lost order; triage/);
+    expect(text.split('Not shaped yet:')[1]).toMatch(/ADA-6 Pick the retry limit; shaping[\s\S]*ADA-7 Alert on a lost order; shaping/);
     expect(text).not.toContain('ADA-8');
   });
 });

@@ -34,10 +34,8 @@ async function seeded() {
 }
 
 describe("an item's plan", () => {
-  test('is read only where it is approved, says what it lacks, and turns ready as each need is met', async () => {
+  test('says what it lacks from the day its team files it, and turns ready as each need is met', async () => {
     const { t, p, card } = await seeded();
-    expect((await card()).plan).toBeUndefined();
-    await move(t.ctx, p, 'ADA-1', { to: 'shaping' }, 's1');
     const bare = (await card()).plan!;
     expect(bare).toMatchObject({ ready: false, missing: ['a Done when list', 'a size'] });
     expect(bare.by).toBe('ada@example.com');

@@ -1,8 +1,8 @@
 /**
  * The page of one tracked item as the app draws it (VAN-5017): the case
  * file item-page.ts drew, laid out as data. What it is part of, its
- * header and state with the moves the gate opens to the reader, the
- * reader's move, what it waits on, its live run, what the work is, its
+ * header, its one card (item-acts.ts) with the moves the gate opens to
+ * the reader, its live run, what the work is, its
  * parts and links, its activity, and its properties in a side column.
  * Words a helper the browser cannot run would say come laid out here; keys
  * in prose come as links the hub rendered.
@@ -16,7 +16,6 @@ import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
-import type { Waited } from '../forecast/read.ts';
 import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
 
 /** A tick's picture, to draw beside its line. */
@@ -35,7 +34,8 @@ import { runResult, type ShownRound } from './run-result.ts';
 import type { DelegationBox, RunsPanel } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
-import { named } from './marks.ts';
+import { forWhom, named } from './marks.ts';
+import { nameOf } from './people.ts';
 import { escapeHtml } from './html.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
@@ -53,7 +53,7 @@ import type { RunSheet } from './item-run.ts';
 import type { OrderLead } from './item-order.ts';
 import type { OrderPage } from './order-page.ts';
 import { sideOf } from './item-side.ts';
-import { cardActs, type CardActs } from './item-acts.ts';
+import { oneCard, type OneCard } from './item-acts.ts';
 import type { Sited } from '../catalog/features.ts';
 
 export interface KeyRef {
@@ -147,15 +147,29 @@ export interface ItemModel {
   readonly asker?: string;
   /** The day it was filed, as a person says it. */
   readonly filed: string;
-  /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
+  /** Where it stands and the moves open to the reader; for a task that is the reader's, what its Done does (VAN-3139). */
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps an order's goals wait on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
+  /** The day it came to the state it stands in, as a person says it. */
+  readonly since: string;
+  /** Who moved it to the state it stands in, when its history says. */
+  readonly sinceBy?: string;
+  /** The agent that can pick a paused run of it up again. */
+  readonly resume?: string;
+  /** It is a request from outside the team, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
+  readonly incoming?: true;
+  /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
+  readonly mover?: { readonly name: string; readonly checks: boolean };
+  /** Its design, where its step is to shape one (VAN-5043): whether it has what its approval needs, what it lacks, who wrote it, and the state its approval takes it to. */
+  readonly shape?: { readonly ready: boolean; readonly missing: string; readonly by?: string; readonly to: string };
+  /** Its work type is a task: one act, started and done. */
+  readonly task?: true;
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
   readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start' } };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
   readonly sendBack?: string;
-  /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
+  /** The road it is on: its work type's states that lead to done, in order, with none marked now when it stands aside of them (parked); absent when the type has one state. */
   readonly track?: readonly TrackStep[];
-  /** The head of the page in its look: a certificate, building, paused, on someone's word, or dropped; none for a planned item. */
+  /** How it stands in its look, for its card to say: certified, building, paused, on someone's word, or dropped; none for a planned item. */
   readonly hero?: Hero;
   readonly owner: string | null;
   /** Who works on it now. */
@@ -176,8 +190,8 @@ export interface ItemModel {
   readonly start?: StartOffer;
   /** A builder takes this work, and the reader may start one on it (VAN-3211). */
   readonly builds?: true;
-  /** Every act its card offers the reader, and how it leads: the one answer the page draws (item-acts.ts). */
-  readonly acts: CardActs;
+  /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
+  readonly card: OneCard;
   readonly author: boolean;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
@@ -194,8 +208,7 @@ export interface ItemModel {
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
   readonly failed?: { readonly stage: string; readonly what: string; readonly link?: string; readonly at: string };
   /** How it was weighed against its program's lines (VAN-3151): the verdict in a line, the line it goes against, and the brief. */
-  readonly alignment?: { readonly words: string; readonly stands: boolean; readonly line?: Prose; readonly brief: Prose };
-  readonly waits?: Prose;
+  readonly alignment?: { readonly words: string; readonly verdict: Alignment['verdict']; readonly stands: boolean; readonly line?: Prose; readonly brief: Prose };
   readonly standing?: { readonly rows: readonly { readonly text: string; readonly repo: string; readonly full: string; readonly sha: string; readonly at: string }[]; readonly barred: readonly { readonly labels: readonly string[]; readonly why: string }[] };
   readonly proposal?: ProposalModel;
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | WorkBody;
@@ -221,6 +234,12 @@ export interface ItemModel {
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
+  /** What a fold says while it is shut (VAN-5090): the newest thing that happened, where its commits went, and what its files are. */
+  readonly folds: { readonly activity?: string; readonly commits?: string; readonly files?: string };
+  /** When it should be done, in a few words, or when it ended: the side column's fact. */
+  readonly when: { readonly label: string; readonly text: string };
+  /** What proves it done, for work that ended. */
+  readonly proof?: Prose;
   /** Each file, and for the reader who may remove it, the address its remove control sends DELETE to. */
   readonly files: readonly { readonly name: string; readonly href: string; readonly size: string; readonly remove?: string }[];
   readonly timeline: TimelineModel;
@@ -233,7 +252,6 @@ export interface ItemModel {
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
-const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
 const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to', tested: 'Tests passed in' } as const;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
@@ -252,19 +270,11 @@ function alignmentModel(key: string, a: Alignment, keys: KeyLinks): NonNullable<
   const verdict = a.verdict === 'fits' ? "It fits the program's lines" : 'It goes against a line of the program';
   return {
     words: `${verdict}, says ${a.by}, ${dayOf(a.at)}${a.current ? '' : '. It changed since, so this no longer stands'}.`,
+    verdict: a.verdict,
     stands: a.current,
     ...(a.line ? { line: { html: `${keyedHtml(a.line.ref, keys)}: &ldquo;${escapeHtml(a.line.quote)}&rdquo;` } } : {}),
     brief: { html: bodyHtml(`${key}-al`, a.brief, keys) },
   };
-}
-
-/** A warning when the forecast waits on work that has not started or is parked: this item cannot finish before it. */
-function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
-  const blockers = (c.outlook?.waits ?? []).filter((w: Waited) => w.class === 'not-started' || w.class === 'parked');
-  if (!blockers.length) return undefined;
-  const one = (w: Waited): string => (w.title ? `${keyedHtml(w.key, keys)}, ${escapeHtml(w.title.replace(/`/g, '').replace(/[.\s]+$/, ''))},` : escapeHtml(w.key));
-  const first = c.class === 'in-progress' ? 'This work is under way, but it cannot finish before ' : 'It cannot finish before ';
-  return { html: `<b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(blockers.map((w) => `${one(w)} ${STANDS[w.class!]}`))}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.` };
 }
 
 /**
@@ -361,22 +371,6 @@ function movesOf(m: ItemPageModel): MoveModel[] {
 }
 
 /**
- * What the reader's first move on decides, as one plain question: whether
- * to take the work on at all, out of the first state; whether its plan is
- * ready to build, out of shaping into ready on the agentic base; or else
- * the step it takes it to.
- */
-function askOf(m: ItemPageModel, moves: readonly MoveModel[]): string | undefined {
-  const lead = moves.find((o) => o.way === 'on');
-  if (!lead) return undefined;
-  const first = m.lifecycle.states[0];
-  if (m.task) return myStep(m)?.ask;
-  if (first?.id === m.lifecycle.at && first.class === 'not-started') return 'Should we do this?';
-  if (m.lifecycle.at === 'shaping' && lead.to === 'ready') return 'Is the design ready to build?';
-  return undefined;
-}
-
-/**
  * A task that is the reader's to do and not started (VAN-3139): the card
  * says it is theirs, that Done ends it, and what Done frees. A task is an
  * act, so it never asks whether to take it on.
@@ -389,30 +383,59 @@ function myStep(m: ItemPageModel): { readonly ask: string; readonly lead: string
 }
 
 /**
- * The Shaping card (VAN-5043): a plan that lacks what its approval needs
- * says what is missing and offers no Approve; a ready one says who wrote it
- * and asks whether it is good enough to build, with Send back to its writer.
+ * The design of an item whose step is to shape one (VAN-5043): whether it
+ * has what its approval needs and what it lacks, for its card to say, and
+ * its writer, for Send back, when the reader approves a ready one.
  */
-function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly moves: readonly MoveModel[]; readonly ask?: string; readonly short: boolean; readonly sendBack?: string } {
+function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly shape?: NonNullable<ItemModel['shape']>; readonly sendBack?: string } {
   const plan = m.card.plan;
-  if (!plan) return { moves: all, short: false };
-  if (!plan.ready) return { moves: all.filter((o) => o.to !== plan.to), ask: `Its plan is not ready. It needs ${listed(plan.missing)}.`, short: true };
-  const approves = all.some((o) => o.to === plan.to);
-  const by = plan.by ? `Written by ${plan.by}. ` : '';
-  return {
-    moves: all,
-    ask: approves ? `${by}Is this design good enough to build?` : `${by}The design is ready for its approval.`,
-    short: false,
-    ...(approves && plan.writer && plan.writer !== m.me ? { sendBack: plan.writer } : {}),
-  };
+  if (!plan) return {};
+  const approves = plan.ready && all.some((o) => o.to === plan.to);
+  return { shape: { ready: plan.ready, missing: listed(plan.missing), ...(plan.by ? { by: plan.by } : {}), to: plan.to }, ...(approves && plan.writer && plan.writer !== m.me ? { sendBack: plan.writer } : {}) };
 }
 
-/** The states that lead to done, marked passed, now, or ahead; none for an item standing aside of them. */
+/**
+ * The road an item is on (VAN-5090): its work type's states that lead to
+ * done. A state off the road (at rest, set aside) is left out, and an item
+ * standing in one is marked at the state it left the road from. The inbox
+ * is on the road only while the item stands in it. A parked item marks none.
+ */
 function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
-  const path = l.states.filter((s) => s.class !== 'parked');
-  const now = path.findIndex((s) => s.id === l.at);
-  if (now < 0 || path.length < 2) return undefined;
-  return path.map((s, i) => ({ text: cap(s.text), at: i < now ? 'past' : i === now ? 'now' : 'next' }));
+  const here = l.states.find((s) => s.id === l.at);
+  const path = l.states.filter((s) => s.class !== 'parked' && !s.side && (!s.inbox || s.id === l.at));
+  if (!here || path.length < 2) return undefined;
+  // Off the road, it stands where it left it: the last state of its class before the one it is in.
+  const before = l.states.slice(0, l.states.indexOf(here));
+  const at = here.class === 'parked' ? undefined : here.side ? [...before].reverse().find((s) => s.class === here.class && !s.side) ?? path[0] : here;
+  const now = at ? path.indexOf(at) : -1;
+  return path.map((s, i) => ({ text: s.inbox ? 'Incoming' : cap(s.text), at: now < 0 ? 'next' : i < now ? 'past' : i === now ? 'now' : 'next' }));
+}
+
+/** What a link group is called on the page: a person says an item is blocked by another (VAN-5090). */
+const GROUP_TEXT: Readonly<Record<string, string>> = { 'Waits on': 'Blocked by' };
+
+/** Where its commits went, in a few words, for the fold that holds them. */
+function commitsSays(evidence: NonNullable<ItemPageModel['evidence']>): string | undefined {
+  const shas = new Set(evidence.map((x) => x.sha)).size;
+  if (!shas) return undefined;
+  const releases = evidence.filter((x) => x.kind === 'release');
+  const released = new Set(releases.map((x) => x.sha)).size;
+  return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
+}
+
+/** The newest thing that happened, in a few words, for the fold that holds its activity. */
+function newestSays(entries: ItemPageModel['timeline'], me: string | undefined): string | undefined {
+  const e = entries[entries.length - 1];
+  if (!e) return undefined;
+  const who = e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : forWhom(named(e.who));
+  return `${who} ${e.what.replace(/[.\s]+$/, '')}, ${whenText(e.at).replace(/^today, /, '')}`;
+}
+
+/** When it should be done, or when it ended, in the few words the side column has room for. */
+function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean): ItemModel['when'] {
+  if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
+  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' ? 'No date while it is blocked' : undefined;
+  return { label: 'Done by', text: waits ?? forecast?.head ?? 'No date yet' };
 }
 
 const stepOf = (x: ItemPageModel['card']['related']['chain'][number]): ChainStep => ({ key: x.key, url: x.url, title: x.title, state: { text: cap(x.state.text), cls: x.state.cls } });
@@ -438,19 +461,23 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const f = m.frontier;
   const question = m.author ? m.questionKind : undefined;
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
-  // Moves barred for one reason share one line: approve and send back are usually barred together.
-  const shaped = shapeOf(m, movesOf(m));
-  const moves = shaped.moves;
+  const moves = movesOf(m);
+  const shaped = shapeOf(m, moves);
   const proposal = c.proposal ? proposalModel(c.key, c.proposal, !!m.accepts && !c.proposal.stale.length, m.keys) : undefined;
-  // An open proposal asks where its changes go (VAN-5017); its owner answers on its cards.
-  const ask = (proposal?.open ? proposal.ask : undefined) ?? shaped.ask ?? askOf(m, moves);
+  const ask = myStep(m)?.ask;
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
   const forecast = forecastOf(c, m.keys, approves);
-  const hero = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
+  const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
+  // The move that brought it to the state it stands in: who made it, and the note it carried.
+  const came = [...m.timeline].reverse().find((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
+  // Dropped work says why, in the words of the note its drop carried.
+  const why = heroed?.look === 'dropped' ? came?.text : undefined;
+  const hero = heroed && why && why.length <= 140 && !why.includes('\n') ? { ...heroed, line: `${heroed.line} \u201c${why}\u201d` } : heroed;
+  // Moves barred for one reason share one line: approve and send back are usually barred together.
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
-  const facts: Omit<ItemModel, 'acts'> = {
+  const facts: Omit<ItemModel, 'card'> = {
     key: c.key,
     title: c.title,
     cls: c.class,
@@ -463,9 +490,16 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
     filed: dayText(c.filed),
+    since: dayText(c.since),
+    ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
+    ...(c.resume ? { resume: c.resume.agent } : {}),
+    ...(m.incoming ? { incoming: true as const } : {}),
+    ...(m.mover ? { mover: m.mover } : {}),
+    ...(shaped.shape ? { shape: shaped.shape } : {}),
+    ...(m.task ? { task: true as const } : {}),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined) },
     ...(droppedOf(c).length ? { dropped: droppedOf(c) } : {}),
-    ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on'), ...openOf(c, m.reader) } } : openOf(c, m.reader).open ? { sprout: { button: CONTINUE, lead: false, ...openOf(c, m.reader) } } : {}),
+    ...(m.step ? { sprout: { button: m.step.button, lead: shaped.shape?.ready === false || !moves.some((o) => o.way === 'on'), ...openOf(c, m.reader) } } : openOf(c, m.reader).open ? { sprout: { button: CONTINUE, lead: false, ...openOf(c, m.reader) } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     ...(hero ? { hero } : {}),
@@ -495,7 +529,6 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.stale ? { stale: c.stale } : {}),
     ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),
-    ...(waitsProse(c, m.keys) ? { waits: waitsProse(c, m.keys)! } : {}),
     ...(m.evidence?.length || m.barred?.length
       ? { standing: { rows: (m.evidence ?? []).map((x) => ({ text: `${KIND_TEXT[x.kind]} ${x.name}`, repo: x.repository.split('/').slice(-2).join('/'), full: `${x.repository}@${x.sha}`, sha: x.sha.slice(0, 8), at: x.at })), barred: [...byWhy].map(([why, labels]) => ({ labels, why })) } }
       : {}),
@@ -543,7 +576,14 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
         }
       : {}),
     ...(question ? { question } : {}),
-    ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
+    ...(r.links.length || r.linksHidden ? { links: { groups: r.links.map((g) => ({ ...g, label: GROUP_TEXT[g.label] ?? g.label })), hidden: r.linksHidden } } : {}),
+    folds: {
+      ...(newestSays(entries, m.me) ? { activity: newestSays(entries, m.me)! } : {}),
+      ...(commitsSays(m.evidence ?? []) ? { commits: commitsSays(m.evidence ?? [])! } : {}),
+      ...(m.files.length ? { files: m.showcaseFile && m.files.some((x) => x.id === m.showcaseFile) ? (m.files.length === 1 ? 'A showcase' : `A showcase and ${m.files.length - 1} more`) : m.files.length === 1 ? m.files[0]!.name : '' } : {}),
+    },
+    when: whenOf(c, m, forecast, droppedOf(c).length > 0),
+    ...(c.proof && (c.class === 'done' || c.class === 'parked') ? { proof: { html: keyedHtml(c.proof, m.keys) } } : {}),
     // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
     files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: `${api}/files/${encodeURIComponent(x.id)}` } : {}) })),
     timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
@@ -554,5 +594,5 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.blockers ? { blockers: m.blockers } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
-  return { ...facts, acts: cardActs(facts) };
+  return { ...facts, card: oneCard(facts) };
 }

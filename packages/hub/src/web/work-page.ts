@@ -69,6 +69,8 @@ export interface WorkTabModel {
   readonly matched: number;
   /** What matches, by state for one kind or by state class, when the query narrows the list. */
   readonly tally?: Readonly<Record<string, number>>;
+  /** For a list read by what can start (VAN-5090): how many stand in each place, and whether every blocked one comes after the same one item. */
+  readonly stands?: { readonly counts: Readonly<Record<string, number>>; readonly oneRoot: boolean };
   /** The kind's items by state, or the space's by state class. */
   readonly counts: Readonly<Record<string, number>>;
   readonly facetCounts?: FacetCounts;
@@ -107,6 +109,8 @@ export interface WorkPop {
 export interface WorkTally {
   readonly text: string;
   readonly parts: readonly { readonly text: string; readonly n: number; readonly cls: ItemState['class'] }[];
+  /** The sentence is the list's own first line, at every width, and not a note beside the views. */
+  readonly line?: true;
 }
 
 /** The Work tab as the app draws it. */
@@ -134,10 +138,26 @@ export interface WorkView {
 }
 
 const CLASS_TEXT: Readonly<Record<ItemState['class'], string>> = { 'not-started': 'not started', 'in-progress': 'in progress', done: 'done', parked: 'set aside' };
+/** Where work stands for a person who wants to start it, as a filter's chip says it. */
+const STANDS_TEXT: Readonly<Record<string, string>> = { open: 'not done', ready: 'can start now', blocked: 'blocked', moving: 'in progress', incoming: 'new requests', aside: 'set aside', done: 'done' };
 const CLASS_ORDER: readonly ItemState['class'][] = ['not-started', 'in-progress', 'done', 'parked'];
+
+/** What a list read by what can start opens with (VAN-5090): what can start, what is blocked, and what is in progress, each said even when it is none. */
+export function startSentence(counts: Readonly<Record<string, number>>, oneRoot: boolean): string {
+  const [ready, blocked, moving, incoming] = (['ready', 'blocked', 'moving', 'incoming'] as const).map((k) => counts[k] ?? 0) as [number, number, number, number];
+  const n = (x: number): string => x.toLocaleString('en-US');
+  const by = oneRoot ? (blocked === 1 ? ', by one item' : blocked === 2 ? ', both by one item' : ', all by one item') : '';
+  return [
+    ready ? `${n(ready)} can start now.` : 'Nothing can start now.',
+    blocked ? `${n(blocked)} ${blocked === 1 ? 'is' : 'are'} blocked${by}.` : 'None is blocked.',
+    moving ? `${n(moving)} ${moving === 1 ? 'is' : 'are'} in progress.` : 'None is in progress.',
+    ...(incoming ? [`${n(incoming)} new ${incoming === 1 ? 'request waits' : 'requests wait'} for an answer.`] : []),
+  ].join(' ');
+}
 
 /** The sentence a narrowed list opens with: how many match, then how many stand in each state, in the lifecycle's order. */
 export function tallyOf(m: WorkTabModel): WorkTally | undefined {
+  if (m.stands) return { text: startSentence(m.stands.counts, m.stands.oneRoot), parts: [], line: true };
   if (!m.tally) return undefined;
   const states = m.current?.definition.states;
   const parts = (states ? states.map((s) => ({ text: s.text.toLowerCase(), n: m.tally![s.id] ?? 0, cls: s.class })) : CLASS_ORDER.map((c) => ({ text: CLASS_TEXT[c], n: m.tally![c] ?? 0, cls: c }))).filter((x) => x.n);
@@ -154,6 +174,7 @@ export function tokenWords(m: WorkTabModel, field: string | undefined, value: st
   }
   if (field === 'asker' || field === 'holder' || field === 'owner') return { label: field === 'asker' ? 'Filed by' : field === 'holder' ? 'Working on it' : 'Owner', shown: value === 'me' || value === m.me ? 'You' : value === 'none' ? 'Nobody' : nameOf(value) };
   if (field === 'created') return { label: 'Created', shown: value.replace(/^-(\d+)d$/, 'last $1 days') };
+  if (field === 'start') return { label: 'Work', shown: value.split(',').map((v) => STANDS_TEXT[v.trim()] ?? v).join(', ') };
   if (field === 'class') return { label: 'State', shown: CLASS_TEXT[value as ItemState['class']] ?? value };
   if (field === 'state') return { label: 'State', shown: m.current?.definition.states.find((s) => s.id === value)?.text ?? value };
   return {};

@@ -1,10 +1,9 @@
 /**
- * The rail beside an item's work: when it should be done first, and the
- * path to its done, then its
- * facts as one list a reader scans (who owns it, who works on it, where
- * it sits in the product, who asked, its size, and its days), every link it has by relation with each
- * target's state, and the rest of its record. Nothing
- * here folds: a fact the reader needs is never one press away.
+ * The side column of an item's page (VAN-5090): the few facts a reader
+ * asks of any work (who owns it, who works on it, when it is planned for,
+ * its size, and when it should be done), the rest of its facts in one
+ * fold, then every link it has by relation, each target with its state.
+ * Work that ended says when, and what proves it.
  */
 import { useState, type FormEvent } from 'react';
 import type { ItemModel, Prop } from '../../../hub/src/web/item-model.ts';
@@ -16,7 +15,9 @@ import { AgentFace, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.ts
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
-import { Fact, Forecast } from './item-lead.tsx';
+import { Fact } from './item-lead.tsx';
+import { Fold } from './item-fold.tsx';
+import { Question } from './item-sections.tsx';
 import { FeatureFact } from './item-feature.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -69,17 +70,20 @@ function Days({ m }: { readonly m: ItemModel }) {
 /** What a reader calls a choice label in the rail. */
 const CHOICE_TEXT: Readonly<Record<string, string>> = { horizon: 'Planned for' };
 
+/** What a choice says when nothing is picked. */
+const NONE_TEXT: Readonly<Record<string, string>> = { horizon: 'No time yet', size: 'Not sized' };
+
 /** A choice label the reader may set (priority, size, horizon): the value it has, changed in place with one put, the same the board's drop and an agent send. */
 function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
   const w = useWrite();
-  const label = CHOICE_TEXT[c.name] ?? c.title;
+  const label = CHOICE_TEXT[c.name] ?? `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
   return (
     <Fact label={label}>
       <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
-        <option value="">{`No ${label.toLowerCase()}`}</option>
+        <option value="">{NONE_TEXT[c.name] ?? `No ${label.toLowerCase()}`}</option>
         {c.options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {`${o.charAt(0).toUpperCase()}${o.slice(1)}`}
           </option>
         ))}
       </select>
@@ -165,28 +169,26 @@ function LinkList({ g }: { readonly g: LinkGroup }) {
   const [all, setAll] = useState(false);
   const shown = all ? g.targets : g.targets.slice(0, SHOWN);
   return (
-    <section className="ic-links" aria-label={g.label}>
-      <h2 className="ic-label">
-        {g.label} <span>{g.targets.length}</span>
-      </h2>
+    <section className="oi-links" aria-label={g.label}>
+      <h2>{g.label}</h2>
       <ul>
         {shown.map((t, i) => (
           <li key={`${t.text}-${i}`}>
-            {t.state ? <Ring cls={t.state.cls} /> : <i className="ic-dot" aria-hidden="true" />}
+            {t.state ? <Ring cls={t.state.cls} /> : null}
             {t.url ? (
-              <a className="key" href={t.url}>
+              <a className="oi-key" href={t.url}>
                 {t.text}
               </a>
             ) : (
-              <span className="key">{t.text}</span>
+              <span className="oi-key">{t.text}</span>
             )}
-            {t.title ? <span className="t">{t.title}</span> : null}
-            {t.state ? <span className="st">{t.state.text}</span> : null}
+            {t.title ? <span className="oi-lt">{t.title}</span> : null}
+            {t.state ? <span className="oi-m">{t.state.text}</span> : null}
           </li>
         ))}
       </ul>
       {g.targets.length > shown.length ? (
-        <button type="button" className="ic-more" onClick={() => setAll(true)}>
+        <button type="button" className="oi-link" onClick={() => setAll(true)}>
           {`Show ${g.targets.length - shown.length} more`}
         </button>
       ) : null}
@@ -197,87 +199,122 @@ function LinkList({ g }: { readonly g: LinkGroup }) {
 /** The links a person adds from the page, each by what it means for this item. */
 const RELS: readonly (readonly [string, string])[] = [
   ['relates', 'Relates to'],
-  ['waits-on', 'Waits on'],
+  ['waits-on', 'Blocked by'],
   ['decision', 'Follows the decision'],
   ['duplicates', 'Duplicates'],
 ];
 
 /** Link it to another item or record by its key: the same link verb the API and the agents call. */
-function AddLink({ k, bare }: { readonly k: string; readonly bare: boolean }) {
+function AddLink({ k }: { readonly k: string }) {
   const w = useWrite();
+  const [open, setOpen] = useState(false);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
     void w.run('POST', `/api/v1/items/${encodeURIComponent(k)}/links`, { rel: String(f.get('rel')), target: String(f.get('target') ?? '').trim().toUpperCase() }).then((ok) => ok && form.reset());
   };
+  if (!open)
+    return (
+      <button type="button" className="oi-add" onClick={() => setOpen(true)}>
+        + Add a link
+      </button>
+    );
   return (
-    <section className="ic-links" aria-label="Add a link">
-      {bare ? <h2 className="ic-label">Links</h2> : null}
-      <details className="ic-addlink">
-        <summary>
-          <Icon name="plus" size={13} />
-          Add a link
-        </summary>
-        <form className="work-move it-link" onSubmit={submit}>
-          <select className="field" name="rel" aria-label="What the link means">
-            {RELS.map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <input className="field" name="target" required maxLength={40} placeholder="A key, like SW-12" aria-label="The key it links to" />
-          <button className="btn sm" disabled={w.busy}>
-            Link
-          </button>
-          <WriteError text={w.error} />
-        </form>
-      </details>
-    </section>
+    <form className="work-move it-link" onSubmit={submit}>
+      <select className="field" name="rel" aria-label="What the link means">
+        {RELS.map(([v, t]) => (
+          <option key={v} value={v}>
+            {t}
+          </option>
+        ))}
+      </select>
+      <input className="field" name="target" required maxLength={40} placeholder="A key, like SW-12" aria-label="The key it links to" autoFocus />
+      <button className="btn sm" disabled={w.busy}>
+        Link
+      </button>
+      <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      <WriteError text={w.error} />
+    </form>
   );
 }
 
-/** The rail: when it should be done, its facts, its links, and the rest of its record. */
-export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string | null }) {
-  const more = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
+/** The side column: the facts a reader asks first, the rest in a fold, and its links. */
+export function Rail({ m }: { readonly m: ItemModel }) {
+  const ended = m.cls === 'done' || m.cls === 'parked';
+  const choice = (name: string) => m.choices.find((c) => c.name === name);
+  const horizon = choice('horizon');
+  const size = choice('size');
+  const others = m.choices.filter((c) => c !== horizon && c !== size);
+  const rest = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
+  const snoozed = !!(m.snooze?.until || m.snooze?.follows);
+  const dated = m.days.edit || !!m.days.start || !!m.days.due;
+  const f = m.forecast;
+  // An ended item's plan is behind it: when it was planned for is one of its lesser facts.
+  const late = ended && (horizon || m.horizon) ? 1 : 0;
+  const count = (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0);
+  const planned = horizon ? (
+    <ChoiceFact item={m.key} c={horizon} />
+  ) : m.horizon ? (
+    <Fact label="Planned for">{m.horizon}</Fact>
+  ) : null;
   // The parent leads the page; a link to it here would say it again.
   const up = m.partOf?.parent.key;
   const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => t.text !== up) })).filter((g) => g.targets.length);
   return (
-    <aside className="ic-rail" aria-label="Its facts">
-      {held ? <p className="ic-held">{held}: the forecast waits too.</p> : m.forecast ? <Forecast f={m.forecast} /> : null}
+    <aside className="oi-side" aria-label="Its facts">
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />
-        <FeatureFact m={m} />
-        {m.choices.some((c) => c.name === 'size') ? null : <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>}
-        {m.horizon && !m.choices.some((c) => c.name === 'horizon') ? (
-          <Fact label="Planned for">
-            <b>{m.horizon}</b>
+        {ended ? null : planned}
+        {size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
+        <Fact label={m.when.label}>{m.when.text}</Fact>
+        {ended && m.proof ? (
+          <Fact label="Proof">
+            <span dangerouslySetInnerHTML={{ __html: m.proof.html }} />
           </Fact>
         ) : null}
-        {m.choices.map((c) => (
-          <ChoiceFact key={c.name} item={m.key} c={c} />
-        ))}
-        <Days m={m} />
-        {m.snooze?.until || m.snooze?.follows ? (
-          <Fact label="Snoozed">
-            {m.snooze.follows ? `Until ${m.snooze.follows} moves to now` : m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
-          </Fact>
-        ) : null}
-        {more.map((r, i) => (
-          <Fact key={`${r.label}-${i}`} label={r.label}>
-            <PropValue p={r} />
-          </Fact>
-        ))}
       </dl>
+      {count ? (
+        <Fold id="more" title="More details" n={count}>
+          <dl className="ic-facts">
+            <FeatureFact m={m} />
+            {ended ? planned : null}
+            {others.map((c) => (
+              <ChoiceFact key={c.name} item={m.key} c={c} />
+            ))}
+            <Days m={m} />
+            {snoozed && m.snooze ? (
+              <Fact label="Snoozed">
+                {m.snooze.follows ? `Until ${m.snooze.follows} moves to now` : m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
+              </Fact>
+            ) : null}
+            {f ? (
+              <Fact label="Forecast">
+                <span id="forecast" data-review={f.review || undefined}>
+                  {f.head}
+                  {f.sub ? `. ${f.sub}` : ''}
+                </span>
+                <span className="oi-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
+              </Fact>
+            ) : null}
+            {rest.map((r, i) => (
+              <Fact key={`${r.label}-${i}`} label={r.label}>
+                <PropValue p={r} />
+              </Fact>
+            ))}
+          </dl>
+          {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
+        </Fold>
+      ) : null}
       {groups.map((g) => (
         <LinkList key={g.label} g={g} />
       ))}
-      {m.links?.hidden ? <p className="ic-none">{m.links.hidden} more links you may not see.</p> : null}
-      {m.author ? <AddLink k={m.key} bare={!groups.length} /> : null}
-      {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
+      {m.links?.hidden ? <p className="oi-quiet">{m.links.hidden} more links you may not see.</p> : null}
+      {m.author ? <AddLink k={m.key} /> : null}
+      {m.question ? <Question k={m.key} q={m.question} /> : null}
     </aside>
   );
 }

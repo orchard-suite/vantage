@@ -30,7 +30,7 @@ import { titlesOf } from '../insights/named.ts';
 import { viewsIn, type SavedQuery } from '../tracking/saved-query.ts';
 import { workBehind } from '../tracking/work-behind.ts';
 import { QUERY_VIEWS, WORK_PROP, queryHref, queryOptions, queryPlace, withWorkSay, workGrouping } from './query-source.ts';
-import { BUILT_VIEWS, INCOMING } from './work-saved.ts';
+import { BUILT_VIEWS, OPENS_ON, readsByStart } from './work-saved.ts';
 import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
@@ -48,7 +48,10 @@ import { OFF_THE_LIST } from './off-the-list.ts';
 import type { WorkTabModel } from './work-page.ts';
 import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
-import { PLACE_GROUPS, placeShaped, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { placeShaped, readsWork, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { startRows, type StartRow } from '../tracking/start-rows.ts';
+import { READINESS } from '../tracking/facts.ts';
+import { runHref } from '../floor/words.ts';
 import { namedKeys } from './work-features.ts';
 import { factsOf } from '../catalog/features.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
@@ -106,6 +109,13 @@ async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefi
   return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.address)}` : undefined;
 }
 
+/** Whether every blocked item is on the page and all of them come after one item alone: then the sentence says so. */
+function oneRootOf(items: readonly ItemRow[], blocked: number): boolean {
+  const held = items.filter((r) => r.start?.stands === 'blocked');
+  const first = held[0]?.start?.after[0];
+  return held.length > 0 && held.length === blocked && !!first?.key && first.key !== held[0]?.key && held.every((r) => !r.start?.day && r.start?.after.length === 1 && r.start.after[0]?.key === first.key);
+}
+
 /** Where a list reads: a space's work, or one saved query's items wherever they are. */
 export type WorkAt = { readonly ws: AccessibleWorkspace; readonly saved?: undefined } | { readonly saved: SavedQuery; readonly ws?: undefined };
 
@@ -126,7 +136,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const empty: WorkTabModel = { kinds, place: placeFor(undefined), sharedWords: '', all_items: 0, matched: 0, counts: {}, author, filters: given, saved, me };
   if (ws && !kinds.length && !dept && !steer) return empty;
   const def = current?.definition;
-  const place = placeFor(current?.address);
   // The Lineup look: every open item under the steering scope in the order it steers them, its drag writing the lineup.
   // A query that names a scope keeps its own; with no steering at or above the space, the look says so and reads nothing.
   const lineupLook = Boolean(ws) && !current && (dept !== undefined || steer !== undefined) && q['look'] === 'lineup';
@@ -143,23 +152,30 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const options = sq ? queryOptions(choices, parseQuery(sq.text).clauses.some((c) => c.field === 'around') ? 'flow' : 'list') : choices;
   const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
   const prefs = await readPrefs(ctx.db, p.userId);
+  const whole = placeFor(current?.address);
+  const opens = resolveDisplay(options, { view: asked, mine: mineAt(prefs, whole), shared: ws ? sharedAt(ws.settings, whole) : undefined });
+  // A space's list opens on what can start (VAN-5090): what a person can do is the first question, and Everything is one click away.
+  const defaulted = Boolean(ws) && q['query'] === undefined && !given.query && opens.view === 'list' && !lineupLook;
+  const filters: WorkFilters = defaulted ? { query: OPENS_ON } : sq && q['query'] === undefined ? { query: sq.text } : given;
+  // A list read by what can start is a view with a shape of its own: grouped so, each row with its next step, and its reader's choices kept at a place of its own.
+  const byStart = readsByStart(filters.query);
+  const place = byStart ? `${whole}@start` : whole;
+  const shapes: typeof options = byStart ? { ...options, fallback: { ...options.fallback, base: { ...options.fallback.base, group: 'start', order: 'rank', props: ['next'] } } } : options;
   const mine = mineAt(prefs, place);
   const shared = ws ? sharedAt(ws.settings, place) : undefined;
-  const settled = resolveDisplay(options, { view: asked, mine, shared });
+  const settled = resolveDisplay(shapes, { view: asked, mine, shared });
   // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
   const boardViews = ws && settled.view === 'board' && !lineup ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
   const display = placeShaped(withView(settled, options, boardViews?.active, mine.views?.board?.density), Boolean(mine.views?.list?.props ?? shared?.views?.list?.props), options.props);
   // A space's list reads its top items, each with its parts; grouped by a place, hierarchy is the grouping (VAN-3211), so it reads the work, and an epic is a group, never a row.
-  const spaceBase = `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${PLACE_GROUPS.includes(display.group) ? '(epic: * or epic: none)' : 'parent: none'}`;
+  const baseOf = (work: boolean): string => `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${work ? '(epic: * or epic: none)' : 'parent: none'}`;
+  const spaceBase = baseOf(readsWork(display.group));
   const base = current || !ws ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : spaceBase;
   // What the facets count, and what a query that will not compile falls back to: the space's work, or the saved query itself.
   const pool = sq ? sq.text : base;
-  const everyone = resolveDisplay(options, { shared });
+  const everyone = resolveDisplay(shapes, { shared });
   const groupText = (d: Display): string => options.groups.find((g) => g.id === d.group)?.text.toLowerCase() ?? d.group;
   const sharedWords = `${VIEW_TEXT[everyone.view]}${everyone.view === 'board' || everyone.view === 'list' ? `, by ${groupText(everyone)}` : ''}`;
-  // A space's list opens on Incoming (VAN-5073): what came in is the first question, and Everything is one click away.
-  const defaulted = Boolean(ws) && q['query'] === undefined && !given.query && settled.view === 'list' && !lineupLook;
-  const filters: WorkFilters = defaulted ? { query: INCOMING } : sq && q['query'] === undefined ? { query: sq.text } : given;
   const remember = isView(asked) && options.views.includes(asked) && asked !== (mine.view ?? everyone.view) ? asked : undefined;
 
   // Across kinds, the list reads only a space's work (VAN-3116, VAN-3201).
@@ -193,8 +209,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const matched = tallied.total;
   // How many each view the hub keeps holds, across the space's work.
   const viewCounts: Record<string, number> = {};
-  const counted = ws ? [...BUILT_VIEWS.filter((b) => b.count).map((b) => [b.id, b.query] as const), ['today', 'created: today'] as const] : [];
-  await Promise.all(counted.map(async ([id, query]) => (viewCounts[id] = (await runQuery(ctx, p, allOf(spaceBase, query), { within: notWork, limit: 1 }).catch(() => ({ total: 0 }))).total)));
+  const counted = ws ? [...BUILT_VIEWS.map((b) => [b.id, b.counts ?? b.query, baseOf(readsByStart(b.query) || readsWork(display.group))] as const), ['today', 'created: today', spaceBase] as const] : [];
+  await Promise.all(counted.map(async ([id, query, from]) => (viewCounts[id] = (await runQuery(ctx, p, allOf(from, query), { within: notWork, limit: 1 }).catch(() => ({ total: 0 }))).total)));
 
   // The rows the display draws.
   // A board's done columns hold what its view's done query says, this week's finished work by default (VAN-3060).
@@ -202,6 +218,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const byState = current && display.group === 'state' && PER_STATE[display.view] !== undefined;
   let rows: Row[] = [];
   const stateCounts: Record<string, number> = {};
+  // A list by what can start reads each group by itself, so every group shows its first rows and counts all it holds.
+  const byStand = display.view === 'list' && display.group === 'start';
+  let startCounts: Readonly<Record<string, number>> | undefined;
   let earlier: string | undefined;
   if (lineupLook || isMounted(display.view)) rows = [];
   else if (byState && current) {
@@ -211,6 +230,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
       stateCounts[s.id] = got.total;
       return got.rows;
     }));
+    rows = each.flat();
+  } else if (byStand) {
+    startCounts = (await read({ countBy: 'readiness' }, 1)).counts ?? {};
+    const each = await Promise.all(READINESS.filter((s) => startCounts?.[s]).map(async (s) => (await read({ readiness: [s] }, PER_STATE.list!)).rows));
     rows = each.flat();
   } else {
     const got = await read({}, PAGE);
@@ -223,14 +246,14 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map()]);
+  const [cols, forecasts, work, stands] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>()]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {
     for (const r of await floorRuns(ctx, p, ws ? { workspace: ws.id } : {})) {
       if (r.state !== 'working' || !r.claimed || !r.item || working.has(r.item.key)) continue;
       const step = r.last?.what.split('\n')[0]?.slice(0, 120);
-      working.set(r.item.key, { ms: Math.max(0, Date.now() - Date.parse(r.started)), ...(step ? { step } : {}), ...(r.spend ? { spend: money(r.spend.amount, r.spend.currency) } : {}) });
+      working.set(r.item.key, { ms: Math.max(0, Date.now() - Date.parse(r.started)), href: runHref(r.id), ...(step ? { step } : {}), ...(r.spend ? { spend: money(r.spend.amount, r.spend.currency) } : {}) });
     }
   }
   // Each epic and each plan the rows sit in, with its title, for the groups of the Epic and Plan groupings; a top item with parts on the page is an epic too.
@@ -241,7 +264,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     const f = forecasts.get(r.key);
     const run = working.get(r.key);
     const w = work.get(r.key);
-    return { ...r, columns: { ...cols.get(r.key) }, ...(f ? { forecast: f } : {}), ...(run ? { working: run } : {}), ...(w ? { work: w } : {}) };
+    const st = stands.get(r.key);
+    return { ...r, columns: { ...cols.get(r.key) }, ...(f ? { forecast: f } : {}), ...(run ? { working: run } : {}), ...(w ? { work: w } : {}), ...(st ? { start: st } : {}) };
   });
 
   // Where each row sits in the product, by name, read live from the catalog where any row names a feature or a domain (VAN-3211).
@@ -268,6 +292,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(current ? { stateMore: (s: string) => at(withClause(filters.query, ['state', 'class'], `state: ${s}`), 'list') } : {}),
     ...(byState && display.view === 'board' ? { weekNote: doneQuery === DONE_WINDOW ? 'Finished this week' : `Holds ${doneQuery}` } : {}),
     days: folded.grouping,
+    ...(startCounts ? { startCounts, startMore: (s: string) => at(withClause(filters.query, ['start'], `start: ${s}`), 'list') } : {}),
     titles,
     check,
     facts,
@@ -296,7 +321,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ranked,
     mount,
     empty: { html: sq && !narrowed ? 'No item you may see matches it.' : allItems ? (narrowed ? 'Nothing matches. Take a filter out of the bar.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
-    ...(byState ? {} : earlier ? { more: 'Show earlier days', moreHref: at(withClause(filters.query, ['created'], `created: <${earlier}`)) } : matched > items.length ? { more: `${matched - items.length} more. Narrow the list with the bar.` } : {}),
+    ...(byState || byStand ? {} : earlier ? { more: 'Show earlier days', moreHref: at(withClause(filters.query, ['created'], `created: <${earlier}`)) } : matched > items.length ? { more: `${matched - items.length} more. Narrow the list with the bar.` } : {}),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
   // Hand to agents shows only where a delegation covers the kind, and names the agent that starts (VAN-5043): for each kind the rows hold.
@@ -316,12 +341,13 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(boardViews ? { boardViews } : {}),
     place,
     sharedWords,
-    ...(author && ws ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current ? kindSlug(current) : 'all')}` } : {}),
+    ...(author && ws && !byStart ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current ? kindSlug(current) : 'all')}` } : {}),
     ...(remember ? { remember } : {}),
     ...(lineupMount ? { lineupMount } : {}),
     all_items: allItems,
     matched,
     ...(tallied.counts ? { tally: tallied.counts } : {}),
+    ...(startCounts ? { stands: { counts: startCounts, oneRoot: oneRootOf(items, startCounts['blocked'] ?? 0) } } : {}),
     counts,
     facetCounts: { kinds: kindCounts, askers: askerCounts, states: counts, types: typeCounts, plans: planCounts, epics: epicCounts, owners: ownerCounts, titles: placed },
     who,

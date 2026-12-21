@@ -129,7 +129,7 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
       ) : (
         <WorkHeader h={w.head}>
           <ControlLine>
-            <ViewsStrip v={w.views} {...(w.tally ? { after: <Tally t={w.tally} /> } : {})} />
+            <ViewsStrip v={w.views} {...(w.tally && !w.tally.line ? { after: <Tally t={w.tally} /> } : {})} />
             <FilterBarView key={w.filter.query} f={w.filter} {...(count ? { count } : {})} {...(w.views.save ? { after: <SaveView key={w.views.save.query} s={w.views.save} fold /> } : {})} />
             <div className="wk-tools">
               <Facets facets={w.facets} />
@@ -137,6 +137,7 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
               {w.pop && w.list && !w.lineup ? <ListTools o={w.list.source.options} pop={w.pop} /> : null}
             </div>
           </ControlLine>
+          {w.tally?.line ? <p className="wk-say">{w.tally.text}</p> : null}
           {said ? <Alert live>{said}</Alert> : null}
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
           {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}

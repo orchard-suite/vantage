@@ -227,7 +227,7 @@ views:
 
 
 describe('work live in production is done, whatever steps it skipped (VAN-3184)', () => {
-  test('an item left in Triage whose commit met its lines goes to Done once production carries it, and not before', async () => {
+  test('an item left in Shaping whose commit met its lines goes to Done once production carries it, and not before', async () => {
     const { t, me, push, batch } = await seeded([TEAM]);
     // The catalog shows the shop deploys, so a release alone is not live.
     await batch({ deployments: [{ id: 'd1', repository: SHOP, environment: 'Production', sha: sha('a'), at: '2026-11-02T09:00:00Z' }] });
@@ -235,12 +235,12 @@ describe('work live in production is done, whatever steps it skipped (VAN-3184)'
     const key = (await put(t.ctx, me.principal, { kind: 'TW', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1')).key;
     const meets = [`${key}#1`];
     await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', [key], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' } })]);
-    expect((await findItem(t.ctx, me.principal, key)).item.state).toBe('triage');
+    expect((await findItem(t.ctx, me.principal, key)).item.state).toBe('shaping');
     await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', [key], [], { meets, release: { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }, deployed: [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }] })]);
     const item = (await findItem(t.ctx, me.principal, key)).item;
     expect(item).toMatchObject({ state: 'done', stateSince: '2026-11-02T09:00:00.000Z' });
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'done'", [item.id]);
-    expect(notes[0]?.note).toStartWith('live in production before anyone made accept, approve, pass;');
+    expect(notes[0]?.note).toStartWith('live in production before anyone made approve, pass;');
     await t.ctx.db.close();
   });
 });

@@ -1,0 +1,82 @@
+/**
+ * The menu at the end of an item's card (VAN-5090): every act the card does
+ * not put on its bar. The moves the hub placed here, taking the work or
+ * letting it go, watching it, snoozing it, pinning it, the reader's other
+ * Sprout conversations on it, the lesser tools, what is wrong
+ * with shipped work (VAN-3135), and on a phone Rename and Remove, which the
+ * header holds on a wider screen. Start is here when the
+ * card leads with another act, so a person's start is never out of reach
+ * (VAN-3211). A move that takes the work by hand is last.
+ */
+import { useState, type ReactNode } from 'react';
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import { useWrite } from '../lib/write.ts';
+import { WriteError } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { dock } from '../frame/dock-store.ts';
+import { SnoozeChoices } from './snooze-menu.tsx';
+import type { Panel, Starts } from './item-card.tsx';
+import type { Title } from './item-title.tsx';
+
+export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemModel; readonly press: (to: string) => void; readonly starts: Starts; readonly open: (p: Panel) => void; readonly title: Title }) {
+  const w = useWrite();
+  const [shown, setShown] = useState(false);
+  const [snoozing, setSnoozing] = useState(false);
+  const c = m.card;
+  const shut = (): void => {
+    setShown(false);
+    setSnoozing(false);
+  };
+  const item = (label: string, act: () => void, hint?: string, cls?: string): ReactNode => (
+    <button key={label} role="menuitem" type="button" {...(cls ? { className: cls } : {})} {...(hint ? { title: hint } : {})} onClick={() => { shut(); act(); }}>
+      {label}
+    </button>
+  );
+  const post = (path: 'hold' | 'release', body: unknown) => (): void => void w.run('POST', `${m.api}/${path}`, body);
+  const move = (to: string): ReactNode => {
+    const o = m.state.moves.find((x) => x.to === to);
+    return o ? item(o.button, () => press(to), o.label) : null;
+  };
+  const onBar = (kind: string): boolean => c.bar.some((b) => b.kind === kind);
+  const floor = m.agents?.floor;
+  const talks = (m.start?.runs ?? []).filter((r) => r.id !== m.sprout?.open?.id);
+  return (
+    <details className="item-more nw-menu" open={shown} onToggle={(e) => (e.currentTarget.open ? setShown(true) : shut())}>
+      <summary className="btn ghost sm" aria-label="More acts">
+        <Icon name="more" size={15} />
+      </summary>
+      <div className="menu" role="menu">
+        {snoozing && m.snooze ? (
+          <SnoozeChoices item={m.key} choices={m.snooze.choices} onDone={shut} />
+        ) : (
+          <>
+            {c.menuStart && (m.builds || m.start?.default) ? item('Start', starts.press, 'Start it: it says what to know first, and you decide') : null}
+            {c.menuStart ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
+            {c.menu.map(move)}
+            {m.author && !onBar('let-go') ? item(m.held ? 'Stop working on it' : "I'm working on it", post(m.held ? 'release' : 'hold', { person: 'me' })) : null}
+            {onBar('watch') ? null : item(m.watching ? 'Stop watching' : 'Watch', post(m.watching ? 'release' : 'hold', { watch: true }), m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it')}
+            {m.snooze && !m.snooze.until && !m.snooze.follows ? (
+              <button role="menuitem" type="button" title="Take it out of your Inbox until later" onClick={() => setSnoozing(true)}>
+                Snooze
+              </button>
+            ) : null}
+            {item('Pin to a dashboard', () => open({ kind: 'pin' }))}
+            {floor?.claimed ? item('Steer the agent', () => open({ kind: 'steer' }), 'Tell the agent at work what to do differently') : null}
+            {talks.map((r) => item(`Open ${r.title || 'the Sprout conversation'}`, () => dock.open(r.id), r.state === 'working' ? 'It works now: open it to talk to it as it does' : 'Read what Sprout said about it'))}
+            {m.chart ? item('Shape this', () => void w.run('POST', '/api/v1/items/batch', m.chart), 'Hand it to your agents to chart: where it ends, what it does not know yet, and what blocks what') : null}
+            {m.findProof && !onBar('proof') ? item('Find proof in mail and Teams', () => open({ kind: 'proof' }), 'For work done outside the hub') : null}
+            {m.stamp ? item('Start one like this', () => open({ kind: 'stamp' }), 'A copy of it and every part under it, as new work') : null}
+            {c.hand.map((to) => {
+              const o = m.state.moves.find((x) => x.to === to);
+              return o ? item(`${o.button} by hand`, () => press(to), `${o.label}: you take it and work it yourself`) : null;
+            })}
+            {title.may ? item('Rename', () => title.edit(true), undefined, 'on-phone') : null}
+            {title.may && title.closed ? item('Remove', title.remove, undefined, 'on-phone') : null}
+            {m.feedback ? item('Something is wrong', () => open({ kind: 'feedback' }), 'Say what is wrong with the shipped work: one problem opens it again, and several each become new work') : null}
+          </>
+        )}
+      </div>
+      <WriteError text={w.error} />
+    </details>
+  );
+}

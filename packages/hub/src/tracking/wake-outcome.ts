@@ -31,8 +31,8 @@ export async function hasListener(db: Db, orgId: string, userId: string, machine
 
 /** Why a session's machine cannot be woken, or none when a listener runs there. */
 export async function unwakeable(db: Db, orgId: string, userId: string, seat: Seat | undefined): Promise<string | undefined> {
-  if (!seat?.machine) return 'its session named no machine';
-  return (await hasListener(db, orgId, userId, seat.machine)) ? undefined : `${seat.machine} has no listener`;
+  if (!seat?.machine) return 'it never said which machine it runs on';
+  return (await hasListener(db, orgId, userId, seat.machine)) ? undefined : `nothing on ${seat.machine} is listening for the hub`;
 }
 
 /** A wake the hub is about to make. */

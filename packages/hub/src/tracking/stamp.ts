@@ -21,7 +21,7 @@ import type { Db } from '../db/db.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { findItem, reachOf, requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy, type Members } from './gate.ts';
-import { startState } from './kinds.ts';
+import { filedByTeam, startOf } from './took-on.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { WRITTEN_TITLE_MAX } from './state.ts';
 import { commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
@@ -143,11 +143,11 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, given: S
       landsIn(def, labels, text ?? undefined, parent !== null);
       if (labels['horizon'] === 'now' && parent === null && gatesNow(def) && !saysYes(p, s.owner)) labels['horizon'] = 'next';
       const bodyId = text?.trim() ? await saveBody(tx, p.orgId, id, text) : null;
-      const start = startState(def);
+      const { state: start, tookOn } = startOf(def, await filedByTeam(tx, f.kind.workspace_id, p.userId));
       const title = parent === null && input.title ? input.title.trim() : s.title;
       const m = members.get(f.kind.id)!;
       const data: EventData[] = [
-        { type: 'created', key: itemKey, number, series, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
+        { type: 'created', key: itemKey, number, series, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
         // Each item links back to the one it copies, so a part sits on a line of copies: the same step run again, which forecasts from its own past.
         { type: 'linked', rel: 'came-from', target: s.id },
         ...(parent === null ? [] : [{ type: 'linked', rel: 'part-of', target: ids.get(parent)! } as const]),

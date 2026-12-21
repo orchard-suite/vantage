@@ -16,7 +16,7 @@ import { planNamed } from './plans.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
-import { factWhere, type Fact } from './facts.ts';
+import { factWhere, READINESS_SQL, type Fact, type Readiness } from './facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
@@ -105,6 +105,8 @@ export interface FindQuery {
   readonly due?: DueFilter;
   /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, quiet, blocked, orphan, unproven, or freed. */
   readonly fact?: Fact;
+  /** Only the items that stand in one of these places for a person who wants to start work (VAN-5090). */
+  readonly readiness?: readonly Readiness[];
   /** Only items after this key, as key order runs: by prefix, then number. */
   readonly after?: string;
   /** Items each of these does not match. */
@@ -124,7 +126,7 @@ export interface FindQuery {
   readonly limit?: number;
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */
-  readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker' | 'owner' | 'type' | 'plan' | 'epic';
+  readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker' | 'owner' | 'type' | 'plan' | 'epic' | 'readiness';
 }
 
 /** The epic an item (aliased `i`) sits in (VAN-3211): the item at the top of what it is part of, and none for a top item itself. */
@@ -256,6 +258,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(d.sql);
   }
   if (q.fact) where.push(factWhere(q.fact));
+  if (q.readiness?.length) add((n) => `${READINESS_SQL} = any($${n}::text[])`, [...q.readiness]);
   if (q.involves) {
     params.push([...q.involves.users], [...q.involves.teams]);
     const [u, t] = [params.length - 1, params.length];

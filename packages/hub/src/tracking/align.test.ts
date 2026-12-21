@@ -120,20 +120,18 @@ describe('an ask from outside the team', () => {
     const s = await shop();
     await s.cyDoes('PUT', '/items', { kind: 'REQ', title: 'Faster search', body: 'Search takes four seconds.' });
     const BODY = 'Cache the price list.\n\n## Done when\n\n- A price read takes under 50 ms.\n';
-    // Inside work is never held.
+    // Inside work is never held: it starts at Shaping, and its approval asks for no weighing (VAN-3214).
     const inside = (await s.bobDoes('PUT', '/items', { kind: 'SW', title: 'Tidy the price cache', owner: 'me', body: BODY, labels: { size: 'small' } })).body['key'] as string;
-    expect((await s.bobDoes('POST', `/items/${inside}/move`, { to: 'shaping' })).status).toBe(200);
     expect((await s.bobDoes('POST', `/items/${inside}/move`, { to: 'ready' })).status).toBe(200);
-    // Work filed from the outside request is.
+    // Work filed from the outside request is: its approval waits on the weighing.
     const k = (await s.bobDoes('PUT', '/items', { kind: 'SW', title: 'Cache prices for search', owner: 'me', body: BODY, labels: { size: 'small' } })).body['key'] as string;
     expect((await s.bobDoes('POST', `/items/${k}/links`, { rel: 'came-from', target: 'REQ-1' })).status).toBeLessThan(300);
-    const accept = await s.bobDoes('POST', `/items/${k}/move`, { to: 'shaping' });
-    expect(s.said(accept)).toContain('Align it first');
-    await s.bobDoes('POST', `/items/${k}/align`, { verdict: 'fits', brief: BRIEF });
-    expect((await s.bobDoes('POST', `/items/${k}/move`, { to: 'shaping' })).status).toBe(200);
     const plan = async () => ((await s.bobDoes('GET', `/items/${k}`)).body['card'] as { plan?: { ready: boolean; missing: string[] } }).plan;
+    expect(await plan()).toMatchObject({ ready: false, missing: ["its fix weighed against the program's lines"] });
+    expect(s.said(await s.bobDoes('POST', `/items/${k}/move`, { to: 'ready' }))).toContain('Align it first');
+    await s.bobDoes('POST', `/items/${k}/align`, { verdict: 'fits', brief: BRIEF });
     expect(await plan()).toMatchObject({ ready: true });
-    // The plan changes in Shaping, so the weighing at the door does not pass for the fix.
+    // The plan changes after it was weighed, so that weighing does not pass for the fix.
     await s.bobDoes('PUT', '/items', { item: k, body: `${BODY}- Search shows the cached price.\n` });
     expect(await plan()).toMatchObject({ ready: false, missing: ["its fix weighed against the program's lines"] });
     expect((await s.bobDoes('POST', `/items/${k}/move`, { to: 'ready' })).status).toBe(409);

@@ -26,8 +26,12 @@ export const ViewDisplaySchema = z
   .strict();
 export type ViewDisplay = z.output<typeof ViewDisplaySchema>;
 
-/** Where a display is kept: a space's slug and the list in it, `<space>/<kind's slug there>`, or `<space>/*` for all its work, or `goals` for the Goals place. A place kept under a kind's old prefix still reads, and no list answers to it. */
-export const PlaceSchema = z.string().regex(/^(goals|[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79}))$/);
+/**
+ * Where a display is kept: a space's slug and the list in it, `<space>/<kind's slug there>`, or `<space>/*` for all its work, or `goals` for the Goals place.
+ * A view of a list that has a shape of its own keeps its choices apart, after an `@`: `<space>/*@start` (VAN-5090).
+ * A place kept under a kind's old prefix still reads, and no list answers to it.
+ */
+export const PlaceSchema = z.string().regex(/^(goals|[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79})(@[a-z][a-z0-9-]{0,39})?)$/);
 
 /** The place key of the Goals place (VAN-5054), which is in no space. */
 export const GOALS_PLACE = 'goals';

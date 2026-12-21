@@ -54,6 +54,9 @@ export function PickBox({ r }: { readonly r: ListRow }) {
 const shownProps = (props: readonly string[], fixed: readonly string[] | undefined): readonly string[] => (fixed?.length ? props.filter((p) => !fixed.includes(p)) : props);
 
 /** One row of a list. */
+/** The prop a list row keeps at its end at every width: what a person does next about it (VAN-5090). */
+const END = 'next';
+
 export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group }) {
   const l = useList();
   const { className, ...drag } = l.row(r, group);
@@ -78,7 +81,7 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
         <span className="ls-kp">
           <RowKey r={r} />
         </span>
-        {shownProps(l.d.props, l.src.fixed).map((p) => {
+        {shownProps(l.d.props, l.src.fixed).filter((p) => p !== END).map((p) => {
           // A two-line row has room for a holder's name; a one-line row shows only the face.
           const c = (l.d.density === 'compact' ? r.brief?.[p] : r.cells[p]) ?? r.cells[p];
           return (
@@ -88,6 +91,11 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
           );
         })}
       </span>
+      {l.d.props.includes(END) ? (
+        <span className="ls-p ls-end" data-p={END}>
+          {r.cells[END] ? <CellView c={r.cells[END]} /> : null}
+        </span>
+      ) : null}
       {l.d.density === 'roomy' ? <Labels r={r} shown={l.d.props} /> : null}
     </div>
   );
@@ -198,23 +206,48 @@ function UnderHead({ u }: { readonly u: NonNullable<Group['under']> }) {
 }
 
 /** A group's head: its name, how many, a note, and, where the group says one, its sentence, each name in it a link. Where rows can be picked, a box picks the whole group. */
-export function GroupHead({ g, shown, inline, keys }: { readonly g: Group; readonly shown: number; readonly inline?: boolean; readonly keys?: readonly string[] }) {
+export function GroupHead({ g, shown, inline, keys, fold }: { readonly g: Group; readonly shown: number; readonly inline?: boolean; readonly keys?: readonly string[]; /** A folded group of a list: whether it is open, and the press that opens or shuts it. */ readonly fold?: { readonly open: boolean; readonly press: () => void } }) {
   const l = useList();
   const n = g.count ?? shown;
+  const shut = fold && !fold.open;
   const body = (
     <>
-      {keys?.length && l.src.pick ? <GroupPick g={g} keys={keys} /> : null}
+      {keys?.length && l.src.pick && !shut ? <GroupPick g={g} keys={keys} /> : null}
       {g.mark ? <MarkView m={g.mark} /> : null}
       {g.label ? <span className="ls-lbl">{g.label}</span> : null}
-      <GroupName g={g} />
+      {g.pill ? (
+        <span className={`nw-pill ${g.pill}`}>
+          <i aria-hidden="true" />
+          {g.text}
+        </span>
+      ) : (
+        <GroupName g={g} />
+      )}
       {g.chip ? <Chip c={g.chip} /> : null}
       {g.say || g.bare ? null : <span className="n">{n}</span>}
-      {n > shown ? <span className="muted">{shown} shown</span> : null}
-      {g.note ? <span className="muted">{g.note}</span> : null}
+      {n > shown && !shut ? <span className="muted">{shown} shown</span> : null}
+      {shut ? <span className="muted">Folded. Press to open.</span> : g.note ? <span className="muted">{g.note}</span> : null}
       {g.aside ? <span className="ls-ga">{g.aside}</span> : null}
     </>
   );
   if (inline) return <span className="ls-gh">{body}</span>;
+  if (fold)
+    return (
+      <div className="ls-gh">
+        {shut ? (
+          <button type="button" className="ls-gt ls-fold" aria-expanded={false} onClick={fold.press}>
+            {body}
+          </button>
+        ) : (
+          <span className="ls-gt">
+            {body}
+            <button type="button" className="btn sm ghost ls-shut" aria-expanded onClick={fold.press}>
+              Fold
+            </button>
+          </span>
+        )}
+      </div>
+    );
   return (
     <div className={`ls-gh${g.say ? ' said' : ''}${g.under ? ' sub' : ''}`}>
       <span className="ls-gt">{body}</span>
@@ -262,32 +295,42 @@ function AddRow({ g }: { readonly g?: Group | undefined }) {
 export function ListRows() {
   const l = useList();
   const g = l.src.groupings.find((x) => x.id === l.d.group);
-  const parts = grouped(l.src.rows, g).filter((p) => p.rows.length || (g && p.group.count));
-  const n = shownProps(l.d.props, l.src.fixed).length;
+  const parts = grouped(l.src.rows, g).filter((p) => p.rows.length || (g && (p.group.count || p.group.kept)));
+  // A folded group shows its head alone until a press opens it, for this visit.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const end = l.d.props.includes(END);
+  const n = shownProps(l.d.props, l.src.fixed).filter((p) => p !== END).length;
   return (
     <div className="ls-at">
       <div
-        className={`ls ls-list ${l.d.density}`}
+        className={`ls ls-list ${l.d.density}${end ? ' has-end' : ''}`}
+        data-group={l.d.group}
         style={
           {
-            '--ls-props': n ? `repeat(${n}, auto)` : '',
+            '--ls-props': `${n ? `repeat(${n}, auto)` : ''}${end ? ' [end] auto' : ''}`,
           } as CSSProperties
         }
       >
         {parts.map((p, i) => {
           const { className, ...drop } = l.group(p.group.id, p.group.drop);
           const u = p.group.under;
+          const open = !p.group.folded || opened.has(p.group.id);
+          const fold = p.group.folded ? { open, press: () => setOpened((was) => new Set(open ? [...was].filter((x) => x !== p.group.id) : [...was, p.group.id])) } : undefined;
           return (
             <section key={p.group.id} className={`ls-group${u ? ' sub' : ''}${className}`} {...drop}>
               {u && parts[i - 1]?.group.under?.id !== u.id ? <UnderHead u={u} /> : null}
-              {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.map((r) => r.key)} /> : null}
-              <div className="ls-rows" role="list">
-                {p.rows.map((r) => (
-                  <Row key={r.key} r={r} group={p.group} />
-                ))}
-              </div>
-              <More g={p.group} shown={p.rows.length} />
-              <AddRow g={g ? p.group : undefined} />
+              {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.map((r) => r.key)} {...(fold ? { fold } : {})} /> : null}
+              {open ? (
+                <>
+                  <div className="ls-rows" role="list">
+                    {p.rows.map((r) => (
+                      <Row key={r.key} r={r} group={p.group} />
+                    ))}
+                  </div>
+                  <More g={p.group} shown={p.rows.length} />
+                  <AddRow g={g ? p.group : undefined} />
+                </>
+              ) : null}
             </section>
           );
         })}

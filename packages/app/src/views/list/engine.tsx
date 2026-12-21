@@ -63,7 +63,7 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
         step(e.key === 'j' ? 1 : -1);
       } else if (/^[1-9]$/.test(e.key)) {
         // A number makes the peek's move in that place, as the reader sees it numbered.
-        const move = split.current?.querySelectorAll<HTMLButtonElement>('.peek-b .it-moves > button:not([disabled])')[Number(e.key) - 1];
+        const move = split.current?.querySelectorAll<HTMLButtonElement>('.peek-b .nw-acts > button:not([disabled])')[Number(e.key) - 1];
         if (!move) return;
         e.preventDefault();
         move.click();

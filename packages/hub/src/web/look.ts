@@ -41,7 +41,7 @@ import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { LIST_CSS } from './list/look.ts';
 import { GOAL_CSS, ITEM_CSS } from './look-item.ts';
 import { ORDER_CASE_CSS } from './look-order.ts';
-import { RUN_CSS } from './look-run.ts';
+import { ITEM_CARD_CSS } from './look-item-card.ts';
 import { CRITERIA_CSS } from './criteria-view.ts';
 import { AGENTS_CSS } from './look-agents.ts';
 import { FLOOR_CARD_CSS } from './look-floor.ts';
@@ -100,7 +100,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${DASHBOARD_CSS}${PANEL_CSS}${DAY_CSS}${RIBBON_CSS}${RUN_LANE_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${ORDERS_CSS}${PLAN_CSS}${PLAN_RUN_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${KEYS_CSS}${CONNECTORS_CSS}${SPROUT_ROOM_CSS}${LIFECYCLE_CSS}${HUB_SETTINGS_CSS}${RECORDS_ROOM_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${GOALS_PLACE_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${ORDER_CASE_CSS}${RUN_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${COMMENTS_CSS}${KIT_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${DASHBOARD_CSS}${PANEL_CSS}${DAY_CSS}${RIBBON_CSS}${RUN_LANE_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${ORDERS_CSS}${PLAN_CSS}${PLAN_RUN_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${KEYS_CSS}${CONNECTORS_CSS}${SPROUT_ROOM_CSS}${LIFECYCLE_CSS}${HUB_SETTINGS_CSS}${RECORDS_ROOM_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${GOALS_PLACE_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${ITEM_CARD_CSS}${ORDER_CASE_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${COMMENTS_CSS}${KIT_CSS}
 `;
   return shell;
 }

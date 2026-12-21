@@ -1,6 +1,6 @@
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { cleanup, fireEvent, waitFor } from '@testing-library/react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { ItemQuestion } from './item-question.tsx';
@@ -28,6 +28,34 @@ describe('ItemQuestion', () => {
     expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(true);
     // Each choice says what picking it starts, since the two differ.
     expect(container.textContent).toContain('SW-1 goes to Ready. An agent starts on it.');
+  });
+
+  test('on an item\'s own page one press answers, and a choice that needs words waits for them', async () => {
+    const real = globalThis.fetch;
+    const sent: unknown[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit = {}) => (sent.push(JSON.parse(String(init.body))), new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))) as typeof fetch;
+    try {
+      const approval: AskCard = { kind: 'approval', id: 'move:shaping', header: 'Approve the design?', text: '**Is the plan good enough to build?**', multi: false, api: '/api/v1/approvals/card/SW-1', choices: [{ label: 'Approve', line: 'SW-1 goes to Ready.' }, { label: 'Send back', line: 'SW-1 goes back to Triage.', note: 'needed' }] };
+      const { container, findByText } = drawIn(<ItemQuestion card={approval} short={{ more: false, said: { ask: true } }} onDone={() => undefined} />);
+      const press = (label: string): boolean => fireEvent.click([...container.querySelectorAll<HTMLButtonElement>('.iq-go button')].find((b) => b.textContent === label)!);
+      // The page's card said the question, so the card does not say it again, and no box shows until one is needed.
+      expect(container.textContent).not.toContain('Is the plan good enough to build?');
+      expect(container.querySelector('.iq-box')).toBeNull();
+      // Send back needs words: the press opens the box and sends nothing.
+      press('Send back');
+      expect(sent).toEqual([]);
+      fireEvent.change(container.querySelector<HTMLTextAreaElement>('.iq-box textarea')!, { target: { value: 'Name the fee.' } });
+      fireEvent.click(await findByText('Send'));
+      await waitFor(() => expect(sent).toEqual([{ question: 'move:shaping', option: 'Send back', text: 'Name the fee.' }]));
+      cleanup();
+      // A question's choice is its answer, in one press.
+      const asked: AskCard = { ...card, choices: [{ label: 'Skip it', line: 'Nothing is built.' }, { label: 'Build it', line: 'It takes a day.', pick: true, because: 'It is asked for weekly.' }] };
+      const q = drawIn(<ItemQuestion card={asked} short={{ more: false, said: { ask: true } }} onDone={() => undefined} />).container;
+      fireEvent.click(q.querySelectorAll<HTMLButtonElement>('.iq-opt')[1]!);
+      await waitFor(() => expect(sent[1]).toEqual({ question: 'q1', option: 'Build it' }));
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 
   test('a card has three ways out, and each says what it does', () => {

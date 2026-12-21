@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cardActs, stuck, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
+import { stuck, type CardBtn, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
 import type { MoveModel } from '../../../hub/src/web/item-model.ts';
 import { api, item } from './item-fixture.ts';
 
@@ -22,6 +22,8 @@ const runs = (o: Partial<NonNullable<ItemFacts['agents']>['runs']> = {}): Part =
 const blockers = (o: Partial<NonNullable<ItemFacts['blockers']>> = {}): Part => ({ blockers: { head: 'Nothing stops it', ready: true, go: false, untouched: true, span: 'an hour', steps: [], ...o } });
 const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
 const sheet: NonNullable<ItemFacts['run']> = { word: 'Not started', tone: 'quiet', done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5'] } };
+const planned: Part = { state: { text: 'Planned', yours: true, says: 'Filed by you today. Nobody has started it.', moves: MOVES[0]! }, track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] };
+const tone = (t: string) => (b: CardBtn): boolean => 'tone' in b && b.tone === t;
 const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices moved.', evidence: [], changes: [], cards: [], stale: [], lenses: [] }, open: true, ask: 'Where do these changes go?', cards: [] };
 
 /** Every part that has a say in what the card offers, each with the ways it can stand. */
@@ -29,7 +31,7 @@ const PARTS: readonly (readonly Part[])[] = [
   [{ cls: 'not-started' }, { cls: 'in-progress' }],
   [{ builds: true }, none],
   [none, { start: { picks: [pick], default: pick } }, { start: { picks: [], says: 'This hub runs no shared host, and you named no machine of your own as a host.' } }],
-  [none, blockers(), blockers({ head: 'Waits on 1 thing first', ready: false, steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', wait: true }] }), { ...blockers({ go: true }), run: sheet }],
+  [none, blockers(), blockers({ head: 'Waits on 1 thing first', ready: false, steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', dot: 'wait', wait: true }] }), { ...blockers({ go: true }), run: sheet }],
   [none, runs({ question }), runs({ decides: ['reported'] }), runs({ live: { run: 'r1', runtime: 'claude', agent: 'vantage on laptop-1', stage: null, lane: null, round: 1, trigger: 'claim', startedAt: '2026-12-15T20:00:00Z', step: 'Reading the item', status: 'started', steps: 1, outcome: null, retry: null, endedAt: null, acted: null } })],
   [none, { proposal }],
   [none, { sprout: { button: 'Shape it with Sprout', lead: true } }],
@@ -52,26 +54,29 @@ describe('what a person can do with an item', () => {
             for (const part of walk()) {
               const m = item({ ...part, state: { text: 'Planned', yours, says: 'Filed by you today.', moves, ...(ask ? { ask } : {}) }, ...(up ? { partOf: { above: [], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices', state: { text: 'Shaping', cls: 'not-started' }, asks: 'answer its question' } } } : {}) });
               walked++;
-              const why = stuck(m, m.acts);
+              const why = stuck(m, m.card);
               if (why) found.push(`${why}: ${JSON.stringify({ moves: moves.map((o) => o.to), ask, yours, up, ...part, agents: part.agents ? Object.keys(part.agents.runs).join() : undefined, run: undefined })}`);
             }
     expect(found.slice(0, 5)).toEqual([]);
     expect(walked).toBeGreaterThan(5000);
   });
 
-  test('new work whose card asks whether to do it leads with Start, beside the move that ends it and the one that drops it', () => {
-    const a = cardActs(item({ cls: 'not-started', builds: true, track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }], state: { text: 'Planned', yours: true, says: 'Filed by you today. Nobody has started it.', ask: 'Should we do this?', moves: MOVES[0]! } }));
-    expect(a.ask).toBe('Should we do this?');
-    expect(a.start).toEqual({ lead: true, waits: false });
-    expect(a.bar).toEqual([{ to: 'reported', tone: 'plain' }, { to: 'dropped', tone: 'ghost' }]);
-    expect(a.hand).toEqual(['building']);
+  test('blocked work puts its one main button on what blocks it, and keeps Start on the card without pushing it (VAN-5090)', () => {
+    const root = { id: 'i:SW-6', html: '<a href="/w/shop/work/SW-6">Read the price feed</a>', dot: 'go', key: 'SW-6', start: { key: 'SW-6', api: '/api/v1/items/SW-6' }, open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' } } as const;
+    const c = item({ cls: 'not-started', builds: true, ...planned, ...blockers({ head: 'Waits on 1 thing first', ready: false, steps: [root] }) }).card;
+    expect([c.at, c.pill.word]).toEqual(['blocked', 'Blocked']);
+    expect(c.rows.map((r) => [r.key, r.start?.tone])).toEqual([['SW-6', 'primary']]);
+    expect(c.bar.filter(tone('primary'))).toEqual([]);
+    expect(c.bar.find((b) => b.kind === 'start')).toEqual({ kind: 'start', label: 'Start this one anyway', tone: 'plain', waits: true });
   });
 
-  test('a move that ends the work stays within reach while an answer is owed, and a run at work is the only thing that takes Start away', () => {
-    const asked = cardActs(item({ cls: 'not-started', builds: true, ...runs({ question }), state: { text: 'Planned', yours: false, says: '', moves: MOVES[0]! } }));
-    expect(asked.menu).toContain('reported');
-    expect(asked.start).toEqual({ lead: false, waits: false });
-    const live = PARTS[4]![3]!;
-    expect(cardActs(item({ cls: 'not-started', builds: true, ...live, state: { text: 'Planned', yours: false, says: '', moves: MOVES[0]! } })).start).toBeUndefined();
+  test('only a request from outside the team is asked whether to do it; work the team filed is offered its Start (VAN-3214)', () => {
+    const door = { text: 'Triage', yours: true, says: 'Filed today.', moves: MOVES[1]! };
+    const asked = item({ cls: 'not-started', incoming: true, state: door }).card;
+    expect([asked.at, asked.say]).toEqual(['request', 'Should we do this?']);
+    expect(asked.bar.map((b) => (b.kind === 'move' ? [b.to, b.tone] : b.kind))).toEqual([['accepted', 'primary'], ['declined', 'plain']]);
+    const ours = item({ cls: 'not-started', builds: true, ...planned, ...blockers() }).card;
+    expect([ours.at, ours.say]).toEqual(['ready', 'Ready to start. Nothing is in its way.']);
+    expect(ours.bar.filter(tone('primary'))).toEqual([{ kind: 'start', label: 'Start', tone: 'primary', waits: false }]);
   });
 });

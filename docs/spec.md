@@ -4040,6 +4040,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the card what this is, what happened since the reader last acted, and
   what each answer does, and moves nothing; and Something else, which
   hands the item to Sprout's conversation and leaves the question open.
+  On an item's own page the card is short (VAN-3142 point 4, VAN-0014
+  point 12): the item's one card says the question as its sentence
+  (`sentenceOf`, `tracking/card-box.ts`), each choice is a button, one
+  approval's choices are the buttons at the card's foot, and one press
+  answers; the hub's lines, Explain, and Something else open with one
+  press of "More about this" on the same card (`short` on
+  `ItemQuestion`). The Inbox, Today, and Sprout draw the card whole.
   The agent working the item writes the explanation (the hub tells its
   run, and it answers with `ask` and `explain: true`); a run of the
   reader's own in Sprout hears it as their message, which reaches a
@@ -4070,7 +4077,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and rename a state, and the save is refused when it drops a state, a
   class, a gate, or a proof move, or draws a move around a gate. A move
   out of a kind's inbox (a first state that leads on to another not
-  started) short of starting the work is the triage act. A kind in use
+  started) short of starting the work is the triage act. Only a request
+  from outside the team waits in an inbox (VAN-3214): work a member of
+  the space files starts where the inbox's one plain move on leads, its
+  `created` event names the inbox it never waited in, and nobody is
+  asked "Should we do this?" about it. A kind in use
   moves onto any lifecycle in one save with `kind.restate`, a map from
   each old state to a new one; each item gets a `restated` event, and its
   history keeps the rest. A label the kind no longer has moves the same
@@ -5935,11 +5946,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   then its properties with the faces last. Planning is the space's
   Orchestrate, one link below the list (VAN-3180). A list sorted by rank
   stands for Ranked. Picking several items for a bulk act works in every look.
-  Views run across the top (Incoming, Moving, Next up, Mine,
+  Views run across the top (What can start, Incoming, Mine,
   Everything, then saved ones), each with its count; facets beside the
   bar (Type, Plan, Epic, Owner, Kind, Filed by, State, Working on it,
   Created) each write one clause.
-  The tab opens on Incoming. The list groups by the day each item was
+  The tab opens on What can start (VAN-5090): the query `start: open`,
+  one sentence that counts what can start, what is blocked, and what is
+  in progress, and the rows in groups (Can start now, Blocked, In
+  progress, New requests, Set aside), each row ending in its next step:
+  Start and what it frees, what it comes after, or who is on it. One
+  rule says where an item stands, and the query field `start:`, the
+  groups, their counts, and the item's own page read it. Every other
+  view groups by the day each item was
   filed, each day's head a sentence of what was filed and by whom (past
   three filers, the rest counted together), each name a link to what
   that person filed, and how many an agent holds; today shows ten rows

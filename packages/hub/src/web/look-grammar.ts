@@ -39,7 +39,7 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 /* A page's controls (ControlLine): their own rows on a wide screen, one line that scrolls sideways on a phone (VAN-5067). */
 .ctl{display:contents}
 @container main (max-width:640px){
-.ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.ctl{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .ctl>*,.ctl .work-bar>*,.ctl .wk-tools>*,.ctl .wv-at>*{flex:none}
 .ctl :is(.wv-at,.work-bar,.wk-tools){display:flex;flex:none;flex-wrap:nowrap;gap:8px;margin:0;padding:0;border:0}
 .ctl .wv-ph{padding:0}

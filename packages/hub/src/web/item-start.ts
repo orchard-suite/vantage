@@ -1,8 +1,9 @@
 /**
- * Whether an item can start, and what stops it, as its page's one card
- * answers (VAN-0024, VAN-5017): one line that says ready or not, then each
- * thing it cannot finish without, in the order to clear them, each in
- * plain words with its act beside it. A record that waits on the reader
+ * Whether an item can start, and what is in its way, as its page's one card
+ * answers (VAN-0024, VAN-5090): each thing it cannot finish without as a
+ * row, the root first, in plain words with where it stands under it and
+ * its act beside it. Work nobody started that a builder takes is started
+ * from its row. A record that waits on the reader
  * carries its question card, and so does a question asked of the reader,
  * so both are answered in place; another item's approval opens that item,
  * and the item's own is its card's ask, never a step before itself; a hold
@@ -16,7 +17,7 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
-import { HIDDEN, looseName, pathFor } from '../tracking/path.ts';
+import { HIDDEN, pathFor } from '../tracking/path.ts';
 import type { PathItem, PathLine, PersonStep } from '../tracking/path-plan.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import { itemCard, recordCard } from './waiting-card.ts';
@@ -26,11 +27,21 @@ import { conflictOf } from '../standards/repo.ts';
 import { escapeHtml } from './html.ts';
 import { itemUrl } from './work-views.ts';
 
+/** How a row's mark is drawn: work that can start, work under way, a wait, the reader's own step, something set aside, or only a day to wait for. */
+export type StepDot = 'go' | 'work' | 'wait' | 'ask' | 'stop' | 'plain';
+
 /** One thing the item cannot start or finish without. */
 export interface StartStep {
   readonly id: string;
   /** What it is, as HTML with its links. */
   readonly html: string;
+  readonly dot: StepDot;
+  /** The item it is, by key, when it is one the reader may see. */
+  readonly key?: string;
+  /** Where it stands, in a line under it. */
+  readonly says?: string;
+  /** The reader may start it from here: a builder takes it, and nothing is in its way. */
+  readonly start?: { readonly key: string; readonly api: string };
   /** Answered here: a record's question or an item's, when it is the reader's to answer. */
   readonly card?: AskCard;
   /** Done on its own page. */
@@ -62,6 +73,7 @@ export interface StartView {
 const ORDER: Readonly<Record<PersonStep['kind'], number>> = { record: 0, question: 1, gate: 2, held: 3, day: 4, handout: 5 };
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Whether the item can start and what stops it, or none for an item that is done. */
 export async function startView(ctx: AppContext, p: Principal, f: Found): Promise<StartView | undefined> {
@@ -81,20 +93,31 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
   }
   // Work it waits on that no step above speaks for: nothing starts by itself, so it is said, with who moves it.
   const said = new Set(person.flatMap((s) => ('id' in s ? [s.id] : [])));
+  const work: { readonly step: StartStep; readonly deep: number }[] = [];
   for (const lane of path.lanes) {
     for (const x of lane.steps) {
       const it = items.get(x.id);
       if (x.why !== 'wait' || !x.need || !it || said.has(x.id)) continue;
-      if (it.started) steps.push({ id: `w:${x.id}`, html: `${link(x.id)} is under way. This work starts when it is done.`, wait: true });
-      else if (lane.line?.running) steps.push({ id: `w:${x.id}`, html: `${link(x.id)} runs first, in its line. This work starts when it is done.`, wait: true });
-      else if (!lane.line) {
-        // Work nobody has started is its owner's to start (ORC-4026).
+      const key = it.visible ? { key: it.key } : {};
+      const href = it.visible ? itemUrl(it.workspace, it.key) : undefined;
+      // What is in its own way: the open work it waits on, by key, so the root reads first.
+      const under = it.waits.flatMap((w) => (w.kind === 'item' && items.get(w.id)?.open ? [items.get(w.id)!] : []));
+      const state = cap(it.state);
+      if (it.started) work.push({ deep: under.length, step: { id: `w:${x.id}`, html: link(x.id), dot: 'work', ...key, says: `${state}. ${it.holder ? `${it.holder} is on it.` : 'It is being built.'}`, ...(href ? { open: { href, label: `Open ${it.key}` } } : { wait: true as const }) } });
+      else if (lane.line?.running) work.push({ deep: under.length, step: { id: `w:${x.id}`, html: link(x.id), dot: 'wait', ...key, says: `${state}. It runs first, in its line.`, ...(href ? { open: { href, label: `Open ${it.key}` } } : { wait: true as const }) } });
+      else {
+        // Work nobody has started, in a line or in none, is its owner's to start (ORC-4026); the reader starts it from here when a builder takes it.
         const mine = isOwner(it.owner ?? null, p);
-        const href = it.visible ? itemUrl(it.workspace, it.key) : undefined;
-        steps.push({ id: `w:${x.id}`, html: mine ? `Start ${link(x.id)}: this work waits on it, and nobody has started it.` : `${link(x.id)} has not started. This work waits on it.`, ...(href ? { open: { href, label: mine ? 'Open it to start' : 'Open it' } } : { wait: true as const }), ...(mine ? YOURS : {}) });
+        const way = under.length ? `It waits on ${under.map((u) => (u.visible ? u.key : 'other work')).join(' and ')} too.` : 'Nothing is in its way.';
+        const start = it.visible && !under.length && it.takes ? { start: { key: it.key, api: `/api/v1/items/${encodeURIComponent(it.key)}` } } : {};
+        work.push({ deep: under.length, step: { id: `w:${x.id}`, html: link(x.id), dot: under.length ? 'wait' : 'go', ...key, says: `${state}. Nobody is on it. ${way}`, ...start, ...(href ? { open: { href, label: `Open ${it.key}` } } : { wait: true as const }), ...(mine ? YOURS : {}) } });
       }
     }
   }
+  // The root first: work with nothing in its own way leads, so the reader starts at the top.
+  steps.push(...work.sort((a, b) => a.deep - b.deep).map((w) => w.step));
+  // The reader's own steps lead the rest.
+  steps.sort((a, b) => Number(!!b.yours && !b.start && !b.key) - Number(!!a.yours && !a.start && !a.key));
   const out = person.find((s): s is Extract<PersonStep, { kind: 'handout' }> => s.kind === 'handout');
   const own = !!out && out.line.top?.key === f.item.key;
   const started = f.item.class === 'in-progress';
@@ -106,16 +129,16 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
     ready: !steps.length && !atStep,
     steps,
     ...(atStep ? { step: true as const } : {}),
-    ...(out && !own ? { handout: handoutOf(out.line) } : {}),
+    ...(out && !own && out.line.top ? { handout: handoutOf(out.line.top) } : {}),
     go: own,
     span: `${minutesText(path.likely)} to ${minutesText(path.late)}`,
   };
 }
 
-function handoutOf(l: PathLine): NonNullable<StartView['handout']> {
-  if (!l.top) return { html: `It starts by itself once ${escapeHtml(looseName(l))} is handed out.` };
-  const href = itemUrl(l.top.workspace, l.top.key);
-  return { html: `It starts by itself once <a href="${escapeHtml(href)}">${escapeHtml(l.top.title)}</a> is handed out.`, href };
+/** A part starts by itself once the item above it is started. An item with none above it is started here, so it says nothing. */
+function handoutOf(top: NonNullable<PathLine['top']>): NonNullable<StartView['handout']> {
+  const href = itemUrl(top.workspace, top.key);
+  return { html: `It starts by itself once <a href="${escapeHtml(href)}">${escapeHtml(top.title)}</a> is started.`, href };
 }
 
 const YOURS = { yours: true as const };
@@ -138,22 +161,22 @@ async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { ki
       return CLASH.test(s.name) ? clashStep(ctx, p, Number(CLASH.exec(s.name)![1]), why) : recordStep(ctx, p, s.name, why);
     }
     case 'question': {
-      // The item's own question leads its page already (VAN-3147).
-      if (s.id === f.item.id) return { id: `q:${s.id}`, html: 'Answer its question, at the top of this page.', wait: true };
+      // The item's own question leads its card already (VAN-3147).
+      if (s.id === f.item.id) return { id: `q:${s.id}`, html: 'Answer its question, on this card.', dot: 'ask', wait: true };
       const it = at(s.id);
       const mine = it ? await questionCard(ctx, p, it) : undefined;
-      return { id: `q:${s.id}`, html: mine ? `Answer the question on ${link(s.id)}.` : `${link(s.id)} waits on an answer to its question.`, ...(mine ? { card: mine, ...YOURS } : it ? { open: { href: itemUrl(it.workspace, it.key), label: 'Open it' } } : { wait: true as const }) };
+      return { id: `q:${s.id}`, html: mine ? `Answer the question on ${link(s.id)}` : `${link(s.id)} waits on an answer to its question`, dot: mine ? 'ask' : 'wait', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: mine ? `Answer on ${it.key}` : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? { card: mine, ...YOURS } : {}) };
     }
     case 'gate': {
       const it = at(s.id);
       // Who approves is the one fold's answer (ORC-4026): a person's press, or agents nobody has started.
       const { person, mine } = await moverOf(ctx, p, it);
-      return { id: `g:${s.id}`, html: person ? `Approve ${link(s.id)}: it waits on a person's approval.` : `${link(s.id)} is not approved yet.`, ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: person ? 'Open it to approve' : 'Open it' } } : { wait: true as const }), ...(mine ? YOURS : {}) };
+      return { id: `g:${s.id}`, html: person ? `Approve ${link(s.id)}` : link(s.id), dot: mine ? 'ask' : 'wait', says: mine ? 'It waits on your approval.' : person ? "It waits on a person's approval." : 'It is not approved yet.', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: person ? 'Open it to approve' : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? YOURS : {}) };
     }
     case 'held':
-      return { id: `h:${s.id}`, html: `${escapeHtml(s.by)} is on ${link(s.id)}. It moves when they let it go.`, wait: true };
+      return { id: `h:${s.id}`, html: `${escapeHtml(s.by)} is on ${link(s.id)}`, dot: 'wait', says: 'It moves when they let it go.', wait: true };
     case 'day':
-      return { id: `d:${s.id}`, html: `${link(s.id)} starts on ${escapeHtml(s.day)}.`, wait: true };
+      return { id: `d:${s.id}`, html: `${link(s.id)} starts on ${escapeHtml(s.day)}`, dot: 'plain', says: 'Nothing to do but wait.', wait: true };
   }
 }
 
@@ -165,7 +188,7 @@ async function clashStep(ctx: AppContext, p: Principal, n: number, why: string):
   const c = await conflictOf(ctx.dbRead, p.orgId, n);
   const href = `/conflicts/${n}`;
   const what = c ? escapeHtml(firstSentence(c.why)) : `Clash ${n}`;
-  return { id: `c:${n}`, html: `Rule the clash: <a href="${escapeHtml(href)}">${what}</a> ${why}`, open: { href, label: 'Rule it' } };
+  return { id: `c:${n}`, html: `Rule the clash: <a href="${escapeHtml(href)}">${what}</a>`, dot: 'ask', says: why, open: { href, label: 'Rule it' } };
 }
 
 const firstSentence = (text: string): string => /^(.+?[.!?])(\s|$)/.exec(text.trim())?.[1] ?? text.trim();
@@ -173,15 +196,15 @@ const firstSentence = (text: string): string => /^(.+?[.!?])(\s|$)/.exec(text.tr
 /** A record the item waits on: its question to answer here when it waits on the reader, else where to read it. */
 async function recordStep(ctx: AppContext, p: Principal, ref: string, why: string): Promise<StartStep> {
   const found = await requireDecision(ctx, p, ref, 'viewer').catch(() => undefined);
-  if (!found) return { id: `r:${ref}`, html: `Decide ${escapeHtml(ref)}. ${why}`, wait: true };
+  if (!found) return { id: `r:${ref}`, html: `Decide ${escapeHtml(ref)}`, dot: 'wait', says: why, wait: true };
   const [d] = await present(ctx, p, [found.row]);
   const href = recordUrl(d!.workspace, d!.ref);
   const title = `<a href="${escapeHtml(href)}">${escapeHtml(d!.title)}</a>`;
   const rules = waits(found.row) && (await mayRule(ctx.dbRead, p, found.row));
-  if (!rules) return { id: `r:${ref}`, html: `${title} waits on ${escapeHtml(d!.waitsOn?.rulers.join(', ') || 'its decider')} to decide. ${why}`, open: { href, label: 'Read it' } };
+  if (!rules) return { id: `r:${ref}`, html: `${title} waits on ${escapeHtml(d!.waitsOn?.rulers.join(', ') || 'its decider')} to decide`, dot: 'wait', says: why, open: { href, label: 'Read it' } };
   const card = await recordCard(ctx, p, ref);
-  if (card) return { id: `r:${ref}`, html: `Decide ${title}. ${why}`, card, ...YOURS };
-  return { id: `r:${ref}`, html: `Decide ${title}. ${why}`, open: { href, label: 'Decide it' }, ...YOURS };
+  // Its question is answered on the card when it leads; under another thing, the row opens it.
+  return { id: `r:${ref}`, html: `Decide ${title}`, dot: 'ask', says: why, open: { href, label: 'Decide it' }, ...(card ? { card } : {}), ...YOURS };
 }
 
 /** An item's open question as its card, when the reader is the one it asks. */

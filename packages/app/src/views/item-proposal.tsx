@@ -104,7 +104,7 @@ export function AcceptChanges({ api, p, off }: { readonly api: string; readonly 
   const w = useWrite();
   const ids = p.cards.map((c) => c.id).filter((id) => !off.has(id));
   const n = p.cards.length;
-  const label = ids.length === n ? (n === 1 ? 'Accept' : n === 2 ? 'Accept both' : `Accept all ${n}`) : `Accept ${ids.length} of ${n}`;
+  const label = ids.length === n ? (n === 1 ? 'Accept' : `Accept ${n} changes`) : `Accept ${ids.length} of ${n}`;
   return (
     <>
       <button type="button" className="btn primary" disabled={w.busy || !ids.length} onClick={() => void w.run('POST', `${api}/move`, { accept: ids.length === n ? true : ids })}>

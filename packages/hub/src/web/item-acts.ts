@@ -1,137 +1,384 @@
 /**
- * What the reader can do with one item now, as its card draws it: the one
- * answer (VAN-0029). Every part that has a say (the moves its gate opens,
- * Start, what its start waits on, a question, a proposal, its parent's
- * ask, a run at work) is folded here, once, and the page draws what this
- * answers and decides nothing itself. A part that hides an act hides it
- * here, where the rule below can see it.
+ * An item's one card, as its page draws it (VAN-0029, VAN-5090): a word
+ * for where it stands, one sentence, what is in its way as rows with the
+ * root first, and every act the reader has, at most one of them the main
+ * button. Every part that has a say (a question, an approval, a run that
+ * stopped, its parent's ask, a proposal, what it was approved on, its
+ * order, the run at work, what its start waits on, the moves its gate
+ * opens) is folded here, once, into one state. The page draws what this
+ * answers and decides nothing itself.
  *
- * The rule: open work the reader may change always has a way forward on
- * its card. Start is offered whenever a builder takes the work (VAN-3211:
- * a person's start wins), whatever the card asks and whatever it waits on.
- * A move that ends the work is never hidden: where an answer is owed first
- * it sits in the menu. Only a run at work on it takes Start away, and the
- * card says so.
+ * The rules the fold keeps. Open work the reader may change always has a
+ * way forward on its card. Start is there whenever a builder takes the
+ * work (VAN-3211: a person's start wins): it leads when nothing is in the
+ * way, and stands quiet beside the row that clears what is. A move that
+ * ends the work is never hidden: it sits at the bar's end, or in the menu
+ * while an answer or a step is owed. "Should we do this?" is asked only
+ * of a request from outside the team (VAN-3214).
  */
-import { toWho } from '../auth/address.ts';
+import { whenText } from '../day.ts';
+import { runHref } from '../floor/words.ts';
+import { sentenceOf } from '../tracking/card-box.ts';
+import type { AskCard } from '../tracking/questions.ts';
+import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
+import { named } from './marks.ts';
+import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
+import type { StepDot } from './item-start.ts';
+import { num, nth, plural, WORDS } from './item-card-words.ts';
 
-/** How a move's button is drawn: the lead, a plain act, a quiet one aside, or a small quiet one back from an end. */
-export type Tone = 'primary' | 'plain' | 'ghost' | 'ghost-sm';
+/** How a button is drawn: the one main button, a plain act, or a quiet one. */
+export type Tone = 'primary' | 'plain' | 'ghost';
 
-export interface CardActs {
-  /** Whose move it is, in the card's first words. */
-  readonly whose: string;
-  readonly yours: boolean;
-  /** The reader's move is on another item: its parent's ask, the steps an order waits on, or a part of their own. */
-  readonly away: boolean;
-  /** Its parent waits on the reader. */
-  readonly up: boolean;
-  /** The reader's steps, on other items, lead. */
-  readonly steps: boolean;
-  /** The part of it that is the reader's own to move, by key. */
-  readonly mine?: string;
-  /** Where it stands heads the card, in its look. */
-  readonly hero: boolean;
-  /** The card's headline, when it asks. */
-  readonly ask?: string;
-  /** The card shows what its start waits on. */
-  readonly starts: boolean;
-  /** Nothing its start waits on is left. */
-  readonly ready: boolean;
-  /** Nothing leads: the card is one row. */
-  readonly quiet: boolean;
-  /** The step's Sprout button leads (VAN-5043). */
-  readonly sproutLead: boolean;
-  /** An open proposal is answered on its cards. */
-  readonly proposal: boolean;
-  /** The moves on the card's bar, in order. */
-  readonly bar: readonly { readonly to: string; readonly tone: Tone }[];
-  /** The moves in the card's menu: aside, back, and one that ends the work while an answer is owed. */
+/** The look of the card's word. */
+export type PillLook = 'ready' | 'blocked' | 'work' | 'ask' | 'plain' | 'stop' | 'done';
+
+/** One thing in the item's way, or one thing the card points at. */
+export interface CardRow {
+  readonly id: string;
+  readonly dot: StepDot | 'done';
+  readonly key?: string;
+  /** What it is, as HTML with its links. */
+  readonly html: string;
+  /** Where it stands, in a line under it. */
+  readonly says?: string;
+  /** Answered here: the question it asks the reader. */
+  readonly card?: AskCard;
+  /** Started from here: work nobody started that a builder takes. */
+  readonly start?: { readonly key: string; readonly api: string; readonly tone: Tone };
+  readonly open?: { readonly href: string; readonly label: string; readonly tone: Tone };
+}
+
+/** One button of the card's bar. */
+export type CardBtn =
+  | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
+  /** Start: a builder takes it, or it runs on the reader's own place. `waits` says a press names what to know first. */
+  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean }
+  /** Start on another place of the reader's. */
+  | { readonly kind: 'elsewhere' }
+  /** The step's Sprout conversation. */
+  | { readonly kind: 'sprout'; readonly label: string; readonly tone: Tone }
+  | { readonly kind: 'link'; readonly href: string; readonly label: string; readonly tone: Tone }
+  /** A Sprout conversation, opened beside the page. */
+  | { readonly kind: 'talk'; readonly id: string; readonly label: string; readonly tone: Tone }
+  /** Stop the agent at work: its run by id, or the claim it holds. */
+  | { readonly kind: 'stop'; readonly run?: string }
+  /** Let a stopped run pick the item up again. */
+  | { readonly kind: 'resume'; readonly run: string; readonly label: string; readonly tone: Tone }
+  /** The reader stops working on it themselves. */
+  | { readonly kind: 'let-go' }
+  | { readonly kind: 'run'; readonly act: 'retry' | 'withdraw' | 'refine'; readonly label: string; readonly tone: Tone }
+  /** Accept the proposal's ticked changes. */
+  | { readonly kind: 'accept' }
+  /** Tell the design's writer what to change. */
+  | { readonly kind: 'send-back'; readonly label: string }
+  | { readonly kind: 'proof'; readonly tone: Tone }
+  | { readonly kind: 'watch' }
+  /** Say what it was approved on still holds. */
+  | { readonly kind: 'holds' };
+
+/** The parts of a question a card may say in its own words. */
+export interface Asked {
+  readonly ask?: boolean;
+  readonly why?: boolean;
+  readonly because?: boolean;
+}
+
+export interface OneCard {
+  /** The state the fold landed in, for the walk test and the page's hooks. */
+  readonly at: string;
+  readonly pill: { readonly word: string; readonly look: PillLook };
+  readonly say: string;
+  /** Under the sentence, in plain words. */
+  readonly say2?: string;
+  /** Under the sentence, as prose the hub rendered. */
+  readonly html2?: string;
+  readonly rows: readonly CardRow[];
+  /** What the card holds under its sentence: the open question, the approvals, or the proposal's changes. */
+  readonly embed?: 'question' | 'approvals' | 'proposal' | 'ask';
+  /** What of the question it holds the card's own words say already, so nothing is said twice: the question, why it is asked now, or why the asker picks what they pick. */
+  readonly asked?: Asked;
+  /** A decision in its way that the reader makes: answered here, on this card. */
+  readonly ask?: AskCard;
+  readonly fixes?: readonly string[];
+  readonly nums?: readonly { readonly big: string; readonly small: string }[];
+  readonly note?: string;
+  readonly bar: readonly CardBtn[];
+  /** The moves at the bar's end: the one that ends the work, and the one that drops it. */
+  readonly ends: readonly { readonly to: string; readonly label: string }[];
+  /** The moves in the menu. */
   readonly menu: readonly string[];
-  /** Moves that take the work by hand, last in the menu, while Start is on the card or a run works it. */
+  /** Moves that take the work by hand, last in the menu. */
   readonly hand: readonly string[];
-  /** The move aside that sits beside the lead: whether to take the work on has two answers. */
-  readonly drop?: string;
-  /** Start, on the bar: whether it leads, and whether the item waits on something a press will say first. */
-  readonly start?: { readonly lead: boolean; readonly waits: boolean };
+  /** Start is offered and not on the bar: it is in the menu. */
+  readonly menuStart: boolean;
 }
 
 /** What the fold reads: the item's page, less the answer itself. */
-export type ItemFacts = Omit<ItemModel, 'acts'>;
+export type ItemFacts = Omit<ItemModel, 'card'>;
 
 /** Whether a run works the item now: an agent on the floor, a live run, or Sprout working it for the reader. */
 export function worksNow(m: ItemFacts): boolean {
   const live = m.agents?.runs.live;
-  return !!m.agents?.floor || (!!live && live.outcome === null) || m.sprout?.open?.works === 'start';
+  return (!!m.agents?.floor && m.agents.floor.state !== 'stopped') || (!!live && live.outcome === null) || m.sprout?.open?.works === 'start';
 }
 
-/** The one answer: every act the card offers the reader, and how it leads. */
-export function cardActs(m: ItemFacts): CardActs {
-  const moves = m.state.moves;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const link = (href: string | undefined, text: string): string => (href ? `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>` : escapeHtml(text));
+/** A moment as a sentence says it: today's by its clock alone. */
+const since = (at: string): string => whenText(at).replace(/^today, /, '');
+const on = (day: string): string => (/^(today|yesterday|tomorrow)$/.test(day) ? day : `on ${day}`);
+
+/** What a card says before its acts are placed. */
+interface Draft {
+  readonly at: string;
+  readonly pill: readonly [string, PillLook];
+  readonly say: string;
+  readonly say2?: string | undefined;
+  readonly html2?: string | undefined;
+  readonly embed?: OneCard['embed'];
+  readonly asked?: Asked | undefined;
+  readonly ask?: AskCard;
+  readonly fixes?: readonly string[];
+  readonly nums?: OneCard['nums'];
+  readonly note?: string | undefined;
+  readonly rows?: readonly CardRow[];
+  readonly bar: readonly (CardBtn | undefined | false)[];
+  /** Which moves stand at the bar's end: both ends of the work, only the one that ends it, or none. */
+  readonly ends: 'both' | 'done' | 'none';
+}
+
+/** The one answer: the card the page draws. */
+export function oneCard(m: ItemFacts): OneCard {
+  const runs = m.agents?.runs;
+  const live = runs?.live ?? null;
+  const floor = m.agents?.floor;
+  const q = runs?.question;
+  const carded = runs?.decides ?? [];
   const open = m.cls !== 'done' && m.cls !== 'parked';
-  // While a question is open, the answer is the move (VAN-3147); an open proposal is accepted on its own cards.
-  const asking = !!m.agents?.runs?.question;
-  const proposal = !!m.proposal?.open;
-  const owed = asking || proposal;
-  // A move an approval card offers is made on the card alone (VAN-0014 point 11).
-  const carded = m.agents?.runs?.decides ?? [];
-  // A move on waits for the answer owed; one that ends the work never does, and sits in the menu until then.
-  const shown = moves.filter((o) => !carded.includes(o.to) && !(owed && o.way === 'on' && !o.done));
-  const late = owed ? shown.filter((o) => o.way === 'on' && o.done) : [];
-  const up = !!m.partOf?.parent.asks;
-  const sproutLead = !asking && !up && !!m.sprout?.lead;
-  const steps = !asking && !up && !!m.state.steps;
   const working = worksNow(m);
+  const moves = m.state.moves.filter((o) => !carded.includes(o.to));
+  const doneMv = moves.find((o) => o.way === 'on' && o.done);
+  const dropMv = moves.find((o) => o.way === 'aside');
+  const backMv = moves.find((o) => o.way === 'back');
+  const onMv = moves.find((o) => o.way === 'on' && !o.done && !o.byHand);
+  const you = (who: string): string => (who === m.me ? 'you' : who);
+  // A move's button: the work type's own word, but for the two a person says another way.
+  const label = (o: MoveModel): string => (o.way === 'back' && m.cls === 'done' ? WORDS.again : o.way === 'back' && m.cls === 'parked' ? WORDS.back : o.to === 'duplicate' ? WORDS.duplicate : o.button);
+  const mv = (o: MoveModel | undefined, tone: Tone, words?: string): CardBtn | undefined => (o ? { kind: 'move', to: o.to, label: words ?? label(o), tone } : undefined);
   // Start: a builder takes it, or the reader has a place of their own to run it. Only a run at work takes it away.
   const press = !!m.builds || !!m.start?.default;
-  const offers = open && !working && (press || !!m.start?.picks.length || (!m.builds && !!m.start?.says));
-  // A move that takes it by hand is the last choice, in the menu, while Start is on the card or a run works it (VANW-2145).
-  const hand = shown.filter((o) => o.byHand && ((open && press) || working));
-  const rest = shown.filter((o) => !hand.includes(o) && !late.includes(o));
-  const drop = !proposal && (m.track?.[0]?.at === 'now' || !!m.dropped) ? rest.find((o) => o.way === 'aside') : undefined;
-  // A parent whose move is someone else's may still hold the reader's own open part: the reader's move is there.
-  const mine = !m.state.yours && !asking && !up && !steps ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
-  const yours = m.state.yours || asking || up || !!mine;
-  // An item at rest has no move to be anyone's; one still moving says plainly that the move is not the reader's.
-  const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : !open ? 'Where it stands' : 'Not your move';
-  const away = up || !!mine || steps;
-  const hero = !away && !asking && !!m.hero;
-  const ended = hero && (m.hero!.look === 'certified' || m.hero!.look === 'unproven' || m.hero!.look === 'word' || m.hero!.look === 'dropped');
-  const ask = !away && !asking && !carded.length ? m.state.ask : undefined;
-  // What its start waits on, once the card's own ask is behind it (VAN-0024).
-  const sb = !asking && !up && !steps ? m.blockers : undefined;
-  const starts = !!sb && !ask && !proposal && (sb.steps.length > 0 || (sb.go && !!m.run) || !!sb.handout || !!m.start || !!m.builds);
-  const ready = starts && sb!.ready;
-  const firstOn = owed || sproutLead || up || steps ? undefined : ((m.state.lead ? rest.find((o) => o.to === m.state.lead) : undefined) ?? rest.find((o) => o.way === 'on'));
-  // Work not started leads with Start: the next step is to build it, and ending it unbuilt is the other way out. One an order already carries is started: Start stays, quiet.
-  const startLeads = offers && press && !owed && !away && !sproutLead && !m.state.lead && !m.order && m.cls === 'not-started' && (!firstOn || !!firstOn.done) && !(starts && !ready);
-  // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
-  const lead = whose === 'Not your move' || startLeads ? undefined : firstOn;
-  const tone = (o: MoveModel): Tone => (o === lead ? 'primary' : ended && o.way === 'back' ? 'ghost-sm' : o.way === 'aside' ? 'ghost' : 'plain');
-  // A proposal's answers are all on its card; a card about the start holds the start, and a move back is in the menu.
-  const onBar = (o: MoveModel): boolean => (o.way !== 'aside' || proposal || o === drop) && !(starts && o.way === 'back');
-  const bar = rest.filter(onBar).map((o) => ({ to: o.to, tone: tone(o) }));
-  const menu = [...rest.filter((o) => !onBar(o)), ...late].map((o) => o.to);
+  const offers = open && !working && (press || !!m.start?.picks.length);
+  const start = (words: string, tone: Tone, waits = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits } : undefined);
+  const elsewhere: CardBtn | undefined = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0) ? { kind: 'elsewhere' } : undefined;
+  const talk = (tone: Tone): CardBtn | undefined => (m.sprout?.open ? { kind: 'talk', id: m.sprout.open.id, label: WORDS.conversation, tone } : floor ? { kind: 'link', href: runHref(floor.id), label: WORDS.conversation, tone } : undefined);
+  const stop: CardBtn | undefined = floor?.claimed ? { kind: 'stop', run: floor.id } : m.stops ? { kind: 'stop' } : undefined;
+  const sprout = (tone: Tone, words?: string): CardBtn | undefined => (m.sprout ? { kind: 'sprout', label: words ?? (m.sprout.open ? 'Continue in Sprout' : m.sprout.button), tone } : undefined);
+  // What is in its way, as rows, the root first. The first act that clears something leads, unless the card has a main button of its own.
+  const inWay = (leads: boolean): CardRow[] => {
+    let led = !leads;
+    return (m.blockers?.steps ?? []).map((x): CardRow => {
+      const lead = !led && (!!x.start || (!!x.yours && !!x.open));
+      led ||= lead;
+      const tone: Tone = lead ? 'primary' : x.dot === 'work' ? 'plain' : 'ghost';
+      return { id: x.id, dot: x.dot, ...(x.key ? { key: x.key } : {}), html: x.html, ...(x.says ? { says: x.says } : {}), ...(x.card ? { card: x.card } : {}), ...(x.start ? { start: { ...x.start, tone: lead ? 'primary' : 'plain' } } : x.open ? { open: { ...x.open, tone } } : {}) };
+    });
+  };
+  // Work under way that waits on other work says so under what it is doing: it cannot finish before that does.
+  const under = m.cls === 'in-progress' && m.blockers?.steps.length ? { rows: inWay(false), note: `It cannot finish before ${m.blockers.steps.length === 1 ? 'this does' : 'these do'}.` } : {};
+  const byClass: Draft['ends'] = !open || !m.author ? 'none' : m.cls === 'in-progress' ? 'done' : 'both';
+
+  const draft = ((): Draft => {
+    // 1. A question or a step the item waits on: the answer is the move (VAN-3147).
+    const needs = !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && !!runs?.author;
+    const retry: readonly (CardBtn | undefined)[] = needs ? [live.retry === false ? undefined : { kind: 'run', act: 'retry', label: 'Try again', tone: q ? 'plain' : 'primary' }, { kind: 'run', act: 'refine', label: 'Change and try again', tone: !q && live.retry === false ? 'primary' : 'plain' }, { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : [];
+    if (q) {
+      const asked = live?.outcome === 'waiting';
+      const title = q.header && q.header !== 'Question' && q.header !== 'Step' ? q.header : undefined;
+      // The question is the card's sentence when it is one plain line; else its few words are, and it is read whole under them.
+      const ask = q.step ? undefined : sentenceOf(q.text);
+      return q.step
+        ? { at: 'step', pill: ['Needs your step', 'ask'], say: title ?? 'It needs a step only you can do.', say2: asked ? 'The agent building it stopped to ask. It goes on when you are done.' : 'It goes on when you are done.', embed: 'question', note: 'Only you can do this step.', bar: retry, ends: 'none' }
+        : { at: 'answer', pill: ['Needs your answer', 'ask'], say: ask ?? title ?? 'It needs your answer.', asked: { ask: !!ask, why: !asked && !!q.why }, say2: asked ? 'The agent building it stopped to ask. It goes on when you pick.' : (q.why ?? 'It goes on when you answer.'), embed: 'question', note: q.choices.length ? 'One press answers it.' : undefined, bar: retry, ends: 'none' };
+    }
+    // 2. An approval that waits on the reader, on its own card (VAN-0014 point 11).
+    const [yes, ...more] = runs?.approvals ?? [];
+    if (yes && !more.length) {
+      // One approval is the card: its question is the sentence, who asks is under it, and its choices are the card's buttons.
+      const ask = sentenceOf(yes.text);
+      const because = yes.choices.find((x) => x.pick)?.because;
+      return { at: 'approval', pill: ['Needs your approval', 'ask'], say: ask ?? yes.header, asked: { ask: !!ask, because: !!because, why: !because && !!yes.why }, say2: because ?? yes.why, embed: 'approvals', bar: retry, ends: byClass };
+    }
+    if (yes) return { at: 'approval', pill: ['Needs your approval', 'ask'], say: `It waits on ${num(more.length + 1).toLowerCase()} approvals of yours.`, embed: 'approvals', bar: retry, ends: 'none' };
+    // 3. Its agent's try ended and needs a person.
+    if (needs) {
+      const lines = m.criteria?.rows ?? [];
+      const met = lines.length ? `It met ${lines.filter((x) => x.met).length} of ${lines.length} Done when lines. ` : '';
+      return { at: 'run-stopped', pill: ['Stopped', 'stop'], say: `The agent's ${nth(live.round)} try ${WORDS.ended[live.outcome!]}.`, say2: `${met}${live.retry === false ? "Trying again won't help. Change what you asked for, or withdraw it." : 'Try again, change what you asked for, or withdraw it.'}`, bar: retry, ends: 'done' };
+    }
+    // 4. The item above it waits on the reader.
+    const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
+    if (up) {
+      const answers = up.asks === 'answer its question';
+      return { at: 'parent', pill: [answers ? 'Needs your answer' : 'Needs you', 'ask'], say: answers ? 'The item above it waits on your answer.' : `The item above it waits on you to ${up.asks}.`, rows: [{ id: `up:${up.key}`, dot: 'ask', key: up.key, html: link(up.url, up.title), says: up.question ? `“${up.question}”` : `${up.state.text}.`, open: { href: up.url, label: answers ? `Answer on ${up.key}` : `Open ${up.key}`, tone: 'primary' } }], note: answers ? 'This item goes on once that is answered.' : 'This item goes on once that is done.', bar: [], ends: byClass };
+    }
+    // 5. An order's items wait on steps that are the reader's, on other items.
+    const steps = m.state.steps;
+    if (steps?.length) return { at: 'order-steps', pill: ['Needs you', 'ask'], say: `It waits on you for ${steps.length === 1 ? 'one step' : `${num(steps.length).toLowerCase()} steps. Start at the top`}.`, rows: steps.map((x, i) => ({ id: `s:${x.key}`, dot: 'ask' as const, key: x.key, html: link(x.url, x.title), open: { href: x.url, label: `Open ${x.key}`, tone: i ? ('plain' as const) : ('primary' as const) } })), bar: [], ends: byClass };
+    // 6. An open proposal: its owner answers on its changes.
+    if (m.proposal?.open) return { at: 'proposal', pill: ['Needs your answer', 'ask'], say: m.proposal.ask, ...(m.proposal.reason ? { html2: m.proposal.reason.html } : {}), embed: 'proposal', note: m.proposal.cards.length > 1 ? 'Untick one to accept only some.' : undefined, bar: [{ kind: 'accept' }, ...moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain'))], ends: 'none' };
+    // 7. What it was approved on changed (VAN-3111).
+    if (m.stale && open) {
+      const rows: CardRow[] = m.stale.moved.map((x, i) => ({ id: `m:${i}`, dot: 'stop', html: link(x.url ?? undefined, x.name), says: `${cap(x.change)}.`, ...(x.url ? { open: { href: x.url, label: 'Read it', tone: 'ghost' as const } } : {}) }));
+      const rest = m.stale.more + m.stale.hidden;
+      const reshape = moves.find((o) => o.way === 'back' && o.to === 'shaping') ?? backMv;
+      return { at: 'stale', pill: ['Stopped', 'stop'], say: 'Out of date. Something it was approved on changed.', say2: `No agent picks it up until ${m.author ? 'you say it still holds, or send' : 'its owner says it still holds, or sends'} it back to be shaped.`, rows: rest ? [...rows, { id: 'm:more', dot: 'plain', html: `${rest} more changed` }] : rows, bar: m.author ? [{ kind: 'holds' }, mv(reshape, 'plain', 'Send it back to be shaped')] : [{ kind: 'watch' }], ends: byClass };
+    }
+    // 8. Nothing can start the order that holds it.
+    if (m.order?.stuck && !working) return { at: 'order-stuck', pill: ['Stopped', 'stop'], say: m.order.self ? 'Nothing can start this order.' : 'Nothing can start its order.', say2: m.order.stuck.why, fixes: m.order.stuck.fixes, bar: [m.order.self ? undefined : { kind: 'link', href: m.order.url, label: 'Open the order', tone: 'primary' }, elsewhere], ends: byClass };
+    // 9. A run works it now, or a part of it.
+    const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
+    if (working || part) {
+      const sproutOn = m.sprout?.open?.works === 'start' ? m.sprout.open : undefined;
+      const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
+      const at = floor?.started ?? (live && live.outcome === null ? live.startedAt : undefined);
+      const step = live && live.outcome === null && live.step ? ` Step ${live.steps}: ${live.step.replace(/[.\s]+$/, '')}.` : '';
+      const mine = !floor?.person.id || floor.person.id === m.reader;
+      const building = m.cls === 'in-progress' || !!part;
+      const done = m.run?.done ?? 0;
+      const say = part && m.run ? `${done ? `${num(done)} of its ${m.run.total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}An agent is building ${done ? `the ${nth(done + 1)}` : `the first of its ${m.run.total} parts`}.` : sproutOn ? 'Sprout is building it for you.' : building ? 'An agent is building it.' : 'An agent is working on it.';
+      const left = m.run ? /^Likely (.+?) of agent time/.exec(m.run.left)?.[1] : undefined;
+      const say2 = part
+        ? `${part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
+        : sproutOn
+          ? WORDS.talk[sproutOn.state]
+          : `${mine ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? step : ' You can read this item, not change it.'}`;
+      return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [talk('primary') ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+    }
+    // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
+    if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
+    // 11. An open order holds it: it starts by itself.
+    if (m.order && !m.order.self && open) return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', html2: `In the order ${link(m.order.url, m.order.title)}. ${escapeHtml(m.order.says)}`, bar: [{ kind: 'link', href: m.order.url, label: 'Open the order', tone: 'plain' }, start('Start it now', 'ghost')], ends: byClass };
+    // 12. What it waits on was set aside: it cannot be built as written.
+    if (m.dropped?.length) return { at: 'blocked-dropped', pill: ['Blocked', 'stop'], say: 'What it waits on was set aside. It cannot be built as written.', rows: m.dropped.map((x) => ({ id: `x:${x.key}`, dot: 'plain' as const, key: x.key, html: link(x.url, x.title ?? x.key), says: `${cap(x.state)}${x.since ? ` ${on(x.since)}` : ''}.`, ...(x.url ? { open: { href: x.url, label: 'Open', tone: 'ghost' as const } } : {}) })), bar: [sprout('primary', 'Change its design'), mv(dropMv, 'plain')], ends: 'done' };
+    // 13. It ended: shipped, done on a word, or dropped.
+    const h = m.hero;
+    if (h?.look === 'certified') return { at: 'shipped', pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
+    if (h?.look === 'word') return { at: 'word', pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
+    if (h?.look === 'unproven') {
+      const by = m.sinceBy ? `${cap(you(m.sinceBy))} reported it done ${m.since === 'today' || m.since === 'yesterday' ? m.since : `on ${m.since}`}. ` : '';
+      return h.ships
+        ? { at: 'reported', pill: ['Waiting', 'plain'], say: `${m.state.text}. It ships when its release lands.`, say2: `${by}Nothing for you to do.`, bar: [mv(backMv, 'ghost')], ends: 'none' }
+        : { at: 'unproven', pill: ['Waiting', 'plain'], say: h.head, say2: 'The proof it names has not landed.', bar: [mv(backMv, 'ghost')], ends: 'none' };
+    }
+    if (h?.look === 'dropped') return { at: 'dropped', pill: [m.state.text, 'plain'], say: 'Not doing this.', say2: h.line, bar: [mv(backMv, 'plain')], ends: 'none' };
+    if (!open) return { at: 'ended', pill: [m.state.text, m.cls === 'done' ? 'done' : 'plain'], say: `${m.state.text}.`, say2: m.state.says, bar: [mv(backMv, m.cls === 'done' ? 'ghost' : 'plain')], ends: 'none' };
+    // 14. A person works it.
+    if (m.holders.length && m.cls === 'in-progress') {
+      const day = `Since ${m.since}.`;
+      if (m.held) return { at: 'mine', pill: ['Building', 'work'], say: `You are working on it${m.holders.length > 1 ? `, with ${plural(m.holders.length - 1, 'other')}` : ''}.`, say2: day, ...under, bar: [mv(doneMv, 'primary') ?? mv(onMv, 'primary'), { kind: 'let-go' }, start('Hand it to an agent', 'ghost')], ends: 'none' };
+      const names = m.holders.map(you);
+      return { at: 'theirs', pill: ['Building', 'work'], say: `${cap(names.join(' and '))} ${names.length > 1 ? 'are' : 'is'} working on it.`, say2: `${day}${m.author ? '' : ' You can read this item, not change it.'}`, ...under, bar: [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+    }
+    // 14b. A person works one of its parts. What is the reader's own to clear leads; else the way to the part does.
+    const theirs = m.cls === 'in-progress' ? m.parts?.rows.find((x) => x.cls === 'in-progress' && x.holder) : undefined;
+    if (theirs?.holder && m.parts) {
+      const { done, total } = m.parts;
+      const who = you(theirs.holder);
+      const is = who === 'you' ? 'are' : 'is';
+      const rows = m.blockers?.steps.length ? inWay(true) : [];
+      const led = rows.find((r) => r.open?.tone === 'primary' || r.start?.tone === 'primary');
+      const there: CardBtn | undefined = led?.open?.href === theirs.url ? undefined : { kind: 'link', href: theirs.url, label: `Open ${theirs.key}`, tone: led ? 'plain' : 'primary' };
+      return { at: 'parts-theirs', pill: ['Building', 'work'], say: `${done ? `${num(done)} of its ${total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}${cap(who)} ${is} working on ${done ? 'another' : `one of its ${total} parts`}.`, say2: `${cap(who)} ${is} on ${theirs.key}.`, ...(rows.length ? { rows, note: under.note } : {}), bar: [there], ends: m.author ? 'done' : 'none' };
+    }
+    // 15. Started, and nobody is on it now.
+    if (h?.look === 'paused') {
+      const again = floor?.state === 'stopped' && floor.stop?.resumable ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
+      return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
+    }
+    // 16. A request from outside the team: the one place that asks whether to do it (VAN-3214).
+    if (m.incoming) {
+      const al = m.alignment?.stands ? m.alignment : undefined;
+      const against = al?.verdict === 'against';
+      const ons = moves.filter((o) => o.way === 'on' && !o.done);
+      const asides = moves.filter((o) => o.way === 'aside');
+      const no = asides.find((o) => o.to !== 'duplicate');
+      const checked = al ? (against ? 'Checked against the program: it goes against one line.' : 'Checked against the program: it fits.') : 'Not checked against the program yet.';
+      return { at: 'request', pill: ['New request', 'ask'], say: 'Should we do this?', say2: `${m.asker ? `Asked by ${you(m.asker)}, from outside the team, ${m.filed}` : `Asked from outside the team, ${m.filed}`}. ${checked}`, rows: against && al.line ? [{ id: 'line', dot: 'stop', html: al.line.html, says: 'The request goes against this line of the program.', open: { href: '#alignment', label: 'Read the check', tone: 'ghost' } }] : [], bar: against ? [mv(no, 'primary'), ...ons.map((o, i) => mv(o, 'plain', i ? undefined : `${label(o)} anyway`)), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))] : [...ons.map((o, i) => mv(o, i ? 'plain' : 'primary')), mv(no, 'plain'), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))], ends: 'none' };
+    }
+    // 17. Its design: what it still needs, or its approval (VAN-5043).
+    const sh = m.shape;
+    if (sh) {
+      const approve = moves.find((o) => o.to === sh.to);
+      const filed = m.asker ? `Filed by ${you(m.asker)}, ${m.filed}. ` : '';
+      if (!sh.ready) return { at: 'shaping', pill: [m.state.text, 'plain'], say: 'It needs a design before it can be built.', say2: `${filed}It still needs ${sh.missing}.${m.sprout ? ' Sprout drafts the design with you. Then you approve it to build.' : ''}`, bar: [sprout('primary'), mv(approve, m.sprout ? 'plain' : 'primary', 'Approve to build')], ends: byClass };
+      const lines = m.criteria?.rows.length ?? 0;
+      const size = `${sh.by ? `Written by ${sh.by}. ` : ''}${lines ? `It has ${plural(lines, 'Done when line')}.` : ''}`.trim();
+      if (approve) return { at: 'approve', pill: ['Needs your approval', 'ask'], say: 'The design is written. Approve it to build?', ...(size ? { say2: size } : {}), bar: [mv(approve, 'primary', 'Approve to build'), m.sendBack ? { kind: 'send-back', label: 'Send back' } : mv(backMv, 'plain'), sprout('ghost')], ends: byClass };
+      return { at: 'design-waits', pill: ['Waiting', 'plain'], say: 'The design is written. It waits on its approval.', ...(size ? { say2: size } : {}), bar: [{ kind: 'watch' }, sprout('ghost')], ends: byClass };
+    }
+    // 18. The reader's own part of someone else's item.
+    const own = m.state.yours || !m.parts ? undefined : m.parts.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!m.me && (x.holder ?? x.owner) === m.me);
+    if (own && !m.author) {
+      const when = own.when?.replace(/^By /, 'due ');
+      return { at: 'your-part', pill: ['Needs you', 'ask'], say: 'Your part of it is yours to move.', ...(m.owner && m.owner !== m.me ? { say2: `The rest is with ${m.owner}.` } : {}), rows: [{ id: `p:${own.key}`, dot: own.cls === 'in-progress' ? 'work' : 'go', key: own.key, html: link(own.url, own.title), says: `${own.state}.${own.setsDate ? ` It sets the date${when ? `, ${when}` : ''}.` : when ? ` It is ${when}.` : ''}`, open: { href: own.url, label: `Open ${own.key}`, tone: 'primary' } }], bar: [], ends: 'none' };
+    }
+    // 19. Things have to finish before it can (VAN-0024): each a row, the root first.
+    const sb = m.blockers;
+    if (sb?.steps.length && m.cls === 'not-started') {
+      const one = sb.steps[0]!;
+      // The root is a decision the reader makes: it is answered here, and the rest waits under it.
+      if (one.card) {
+        const rest = inWay(false).slice(1);
+        const ask = sentenceOf(one.card.text);
+        return { at: 'decide', pill: ['Needs your answer', 'ask'], say: rest.length ? `A decision has to be made first. Then ${rest.length === 1 ? 'one more thing has' : `${num(rest.length).toLowerCase()} more things have`} to finish.` : 'A decision has to be made before this can start.', say2: `${ask ? `${ask} ` : ''}This work is built on the answer.`, asked: { ask: !!ask }, embed: 'ask', ask: one.card, rows: rest, note: one.card.choices.length ? `One press answers it.${rest.length ? '' : ' Then it is ready to start.'}` : undefined, bar: [], ends: 'none' };
+      }
+      const rows = inWay(true);
+      const n = rows.length;
+      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [start('Start this one anyway', 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
+    }
+    // 20. Nothing is in its way.
+    if (offers && m.cls === 'not-started' && !m.task) {
+      const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
+      const span = sb ? `About ${sb.span} of agent time.` : '';
+      const carries = m.run ? (m.run.order ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')} one at a time, in the order below.` : m.run.why ? ` ${m.run.why}` : '') : '';
+      const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
+      return { at: 'ready', pill: ['Ready', 'ready'], say: 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+    }
+    // 21. Someone else moves it next.
+    if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
+    // 22. Any other step of any work type: where it stands, and the moves its gate opens.
+    const lead = m.state.lead ? moves.find((o) => o.to === m.state.lead) : onMv ?? (m.state.yours ? doneMv : undefined);
+    const stands = /^(.+?[.!?])\s+(.*)$/.exec(m.state.says);
+    return { at: 'step', pill: [m.state.text, m.cls === 'in-progress' ? 'work' : 'plain'], say: m.state.ask ?? stands?.[1] ?? m.state.says, ...(m.state.ask ? { say2: m.state.says } : stands?.[2] ? { say2: stands[2] } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [mv(lead, m.state.yours || !m.mover ? 'primary' : 'plain'), ...moves.filter((o) => o !== lead && o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain')), start('Start', lead ? 'plain' : 'primary'), elsewhere, sprout(m.sprout?.lead && !lead ? 'primary' : 'ghost'), ...(m.cls === 'in-progress' ? moves.filter((o) => o.way === 'back').map((o) => mv(o, 'plain')) : [])], ends: lead === doneMv ? 'none' : byClass };
+  })();
+
+  // Place every move once: on the bar, at its end, or in the menu. One that takes the work by hand is last.
+  const bar = draft.bar.filter((b): b is CardBtn => !!b);
+  const primary = bar.findIndex((b) => 'tone' in b && b.tone === 'primary');
+  const one = bar.map((b, i) => ('tone' in b && b.tone === 'primary' && i !== primary ? { ...b, tone: 'plain' as const } : b));
+  const placed = new Set(one.flatMap((b) => (b.kind === 'move' ? [b.to] : [])));
+  const ends = (draft.ends === 'both' ? [doneMv, dropMv] : draft.ends === 'done' ? [doneMv] : []).filter((o): o is MoveModel => !!o && !placed.has(o.to));
+  const rest = moves.filter((o) => !placed.has(o.to) && !ends.includes(o));
   return {
-    whose,
-    yours,
-    away,
-    up,
-    steps,
-    ...(mine ? { mine: mine.key } : {}),
-    hero,
-    ...(ask ? { ask } : {}),
-    starts,
-    ready,
-    quiet: !hero && !yours && !lead && !startLeads && !sproutLead && !proposal && !starts && !m.dropped,
-    sproutLead,
-    proposal,
-    bar,
-    menu,
-    hand: hand.map((o) => o.to),
-    ...(drop ? { drop: drop.to } : {}),
-    ...(offers ? { start: { lead: startLeads, waits: starts && !ready } } : {}),
+    at: draft.at,
+    pill: { word: draft.pill[0], look: draft.pill[1] },
+    // A sentence names a person as the name they go by, never as their address (VAN-5010).
+    say: named(draft.say),
+    ...(draft.say2 ? { say2: named(draft.say2) } : {}),
+    ...(draft.html2 ? { html2: draft.html2 } : {}),
+    rows: (draft.rows ?? []).map((r) => (r.says ? { ...r, says: named(r.says) } : r)),
+    ...(draft.embed ? { embed: draft.embed } : {}),
+    ...(draft.asked ? { asked: draft.asked } : {}),
+    ...(draft.ask ? { ask: draft.ask } : {}),
+    ...(draft.fixes?.length ? { fixes: draft.fixes } : {}),
+    ...(draft.nums?.length ? { nums: draft.nums } : {}),
+    ...(draft.note ? { note: draft.note } : {}),
+    bar: one,
+    ends: ends.map((o) => ({ to: o.to, label: label(o) })),
+    menu: rest.filter((o) => !o.byHand).map((o) => o.to),
+    hand: rest.filter((o) => o.byHand).map((o) => o.to),
+    menuStart: offers && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
   };
 }
 
@@ -140,16 +387,13 @@ export function cardActs(m: ItemFacts): CardActs {
  * nothing when it has one. The fold's own test walks every state with it,
  * so a rule added later that hides the way fails there, not on a person.
  */
-export function stuck(m: ItemFacts, a: CardActs): string | undefined {
+export function stuck(m: ItemFacts, c: OneCard): string | undefined {
   if (m.cls === 'done' || m.cls === 'parked' || !m.author) return undefined;
-  const moves = m.state.moves;
-  const reach = new Set([...a.bar.map((b) => b.to), ...a.menu, ...a.hand, ...(m.agents?.runs?.decides ?? [])]);
-  const lost = moves.find((o) => o.done && !reach.has(o.to));
-  if (lost) return `${lost.button} ends the work and is not on the card`;
-  if (m.builds && !worksNow(m) && !a.start) return 'a builder takes it and Start is not on the card';
-  const on = (to: string): boolean => moves.find((o) => o.to === to)?.way === 'on';
-  // Something owed first is the way forward: an answer, a proposal's cards, a step of Sprout's, the reader's move on another item, or the run at work.
-  const forward = !!a.start || a.bar.some((b) => on(b.to)) || !!m.agents?.runs?.question || a.proposal || (a.sproutLead && !!m.sprout) || a.away || worksNow(m) || !!m.agents?.runs?.decides?.length;
-  if (!forward && moves.some((o) => o.way === 'on')) return 'it has a move on and none is on the card';
+  const reach = new Set([...c.bar.flatMap((b) => (b.kind === 'move' ? [b.to] : [])), ...c.ends.map((e) => e.to), ...c.menu, ...c.hand, ...(m.agents?.runs?.decides ?? [])]);
+  const lost = m.state.moves.find((o) => !reach.has(o.to));
+  if (lost) return `${lost.button} is a move the reader has and it is nowhere on the card`;
+  const starts = c.bar.some((b) => b.kind === 'start' || b.kind === 'resume') || c.menuStart;
+  if (m.builds && !worksNow(m) && !starts) return 'a builder takes it and Start is not on the card';
+  if (c.bar.filter((b) => 'tone' in b && b.tone === 'primary').length + c.rows.filter((r) => (r.start ?? r.open)?.tone === 'primary').length > 1) return 'the card has more than one main button';
   return undefined;
 }

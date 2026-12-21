@@ -104,6 +104,12 @@ export const DEFAULT_PLAIN: Readonly<Record<string, string>> = {
   criterion: 'check',
   criteria: 'checks',
   handout: 'what an agent was handed',
+  // A link between items is never named to a person (VAN-5090): they read what it means.
+  'wait link': 'what it is blocked by',
+  'wait links': 'what it is blocked by',
+  'waits-on': 'blocked by',
+  'part-of': 'part of',
+  'came-from': 'came from',
   'no model': 'no AI',
 };
 
