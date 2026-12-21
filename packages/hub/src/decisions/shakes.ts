@@ -28,8 +28,3 @@ export function changeText(row: PlacedRow, next: DecisionFields, message: string
   return `${refOf(row)} changed${message ? `: ${message}` : ''}`;
 }
 
-/** The grounds of a new record accepted as it is written: each accepted record it amends, whose open work, approved or planned, rests on what it changes (VAN-0025). */
-export async function amendedGrounds(db: Db, orgId: string, amends: readonly string[]): Promise<Ground[]> {
-  if (!amends.length) return [];
-  return (await placedByIds(db, orgId, amends)).filter((r) => r.status === 'accepted').map((r) => ({ kind: 'record' as const, id: r.id, ref: refOf(r), changes: true, accepts: false, planned: true }));
-}

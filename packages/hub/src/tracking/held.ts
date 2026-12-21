@@ -1,7 +1,7 @@
 /**
  * A decision that waits on a person holds the work on its own ground, and
  * nothing else (VAN-0025). Its ground is what its ruling would change: the
- * records a proposed record amends or supersedes, a record with a revision
+ * record a proposed record supersedes, a record with a revision
  * waiting, the record a clash's pick would amend. The work on that ground
  * is every open item that rests on one of those records, read from what it
  * links and cites (`HELD`), never from a link someone had to add. A hold is

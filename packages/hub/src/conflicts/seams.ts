@@ -124,7 +124,7 @@ export interface SeamWrite {
   readonly id?: string;
   /** How the answer names it. */
   readonly ref: string;
-  /** What it names as changed or related: amends, supersedes, related. */
+  /** What it names as replaced or related: supersedes, related. */
   readonly names: readonly string[];
   /** Its prose, whose citations find its seams too. */
   readonly prose: string;

@@ -1470,7 +1470,7 @@ export interface IndexTarget {
   claim). A proposed record's card is its whole case (VANW-1179): the
   ask written from its title, its Context, Decision, Consequences, and
   Alternatives considered, each folded open or shut and kept so on the
-  next record, and what it rests on (the records it supersedes, amends,
+  next record, and what it rests on (the records it supersedes,
   inherits, and names, the documents it governs, the links and files in
   its text, and the notes left on it); Accept and Decline with a note
   stay pinned at the foot of the pane while the case scrolls. A record
@@ -3475,9 +3475,10 @@ by hand, and published in editions (VAN-3018). The code is
   own scope it read (`decisions.inherits`). A refinement is at least as
   strict as its line. An accepted record never departs without an
   exception in force, and the machine gate refuses an edition whose line
-  departs with none. Relations are typed: `related`, `amends`
-  (`decisions.amends`), the map's `refines` and `departs`, and the
-  supersede links, each shown on the other record.
+  departs with none. Relations are typed: `related`, the map's
+  `refines` and `departs`, and the supersede links, each shown on the
+  other record. A record never amends another (VAN-3087): a change to
+  what a record says is made to that record.
 - **Programs** (VAN-3017). A workspace may name the program it serves
   (`workspaces.program`). The hub builds an edition for each owner and
   program some workspace pairs, `standard/<owner>+<program>`: the owner's
@@ -3537,7 +3538,7 @@ by hand, and published in editions (VAN-3018). The code is
   name and each table row of its pages is a seam, and the records it
   cites sit on it. A new record, or a non-minor change to what a record
   decides, is refused while an accepted record on a seam it touches is
-  not named in its `amends`, `supersedes`, or `related`, unless the write
+  not named in its `supersedes` or `related`, unless the write
   says `changes: none`. `<PREFIX>#sweep` hands an agent's
   sweep every accepted record, oldest first, with what it decides and the
   records it names, in pages of one read each.
@@ -3546,7 +3547,7 @@ by hand, and published in editions (VAN-3018). The code is
   a superseded record in its prose, names a declined or deprecated record
   in `related`, or uses a name a later record lists in `retires`. The
   record that did the replacing, and one that names the old one in
-  `supersedes`, `amends`, or `related`, are never flagged. When the fix
+  `supersedes` or `related`, are never flagged. When the fix
   is one exact edit, the hub makes it itself as a wording fix (its
   revision is the hub's, and what a person said is untouched), and the
   card is filed as news that ends at once, saying how to undo it
@@ -4172,8 +4173,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   record had once it was written, so the pinned text is found again.
 - **A decision holds its ground.** A decision that waits on a person
   holds the open work on its own ground, and nothing else (VAN-0025).
-  Its ground is what its ruling would change: the records a proposed
-  record amends or supersedes, an accepted record with a revision
+  Its ground is what its ruling would change: the record a proposed
+  record supersedes, an accepted record with a revision
   waiting, the record an open records clash's pick amends, or every
   record the clash names. The work on it is each open item that links
   one of those records as its `decision`, under a parent that does, or
@@ -4187,9 +4188,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   through the `holds` verb, naming the decision. A ruling that changes
   the ground (accepted, a revision accepted, a clash settled) reshapes
   the held work as `touches: reshape` would; any other ruling frees it;
-  both wake the sessions that waited. A record created accepted with
-  `amends` or `supersedes` shakes the open work on those records,
-  planned or approved, and takes `touches`. On the Inbox a ruling that
+  both wake the sessions that waited. A record created accepted may
+  mark the open work it changes with `touches`. On the Inbox a ruling that
   holds work leads the Approve lane, ahead of every approval, and names
   what it holds.
 - **The recheck job.** A workspace job on `{"on": "stale"}` is the net
@@ -5862,7 +5862,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-3029). `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
 - **My work.** A person's own work, drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
-  naming what it amends or supersedes; a review, a question for the
+  naming what it supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,

@@ -396,7 +396,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const d = await readDecision(ctx, p, row.key);
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
-      const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
+      const changes = [...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
       const asks = d.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask }) : undefined;
       return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: asks ? [] : rulingActs(api, d.waitsOn?.suggested), ...(asks ? { card: asks } : {}) };
     }

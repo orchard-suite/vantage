@@ -149,7 +149,6 @@ describe('folding a record into another (VAN-3087)', () => {
     const fold = async (body: Record<string, unknown>) => (await t.json('/api/v1/decisions/SHOP-2002/fold', { method: 'POST', headers: me.headers, body: JSON.stringify(body) })).body as unknown as FoldReport;
     const stays = await create();
     const gone = await create({ title: 'Refunds go through the Shop API', decision: 'Refunds go through the Shop API too.', said: ['refunds too'] });
-    await t.ctx.db.query('update decisions set amends = $2::jsonb where id = $1', [gone.id, JSON.stringify([stays.id])]);
     await create({ title: 'Refunds are logged', context: 'Builds on SHOP-2002.', related: ['SHOP-2002'] });
     const slug = ((await save('SHOP-2002')).body['document'] as { slug: string }).slug;
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n' }) })).status).toBe(201);

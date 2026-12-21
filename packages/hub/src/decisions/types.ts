@@ -173,6 +173,7 @@ const fields = {
   related: z.array(z.string().trim().min(1)).max(50),
   position: PositionSchema.nullable(),
   governs: z.array(GovernsSchema).max(200),
+  /** Write only, always refused: a record never amends another (VAN-3087); the field is read to say so. */
   amends: z.array(z.string().trim().min(1)).max(50),
   inherits: z.array(InheritSchema).max(100),
   retires: z.array(RetireSchema).max(20),
@@ -202,7 +203,7 @@ export const DecisionCreateSchema = z
     updatedOn: Day.optional(),
     design: fields.design.default(''),
     said: fields.said.default([]),
-    /** Write only, never kept: on a record accepted as it is written, the writer's mark on each open item that rests on a record it amends (VAN-0025). */
+    /** Write only, never kept: on a record accepted as it is written, the writer's mark on each open item it would make stale (VAN-0025). */
     touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
     batch: fields.batch.optional(),
     ask: fields.ask.optional(),
@@ -210,7 +211,7 @@ export const DecisionCreateSchema = z
     related: fields.related.default([]),
     position: fields.position.optional(),
     governs: fields.governs.default([]),
-    amends: fields.amends.default([]),
+    amends: fields.amends.optional(),
     inherits: fields.inherits.default([]),
     retires: fields.retires.default([]),
   })
@@ -357,13 +358,11 @@ export interface Decision {
   readonly position: Position | null;
   readonly supersedes: DecisionStub | null;
   readonly supersededBy: DecisionStub | null;
-  readonly amends: readonly DecisionStub[];
   /** Its map of inherited lines (VAN-3019). */
   readonly inherits: readonly { readonly line: DecisionStub; readonly stance: Stance; readonly edition: string }[];
   /** The names it retires, each with what replaces it (VAN-3072). */
   readonly retires: readonly Retire[];
   /** The other ends of typed relations, kept by the records that name this one. */
-  readonly amendedBy: readonly DecisionStub[];
   readonly refinedBy: readonly DecisionStub[];
   readonly departedBy: readonly DecisionStub[];
   readonly governs: readonly Governs[];

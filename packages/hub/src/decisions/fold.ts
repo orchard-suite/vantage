@@ -116,9 +116,9 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
       // The decision in force is the successor's: the record keeps its number, its first day, and its own predecessor.
       const next = (await placedById(tx, p.orgId, gone.id))!;
       const related = swap([...self.related, ...next.related], gone.id, stays.id, stays.id);
-      await updateDecisionRow(tx, stays.id, { ...fieldsOf(next), said, words, decided_on: self.decided_on, related, amends: swap(next.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id, superseded_by_id: next.superseded_by_id }, false);
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(next), said, words, decided_on: self.decided_on, related, supersedes_id: self.supersedes_id, superseded_by_id: next.superseded_by_id }, false);
     } else {
-      await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), said, words, related: swap(self.related, gone.id, stays.id, stays.id), amends: swap(self.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), said, words, related: swap(self.related, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
     }
     await takeOver(tx, p.orgId, gone, stays);
     await remember(ctx, tx, p, stays.id, `${message}: ${from} (${gone.title}) is now this record, and ${aliases.join(', ')} ${aliases.length === 1 ? 'resolves' : 'resolve'} here`, 'decision.fold', { folded: { id: gone.id, ref: from, title: gone.title, status: gone.status, decision: gone.decision, said: gone.said } });
@@ -154,7 +154,6 @@ async function citingNext(ctx: AppContext, tx: Db, p: Principal, row: PlacedRow,
     consequences: r(row.consequences),
     alternatives: row.alternatives.map((a) => ({ option: r(a.option), rejected: r(a.rejected) })),
     related: swap(row.related, gone.id, stays.id, row.id),
-    amends: swap(row.amends, gone.id, stays.id, row.id),
     supersedes_id: row.supersedes_id === gone.id ? (stays.id === row.id ? null : stays.id) : row.supersedes_id,
     superseded_by_id: row.superseded_by_id === gone.id ? (stays.id === row.id ? null : stays.id) : row.superseded_by_id,
   };

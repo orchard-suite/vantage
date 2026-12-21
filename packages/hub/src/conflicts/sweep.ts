@@ -3,7 +3,7 @@
  * oldest first, so an agent reads the whole registry before it compares
  * and then walks it as a fold, asking of each record which earlier passage
  * it makes untrue. Each record comes with what it decides and the records
- * it amends, is amended by, supersedes, or names as related; what it means
+ * it supersedes or names as related; what it means
  * for the code is left out, as the code itself is checked afterwards.
  * `<PREFIX>#sweep` in an outline names the pages, the open conflicts, and
  * the pairs ruled not a conflict, which a sweep never raises again;
@@ -55,23 +55,21 @@ async function registryRecords(ctx: AppContext, registryId: string): Promise<Pla
 const decides = (decision: string): string => decision.split(/^#+\s*what this means for the code\b.*$/im)[0]!.trim();
 
 /** One record as a sweep reads it: its title, its day, the records it names, and what it decides. */
-function recordBlock(r: PlacedRow, refs: ReadonlyMap<string, string>, amendedBy: readonly string[]): string {
+function recordBlock(r: PlacedRow, refs: ReadonlyMap<string, string>): string {
   const named = (label: string, ids: readonly (string | null)[]): string[] => {
     const xs = ids.filter((x): x is string => !!x).map((id) => refs.get(id) ?? id);
     return xs.length ? [`${label}: ${xs.join(', ')}`] : [];
   };
-  const links = [...named('amends', r.amends), ...named('amended by', amendedBy), ...named('supersedes', [r.supersedes_id]), ...named('related', r.related)].join('; ');
+  const links = [...named('supersedes', [r.supersedes_id]), ...named('related', r.related)].join('; ');
   return [`### ${refOf(r)} ${r.title}`, `decided ${r.decided_on ?? 'on no recorded day'}${links ? `; ${links}` : ''}`, '', decides(r.decision)].join('\n');
 }
 
 /** The registry's accepted records as the sweep's blocks, oldest first. */
 async function blocks(ctx: AppContext, p: Principal, registryId: string): Promise<string[]> {
   const own = await registryRecords(ctx, registryId);
-  const all = await placedByIds(ctx.dbRead, p.orgId, [...new Set(own.flatMap((r) => [...r.related, ...r.amends, ...(r.supersedes_id ? [r.supersedes_id] : [])]))]);
+  const all = await placedByIds(ctx.dbRead, p.orgId, [...new Set(own.flatMap((r) => [...r.related, ...(r.supersedes_id ? [r.supersedes_id] : [])]))]);
   const refs = new Map([...all, ...own].map((r) => [r.id, refOf(r)]));
-  const amendedBy = new Map<string, string[]>();
-  for (const r of own) for (const a of r.amends) amendedBy.set(a, [...(amendedBy.get(a) ?? []), r.id]);
-  return own.map((r) => recordBlock(r, refs, amendedBy.get(r.id) ?? []));
+  return own.map((r) => recordBlock(r, refs));
 }
 
 /** How many pages a run of blocks takes. */
