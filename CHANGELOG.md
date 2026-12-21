@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.135.1](https://github.com/orchard-suite/vantage/compare/v7.135.0...v7.135.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** let outlook for mac load office.js ([990c28b](https://github.com/orchard-suite/vantage/commit/990c28b0ae63a7cfc242e95af9e11b35f25e1d76))
+
 ## [7.135.0](https://github.com/orchard-suite/vantage/compare/v7.134.5...v7.135.0) (2026-12-21)
 
 ### Features
