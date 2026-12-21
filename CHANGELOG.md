@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.132.0](https://github.com/orchard-suite/vantage/compare/v7.131.1...v7.132.0) (2026-12-21)
+
+### Features
+
+* **vantage:** sprout tidies finished and idle chats ([68b0606](https://github.com/orchard-suite/vantage/commit/68b060688fc3c3e0cfbd8a16693d9332adeb3723))
+
 ## [7.131.1](https://github.com/orchard-suite/vantage/compare/v7.131.0...v7.131.1) (2026-12-20)
 
 ### Bug Fixes
