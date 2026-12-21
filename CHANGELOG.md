@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.138.0](https://github.com/orchard-suite/vantage/compare/v7.137.5...v7.138.0) (2026-12-21)
+
+### Features
+
+* **vantage:** change records in place; fold the rest ([25ab0db](https://github.com/orchard-suite/vantage/commit/25ab0db694f2d13bce5cab0c6b3a52d7912bb394))
+
 ## [7.137.5](https://github.com/orchard-suite/vantage/compare/v7.137.4...v7.137.5) (2026-12-21)
 
 ### Bug Fixes
