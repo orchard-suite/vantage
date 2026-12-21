@@ -62,14 +62,17 @@ const PING_MS = 25_000;
 /** Sends per person per minute: typing fast and answering asks fits well inside it. */
 const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
-const Words = z.string().max(PAGE_LIMITS.words);
+/** The page a message was written from is what Sprout reads beside the words: one too long is cut to what it may hold, never a reason to refuse the message. */
+const clip = (most: number) => z.string().transform((s) => s.slice(0, most));
+const most = <T extends z.ZodType>(of: T, n: number) => z.array(of).transform((a) => a.slice(0, n));
+const Words = clip(PAGE_LIMITS.words);
 const Page = z.object({
-  href: z.string().min(1).max(2000),
-  title: z.string().max(300),
-  things: z.array(z.object({ kind: z.string().max(40), title: Words, address: Words.optional() })).max(PAGE_LIMITS.things).optional(),
-  selected: z.string().max(PAGE_LIMITS.selected).optional(),
-  acts: z.array(z.object({ act: z.enum(PAGE_ACTS), says: Words, targets: z.array(Words).max(PAGE_LIMITS.targets).optional() })).max(PAGE_LIMITS.acts).optional(),
-}) satisfies z.ZodType<PageRef>;
+  href: z.string().min(1).transform((s) => s.slice(0, 2000)),
+  title: clip(300),
+  things: most(z.object({ kind: clip(40), title: Words, address: Words.optional() }), PAGE_LIMITS.things).optional(),
+  selected: clip(PAGE_LIMITS.selected).optional(),
+  acts: most(z.object({ act: z.enum(PAGE_ACTS), says: Words, targets: most(Words, PAGE_LIMITS.targets).optional() }), PAGE_LIMITS.acts).optional(),
+}) satisfies z.ZodType<PageRef, unknown>;
 const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
 const Attachment = z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), mimeType: z.string().min(1).max(100), size: z.number().int().positive() }) satisfies z.ZodType<SproutAttachment>;
 /** What a door outside the hub handed in, read as a link's inputs are (VAN-5076). */
@@ -106,7 +109,7 @@ const NewSchema = z
   .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
-/** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, a press on a card its runtime held (GRF-2014), and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
+/** What a conversation that runs on a host takes from the chat (ORC-0077): words and what a door points at with them (VAN-5076), a stop, a press on a card its runtime held (GRF-2014), and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
 const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'comments', 'stop', 'answer', 'act', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
@@ -343,7 +346,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
     if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     if (row.host !== null) {
-      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.points || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, answers, a card's Send, and a stop`);
+      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, what they point at, answers, a card's Send, and a stop`);
       // Its agent's question is answered while it waits; a secret is only ever asked by Sprout's own.
       if (s.type === 'answer') {
         const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;

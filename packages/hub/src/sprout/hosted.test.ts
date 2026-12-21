@@ -234,6 +234,10 @@ describe('a conversation on a machine of its person', () => {
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).status).toBe(409);
     // A conversation of today, or one opened from a card, is the hub's own.
     expect((await h.call(ANA, SPROUT_API, 'POST', { host: MACHINE, today: true })).status).toBe(400);
+    // An email a door points at goes with the words, as the line the agent reads it by (VAN-5076): Outlook's Send to Vantage, into a chief of staff that runs on a host.
+    const line = h.connect(ANA);
+    expect((await send({ type: 'send', text: '', points: { mail: '<plum@example.com>', subject: 'Plums' } })).status).toBe(202);
+    expect(await until(async () => line.down.find((d) => d.do === 'send'), Boolean)).toMatchObject({ words: expect.stringContaining("internetMessageId eq '<plum@example.com>'") });
   });
 });
 
