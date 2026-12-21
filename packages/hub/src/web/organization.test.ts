@@ -1,7 +1,7 @@
 /** The Organization room: moving a thing with its preview and Undo, and a steward's narrower room. */
 import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 
 const TREE = `source: hub
 scopes:
@@ -32,7 +32,7 @@ const organization = world(async (t) => {
   const ada = (await t.bearer('ada', { admin: true })).headers;
   const viewer = (await t.bearer('viewer')).principal.userId;
   for (const name of ['Fin', 'Pay']) await t.json('/api/v1/workspaces', { method: 'POST', headers: ada, body: JSON.stringify({ name }) });
-  await (await agent(t, ada)).call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  await (await person(t, ada)).call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
   await t.json('/api/v1/workspaces/pay/grants', { method: 'POST', headers: ada, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: viewer }) });
   return { ada, steward: (await t.bearer('steward')).headers, stranger: (await t.bearer('stranger')).headers };
 });

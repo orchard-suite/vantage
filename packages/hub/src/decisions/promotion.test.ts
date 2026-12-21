@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { world, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
 import { readDecision } from './read.ts';
@@ -52,7 +52,7 @@ const refIn = (answer: string): string => /([A-Z]+-\d{4})/.exec(answer)![1]!;
 /** Four spaces, each with a registry, under the scope tree; ada is the admin and bob stewards Platform. Carol, Dee, and Eve have not signed in. */
 const tree = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
-  const admin = await agent(t, ada.headers);
+  const admin = await person(t, ada.headers);
   const bob = await t.bearer('bob');
   for (const [name, prefix] of [['Plat', 'PLAT'], ['App', 'APP'], ['Shop', 'SHOP'], ['Guild', 'GLD']] as const) {
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
@@ -75,7 +75,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     const seeded = await tree();
     t = seeded;
     ({ ada, bob } = seeded.made);
-    admin = await agent(t, ada.headers);
+    admin = await person(t, ada.headers);
   });
 
   test("a new record names its writer as author and its scope's steward as owner, and waits on the owner alone", async () => {

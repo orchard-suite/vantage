@@ -40,7 +40,7 @@ describe('the load ledger', () => {
 
   test('a request, an agent tool, an item write, and a job are counted with their time split by part', async () => {
     expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
-    await (await agent(t, ada.headers)).call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes\nviews: []\n' }] });
+    await (await agent(t, (await t.bearer('ada')).headers)).call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes\nviews: []\n' }] });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Rebuild the cart' }, undefined);
     await createWorker(t.ctx).drain();
     const v = await loadView(t.ctx, ada.principal.orgId, 24);

@@ -1,7 +1,7 @@
 /** Every key a reader sees links to its thing (VAN-0005): one resolver, the answers that name things, and the pages that show them. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { linkKeys, linksFor, unlinkKeys } from './links.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -48,7 +48,7 @@ describe('keys link to their things', () => {
     const me = await t.bearer('ada');
     adaP = me.principal;
     otherP = (await t.bearer('other')).principal;
-    ada = await agent(t, me.headers);
+    ada = await person(t, me.headers);
     const space = /saved (\S+)\/shop-work/.exec(await ada.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] }))![1]!;
     await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Cache the price list', 'Done when ADA-2 ships too.') }] });
     await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Warm the cache', 'After ADA-1.') }] });

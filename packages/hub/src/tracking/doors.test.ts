@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { itemPage, world } from '../testing.ts';
 import { put } from './write.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -17,7 +17,7 @@ views: []
 
 const base = world(async (t) => {
   const me = await t.bearer('author');
-  const hub = await agent(t, me.headers);
+  const hub = await person(t, me.headers);
   const saved = await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] });
   expect(saved).toContain('saved');
   return { me };
@@ -26,7 +26,7 @@ const base = world(async (t) => {
 async function seeded() {
   const t = await base();
   const { me } = t.made;
-  const hub = await agent(t, me.headers);
+  const hub = await person(t, me.headers);
   return { t, me, hub };
 }
 

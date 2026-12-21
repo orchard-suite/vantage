@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { grantAct } from '../grants/write.ts';
 import { grantByNumber } from '../grants/store.ts';
 
@@ -13,7 +13,7 @@ const PAGE = '## Orders {#orders}\n\nThe [[shop-map>orders-api]] writes orders, 
 /** Ada's own space with two records, a map that cites the first, and a guide page that links both and the map. */
 const shop = world(async (t) => {
   const me = await t.bearer('ada');
-  const a = await agent(t, me.headers);
+  const a = await person(t, me.headers);
   const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   await a.call('vantage_registries', { action: 'create', workspace: home, prefix: 'SHOP', name: 'Shop' });
   await a.call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD('Orders go through one API', 'Two writers drift.') }] });
@@ -30,7 +30,7 @@ describe('a library reorganizes in one act (VAN-3045)', () => {
     const t = await shop();
     const { home } = t.made;
     const me = { headers: t.made.headers };
-    const a = await agent(t, me.headers);
+    const a = await person(t, me.headers);
     const read = async (address: string): Promise<string> => (await t.json(`/api/v1/text/read?address=${encodeURIComponent(address)}`, { headers: me.headers })).body['text'] as string;
     const steps = [{ thing: 'SHOP-2001', category: 3 }, { thing: 'SHOP-2002', category: 3 }, { thing: `${home}/shop-map`, slug: 'atlas' }];
 
