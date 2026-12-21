@@ -37,8 +37,6 @@ const LetsInSchema = z.object({ letsIn: z.boolean() }).loose();
 
 type Entity = z.infer<typeof EntitySchema>;
 
-/** A template whose tools the hub's own agent calls, with no agent of its own. */
-const LIVE = 'live';
 
 /** Every template the catalog lists. */
 async function listed_(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>): Promise<Entity[]> {
@@ -77,9 +75,10 @@ export interface Usables {
 /**
  * Every template the person may start a conversation on (ORC-0077 point
  * 10): any the catalog lets them see, on any item. A conversation runs as
- * its person, so it needs no agent of the template's here. A live template
- * is left out: its tools are called by the hub's own agent, and it has no
- * agent of its own to run a conversation. Undefined when the hub reads no
+ * its person, so it needs no agent of the template's here. A template that
+ * names how its jobs run is left out: a live one's tools are called by the
+ * hub's own agent, and a job's template is installed and fired, never a
+ * place a person's conversation goes. Undefined when the hub reads no
  * catalog.
  */
 export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Usables | undefined> {
@@ -87,7 +86,7 @@ export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Us
   if (!setting) return undefined;
   const started = Date.now();
   try {
-    const templates = (await seenBy(ctx, p, setting, (await listed_(ctx, p, setting)).filter((e) => e.fields.runs !== LIVE))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
+    const templates = (await seenBy(ctx, p, setting, (await listed_(ctx, p, setting)).filter((e) => !e.fields.runs))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
     ctx.log.info('catalog.templates.usable', { usable: templates.length, ms: Date.now() - started });
     return { templates };
   } catch (err) {

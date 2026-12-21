@@ -389,7 +389,7 @@ describe('the shared host', () => {
     expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
     expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }, { name: JOB, title: JOB, discipline: 'work' }, { name: UNHOSTED, title: UNHOSTED, discipline: 'work' }]);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
     expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
