@@ -19,6 +19,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { randomUUID } from 'node:crypto';
 import { MCP_SESSION_HEADER } from '../auth/authenticate.ts';
+import { agentForToken, agentLabel } from '../auth/agents.ts';
 import { registerRunKey, runKeyOf } from '../tracking/run-key.ts';
 import { listenerKeyOf, registerListenerKey } from '../tracking/listener.ts';
 import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
@@ -122,11 +123,16 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/.well-known/oauth-protected-resource', (c) => c.json(metadata));
   app.get('/.well-known/oauth-protected-resource/mcp', (c) => c.json(metadata));
   app.all('/mcp', async (c) => {
-    const p = c.get('principal');
-    const agent = p && (p.via === 'token' || p.via === 'issuer');
-    if (!agent) {
-      ctx.log.info('mcp.unauthorized', { reason: p ? 'not a bearer token' : 'no credentials' });
+    const signed = c.get('principal');
+    if (!signed || (signed.via !== 'token' && signed.via !== 'issuer')) {
+      ctx.log.info('mcp.unauthorized', { reason: signed ? 'not a bearer token' : 'no credentials' });
       return c.json({ jsonrpc: '2.0', error: { code: -32001, message: 'bearer token required' }, id: null }, 401, { 'www-authenticate': challenge });
+    }
+    // Whoever calls /mcp is an agent (VAN-2009): a person's own token used here becomes one, or its session's reports have no run to land on.
+    let p: Principal = signed;
+    if (!p.agent && p.token?.kind === 'personal') {
+      const made = await agentForToken(ctx.db, p.orgId, p.userId, p.token.id);
+      p = { ...p, agent: { id: made.id, label: agentLabel(made) } };
     }
     if (c.req.method === 'GET' || c.req.method === 'DELETE') {
       return c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'method not allowed: this server is stateless and keeps no connection open' }, id: null }, 405, { allow: 'POST' });
