@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 
 /** An admin who made and archived Harbor, and made the Floor crew team with grace in it. */
 const changed = world(async (t) => {
@@ -34,7 +34,7 @@ describe('the Changes room (VAN-5048 point 4)', () => {
     const { admin } = t.made;
     const moves = async () => (await pageModel(t, '/admin/changes?kind=Reorganizations', admin, 'admin-changes')).view.people.flatMap((d) => d.rows);
     const home = ((await t.json('/api/v1/workspaces', { headers: admin })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    await (await agent(t, admin)).call('vantage_write', { writes: [{ address: `${home}/shop-map`, text: 'title: Shop map\nnodes:\n  - name: Orders API\n    type: api\n' }] });
+    await (await person(t, admin)).call('vantage_write', { writes: [{ address: `${home}/shop-map`, text: 'title: Shop map\nnodes:\n  - name: Orders API\n    type: api\n' }] });
     const done = await t.json('/api/v1/reorganizations', { method: 'POST', headers: admin, body: JSON.stringify({ steps: [{ thing: `${home}/shop-map`, slug: 'atlas' }] }) });
     expect(done.status).toBe(200);
     const moved = (await moves())[0];

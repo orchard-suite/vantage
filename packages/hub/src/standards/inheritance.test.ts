@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { ASK } from '../decisions/test-kit.ts';
 
 const TREE = `source: hub
@@ -55,8 +55,8 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
 
   beforeAll(async () => {
     t = await bare();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
-    bob = await agent(t, (await t.bearer('bob')).headers);
+    admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
+    bob = await person(t, (await t.bearer('bob')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Pay', 'PAY'], ['Fin', 'FIN'], ['Chk', 'CHK']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });

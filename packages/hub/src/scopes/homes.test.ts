@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 
 const tree = (homes: Record<string, string>): string => `source: hub
 homes: [department]
@@ -36,7 +36,7 @@ function record(title: string, line: string, topic?: string): string {
 /** Plat and Pay with registries under the tree, a domain line and a house line in Plat, a house line in Pay, a member of the platform group, and a stranger. */
 const homes = world(async (t) => {
   const ada = (await t.bearer('ada', { admin: true })).headers;
-  const admin = await agent(t, ada);
+  const admin = await person(t, ada);
   await t.bearer('grace', { groups: ['platform-people'] });
   for (const [name, prefix] of [['Plat', 'PLAT'], ['Pay', 'PAY']] as const) {
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
@@ -56,7 +56,7 @@ const homes = world(async (t) => {
 describe('department homes and the standards library', () => {
   test('an admin binds a space its scope owns as the home, and the tree says so', async () => {
     const t = await homes();
-    const admin = await agent(t, t.made.ada);
+    const admin = await person(t, t.made.ada);
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'plat' }) }] })).toContain('platform has its home in space plat');
     expect(await admin.call('vantage_read', { addresses: ['scopes/platform'] })).toContain('front: /scopes/platform');
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'pay' }) }] })).text).toContain('space pay belongs to payments');
@@ -75,7 +75,7 @@ describe('department homes and the standards library', () => {
   test("a home's front page shows anyone signed in the scope's domain lines, people, and space names, and nothing else; the library shows house lines only to members", async () => {
     const t = await homes();
     const { ada, stranger } = t.made;
-    await (await agent(t, ada)).call('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'plat' }) }] });
+    await (await person(t, ada)).call('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'plat' }) }] });
     const front = await t.json('/api/v1/scopes/platform/front', { headers: stranger });
     expect(front.status).toBe(200);
     const body = front.body as { domains: { pin: { topic: string }; lines: { ref: string }[] }[]; people: string[]; workspaces: string[]; home: { opens: boolean } };

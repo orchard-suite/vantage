@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { pageModel, testUser, world, type TestApp } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { fold, moving, undoOf, type GovernanceEvent } from './governance.ts';
 import { parseScopesText } from './text.ts';
 import { reachText } from '../standards/reach.ts';
@@ -46,7 +46,7 @@ function record(title: string, line: string, opts: { topic?: string; status?: st
 /** Plat, Fin, and Tech, each with a registry, under the tree; one accepted line in Plat's domain and one house line in Fin; the technology steward, a stranger, and an org reader. */
 const governed = world(async (t) => {
   const ada = (await t.bearer('ada', { admin: true })).headers;
-  const admin = await agent(t, ada);
+  const admin = await person(t, ada);
   for (const [name, prefix] of [['Plat', 'PLAT'], ['Fin', 'FIN'], ['Tech', 'TECH']] as const) {
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
     await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
@@ -65,7 +65,7 @@ const governed = world(async (t) => {
 /** A fresh copy of the governed hub, with the admin's agent and two calls the tests share. */
 async function hub() {
   const t = await governed();
-  const admin = await agent(t, t.made.ada);
+  const admin = await person(t, t.made.ada);
   return {
     t,
     ada: t.made.ada,

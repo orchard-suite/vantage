@@ -67,7 +67,7 @@ describe('conflicts between records', () => {
   beforeEach(async () => {
     t = await spine();
     me = await t.bearer('ada');
-    bot = await agent(t, me.headers);
+    bot = await agent(t, (await t.bearer('ada')).headers);
   });
 
   test('a seam is a bullet that starts with a bold name, with its indented lines, or a table row under its header', () => {
@@ -255,7 +255,7 @@ describe('a challenge to a record', () => {
   beforeEach(async () => {
     t = await copied();
     me = await t.bearer('ada');
-    bot = await agent(t, me.headers);
+    bot = await agent(t, (await t.bearer('ada')).headers);
   });
 
   test('is held to the Decision, shows on its record, reaches its ruler as one ask, and the ruler changes the record', async () => {

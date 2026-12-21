@@ -9,7 +9,7 @@ import type { Decision } from './types.ts';
 const legacy = world(async (t) => {
   const me = await t.bearer('author');
   const ws = await workspaceOf(t, me.headers);
-  const a = await agent(t, me.headers);
+  const a = await agent(t, (await t.bearer('author')).headers);
   const door = (tool: string, args: Record<string, unknown>): Promise<string> => a.call(TOOL_DOOR, { tool, arguments: args });
   await door('vantage_registries', { action: 'create', workspace: ws.slug, prefix: 'SHOP', name: 'Shop decisions' });
   await door('vantage_registries', { action: 'create', workspace: ws.slug, prefix: 'LEGACY', name: 'Legacy' });
@@ -24,7 +24,7 @@ const legacy = world(async (t) => {
 async function hub() {
   const t = await legacy();
   const me = { headers: t.made.me };
-  const a = await agent(t, me.headers);
+  const a = await agent(t, (await t.bearer('author')).headers);
   const record = async (ref: string): Promise<Decision> => (await t.json(`/api/v1/decisions/${ref}`, { headers: me.headers })).body['decision'] as Decision;
   return { t, me, a, record };
 }

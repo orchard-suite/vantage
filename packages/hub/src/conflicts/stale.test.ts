@@ -1,7 +1,7 @@
 /** Stale references (VAN-3072): filed on a record write by plain code, each with its fix ready to accept, and ended once the record no longer says it. */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { runDetectors } from '../insights/run.ts';
 import { findItem } from '../tracking/access.ts';
 import { bodyOf } from '../tracking/read.ts';
@@ -36,7 +36,7 @@ async function seeded() {
 describe('stale references', () => {
   test('a citation of a superseded record and a retired name are fixed by the hub, and each card ends as news', async () => {
     const { t, ada, write } = await seeded();
-    const bot = await agent(t, ada.headers);
+    const bot = await person(t, ada.headers);
     await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
     await write('Members say who', 'A move names its people with `people: true`.', '2026-10-02');
     const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', reverses: 'An agent picks up what a role may hold.', decidedOn: '2026-11-01' }) });

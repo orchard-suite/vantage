@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { bindingOf, copies, refreshStandard, restOf, standardCacheDir, textApiOf, type StandardHub } from '@vantage/mcp';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, laptop, type Agent } from '../mcp/testing.ts';
+import { person, laptop, type Agent } from '../mcp/testing.ts';
 
 const TREE = `source: hub
 profile: [description, mission]
@@ -51,7 +51,7 @@ describe('the standard on disk', () => {
     t = await bare();
     const me = await t.bearer('ada', { admin: true });
     token = me.token;
-    admin = await agent(t, me.headers);
+    admin = await person(t, me.headers);
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Beacon' } });
     await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'beacon', prefix: 'BEA', name: 'Beacon decisions' } });
     await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
