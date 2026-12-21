@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.136.0](https://github.com/orchard-suite/vantage/compare/v7.135.2...v7.136.0) (2026-12-21)
+
+### Features
+
+* **vantage:** money room counts gateway, machines, hub ([a1e59b2](https://github.com/orchard-suite/vantage/commit/a1e59b279efb1eceb5aaab084a6647d7b9f1e886))
+
 ## [7.135.2](https://github.com/orchard-suite/vantage/compare/v7.135.1...v7.135.2) (2026-12-21)
 
 ### Bug Fixes
