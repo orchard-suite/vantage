@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.137.1](https://github.com/orchard-suite/vantage/compare/v7.137.0...v7.137.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** log why a session key is not kept ([dea5a6f](https://github.com/orchard-suite/vantage/commit/dea5a6f8f91ae20e7b012e7ccd37b6e909ac1aac))
+
 ## [7.137.0](https://github.com/orchard-suite/vantage/compare/v7.136.0...v7.137.0) (2026-12-21)
 
 ### Features
