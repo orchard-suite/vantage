@@ -57,14 +57,16 @@ export interface StaleRef {
   readonly record: string;
   readonly recordId: string;
   readonly scope: string | null;
-  /** superseded: it cites a superseded record; withdrawn: its related names a declined or deprecated one; retired: it uses a name a later record retired. */
-  readonly why: 'superseded' | 'withdrawn' | 'retired';
+  /** superseded: it cites a superseded record; withdrawn: its related names a declined or deprecated one; retired: it uses a name a later record retired; changed: it cites a record changed in place since it was written. */
+  readonly why: 'superseded' | 'withdrawn' | 'retired' | 'changed';
   /** The citation or the name as the record writes it. */
   readonly cited: string;
   /** The record that superseded or retired it, by citation; absent for one withdrawn. */
   readonly by?: string;
   /** What the record should say instead: the successor's citation, or the name's replacement; absent when the citation is dropped. */
   readonly use?: string;
+  /** For one changed: the cited record's substance now, so a finding someone set aside comes back when it changes again. */
+  readonly version?: string;
   /** Where it sits: related, or the prose field. */
   readonly where: string;
 }

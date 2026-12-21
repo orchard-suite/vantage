@@ -15,6 +15,7 @@ import { createRegistry, peekNextNumber, supersedeDecision, updateRegistry } fro
 import { importExceptions, type ImportEntry } from '../standards/exception-write.ts';
 import { importDecisions } from '../decisions/import-apply.ts';
 import { moveDecision } from '../decisions/move.ts';
+import { foldDecision, foldText } from '../decisions/fold.ts';
 import { discardDecision } from '../decisions/discard.ts';
 import { discardText, importText, moveText, registryLine } from '../decisions/text.ts';
 import { publishEdition } from '../standards/publish.ts';
@@ -49,6 +50,7 @@ const supersedeShape = {
   category: z.number().int().min(0).max(9).optional(),
   status: z.enum(['proposed', 'accepted']).optional(),
   ...body,
+  reverses: z.string().describe("The words of the old record's Decision the new record abandons, quoted as they stand: the 180. A smaller change is an edit to the old record itself (vantage_patch), never a new record"),
   builds: z.record(z.string(), z.literal('decision')).optional().describe('For each record it leans on whose Design nobody has run: { "SHOP-2001": "decision" } says it builds on that Decision alone'),
   touches: z.record(z.string(), z.enum(MARKS)).optional().describe('With status accepted: your mark on each approved item that rests on the old record, by key: holds when it still holds as approved, reshape to send it back to be shaped. A write that leaves one out is refused with the list'),
 };
@@ -142,7 +144,7 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
   server.registerTool(
     'vantage_decision_supersede',
     {
-      description: 'Reverse a decision: write the new record, which takes the next number (in the old record\'s category unless you name one), and mark the old one Superseded by it. The old record keeps its body. Without governs, the new record governs what the old one did.',
+      description: 'Reverse a decision outright, a 180: write the new record, which takes the next number (in the old record\'s category unless you name one), and mark the old one Superseded by it. The old record keeps its body. Without governs, the new record governs what the old one did. Anything short of a 180 (narrower, wider, a new tool, a part reversed) changes the old record in place with vantage_patch (VAN-3087); a successor that restates most of the old Decision is refused.',
       inputSchema: supersedeShape,
     },
     guarded<Args<typeof supersedeShape>>('vantage_decision_supersede', async ({ ref, ...rest }) => {
@@ -169,6 +171,24 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     guarded<{ ref: string; registry?: string | undefined; number?: number | undefined; category?: number | undefined; owner?: string | undefined; dryRun?: boolean | undefined; message?: string | undefined }>('vantage_decision_move', async ({ ref, ...rest }) => {
       const r = await moveDecision(ctx, p, ref, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
       return text(moveText(r, url));
+    }),
+  );
+
+  server.registerTool(
+    'vantage_decision_fold',
+    {
+      description:
+        "Fold a record into the one that holds its decision now, when the decision changed by less than a 180: a record that amends, restates, or partly replaces another, or several records that are one decision. The record that stays keeps its number; the folded record's numbers become aliases of it, so an old citation still resolves and no number is reused. Every document and record that cites the folded one is rewritten to cite the one that stays, each item that rests on it is linked to the one that stays, and its history, comments, and governed boxes join the one that stays. It moves no prose: write what the one that stays says with vantage_patch. You must rule both records. Run with dryRun: true first.",
+      inputSchema: {
+        ref: z.string().describe('The record that goes: SHOP-2002'),
+        into: z.string().describe('The record that stays: SHOP-2001'),
+        dryRun: z.boolean().optional().describe('Report what would change and write nothing'),
+        message: z.string().optional().describe('Why they are one decision, for the history'),
+      },
+    },
+    guarded<{ ref: string; into: string; dryRun?: boolean | undefined; message?: string | undefined }>('vantage_decision_fold', async ({ ref, ...rest }) => {
+      const r = await foldDecision(ctx, p, ref, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as { into: string });
+      return text(foldText(r, url));
     }),
   );
 

@@ -178,6 +178,8 @@ const fields = {
   retires: z.array(RetireSchema).max(20),
   /** Write only, never kept: the writer read the records on the record's seams of the spine and changes none it does not name (VAN-3072). */
   changes: z.literal('none').optional(),
+  /** Write only, never kept: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
+  reverses: z.string().trim().min(1).max(2000).optional(),
   /** Write only, never kept: for each record it leans on whose Design nobody has run, that it builds on that record's Decision alone (VAN-0015). */
   builds: z.record(z.string().trim().min(1).max(40), z.literal('decision')).optional(),
 };
@@ -240,6 +242,7 @@ export const DecisionPatchSchema = z
     inherits: fields.inherits.optional(),
     retires: fields.retires.optional(),
     changes: fields.changes,
+    reverses: fields.reverses,
     builds: fields.builds,
     /** Write only, never kept: the writer's mark on each approved item the write would make stale, by key (VAN-3111). */
     touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),

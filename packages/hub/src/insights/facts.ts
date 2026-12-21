@@ -106,7 +106,9 @@ const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces
  * declined or deprecated, and a name a later accepted record retired, in a
  * record decided before it. A record that names the old one on purpose is
  * not stale: the record that replaced it, and one that names it in
- * supersedes, amends, or related. `recordId` narrows it to one record.
+ * supersedes, amends, or related. A record that cites one that changed in
+ * place after it was written is stale too, until someone reads it against
+ * the record as it stands (VAN-3087). `recordId` narrows it to one record.
  */
 export async function staleRefs(db: Db, orgId: string, recordId?: string): Promise<StaleRef[]> {
   const out: StaleRef[] = [];
@@ -134,6 +136,20 @@ export async function staleRefs(db: Db, orgId: string, recordId?: string): Promi
       out.push({ record, recordId: c.id, scope: c.scope, why: 'superseded', cited: c.cited_as, by, use: by, where: c.place_id });
     } else out.push({ record, recordId: c.id, scope: c.scope, why: 'withdrawn', cited: c.cited_as, where: 'related' });
   }
+  // A record that cites one whose substance changed after its own last took shape was written against the old version (VAN-3087).
+  const since = (d: string): string => `(select min(v.created_at) from decision_revisions v where v.decision_id = ${d}.id and v.substance = ${d}.substance)`;
+  const changed = await db.query<{ id: string; prefix: string; number: number; scope: string | null; cited_as: string; place_id: string; substance: string; t_prefix: string; t_number: number }>(
+    `select distinct on (s.id, t.id) s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope, case when c.place_kind = 'related' then tr.prefix || '-' || lpad(t.number::text, 4, '0') else c.written_as end as cited_as,
+            c.place_id, t.substance, tr.prefix as t_prefix, t.number as t_number
+       from links c join decisions s on s.id = c.source_id join decision_registries sr on sr.id = s.registry_id
+       join decisions t on t.id = c.target_id join decision_registries tr on tr.id = t.registry_id
+      where c.org_id = $1 and c.rel = 'cites' and c.source_kind = 'record' and c.place_kind in ('body', 'related') and s.status = 'accepted' and t.status = 'accepted' and s.id <> t.id and ($2::text is null or s.id = $2)
+        and t.substance is not null and ${since('t')} > ${since('s')}
+        and exists (select 1 from decision_revisions o where o.decision_id = t.id and o.substance is distinct from t.substance and o.created_at < ${since('t')})
+      order by s.id, t.id, c.place_kind`,
+    [orgId, recordId ?? null],
+  );
+  for (const c of changed) out.push({ record: qualifiedRef(c.prefix, c.number), recordId: c.id, scope: c.scope, why: 'changed', cited: c.cited_as, by: qualifiedRef(c.t_prefix, c.t_number), version: c.substance, where: c.place_id });
   const retiring = await db.query<{ id: string; prefix: string; number: number; retires: Retire[] }>(
     "select d.id, r.prefix, d.number, d.retires from decisions d join decision_registries r on r.id = d.registry_id where d.org_id = $1 and d.status = 'accepted' and d.decided_on is not null and jsonb_array_length(d.retires) > 0",
     [orgId],

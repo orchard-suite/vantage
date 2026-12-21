@@ -20,10 +20,11 @@ const base = world(async (t) => {
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
-  // Two accepted records on one ground: the second amends the first.
+  // Two accepted records on one ground: the second amends the first, as a record written before amending stopped (VAN-3087) still does.
   expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
   const record = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [], decidedOn: '2026-10-01' };
-  for (const r of [{ title: 'Prices are cached for an hour', decision: 'A price lives an hour.' }, { title: 'Sale prices are cached for a day', decision: 'During a sale a price lives a day.', amends: ['ARC-3001'] }]) expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...record, ...r }) })).status).toBe(201);
+  for (const r of [{ title: 'Prices are cached for an hour', decision: 'A price lives an hour.' }, { title: 'Sale prices are cached for a day', decision: 'During a sale a price lives a day.' }]) expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...record, ...r }) })).status).toBe(201);
+  await t.ctx.db.query("update decisions d set amends = jsonb_build_array((select id from decisions where number = 3001 and registry_id = d.registry_id)) where number = 3002 and registry_id = (select id from decision_registries where prefix = 'ARC')");
   const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
   return { ada, agent };

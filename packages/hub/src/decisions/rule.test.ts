@@ -22,7 +22,9 @@ const waitingRefs = async (s: Awaited<ReturnType<typeof hub>>, p: Principal): Pr
 describe('proposed records in the Inbox', () => {
   test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend; else on the space owner', async () => {
     const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['bob example'], amends: [s.base.ref] });
+    const proposed = await s.create({ status: 'proposed', deciders: ['bob example'] });
+    // It amends another, as a record written before amending stopped (VAN-3087) still does.
+    await s.t.ctx.db.query('update decisions set amends = $2::jsonb where id = $1', [proposed.id, JSON.stringify([s.base.id])]);
     expect(await waitingRefs(s, s.bob.principal)).toEqual([proposed.ref]);
     // A decision maker matched, so the workspace's owner is not asked.
     expect(await waitingRefs(s, s.me.principal)).toEqual([]);
@@ -106,4 +108,4 @@ describe('proposed records in the Inbox', () => {
   });
 });
 
-const RECORD_OF = (d: Decision) => ({ ask: ASK, deciders: d.deciders, decidedOn: d.decidedOn, context: d.context, decision: d.decision, consequences: d.consequences, alternatives: d.alternatives });
+const RECORD_OF = (d: Decision) => ({ ask: ASK, deciders: d.deciders, decidedOn: d.decidedOn, context: d.context, decision: d.decision, reverses: d.decision, consequences: d.consequences, alternatives: d.alternatives });

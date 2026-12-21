@@ -33,7 +33,7 @@ describe('a superseded record names its successor', () => {
   test('a patch of superseded_by links both records, and the successor gains its back link', async () => {
     const { a, record } = await hub();
     expect((await record('LEGACY-2001')).supersededBy).toBeNull();
-    const saved = await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2001', old: 'status: superseded', new: 'status: superseded\nsuperseded_by: LEGACY-2002' }] });
+    const saved = await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2001', old: 'status: superseded', new: 'status: superseded\nsuperseded_by: LEGACY-2002\nreverses: B.' }] });
     expect(saved).toContain('saved LEGACY-2001 (supersededBy)');
     expect((await record('LEGACY-2001')).supersededBy?.ref).toBe('LEGACY-2002');
     expect((await record('LEGACY-2002')).supersedes?.ref).toBe('LEGACY-2001');
@@ -44,7 +44,7 @@ describe('a superseded record names its successor', () => {
 
   test('the successor may name it instead, with supersedes', async () => {
     const { a, record } = await hub();
-    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2002', old: 'status: accepted', new: 'status: accepted\nsupersedes: LEGACY-2001' }] });
+    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2002', old: 'status: accepted', new: 'status: accepted\nsupersedes: LEGACY-2001\nreverses: B.' }] });
     expect((await record('LEGACY-2001')).supersededBy?.ref).toBe('LEGACY-2002');
     expect((await record('LEGACY-2001')).status).toBe('superseded');
     expect((await record('LEGACY-2002')).supersedes?.ref).toBe('LEGACY-2001');
@@ -54,7 +54,7 @@ describe('a superseded record names its successor', () => {
     const { a, record } = await hub();
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'LEGACY-2005', old: 'status: accepted', new: 'status: superseded' }] })).text).toContain('superseded_by');
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'LEGACY-2005', old: 'status: accepted', new: 'status: accepted\nsuperseded_by: LEGACY-2002' }] })).text).toContain('status: superseded with superseded_by');
-    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2005', old: 'status: accepted', new: 'status: superseded\nsuperseded_by: LEGACY-2002' }] });
+    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2005', old: 'status: accepted', new: 'status: superseded\nsuperseded_by: LEGACY-2002\nreverses: B.' }] });
     expect((await record('LEGACY-2005')).status).toBe('superseded');
     expect((await record('LEGACY-2005')).supersededBy?.ref).toBe('LEGACY-2002');
     // From the successor's side, the old record must already be superseded.
@@ -81,8 +81,8 @@ describe('a superseded record names its successor', () => {
     expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-2001' })).body['error'] as string)).toContain('cannot supersede itself');
     expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-9001' })).body['error'] as string)).toContain('not found');
     // LEGACY-2005 is marked superseded by LEGACY-2001; then LEGACY-2001 may not be superseded by LEGACY-2005.
-    expect((await patch('LEGACY-2005', { status: 'superseded', supersededBy: 'LEGACY-2001' })).status).toBe(200);
-    expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-2005' })).body['error'] as string)).toContain('leads back to LEGACY-2001');
+    expect((await patch('LEGACY-2005', { status: 'superseded', supersededBy: 'LEGACY-2001', reverses: 'B.' })).status).toBe(200);
+    expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-2005', reverses: 'B.' })).body['error'] as string)).toContain('leads back to LEGACY-2001');
     // A new record is never written with a link: it supersedes through the supersede tool.
     const text = `---\ntitle: New\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [avery@example.com]\nsupersedes: LEGACY-2001\n---\n\n## Context\n\nA.\n\n## Decision\n\nB.\n\n## Consequences\n\nC.\n`;
     expect((await a.attempt('vantage_write', { writes: [{ address: 'LEGACY', text }] })).text).toContain('vantage_decision_supersede');

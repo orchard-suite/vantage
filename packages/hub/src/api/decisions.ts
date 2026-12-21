@@ -17,6 +17,7 @@ import { importDecisions } from '../decisions/import-apply.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
+import { foldDecision } from '../decisions/fold.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleBatch } from '../decisions/batch.ts';
 import { ruleDecision } from '../decisions/rule.ts';
@@ -54,6 +55,7 @@ const PATCH_FIELDS: Record<string, string> = {
   supersedes: 'optional: the superseded record this one replaced; only while that record names no successor',
   retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
   changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
+  reverses: "optional: with a supersede link, the words of the old record's Decision the successor abandons, as they stand; read for this write only (VAN-3087)",
   builds: "optional: {REF: 'decision'} for each record it leans on whose Design nobody has run, when it builds on that Decision alone; read for this write only (VAN-0015)",
   touches: "optional: {ITEM-KEY: holds | reshape}, a mark for each approved item the change would make stale that the writer writes: holds when it still holds as approved, reshape to send it back to be shaped; a change that leaves one unmarked is refused with the items (VAN-3111); read for this write only",
 };
@@ -135,7 +137,7 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'post', path: '/insights/:item/settle', summary: "End a stale-reference card in one act (VAN-3072): update: true sends its one edit to the record as a wording fix (Last updated stays) and ends the card; keep: a reason, or empty, dismisses it, and the same facts never raise it again. An agent does the same with vantage_patch and vantage_item, as the card's body says", tag: 'decisions', params: ['item'], body: { update: 'true to update the link', keep: 'or: why it stays as it is; may be empty' }, auth: 'viewer', responses: { '403': 'the record or the card is not the caller\'s to change', '409': 'the card has ended' } });
   app.post('/insights/:item/settle', async (c) => c.json(await settleStale(ctx, principal(c), c.req.param('item'), parseStaleAct(await c.req.json().catch(() => ({}))), c.req.header('idempotency-key')?.trim().slice(0, 200) || undefined)));
 
-  reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Write a new record that supersedes this one; the old record keeps its body', tag: 'decisions', params: ['ref'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
+  reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Reverse this record outright, a 180: write a new record that supersedes it; the old record keeps its body. Anything less changes the record in place (VAN-3087)', tag: 'decisions', params: ['ref'], body: { record: `${RECORD}, reverses [the words of this record\'s Decision the new one abandons]` }, auth: 'author', responses: { '201': 'created' } });
   app.post('/decisions/:ref/supersede', async (c) => c.json(await supersedeDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()), 201));
 
   reg.add({ method: 'get', path: '/decisions/:ref/citations', summary: 'Every place that cites a record: documents with their boxes and pages, other records, and what it governs. Places the caller cannot open are only counted, as hidden', tag: 'decisions', params: ['ref'], auth: 'viewer' });
@@ -144,6 +146,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'post', path: '/decisions/:ref/move', summary: 'Renumber a record, move it to another category, or to another registry. A move to another scope takes that scope\'s owner; an accepted record then waits on the new owner before it moves (VAN-3073). It keeps its id, its old citation stays an alias that resolves, and every citation the hub knows of is rewritten; a source the caller cannot write is reported, not a failure', tag: 'decisions', params: ['ref'], body: { registry: 'optional: the prefix to move to', number: 'optional: the exact new number', category: 'optional: the new category; the next number there', owner: "optional: who owns it after the move; on a move to another scope, that scope's steward", dryRun: 'true reports and writes nothing', message: 'optional: for the history' }, auth: 'author' });
   app.post('/decisions/:ref/move', async (c) => c.json(await moveDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
 
+  reg.add({ method: 'post', path: '/decisions/:ref/fold', summary: 'Join a record that restates or amends another into it (VAN-3087): its number becomes an alias of the one that stays and is never used again, and every record, document, and item that named it names the one that stays. It moves no prose: patch the one that stays after', tag: 'decisions', params: ['ref'], body: { into: 'the record that stays, in the same organization', dryRun: 'true reports and writes nothing', message: 'optional: for the history' }, auth: 'author' });
+  app.post('/decisions/:ref/fold', async (c) => c.json(await foldDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
   reg.add({ method: 'post', path: '/decisions/:ref/discard', summary: 'Take back a record its writer made by mistake: it is removed and its number is free for the next record in its category. Only while nothing points to it (no citation, related or supersede link, item link, or old citation, and no revision by anyone else); the audit log keeps its whole text', tag: 'decisions', params: ['ref'], body: { dryRun: 'true answers what points to it and writes nothing', message: 'optional: why, for the audit log' }, auth: 'author', responses: { '409': 'something points to it; details.pointers lists what' } });
   app.post('/decisions/:ref/discard', async (c) => c.json(await discardDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
 

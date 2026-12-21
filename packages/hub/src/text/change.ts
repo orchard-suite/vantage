@@ -159,7 +159,7 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
     const rulers = d.waitsOn?.rulers.join(', ') || 'its rulers';
     return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `proposed a revision of ${d.ref} (${d.revision.fields.join(', ')}): you may not change it alone, so it waits on ${rulers}, who accept it in place or decline it at its link. The record in force is unchanged until then; tell your person it waits` };
   }
-  const fields = Object.keys(patch).filter((k) => k !== 'changes' && k !== 'touches');
+  const fields = Object.keys(patch).filter((k) => k !== 'changes' && k !== 'touches' && k !== 'builds' && k !== 'reverses');
   return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${fields.join(', ')}); last updated ${d.updatedOn}${markedText(patch.touches)}` };
 }
 

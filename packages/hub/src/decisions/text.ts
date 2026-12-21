@@ -25,7 +25,7 @@ export function moveText(r: MoveReport, publicUrl: string): string {
 export function discardText(r: DiscardReport): string {
   if (r.discarded) return `Discarded ${r.ref} (${r.title}). Its number is free for the next record in its category. The audit log keeps its whole text.`;
   if (!r.pointers.length && !r.hidden) return `${r.ref} (${r.title}) can be discarded: nothing points to it, and every revision is yours. Its number would be free for the next record in its category.`;
-  const out = [`${r.ref} (${r.title}) cannot be discarded. Retire it instead: set its status to deprecated, or supersede it with vantage_decision_supersede. What points to it:`, ...r.pointers.map((x) => `- ${pointerLine(x)}`)];
+  const out = [`${r.ref} (${r.title}) cannot be discarded. Retire it instead: deprecate it when what it governs is gone, fold it into the record it restates with vantage_decision_fold, or supersede it with vantage_decision_supersede when its direction is abandoned outright. What points to it:`, ...r.pointers.map((x) => `- ${pointerLine(x)}`)];
   if (r.hidden) out.push(`- ${r.hidden} more in places you cannot open`);
   return out.join('\n');
 }

@@ -64,7 +64,7 @@ describe('a record change that shakes approved work', () => {
 
   test('an accepted successor shakes the work on the record it replaces', async () => {
     const s = await approved();
-    const next = { ...RECORD, title: 'Orders go through a queue', status: 'accepted' as const };
+    const next = { ...RECORD, title: 'Orders go through a queue', status: 'accepted' as const, reverses: RECORD.decision };
     const no = await refusal(supersedeDecision(s.t.ctx, s.p, s.two.ref, next));
     expect(no.message).toContain('AUTH-2');
     await supersedeDecision(s.t.ctx, s.p, s.two.ref, { ...next, touches: { 'AUTH-2': 'holds' } });
