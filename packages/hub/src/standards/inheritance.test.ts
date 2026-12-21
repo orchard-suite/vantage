@@ -113,10 +113,8 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'CHK-2001', old: 'stance: builds', new: 'stance: departs' }] })).text).toContain('no exception in force covers it');
   });
 
-  test('amends is a typed relation, shown on both records', async () => {
-    expect(await admin.call('vantage_write', { writes: [{ address: 'ORG', text: record('Vault for build secrets too', { amends: ['ORG-2001'] }) }] })).toContain('created ORG-2002');
-    expect(await read('ORG-2002')).toContain('amends:\n  - ORG-2001');
-    expect(await read('ORG-2001')).toContain('amended_by:\n  - ORG-2002');
+  test('a new record never amends another: the change goes on that record itself (VAN-3087)', async () => {
+    expect((await admin.attempt('vantage_write', { writes: [{ address: 'ORG', text: record('Vault for build secrets too', { amends: ['ORG-2001'] }) }] })).text).toContain('never amends another');
   });
 
   test('a clash becomes a conflict for the nearest shared scope; under hold both lines stand and the work waits', async () => {

@@ -3180,7 +3180,10 @@ names the link changes it.
   same patch marks it: `status: superseded` with `superseded_by:`. The
   patch carries `reverses:` as a supersede does. The
   hub sets both ends and keeps a revision of each. A link once set never
-  changes or comes off, and the refusal names the record it keeps.
+  changes, and the refusal names the record it keeps. It comes off one
+  way: a superseded record whose successor never took its place, because
+  what it governed is gone, is set to `status: deprecated`, and the hub
+  takes the link off both ends (VAN-3087).
 - `vantage_decision_discard` takes back a record you wrote by mistake.
   It removes the record and frees its number, so the next record in its
   category takes it when it was the highest there. It works only while
@@ -3201,9 +3204,11 @@ names the link changes it.
   no record ever takes it again. Every record and document that cites it
   is rewritten to the one that stays, every item linked to it is linked
   to the one that stays, and its comments, revisions, and citations move
-  across. It moves no prose: patch the one that stays after, so its
-  Decision says what both decided and its `said:` holds both sets of
-  words. You rule both records. Run `dryRun: true` first: it answers
+  across. A successor written for less than a 180 folds back into the
+  record it superseded, which takes its body and status as the decision
+  in force, under its own number. Otherwise it moves no prose. Either
+  way, patch the one that stays after, so its Decision says what both
+  decided as one decision, and its `said:` holds both sets of words. You rule both records. Run `dryRun: true` first: it answers
   what it would rewrite, what it cannot, and the items it would relink.
 - The record tools that are not text (`vantage_decision_supersede`,
   `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_import`,

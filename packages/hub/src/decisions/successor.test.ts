@@ -71,6 +71,10 @@ describe('a superseded record names its successor', () => {
     const stolen = await a.attempt('vantage_patch', { edits: [{ address: 'LEGACY-2002', old: 'status: accepted', new: 'status: accepted\nsupersedes: LEGACY-2003' }] });
     expect(stolen.text).toContain('LEGACY-2003 is already superseded by LEGACY-2004; it keeps that successor');
     expect((await record('LEGACY-2003')).supersededBy?.ref).toBe('LEGACY-2004');
+    // A successor that never took its place comes off when the record is deprecated, at both ends (VAN-3087).
+    await a.call('vantage_patch', { edits: [{ address: 'LEGACY-2003', old: 'status: superseded', new: 'status: deprecated' }] });
+    expect(await record('LEGACY-2003')).toMatchObject({ status: 'deprecated', supersededBy: null });
+    expect((await record('LEGACY-2004')).supersedes).toBeNull();
   });
 
   test('the successor is a record of the same registry, not the record itself, and no loop forms', async () => {

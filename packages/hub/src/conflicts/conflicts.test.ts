@@ -106,7 +106,9 @@ describe('conflicts between records', () => {
   });
 
   test("the sweep's order names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
-    await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', amends: ['ARC-3003'], changes: 'none' });
+    const size = await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', changes: 'none' });
+    // It amends ARC-3003, as a record written before amending stopped (VAN-3087) still does.
+    await t.ctx.db.query("update decisions set amends = jsonb_build_array((select d.id from decisions d join decision_registries r on r.id = d.registry_id where r.prefix = 'ARC' and d.number = 3003)) where id = $1", [size.id]);
     const head = await bot.call('vantage_outline', { address: 'ARC#sweep' });
     expect(head).toMatch(/^ARC sweep: \d+ accepted records, oldest first, .* in 1 page: vantage_read ARC#sweep\./);
     expect(head).toContain('Open conflicts: none');
@@ -197,7 +199,7 @@ describe('conflicts between records', () => {
   test('a blended record, accepted, supersedes every side', async () => {
     const a = await record('Retries are three', 'Every call retries three times.', { changes: 'none' });
     const b = await record('Retries back off', 'Every call backs off and retries five times.', { changes: 'none' });
-    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', changes: 'none' }) });
+    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', reverses: 'Every call retries three times.', changes: 'none' }) });
     expect(blended.status).toBe(201);
     const by = (blended.body['new'] as Decision).ref;
     await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['retries three times', 'retries five times'], { way: 'blend', by, confidence: 'sure' }, 'One record says both.') }] });
@@ -321,7 +323,7 @@ describe('a challenge to a record', () => {
   test('a record replaced while it is challenged closes its challenges by itself, and is not challenged again', async () => {
     expect((await file(challengeText('ARC-3001', KEEP.old, KEEP))).isError).toBe(false);
     expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).isError).toBe(false);
-    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, title: 'Reports read the Shop API', decision: 'Reports read orders from the Shop API.', changes: 'none' }) });
+    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, title: 'Reports read the Shop API', decision: 'Reports read orders from the Shop API.', reverses: 'Orders are copied to the reports store each night.', changes: 'none' }) });
     expect(next.status).toBe(201);
     const by = (next.body['new'] as Decision).ref;
     for (const n of [1, 2]) {

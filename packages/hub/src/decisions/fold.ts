@@ -9,7 +9,10 @@
  * is linked to the one that stays. Its revisions, comments, and governed
  * boxes join the one that stays. The words the one that stays says are
  * the caller's to write, with a patch before or after the fold: the fold
- * moves no prose of its own.
+ * moves no prose of its own, but one. A successor that should have been an
+ * edit folds into the record it superseded, which takes the successor's
+ * body and status as the decision in force, under its own number and
+ * first decision day.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -51,6 +54,8 @@ export interface FoldReport {
   readonly items: readonly string[];
   /** Items whose link could not be moved, each with why. */
   readonly itemsCannot: readonly { key: string; reason: string }[];
+  /** The one that stays was superseded by the folded record, and took its body and status. */
+  readonly takes: boolean;
 }
 
 const swap = (ids: readonly string[], from: string, to: string, self: string): string[] => [...new Set(ids.map((x) => (x === from ? to : x)))].filter((x) => x !== self);
@@ -62,7 +67,9 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
   const { row: gone } = await requireDecision(ctx, p, ref, 'author');
   const { row: stays, workspace } = await requireDecision(ctx, p, v.into, 'author');
   if (gone.id === stays.id) throw badRequest(`${refOf(gone)} cannot fold into itself`);
-  if (!['accepted', 'proposed'].includes(stays.status)) throw badRequest(`${refOf(stays)} is ${stays.status}; fold into a record in force`);
+  // A successor folds back into the record it superseded, which takes its place.
+  const takes = stays.superseded_by_id === gone.id;
+  if (!takes && !['accepted', 'proposed'].includes(stays.status)) throw badRequest(`${refOf(stays)} is ${stays.status}; fold into a record in force, or fold its successor into it`);
   for (const r of [gone, stays]) if (r.revision || r.promotion) throw new HttpError(409, `${refOf(r)} has a ${r.revision ? 'revision' : 'move'} waiting on its rulers; it folds once that is ruled`);
   // Folding ends one record and changes what the other holds: both are the caller's to rule.
   await mustRule(ctx.db, p, gone, refOf(gone), 'retire', 'write');
@@ -74,7 +81,7 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
   const items = await ctx.db.query<{ key: string }>("select distinct i.key from item_links l join items i on i.id = l.item_id where l.rel = 'decision' and l.target = $1 order by i.key", [gone.id]);
   const from = refOf(gone);
   const into = refOf(stays);
-  const base = { dryRun: v.dryRun ?? false, from, into, url: recordUrl(workspace, into), aliases, hidden: planned.hidden };
+  const base = { dryRun: v.dryRun ?? false, from, into, url: recordUrl(workspace, into), aliases, hidden: planned.hidden, takes };
   if (base.dryRun) return { ...base, rewritten: [...planned.docs, ...records].map((x) => x.place), cannot: planned.cannot, items: items.map((i) => i.key), itemsCannot: [] };
   const message = v.message ?? `${from} folded into ${into}`;
 
@@ -100,7 +107,14 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
     }
     // The one that stays no longer names the record it took in.
     const self = (await placedById(tx, p.orgId, stays.id))!;
-    await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), related: swap(self.related, gone.id, stays.id, stays.id), amends: swap(self.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
+    if (takes) {
+      // The decision in force is the successor's: the record keeps its number, its first day, and its own predecessor.
+      const next = (await placedById(tx, p.orgId, gone.id))!;
+      const related = swap([...self.related, ...next.related], gone.id, stays.id, stays.id);
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(next), decided_on: self.decided_on, related, amends: swap(next.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id, superseded_by_id: next.superseded_by_id }, false);
+    } else {
+      await updateDecisionRow(tx, stays.id, { ...fieldsOf(self), related: swap(self.related, gone.id, stays.id, stays.id), amends: swap(self.amends, gone.id, stays.id, stays.id), supersedes_id: self.supersedes_id === gone.id ? null : self.supersedes_id, superseded_by_id: self.superseded_by_id === gone.id ? null : self.superseded_by_id }, true);
+    }
     await takeOver(tx, p.orgId, gone, stays);
     await remember(ctx, tx, p, stays.id, `${message}: ${from} (${gone.title}) is now this record, and ${aliases.join(', ')} ${aliases.length === 1 ? 'resolves' : 'resolve'} here`, 'decision.fold', { folded: { id: gone.id, ref: from, title: gone.title, status: gone.status, decision: gone.decision, said: gone.said } });
   });
@@ -155,8 +169,9 @@ async function takeOver(tx: Db, orgId: string, gone: PlacedRow, stays: PlacedRow
   await tx.query("update things set home_id = $2 where home_id = $1 and kind = 'comment'", [gone.id, stays.id]);
   await tx.query('insert into spine_seams (org_id, workspace_id, n, name, decision_id) select org_id, workspace_id, n, name, $2 from spine_seams where decision_id = $1 on conflict do nothing', [gone.id, stays.id]);
   await tx.query("update links set target_id = $2 where target_id = $1 and source_id <> $2", [gone.id, stays.id]);
-  await tx.query('update decisions set supersedes_id = null where supersedes_id = $1', [gone.id]);
-  await tx.query('update decisions set superseded_by_id = null where superseded_by_id = $1', [gone.id]);
+  // A record the folded one superseded, or was superseded by, links to the one that stays.
+  await tx.query('update decisions set supersedes_id = $2 where supersedes_id = $1 and id <> $2', [gone.id, stays.id]);
+  await tx.query('update decisions set superseded_by_id = $2 where superseded_by_id = $1 and id <> $2', [gone.id, stays.id]);
   await tx.query("update thing_aliases set thing_id = $2 where thing_id = $1", [gone.id, stays.id]);
   await tx.query("insert into thing_aliases (org_id, kind, home_id, name, thing_id) values ($1, 'record', $2, $3, $4) on conflict (org_id, kind, home_id, name) do update set thing_id = excluded.thing_id", [orgId, gone.registry_id, String(gone.number), stays.id]);
   // Its numbers are aliases of the one that stays now; the delete keeps them.
@@ -172,6 +187,7 @@ export function foldText(r: FoldReport, publicUrl: string): string {
   if (r.hidden) out.push('', `${r.hidden} more cite it in places you cannot open; the alias keeps them resolving.`);
   if (r.items.length) out.push('', `${r.dryRun ? 'Would link' : 'Linked'} to ${r.into}: ${r.items.join(', ')}. An approved one that pinned ${r.from} reads stale until its owner looks again.`);
   if (r.itemsCannot.length) out.push('', 'Could not move:', ...r.itemsCannot.map((x) => `- ${x.key}: ${x.reason}`));
-  if (!r.dryRun) out.push('', `Write what ${r.into} says now with vantage_patch, if you have not: the fold moves no prose.`);
+  if (r.takes) out.push('', `${r.into} ${r.dryRun ? 'would take' : 'took'} ${r.from}'s body and status: it is the decision in force, under its own number.`);
+  if (!r.dryRun) out.push('', `Write what ${r.into} says now with vantage_patch${r.takes ? `, so it reads as one decision with no story of ${r.from}` : ', if you have not: the fold moves no prose'}.`);
   return out.join('\n');
 }
