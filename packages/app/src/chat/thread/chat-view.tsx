@@ -129,6 +129,8 @@ export interface ChatViewProps {
   readonly embedded?: boolean;
   /** The page the person writes from, read as each message goes so Sprout knows it: the dock's page. */
   readonly page?: (() => PageRef | undefined) | undefined;
+  /** What the person has open beside a door's pane, read as each new message goes, for the message to point at: the email Outlook shows. */
+  readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined;
   /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
   readonly today?: boolean;
   /** What a door outside the hub handed in (VAN-5076): asked as a card, sent only on the person's yes, and then done. */
@@ -158,7 +160,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false, handIn, onHandedIn }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, today = false, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -333,15 +335,16 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     // Read once: an arm made while this send is on its way belongs to the next message.
     const arm = freshAvailable ? freshArms.read(key) : undefined;
     const sendKey = `send-${++sends.current}`;
-    // A hand-in goes as it was asked, without the files that wait in the box.
+    // A hand-in goes as it was asked, without the files that wait in the box; any other message points at what the pane's app has open.
     const sending = points ? [] : files.take(key);
+    const pointing = points ?? pointsNow?.(shown);
     const from0 = shown;
     const wasNew = isNewChatState;
     captureComposerRect();
     // The box docks and the words show at once; the hub's answer follows.
     void runMobileComposerTransition(
       () => {
-        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}), ...(sending.length ? { files: shownDraftFiles(sending) } : {}), ...(points ? { points } : {}) }]);
+        setPending((all) => [...all, { key: sendKey, text: said, conversation: from0, known: messageIds(conversation), ...(isWorking && !now ? { queued: true } : {}), ...(sending.length ? { files: shownDraftFiles(sending) } : {}), ...(pointing ? { points: pointing } : {}) }]);
         drafts.clear(key);
         if (wasNew) setDockedFor(key);
       },
@@ -383,7 +386,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         // Each file goes up first, and the message names what the hub kept.
         const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
         const at = page?.();
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}), ...(points ? { points } : {}) });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}), ...(pointing ? { points: pointing } : {}) });
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));

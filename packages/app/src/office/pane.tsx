@@ -4,7 +4,7 @@
  * pages use. The pane signs the person in through a window of the app's
  * own the first time (door-host.ts), and keeps the session after.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Refused } from '../lib/api.ts';
 import { carrySession } from '../lib/door.ts';
@@ -14,6 +14,7 @@ import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import type { DoorHost } from './door-host.ts';
 import { keepSession, keptSession } from './sign-in.ts';
+import { pointAt, type Told } from './mail.ts';
 
 type PaneState = { readonly kind: 'checking' } | { readonly kind: 'out'; readonly said?: string } | { readonly kind: 'in'; readonly configured: boolean };
 
@@ -47,6 +48,14 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
 
   useEffect(() => void check(), [check]);
 
+  // A message points at what the app has open beside the pane, so "this" is the email the person reads.
+  const told = useRef<Told | undefined>(undefined);
+  const pointsNow = useCallback((conversation: string | null) => {
+    const next = pointAt(door?.open?.(), conversation, told.current);
+    told.current = next.told;
+    return next.points;
+  }, [door]);
+
   const signIn = (): void => {
     if (!door) return setState({ kind: 'out', said: 'Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.' });
     door.signIn(origin).then(
@@ -61,7 +70,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
   if (state.kind === 'in')
     return (
       <div className="spane">
-        <SproutDock configured={state.configured} page={undefined} from={paneDock} inPane />
+        <SproutDock configured={state.configured} page={undefined} from={paneDock} inPane pointsNow={pointsNow} />
       </div>
     );
   return (

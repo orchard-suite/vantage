@@ -2745,7 +2745,12 @@ export interface IndexTarget {
 - Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
   from a button on a mail being read or written. The hub serves its mail
   add-in's manifest at `/office/outlook.xml`, with an id of its own; it
-  signs in through the same dialog as Word and PowerPoint.
+  signs in through the same dialog as Word and PowerPoint. A message
+  written in the pane points at the email open beside it (VAN-5076), as
+  Send to Vantage does: the first in a conversation, and again when the
+  person opens another email or another conversation. A conversation
+  that runs on a host takes those points too, as the lines its agent
+  reads the email by.
 - Sprout in Teams (VAN-5030 point 4, the second door) is the same page as
   a personal tab, at `/teams/tab`. The hub serves the Teams app's package
   at `/teams/sprout.zip`, for a person or an admin to upload: a manifest

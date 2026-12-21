@@ -17,8 +17,7 @@ import { keepTurnThings, type EndedTurn } from './turn-things.ts';
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
-import { channelName, maybe } from '../db/db.ts';
+import { channelName, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
@@ -28,6 +27,7 @@ import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { actsWaiting, untoldActs } from './act-store.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
+import { withPoints, type GoPoints } from '../go/acts.ts';
 import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 
 /** Where a machine's line hears that a command waits for it. */
@@ -81,12 +81,13 @@ interface Waiting {
   readonly text: string;
   readonly fresh: boolean;
   readonly scheduled: boolean;
+  readonly points: GoPoints | null;
   /** The turn it was steered into before, which let it go unread: the conversation shows it already. */
   readonly steered: string | null;
 }
 
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-const QUEUED = "select q.id, q.text, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q";
+const QUEUED = "select q.id, q.text, q.points, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q";
 
 /** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
 async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
@@ -157,10 +158,10 @@ export async function hostName(db: Db, at: Pick<Hosted, 'id' | 'title'>, text: s
   return `Vantage: ${at.title || titleFrom(wordsOf(text)) || 'a conversation'}`.slice(0, 200);
 }
 
-/** What the agent is handed for a message: what the conversation was sent from goes once, before the person's first words, and how each card it left ended since (GRF-2014), as they go to Sprout's own. */
-async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, text: string): Promise<string> {
+/** What the agent is handed for a message: what the conversation was sent from goes once, before the person's first words, and how each card it left ended since (GRF-2014), as they go to Sprout's own; what a door handed in follows the words. */
+async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, m: Pick<Waiting, 'text' | 'points'>): Promise<string> {
   const [about, told] = [await untoldAbout(db, at.id), await untoldActs(db, at.id)];
-  return [about ? aboutText(about) : '', told ?? '', wordsOf(text)].filter((x) => x).join('\n\n');
+  return [about ? aboutText(about) : '', told ?? '', withPoints(wordsOf(m.text), m.points)].filter((x) => x).join('\n\n');
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one. One its person has no place for waits, closed, until one of theirs goes quiet. */
@@ -207,8 +208,8 @@ async function steer(tx: Db, at: Hosted, turn: string): Promise<void> {
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
   if (!next || next.scheduled || next.fresh || next.steered !== null) return;
   await tx.query("update sprout_queue set state = 'taken', turn = $2, steered = $2 where id = $1", [next.id, turn]);
-  await appendIn(tx, at.id, [{ kind: 'sent', id: next.id, text: next.text }]);
-  await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next.text) });
+  await appendIn(tx, at.id, [{ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) }]);
+  await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next) });
 }
 
 /** A steer the agent never read waits again, for the next turn. */
@@ -222,11 +223,11 @@ async function step(tx: Db, at: Hosted): Promise<void> {
   if (at.state === 'opening') return;
   if (at.held !== null) {
     // A turn the hub took a message into, whose send the host has yet to take.
-    const m = await maybe<{ id: string; text: string }>(tx, "select q.id, q.text from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.state = 'taken'", [at.id, at.held]);
+    const m = await maybe<Pick<Waiting, 'id' | 'text' | 'points'>>(tx, "select q.id, q.text, q.points from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.state = 'taken'", [at.id, at.held]);
     const turn = at.held;
     if (m && at.state === 'closed') return open(tx, at, m.text);
     await keep(tx, at, { held: null });
-    if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, words: await wordsFor(tx, at, m.text) });
+    if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, words: await wordsFor(tx, at, m) });
   }
   if (await maybe(tx, `select 1 as runs from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [at.id])) return;
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
@@ -240,12 +241,12 @@ async function step(tx: Db, at: Hosted): Promise<void> {
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
-    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}) }]),
-    ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(wordsOf(next.text)) }]),
+    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}) }]),
+    ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(wordsOf(next.text) || next.points?.subject || '') }]),
     { kind: 'state', state: 'working' },
   ]);
   if (at.fresh) await keep(tx, at, { fresh: false });
-  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next.text) });
+  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next) });
 }
 
 /** The host will not run the conversation: the message that waited is shown with why, and its turn ends failed. */
@@ -260,7 +261,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
     turn = `trn_${randomId()}`;
     message = next.id;
     await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
-    bodies.push({ kind: 'sent', id: next.id, text: next.text });
+    bodies.push({ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) });
   }
   bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' });
   await appendIn(tx, at.id, bodies);
