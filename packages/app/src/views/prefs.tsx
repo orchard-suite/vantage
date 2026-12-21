@@ -19,7 +19,7 @@ import { AgentFace, KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.t
 import { MenuButton, Segmented, Switch, WriteError } from '../kit/controls.tsx';
 import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
-import { DeskReadRow, PersonaRow } from './prefs-desk-read.tsx';
+import { DeskReadRow, HostRow, PersonaRow } from './prefs-desk-read.tsx';
 import { FactsRow } from './prefs-facts.tsx';
 import { StandingRow } from './prefs-standing.tsx';
 import { ModelRow, Tools } from './prefs-holds.tsx';
@@ -295,6 +295,7 @@ function Sprout({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonly w:
       <StandingRow kept={m.prefs['sprout.instructions']} s={s} w={w} />
       <FactsRow facts={m.prefs['person.facts']} s={s} busy={busy} />
       {m.sprout ? <ModelRow mine={m.prefs['sprout.model']} admin={m.sprout.model.admin} locked={m.sprout.model.locked} onPick={(v) => (v ? s.save('sprout.model', v) : s.reset('sprout.model'))} /> : null}
+      {m.sprout ? <HostRow machines={m.sprout.machines} mine={m.prefs['sprout.host']} onPick={(v) => (v ? s.save('sprout.host', v) : s.reset('sprout.host'))} /> : null}
       {m.sprout ? <PersonaRow open={m.sprout.personas.open} org={m.sprout.personas.org} mine={m.prefs['sprout.persona']} onPick={(v) => (v ? s.save('sprout.persona', v) : s.reset('sprout.persona'))} /> : null}
       <DeskReadRow allowed={m.sprout?.deskRead ?? false} on={m.prefs['sprout.desk-read']} onFlip={(v) => s.save('sprout.desk-read', v)} />
     </Sec>

@@ -72,7 +72,7 @@ export interface PrefsModel {
   /** The reader's saved views on the reader's own tier: each by name, where it shows, its link, and where a removal goes (VAN-5044). */
   readonly views?: readonly SavedView[];
   /** The reader's own Sprout, where this hub runs one and the page is the reader's own tier: the longest standing instructions it keeps. */
-  readonly sprout?: { readonly max: number; /** Whether an admin turned the Desk's morning read on for the hub, so the person may turn it on for themselves (VAN-5042 point 13). */ readonly deskRead: boolean; /** The personas open to the person and the organization's default, for their own default (VAN-5046 point 7). */ readonly personas: { readonly open: readonly string[]; readonly org: string }; /** The model an admin set for the person, and whether they locked it (ORC-0080 point 6). */ readonly model: { readonly admin?: string; readonly locked: boolean } };
+  readonly sprout?: { readonly max: number; /** Whether an admin turned the Desk's morning read on for the hub, so the person may turn it on for themselves (VAN-5042 point 13). */ readonly deskRead: boolean; /** The personas open to the person and the organization's default, for their own default (VAN-5046 point 7). */ readonly personas: { readonly open: readonly string[]; readonly org: string }; /** The model an admin set for the person, and whether they locked it (ORC-0080 point 6). */ readonly model: { readonly admin?: string; readonly locked: boolean }; /** The machines the person named as hosts, for the one their conversations run on first (ORC-0077 point 4). */ readonly machines: readonly string[] };
   /** What the reader holds, as the estate's Toolshed says, by pack (ORC-0080 point 3); absent where the hub reads none, or on the organization's tier. */
   readonly packs?: Holding;
   /** Where this hub runs Sprout, on either tier: how its chat draws a conversation is a preference like any other. */
@@ -118,6 +118,8 @@ export function prefsModel(o: {
   readonly deskRead: boolean;
   readonly personas: { readonly open: readonly string[]; readonly org: string };
   readonly model?: { readonly admin?: string; readonly locked: boolean };
+  /** The machines the person named as hosts. */
+  readonly machines?: readonly string[];
   readonly packs?: Holding;
   /** The reader's own saved queries. */
   readonly saved?: readonly SavedQuery[];
@@ -149,7 +151,7 @@ export function prefsModel(o: {
     ...(o.desk && !o.org ? { desk: o.desk } : {}),
     ...(o.org ? {} : { views: (o.saved ?? []).map((q) => ({ name: q.name, where: q.space ? `Shared in ${spaceName(q.space)}` : 'Yours', href: `/queries/${encodeURIComponent(q.slug)}`, api: `/api/v1/queries/${encodeURIComponent(q.slug)}` })) }),
     ...(o.sprout ? { chat: true as const } : {}),
-    ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX, deskRead: o.deskRead, personas: o.personas, model: o.model ?? { locked: false } } } : {}),
+    ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX, deskRead: o.deskRead, personas: o.personas, model: o.model ?? { locked: false }, machines: o.machines ?? [] } } : {}),
     ...(o.packs && !o.org ? { packs: o.packs } : {}),
   };
 }

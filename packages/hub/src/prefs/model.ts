@@ -97,9 +97,11 @@ export const PREFS = {
   'person.facts': { schema: z.array(FactSchema).max(FACTS_MAX), fallback: [], personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
   'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
-  /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
   /** The model the person's new conversations start on (ORC-0080 point 6); empty follows what an admin set for them, else the agent template's or the hub's. Theirs alone. */
   'sprout.model': { schema: z.string().trim().max(100), fallback: '', personal: true },
+  /** The machine of the person's own their conversations run on first, while the hub reaches it (ORC-0077 point 4); empty, or a machine away, runs them where the hub's settings say. Theirs alone. */
+  'sprout.host': { schema: z.string().trim().max(200), fallback: '', personal: true },
+  /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
   'sprout.persona': { schema: z.union([z.literal(''), z.string().regex(PERSONA_NAME)]), fallback: '', personal: true },
   /** Which of Sprout's steps the chat draws (sprout/chat-view.ts). */
   'sprout.tools': { schema: z.enum(CHAT_TOOLS), fallback: 'showAll' },

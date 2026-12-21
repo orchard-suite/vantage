@@ -4,6 +4,7 @@
  * connections, and each space's settings. The old addresses answer here:
  * /account sends to Tokens and connections.
  */
+import { hostsOf } from '../sprout/hosts.ts';
 import { holding } from '../toolshed/packs.ts';
 import { readDeskCount } from './rail-badges.ts';
 import { spaceCode } from '../tracking/codes.ts';
@@ -95,7 +96,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const email = org ? undefined : (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [p.userId]))[0]?.email?.toLowerCase();
     const set = email ? sprout.people.get(email) : undefined;
     const packs = email ? await holding(ctx.config, email) : undefined;
-    const view = prefsModel({ model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+    const machines = org ? [] : (await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId })).map((h) => h.machine);
+    const view = prefsModel({ machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
     const title = org ? 'Default preferences' : 'General';
     return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config), packs: packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
   });
