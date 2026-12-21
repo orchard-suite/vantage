@@ -43,7 +43,7 @@ import { HeroHead } from './item-hero.tsx';
 import { FindProof } from './item-proof.tsx';
 import { AtWork, atWork } from './item-at-work.tsx';
 import { Go, StartSteps, startTime } from './item-start.tsx';
-import { dock } from '../frame/dock-store.ts';
+import { dock, useDock } from '../frame/dock-store.ts';
 import type { RunSheet as Sheet } from '../../../hub/src/web/item-run.ts';
 
 /** What the Sprout button says it does once the reader has a conversation on the item (VAN-5085). */
@@ -259,7 +259,10 @@ function Band({ m }: { readonly m: ItemModel }) {
   // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
   const lead = whose === 'Not your move' ? undefined : first;
   // The one way to the reader's conversation on the item, whatever opened it: the step's button, Start, or a chat that claimed it (VAN-5085).
-  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
+  // The conversation already open in the dock beside the page needs no button (VAN-5087) to reach it: one only shows when the dock is closed or shows another.
+  const docked = useDock();
+  const beside = !!m.sprout?.open && docked.open && docked.conversation === m.sprout.open.id;
+  const step = m.sprout && !beside ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.open ? 'Continue in Sprout' : m.sprout.button} says={m.sprout.open ? OPEN_SAYS : STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} opens={m.sprout.open?.id} /> : null;
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.

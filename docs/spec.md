@@ -2672,7 +2672,13 @@ export interface IndexTarget {
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
   clean-up deletes what is untouched longer than an admin keeps (90 days
-  unless set, `/api/sprout/retention`). An organization may keep
+  unless set, `/api/sprout/retention`). The hub keeps a person's list to
+  what they use (VAN-5087), since the work lives on items: a conversation
+  opened on an item whose step moved on, or whose item it worked to done
+  closed, is settled once it is at rest and deleted a day later, unless its
+  person wrote to it after the work ended; any conversation untouched for a
+  week is settled, and a new message brings it back. Pinned, snoozed,
+  working, and claim-holding conversations are left alone. An organization may keep
   conversations as records instead (VAN-5029): a floor on how long each is
   kept whatever its person deletes, holds that stop the clean-up, and
   compliance readers it names, who search and read kept conversations at

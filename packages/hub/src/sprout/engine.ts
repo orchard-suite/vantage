@@ -34,6 +34,8 @@ import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sessionLayers } from './layers-text.ts';
 import { COMPACT, compactQuiet } from './quiet.ts';
+import { tidyConversations } from './tidy.ts';
+import { forgetAttachments } from './attachments.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { WEB_TOOLS } from './web.ts';
 import { skillsNote, writePlugins } from './skills/session.ts';
@@ -51,6 +53,8 @@ export const COMPACT_AT = 333_000;
 /** A copy that stops beating loses its conversations after this long. */
 export const LEASE_MS = 30_000;
 const BEAT_MS = 10_000;
+/** How often a copy tidies its people's conversation lists (tidy.ts). */
+const TIDY_MS = 60_000;
 /** After letting in what it can, a copy waits this long, then tells the conversations still in line that they wait. */
 const TELL_MS = 1_500;
 /**
@@ -116,6 +120,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   const rested = new Map<string, number>();
   const log = ctx.log.child({ surface: 'sprout', runner });
   let beat: ReturnType<typeof setInterval> | undefined;
+  let tidied = 0;
   let tell: ReturnType<typeof setTimeout> | undefined;
   let filling: Promise<void> | undefined;
   let again = false;
@@ -293,6 +298,13 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           }
           // A conversation gone quiet is compacted while its cache still lives (VAN-5042 point 8).
           for (const id of await compactQuiet(ctx.db, ctx.config.SPROUT_CACHE)) log.info('sprout.quiet.compact', { conversationId: id });
+          // Finished and quiet conversations leave their people's lists (VAN-5087).
+          if (Date.now() - tidied >= TIDY_MS) {
+            tidied = Date.now();
+            const done = await tidyConversations(ctx.db);
+            await forgetAttachments(ctx.blob, done.removed);
+            if (done.settled.length || done.removed.length || done.hidden.length) log.info('sprout.tidy', { settled: done.settled.length, removed: done.removed.length, hidden: done.hidden.length });
+          }
           // What a copy that died left behind is in the line again once its lease runs out.
           await fill();
         })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));

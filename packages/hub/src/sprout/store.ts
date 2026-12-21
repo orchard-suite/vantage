@@ -466,16 +466,30 @@ export async function deleteConversations(db: Db, owner: Owner, ids?: readonly s
   return db.transaction(async (tx) => {
     const which = ids ? 'and id = any($3::text[])' : '';
     const args = ids ? [owner.orgId, owner.userId, ids] : [owner.orgId, owner.userId];
-    // Told before they go: an item a deleted conversation worked shows it no more (VAN-5085).
-    await tellItemPeople(tx, (await tx.query<{ id: string }>(`select id from sprout_conversations where org_id = $1 and user_id = $2 ${which}`, args)).map((r) => r.id));
-    // A kept conversation leaves the person's list at once and stays a record until the sweep removes it (VAN-5029).
-    const hidden = await tx.query<{ id: string; session_id: string | null }>(`update sprout_conversation_rows set hidden_at = now(), day = null where org_id = $1 and user_id = $2 and kept and hidden_at is null ${which} returning id, session_id`, args);
-    const removed = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversations where org_id = $1 and user_id = $2 and not kept ${which} returning id, session_id`, args);
-    await forgetSessions(tx, [...removed, ...hidden]);
-    const gone = [...removed, ...hidden].map((g) => g.id);
-    if (gone.length) await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), gone.join(','));
-    return { removed: removed.map((g) => g.id), hidden: hidden.map((g) => g.id) };
+    const chosen = (await tx.query<{ id: string }>(`select id from sprout_conversations where org_id = $1 and user_id = $2 ${which}`, args)).map((r) => r.id);
+    return removeConversations(tx, chosen);
   });
+}
+
+/**
+ * Takes these conversations out of their people's lists for good, whoever
+ * they belong to. A kept one leaves the list at once and stays a record
+ * until the sweep removes it (VAN-5029); any other is deleted, with its
+ * Claude Code transcript. Its item's people and its own person are told.
+ * Answers the ids deleted, whose files go next, and those hidden. Run it
+ * inside a transaction.
+ */
+export async function removeConversations(tx: Db, ids: readonly string[]): Promise<{ readonly removed: string[]; readonly hidden: string[] }> {
+  if (!ids.length) return { removed: [], hidden: [] };
+  // Told before they go: an item a deleted conversation worked shows it no more (VAN-5085).
+  await tellItemPeople(tx, ids);
+  const hidden = await tx.query<{ id: string; user_id: string; session_id: string | null }>('update sprout_conversation_rows set hidden_at = now(), day = null where id = any($1::text[]) and kept and hidden_at is null returning id, user_id, session_id', [ids]);
+  const removed = await tx.query<{ id: string; user_id: string; session_id: string | null }>('delete from sprout_conversations where id = any($1::text[]) and not kept returning id, user_id, session_id', [ids]);
+  await forgetSessions(tx, [...removed, ...hidden]);
+  const byPerson = new Map<string, string[]>();
+  for (const g of [...removed, ...hidden]) byPerson.set(g.user_id, [...(byPerson.get(g.user_id) ?? []), g.id]);
+  for (const [userId, gone] of byPerson) await tx.notify(channelName(SPROUT_PERSON_PREFIX, userId), gone.join(','));
+  return { removed: removed.map((g) => g.id), hidden: hidden.map((g) => g.id) };
 }
 
 /** What the sweep keeps past a conversation's age: in records, the floor and the holds. */
