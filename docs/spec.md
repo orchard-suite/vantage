@@ -2050,7 +2050,10 @@ export interface IndexTarget {
   names one, and its token carries both the agent and the person. Its
   reach is the person's. The person sees each agent under Tokens and
   connections and disconnects it, which ends its tokens and grants at
-  once. A grant made before agents becomes one on its next refresh.
+  once. A grant made before agents becomes one on its next refresh. A
+  person's own token used at `/mcp` (one given to a plugin by hand)
+  becomes an agent the first time, named after the token, so every call
+  with it is that agent's and its session's key is kept (VAN-3167).
 - Issuer tokens: with `OIDC_API_SCOPE`, `/mcp` also takes an access token
   the OIDC issuer signed for the hub with that scope, acting as the person,
   so an agent platform set up by hand to sign people in with the issuer

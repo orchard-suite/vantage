@@ -55,6 +55,21 @@ export async function agentForClient(db: Db, a: NewAgent): Promise<AgentRow> {
   return found ?? createAgent(db, { ...a, client });
 }
 
+/**
+ * The agent a person's own token is once an agent signs in at /mcp with it
+ * (a plugin given a token made by hand): one per token, made the first time
+ * and kept on the token, so every later call with it is that agent's, as a
+ * grant's are, and its session's key is kept (VAN-3167).
+ */
+export async function agentForToken(db: Db, orgId: string, userId: string, tokenId: string): Promise<AgentRow> {
+  const t = await maybe<{ name: string; agent_id: string | null }>(db, 'select name, agent_id from tokens where id = $1 and user_id = $2', [tokenId, userId]);
+  const held = t?.agent_id ? await agentById(db, t.agent_id) : undefined;
+  if (held) return held;
+  const agent = await agentForClient(db, { orgId, userId, name: t?.name ?? 'an agent', client: `token:${tokenId}` });
+  await db.query('update tokens set agent_id = $2 where id = $1 and agent_id is null', [tokenId, agent.id]);
+  return agent;
+}
+
 export async function agentById(db: Db, id: string): Promise<AgentRow | undefined> {
   return maybe<AgentRow>(db, 'select * from agents where id = $1', [id]);
 }
