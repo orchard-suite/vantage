@@ -1862,9 +1862,18 @@ export interface IndexTarget {
     and the gap is the use on days its person reported nothing. A chart
     shows each day's use, the part reported, and the month's pace; a
     grid shows each person's and app's days, reported, used with nothing
-    reported, or none, so who uses AI and never reports stands out. A
-    gateway read that fails keeps its last good count and says how old
-    it is. With no gateway the page shows what runs reported, and the
+    reported, or none, so who uses AI and never reports stands out.
+    Where Tally also answers what each person's machines sent it
+    (`/v1/agents/people`), the page shows three counts side by side
+    (VAN-5091): Used, Machines, and Hub. They are never added: the
+    gateway's count is the total, and a day where machines sent more
+    than the gateway counted is a finding. The chart draws three bars a
+    day, the grid colors a day blue when the hub heard it, purple when
+    only a machine sent it, and striped when only the gateway saw it,
+    and app keys sit apart, since no machine sends them. A person is
+    matched to a member by email, else by name. A
+    gateway or machine read that fails keeps its last good count and
+    says how old it is. With no gateway the page shows what runs reported, and the
     grid shows who ran agents and sent no cost. A month picker reads
     past months, and the month downloads as CSV
     (`/admin/money.csv?month=`). Below, every limit is a row that opens
