@@ -17,9 +17,9 @@ const answering = (release: string): void => {
 
 test('a live refresh after the hub released a new model shape opens the page in full instead of crashing the old code', async () => {
   if (typeof location === 'undefined') Object.assign(globalThis, { location: new URL('https://hub.example') });
-  builtFor('1.0.0');
-  answering('1.0.0');
+  const mine = builtFor('1.0.0');
+  answering(mine);
   expect((await fetchPage('/w/shop/decisions/SHOP-1')).kind).toBe('page');
-  answering('1.1.0');
+  answering(`${mine}-next`);
   expect(await fetchPage('/w/shop/decisions/SHOP-1')).toEqual({ kind: 'elsewhere', href: '/w/shop/decisions/SHOP-1' });
 });

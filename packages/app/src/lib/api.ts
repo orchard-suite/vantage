@@ -102,9 +102,9 @@ export type Fetched =
 /** The hub release this app came with: the first frame's. */
 let built: string | undefined;
 
-/** Takes in the release of a frame; only the first one counts, since the app's code is the code that came with it. */
-export function builtFor(release: string): void {
-  built ??= release;
+/** Takes in the release of a frame and answers the app's own: only the first one counts, since the app's code is the code that came with it. */
+export function builtFor(release: string): string {
+  return (built ??= release);
 }
 
 /**
