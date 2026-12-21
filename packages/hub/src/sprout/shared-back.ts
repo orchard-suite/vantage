@@ -70,7 +70,7 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; template: string | null; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, template, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
   const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
@@ -79,7 +79,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
   const chat = person ? chatText(r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
-  const model = person ? (await pickModel(ctx, person, { pick: r.model, template: true })).model : r.model;
+  const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),

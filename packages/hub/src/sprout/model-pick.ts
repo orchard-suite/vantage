@@ -2,9 +2,12 @@
  * Which model a person's conversation runs on (ORC-0080 point 6), in one
  * order: the model an admin locked for them; else the one picked in the
  * conversation; else their own default (`sprout.model`); else the one an
- * admin set for them; else, on an agent template, the template's own,
- * which the runtime fills where the hub names none; else the hub's own
- * Sprout model, which an admin sets and is Opus until they do (VAN-5088).
+ * admin set for them; else, on an agent template its person picked, the
+ * template's own, which the runtime fills where the hub names none; else
+ * the hub's own Sprout model, which an admin sets and is Opus until they
+ * do (VAN-5088). The template an estate runs every conversation on when
+ * its person picks none is the hub's seat, not a pick, so it takes the
+ * hub's model.
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
@@ -17,11 +20,11 @@ export interface ModelPick {
   readonly locked: boolean;
 }
 
-/** The model a conversation of p's takes: `pick` is the one picked in it, and `template` says it runs on an agent template. */
-export async function pickModel(ctx: Pick<AppContext, 'db'>, p: { readonly orgId: string; readonly userId: string }, o: { readonly pick?: string | undefined; readonly template?: boolean } = {}): Promise<ModelPick> {
+/** The model a conversation of p's takes: `pick` is the one picked in it, and `template` names the agent template it runs on. */
+export async function pickModel(ctx: Pick<AppContext, 'db'>, p: { readonly orgId: string; readonly userId: string }, o: { readonly pick?: string | undefined; readonly template?: string | undefined } = {}): Promise<ModelPick> {
   const [settings, prefs, who] = await Promise.all([sproutSettings(ctx.db, p.orgId), readPrefs(ctx.db, p.userId), maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [p.userId])]);
   const admin = who?.email ? settings.people.get(who.email.toLowerCase()) : undefined;
   if (admin?.lock) return { model: admin.model, locked: true };
-  const model = o.pick || prefs['sprout.model'] || admin?.model || (o.template ? '' : settings.model);
+  const model = o.pick || prefs['sprout.model'] || admin?.model || (o.template !== undefined && o.template !== settings.hostTemplate ? '' : settings.model);
   return { model, locked: false };
 }

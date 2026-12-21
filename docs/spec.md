@@ -2659,8 +2659,9 @@ export interface IndexTarget {
   an admin locked for the person, else the one picked in the
   conversation, else the person's own default (`sprout.model`, on their
   settings page), else the one an admin set for them, else on an agent
-  template the template's own, else the hub's Sprout model (`model` at
-  `sprout`, Opus until an admin sets another, VAN-5088). An admin sets and locks a
+  template the person picked the template's own, else the hub's Sprout
+  model (`model` at `sprout`, Opus until an admin sets another, VAN-5088),
+  which the template an estate seats every conversation on takes too. An admin sets and locks a
   person's model at `sprout` (`people: [{ person, model, lock }]`); a
   locked model hides the box's pick and the settings page says who set
   it. When the list cannot

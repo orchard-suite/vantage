@@ -107,5 +107,9 @@ describe("Sprout's instruction layers", () => {
     expect(await pickModel(t.ctx, cal)).toEqual({ model: 'opus', locked: false });
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: `model: sonnet\n${withPeople(false)}` }] });
     expect(await pickModel(t.ctx, cal)).toEqual({ model: 'sonnet', locked: false });
+    // A template its person picked keeps its own model; the one the estate seats everyone on takes the hub's.
+    await admin.call('vantage_write', { writes: [{ address: 'sprout', text: `model: sonnet\nhosts:\n  shared: true\n  template: seat\n${withPeople(false)}` }] });
+    expect(await pickModel(t.ctx, cal, { template: 'seat' })).toEqual({ model: 'sonnet', locked: false });
+    expect(await pickModel(t.ctx, cal, { template: 'tuned-job' })).toEqual({ model: '', locked: false });
   });
 });
