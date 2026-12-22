@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.6](https://github.com/orchard-suite/vantage/compare/v7.161.5...v7.161.6) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** draw a look above the background ([8f1b756](https://github.com/orchard-suite/vantage/commit/8f1b756f57ecd4242f76f4db97c6df155adc7e67))
+* **vantage:** draw a look's slide while reading ([cc113cf](https://github.com/orchard-suite/vantage/commit/cc113cf99d827f742ba03feb558072d127328bb5))
+
 ## [7.161.5](https://github.com/orchard-suite/vantage/compare/v7.161.4...v7.161.5) (2026-12-22)
 
 ### Bug Fixes
