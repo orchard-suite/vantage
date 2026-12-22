@@ -11,10 +11,11 @@ import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
 import { actBody } from '../../../hub/src/web/desk-stage-model.ts';
 import { deskHref, detailOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
-import { askLane as laneOf, type AskLane, type TodayAsk, type WidgetData } from '../../../hub/src/web/today-model.ts';
+import { askLane as laneOf, withoutAsks, type AskLane, type TodayAsk, type WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
+import { useGone, type Gone } from '../lib/gone.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, WhyTokens } from '../views/desk-marks.tsx';
@@ -27,21 +28,28 @@ const LANES: readonly AskLane[] = ['approve', 'answer', 'decide', 'do'];
 const inPlace = (a: Act): boolean => !a.needsNote && !a.ticks && !a.needs?.inputs.length && !a.needs?.elsewhere.length;
 
 /** An ask's acts that need nothing, pressed in place, and Open. */
-function Acts({ a, open, quiet, answer }: { readonly a: TodayAsk; readonly open: string; readonly quiet?: boolean; readonly answer?: { readonly on: boolean; readonly flip: () => void } }) {
+function Acts({ a, open, gone, quiet, answer }: { readonly a: TodayAsk; readonly open: string; readonly gone: Gone; readonly quiet?: boolean; readonly answer?: { readonly on: boolean; readonly flip: () => void } }) {
   const { refresh, say } = useActs();
   const [busy, setBusy] = useState(false);
   const r = a.row;
   const acts = (a.stage?.acts ?? []).filter(inPlace);
+  // The ask leaves as it is pressed, and the next takes its place; one that did not go through comes back with why.
   const press = (act: Act): void => {
     setBusy(true);
+    gone.hide(r.id);
     send<{ readonly state?: string; readonly message?: string }>('POST', act.api, actBody(act, '', [], 0), { 'idempotency-key': crypto.randomUUID() })
       .then((j) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
         say(`${r.key}: ${act.outcome ? act.outcome.after : `${act.label}, done.`}`);
-        return refresh();
       })
-      .catch((e: Error) => say(e.message || 'That did not work.'))
-      .finally(() => setBusy(false));
+      .catch((e: Error) => {
+        gone.show(r.id);
+        say(`${r.key}: ${e.message || 'That did not work.'}`);
+      })
+      .finally(() => {
+        setBusy(false);
+        void refresh();
+      });
   };
   return (
     <div className="ak-acts" role="group" aria-label="Your answer">
@@ -70,7 +78,7 @@ function Acts({ a, open, quiet, answer }: { readonly a: TodayAsk; readonly open:
 }
 
 /** The ask that leads: its lane, why it is next, its title, where it sits, and its answer in place. */
-function Next({ a, total }: { readonly a: TodayAsk; readonly total: number }) {
+function Next({ a, total, gone }: { readonly a: TodayAsk; readonly total: number; readonly gone: Gone }) {
   const { refresh, say } = useActs();
   const r = a.row;
   const open = deskHref('needs', r.id);
@@ -104,19 +112,20 @@ function Next({ a, total }: { readonly a: TodayAsk; readonly total: number }) {
           <ItemQuestion
             card={question.card}
             onDone={(text) => {
+              gone.hide(r.id);
               say(`${r.key}: ${text}`);
               void refresh();
             }}
           />
         </div>
       ) : null}
-      {question && !(a.stage?.acts ?? []).some(inPlace) ? null : <Acts a={a} open={open} />}
+      {question && !(a.stage?.acts ?? []).some(inPlace) ? null : <Acts a={a} open={open} gone={gone} />}
     </article>
   );
 }
 
 /** One ask in the queue: its lane's mark, its title, where it sits, and its acts; a question opens its form under the row. */
-function Row({ a }: { readonly a: TodayAsk }) {
+function Row({ a, gone }: { readonly a: TodayAsk; readonly gone: Gone }) {
   const { refresh, say } = useActs();
   const [answering, setAnswering] = useState(false);
   const r = a.row;
@@ -138,12 +147,13 @@ function Row({ a }: { readonly a: TodayAsk }) {
           </span>
         </span>
       </div>
-      <Acts a={a} open={open} quiet {...(question ? { answer: { on: answering, flip: () => setAnswering((o) => !o) } } : {})} />
+      <Acts a={a} open={open} gone={gone} quiet {...(question ? { answer: { on: answering, flip: () => setAnswering((o) => !o) } } : {})} />
       {question && answering ? (
         <div className="ak-q ak-rq">
           <ItemQuestion
             card={question.card}
             onDone={(text) => {
+              gone.hide(r.id);
               say(`${r.key}: ${text}`);
               void refresh();
             }}
@@ -154,8 +164,11 @@ function Row({ a }: { readonly a: TodayAsk }) {
   );
 }
 
-export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; readonly size: WidgetSize }) {
+export function AsksWidget({ data: read, size }: { readonly data: WidgetData['asks']; readonly size: WidgetSize }) {
   const [lane, setLane] = useState<AskLane | undefined>();
+  // What the reader acted on leaves at once, though the read after the act may still list it.
+  const gone = useGone(read.rows.map((a) => a.row.id));
+  const data = withoutAsks(read, gone.ids);
   const [next, ...rest] = data.rows;
   // The rows hold the queue's first asks and each lane's own first asks past them (VAN-5057 point 3).
   const shown = (lane ? rest.filter((a) => laneOf(a.row) === lane) : rest).slice(0, data.shown);
@@ -168,7 +181,7 @@ export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; 
       {next ? (
         <>
           {/* Keyed by the ask, so the one that takes the lead after a press starts with its own acts, never the last one's busy press. */}
-          <Next key={next.row.id} a={next} total={data.total} />
+          <Next key={next.row.id} a={next} total={data.total} gone={gone} />
           {rest.length ? (
             <div className="ak-queue">
               <div className="ak-lanes" role="group" aria-label="Show one lane">
@@ -187,7 +200,7 @@ export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; 
                 <>
                   <ul className="ak-list">
                     {shown.map((a) => (
-                      <Row key={a.row.id} a={a} />
+                      <Row key={a.row.id} a={a} gone={gone} />
                     ))}
                   </ul>
                   {past > 0 ? (
