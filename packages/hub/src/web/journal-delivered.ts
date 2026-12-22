@@ -50,7 +50,8 @@ export interface JournalDelivery {
   readonly things: readonly { readonly kind: ThingKind; readonly title: string; readonly href: string }[];
 }
 
-/** The most deliveries one day shows, and the most of a page one shows before it says where the rest is. */
+/** The most runs of a day read, as the Today page reads them; the most deliveries one day shows; and the most of a page one shows before it says where the rest is. */
+const READ = 200;
 const SHOWN = 24;
 const PAGE_CHARS = 40_000;
 const DAY_MS = 86_400_000;
@@ -117,7 +118,8 @@ export async function journalDelivered(
   if (ws.kind !== 'personal' || ws.owner_user_id !== p.userId) return [];
   const start = instantOf(Date.parse(`${day}T00:00:00Z`));
   const end = instantOf(Date.parse(`${day}T00:00:00Z`) + DAY_MS);
-  const all = (await deliveredBetween(ctx, p, start, end, SHOWN)).filter(shown).sort((a, b) => a.at.getTime() - b.at.getTime());
+  // The journal job runs after every turn, so its runs are left out before the day's deliveries are counted.
+  const all = (await deliveredBetween(ctx, p, start, end, READ)).filter(shown).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, SHOWN);
   const cache = new Map<string, Promise<Set<string>>>();
   const newestFirst = [...versions].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   // Only a subject of the open day has a time it was written; one kept in the restricted area is placed by its neighbors.
