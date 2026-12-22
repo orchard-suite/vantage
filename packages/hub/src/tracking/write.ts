@@ -30,7 +30,7 @@ import { gradeOfMove } from './grade.ts';
 import { isProofClose } from './proof-close.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, findItems, requireAuthor, requireNotManaged, type Found } from './access.ts';
+import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -573,7 +573,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
-  requireAuthor(f);
+  requireAuthorOrAsker(f);
   const t = text.trim();
   if (!t) throw badRequest('a note has text');
   if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));

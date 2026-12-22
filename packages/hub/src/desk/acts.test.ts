@@ -12,6 +12,8 @@ import { aboutOf } from '../sprout/about.ts';
 import { append, createConversation } from '../sprout/store.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
 import { NO_TOKENS } from '../sprout/meter.ts';
+import { forgetRuns } from '../jobs/meter.ts';
+import { runsThing } from '../tracking/runs-text.ts';
 
 async function world() {
   const s = await seeded();
@@ -97,5 +99,10 @@ describe('what jobs did for a person', () => {
     const talk = await createConversation(t.ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId }, '', SHARED_HOST, 'day-brief', 'run-3');
     await append(t.ctx.db, talk.id, [{ kind: 'turn.started', turn: 'trn-1', model: '' }, { kind: 'turn.ended', turn: 'trn-1', outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: 'Its sandbox did not open' }, { kind: 'state', state: 'failed' }]);
     expect(await deskRun(t.ctx, bob.principal, 'run-3')).toMatchObject({ state: 'failed', why: 'Its sandbox did not open' });
+    // Once the meter counts the failed run, its card and its page still say why, and its person's runs text lists it.
+    forgetRuns();
+    expect(await deskRun(t.ctx, bob.principal, 'run-3')).toMatchObject({ state: 'failed', why: 'Its sandbox did not open' });
+    expect(await runsThing(t.ctx, bob.principal, '~', undefined)).toContain('day-brief, ');
+    expect(await runsThing(t.ctx, bob.principal, '~', undefined)).toContain('failed: Its sandbox did not open');
   });
 });

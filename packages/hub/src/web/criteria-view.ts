@@ -16,4 +16,5 @@ export const CRITERIA_CSS = `
 .work-tick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .work-tick .field{height:30px}
 .work-tick [name=value]{flex:1;min-width:min(220px,100%)}
+.work-tick-proof{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
 `;

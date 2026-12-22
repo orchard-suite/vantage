@@ -258,6 +258,12 @@ export function requireAuthor(f: Found): void {
   if (f.caller.role !== 'author') throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you and nothing else; other changes are for people who write its space`);
 }
 
+/** Throws 403 unless the caller writes the item's workspace, or is its asker: an asker adds a note, with files, to their own request and nothing else, even when they cannot write its space (VAN-3155 point 12, VAN-2004). */
+export function requireAuthorOrAsker(f: Found): void {
+  if (f.item.askerId && f.item.askerId === f.caller.userId && !f.caller.job && !f.locked && !f.managed && !f.bundled) return;
+  requireAuthor(f);
+}
+
 /**
  * Throws 403 unless the caller may work the item (VAN-3010): claim it, renew
  * the claim, and write the run that finishes it. Its workspace's authors and

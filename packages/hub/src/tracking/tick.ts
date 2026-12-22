@@ -46,7 +46,7 @@ function evidenceOf(input: TickInput): Given {
   if (kind === 'picture') return { pictureRef: input.picture!.trim() };
   const value = input[kind]!.trim();
   if (value.length > EVIDENCE_MAX) throw badRequest(tooLong('evidence', value.length, `evidence is at most ${EVIDENCE_MAX} characters; attach a longer account as a file and name it in a note`));
-  if (kind === 'commit' && !COMMIT.test(value)) throw badRequest(`commit ${value} is not a SHA; give it as the SHA, or repository@sha`);
+  if (kind === 'commit' && !COMMIT.test(value)) throw badRequest(`commit ${value} is not a SHA; give it as the SHA, or repository@sha, or give a note to say in words how it was met`);
   return kind === 'commit' ? { commit: value } : kind === 'check' ? { check: value } : { note: value };
 }
 

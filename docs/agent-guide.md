@@ -6219,6 +6219,8 @@ runs.
   a scope id (`program:payments`) or a space slug. Name a window with
   `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
   and later windows, and past twenty runs, the read that goes on.
+  Under them it lists your own jobs in that window that failed or never
+  ran, each with its run and why, so you can say what broke.
 - Runs read at three zooms (VAN-3081). `runs/<scope>` is one scope or
   space. `runs/~` is every space your person may open: all of
   their agent work in one place. `runs/estate` is every space in the
@@ -7411,7 +7413,9 @@ the runtime writes, and a named agent here that signs in with an
 automation token of its own. With the hub's catalog setting
 (`CATALOG_ASK`), any item may run on any template the catalog lets its
 reader see (ORC-0077 point 10). A template held for vetting is seen by
-its vetting audience alone, so only they may use it.
+its vetting audience alone, so only they may use it. When a new version
+of a template waits to be vetted, everyone else keeps the version
+released to them before it, and the runtime runs that one.
 
 Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
@@ -7840,6 +7844,9 @@ kind: { name: Payments risks, base: risk }
   first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
+- An asker adds a note, and attaches a file, to their own request, even
+  when they cannot write its space (VAN-3155 point 12). Nothing else on
+  it is theirs to change but the moves its lifecycle gives them.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). A member's request may go straight to
