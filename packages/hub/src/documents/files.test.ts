@@ -3,7 +3,7 @@ import { withReader, world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { headVersion, documentBySlug } from './repo.ts';
 import { storedBundle } from './derived.ts';
-import { PAGE_TYPE } from './files.ts';
+import { PAGE_TYPE, servedInputs } from './files.ts';
 import { SLIDE_PAGE_POLICY } from '../http.ts';
 
 // A 1 by 1 PNG.
@@ -118,5 +118,26 @@ describe("an HTML slide's own page (VAN-3033)", () => {
     const ws = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.slug]))[0]!;
     const stored = await storedBundle(t.ctx, (await headVersion(t.ctx.db, (await documentBySlug(t.ctx.db, ws.id, 'talk'))!))!);
     expect(stored!.bundle).not.toContain('data:text/html');
+  });
+
+  test('a preview names the page a reader opens, and another preview makes and looks up no page again', async () => {
+    const t = await talk();
+    const ws = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.slug]))[0]!;
+    const doc = (await documentBySlug(t.ctx.db, ws.id, 'talk'))!;
+    const version = (await headVersion(t.ctx.db, doc))!;
+    const preview = () => servedInputs(t.ctx, { workspaceId: ws.id, documentId: doc.id, address: `${t.made.slug}/talk`, version });
+    const first = await preview();
+    const page = first.resources.addresses?.pages['slides/prices.html'];
+    expect(page).toMatch(/^vantage-page:[0-9a-f]{64}$/);
+    const asked: string[] = [];
+    const { size, put } = t.ctx.blob;
+    t.ctx.blob.size = (key) => (asked.push(key), size.call(t.ctx.blob, key));
+    t.ctx.blob.put = (key, ...rest) => (asked.push(key), put.call(t.ctx.blob, key, ...rest));
+    try {
+      expect((await preview()).resources.addresses?.pages['slides/prices.html']).toBe(page);
+    } finally {
+      Object.assign(t.ctx.blob, { size, put });
+    }
+    expect(asked.filter((k) => k.startsWith('pages/'))).toEqual([]);
   });
 });
