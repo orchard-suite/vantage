@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.160.0](https://github.com/orchard-suite/vantage/compare/v7.159.0...v7.160.0) (2026-12-22)
+
+### Features
+
+* **vantage:** start a job after its person's other job ([8c5f34a](https://github.com/orchard-suite/vantage/commit/8c5f34a335932e8dd3de5bf6aa4e1a483291628c))
+
 ## [7.159.0](https://github.com/orchard-suite/vantage/compare/v7.158.0...v7.159.0) (2026-12-22)
 
 ### Features
