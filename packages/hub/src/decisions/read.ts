@@ -108,7 +108,7 @@ type Voiced = Pick<Decision, 'deciders' | 'said'> & { readonly accepted?: { read
 /**
  * Records as this reader may see them (VAN-0030): what its person said,
  * word for word, only for the people who decided it and the person who
- * accepted it. Everyone else reads it as the hub reworded it, in `words`.
+ * accepted it. Everyone else reads only what they decided, as the hub wrote it, in `words`.
  * A revision's snapshot passes through here too.
  */
 export async function veiled<D extends Voiced>(db: Db, p: Principal, ds: readonly D[]): Promise<D[]> {

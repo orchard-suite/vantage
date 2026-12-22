@@ -124,6 +124,57 @@ export function checkLine(ref: string, line: string | undefined, title: string, 
   if (missing.length) throw badRequest(`${ref}'s position line states ${listed(missing)}, and its Decision does not. The line is built from the Decision alone (VAN-0015): its Design, Context, and Consequences bind nobody. Take it out of the line, or have its person decide it ${GUIDE}`);
 }
 
+/** Words in a row an agent's text may not copy from what its person said (VAN-0030). */
+const COPY_RUN = 8;
+
+/** A text's words for the copy check: code, links, and citations are names, never speech. */
+function spoken(text: string): string[] {
+  const prose = text.replace(/```[\s\S]*?```|`[^`\n]*`|https?:\/\/\S+/g, ' ').replace(CITATION_TOKEN, ' ');
+  return prose.toLowerCase().match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu) ?? [];
+}
+
+function runs(words: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i + COPY_RUN <= words.length; i++) out.push(words.slice(i, i + COPY_RUN).join(' '));
+  return out;
+}
+
+/** What a record shows every reader, as one text: everything but what its person said. */
+export interface Shown {
+  readonly title: string;
+  readonly context: string;
+  readonly decision: string;
+  readonly design?: string | undefined;
+  readonly consequences: string;
+  readonly alternatives: readonly { readonly option: string; readonly rejected: string }[];
+  readonly position?: { readonly line?: string | undefined } | null | undefined;
+}
+
+export const shownOf = (r: Shown): string => [r.title, r.context, r.decision, r.design ?? '', r.consequences, ...r.alternatives.flatMap((a) => [a.option, a.rejected]), r.position?.line ?? ''].join('\n');
+
+/**
+ * The first run of words a text copies from what its person said and `since` did not hold, or undefined.
+ * A choice picked on a card ("Asked: ... Answered: ...") is the agent's own question, so it is never speech to copy.
+ */
+export function copiedRun(said: readonly string[], text: string, since = ''): string | undefined {
+  const theirs = said.filter((l) => !/^\s*Asked:/.test(l)).flatMap((l) => runs(spoken(l)));
+  if (!theirs.length) return undefined;
+  const mine = new Set(runs(spoken(text)));
+  const held = new Set(runs(spoken(since)));
+  return theirs.find((r) => mine.has(r) && !held.has(r));
+}
+
+/**
+ * Refuses an agent's write that copies its person's words into what every reader sees. Only the people who decided a
+ * record read what they said as they said it (VAN-0030): the agent writes the rest in its own words. Text the record
+ * held before the write passes, and so does a person's own write.
+ */
+export function checkCopied(p: Pick<Principal, 'agent' | 'surface'>, ref: string, said: readonly string[], text: string, since = ''): void {
+  if (!isAgent(p)) return;
+  const run = copiedRun(said, text, since);
+  if (run) throw badRequest(`${ref} copies its person's words into what every reader sees ("${run}"). Only the people who decided a record read what they said as they said it (VAN-0030): write its title, Context, Decision, Design, and the rest in your own plain words, and keep theirs in said: alone ${GUIDE}`);
+}
+
 /** Refuses an agent's change to an accepted record's Design that gives no reason; with one, it needs no ruling. */
 export function checkDesignReason(p: Pick<Principal, 'agent' | 'surface'>, row: Pick<PlacedRow, 'status' | 'design' | 'prefix' | 'number'>, design: string, message: string | undefined): void {
   if (!isAgent(p) || row.status !== 'accepted' || design === row.design || message?.trim()) return;
