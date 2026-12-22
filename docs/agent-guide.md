@@ -7840,6 +7840,9 @@ kind: { name: Payments risks, base: risk }
   first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
+- An asker adds a note, and attaches a file, to their own request, even
+  when they cannot write its space (VAN-3155 point 12). Nothing else on
+  it is theirs to change but the moves its lifecycle gives them.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). A member's request may go straight to

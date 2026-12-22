@@ -193,6 +193,8 @@ export interface ItemModel {
   /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
   readonly card: OneCard;
   readonly author: boolean;
+  /** Whether the reader adds notes: an author, or the asker of their own request (VAN-3155 point 12). */
+  readonly notes?: true;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
   readonly held: boolean;
@@ -519,6 +521,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.start && !c.proposal ? { start: m.start } : {}),
     ...(m.builds && !c.proposal ? { builds: true as const } : {}),
     author: m.author,
+    ...(m.notes ? { notes: true as const } : {}),
     held: m.held,
     watching: m.watching,
     ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed?.until ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}), ...(m.snoozed?.follows ? { follows: `${m.snoozed.follows.key} ${m.snoozed.follows.title}` } : {}) } }),

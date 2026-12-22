@@ -302,6 +302,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       author: f.caller.role === 'author',
+      ...(f.caller.role === 'author' || (f.item.askerId === p.userId && !f.locked && !f.managed && !f.bundled) ? { notes: true as const } : {}),
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
       snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),

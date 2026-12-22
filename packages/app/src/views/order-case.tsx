@@ -191,7 +191,7 @@ export function OrderCase({ m, p }: { readonly m: ItemModel; readonly p: OrderPa
       <Steer m={m} p={p} />
       <details className="oc-log">
         <summary>Everything that happened ({m.timeline.total})</summary>
-        <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
+        <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
       </details>
     </div>
   );
