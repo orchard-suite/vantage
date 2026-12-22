@@ -37,6 +37,7 @@ import { recordMiss, writerOf } from '../tracking/card-misses.ts';
 import { actorOf } from '../tracking/write.ts';
 import { approvalCards } from './approval-card.ts';
 import { explainedOf } from './card-facts.ts';
+import { explainSteps, sproutExplainsSteps, stepsExplained, stepsPressed } from './explain-steps.ts';
 import { cardBox } from '../tracking/card-box.ts';
 import { questionOf } from './stage.ts';
 import { COLD_READER } from './cold-reader.ts';
@@ -104,6 +105,12 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
   if (!on) throw new HttpError(409, `${f.item.key} no longer shows this card. Read it again.`);
   const claimed = await workingRun(ctx, f.item);
   const conversation = claimed ? undefined : await runOnItem(ctx, p, f);
+  if (on.card.steps?.length) {
+    // A card of steps asks whether each is still needed: the hub looks again, and whoever asked says why, or takes it back.
+    const shown = await explainSteps(ctx, p, f, cardId, { claimed, conversation, writer: on.writer });
+    await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'explain', writer: on.writer, itemId: f.item.id, card: cardId });
+    return shown;
+  }
   const run = claimed ?? (conversation ? `conversation:${conversation.id}` : undefined);
   if (!run) {
     if (!sproutConfigured(ctx.config)) throw new HttpError(404, 'this hub has no Sprout to explain with; use Something else to ask a person');
@@ -131,6 +138,9 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
 /** What a card's Explain shows now, for the page that waits on it. */
 export async function explainedOn(ctx: AppContext, p: Principal, ref: string, cardId: string): Promise<Explained> {
   const f = await findItem(ctx, p, ref);
+  const q = f.item.questions.find((x) => x.id === cardId);
+  // A card of steps is known by its first open step, which may be done or taken back since the press.
+  if (q?.step || (!q && (await stepsPressed(ctx, f.item.id, cardId)))) return (await stepsExplained(ctx, f.item, { userId: p.userId, teamIds: p.teamIds }, true)) ?? {};
   return (await explainedOf(ctx, f.item, cardId)) ?? {};
 }
 
@@ -150,6 +160,7 @@ async function sproutExplains(ctx: AppContext, press: Press, o: ExplainRun): Pro
   if (!p) throw new Error('the person who pressed is gone');
   const [row] = await ctx.db.query<{ key: string }>('select key from items where id = $1', [press.item_id]);
   const f = row ? await findItem(ctx, p, row.key) : undefined;
+  if (f && (await stepsPressed(ctx, f.item.id, press.card))) return sproutExplainsSteps(ctx, p, f, o);
   const on = f ? await cardOn(ctx, p, f, press.card) : undefined;
   if (!f || !on) throw new Error('the item no longer shows this card');
   const def = f.kind.definition;

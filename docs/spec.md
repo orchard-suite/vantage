@@ -4121,7 +4121,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   metered call on Sprout's own credential, with the card's facts and
   the cold reader's instructions (`desk/cold-reader.md`), the one file
   the daily eval run judges by too. The card reads
-  `GET /cards/<item>/explain` until the words are there. A press is an `explain-asked` event that
+  `GET /cards/<item>/explain` until the words are there. On a card of
+  steps Explain asks whether each step is still needed (VAN-0014 points
+  6 and 7, as ruled for steps; `desk/explain-steps.ts`): the hub looks
+  at every step again, then the side that asked says why each one left
+  is still needed, on its row (`explain: "<title>"`), or takes it back
+  with the reason. Sprout reads the steps nobody who asked is there
+  for. It never takes one back: it says a step may not be needed and
+  notes whoever asked.
+  The card's summary is the hub's own words, counted from the item's
+  events since the press. A press is an `explain-asked` event that
   names who wrote the card. Misses are counted (VAN-0014 point 9,
   `tracking/card-misses.ts`): an Explain press, a card left for a
   conversation (`POST /cards/<item>/back`), an ask the hub refused
@@ -6379,14 +6388,32 @@ same anchors the page draws).
   that changed, as its own system names it, such as a secret's URL. It
   is a hint: the hub looks at once at each open step whose check reads
   one of them or names it in `watch`, a connector such a step names runs
-  now, and a step ends only on what that look reads. A save on the hub
-  (an item's event, a record, a page) wakes one pass over the steps that
-  read this hub, held back five seconds so a burst is one pass. The net
-  runs that pass every five minutes. A step that reads through a
-  connector has the connector's own runs as its net. Each look is
-  counted in `vantage.step.looks`, by when it was taken and what it
-  found, and each step's end in `vantage.step.ends`, by how; the
-  friction page charts how each person's steps ended, from `step_ends`.
+  now, and a step ends only on what that look reads. The catalog says
+  the same of the things it keeps with `orrery.entities.changed`, data
+  `{ entities }`, each as `kind/key`, which wakes each step whose check
+  reads that thing in the catalog. The hub never looks inside another
+  system: a check reads this hub, the catalog as the step's person
+  (`GET /v1/entities/<kind>/<key>?for=`), a connector, or a tool on the
+  gate's shelf, and keeps no address or credential of its own. Where
+  the hub cannot read the thing (a step with `unseen` and a `watch`, or
+  a `tool` check on a hub nothing reads as a person for), the report is
+  kept on the step as a `heard` event, shown on its row with the time,
+  and the side that asked is told to try what the step is for: the run
+  that holds the item by a note, the session that waits by a `woke`
+  event marked `hint`, which leaves its wait in place. A try that works
+  ends the step as found by the asking side (`withdraw` with
+  `done: true`). A save on the hub (an item's event, a record, a page)
+  wakes one pass over the steps that read this hub, held back five
+  seconds so a burst is one pass. The net runs every five minutes over
+  the steps that read this hub or the catalog. A step that reads
+  through a connector has the connector's own runs as its net. Each
+  look is counted in `vantage.step.looks`, by when it was taken and what
+  it found; each report kept in `vantage.step.reports`; and each step's
+  end in `vantage.step.ends`, by how, and for one seen done by the
+  sight that saw it (`via`) and what woke the look (`woke`), so a found
+  step with `woke` of `net` is a change no report told of. The friction
+  page charts how each person's steps ended, and its text says by what
+  sight and what woke each look, from `step_ends`.
 - A connector has a slug, unique in its workspace; every observed key is
   `slug:id`, and a document binds to a connector of its own workspace by
   that prefix. A run queues an overlay only for the documents of the

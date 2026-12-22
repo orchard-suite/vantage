@@ -62,6 +62,9 @@ function runFields(d: EventData): Record<string, unknown> {
     case 'explain-asked':
     case 'explained':
       return { question: d.asked };
+    // A report that a thing a step watches changed (VAN-3188): the run that waits tries what the step was for.
+    case 'heard':
+      return { question: d.asked, thing: d.thing };
     case 'unasked':
       return { rule: d.rule, ask: d.ask };
     case 'told':

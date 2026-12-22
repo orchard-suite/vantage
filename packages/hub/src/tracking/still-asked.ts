@@ -7,6 +7,7 @@
  */
 import { isAgent, type Principal } from '../auth/principal.ts';
 import type { EventData, ItemState, Question } from './state.ts';
+import { headOf } from './question-shape.ts';
 
 /** Whether the caller is the side that asked: the one who asked, an agent acting for that person, or, for a question the hub asked, the item's owner and their agents, for whom the hub asked it. */
 export function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
@@ -23,14 +24,18 @@ const QUOTE_MAX = 80;
 /**
  * What an agent's write adds to its answer when it changed an item that
  * still holds a question its side asked: the newest such question and how
- * to withdraw it. Empty for a person, a module, a write that settles
+ * to withdraw it, or each open step by its title. Empty for a person, a module, a write that settles
  * nothing, or an item with no open question of the caller's side.
  */
 export function stillAsked(p: Principal, s: ItemState | undefined, events: readonly { readonly id: string; readonly data: EventData }[]): string {
   if (!s || !isAgent(p) || p.module) return '';
   if (!events.some((e) => e.id === s.id && SETTLING.has(e.data.type))) return '';
-  const q = [...s.questions].reverse().find((x) => askingSide(x, s, p));
+  const mine = [...s.questions].reverse().filter((x) => askingSide(x, s, p));
+  const q = mine[0];
   if (!q) return '';
+  // Each open step is its own fact: a change may have settled one and not the rest, so each is named by its title.
+  const steps = mine.filter((x) => x.step);
+  if (steps.length > 1) return `; your side's ${steps.length} steps on ${s.key} are still open (${steps.map((x) => `"${headOf(x.text)}"`).join('; ')}): if this settled one, withdraw it by its title (withdraw: {question: its title, note: the fact that settled it}), or it waits on a person`;
   const words = (q.header ?? q.text).replace(/\s+/g, ' ').trim();
   const quote = words.length > QUOTE_MAX ? `${words.slice(0, QUOTE_MAX - 1)}…` : words;
   return `; your side's question on ${s.key} is still open ("${quote}"): if this settled it, withdraw it (withdraw: {note: the fact that settled it}), or it waits on a person`;

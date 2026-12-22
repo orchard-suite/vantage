@@ -10,7 +10,7 @@ import type { DeskModel } from '../web/desk-model.ts';
 import { actBody, type Act, type StageView } from '../web/desk-stage-model.ts';
 import { findItem } from './access.ts';
 import { cardOf } from './read.ts';
-import { link, put } from './write.ts';
+import { link, put, release } from './write.ts';
 import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
 import { withdrawQuestion } from './questions.ts';
@@ -234,7 +234,25 @@ describe('a step a person must do', () => {
     // The model keeps how each step ended, once however often a stretch is folded, and built again it holds the same.
     await steps.fold(t.ctx.db, 0, await bound());
     await steps.rebuild(t.ctx.db, await bound());
-    expect(await t.ctx.db.query('select how, user_id from step_ends order by position')).toEqual([{ how: 'found', user_id: ada.principal.userId }, { how: 'found', user_id: ada.principal.userId }]);
+    expect(await t.ctx.db.query('select how, via, woke, user_id from step_ends order by position')).toEqual([{ how: 'found', via: 'hub', woke: 'event', user_id: ada.principal.userId }, { how: 'found', via: 'hub', woke: 'saved', user_id: ada.principal.userId }]);
+
+    // A step the hub cannot read keeps the report on its row, once however often it is delivered, and the run that asked is told to try.
+    await fileStep(t.ctx, session, 'ADA-1', { late: 'The vendor asked for a new key after the first steps.', steps: [{ title: 'Rotate the disk key', needs: 'hands', unseen: UNSEEN, watch: ['https://vault.example/secrets/disk-key'] }] }, 's2');
+    expect(await changed('e4', 'https://vault.example/secrets/disk-key/v3')).toMatchObject({ steps: 1, found: 0, kept: 1 });
+    expect(await changed('e4', 'https://vault.example/secrets/disk-key/v3')).toMatchObject({ steps: 1, kept: 0 });
+    expect((await item('ADA-1')).questions[0]!.heard).toMatchObject({ by: 'Forwarder', thing: 'https://vault.example/secrets/disk-key/v3' });
+    expect((await t.ctx.db.query("select 1 from item_events where type = 'noted' and data ->> 'to' = 'run-aaaa1111' and data ->> 'text' like '%\"done\": true%'")).length).toBe(1);
+    // With its run gone, the session that waits is woken to try, and its wait holds: a try that fails is still woken by the answer.
+    await release(t.ctx, session, 'ADA-1', undefined, 'r1');
+    expect(await changed('e5', 'https://vault.example/secrets/disk-key/v4')).toMatchObject({ kept: 1 });
+    expect(await item('ADA-1')).toMatchObject({ waiter: { run: 'run-aaaa1111' }, resume: { run: 'run-aaaa1111', woke: true } });
+    // Only the side that asked ends it on its own try, and it is counted as its own sight after a report.
+    const bea = await t.bearer('bea');
+    expect((await refusal(withdrawQuestion(t.ctx, bea.principal, 'ADA-1', { question: 'Rotate the disk key', note: 'It works.', done: true }, 'w0'))).status).toBeGreaterThanOrEqual(403);
+    await withdrawQuestion(t.ctx, session, 'ADA-1', { question: 'Rotate the disk key', note: 'The backup signed in with the new key.', done: true }, 'w1');
+    expect((await item('ADA-1')).questions).toEqual([]);
+    await steps.fold(t.ctx.db, 0, await bound());
+    expect((await t.ctx.db.query('select how, via, woke from step_ends order by position desc limit 1'))[0]).toEqual({ how: 'tried', via: 'agent', woke: 'event' });
   });
 
   test('a check reads nothing its asker cannot: an address they cannot read is refused when the step is sent', async () => {

@@ -4,7 +4,8 @@ import { testApp, type TestApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from '../tracking/access.ts';
-import { ask } from '../tracking/questions.ts';
+import { ask, withdrawQuestion } from '../tracking/questions.ts';
+import { fileStep } from '../tracking/step-ask.ts';
 import { claim } from '../tracking/work.ts';
 import { put } from '../tracking/write.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
@@ -125,6 +126,49 @@ describe('Explain on a card', () => {
     expect((await item()).questions.map((q) => q.id)).toEqual([id]);
     // An explanation is short enough for a phone.
     expect(ask(t.ctx, agent, 'ADA-1', 'x'.repeat(1_201), 'x2', { explain: true })).rejects.toThrow('at most 1200 characters');
+  });
+
+  test('on a card of steps whoever asked says why each is still needed or takes it back, and Sprout never takes back a step another side asked', async () => {
+    const { t, ada, agent, item, card, press, events, said, shown, write } = await world();
+    const bob = await t.bearer('bob');
+    const unseen = 'Only the cache host shows it.';
+    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'hands', unseen }, { title: 'Open the cache port', needs: 'hands', unseen }] }, 's1');
+    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'hands', unseen }] }, 's2');
+    const titles = async () => (await item()).questions.map((q) => q.text);
+
+    // Nobody who asked is there, so Sprout reads them. It says why one is needed. Of the other it may only say it looks unneeded: the step stays open.
+    const id = (await card()).id!;
+    expect((await press(id, 'e1')).body).toMatchObject({ writing: 'sprout', steps: { done: false } });
+    said.text = '[{"step": 1, "needed": true, "why": "The cache cannot start without its key."}, {"step": 2, "needed": false, "why": "The port was opened when the host was set up."}]';
+    expect(await write()).toBe(1);
+    expect(await titles()).toEqual(['**Add the cache key**', '**Open the cache port**', '**Sign the cache order**']);
+    const after = await card();
+    expect(after.steps?.map((s) => s.said)).toEqual([{ text: 'The cache cannot start without its key.', by: 'sprout' }, { text: 'The port was opened when the host was set up.', by: 'sprout', doubt: true }]);
+    expect(after.explained?.steps).toMatchObject({ head: 'Explained by Sprout', done: true });
+    expect(await events('withdrawn')).toEqual([]);
+
+    // Bob did not ask his step: Sprout may only say it looks unneeded, and tell the side that asked. The step stays open.
+    const bobs = (await questionOf(t.ctx, bob.principal, await findItem(t.ctx, bob.principal, 'ADA-1'))).card;
+    expect((await t.json('/api/v1/cards/ADA-1/explain', { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'b1' }, body: JSON.stringify({ card: bobs.id }) })).status).toBe(200);
+    said.text = '[{"step": 1, "needed": false, "why": "The order was signed last week."}]';
+    expect(await write()).toBe(1);
+    expect(await events('withdrawn')).toEqual([]);
+    expect((await questionOf(t.ctx, bob.principal, await findItem(t.ctx, bob.principal, 'ADA-1'))).card.steps?.map((s) => s.said)).toEqual([{ text: 'The order was signed last week.', by: 'sprout', doubt: true }]);
+    expect((await events('noted')).map((e) => String(e.data['text'])).filter((x) => x.includes('It may not be: The order was signed last week.')).length).toBe(1);
+
+    // With the run that asked at work, it is told to answer for each step by its title, and its why shows on the row.
+    await claim(t.ctx, agent, 'ADA-1', undefined, 'c1');
+    expect((await press((await card()).id!, 'e2')).body).toMatchObject({ writing: 'agent', steps: { done: false } });
+    const told = (await events('noted')).map((e) => e.data).find((d) => d['to'] === 'run-1' && String(d['text']).includes('pressed Explain'));
+    expect(String(told?.['text'])).toContain('"explain": "<the step\'s title>"');
+    expect(String(told?.['text'])).toContain('"Add the cache key"');
+    // A new press starts clean: what was said before is gone until it is said again.
+    expect((await card()).steps?.map((s) => s.said)).toEqual([undefined, undefined]);
+    await ask(t.ctx, agent, 'ADA-1', 'The cache still has no key.', 'x1', { explain: 'Add the cache key' });
+    await withdrawQuestion(t.ctx, agent, 'ADA-1', { question: 'Open the cache port', note: 'The port was opened when the host was set up.' }, 'w1');
+    expect((await card()).steps?.map((s) => s.said)).toEqual([{ text: 'The cache still has no key.', by: 'agent' }]);
+    expect(await shown((await card()).id!)).toMatchObject({ steps: { head: 'Explained by the agent that asked', done: true, back: { summary: 'The agent that asked took one step back', items: ['Open the cache port. The port was opened when the host was set up.'] } } });
+    void ada;
   });
 
   test('only a person presses Explain, and only on a card the item shows', async () => {

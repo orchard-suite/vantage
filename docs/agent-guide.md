@@ -6085,10 +6085,22 @@ A check names one place to look and what done reads as there:
   the card opens. `read` is a JSONPath into the answer, and `pass` the
   values that mean done, each as text. Only an author of the connector's space may
   name it.
-- `{"url": "https://ops.example.com/flags/checkout", "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on."}`
-  is read with a GET as the step's own person, with their rights and
-  never a key of the hub's. A hub with nothing that reads as a person
-  says so on the row and keeps I did it there.
+- `{"catalog": "service/checkout", "read": "$.fields.health", "pass": ["green"], "found": "Checkout is healthy again."}`
+  reads one thing in the estate's catalog by its kind and key, as the
+  step's own person sees it there. `read` is a JSONPath into the thing
+  (`$.fields.<name>`, `$.state`), and `pass` the values that mean done.
+  The catalog already keeps what its sources say of a thing, so this is
+  how the hub sees a fact another system holds: it never looks inside
+  that system itself.
+- `{"tool": "flags-read", "args": {"flag": "checkout"}, "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on.", "watch": ["https://ops.example.com/flags/checkout"]}`
+  names a tool on the gate's shelf that reads as the step's own person,
+  with their rights and never a key of the hub's. It always names what
+  to `watch`. A hub with nothing that reads as a person yet says so on
+  the row and keeps I did it there.
+
+The hub keeps no address and no credential of another system. A fact
+it needs from one comes through the member that owns the sight: the
+catalog, a connector, or a tool on the gate's shelf.
 
 `found` is one sentence a person reads, 200 characters at most: what
 the hub saw, never "check passed". Write the narrowest check that is
@@ -6103,13 +6115,38 @@ system gives it:
 `"watch": ["https://vault.example/secrets/api-token"]`. The estate
 tells the hub when one changes, and the hub looks at once. The event
 is only a hint: the step still ends on what the check reads. A change
-on this hub wakes a `hub` check by itself.
+on this hub wakes a `hub` check by itself, and the catalog tells the
+hub when a thing a `catalog` check reads changed.
 
 Only when no machine can see the step, send `unseen` in place of
 `check`: why, in one line the person reads. Its row keeps I did it, as
 their word. A step with neither is refused. A `secret` step, and an
 `act` step that names its `act`, take neither: the hub sees them end on
 the card.
+
+An `unseen` step still names what its person will change, in a `watch`
+of its own beside `unseen`, when that thing has an address. Nobody
+reads a vault to see a secret arrive: when the estate reports that the
+watched thing changed, the row says so with the time, so its person
+never presses from memory, and you are told to try now what the step
+is for. The run at work hears a note; a session that waits is woken,
+and still waits when its try fails. When your try works, end the step
+yourself, in the words of what you saw:
+`{"item": "SW-12", "withdraw": {"question": "<the step's title>", "note": "The report signed in with the new token.", "done": true}}`.
+The step ends as found, by you. Only the side that asked may do this,
+and only for a step: your try, with your person's rights, is the
+proof.
+
+When your person is not sure a step is still needed, they press
+Explain on the card. The hub looks at every step again, then tells you
+(a note on your next beat, or their message in a Sprout conversation).
+Answer for each open step you asked: still needed,
+`{"item": "SW-12", "ask": "<why, in one or two plain sentences>", "explain": "<the step's title>"}`,
+300 characters at most, which shows on its row; or no longer needed,
+`{"item": "SW-12", "withdraw": {"question": "<the step's title>", "note": "<why>"}}`.
+With nobody who asked there, Sprout reads the steps. It never takes a
+step back: it says a step may not be needed, and leaves a note for
+whoever asked.
 
 An open step with no check takes one when the side that asked sends the
 same step again, with the same title and body and a `check` or an

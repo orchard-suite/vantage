@@ -58,6 +58,9 @@ export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', f
 /** What a link says its other end is, in a person's words. */
 const relWords = (rel: LinkRel): string => (rel === 'came-from' ? 'where it came from' : rel === 'became' ? 'what it turned into' : rel === 'follows' ? 'the goal it carries on' : rel.replace(/-/g, ' '));
 
+/** A thing as a line names it: the last part of its address, where its own system's name for it sits. */
+export const thingName = (address: string): string => decodeURIComponent(address.replace(/[/#?]+$/, '').split(/[/#]/).pop() || address);
+
 /** What an event did, in a few words, with no one named. */
 export function eventWhat(d: EventData, renewals?: Renewals | null): string {
   switch (d.type) {
@@ -164,6 +167,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return 'pressed Explain on its card';
     case 'explained':
       return `explained its card: ${plainText(line(d.text))}`;
+    case 'heard':
+      return `heard from ${d.by} that ${thingName(d.thing)}, which a step watches, changed`;
     case 'checked':
       if (stepOfCheck(d.check) !== undefined) return d.pass ? 'looked at a step' : `looked at a step, and it is not done yet${d.error && !d.missing ? `: ${line(d.error)}` : ''}`;
       return `${d.pass ? 'passed' : 'failed'} check ${d.check}${d.error ? `: ${line(d.error)}` : d.read !== undefined ? `, reading ${line(d.read)}` : ''}`;
