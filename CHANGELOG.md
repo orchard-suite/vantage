@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.146.0](https://github.com/orchard-suite/vantage/compare/v7.145.3...v7.146.0) (2026-12-22)
+
+### Features
+
+* **vantage:** keep the top bar in view while a page scrolls ([7422fa5](https://github.com/orchard-suite/vantage/commit/7422fa5bf1e0c72b7b8f155244d5ffe3fb185316))
+
 ## [7.145.3](https://github.com/orchard-suite/vantage/compare/v7.145.2...v7.145.3) (2026-12-22)
 
 ### Bug Fixes
