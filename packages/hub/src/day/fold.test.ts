@@ -13,7 +13,7 @@ describe('the fold', () => {
   test('an empty day has no chapters and counts nothing', () => {
     const f = foldDay([], NOW);
     expect(f.chapters).toEqual([]);
-    expect(f.counts).toEqual({ in: 0, out: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, settled: 0, runs: 0, made: 0 });
+    expect(f.counts).toEqual({ in: 0, out: 0, saidIn: 0, saidOut: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, settled: 0, runs: 0, made: 0 });
     expect(f.justEnded).toBeUndefined();
   });
 

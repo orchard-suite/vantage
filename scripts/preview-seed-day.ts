@@ -4,7 +4,8 @@
  * so Today's "Your day" has a believable morning to tell. The day is laid
  * out back from the moment the preview starts: a meeting with its
  * transcript, four conversations back to back, a call, a burst of mail
- * between, a meeting that just ended whose transcript is not posted yet,
+ * between, Teams chats and channel posts (`preview-seed-teams.ts`), a
+ * meeting that just ended whose transcript is not posted yet,
  * and one still to come on Zoom. Around them, the calendar's entries: a
  * block of focus, the day's place of work, a tentative lunch talk, and time
  * out of office. Mail carries its marks: some from customers outside the
@@ -19,6 +20,7 @@
  * the tools are on but Ada never signed in for them, as on a first visit.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { teamsGraph } from './preview-seed-teams.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 
@@ -189,11 +191,7 @@ function graph(path: string, query: Readonly<Record<string, string>>): [number, 
     if (tx[2]) return [200, VTT(m)];
     return [200, { value: m.transcript && m.to <= 0 ? [{ id: 't1', createdDateTime: at(m.to + 4) }] : [] }];
   }
-  if (path === '/v1.0/me/chats')
-    return [200, { value: [{ id: 'chat-dee', chatType: 'oneOnOne', webUrl: 'https://teams.example.com/l/chat/chat-dee', lastMessagePreview: { createdDateTime: at(-92) }, members: [{ displayName: 'Ada Example', email: 'ada@example.com', userId: 'u-ada' }, { displayName: 'Dee', email: 'dee@example.com', userId: 'u-dee' }] }] }];
-  if (path === '/v1.0/me/chats/chat-dee/messages')
-    return [200, { value: [{ id: 'call-1', messageType: 'systemEventMessage', createdDateTime: at(-92), eventDetail: { '@odata.type': '#microsoft.graph.callEndedEventMessageDetail', callEventType: 'call', callDuration: 'PT11M', initiator: { user: { id: 'u-dee' } }, callParticipants: [{ participant: { user: { id: 'u-ada', displayName: 'Ada Example' } } }, { participant: { user: { id: 'u-dee', displayName: 'Dee' } } }] } }] }];
-  return [404, { error: { code: 'NotFound' } }];
+  return teamsGraph(path) ?? [404, { error: { code: 'NotFound' } }];
 }
 
 /** A stand-in for the runtime's live sessions and its gate; anything else goes to the next stand-in. */

@@ -21,6 +21,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/run-lane';
 import { RunLane } from '../kit/run-lane.tsx';
 import type { Activity } from '../../../hub/src/day/activity.ts';
+import { saidRuns } from '../../../hub/src/day/fold.ts';
 import { Icon } from '../kit/icon.tsx';
 import { initials } from '../lib/people.ts';
 import { columnsOf, dodge, rowsByPixels } from './day-axis.ts';
@@ -63,7 +64,7 @@ const FACES = 3;
 const MORE_W = 24;
 /** The most room faces take beside a title. */
 const FACES_ROOM = FACE + FACE_STEP * (FACES - 1) + MORE_W;
-/** The mail lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
+/** The Comms lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
 export const MAIL_H = 72;
 const MID = 46;
 const COL = 18;
@@ -167,40 +168,64 @@ function Faces({ a, room, photos }: { readonly a: Activity; readonly room: numbe
   );
 }
 
-export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; readonly outs: readonly Activity[]; readonly l: LaneIn }): ReactNode {
-  const came = columnsOf(ins.map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
-  const sent = columnsOf(outs.map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
+/** What a Comms mark says: a mail by its subject, a chat by who and where, with how many messages. */
+function commsWord(a: Activity, items: readonly Activity[], up: boolean): string {
+  const more = !up && (a.people ?? 0) > 1 ? (a.people ?? 0) - 1 : 0;
+  if (a.kind === 'said-in' || a.kind === 'said-out') {
+    const n = items.length > 1 ? `, ${items.length} messages` : '';
+    const where = a.channel ? `in ${a.channel}` : a.title;
+    return up ? `${a.who[0] ?? 'Someone'} ${a.channel ? 'posted' : 'wrote'} ${a.channel ? where : `in a chat${a.who[0] === a.title ? '' : `, ${where}`}`}${n}${a.mention ? ', names you' : ''}${a.outside ? ', from outside' : ''}${a.bot ? ', not a person' : ''}` : `You wrote ${a.channel ? where : `to ${a.who.join(', ') || where}`}${n}${a.outside ? ', went outside' : ''}`;
+  }
+  return up
+    ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}`
+    : `To ${a.who.join(', ') || 'nobody named'}${more > a.who.length - 1 ? ` and ${more - a.who.length + 1} more` : ''}: ${a.title}${a.manager ? ', to your manager' : ''}${a.outside ? ', went outside' : ''}`;
+}
+
+/** The Comms lane: mail and Teams chats that came above the line, and what the person sent below it. */
+export function commsLane({ ins, outs, l }: { readonly ins: readonly Activity[]; readonly outs: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  // A Teams chat is one mark for its run of messages, at its first; a mail is one mark of its own.
+  const runOf = new Map<string, readonly Activity[]>();
+  const marked = (all: readonly Activity[]): Activity[] => {
+    const said = all.filter((a) => a.kind === 'said-in' || a.kind === 'said-out');
+    const runs = saidRuns(said);
+    for (const r of runs) runOf.set(r.items[0]!.id, r.items);
+    return [...all.filter((a) => a.kind === 'mail-in' || a.kind === 'mail-out'), ...runs.map((r) => r.items[0]!)];
+  };
+  const itemsOf = (a: Activity): readonly Activity[] => runOf.get(a.id) ?? [a];
+  const came = columnsOf(marked(ins).map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
+  const sent = columnsOf(marked(outs).map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
   const at = new Map<string, { x: number; y: number }>();
   const dots: ReactNode[] = [];
   const lay = (s: ReturnType<typeof columnsOf>, up: boolean, stack: number) => {
     for (const m of s.marks) {
       const col = s.columns.get(m.col)!;
       const y = up ? MID - 16 - m.n * STEP : MID + 6 + m.n * STEP;
-      at.set(m.a.id, { x: m.x, y: y + 6 });
+      for (const i of itemsOf(m.a)) at.set(i.id, { x: m.x, y: y + 6 });
       if (m.n >= stack) continue;
       if (col.length > stack && m.n === stack - 1) {
         const rest = col.slice(stack - 1);
+        const all = col.flatMap(itemsOf);
         dots.push(
-          <button key={`n:${m.a.id}`} type="button" className={`rb-many dk-${m.a.kind}`} style={{ left: px(m.x), top: y - 2 }} {...l.mark(`col:${m.a.kind}:${m.col}`, col, `${col.length} ${up ? 'came in' : 'sent'} from ${l.clock(col[0]!.at)}`)}>
+          <button key={`n:${m.a.id}`} type="button" className={`rb-many dk-${up ? 'mail-in' : 'mail-out'}`} style={{ left: px(m.x), top: y - 2 }} {...l.mark(`col:${up ? 'in' : 'out'}:${m.col}`, all, `${col.length} ${up ? 'came in' : 'sent'} from ${l.clock(col[0]!.at)}`)}>
             +{rest.length}
           </button>,
         );
         continue;
       }
       const a = m.a;
+      const items = itemsOf(a);
+      const said = a.kind === 'said-in' || a.kind === 'said-out';
       const face = !!a.photo && !a.other;
-      const more = !up && (a.people ?? 0) > 1 ? (a.people ?? 0) - 1 : 0;
-      const cls = `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${face ? ' m-face' : ''}${a.alert ? ' m-bell' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}`;
-      const said = up
-        ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}`
-        : `To ${a.who.join(', ') || 'nobody named'}${more > a.who.length - 1 ? ` and ${more - a.who.length + 1} more` : ''}: ${a.title}${a.manager ? ', to your manager' : ''}${a.outside ? ', went outside' : ''}`;
+      const more = !said && !up && (a.people ?? 0) > 1 ? (a.people ?? 0) - 1 : 0;
+      const cls = `${said ? ` m-said${up ? '' : ' m-out'}` : ''}${a.channel ? ' m-chan' : ''}${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${face ? ' m-face' : ''}${a.alert || a.bot ? ' m-bell' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}`;
       const photo = face ? l.photos.get(a.photo!) : undefined;
       dots.push(
-        <button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, [a], said)}>
-          {face ? photo ? <img src={photo} alt="" /> : <span aria-hidden="true">{initials(a.who[0] ?? '?')}</span> : a.alert && up && !a.other ? <Icon name="bell" size={9} /> : null}
+        <button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, items, commsWord(a, items, up))}>
+          {face ? photo ? <img src={photo} alt="" /> : <span aria-hidden="true">{initials(a.who[0] ?? '?')}</span> : (a.alert || a.bot) && up && !a.other ? <Icon name="bell" size={9} /> : a.channel ? <span aria-hidden="true">#</span> : null}
           {face ? <i className="rb-way" aria-hidden="true">{up ? '\u2193' : '\u2191'}</i> : null}
+          {face && a.channel ? <i className="rb-hash" aria-hidden="true">#</i> : null}
           {a.manager ? <i className="rb-boss" aria-hidden="true" /> : null}
-          {more ? <i className="rb-also" aria-hidden="true">+{more}</i> : null}
+          {more ? <i className="rb-also" aria-hidden="true">+{more}</i> : items.length > 1 ? <i className="rb-also" aria-hidden="true">{items.length}</i> : null}
         </button>,
       );
     }
@@ -210,7 +235,7 @@ export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; 
   const arcs = outs.flatMap((o) => {
     const a = o.replyTo ? at.get(o.replyTo) : undefined;
     const b = at.get(o.id);
-    return a && b ? [<path key={o.id} d={`M${a.x} ${a.y} C ${a.x} ${b.y}, ${b.x} ${a.y}, ${b.x} ${b.y - 6}`} />] : [];
+    return a && b && (o.kind === 'mail-out' || runOf.get(o.id)) ? [<path key={o.id} d={`M${a.x} ${a.y} C ${a.x} ${b.y}, ${b.x} ${a.y}, ${b.x} ${b.y - 6}`} />] : [];
   });
   return (
     <div className="rb-track rb-mail" style={{ width: px(l.width), height: MAIL_H }}>

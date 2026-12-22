@@ -19,11 +19,13 @@ import { asksSource } from './sources/asks.ts';
 import { itemsSource } from './sources/items.ts';
 import { runsSource } from './sources/runs.ts';
 import { microsoftSource } from './sources/microsoft.ts';
+import { teamsSource } from './sources/microsoft-teams.ts';
+import { channelsSource } from './sources/microsoft-channels.ts';
 import { settledSource } from './sources/settled.ts';
 import { madeSource } from './sources/made.ts';
 
 /** Every source of a day, in the order their gaps are told. */
-export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource];
+export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource, teamsSource, channelsSource];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

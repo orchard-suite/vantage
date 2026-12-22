@@ -1,14 +1,15 @@
 /**
  * Microsoft 365 as a source of a person's day (VAN-3157 points 4 to 9),
  * read on Graph as the person through their own reads at the gate: the
- * mail that came and went (`microsoft-mail.ts`), the calendar, where each
- * meeting's transcript is, and the Teams calls their chats hold. A call
- * that leaves no chat event, such as one on a phone number, is not here.
+ * mail that came and went (`microsoft-mail.ts`), the calendar, and where
+ * each meeting's transcript is. Teams, its chats, calls, and channels, are
+ * sources of their own (`microsoft-teams.ts`), read by their own tool.
  *
  * The calendar holds two kinds: a meeting, which has a join link or other
  * people in it, and an entry, which has neither (time off, a block of
  * focus). Each says how it shows the person's time; a meeting says the app
- * it is joined on and its join link.
+ * it is joined on and its join link, and whether the person declined it.
+ * Which of them Today shows is the person's to pick (`../lanes.ts`).
  *
  * The only things kept are which meeting a join link names and which
  * transcript a meeting posted, by id and only in memory, so a meeting
@@ -24,8 +25,6 @@ export const POSTS_WITHIN_MS = 2 * 3_600_000;
 const EARLY_MS = 30 * 60_000;
 /** How many of a meeting's people its box can show a face for. */
 const FACES = 3;
-/** The most chats a read looks into for calls. */
-const CHATS = 10;
 const KEPT = 512;
 
 interface Event {
@@ -47,44 +46,12 @@ interface Event {
   readonly bodyPreview?: string;
   readonly webLink?: string;
 }
-interface Member {
-  readonly displayName?: string;
-  readonly email?: string;
-  readonly userId?: string;
-}
-interface Chat {
-  readonly id: string;
-  readonly topic?: string | null;
-  readonly chatType?: string;
-  readonly webUrl?: string;
-  readonly lastMessagePreview?: { readonly createdDateTime?: string } | null;
-  readonly members?: readonly Member[];
-}
-interface ChatMessage {
-  readonly id: string;
-  readonly createdDateTime?: string;
-  readonly messageType?: string;
-  readonly eventDetail?: {
-    readonly '@odata.type'?: string;
-    readonly callDuration?: string;
-    readonly callEventType?: string;
-    readonly initiator?: { readonly user?: { readonly id?: string } | null };
-    readonly callParticipants?: readonly { readonly participant?: { readonly user?: { readonly id?: string; readonly displayName?: string } | null } }[];
-  } | null;
-}
 type List<T> = { readonly value?: readonly T[]; readonly '@odata.nextLink'?: string };
-
-/** An ISO 8601 duration as Teams writes a call's length (PT1H2M3S), in milliseconds. */
-export function durationMs(d: string | undefined): number {
-  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(d ?? '');
-  if (!m) return 0;
-  return (((Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 60 + Number(m[4] ?? 0)) * 1000;
-}
 
 const iso = (d: Date): string => d.toISOString();
 
-/** Whether a calendar entry holds the person's time: held, and not declined. */
-export const held = (e: Event): boolean => !e.isCancelled && e.responseStatus?.response !== 'declined' && !!e.start && !!e.end;
+/** Whether a calendar entry stands: not cancelled, and with a start and an end. One the person declined stands, marked so. */
+export const stands = (e: Event): boolean => !e.isCancelled && !!e.start && !!e.end;
 
 const SHOW: Readonly<Record<string, ShowAs>> = { free: 'free', tentative: 'tentative', busy: 'busy', oof: 'oof', workingElsewhere: 'elsewhere' };
 /** The apps a join link opens, by the address it points at. */
@@ -160,14 +127,14 @@ export async function transcriptOf(call: ProductCall, joinUrl: string, start: st
 }
 
 /**
- * The person's calendar in the window: each meeting they did not decline or leave free, with where its transcript is, and
+ * The person's calendar in the window: each meeting, with where its transcript is and whether they declined it, and
  * each entry with no join link and no one else in it, whatever it shows. An entry for the whole day spans the window.
  * A meeting names the people in it other than the person, its organizer first and no room, and, with the
  * organization's domains, the directory id of each of the first it shows a face for.
  */
 export async function calendar(call: ProductCall, w: DayWindow, now: number, self: Self, domains: ReadonlySet<string> = new Set()): Promise<Activity[]> {
   const mine = (a: Address | undefined): boolean => self.addresses.has(addressOf(a));
-  const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink', $orderby: 'start/dateTime', $top: '100' })).filter(held);
+  const got = (await all<Event>(call, '/v1.0/me/calendarView', { startDateTime: iso(w.start), endDateTime: iso(w.end), $select: 'id,subject,start,end,isAllDay,isCancelled,showAs,responseStatus,attendees,organizer,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,onlineMeetingUrl,location,bodyPreview,webLink', $orderby: 'start/dateTime', $top: '100' })).filter(stands);
   // The addresses of the people each meeting shows a face for, by its id.
   const shown = new Map<string, string[]>();
   const out = await Promise.all(
@@ -179,13 +146,15 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, sel
       const join = joinOf(e);
       const others = (e.attendees ?? []).filter((a) => a.type !== 'resource' && !mine(a));
       const base = { id: `meeting:${e.id}`, at, end, title: e.subject || '(no title)', ...(show ? { show } : {}), ...(e.webLink ? { href: e.webLink } : {}) };
+      const declined = e.responseStatus?.response === 'declined';
+      // An entry is the person's own time: one they declined holds none of it.
+      if (declined && (allDay || show === 'oof' || (!join && !others.length))) return undefined;
       if (allDay || show === 'oof' || (!join && !others.length)) return { ...base, kind: 'entry', who: e.organizer && !mine(e.organizer) ? [nameOf(e.organizer)] : [], ...(allDay ? { allDay } : {}) };
-      if (show === 'free') return undefined;
       const people = [...(e.organizer && !mine(e.organizer) ? [e.organizer] : []), ...others].filter((a, i, all) => all.findIndex((b) => (addressOf(b) || nameOf(b)) === (addressOf(a) || nameOf(a))) === i);
       // A Teams meeting that has started may have a transcript; another app's never reaches Graph.
-      const t = join?.joins === 'teams' && Date.parse(at) <= now ? await transcriptOf(call, join.join, at, end, now).catch(() => undefined) : undefined;
+      const t = join?.joins === 'teams' && !declined && Date.parse(at) <= now ? await transcriptOf(call, join.join, at, end, now).catch(() => undefined) : undefined;
       shown.set(base.id, people.slice(0, FACES).map(addressOf));
-      return { ...base, kind: 'meeting', who: people.slice(0, 4).map(nameOf), people: people.length + 1, ...(join ?? {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
+      return { ...base, kind: 'meeting', who: people.slice(0, 4).map(nameOf), people: people.length + 1, ...(join ?? {}), ...(declined ? { declined } : {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
     }),
   );
   const meetings = out.filter((a) => a !== undefined);
@@ -199,32 +168,10 @@ export async function calendar(call: ProductCall, w: DayWindow, now: number, sel
   });
 }
 
-/** The Teams calls the person's chats hold in the window: each one a call-ended event, with its length and who was on it. Calls held in a meeting's chat are its meeting. */
-export async function calls(call: ProductCall, w: DayWindow, self: Self): Promise<Activity[]> {
-  const chats = (await call('/v1.0/me/chats', { $expand: 'members,lastMessagePreview', $orderby: 'lastMessagePreview/createdDateTime desc', $top: '50' })).body as List<Chat>;
-  const recent = (chats.value ?? []).filter((c) => (c.chatType === 'oneOnOne' || c.chatType === 'group') && Date.parse(c.lastMessagePreview?.createdDateTime ?? '') >= w.start.getTime()).slice(0, CHATS);
-  const found = await Promise.all(
-    recent.map(async (c): Promise<Activity[]> => {
-      const me = self.id ?? c.members?.find((m) => m.email && self.addresses.has(m.email.toLowerCase()))?.userId;
-      const msgs = await all<ChatMessage>(call, `/v1.0/me/chats/${encodeURIComponent(c.id)}/messages`, { $filter: `lastModifiedDateTime gt ${iso(w.start)} and lastModifiedDateTime lt ${iso(w.end)}`, $orderby: 'lastModifiedDateTime desc', $top: '50' });
-      return msgs
-        .filter((m) => m.messageType === 'systemEventMessage' && m.eventDetail?.['@odata.type'] === '#microsoft.graph.callEndedEventMessageDetail' && m.eventDetail.callEventType !== 'meeting' && m.createdDateTime)
-        .map((m): Activity => {
-          const d = m.eventDetail!;
-          const end = utc(m.createdDateTime!);
-          const others = (d.callParticipants ?? []).map((x) => x.participant?.user).filter((u) => u && u.id !== me).map((u) => u!.displayName || 'someone');
-          const title = c.topic || others.join(', ') || (c.members ?? []).filter((x) => x.userId !== me).map((x) => x.displayName ?? 'someone').join(', ') || 'a call';
-          return { id: `call:${m.id}`, kind: 'call', at: new Date(Date.parse(end) - durationMs(d.callDuration)).toISOString(), end, title, who: others.slice(0, 4), people: others.length + 1, dir: me && d.initiator?.user?.id === me ? 'out' : 'in', ...(c.webUrl ? { href: c.webUrl } : {}) };
-        });
-    }),
-  );
-  return found.flat();
-}
-
 export const microsoftSource: DaySource = {
   name: 'microsoft',
   live: true,
-  kinds: ['mail-in', 'mail-out', 'meeting', 'call', 'entry'],
+  kinds: ['mail-in', 'mail-out', 'meeting', 'entry'],
   async read(ctx, p, w, tools) {
     const call = tools.reads(GRAPH);
     // Tools that are on but none at Graph are a gap too, never an empty day; with a switch behind the catalog, they wait on an admin.
@@ -233,13 +180,13 @@ export const microsoftSource: DaySource = {
     // What marks a mail is read beside the day; one that cannot be read leaves its mark off, never the mail.
     const [folders, domains, manager, self] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call), selfOf(call, tools.person)]);
     // Each part stands alone: one the person's tools cannot reach leaves the rest of the day.
-    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, self, domains), calls(call, w, self)]);
-    const names = ['mail in', 'mail sent', 'calendar', 'calls'];
+    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, self: self.addresses, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }, (counts) => ctx.log.info('day.mail.sent', { userId: p.userId, domains: domains.size, ...counts })), calendar(call, w, now, self, domains)]);
+    const names = ['mail in', 'mail sent', 'calendar'];
     parts.forEach((r, i) => r.status === 'rejected' && ctx.log.warn('day.part.failed', { source: 'microsoft', part: names[i], userId: p.userId, error: (r.reason as Error).message }));
     const failed = parts.every((r) => r.status === 'rejected');
     if (failed) throw (parts[0] as PromiseRejectedResult).reason;
-    const [came, sent, cal, rang] = parts.map((r) => (r.status === 'fulfilled' ? r.value : []));
+    const [came, sent, cal] = parts.map((r) => (r.status === 'fulfilled' ? r.value : []));
     const paired = pairReplies(came!, sent!);
-    return { activity: [...paired.came, ...paired.sent, ...cal!, ...rang!] };
+    return { activity: [...paired.came, ...paired.sent, ...cal!] };
   },
 };

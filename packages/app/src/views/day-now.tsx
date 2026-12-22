@@ -5,6 +5,7 @@
  * meeting that just ended with its transcript. Since you looked: what came
  * while the person was away, each a link that opens its mark on the ribbon.
  */
+import { saidRuns } from '../../../hub/src/day/fold.ts';
 import type { ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -108,6 +109,7 @@ export function Since({ since, acts, clock, open }: { readonly since: string; re
   const mail = after.filter((a) => a.kind === 'mail-in');
   const boss = mail.filter((a) => a.manager);
   const important = mail.filter((a) => a.important && !a.manager);
+  const chats = saidRuns(after.filter((a) => a.kind === 'said-in'));
   const made = after.filter((a) => a.kind === 'made');
   const stuck = after.filter((a) => a.kind === 'run' && (a.run === 'waiting' || a.run === 'stopped'));
   const link = (first: Activity | undefined, words: ReactNode, key: string) =>
@@ -122,7 +124,7 @@ export function Since({ since, acts, clock, open }: { readonly since: string; re
     link(important[0], <><b>{important.length} important</b></>, 'important'),
     link(stuck[0], <><b>{plural(stuck.length, 'agent run')}</b> {stuck.length === 1 ? 'needs' : 'need'} you</>, 'stuck'),
     link(made[0], <><b>{made.length}</b> made for you</>, 'made'),
-    mail.length ? <span key="mail">{plural(mail.length, 'mail')} in</span> : null,
+    mail.length || chats.length ? <span key="mail">{[mail.length ? plural(mail.length, 'mail') : '', chats.length ? plural(chats.length, 'chat') : ''].filter(Boolean).join(', ')} in</span> : null,
   ].filter(Boolean);
   return (
     <div className="rb-since">

@@ -32,14 +32,14 @@ describe('GET /api/v1/day', () => {
     expect(own.sees).toEqual(HUB);
     const all = (await t.json('/api/v1/day', { headers: ada.headers })).body as unknown as DayModel;
     expect(all.own).toBe(false);
-    expect(all.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
+    expect(all.gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'off' }]);
     expect(all.sees).toEqual(HUB);
     const before = (await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel;
     expect([before.day, before.label, before.next, before.fold.chapters, before.gaps, before.sees]).toEqual([own.prev, 'yesterday', dayOf(), [], [], HUB]);
     // Once a whole read found Microsoft 365 reaches the person, the first read of any day draws its lanes.
     await t.ctx.db.query("update users set day_reached = '{microsoft}' where id = $1", [ada.principal.userId]);
     const reached = (await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel;
-    expect(reached.sees).toEqual([...HUB, 'mail-in', 'mail-out', 'meeting', 'call', 'entry']);
+    expect(reached.sees).toEqual([...HUB, 'mail-in', 'mail-out', 'meeting', 'entry']);
     // A whole read that says it does not reach any more takes that back.
     await t.json(`/api/v1/day?day=${own.prev}`, { headers: ada.headers });
     expect(((await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel).sees).toEqual(HUB);
@@ -48,7 +48,7 @@ describe('GET /api/v1/day', () => {
   });
 
   test('sees a live source when it answered, and when it was not asked or only failed, once it reached before', () => {
-    const talkAndMail = ['mail-in', 'mail-out', 'meeting', 'call', 'entry'] as const;
+    const talkAndMail = ['mail-in', 'mail-out', 'meeting', 'entry'] as const;
     const all = ['items', 'asks', 'settled', 'runs', 'made', 'microsoft'];
     const hub = ['items', 'asks', 'settled', 'runs', 'made'];
     expect(seenBy([], all, [])).toEqual([...HUB, ...talkAndMail]);
@@ -57,6 +57,9 @@ describe('GET /api/v1/day', () => {
     expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, [])).toEqual(HUB);
     expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, ['microsoft'])).toEqual([...HUB, ...talkAndMail]);
     for (const gap of ['off', 'unreached', 'sign-in'] as const) expect(seenBy([{ source: 'microsoft', gap }], all, ['microsoft'])).toEqual(HUB);
+    // Teams is its own source: tools that read mail but no chat draw no Teams marks, and never a call.
+    expect(seenBy([{ source: 'teams', gap: 'unreached' }], [...all, 'teams'], ['microsoft'])).toEqual([...HUB, ...talkAndMail]);
+    expect(seenBy([], [...all, 'teams'], ['microsoft'])).toEqual([...HUB, ...talkAndMail, 'said-in', 'said-out', 'call']);
   });
 
   test('Today says when the person was last away: none on a first look, the same through a stretch of looking, and the last look after an absence', async () => {

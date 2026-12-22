@@ -5,6 +5,9 @@
  * into one chapter; whatever came while the person talked joins it. The
  * stretch between two chapters of talk holds the mail and the work, and a
  * burst there folds into one group at its first time, with its count.
+ * Teams messages sit beside the chapters, and fold by conversation: the
+ * messages one way in one chat or thread, each soon after the last, are one
+ * chat, as Today draws and counts them.
  * Pure: it reads no clock but the one it is given.
  */
 import { CHAPTERED, minutes, type Activity } from './activity.ts';
@@ -23,6 +26,8 @@ export const FOLD = {
   closeGap: 30,
   /** A run of closes folds when it holds at least this many. */
   closeMin: 2,
+  /** Each Teams message comes within this of the last one its way in its conversation: one chat. */
+  saidGap: 20,
 } as const;
 
 /** A run of one kind: folded into one row with its count, or a single row. */
@@ -57,6 +62,9 @@ export type Chapter = TalkChapter | GapChapter;
 export interface DayCounts {
   readonly in: number;
   readonly out: number;
+  /** Teams chats that came and that the person wrote, each a run of messages (`saidRuns`). */
+  readonly saidIn: number;
+  readonly saidOut: number;
   readonly talks: number;
   readonly talkMinutes: number;
   readonly closed: number;
@@ -118,6 +126,23 @@ function gapChapter(items: readonly Activity[]): GapChapter {
   };
 }
 
+/** Teams messages as chats: the messages one way in one conversation, each within `saidGap` of the last, in time order. */
+export function saidRuns(said: readonly Activity[]): Group[] {
+  const open = new Map<string, Activity[]>();
+  const out: Activity[][] = [];
+  for (const a of [...said].sort((x, y) => Date.parse(x.at) - Date.parse(y.at))) {
+    const k = `${a.kind}\n${a.conv ?? a.id}`;
+    const run = open.get(k);
+    if (run && minutes(run.at(-1)!.at, a.at) <= FOLD.saidGap) run.push(a);
+    else {
+      const next = [a];
+      open.set(k, next);
+      out.push(next);
+    }
+  }
+  return out.map((r) => ({ at: r[0]!.at, end: r.at(-1)!.at, items: r, folded: r.length > 1 }));
+}
+
 /** A day of activity, in any order, as its chapters in time order. */
 export function foldDay(activity: readonly Activity[], now: number): DayFold {
   const sorted = [...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
@@ -149,7 +174,7 @@ export function foldDay(activity: readonly Activity[], now: number): DayFold {
   return {
     chapters,
     beside: sorted.filter((a) => !CHAPTERED.includes(a.kind)),
-    counts: { in: count('mail-in'), out: count('mail-out'), talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: activity.filter((a) => a.kind === 'asked' && !a.settled).length, settled: activity.filter((a) => a.kind === 'asked' && a.settled).length, runs: count('run'), made: count('made') },
+    counts: { in: count('mail-in'), out: count('mail-out'), saidIn: saidRuns(activity.filter((a) => a.kind === 'said-in')).length, saidOut: saidRuns(activity.filter((a) => a.kind === 'said-out')).length, talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: activity.filter((a) => a.kind === 'asked' && !a.settled).length, settled: activity.filter((a) => a.kind === 'asked' && a.settled).length, runs: count('run'), made: count('made') },
     ...(ended ? { justEnded: ended.id } : {}),
   };
 }

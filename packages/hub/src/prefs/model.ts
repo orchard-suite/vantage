@@ -9,6 +9,7 @@ import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
+import { DAY_LANES, DayLanesSchema } from '../day/lanes.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Today's widgets a person hid, the size they picked for each, and those they show before they apply (prefs/today.ts). */
@@ -66,6 +67,8 @@ export const PREFS = {
   'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
   'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {}, shown: [] } },
+  /** What each lane of Your day shows: mail and Teams in and out, real people only, and each other lane's kinds (day/lanes.ts, VAN-5056). Today, its full day, and the day an agent reads all follow it. */
+  'day.lanes': { schema: DayLanesSchema, fallback: DAY_LANES },
   /** The shared dashboards the person hid from their home, as `<workspace>/<slug>` (VAN-5059 point 11). */
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */

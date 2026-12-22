@@ -34,6 +34,7 @@ interface Message {
   readonly subject?: string;
   readonly from?: Address;
   readonly toRecipients?: readonly Address[];
+  readonly ccRecipients?: readonly Address[];
   readonly receivedDateTime?: string;
   readonly sentDateTime?: string;
   readonly webLink?: string;
@@ -168,6 +169,8 @@ export interface MailMarks {
   readonly manager?: string;
   /** Who in the directory sent each inside mail, by address; none when it was not read. */
   readonly senders?: ReadonlyMap<string, Sender>;
+  /** Every address the person is reached at: a mail that names none of them in To or Cc came through a list. None read marks no mail so. */
+  readonly self?: ReadonlySet<string>;
 }
 
 /** The names of the person's own folders that hold mail of the day, a few at most. */
@@ -202,6 +205,7 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
     ...(sender ? (sender.person ? { photo: sender.id } : { alert: true }) : {}),
     ...(from && marks.manager && from === marks.manager ? { manager: true } : {}),
     ...(m.importance === 'high' ? { important: true } : {}),
+    ...(marks.self?.size && ![...(m.toRecipients ?? []), ...(m.ccRecipients ?? [])].some((a) => marks.self!.has(addressOf(a))) ? { listed: true } : {}),
     ...(m.inferenceClassification === 'other' ? { other: true } : {}),
     ...(verb === 102 || verb === 103 ? { answered: 'replied' as const } : verb === 104 ? { answered: 'forwarded' as const } : {}),
     ...(moved ? { moved } : {}),
@@ -210,7 +214,7 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
   };
 }
 
-const CAME = 'id,subject,from,receivedDateTime,webLink,parentFolderId,importance,inferenceClassification,conversationId';
+const CAME = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,webLink,parentFolderId,importance,inferenceClassification,conversationId';
 
 /** The mail that came in the window, wherever it sits now, with its marks; the inbox alone when the whole mailbox cannot be read. */
 export async function mailIn(call: ProductCall, w: DayWindow, marks: MailMarks): Promise<Threaded[]> {

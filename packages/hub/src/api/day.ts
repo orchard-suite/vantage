@@ -12,13 +12,14 @@ import { principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
+import { readSaid } from '../day/said.ts';
 import { photoIds, photosOf } from '../day/photos.ts';
 import { findProof } from '../tracking/message-find.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052): mail in and out, meetings and calls with their transcripts, and items closed (VAN-3157); the mail and meetings come from the hub's copy of what the caller's own tools read (VAN-3192), and a day with no copy yet is read live as them and kept. day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, counts, justEnded? }, gaps: [{ source, gap, signIn? }], sees: the activity kinds a connected source fills }', '400': 'a day that does not read' } });
+  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052), as their picks for each lane show it (day.lanes): mail and Teams in and out, meetings and calls with their transcripts, and items closed (VAN-3157); the mail and meetings come from the hub's copy of what the caller's own tools read (VAN-3192), and a day with no copy yet is read live as them and kept. day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, beside, counts, justEnded? }, gaps: [{ source, gap, signIn? }], sees: the activity kinds a connected source fills, lanes: what the caller picked for each lane, hidden: { bots: [{ where, n }], alerts } }', '400': 'a day that does not read' } });
   app.get('/day', async (c) => {
     const sources = c.req.query('sources');
     if (sources && sources !== 'own' && sources !== 'all') throw badRequest('sources is own or all');
@@ -46,6 +47,15 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
       'content-disposition': `attachment; filename="${file.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
       'cache-control': 'no-store',
     });
+  });
+
+  reg.add({ method: 'get', path: '/day/said', summary: "One Teams chat's words for its card, read live as the caller and kept nowhere (VAN-3157 point 2): conv is the conversation the day hands out, from and to the instants of its first and last message; bots=1 keeps the messages no person wrote", tag: 'day', query: ['conv', 'from', 'to', 'bots'], auth: 'user', responses: { '200': '{ lines: [{ at, who, me, bot, text }] }', '400': 'no conversation, or from or to that do not read', '403': 'not signed in for your tools', '404': 'gone from Teams', '409': 'no tools of yours read Teams' } });
+  app.get('/day/said', async (c) => {
+    const conv = c.req.query('conv');
+    const from = c.req.query('from');
+    const to = c.req.query('to');
+    if (!conv || !from || !to) throw badRequest('conv, from, and to name the chat, as the day hands it out');
+    return c.json(await readSaid(ctx, principal(c), conv, from, to, c.req.query('bots') === '1'), 200, { 'cache-control': 'no-store' });
   });
 
   reg.add({ method: 'get', path: '/day/photos', summary: "Colleagues' photos for the day's mail, from the hub's copy of the caller's day, any it lacks read live as the caller and kept (VAN-3192): ids are the photo ids the day hands out, comma separated, at most 40", tag: 'day', query: ['ids'], auth: 'user', responses: { '200': '{ photos: { <id>: data URL or null } }', '400': 'no ids, too many, or one the day does not hand out', '403': 'not signed in for your tools', '409': 'no tools of yours read the directory' } });
