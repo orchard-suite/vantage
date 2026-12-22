@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.18](https://github.com/orchard-suite/vantage/compare/v7.161.17...v7.161.18) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read proof states once, count once ([76c5370](https://github.com/orchard-suite/vantage/commit/76c5370dbf33ca37fee7d00ff12d686bbe409ab0))
+
 ## [7.161.17](https://github.com/orchard-suite/vantage/compare/v7.161.16...v7.161.17) (2026-12-22)
 
 ### Bug Fixes
