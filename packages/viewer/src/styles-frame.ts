@@ -22,6 +22,7 @@ export const FRAME_STYLES = `
 .v-framed,.v-framed.v-side-hidden{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .v-hub.v-framed.v-dock-shown,.v-hub.v-framed.v-dock-shown.v-side-hidden{grid-template-columns:minmax(0,1fr) 360px}
 .v-framed .v-main{grid-column:1;grid-row:1}
+.v-app.v-framed.v-present,.v-app.v-hub.v-framed.v-present.v-dock-shown{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .v-framed .v-dock{grid-column:2;grid-row:1}
 .v-framed .v-side,.v-framed.v-side-hidden .v-side{grid-column:1;grid-row:1;position:absolute;left:12px;top:58px;bottom:auto;max-height:calc(100% - 70px);width:min(300px,calc(100% - 24px));z-index:9;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);display:none;overflow:hidden}
 .v-framed .v-side.open{display:flex;animation:v-pop var(--d-2) var(--ease)}

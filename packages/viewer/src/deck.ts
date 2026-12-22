@@ -13,6 +13,8 @@ import { SpeakerPanel } from './deck-notes.ts';
 const SVG = 'http://www.w3.org/2000/svg';
 /** How far a finger moves sideways before a swipe turns the slide. */
 const SWIPE = 40;
+/** The keys slide software turns slides with, a presenter's clicker among them (it sends Page Up and Page Down). */
+const TURNS: Readonly<Record<string, 1 | -1 | 'first' | 'last'>> = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1, Home: 'first', End: 'last' };
 
 export interface SlideHost {
   readonly area: HTMLElement;
@@ -125,6 +127,18 @@ export class SlideShow {
     const n = this.view?.deck?.slides.length ?? 0;
     if (!n || this.at + d < 0 || this.at + d >= n) return false;
     this.go(this.at + d);
+    return true;
+  }
+
+  /** Turns the slide a key asks for; false for a key that turns none. `step` moves one slide, and on past the deck's end while presenting. */
+  key(e: KeyboardEvent, step: (d: 1 | -1) => void): boolean {
+    const turn = TURNS[e.key];
+    const n = this.view?.deck?.slides.length ?? 0;
+    // Space on a button or a link presses it.
+    if (!n || turn === undefined || (e.key === ' ' && e.target instanceof Element && e.target.closest('button,a'))) return false;
+    e.preventDefault();
+    if (turn === 'first' || turn === 'last') this.go(turn === 'first' ? 0 : n - 1);
+    else step(turn);
     return true;
   }
 

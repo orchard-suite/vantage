@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.147.1](https://github.com/orchard-suite/vantage/compare/v7.147.0...v7.147.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** draw slides when presenting in the hub ([9f77d1b](https://github.com/orchard-suite/vantage/commit/9f77d1b57f5035fbae6c254ee3ec41e9d9a74328))
+* **vantage:** seed the preview hub's merged record ([1f918c5](https://github.com/orchard-suite/vantage/commit/1f918c5c56edfe2321544ee925a749ff8b48433e))
+
 ## [7.147.0](https://github.com/orchard-suite/vantage/compare/v7.146.0...v7.147.0) (2026-12-22)
 
 ### Features

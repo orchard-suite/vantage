@@ -5,6 +5,8 @@ const ROWS: readonly [string, readonly (readonly [readonly string[], string])[]]
   ['Move around', [
     [['↑', '↓'], 'Previous or next view'],
     [['←', '→'], 'Step through a path or walkthrough'],
+    [['←', '→', '↑', '↓'], 'In a deck: previous or next slide; Page Up, Page Down, and a clicker too'],
+    [['Home', 'End'], 'In a deck: first or last slide'],
     [['/'], 'Find a view or box'],
     [['V'], 'Show or hide the view list'],
   ]],
