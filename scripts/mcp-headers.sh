@@ -17,7 +17,8 @@
 #
 # The token `vantage login` saved in the hub link file
 # (~/.config/vantage/hub.json, or under XDG_CONFIG_HOME), when that file
-# names this server's hub. Otherwise it prints no Authorization, so Claude
+# names this server's hub, else the person's token from Tender (below).
+# Otherwise it prints no Authorization, so Claude
 # Code signs the person in through the hub (OAuth); a static Authorization
 # header, even an empty one, would turn that sign-in off. VANTAGE_HUB_TOKEN
 # and the plugin's hub_token setting never reach this script: Claude Code
@@ -34,6 +35,20 @@ if [ -f "$file" ]; then
   if [ -z "$server" ] || [ "${hub%/}/mcp" = "${server%/}" ]; then
     token=$(sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -1)
   fi
+fi
+# The person's own token from their machine's sign-in broker (ORC-0018),
+# through Tender, when the estate's Tender names this hub's origin as a
+# service. A hub the estate does not name gets nothing, so a token never
+# goes to a hub it was not made for.
+if [ -z "$token" ] && [ -n "$server" ]; then
+  origin="${server%/}"
+  origin="${origin%/mcp}"
+  for tender in "$(command -v tender 2>/dev/null || true)" /usr/local/bin/tender "$HOME/.local/bin/tender"; do
+    [ -n "$tender" ] && [ -x "$tender" ] || continue
+    token=$("$tender" token "$origin" 2>/dev/null) || token=""
+    break
+  done
+  case "$token" in *[!A-Za-z0-9._-]*) token="" ;; esac
 fi
 run=""
 key=""
