@@ -16,7 +16,7 @@ import { MAX_PREVIEW_CHARS } from './preview.ts';
 import { headVersion, versionById, type VersionRow } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { mergeYaml } from '../documents/merge.ts';
-import { resourceInputs } from '../documents/assets.ts';
+import { servedInputs } from '../documents/files.ts';
 import { notFound } from '../http.ts';
 
 const DOC = '/documents/:id';
@@ -49,10 +49,11 @@ export function editorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const input = await body(c, DraftBody);
     const v = await head(scope);
     const started = performance.now();
-    const resources = await resourceInputs(ctx, { orgId: scope.document.org_id, workspaceId: scope.document.workspace_id, attachments: v.attachments, yaml: v.yaml });
+    // Pictures go by address, as the viewer reads them: a deck's slides never cross to the drawing thread as bytes.
+    const { resources, served } = await servedInputs(ctx, { workspaceId: scope.document.workspace_id, documentId: scope.document.id, address: `${scope.workspace.slug}/${scope.document.slug}`, version: v });
     const out = await ctx.render.run('preview', { yaml: input.yaml, imports: v.imports, resources, view: input.view, theme: input.theme ?? 'light', entry: true });
     ctx.log.debug('source.preview', { documentId: scope.document.id, userId: scope.p.userId, chars: input.yaml.length, ms: Math.round(performance.now() - started), ok: out.svg !== null, errors: out.diagnostics.filter((d) => d.severity === 'error').length });
-    return c.json(out);
+    return c.body(served(JSON.stringify(out)), 200, { 'content-type': 'application/json' });
   });
 
   reg.add({ method: 'post', path: `${DOC}/source`, summary: `Save edited YAML as a new version with a message; merged when the head moved since expectedVersion, 409 with the merged text and its conflict markers when both changed the same lines. ${REFUSES}`, tag: 'documents', params: ['id'], body: { yaml: 'the edited .vantage.yaml text', message: 'the version message', expectedVersion: 'the version the edit started from' }, auth: 'author', responses: { '200': 'saved, unchanged, or merged; a merge answers the saved text as yaml', '409': 'conflict: preview holds the text with conflict markers, head the version to edit from', ...REFUSED } });

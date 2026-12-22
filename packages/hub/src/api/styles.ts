@@ -14,7 +14,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, scopedDocument, scopedDocumentById } from './common.ts';
 import { headVersion } from '../documents/repo.ts';
-import { readAttachments, resourceInputs } from '../documents/assets.ts';
+import { readAttachments } from '../documents/assets.ts';
+import { servedInputs } from '../documents/files.ts';
 import { applyEdits } from '../documents/edit.ts';
 import { defaultStyle, followingDecks, publishedStyles, publishStyle, RECHECK_MAX, shipStyles, styleEditions, styleImpact } from '../documents/styles.ts';
 import { changeText, write } from '../text/change.ts';
@@ -67,9 +68,16 @@ export function styleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const published = { ...NO_RESOURCES, styles: base ? await shipStyles(ctx, p.orgId, [base]) : {} };
     const following = await followingDecks(ctx, p.orgId, ref);
     const decks = [];
-    for (const d of following.slice(0, RECHECK_MAX)) decks.push({ address: `${d.ws}/${d.slug}`, yaml: d.yaml, imports: d.imports, resources: await resourceInputs(ctx, { orgId: p.orgId, workspaceId: d.workspace_id, attachments: d.attachments, yaml: d.yaml }) });
+    const serve = new Map<string, (text: string) => string>();
+    // Each deck's pictures go by its own address, as the viewer reads them: its slides never cross to the drawing thread as bytes.
+    for (const d of following.slice(0, RECHECK_MAX)) {
+      const address = `${d.ws}/${d.slug}`;
+      const { resources, served } = await servedInputs(ctx, { workspaceId: d.workspace_id, documentId: d.id, address, version: { org_id: p.orgId, attachments: d.attachments, yaml: d.yaml } });
+      decks.push({ address, yaml: d.yaml, imports: d.imports, resources });
+      serve.set(address, served);
+    }
     const out = await ctx.render.run('stylePreview', { ref, yaml, files, published, decks });
-    return c.json({ ...out, more: Math.max(0, following.length - RECHECK_MAX) });
+    return c.json({ ...out, decks: out.decks.map((d) => ({ ...d, sheet: serve.get(d.address)?.(d.sheet) ?? d.sheet })), more: Math.max(0, following.length - RECHECK_MAX) });
   });
 
   reg.add({ method: 'put', path: STYLE, summary: 'Save the builder\'s draft as the style\'s head: the same style block an agent patches, and the files it brought. Only a steward, an author of the space, saves. Refused as any save is', tag: 'styles', params: ['workspace', 'doc'], body: { style: 'the style block', files: 'new files, base64 by path', expectedVersion: 'the version the builder loaded' }, auth: 'author', responses: { '200': '{ results }' } });

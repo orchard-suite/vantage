@@ -32,17 +32,28 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
     }
   };
   const draw = async (address: string, what: SavedDrawInput['draw'], signal: AbortSignal | undefined): Promise<SavedDrawing> => {
+    const started = performance.now();
+    const ms: Record<string, number> = {};
+    const lap = (name: string): void => void (ms[name] = Math.round(performance.now() - started - Object.values(ms).reduce((a, b) => a + b, 0)));
     try {
       const { doc, head } = await at(address);
-      // `deck#slide` draws one slide, so only that slide's picture is drawn now, ahead of any drawn in the background.
+      lap('read');
+      // `deck#slide` draws one slide, so only that slide's picture is drawn now, ahead of any drawn in the background,
+      // at the slide's own size unless the look asks for twice it: the size a reader sees it at, and a quarter of the export's pixels.
       const [view, slide] = 'view' in what ? (what.view.view ?? '').split('#') : [];
       const one = view && slide ? { view, slide } : undefined;
-      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, signal, waiting: true });
+      const scale = one && 'view' in what && (what.view.scale ?? 0) < 2 ? 1 : 2;
+      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, scale, signal, waiting: true });
+      lap('resources');
       const observed = await observedForDocument(ctx, doc, head);
       const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
       // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).
       const live = 'view' in what ? await liveFor(ctx, head.yaml, p, () => undefined, doc.id) : {};
+      lap('observed');
       const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, observed: observed.model, thresholdDays, live, draw: what });
+      lap('draw');
+      // Where a look's time goes, so a slow one says which part was slow.
+      ctx.log.info('render.saved', { documentId: doc.id, view: 'view' in what ? what.view.view : undefined, ms: Math.round(performance.now() - started), parts: ms, bytes: out.drawn?.bytes.byteLength });
       return out.drawn ? { drawn: out.drawn } : { refused: text(out.diagnostics.map(formatDiagnostic).join('\n') || `${address} drew nothing`, true) };
     } catch (err) {
       return { refused: text(refusalText(err), true) };

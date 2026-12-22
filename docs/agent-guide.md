@@ -827,9 +827,9 @@ in headless Chromium, in the background, for your own look at a slide
 and for every export. Both show it edge to edge
 exactly as written, with no title, frame, logo, or style added. A look
 at one drawn slide (`vantage_render` with `view: deck#slide`) answers
-that picture as it is, at twice the slide's size, whatever `scale` asks;
-when it is not drawn yet, your look draws it first, ahead of the
-background. Change
+its picture as it is, at the slide's own size, 1920 by 1080; with
+`scale: 2` it answers the export's picture, at twice that. When it is
+not drawn yet, your look draws it first, ahead of the background. Change
 it by patching its HTML like any page
 (`workspace/document/slides/garden.html`), and send its files with the
 write as assets.
@@ -950,7 +950,7 @@ error that names the slide, its line, and about how many words to cut
 (`slide-layout`). Look at the deck with `vantage_render`: `view:
 shop-review` draws every slide on one sheet, each captioned with its
 number and id; `view: shop-review#order` (an id or a number after `#`)
-draws one. Its notes list what does not fit.
+draws one. Its notes list what does not fit on the slides it draws.
 
 A deck leaves as PowerPoint with `vantage_export` (`format: pptx`): each
 slide on a layout of its name, its title in the title placeholder, bullets

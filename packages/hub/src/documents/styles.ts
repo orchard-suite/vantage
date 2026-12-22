@@ -142,6 +142,7 @@ export const RECHECK_MAX = 25;
 
 /** A document whose decks follow a style: its head's text and files. */
 export interface FollowingRow {
+  readonly id: string;
   readonly workspace_id: string;
   readonly ws: string;
   readonly slug: string;
@@ -153,7 +154,7 @@ export interface FollowingRow {
 /** The documents whose decks draw in a style's newest edition, by name or by their scope's default; a deck pinned to an edition does not follow. */
 export async function followingDecks(ctx: AppContext, orgId: string, ref: string): Promise<FollowingRow[]> {
   const rows = await ctx.db.query<FollowingRow>(
-    `select d.workspace_id, w.slug as ws, d.slug, v.yaml, v.imports, v.attachments from documents d
+    `select d.id, d.workspace_id, w.slug as ws, d.slug, v.yaml, v.imports, v.attachments from documents d
        join versions v on v.id = d.head_version_id join workspaces w on w.id = d.workspace_id
       where d.org_id = $1 and v.yaml like '%kind: deck%' order by w.slug, d.slug`,
     [orgId],

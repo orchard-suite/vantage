@@ -26,10 +26,9 @@ import { randomId } from '../crypto.ts';
 import { documentById, type DocumentRow, type RenderedKind, type VersionRow } from '../documents/repo.ts';
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
 import { readAttachments, resourceInputs } from '../documents/assets.ts';
-import { fileAddresses } from '../documents/files.ts';
+import { addressed } from '../documents/files.ts';
 import { documentForm, documentParts } from '../documents/form.ts';
 import { MapAssetSource } from '@vantage/render';
-import type { ResourceData } from '../render/resources.ts';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
 import type { Lane } from '../render/pool.ts';
@@ -150,15 +149,6 @@ async function keepShape(ctx: AppContext, doc: DocumentRow, version: VersionRow)
   // A deck's slides are in its Markdown, so a deck reads its pages.
   const pages = form === 'deck' ? await readAttachments(ctx, version.org_id, version.attachments.filter((a) => /\.md$/i.test(a.path))) : {};
   await ctx.db.query('update documents set form = $2, parts = $3 where id = $1', [doc.id, form, documentParts(loaded.model, form, new MapAssetSource(pages)) ?? null]);
-}
-
-/** A render's resources with every picture named by address, its own and those of the documents its pages name, each recorded under this document (VAN-3039). */
-async function addressed(ctx: AppContext, documentId: string, version: VersionRow, read: ResourceData): Promise<ResourceData> {
-  const addresses = await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: version.attachments, yaml: version.yaml, files: read.files });
-  if (!read.others) return { ...read, addresses };
-  const others: Record<string, NonNullable<ResourceData['others']>[string]> = {};
-  for (const [slug, d] of Object.entries(read.others)) others[slug] = { ...d, addresses: await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: d.attachments, yaml: d.yaml, files: d.files }) };
-  return { ...read, addresses, others };
 }
 
 interface Written {

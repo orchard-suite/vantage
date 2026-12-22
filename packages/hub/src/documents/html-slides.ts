@@ -6,8 +6,11 @@
  * same page to a picture, kept by the hash of the page, so a slide is drawn
  * once however often the deck is. A render reads only kept pictures and
  * never waits on a draw: the pictures it lacks are drawn after it, in the
- * background (`worker/pictures.ts`). A caller that waits on a picture (an
- * agent's look at a slide) asks the renderer to draw it first. A few slides
+ * background (`worker/pictures.ts`), at twice the slide's size, for every
+ * export. A caller that waits on a picture (an agent's look at a slide)
+ * asks the renderer to draw it first, at the size it asks for: a look
+ * takes the slide at its own size, a quarter of the pixels, kept apart
+ * from the export's picture. A few slides
  * are asked for at once, so the renderer is never idle while a deck waits;
  * an ask for one slide draws only that slide; and a caller that gives up
  * asks for no more.
@@ -20,8 +23,10 @@ import type { DeckDataRead } from './deck-data.ts';
 
 /** Changes when what the renderer draws changes, so every slide is drawn again. */
 const RENDERER_GENERATION = 2;
-/** A slide's size in CSS pixels, and how many device pixels each takes. */
-const SLIDE = { width: 1920, height: 1080, scale: 2 } as const;
+/** A slide's size in CSS pixels. */
+const SLIDE = { width: 1920, height: 1080 } as const;
+/** How many device pixels a CSS pixel takes: twice for every export and copy, once for a look at the slide alone. */
+export type SlideScale = 1 | 2;
 /** How long the hub waits on the renderer for one slide. */
 const DRAW_WAIT_MS = 30_000;
 /** How many slides one caller asks the renderer for at once: enough to keep its draws busy. */
@@ -77,24 +82,26 @@ export function slidePageOf(path: string, files: Readonly<Record<string, Uint8Ar
   return page;
 }
 
-/** Where an HTML slide's picture is kept: the hash of the page it is drawn from, so it changes when anything the slide draws does. Undefined when the slide is not attached. */
-export async function htmlSlideKey(path: string, files: Readonly<Record<string, Uint8Array>>): Promise<string | undefined> {
+/** Where an HTML slide's picture is kept: the hash of the page it is drawn from and its scale, so it changes when anything the slide draws does. Undefined when the slide is not attached. */
+export async function htmlSlideKey(path: string, files: Readonly<Record<string, Uint8Array>>, scale: SlideScale = 2): Promise<string | undefined> {
   const page = await slidePageOf(path, files);
-  return page ? `slides/${await sha256Bytes(new TextEncoder().encode(`${RENDERER_GENERATION}\n${page.hash}`))}` : undefined;
+  return page ? `slides/${await sha256Bytes(new TextEncoder().encode(`${RENDERER_GENERATION}\n${page.hash}${scale === 2 ? '' : `\n@${scale}`}`))}` : undefined;
 }
 
 /**
  * Each HTML slide's picture as PNG bytes: kept, or drawn now when the read
  * is live and a renderer is configured. `only` narrows it to one slide;
  * `waiting` says a caller waits on it, so the renderer draws it first;
+ * `scale` is the size it is drawn at, twice the slide's unless asked;
  * `signal` stops asking once its caller gave up.
  */
-export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readonly<Record<string, Uint8Array>>, read: DeckDataRead, opts: { only?: OneSlide | undefined; signal?: AbortSignal | undefined; waiting?: boolean | undefined } = {}): Promise<Record<string, Uint8Array>> {
+export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readonly<Record<string, Uint8Array>>, read: DeckDataRead, opts: { only?: OneSlide | undefined; signal?: AbortSignal | undefined; waiting?: boolean | undefined; scale?: SlideScale | undefined } = {}): Promise<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
   const todo: { path: string; key: string }[] = [];
+  const scale = opts.scale ?? 2;
   for (const path of htmlSlidePaths(yaml, files, opts.only)) {
     if (!files[path]) continue;
-    const key = (await htmlSlideKey(path, files))!;
+    const key = (await htmlSlideKey(path, files, scale))!;
     const kept = await ctx.blob.get(key);
     if (kept) out[path] = kept;
     else todo.push({ path, key });
@@ -106,7 +113,7 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
     for (let s = next(); s; s = next()) {
       // Another caller, such as an agent's ask for this slide, may have kept it since the list was made.
       const kept = await ctx.blob.get(s.key);
-      const png = kept ?? (await drawOne(ctx, renderer, s.path, files, { signal: opts.signal, waiting: opts.waiting === true }));
+      const png = kept ?? (await drawOne(ctx, renderer, s.path, files, { signal: opts.signal, waiting: opts.waiting === true, scale }));
       if (!png) continue;
       if (!kept) await ctx.blob.put(s.key, png, 'image/png');
       out[s.path] = png;
@@ -117,7 +124,7 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
 }
 
 /** One slide drawn by the renderer, or undefined with why in the log. */
-async function drawOne(ctx: AppContext, renderer: string, path: string, files: Readonly<Record<string, Uint8Array>>, opts: { signal: AbortSignal | undefined; waiting: boolean }): Promise<Uint8Array | undefined> {
+async function drawOne(ctx: AppContext, renderer: string, path: string, files: Readonly<Record<string, Uint8Array>>, opts: { signal: AbortSignal | undefined; waiting: boolean; scale: SlideScale }): Promise<Uint8Array | undefined> {
   const started = Date.now();
   const { signal } = opts;
   try {
@@ -128,12 +135,12 @@ async function drawOne(ctx: AppContext, renderer: string, path: string, files: R
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       // The page carries every file it draws; the renderer keeps the slide font set itself.
-      body: JSON.stringify({ html: new TextDecoder().decode(page.bytes), path: 'slide.html', files: {}, ...SLIDE }),
+      body: JSON.stringify({ html: new TextDecoder().decode(page.bytes), path: 'slide.html', files: {}, ...SLIDE, scale: opts.scale }),
       signal: signal ? AbortSignal.any([wait, signal]) : wait,
     });
     if (!res.ok) throw new Error(`${res.status}: ${(await res.text()).slice(0, 200)}`);
     const png = new Uint8Array(await res.arrayBuffer());
-    ctx.log.info('slide.drawn', { path, ms: Date.now() - started, bytes: png.byteLength, waiting: opts.waiting });
+    ctx.log.info('slide.drawn', { path, ms: Date.now() - started, bytes: png.byteLength, waiting: opts.waiting, scale: opts.scale });
     return png;
   } catch (e) {
     ctx.log.warn('slide.unread', { path, ms: Date.now() - started, error: (e as Error).message, ...(signal?.aborted ? { gaveUp: true } : {}) });

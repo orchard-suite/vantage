@@ -9,7 +9,8 @@
 import { mimeOf } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import { assetKey, type Attachment } from './assets.ts';
+import type { ResourceData } from '../render/resources.ts';
+import { assetKey, resourceInputs, type Attachment } from './assets.ts';
 import { htmlSlideKey, htmlSlidePaths, slidePageOf } from './html-slides.ts';
 
 /** How a stored entry names a file it does not carry. The viewer and every standalone copy read this one form. */
@@ -40,7 +41,8 @@ interface FileRow {
  * The addresses a render of one version names, recorded under its document
  * so the file route answers them. An attachment is kept by its content
  * hash; an HTML slide's picture by the hash of the page it is drawn
- * from, and the page itself, kept here, by its own hash.
+ * from, named only once it is drawn, and the page itself, kept here, by
+ * its own hash.
  */
 export async function fileAddresses(ctx: AppContext, scope: { orgId: string; documentId: string; attachments: readonly Attachment[]; yaml: string; files: Readonly<Record<string, Uint8Array>> }): Promise<FileAddresses> {
   const rows: FileRow[] = [];
@@ -57,8 +59,10 @@ export async function fileAddresses(ctx: AppContext, scope: { orgId: string; doc
     const page = await slidePageOf(path, scope.files);
     if (key === undefined || !page) continue;
     const hash = key.slice(key.indexOf('/') + 1);
-    slides[path] = `${FILE_SCHEME}${hash}`;
-    rows.push({ hash, blob_key: key, content_type: 'image/png' });
+    if ((await ctx.blob.size(key)) !== undefined) {
+      slides[path] = `${FILE_SCHEME}${hash}`;
+      rows.push({ hash, blob_key: key, content_type: 'image/png' });
+    }
     const pageKey = `pages/${page.hash}`;
     if ((await ctx.blob.size(pageKey)) === undefined) await ctx.blob.put(pageKey, page.bytes, PAGE_TYPE);
     pages[path] = `${PAGE_SCHEME}${page.hash}`;
@@ -66,6 +70,37 @@ export async function fileAddresses(ctx: AppContext, scope: { orgId: string; doc
   }
   await recordFiles(ctx.db, scope.documentId, rows);
   return { files, slides, pages };
+}
+
+/** The version a render reads: whose files, and the text that names them. */
+export interface Addressed {
+  readonly org_id: string;
+  readonly attachments: readonly Attachment[];
+  readonly yaml: string;
+}
+
+/** A render's resources with every picture named by address, its own and those of the documents its pages name, each recorded under this document (VAN-3039). */
+export async function addressed(ctx: AppContext, documentId: string, version: Addressed, read: ResourceData): Promise<ResourceData> {
+  const addresses = await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: version.attachments, yaml: version.yaml, files: read.files });
+  if (!read.others) return { ...read, addresses };
+  const others: Record<string, NonNullable<ResourceData['others']>[string]> = {};
+  for (const [slug, d] of Object.entries(read.others)) others[slug] = { ...d, addresses: await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: d.attachments, yaml: d.yaml, files: d.files }) };
+  return { ...read, addresses, others };
+}
+
+/**
+ * What a preview in the hub draws a version from: every picture by its
+ * address, and no HTML slide's picture as bytes, so a deck of large
+ * pictures never crosses to the drawing thread whole. `served` turns each
+ * address its answer names into the document's file route, which the
+ * reader's browser reads through their own access.
+ */
+export async function servedInputs(ctx: AppContext, scope: { workspaceId: string; documentId: string; address: string; version: Addressed }): Promise<{ resources: ResourceData; served: (text: string) => string }> {
+  const { version } = scope;
+  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: scope.workspaceId, attachments: version.attachments, yaml: version.yaml, slides: 'none' });
+  const resources = await addressed(ctx, scope.documentId, version, read);
+  const route = `/w/${scope.address}/api/bundle/file/`;
+  return { resources, served: (text) => text.replace(/vantage-(?:file|page):([0-9a-f]{64})/g, (_all, hash: string) => `${route}${hash}`) };
 }
 
 async function recordFiles(db: Db, documentId: string, rows: readonly FileRow[]): Promise<void> {
